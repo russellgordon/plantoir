@@ -59,7 +59,7 @@ enum SpecialNames {
         "This folder holds curriculum expectations with a coverage map of their own. Removing it takes that map off your website."
 
     nonisolated static let renameFolderExplanation: String =
-        "This renames the folder on your Mac — in every section that has one — and points your pages’ links at the new name. It happens straight away, so Cancel in Settings will not undo it."
+        "This renames the folder on your Mac — in every section that has one — and points your pages’ links at the new name. It happens straight away."
 
     nonisolated static let renameFolderProblemEmpty: String =
         "Type the folder’s new name."
@@ -99,18 +99,21 @@ enum SpecialNames {
     nonisolated static let contentStructureTip: String =
         "Tip: you can also simply create new folders and files in Obsidian — they’re added to your site automatically the next time you preview. The exception is anything you remove here: it stays off your site, even if you make it again in Obsidian, until you add it back here."
 
-    /// Beside "Saved ✓" in Course Settings when a preview of this course is
+    /// In the strip in Course Settings when a preview of this course is
     /// open (issue #265). A preview bakes every setting in when its build
     /// starts, so a Save changes nothing it shows until it is built again —
     /// measured: 20 s after a save, the served sidebar filter was unchanged.
-    /// The Preview Again button beside it rebuilds the open preview. About
+    /// The Preview button beside it rebuilds the open preview. About
     /// EVERY setting, not only the sidebar: footer, colours and reading time
     /// are baked in the same way. `contracts/shared-rules.json` →
     /// `specialNames.settingsSavedWhilePreviewing`.
     nonisolated static let settingsSavedWhilePreviewing: String =
-        "A preview of this course is still showing the settings it started with. Press Preview Again to see what you just saved."
+        "Settings have changed. Press Preview to see their effect."
 
-    /// Beside "Saved ✓" when a publish of this course is running. The publish
+    /// The button beside it: builds that preview afresh.
+    nonisolated static let settingsSavedWhilePreviewingButton: String = "Preview"
+
+    /// In the same strip when a publish of this course is running. The publish
     /// read the settings when its build began, so it sends the earlier ones.
     /// "Publish again" is TRUE advice: the next Publish compares the course
     /// with the time that build STARTED (`BuildFreshness.needsRebuild`), so a
@@ -162,30 +165,6 @@ enum SpecialNames {
     /// `specialNames.settingsPreviewAgainNothingOpen`.
     nonisolated static let settingsPreviewAgainNothingOpen: String =
         "That preview has stopped since, so there is nothing to preview again. Open the section and press Preview to see what you saved."
-
-    /// Where a preview's progress appears, when it starts while Course
-    /// Settings holds changes nobody saved — in ANY window on the folder, not
-    /// only this one (the review's L1). A preview reads the saved file,
-    /// so the switches on screen and the preview can disagree with nothing
-    /// said. Not auto-saved (a half-typed setting would be written) and not
-    /// blocked (previewing the saved settings may be the point).
-    /// `specialNames.previewUsesSavedSettings`.
-    nonisolated static let previewUsesSavedSettings: String =
-        "Course Settings has changes you have not saved, so this preview uses the settings as they were last saved."
-
-    /// The same, for a deploy (#335): the Deploy button, and the local
-    /// assistant pressing it or deploying with no window open. A deploy reads
-    /// the saved file for where it goes and for everything it builds.
-    /// `specialNames.deployUsesSavedSettings`.
-    nonisolated static let deployUsesSavedSettings: String =
-        "Course Settings has changes you have not saved, so this deploy uses the settings as they were last saved."
-
-    /// The same, in the schedule sheet (#335). The second sentence is true
-    /// since #323 — the run reads the file when it fires — and is the whole
-    /// of "save first" without a second Save button.
-    /// `specialNames.schedulingUsesSavedSettings`.
-    nonisolated static let schedulingUsesSavedSettings: String =
-        "Course Settings has changes you have not saved, so what is shown here is worked out from the settings as they were last saved. A deploy set now uses whatever is saved when it runs."
 
     // MARK: - Functions
 

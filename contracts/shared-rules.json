@@ -89,21 +89,6 @@
         "why": "A save that failed leaves the teacher believing it succeeded. Recording only successes would hide exactly the case worth seeing."
       },
       {
-        "carries": "the course code and WHICH check held Save back: deploy folder, cloudflare account id, or additional destination — never the path or the ID. Written once per visit to the course, on the change into the held-back state, not per keystroke.",
-        "event": "settings save held back",
-        "why": "#373: a teacher reported that Save would not light up for a section's change, and the trail held nothing, because nothing was pressed — the held-back state is the one place where the form changes and no act follows. Since #373 a destination problem holds Save back only when the unsaved edit moves where the course publishes (savingSettings.whatEnablesSave), so this line also says that is what happened. Example: “Save held back for ICS3U (deploy folder) — the deploy folder needs attention”. Worded as a HOLD, not a failure: no Save was pressed, and a reader of the trail must not take it for one that failed (#373 implementation review, N2)."
-      },
-      {
-        "carries": "the course code and the section",
-        "event": "preview started with unsaved settings",
-        "why": "A preview reads the SAVED settings file, while Course Settings keeps unsaved edits in memory and goes on showing them after the teacher leaves the form. A preview started in that state disagrees with the switches on screen for a reason nothing on screen explains, so the teacher is told (specialNames.previewUsesSavedSettings) and the trail says it happened (issue #265)."
-      },
-      {
-        "carries": "the course code and the section, which act (deployed from the section window, deployed by the assistant through the section window, deployed by the assistant with no section window open, or set a deploy for a moment), the kinds of destination the SAVED settings sent it to, and whether the unsaved edits named a different kind — by kind only (Netlify, Cloudflare Pages or a folder), never a path or a site name",
-        "event": "deploy used the saved settings",
-        "why": "Issue #335: a deploy, or setting one, reads the settings as SAVED in the file, while Course Settings keeps unsaved edits in memory — so a teacher can set a folder on screen and have the site go to Netlify. The `settings saved` line is absent (nothing was saved) and the deploy's own line names where it went, so this line is the only record that the screen and the act disagreed, and the one read that settles 'I set a folder and it went to Netlify'. Written only when some window held unsaved edits at the act. `preview started with unsaved settings` stays as it is: it is preview-only, and renaming it would break the pinned list on both platforms."
-      },
-      {
         "carries": "the course code and the sections whose preview was built again — or, when none was still open at the moment of the press, that nothing was",
         "event": "preview again after settings saved",
         "why": "The button beside specialNames.settingsSavedWhilePreviewing. It stops and restarts a preview that may be in another window, so the trail says it was the Settings button that did it rather than a press in that window (issue #265)."
@@ -388,17 +373,12 @@
       {
         "carries": "the course code, the scope ('shared' or 'per-section'), the kind (folder or file), and the item name",
         "event": "item excluded",
-        "why": "A teacher removed a folder or file in Course Settings, excluding it from previews and deploys. Without this line, 'why is my folder not showing on the site' cannot be answered from the trail alone. Written on the CLICK, saved or not — Russell's decision of 2026-09-06 (overnight/issues/09-item-excluded-trail-on-click.md): the attempt must leave a trace even if the teacher crashes before saving. A Revert that takes it back writes `exclusions reverted` beside it (#152; excludedItems.recordedOnClick)."
+        "why": "A teacher removed a folder or file in Course Settings, excluding it from previews and deploys. Without this line, 'why is my folder not showing on the site' cannot be answered from the trail alone. Written on the CLICK, saved or not — Russell's decision of 2026-09-06 (overnight/issues/09-item-excluded-trail-on-click.md): the attempt must leave a trace even if the teacher crashes before saving. (#152; excludedItems.recordedOnClick.)"
       },
       {
         "carries": "the course code, the scope ('shared' or 'per-section'), the kind (folder or file), and the item name",
         "event": "item re-included",
         "why": "A teacher added back a previously excluded folder or file in Course Settings, returning it to previews and deploys. Written on the click, and only for a name that WAS excluded (#152; excludedItems.recordedOnClick)."
-      },
-      {
-        "carries": "the course code and HOW MANY unsaved exclusion changes the Revert took back — never their names, which the click lines beside it already carry",
-        "event": "exclusions reverted",
-        "why": "Russell's decision of 2026-09-06 (overnight/issues/09-item-excluded-trail-on-click.md), built in #152: `item excluded` is written on the click, so a Revert that takes the removal back needs its own line or the trail says a folder was excluded when it never was. With it the trail is complete and self-correcting — it shows that a teacher excluded something and changed their mind, which is worth knowing when a problem is reported. Written only when the Revert took back at least one exclusion change (excludedItems.recordedOnClick)."
       },
       {
         "carries": "the course code — after the words 'new course' when the refusal came in the New Course wizard, so it can be told from the same refusal in Course Settings — which list it is in ('the shared folders', 'the shared files', 'the per-section folders', 'the per-section files', 'the marks list' or, for the curriculum folders offered a coverage map each, 'the curriculum folders'), the item name, and the reason sentence the teacher was shown (a specialNames sentence, never page content)",
@@ -3326,24 +3306,21 @@
       ]
     },
     "recordedOnClick": {
-      "rule": "`item excluded` and `item re-included` are written on the CLICK — the moment a name leaves or comes back to one of Course Settings' four Content Structure lists — whether or not the change is ever saved. A Revert that takes back unsaved exclusion changes writes ONE `exclusions reverted` line carrying how many names it put back (the count only, never the names), and nothing when it took back none. The count is taken against what THIS copy of the configuration last read or wrote, never against the file: a Revert discards exactly this copy's unsaved changes, and an exclusion another window saved meanwhile is not one of them (#152's implementation review, M1 — counting against the file reported a revert of a removal this window never made). A write of the configuration — Save, Add Section, any other writer — records no exclusion line of its own: the click already did. `item re-included` is written only for a name that WAS excluded.",
+      "rule": "`item excluded` and `item re-included` are written on the CLICK — the moment a name leaves or comes back to one of Course Settings' four Content Structure lists — whether or not the change could then be written. Edit > Undo takes a removal back, and has its own line. There is no Revert since #986. A write of the configuration — the change's own, Add Section, any other writer — records no exclusion line of its own: the click already did. `item re-included` is written only for a name that WAS excluded.",
       "why": "Russell's decision of 2026-09-06 (overnight/issues/09-item-excluded-trail-on-click.md), settled for #152 on 2026-09-26 after a first build had gone the other way. The trail exists so a problem reported next week can be looked into without asking the teacher to reproduce it, so it must hold the ATTEMPT: a teacher who removes a folder and then crashes, quits or loses the window before saving must still leave a trace. The click line alone was the #85 defect — a Revert left the trail saying a folder was excluded when it never was — and the revert event makes the trail self-correcting instead: it shows that a teacher excluded something and then changed their mind, which is itself worth knowing. A removal left unsaved and then saved by ANOTHER writer (Add Section from the sidebar) keeps its click line, which is what a comparison made at the write would have had to reconstruct.",
       "rejected": [
         "Record at the write, comparing the file before it with what was written (built first for #152, then withdrawn): a removal followed by a crash before Save leaves no trace at all, which is the failure rule 5 exists to prevent.",
         "Leave the click line and document the quirk: a line saying something happened when it did not is exactly the line rule 5 forbids.",
         "A buffer flushed at Save and cleared at Revert: it loses the attempt on a crash, the same as recording at the write."
       ],
-      "howToRunACase": "Make a course with `sharedFolders`, `perSectionFolders`, `sharedFiles`, `perSectionFiles` (folders on disk for the folder lists, one section) and a course_config.json holding them. Play `steps` in order through Course Settings: `remove` / `add` take `name` and `list` (`shared_folders`, `per_section_folders`, `shared_files`, `per_section_files`) and go through that list's own editor; `revert` is the Revert button; `save` is Save; `addSection` adds that section from the sidebar. `expect` is every exclusion line on the trail afterwards, in order: `event`, plus `scope` (`shared` or `per_section`), `kind` (`folder` or `file`) and `name` for the two item events, or `count` for `exclusions reverted`. Only the events, scopes, kinds, names and count are pinned — each app words its lines itself.",
+      "howToRunACase": "Make a course with `sharedFolders`, `perSectionFolders`, `sharedFiles`, `perSectionFiles` (folders on disk for the folder lists, one section) and a course_config.json holding them. Play `steps` in order through Course Settings: `remove` / `add` take `name` and `list` (`shared_folders`, `per_section_folders`, `shared_files`, `per_section_files`) and go through that list's own editor; `save` waits until the change has been written; `addSection` adds that section from the sidebar. `expect` is every exclusion line on the trail afterwards, in order: `event`, plus `scope` (`shared` or `per_section`), `kind` (`folder` or `file`) and `name` for the two item events. Only the events, scopes, kinds and names are pinned — each app words its lines itself.",
       "cases": [
         {"name": "a removal is written on the click", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"remove": {"name": "Labs", "list": "per_section_folders"}}], "expect": [{"event": "item excluded", "scope": "per_section", "kind": "folder", "name": "Labs"}]},
         {"name": "saving it writes no second line", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"remove": {"name": "Labs", "list": "per_section_folders"}}, {"save": true}], "expect": [{"event": "item excluded", "scope": "per_section", "kind": "folder", "name": "Labs"}]},
-        {"name": "a removal taken back by Revert leaves its line and a revert line", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"remove": {"name": "Labs", "list": "per_section_folders"}}, {"revert": true}], "expect": [{"event": "item excluded", "scope": "per_section", "kind": "folder", "name": "Labs"}, {"event": "exclusions reverted", "count": 1}], "why": "The trail shows the attempt and the change of mind — Russell's reason for the decision."},
         {"name": "an unsaved removal saved by adding a section keeps its click line, once", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"remove": {"name": "Labs", "list": "per_section_folders"}}, {"addSection": 2}], "expect": [{"event": "item excluded", "scope": "per_section", "kind": "folder", "name": "Labs"}], "why": "The case that recording at the write had to reconstruct. The click already wrote it."},
         {"name": "removed and added back: both lines", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"remove": {"name": "Labs", "list": "per_section_folders"}}, {"add": {"name": "Labs", "list": "per_section_folders"}}], "expect": [{"event": "item excluded", "scope": "per_section", "kind": "folder", "name": "Labs"}, {"event": "item re-included", "scope": "per_section", "kind": "folder", "name": "Labs"}]},
         {"name": "a file", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"remove": {"name": "Notes.md", "list": "shared_files"}}], "expect": [{"event": "item excluded", "scope": "shared", "kind": "file", "name": "Notes.md"}]},
-        {"name": "adding a name that was never excluded is not a re-inclusion", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"add": {"name": "Labs2", "list": "shared_folders"}}], "expect": []},
-        {"name": "a Revert that takes back no exclusion writes nothing", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"add": {"name": "Field Trips", "list": "shared_folders"}}, {"revert": true}], "expect": []},
-        {"name": "a Revert counts every name it puts back, in both scopes", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"remove": {"name": "Labs", "list": "per_section_folders"}}, {"remove": {"name": "Notes.md", "list": "shared_files"}}, {"revert": true}], "expect": [{"event": "item excluded", "scope": "per_section", "kind": "folder", "name": "Labs"}, {"event": "item excluded", "scope": "shared", "kind": "file", "name": "Notes.md"}, {"event": "exclusions reverted", "count": 2}]}
+        {"name": "adding a name that was never excluded is not a re-inclusion", "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Labs"], "sharedFiles": ["Notes.md"], "perSectionFiles": ["index.md", "Announcements.md"], "steps": [{"add": {"name": "Labs2", "list": "shared_folders"}}], "expect": []}
       ]
     }
   },
@@ -14186,7 +14163,7 @@
     },
     "renameFolder": {
       "sheetTitle": "Rename “{name}”",
-      "explanation": "This renames the folder on your Mac — in every section that has one — and points your pages’ links at the new name. It happens straight away, so Cancel in Settings will not undo it.",
+      "explanation": "This renames the folder on your Mac — in every section that has one — and points your pages’ links at the new name. It happens straight away.",
       "problems": {
         "empty": "Type the folder’s new name.",
         "unchanged": "That is already this folder’s name.",
@@ -14581,7 +14558,7 @@
       "rowCaptionNumbered": "Class pages are named “{word} 1”, “{word} 2” and so on.",
       "renameLockedNumbered": "This course numbers its pages one after another, so its word was chosen when the course was made and cannot be renamed here.",
       "renameLockedNumberedWhy": "A numbered course (class_page_scheme \"numbered\" — a club's “Week 1”, #267) shows the word but its Rename… button is DISABLED, with this sentence under it. Russell, 2026-09-24: a club's settings are chosen in the wizard and are not switchable afterwards. The rename itself is not the danger — the renamer reads pages through the course's scheme, so “Week 3” would become “Meeting 3” — but a club's page word, class folder, front-page heading and assistant noun are one choice, and renaming one of the four afterwards leaves a course none of the settings describes. The caption says the numbered shape, never “{word} 1, Day 1”, which no page in such a course is called. Proposed from the mac 2026-09-24; Windows owes both sentences and the disabled button.",
-      "explanation": "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away, so Cancel in Settings will not undo it. To change it back, rename it again; a backup of the whole course is saved first, as a last resort.",
+      "explanation": "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away. To change it back, rename it again; a backup of the whole course is saved first, as a last resort.",
       "proseIsLeftAlone": "Pages and sentences that mention a unit by number, other than the class pages themselves, are left as they are.",
       "proseIsLeftAloneWhy": "The 2026-09-01 decision, restated for a course already in use: the payload rewrite that pours 'by the end of Unit 3' as 'by the end of Module 3' runs only over content Plantoir ships, never over a teacher's own writing, where 'Unit 3 of the textbook' would be a false positive nobody could undo. So a course poured as Unit and renamed to Module keeps its prose — around 574 payload files carry such a sentence — and a shared task called 'Unit 2 Test' keeps its name. Said in the sheet, because otherwise the first teacher who compares the two would report it as a defect.",
       "lookingOver": "Looking over the course’s pages…",
@@ -14645,24 +14622,13 @@
       "why": "The caption under the four Content Structure lists in Course Settings. Proposed from Windows 2026-09-07, resolving a divergence: the two apps had worded the same rule differently since the day it was written (the mac in row 375, 2026-08-24; Windows a day later in its parity pass, because row 375’s Windows-notes cell never mentioned the callout), and neither sentence was pinned. Both halves matter. The FIRST is the promise that a teacher need not come here at all — preflight discovery appends anything new it finds at the top level. The SECOND is the one rule a teacher cannot infer and is not told anywhere else on this page: an exclusion is name-based and does not expire, so a folder removed here stays off the site even if it is deleted and made again in Obsidian, and only this page can undo it. That became more consequential, not less, after excluded_items was made authoritative at build time (GUI-IMPROVEMENTS row 377, the same day): preflight now DROPS an excluded name it finds back in a copy list. The mac’s wording said the exception in a six-word bracket — “(unless you have removed them here)” — and named no remedy; that was rejected as under-weight for a permanent, silent rule with a single escape. Windows’ wording was adopted with two changes. “on this page” became “here”, because the sibling sentence removeLeavesTheFolderOnDisk already says “Add it back here to include it again” and Windows was using two names for one place in one sentence; “in these lists” was rejected as more precise but breaking that parallel, and because no Plantoir sentence calls a mac Form a page. And “folders” became “folders and files”, because the caption sits under FOUR lists of which two are file lists, and the behaviour is identical for files — discovery appends top-level files (discover_shared_items / discover_section_items) and exclusion skips and drops them (build_site.py). Both apps had promised only the folder half, so a teacher who removed a file got the permanent, silent behaviour with nothing anywhere warning them. “pages” was rejected for the widened clause: discovery is not limited to .md, and “files” is the word the four list labels above the caption already use. ONE KNOWN EDGE, named here rather than papered over: “even if you make it again in Obsidian” is true when the name is remade as it was, which is the realistic case, and not when it is remade with different capitalisation. That is not a defect in the matching — exact, case-included matching is the RULE, stated in this same file at gradedFolders.choices.walk.excludedItems (“the same way preflight matches”) and reasoned in GUI-IMPROVEMENTS row 412: a case-insensitive answer would have the app believe a folder is excluded while the build published it. So a teacher who removes “Old Tests” and later makes “old tests” does get it published. What IS inconsistent is that _dropping_excluded_items lowercases both sides while every other consumer matches exactly, so build_site.py gives two answers in one file. Tracked in TODO.md (“_dropping_excluded_items matches excluded names case-insensitively…”) and as issue #99, with the warning that case-folding the live path would break walk.excludedItems and re-introduce what row 412 rejected. Not resolved here: it is a build-behaviour decision wanting its own piece, its own contract case and a verify.sh run."
     },
     "settingsSavedWhilePreviewing": {
-      "message": "A preview of this course is still showing the settings it started with. Press Preview Again to see what you just saved.",
-      "why": "Shown beside the Save confirmation in Course Settings when a preview of the course is open, with a Preview Again button that builds that preview afresh (issue #265, Russell's choice 2026-09-24). A preview bakes every setting in when its build starts - measured: 20 s after a save the served sidebar filter was unchanged - so a Save 'did nothing' to the page the teacher was looking at, and stopping and restarting showed the latest, one or more steps behind, which reads as random. About EVERY setting, not only the sidebar, so it names none. A caption, not a removal-blocked sentence: no `reason` key (Windows' NoBlockedSentenceInTheContractIsUnusedHere sweeps those). Rejected: rebuilding the preview automatically on every Save - it kills a page the teacher may be reading, for a Save that may have changed only the footer, and the preview can belong to another window."
+      "message": "Settings have changed. Press Preview to see their effect.",
+      "why": "Russell's words, 2026-12-22 (Round 42 item 30, #986). Shown in the strip under Course Settings when a change has been written while a preview of the course is up, with a button named Preview (`button`) that builds that preview afresh (issue #265). A preview bakes every setting in when its build starts, so a change does nothing to the page the teacher is looking at. About EVERY setting, so it names none. Several changes give this sentence once. A caption: no `reason` key. Rejected: rebuilding the preview automatically at every change - it kills a page the teacher may be reading, and the preview can belong to another window.",
+      "button": "Preview"
     },
     "settingsSavedWhilePublishing": {
       "message": "This course is being deployed right now, and that deploy uses the settings from before this save. Deploy again once it has finished to send what you just saved.",
       "why": "Shown instead of settingsSavedWhilePreviewing when a publish of the course is running (the plan review's A3). The publish read the settings when its build began, so it sends the earlier ones. 'Publish again' is advice that WORKS only because of app-rules.json -> buildFreshness's rule about something saved after the build started: until that rule (issue #265 fix round, 2026-09-24) the next Publish compared the course with the time the built page was WRITTEN, found this Save older, called the site up to date and sent the same old build while reporting success — the review's H1, a sentence promising the opposite of what happened. Said rather than blocked: the Save is right. No Preview Again button beside it, because a preview is refused while that course publishes."
-    },
-    "previewUsesSavedSettings": {
-      "message": "Course Settings has changes you have not saved, so this preview uses the settings as they were last saved.",
-      "why": "Shown where a preview's progress appears when the preview starts while Course Settings holds unsaved changes — in ANY window open on that folder, not only the one previewing (issue #265; the review's L1: with two windows the unsaved switches can be in the other one, and asking only the previewing window's copy said nothing). Unsaved edits live in memory and survive leaving the form, so the switches can say one thing and the preview another with nothing on screen explaining it. Rejected: saving automatically (a half-typed setting would be written without a Save) and refusing the preview (previewing the saved settings may be the point)."
-    },
-    "deployUsesSavedSettings": {
-      "message": "Course Settings has changes you have not saved, so this deploy uses the settings as they were last saved.",
-      "why": "Shown where a deploy's progress appears in the section window, and added to what the local assistant says, when a deploy starts while Course Settings holds unsaved changes in ANY window on that folder (issue #335; actsUseTheSavedSettings). The deploy reads the saved file for where it goes and for everything it builds — before #335 the Deploy button took the DESTINATION from the window's unsaved copy and everything else from the file, a publish half from each, to a place the approval card had not named. For ANY unsaved setting, not only a changed destination: the whole site is built from the saved file, as the preview's sentence already says. The banner is owned by the deploy, so a preview ending (which clears only a preview's own sentence) cannot take it away. A caption: `message`, never `reason`."
-    },
-    "schedulingUsesSavedSettings": {
-      "message": "Course Settings has changes you have not saved, so what is shown here is worked out from the settings as they were last saved. A deploy set now uses whatever is saved when it runs.",
-      "why": "Shown in the schedule sheet when Course Settings holds unsaved changes in any window on that folder (issue #335). The sheet's description, its refusal and what it records are worked out from the saved file; since #323 the run reads the file again when it fires, so the second sentence is true, and it is the whole of 'save first' without a second Save path. Rejected: a Save button in the sheet (director's ruling on #335's plan) — it would either duplicate Course Settings' validation, after-Save notice and trail line or skip them, and the unsaved edits may be in another window's copy. A caption: `message`, never `reason`."
     },
     "settingsCouldNotBeReadToDeploy": {
       "message": "{course}’s settings could not be read just now, so there is no telling where to deploy it. Open Course Settings, check them and save, then try again.",
@@ -23130,8 +23096,6 @@
     "localeLabel": "Language and region",
     "localeCaption": "Used for dates and the words on your website’s own pages.",
     "colourSchemeNoneChosen": "Standard colours (none chosen)",
-    "saveHeldBack": "Save is held back until Deploying is fixed: {reason}",
-    "saveHeldBackReason": "{reason} is the destination's own sentence, unchanged: app-rules.json → configurationRules (the deploy-folder and Cloudflare Account ID problems).",
     "couldNotBeSavedTitle": "The settings for {course} couldn’t be saved.",
     "couldNotBeSavedMessage": "Make sure your working folder is available and has free space, then try again.",
     "printingHeader": "Printing",
@@ -23147,7 +23111,7 @@
     "printingNotPrinted": "Not printed",
     "printingCaption": "Used on pages whose settings say printable: true, when a student or you press Print.",
     "printingSampleTitle": "Page title",
-    "where": "localeLabel names the locale picker in Course Settings AND in the new-course wizard, so the setting has one name wherever it is chosen; localeCaption sits under it in Course Settings. colourSchemeNoneChosen is the colour-scheme picker's entry for a section with no scheme chosen. saveHeldBack is said beside Save (savingSettings.whatEnablesSave). couldNotBeSavedTitle and couldNotBeSavedMessage are the alert for a change that could not be written after a second try (savingSettings.whenAChangeIsWritten), with one OK button; {course} is the course's code as the teacher sees it. The printing* keys are Course Settings' Printing section (#454), between Footer and Content Structure: printingHeader heads it; printingSchoolName labels the school name field (file-formats.json → print_school_name); printingBlanks heads three switches labelled printingBlankName, printingBlankDate and printingBlankClassNumber (print_blanks); printingSchoolNameGoes and printingCourseCodeGoes label two pickers offering printingTopLeft, printingBottomLeft and printingNotPrinted (print_school_name_at, print_course_code_at: header_left, footer_left, none); printingCaption sits under the section, beside a sketch of a page's corners.",
+    "where": "localeLabel names the locale picker in Course Settings AND in the new-course wizard, so the setting has one name wherever it is chosen; localeCaption sits under it in Course Settings. colourSchemeNoneChosen is the colour-scheme picker's entry for a section with no scheme chosen. couldNotBeSavedTitle and couldNotBeSavedMessage are the alert for a change that could not be written after a second try (savingSettings.whenAChangeIsWritten), with one OK button; {course} is the course's code as the teacher sees it. The printing* keys are Course Settings' Printing section (#454), between Footer and Content Structure: printingHeader heads it; printingSchoolName labels the school name field (file-formats.json → print_school_name); printingBlanks heads three switches labelled printingBlankName, printingBlankDate and printingBlankClassNumber (print_blanks); printingSchoolNameGoes and printingCourseCodeGoes label two pickers offering printingTopLeft, printingBottomLeft and printingNotPrinted (print_school_name_at, print_course_code_at: header_left, footer_left, none); printingCaption sits under the section, beside a sketch of a page's corners.",
     "why": "#369 (2026-09-27): Course Settings' first settings row read “Language / region (Quartz locale)” from v1.1.0 to v1.4.0, naming the site builder in a label a teacher reads (CLAUDE.md rule 1), and it was the first row in plantoir.app's headline picture. The label scan that found it (userFacingLabelWords) found one more: “Quartz default (none chosen)” in the colour-scheme picker. The wizard said “Language / region”; both now say the same thing. REJECTED: keeping “locale” in brackets (a word only a developer uses); putting these in AssistWording (they are not the assistant's words)."
   },
   "userFacingLabelWords": {
@@ -23341,7 +23305,7 @@
     },
     "casesWhy": "base = the file as this window last read or wrote it; onDisk = the file now; mine = this window now; written = what the Save puts in the file (and this window then holds). keptFromElsewhere and replacedChangesFromElsewhere are sorted key names, and are what the 'settings saved' trail line reports.",
     "whenAChangeIsWritten": {
-      "rule": "Each finished change in Course Settings is written to course_config.json at once and is one step on Edit > Undo. A control whose value is whole the moment it is chosen (a switch, a pop-up menu, a tick, an emoji, a folder chosen in the chooser, a list's add or remove) is finished then. Typed text is finished when the teacher presses Return or leaves the field, never at a keystroke; the footer box also once footerPauseSeconds have passed without typing. Only the value being typed waits: another setting changed meanwhile is written without it. A change made while a write is under way is written after that write ends, in the order made, each as its own step. One action that changes several keys is one step, and Undo makes a key that was absent absent again. A write that finds nothing changed makes no step and no trail line. Nothing says 'Saved'. A write that fails is tried once more at once; if that fails too, the alert courseSettingsWording.couldNotBeSavedTitle / couldNotBeSavedMessage is shown once, the change stays on screen, and the next write carries it. A write refused because another change is under way, and a write stopped part way, keep their own words.",
+      "rule": "Each finished change in Course Settings is written to course_config.json at once and is one step on Edit > Undo. A control whose value is whole the moment it is chosen (a switch, a pop-up menu, a tick, an emoji, a folder chosen in the chooser, a list's add or remove) is finished then. Typed text is finished when the teacher presses Return or leaves the field, never at a keystroke; the footer box also once footerPauseSeconds have passed without typing. Only the value being typed waits: another setting changed meanwhile is written without it. A change made while a write is under way is written after that write ends, in the order made, each as its own step. Adding a folder to a list is one `addFolder` step holding both the folder made on disk and its name in the list, so one Undo takes both back; a folder that could not be made is not made later once its name has left the list. One action that changes several keys is one step, and Undo makes a key that was absent absent again. A write that finds nothing changed makes no step and no trail line. Nothing says 'Saved'. A write that fails is tried once more at once; if that fails too, the alert courseSettingsWording.couldNotBeSavedTitle / couldNotBeSavedMessage is shown once, the change stays on screen, and the next write carries it. A write refused because another change is under way, and a write stopped part way, keep their own words. While a change is not written, a row at the bottom of the form says so, with a Try Again button: beside its own sentence for a refused change, and beside couldNotBeSavedTitle for one that failed a second time (the row stays after the alert is closed) and for a change still waiting when the teacher answers Not Now to the offer to put back a write that stopped part way. Try Again writes what waits with nothing else changed, the field that has the keyboard included. The row stays until nothing waits: the change is written, by Try Again or by a later write, or the control is put back to what the file holds. A change already finished when an earlier write stopped part way is kept on screen and written once the teacher has answered with Put It Back. Both alerts, couldNotBeSavedTitle's and the offer to put back, belong to the course's page and show whichever of its tabs is chosen, since a field's write can fail after the teacher has gone to Planning.",
       "why": "#986, ruled by Russell 2026-11-18 (rulings 1, 2, 6 and 10) and 2026-12-22 (Round 42 items 29, 41 and 42). A keystroke is not a finished value, and every write can race a build that is reading the file.",
       "footerPauseSeconds": 2,
       "trail": "One `settings saved` line for each write that changed something, naming the settings written by their top-level keys, never what the footer or another typed field holds.",
@@ -23357,598 +23321,7 @@
         { "control": "footerBox", "key": "footer_html", "before": "", "after": "<p>CC BY 4.0</p>", "writtenWhen": "editEndsOrPause" }
       ]
     },
-    "whatEnablesSave": {
-      "rule": "Save is enabled exactly when this window's copy of the course's settings differs from what it last read or wrote — compared over EVERY top-level key of course_config.json, course-wide and per-section alike — and no problem holds it back. Revert is enabled exactly when the copy differs. A problem with where the course publishes (configurationRules: the deploy folder, the Cloudflare Account ID on this Mac, an additional destination) holds Save back ONLY when the unsaved changes move where the course publishes — the primary destination, its folder, or any additional destination, compared with what this window last read or wrote. Otherwise Save proceeds and the problem stays reported where it always was, under Deploying. When Save is held back, courseSettingsWording.saveHeldBack is said beside Save with the problem's own sentence as {reason}, and the trail says `settings save held back` once per visit to the course.",
-      "why": "#364 (v1.4.0's dark marketing picture showed Save apparently enabled on a freshly opened course) and #373 (Russell, 2026-09-27: a change made only on a section's page did not enable Save) were filed as one comparison wrong in both directions. Measured on dev fb191f7c with the course in #364's picture, in the real window, in light and dark, in Debug and Release, pressing the real per-section control through accessibility: the comparison is right both ways — a fresh course reads clean, and every per-section change enables Save and Revert. #364's own picture proves it: Revert is disabled in the same frame, (38,38,38), and Save cannot be enabled while Revert is not; Save was a DISABLED accent button, (17,70,126), with a dimmed label (155,177,201), which reads as enabled on a dark window. So the look was fixed (Save wears the accent only when it can be pressed — mac-visual, not in this contract) and both directions are pinned here. The one path that kept Save grey after a per-section change was a destination problem: a local_folder course whose folder is missing on THIS Mac, or a Cloudflare course with no Account ID on this Mac, blocked every save, and nothing near Save said why. That block now applies only to an edit that moves the destination, because a destination already broken on disk is not made worse by saving a colour scheme — the likeliest real #373 (director's ruling on the plan review, 2026-09-29). REJECTED: rewriting the comparison per key or normalising on load (it is not wrong, and normalising on load would itself dirty a fresh form or write changes nobody asked for); `.tint(.gray)` on a disabled accent Save (unmeasured); the system default-button (Return would save from any field).",
-      "perSectionKeys": [
-        "emojis.sections.section<N>",
-        "color_schemes.section<N>",
-        "fonts.sections.section<N>",
-        "show_section_marker.sections.section<N>",
-        "show_grade_in_title.sections.section<N>",
-        "custom_domains.sections.section<N>"
-      ],
-      "perSectionKeysWhy": "Every per-section key a Save writes. Each top-level name is checked against file-formats.json → courseConfigKeys, so a per-section key added later has to be listed here to be tested.",
-      "baseShape": {
-        "class_folder": "All Classes",
-        "color_schemes": {
-          "section1": "quartz-standard",
-          "section2": "quartz-standard"
-        },
-        "course_code": "ICS3U",
-        "course_name": "Intro to Comp Sci",
-        "curriculum_folder": "Curriculum",
-        "curriculum_folders": [
-          "Curriculum",
-          "College Board Curriculum"
-        ],
-        "custom_short_name": "",
-        "deploy_target": "netlify",
-        "emojis": {
-          "sections": {
-            "section1": "📚",
-            "section2": "📚"
-          }
-        },
-        "expandable": [
-          "Concepts",
-          "Warm-Ups",
-          "Explorations",
-          "Exercises",
-          "Programs",
-          "Discussions",
-          "Portfolios",
-          "Tutorials",
-          "Setup",
-          "Style",
-          "Tasks",
-          "College Board Curriculum"
-        ],
-        "expandOnFolderClick": false,
-        "fonts": {
-          "default": {
-            "body": "Helvetica, Arial",
-            "code": "IBM Plex Mono",
-            "header": "Helvetica, Arial"
-          },
-          "sections": {
-            "section1": {
-              "body": "Helvetica, Arial",
-              "code": "IBM Plex Mono",
-              "header": "Helvetica, Arial"
-            },
-            "section2": {
-              "body": "Helvetica, Arial",
-              "code": "IBM Plex Mono",
-              "header": "Helvetica, Arial"
-            }
-          }
-        },
-        "footer_html": "",
-        "graded_folders": [
-          "Tasks"
-        ],
-        "hidden": [
-          "Curriculum",
-          "Learning Goals.md",
-          "Help Sessions.md",
-          "Key Links.md",
-          "Private Notes.md",
-          "Scratch Page.md",
-          "Media",
-          "College Board Curriculum"
-        ],
-        "include_coverage_notes": true,
-        "include_curriculum_coverage": true,
-        "include_curriculum_pages": true,
-        "locale": "en-US",
-        "num_sections": 2,
-        "per_section_files": [
-          "Key Links.md",
-          "Private Notes.md",
-          "Scratch Page.md"
-        ],
-        "per_section_folders": [
-          "All Classes"
-        ],
-        "prepopulate_example_content": true,
-        "section_numbers": [
-          1,
-          2
-        ],
-        "shared_files": [
-          "Learning Goals.md",
-          "Help Sessions.md"
-        ],
-        "shared_folders": [
-          "Concepts",
-          "Warm-Ups",
-          "Explorations",
-          "Exercises",
-          "Programs",
-          "Discussions",
-          "Portfolios",
-          "Tutorials",
-          "Setup",
-          "Style",
-          "Tasks",
-          "Curriculum",
-          "College Board Curriculum"
-        ],
-        "show_grade_in_title": {
-          "sections": {
-            "section1": true,
-            "section2": true
-          }
-        },
-        "show_reading_time": false,
-        "show_section_marker": {
-          "sections": {
-            "section1": true,
-            "section2": true
-          }
-        },
-        "unit_word": "Unit",
-        "use_lcs_terminology": false,
-        "use_skeleton": false
-      },
-      "baseShapeWhy": "The ICS3U course in #364's picture (plantoir.app's courses-light/dark.png), with its destination changed from a folder on one Mac to Netlify so no case depends on a folder that exists only there (plan review S1). course_code is replaced by the test's own fixture code.",
-      "casesWhy": "Each case's configuration is baseShape with `set` applied (top-level keys replaced) and `remove` removed. {missingFolder} and {anotherMissingFolder} are absolute paths that do not exist and {existingFolder} a writable folder that does, made by the test. A change is either {\"section\": N, \"key\": <a perSectionKeys entry>, \"value\": …} — made through the control's own binding — or {\"setting\": \"deployTarget\" | \"deployFolderPath\", \"value\": …}, or {\"setting\": \"addAdditionalDestination\", \"type\": …, \"path\": …}. A font value is the section's whole choice. `written` and `unchanged` are paths into the file after Save.",
-      "freshOpenCases": [
-        {
-          "name": "the course in #364's picture",
-          "set": {},
-          "remove": []
-        },
-        {
-          "name": "curriculum_folder only, no list (a course from before #128)",
-          "set": {},
-          "remove": [
-            "curriculum_folders"
-          ]
-        },
-        {
-          "name": "graded_folders absent (never asked)",
-          "set": {},
-          "remove": [
-            "graded_folders"
-          ]
-        },
-        {
-          "name": "a custom domain in the OLD bare-string shape",
-          "set": {
-            "custom_domains": {
-              "sections": {
-                "section1": "ics3u.school.ca"
-              }
-            }
-          },
-          "remove": []
-        },
-        {
-          "name": "emojis, color_schemes, fonts and footer_html absent",
-          "set": {},
-          "remove": [
-            "emojis",
-            "color_schemes",
-            "fonts",
-            "footer_html"
-          ]
-        },
-        {
-          "name": "a club, with the three words it recorded",
-          "set": {
-            "unit_word": "Meeting",
-            "class_page_scheme": "numbered",
-            "front_page_heading": "Most Recent Meeting",
-            "class_noun": "meeting",
-            "custom_short_name": "Robots"
-          },
-          "remove": []
-        },
-        {
-          "name": "show_grade_in_title as the legacy course-wide Bool",
-          "set": {
-            "show_grade_in_title": false
-          },
-          "remove": []
-        },
-        {
-          "name": "a stored emoji holding two (a hand edit)",
-          "set": {
-            "emojis": {
-              "sections": {
-                "section1": "📚🔬",
-                "section2": "📚"
-              }
-            }
-          },
-          "remove": [],
-          "why": "The emoji field always settles on one emoji and used to write the one it kept the moment the form appeared, so this course read as changed on open (plan review, finding 11). The stored value is now read as one emoji; the file keeps what it has until the teacher chooses."
-        },
-        {
-          "name": "printing settings, with an unknown blank and an unknown place (#454)",
-          "set": {
-            "print_school_name": "Juniper Hollow Collegiate",
-            "print_blanks": ["class_number", "seat"],
-            "print_school_name_at": "top",
-            "print_course_code_at": "none"
-          },
-          "remove": [],
-          "why": "The Printing section reads an unknown blank as nothing and an unknown place as the default place (printablePages.corners), and must do so WITHOUT writing its reading back: a course a newer app or a hand edit gave a value this app does not know opens clean, and keeps that value until the teacher changes the setting."
-        },
-        {
-          "name": "a print_blanks of null opens clean (#537)",
-          "set": {
-            "print_blanks": null
-          },
-          "remove": [],
-          "why": "Proposed from the mac with #537 (2026-10-16). A null list reads as Name and Date, the build's reading (printablePages.corners → \"blanks of null are the default\"), and the reading is never written back: the null stays in the file until the teacher changes the setting, so a course holding it opens clean. Windows' getter already reads null as absent; what goes red there is CourseSettingsSaveTests' count of the cases (9, now 10) — see the mac issue #537's windows note."
-        }
-      ],
-      "freshOpenExpect": {
-        "dirty": false,
-        "saveEnabled": false,
-        "revertEnabled": false
-      },
-      "perSectionEditCases": [
-        {
-          "name": "a section's header emoji",
-          "set": {},
-          "change": {
-            "section": 1,
-            "key": "emojis.sections.section<N>",
-            "value": "🔬"
-          },
-          "written": [
-            {
-              "path": [
-                "emojis",
-                "sections",
-                "section1"
-              ],
-              "value": "🔬"
-            }
-          ],
-          "unchanged": [
-            {
-              "path": [
-                "emojis",
-                "sections",
-                "section2"
-              ],
-              "value": "📚"
-            }
-          ]
-        },
-        {
-          "name": "a section's colour scheme — #373's example",
-          "set": {},
-          "change": {
-            "section": 2,
-            "key": "color_schemes.section<N>",
-            "value": "coastal-breeze"
-          },
-          "written": [
-            {
-              "path": [
-                "color_schemes",
-                "section2"
-              ],
-              "value": "coastal-breeze"
-            }
-          ],
-          "unchanged": [
-            {
-              "path": [
-                "color_schemes",
-                "section1"
-              ],
-              "value": "quartz-standard"
-            }
-          ]
-        },
-        {
-          "name": "a section's code font",
-          "set": {},
-          "change": {
-            "section": 1,
-            "key": "fonts.sections.section<N>",
-            "value": {
-              "header": "Helvetica, Arial",
-              "body": "Helvetica, Arial",
-              "code": "Fira Code"
-            }
-          },
-          "written": [
-            {
-              "path": [
-                "fonts",
-                "sections",
-                "section1",
-                "code"
-              ],
-              "value": "Fira Code"
-            }
-          ],
-          "unchanged": [
-            {
-              "path": [
-                "fonts",
-                "sections",
-                "section2",
-                "code"
-              ],
-              "value": "IBM Plex Mono"
-            }
-          ]
-        },
-        {
-          "name": "a section's marker",
-          "set": {},
-          "change": {
-            "section": 2,
-            "key": "show_section_marker.sections.section<N>",
-            "value": false
-          },
-          "written": [
-            {
-              "path": [
-                "show_section_marker",
-                "sections",
-                "section2"
-              ],
-              "value": false
-            }
-          ],
-          "unchanged": [
-            {
-              "path": [
-                "show_section_marker",
-                "sections",
-                "section1"
-              ],
-              "value": true
-            }
-          ]
-        },
-        {
-          "name": "a section's grade in its title",
-          "set": {},
-          "change": {
-            "section": 2,
-            "key": "show_grade_in_title.sections.section<N>",
-            "value": false
-          },
-          "written": [
-            {
-              "path": [
-                "show_grade_in_title",
-                "sections",
-                "section2"
-              ],
-              "value": false
-            }
-          ],
-          "unchanged": [
-            {
-              "path": [
-                "show_grade_in_title",
-                "sections",
-                "section1"
-              ],
-              "value": true
-            }
-          ]
-        },
-        {
-          "name": "a section's custom domain",
-          "set": {},
-          "change": {
-            "section": 1,
-            "key": "custom_domains.sections.section<N>",
-            "destinationType": "netlify",
-            "value": "ics3u.school.ca"
-          },
-          "written": [
-            {
-              "path": [
-                "custom_domains",
-                "sections",
-                "section1",
-                "netlify"
-              ],
-              "value": "ics3u.school.ca"
-            }
-          ],
-          "unchanged": []
-        },
-        {
-          "name": "a section's grade, on a course with the legacy course-wide false",
-          "set": {
-            "show_grade_in_title": false
-          },
-          "change": {
-            "section": 2,
-            "key": "show_grade_in_title.sections.section<N>",
-            "value": true
-          },
-          "written": [
-            {
-              "path": [
-                "show_grade_in_title",
-                "sections",
-                "section2"
-              ],
-              "value": true
-            }
-          ],
-          "unchanged": [
-            {
-              "path": [
-                "show_grade_in_title",
-                "sections",
-                "section1"
-              ],
-              "value": false
-            }
-          ],
-          "why": "The legacy Bool is replaced by the per-section map the first time a section is set. It used to be replaced by an EMPTY map, so section 1 silently read the default, true: a change to one section turned another's grade back on (plan review, finding 10). Every section is now seeded with the legacy value first. KNOWN GAP (#373 review, N6): a section ADDED after that seeding has no entry and reads the default, on, where the untouched legacy Bool would have given it off. Closing it needs a course-wide default inside the map that build_site.py and Windows read too, so it is not done here; only a course with the pre-per-section Bool that has already been toggled can meet it."
-        }
-      ],
-      "perSectionEditExpect": {
-        "dirty": true,
-        "saveEnabled": true,
-        "revertEnabled": true
-      },
-      "heldBackCases": [
-        {
-          "name": "a folder missing on this Mac does not hold back a section's change",
-          "set": {
-            "deploy_target": "local_folder",
-            "deploy_folder_path": "{missingFolder}"
-          },
-          "cloudflareAccountIDOnThisMac": "",
-          "changes": [
-            {
-              "section": 2,
-              "key": "color_schemes.section<N>",
-              "value": "coastal-breeze"
-            }
-          ],
-          "expect": {
-            "saveEnabled": true,
-            "revertEnabled": true,
-            "heldBack": false
-          },
-          "why": "The folder is already in the file; saving a colour scheme cannot make that worse. Before 2026-09-29 this was held back, silently — the likeliest real #373."
-        },
-        {
-          "name": "a Cloudflare course with no Account ID on this Mac saves a section's change",
-          "set": {
-            "deploy_target": "cloudflare_pages"
-          },
-          "cloudflareAccountIDOnThisMac": "",
-          "changes": [
-            {
-              "section": 1,
-              "key": "emojis.sections.section<N>",
-              "value": "🔬"
-            }
-          ],
-          "expect": {
-            "saveEnabled": true,
-            "revertEnabled": true,
-            "heldBack": false
-          }
-        },
-        {
-          "name": "moving the course to a folder that does not exist is held back, and says why",
-          "set": {},
-          "cloudflareAccountIDOnThisMac": "",
-          "changes": [
-            {
-              "setting": "deployTarget",
-              "value": "local_folder"
-            },
-            {
-              "setting": "deployFolderPath",
-              "value": "{missingFolder}"
-            }
-          ],
-          "expect": {
-            "saveEnabled": false,
-            "revertEnabled": true,
-            "heldBack": true,
-            "check": "deploy folder",
-            "sentence": "courseSettingsWording.saveHeldBack",
-            "reason": "That folder doesn’t exist — use Choose… to pick or create one."
-          }
-        },
-        {
-          "name": "moving the course to a folder that exists saves",
-          "set": {},
-          "cloudflareAccountIDOnThisMac": "",
-          "changes": [
-            {
-              "setting": "deployTarget",
-              "value": "local_folder"
-            },
-            {
-              "setting": "deployFolderPath",
-              "value": "{existingFolder}"
-            }
-          ],
-          "expect": {
-            "saveEnabled": true,
-            "revertEnabled": true,
-            "heldBack": false
-          }
-        },
-        {
-          "name": "moving a folder that is missing to another missing folder is held back",
-          "set": {
-            "deploy_target": "local_folder",
-            "deploy_folder_path": "{missingFolder}"
-          },
-          "cloudflareAccountIDOnThisMac": "",
-          "changes": [
-            {
-              "setting": "deployFolderPath",
-              "value": "{anotherMissingFolder}"
-            }
-          ],
-          "expect": {
-            "saveEnabled": false,
-            "revertEnabled": true,
-            "heldBack": true,
-            "check": "deploy folder",
-            "sentence": "courseSettingsWording.saveHeldBack",
-            "reason": "That folder doesn’t exist — use Choose… to pick or create one."
-          }
-        },
-        {
-          "name": "moving the course to Cloudflare Pages on a Mac with no Account ID is held back",
-          "set": {},
-          "cloudflareAccountIDOnThisMac": "",
-          "changes": [
-            {
-              "setting": "deployTarget",
-              "value": "cloudflare_pages"
-            }
-          ],
-          "expect": {
-            "saveEnabled": false,
-            "revertEnabled": true,
-            "heldBack": true,
-            "check": "cloudflare account id",
-            "sentence": "courseSettingsWording.saveHeldBack",
-            "reason": "Paste your Cloudflare Account ID."
-          }
-        },
-        {
-          "name": "adding a second destination in a folder that does not exist is held back",
-          "set": {},
-          "cloudflareAccountIDOnThisMac": "",
-          "changes": [
-            {
-              "setting": "addAdditionalDestination",
-              "type": "local_folder",
-              "path": "{missingFolder}"
-            }
-          ],
-          "expect": {
-            "saveEnabled": false,
-            "revertEnabled": true,
-            "heldBack": true,
-            "check": "additional destination",
-            "sentence": "courseSettingsWording.saveHeldBack",
-            "reason": "That folder doesn’t exist — use Choose… to pick or create one."
-          }
-        }
-      ],
-      "heldBackTrail": "`settings save held back` (activityTrail.mustRecord) carries the course and the check's name as `check` above — never the path or the ID — and is written once per visit, on the change into the held-back state."
-    }
+    "theStrip": {"rule": "There is no Save, no Revert, no Command-S and no word about unsaved settings anywhere (#986). Under the form one strip shows only when there is something to do. Every write works out its own sentences (specialNames.settingsSaved*, settingsSaveReplacedSidebarChange and the scheduledDeploys sentences); each sentence is there once however many changes were made. A later write does not take away a sentence that is still true: the sidebar list replaced from elsewhere stays; the sentence saying where a scheduled deploy will go stays only while that deploy is still set for the same moment AND the course, as its file says, still deploys to the places the sentence names, unless the later write has a new sentence for the same section. It goes as soon as the settings are read again and the course deploys somewhere else, so an Edit > Undo of the change takes the sentence away itself, with no further write. The sentence that a scheduled deploy cannot go ahead is said again by every write that finds it true, goes at the first write that does not, and goes in the same way when the settings are read again and the course deploys somewhere else. The sentences about a running preview or deploy are always the latest write's."}
   },
   "workLeases": {
     "note": "A work lease is a file under courses/.internal/activity/ saying which process is doing what to a course or a folder, so another window, another copy of Plantoir or an assistant working from outside can leave that work alone. Its FORMAT is file-formats.json -> workLease. This block is the rules every READER shares. #245 (the import's staging folders) wrote the first of them - who counts as alive (liveness) - and #156 (builds, previews and deploys, both ways) added the second beside it - who stands in whose way (declining) - rather than a second reader.",
@@ -26370,25 +25743,20 @@
     ]
   },
   "actsUseTheSavedSettings": {
-    "rule": "Every act that sends a site somewhere or sets a deploy reads the course's settings as SAVED in its file at that moment: the Deploy button, the assistant pressing it, the assistant deploying with no window open, and the schedule sheet (what it shows, what it refuses, and what it writes). Unsaved Course Settings edits change none of them. When such an act starts while ANY window holds unsaved edits for that course, the teacher is told, in the same place and the same way the preview already tells them (specialNames.previewUsesSavedSettings). When the file cannot be read, the act is refused with specialNames.settingsCouldNotBeReadToDeploy and the window's copy is never used instead.",
-    "why": "Issue #335. Course Settings edits live in the shared in-memory configuration until Save. The Deploy button, the local assistant's deploy through an open section window and the schedule sheet read that copy, so an unsaved destination edit produced a MIXED publish: the destination (for example --to-folder) from memory, the site and any site id or name from the file, which the launcher's deploy reads. Since #322 the approval card reads the file, so the card could name Netlify while the window deployed to an unsaved folder; since #323 a scheduled run reads the file when it fires, so the sheet could promise a folder while the run went to Netlify, or refuse over a destination nobody had saved. One rule now covers preview, deploy, schedule and both assistants.",
+    "rule": "Every act that sends a site somewhere or sets a deploy reads the course's settings as SAVED in its file at that moment: the Deploy button, the assistant pressing it, the assistant deploying with no window open, and the schedule sheet (what it shows, what it refuses, and what it writes). What a window holds and has not written yet (a field still being typed in, a change that could not be written) changes none of them, and nothing is said about it (#986). When the file cannot be read, the act is refused with specialNames.settingsCouldNotBeReadToDeploy and the window's copy is never used instead.",
+    "why": "Issue #335. Until #986 Course Settings kept its edits in the shared in-memory configuration until Save. The Deploy button, the local assistant's deploy through an open section window and the schedule sheet read that copy, so an unsaved destination edit produced a MIXED publish: the destination (for example --to-folder) from memory, the site and any site id or name from the file, which the launcher's deploy reads. The approval card (#322) and a scheduled run (#323) read the file too, so each could name one place while the window deployed to another. Since #986 a finished change is written at once, so the window's copy differs from the file only while a field is being typed in or a change could not be written; reading the file keeps preview, deploy, schedule and both assistants on one rule in those moments too.",
     "rejected": [
-      "Saving automatically before the act: it would write a half-typed setting (the preview's precedent, #265).",
-      "Refusing the act while anything is unsaved: deploying the saved settings may be the point.",
-      "Using the unsaved edits for everything: the card, both assistants, the launcher's deploy and the scheduled run all read the file, so one act following memory is the odd one out and the publish is mixed.",
-      "Fixing only the schedule sheet: it leaves the worse half, a deploy to an unsaved destination while the card named the saved one.",
-      "A notice only when the DESTINATION differs: the whole site is built from the saved file, and the preview's notice fires for any unsaved edit; the trail line still records whether the destination differed.",
-      "A Save button in the schedule sheet (director's ruling): a second Save path would duplicate or skip Course Settings' checks, notices and trail line, and the unsaved edits may be in another window. Since #323 a Save after scheduling is honoured anyway.",
-      "Refreshing the window's copy from disk before the act: it would throw away the teacher's unsaved edits."
+      "Writing what the window holds before the act: it would write a half-typed setting (the preview's precedent, #265).",
+      "Refusing the act while the window holds something not written: deploying the settings in the file may be the point.",
+      "Using what the window holds for everything: the card, both assistants, the launcher's deploy and the scheduled run all read the file, so one act following memory is the odd one out and the publish is mixed.",
+      "Fixing only the schedule sheet: it leaves the worse half, a deploy to a destination not in the file while the card named the one that is.",
+      "Saying at the act that Course Settings holds unsaved changes, which #335 did: a finished change is written at once, and one that could not be written is said in Course Settings, with Try Again (#986).",
+      "Refreshing the window's copy from disk before the act: it would throw away what the teacher is typing."
     ],
     "sentences": [
-      "deployUsesSavedSettings",
-      "schedulingUsesSavedSettings",
-      "settingsCouldNotBeReadToDeploy",
-      "previewUsesSavedSettings"
+      "settingsCouldNotBeReadToDeploy"
     ],
-    "trailEvent": "deploy used the saved settings",
-    "shape": "act is deployNow (the Deploy button), assistantDeployThroughWindow (the local assistant pressing it) or scheduleSheet. saved is the course_config.json keys on disk; unsavedInWindow the keys the window's in-memory copy holds on top of them (empty: nothing unsaved); savedFileIsNotJSON replaces the file with text that does not parse. savedDeployedBefore lists the destination types section 1 has been deployed to (a marker exists). A deploy_folder_path of {folder} is an existing folder made for the case. expect.destinations lists the destination types the act would send the site to; expect.refusal names the refusal (a scheduledDeployRefusals key, or the specialNames key); expect.schedulable for the sheet; expect.notice is the specialNames key shown, or null.",
+    "shape": "act is deployNow (the Deploy button), assistantDeployThroughWindow (the local assistant pressing it) or scheduleSheet. saved is the course_config.json keys on disk; unsavedInWindow the keys the window's in-memory copy holds on top of them (empty: nothing unsaved); savedFileIsNotJSON replaces the file with text that does not parse. savedDeployedBefore lists the destination types section 1 has been deployed to (a marker exists). A deploy_folder_path of {folder} is an existing folder made for the case. expect.destinations lists the destination types the act would send the site to; expect.refusal names the refusal (a scheduledDeployRefusals key, or the specialNames key); expect.schedulable for the sheet.",
     "cases": [
       {
         "name": "a deploy uses the saved destination, not the unsaved one",
@@ -26406,13 +25774,12 @@
         "expect": {
           "destinations": [
             "netlify"
-          ],
-          "notice": "deployUsesSavedSettings"
+          ]
         },
         "why": "The reported shape: before #335 the window sent local_folder."
       },
       {
-        "name": "the assistant pressing the window's Deploy does the same, and says so",
+        "name": "the assistant pressing the window's Deploy does the same",
         "act": "assistantDeployThroughWindow",
         "saved": {
           "deploy_target": "netlify"
@@ -26427,10 +25794,9 @@
         "expect": {
           "destinations": [
             "netlify"
-          ],
-          "notice": "deployUsesSavedSettings"
+          ]
         },
-        "why": "The same act as the button, reached through the window controller the local assistant presses; since #322 the assistant itself read the file, so it and the window disagreed. The notice is shown in the window AND added to what the assistant says."
+        "why": "The same act as the button, reached through the window controller the local assistant presses; since #322 the assistant itself read the file, so it and the window disagreed."
       },
       {
         "name": "the schedule sheet refuses from the saved settings",
@@ -26446,8 +25812,7 @@
         "expect": {
           "schedulable": false,
           "refusal": "neverDeployed",
-          "refusalNames": "Netlify",
-          "notice": "schedulingUsesSavedSettings"
+          "refusalNames": "Netlify"
         },
         "why": "The saved Netlify destination has never been deployed to, which is what the run would meet."
       },
@@ -26466,48 +25831,9 @@
           "schedulable": true,
           "destinations": [
             "local_folder"
-          ],
-          "notice": "schedulingUsesSavedSettings"
+          ]
         },
         "why": "Proves the direction: the unsaved never-deployed Netlify is not what the sheet refuses over."
-      },
-      {
-        "name": "nothing unsaved, nothing said",
-        "act": "deployNow",
-        "saved": {
-          "deploy_target": "netlify"
-        },
-        "unsavedInWindow": {},
-        "savedDeployedBefore": [
-          "netlify"
-        ],
-        "expect": {
-          "destinations": [
-            "netlify"
-          ],
-          "notice": null
-        },
-        "why": "The notice is about unsaved edits, and there are none."
-      },
-      {
-        "name": "any unsaved setting is said, not only a destination",
-        "act": "deployNow",
-        "saved": {
-          "deploy_target": "netlify"
-        },
-        "unsavedInWindow": {
-          "footer_html": "<p>An unsaved footer</p>"
-        },
-        "savedDeployedBefore": [
-          "netlify"
-        ],
-        "expect": {
-          "destinations": [
-            "netlify"
-          ],
-          "notice": "deployUsesSavedSettings"
-        },
-        "why": "Any unsaved setting changes the built site, the same as the preview's rule."
       },
       {
         "name": "a settings file that cannot be read refuses, and never falls back",
@@ -26521,8 +25847,7 @@
         "savedDeployedBefore": [],
         "expect": {
           "refusal": "settingsCouldNotBeReadToDeploy",
-          "destinations": [],
-          "notice": null
+          "destinations": []
         },
         "why": "The window's copy is valid and names a folder; it must not be used in the file's place, because a destination has no safe default (#323)."
       },
@@ -26533,7 +25858,6 @@
             "netlify",
             "local_folder"
           ],
-          "notice": "schedulingUsesSavedSettings",
           "schedulable": true
         },
         "name": "the schedule sheet names every SAVED destination, not an unsaved removal",
@@ -28693,8 +28017,6 @@
       "hasLinksOffer": false,
       "reviseBlocked": [],
       "obsidianInstalled": false,
-      "settingsMaySave": false,
-      "settingsMayRevert": false,
       "previewButtonEnabled": false,
       "deployButtonEnabled": false,
       "previewIsShowing": false,
@@ -28720,8 +28042,6 @@
       "hasLinksOffer": "The selected section's last build left a links checklist (#379).",
       "reviseBlocked": "Which Revise targets are greyed for a reason (#458): claude, codex, copilot (#783), localAssistant.",
       "obsidianInstalled": "Obsidian is installed.",
-      "settingsMaySave": "Course Settings is showing with an unsaved change Save would write.",
-      "settingsMayRevert": "Course Settings is showing with an unsaved change Revert would discard.",
       "previewButtonEnabled": "The section window's Preview (or Stop Preview) button is enabled.",
       "deployButtonEnabled": "The section window's Deploy button would be enabled (it is not drawn on a course kept for reference).",
       "previewIsShowing": "The section window is showing a preview.",
@@ -28741,8 +28061,6 @@
       "reloadCourses",
       "addSection",
       "copyAPage",
-      "saveCourseSettings",
-      "revertCourseSettings",
       "rename",
       "setSchoolYear",
       "moveToGroup",
@@ -28913,13 +28231,11 @@
         ]
       },
       {
-        "why": "A live course row, Course Settings showing an unsaved change. The Section menu is greyed; the Course menu's Revise and folder group is live because the ROW is a course. Local AI Assistant is greyed on a course row (it works per section).",
+        "why": "A live course row. The Section menu is greyed; the Course menu's Revise and folder group is live because the ROW is a course. Local AI Assistant is greyed on a course row (it works per section).",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
-          "row": "course",
-          "settingsMaySave": true,
-          "settingsMayRevert": true
+          "row": "course"
         },
         "enabled": [
           "addSection",
@@ -28938,9 +28254,7 @@
           "openWorkingFolder",
           "reloadCourses",
           "removeCourse",
-          "rename",
-          "revertCourseSettings",
-          "saveCourseSettings"
+          "rename"
         ]
       },
       {
@@ -29421,7 +28735,6 @@
           "previewButtonEnabled": true,
           "deployButtonEnabled": true,
           "previewIsShowing": true,
-          "settingsMaySave": true,
           "sheetIsUp": true,
           "previewIsRunning": true
         },
@@ -40937,7 +40250,7 @@
       "a summary of each plan in the greeting: Russell, 2026-11-01, names and where to see them, never contents"
     ],
     "tab": {
-      "rule": "The course page (#708) gets two tabs, Settings and Planning, in the thin bar a section's Website | Problems tabs use, while Claude Code, Codex or GitHub Copilot is installed (tabCases). Settings is what the course page has always shown. Only the chosen tab is in the window: with Planning showing, the settings form is not drawn at all, so no setting can take a key, be reached by Tab or be read by VoiceOver (708 implementation and fix reviews, H1: a form drawn under the plan, even disabled, kept the keyboard in its footer box). What the teacher typed and has not saved lives in the course's settings model and survives the switch; a switch clears the window's Undo, so Undo on Planning does nothing to Settings; Save on Planning saves the settings as the teacher left them, and Revert is not offered there. Planning shows the course's planning folder on this Mac: a unit popup (choiceCases), Back, Forward, Reload and Open in Browser (openInBrowser), and the page chosen; or, when there is nothing to show, an empty tab that offers to plan a unit with each assistant installed (app-rules.json -> outsideAgents.planAUnit). Since #709 the share bar sits at the foot of the tab (unitPlanning.share).",
+      "rule": "The course page (#708) gets two tabs, Settings and Planning, in the thin bar a section's Website | Problems tabs use, while Claude Code, Codex or GitHub Copilot is installed (tabCases). Settings is what the course page has always shown. Only the chosen tab is in the window: with Planning showing, the settings form is not drawn at all, so no setting can take a key, be reached by Tab or be read by VoiceOver (708 implementation and fix reviews, H1: a form drawn under the plan, even disabled, kept the keyboard in its footer box). A field left by the switch is written as any finished change is; a switch clears the window's text Undo. Planning shows the course's planning folder on this Mac: a unit popup (choiceCases), Back, Forward, Reload and Open in Browser (openInBrowser), and the page chosen; or, when there is nothing to show, an empty tab that offers to plan a unit with each assistant installed (app-rules.json -> outsideAgents.planAUnit). Since #709 the share bar sits at the foot of the tab (unitPlanning.share).",
       "tabCases": {
         "rule": "claude, codex and copilot say which assistant is installed (OutsideAssistantPresence on the mac; copilot since #783, and a reader that predates it treats it as false); referenceCourse whether the course is kept for reference; plans whether the course has any. expect is shown (both tabs in the bar) or absent (the course page exactly as before #708: no tabs, no word about planning). Absent, never disabled (Russell, 2026-11-01). Whether plans exist never matters: the empty tab is the offer. A course kept for reference shows its facts rather than its settings, and gets no tabs whatever is installed.",
         "cases": [
@@ -41777,7 +41090,6 @@
         "reload": "Reload",
         "emptyTitle": "No Unit Plans Yet",
         "emptyDescription": "Plan a unit with an assistant: a calendar across your sections, lesson cards, each day's materials, assessment drafts and a curriculum correlation. Once it is built, the plan shows here.",
-        "revertOnPlanning": "Revert works on the Settings tab, where the changes are shown.",
         "cannotShowTitle": "Unit Plans Can’t Be Shown",
         "cannotShowDescription": "Plantoir could not get ready to show unit plans on this {machine}. Quitting Plantoir and opening it again may be enough.",
         "openInBrowser": "Open in Browser",
@@ -41791,15 +41103,6 @@
         "openInBrowserNoBrowser": "No web browser is set on this {machine}, so the page was not opened."
       },
       "wordsWhy": "Plain words for what a teacher sees (rule 1): no word for how it is shown, no folder name, no product the teacher has not installed. emptyDescription names no assistant because the buttons under it name only the installed ones. The share bar's words are unitPlanning.share.words (#709).",
-      "saveOnPlanning": {
-        "rule": "Course > Save on the Planning tab is the settings form's own Save, offered whenever the course has unsaved changes (held back or not), and never silent (708 fix review 2, L3). After it runs: saved with nothing more to say, the Planning tab shows the form's own confirmation (the mac's 'Saved ✓') for as long as the form would; refused (a held-back Save, with the form's reason), failed (a write error), or saved with a notice to read (a preview or deploy of the course running, another window's change replaced), the page goes to the Settings tab, where the form shows its own sentence beside the field. Revert is dimmed on Planning. No line of text sits under it in the menu since #990 (Russell's ruling Q14: a menu holds commands only); words.revertOnPlanning is instead the Revert item's help tag while Planning is in front (on the mac, the menu item's tooltip, shown when the pointer rests on the dimmed item; measured 2026-11-19), and Help's course-settings page says the same, which is where a VoiceOver user learns it: a mac menu item's tooltip is not exposed to accessibility (no AXHelp, with or without an accessibility hint; measured).",
-        "cases": [
-          {"name": "saved, nothing more to say", "problem": false, "notice": false, "expect": "staysOnPlanning"},
-          {"name": "refused or failed: the form's reason", "problem": true, "notice": false, "expect": "showsSettings"},
-          {"name": "saved, with a notice to read", "problem": false, "notice": true, "expect": "showsSettings"},
-          {"name": "both", "problem": true, "notice": true, "expect": "showsSettings"}
-        ]
-      },
       "followsThePage": {
         "rule": "The popup follows the page the plan is showing, so a link from one unit's plan to another's leaves the popup naming the unit on screen (708 implementation review L4): `page` is a path inside the planning folder; the planning folder's own index.html is allPlans when offered; a page anywhere in a unit's folder is unit:<folder> when that unit is offered; anything else (a unit not offered, a file at the top that is not index.html) is null, and the popup keeps what it showed. Choosing an entry always loads its page, even the one the popup already names.",
         "cases": [
@@ -48488,7 +47791,7 @@
     "laterPieces": {
       "U2": "the remaining op kinds (file-formats.json -> undoJournal.opKinds.reserved), their checkCases rows, and running `recompute`. Recovery then re-derives a step's `recompute` files whenever it settles the step, in either direction (re-deriving is idempotent): rule.recovery judges a step by its content ops only, so a step that died after its swaps and before its re-derivation would otherwise be settled completed with its front page stale (the Fable sweep of U1, T5).",
       "U3": "the daily page actions wired through the door, and the traces grown to about 120 through the real action code. U3a (landed): every daily action but the rollover is ONE step through the door (documentation 09, U3), recorded from the real code into undo-action-steps.json and replayed as undo-traces.json -> actionTraces (120). U3b (landed): the rollover as ONE step, from the menu and from either assistant (documentation 09, U3b): its re-dated pages (editLine), its record's fragments (move) and answered records (writeFile, removed), its site markers (moveApart), the deploy set for later it turns off (external, scheduledDeploy:<label>) and the front page (recompute), under one begin, all or none; the legacy Netlify marker in the built output (.merged_output/section<N>/.netlify_site.json, a link out of the working folder) brought into the working folder in the current format BEFORE the step, by deploy.py's own migration rule (load_netlify_marker: written to .netlify_sites/section<N>.json when that is free, then removed), so the step names it as a moveApart like any other record and Undo puts it back whole (Russell's ruling of 2026-11-20); a legacy marker that cannot be brought in (not JSON, not removable, or a different record already in the current place) refuses the rollover before anything is changed. No record is moved outside a step. Was planned as: the rollover as ONE step (its re-dated pages, its record fragments and markers as move ops, the schedule it removes as an external op), Russell's ruling of 2026-11-19 on Q3 (after a deploy has filled the place a marker left, Undo takes back the rest, leaves both markers, says once that the section stays on its new website, and the step leaves the list: #959 in the journal's terms), and releaseSite and PublishedPagesRecord.release, which are U3's.",
-      "U4": "settings, renames, the wizard (New Course, Scripting/NewCourseCreator.swift), reference courses; steps with no course or no working folder (a preference). U4a (landed): Course Settings' Save (one editJSON per changed top-level member), Add folder (one createTree per folder made) and Set School Year (one editJSON) are each ONE step through the door (documentation 09, U4a). U4b (landed on the Mac): U4a's lows, Rename folder as one step (folder moves, the pages it relinks, and course_config.json through a planning form of recordOnDisk), the order of an edit inside a moved folder (opKinds.wholeOps), and a move that changes only capitalisation. U4b2: the leftovers of U4b's final sweep.",
+      "U4": "settings, renames, the wizard (New Course, Scripting/NewCourseCreator.swift), reference courses; steps with no course or no working folder (a preference). U4a (landed): Course Settings' Save (one editJSON per changed top-level member), Add folder (one createTree per folder made and, since #986, the editJSON that puts its name in the list) and Set School Year (one editJSON) are each ONE step through the door (documentation 09, U4a). U4b (landed on the Mac): U4a's lows, Rename folder as one step (folder moves, the pages it relinks, and course_config.json through a planning form of recordOnDisk), the order of an edit inside a moved folder (opKinds.wholeOps), and a move that changes only capitalisation. U4b2: the leftovers of U4b's final sweep.",
       "U5": "the 785 store's undo lists and the Trash (ruling 12: Delete Backup and Delete Archive move the file to the Trash, and Undo brings it back while it is still there). U5a (landed): the op kind trash (file-formats.json -> undoJournal.opKinds.trash) and trashCases: a FILE moved to the Trash is one op; Undo renames that very file back, Redo renames it back to the same place in the Trash, anything else at either end is changed since, and a trash call that fails records nothing. U5d (landed): the op kind storeHeld (file-formats.json -> undoJournal.opKinds.storeHeld) and storeHeldCases: a step can hold pictures of the 785 store; the hold is written inside the step's begin, before anything changes (through the trash door, before the trash call), and released only by the prune that deletes the step's own content (tried at every prune while the step's record is still in the list's files); a hold that cannot be written refuses the step with nothing changed; Plantoir's own sweep of the store is never a step (ruling 1 of 2026-12-11). U5b (landed): Delete Backup (one, or several from All Backups) asks nothing and moves each backup to the Trash as ONE step (action deleteBackup, one trash op per backup, a small backup's pictures held with storeHeld); a backup whose call fails is left out and named; only a drive with no Trash asks, in the Finder's words (course-management.json -> deleteBackup, round 6 Q2), and Delete then deletes it for good with no step. U5c (landed): Delete Archive asks nothing and moves the archive to the Trash as ONE step (action deleteArchive, one trash op; an archive is never a small backup, so nothing is held); only a drive with no Trash asks, in the same Finder words (course-management.json -> deleteArchive), and Delete then deletes it for good with no step.",
       "U6": "U6a (2026-12-12) landed the offer to deploy after a live Undo (undo.deployOffer, undo.deployOfferCases): asked of rule.deployed (UndoWebsite.answer) after the move for each section whose website the step's pages are on (a page inside section<N>/ of section N alone, any other page of the course of every section); one alert only when exactly one section answers offerToDeploy; noOffer and cannotTell offer nothing; a step whose action is a deploy never offers. Owed: #1071 (a design shown to Russell first) makes a deploy a step and decides what its Undo does and whether a Redo of it offers; a Redo that leaves a website out of step and one move that leaves two or more sections out of step show no alert and leave one trail line, as ruled on 2026-12-13 (round 10, M1 and M2), which is what U6a built.",
       "U7": "recovery at every launch (since #899 u7-10: once per launch, off the main actor, before the Edit menu offers anything; UndoLaunchRecovery; since u7-10b a reading of a working folder while it is owed and has not run leaves every settle to it, one settler for each record, and reads the folder again once it has ended, so what it put back is in the sidebar, and a restore it settles sets aside through the lock it already holds, never asking for it again, keeping the restore's own step (the record's journalStep), so Undo is offered whichever settled it); reachCases (ruling 10's greyed plain 'Undo' in the menu, and ruling 11: a step in another course or window is done with no question, the menu names the course, and Plantoir shows it after); menuTitleCases; holdCases; the built-in assistant's 'undo that' as Edit > Undo (ruling 15, as given finally); the two-process test against the app binary; Open Recent as the second place a folder is looked for. The `undo rolled back` trail line never speaks for reason couldNotPutBack: since U3c that reason writes its own line, `undo could not put back a change that stopped`, which says what the step needs is no longer in the list, never that files were changed by hand (the Fable sweep of U1, T11; pinned at launch by #899 u7-10). The main-actor wait (the first review of U3a, LOW 9): a step waits up to 2 s for the lock to begin and up to 10 s (finishWaitSeconds) to finish, per action; U7 moves the step off the main actor (#899 u7-11: JournaledStep.makeOffTheMainActor makes the step whole on a thread of its own while the caller awaits it, the waits unchanged; the main-actor callers still synchronous are u7-11b's) (documentation 09, U3). The switch and the record-only mode went first, in M0 (Round 25 number 2)."

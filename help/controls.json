@@ -641,13 +641,6 @@
    },
    "windows": null
   },
-  "saveCourseSettings": {
-   "label": "Save",
-   "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
-   },
-   "windows": null
-  },
   "contentStructurePart": {
    "label": "Content Structure",
    "mac": {
@@ -1215,31 +1208,10 @@
    },
    "windows": null
   },
-  "courseSettingsSaveButton": {
-   "label": "Save",
-   "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
-   },
-   "windows": null
-  },
-  "courseSettingsRevertButton": {
-   "label": "Revert",
-   "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
-   },
-   "windows": null
-  },
-  "courseSettingsSavedConfirmation": {
-   "label": "Saved \u2713",
-   "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
-   },
-   "windows": null
-  },
   "courseSettingsPreviewAgain": {
-   "label": "Preview Again",
+   "label": "Preview",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
+    "say": "shared-rules#specialNames.settingsSavedWhilePreviewing.button"
    },
    "windows": null
   },

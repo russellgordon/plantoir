@@ -168,59 +168,6 @@ final class SettingsSaveNoticeTests: XCTestCase {
         XCTAssertEqual(nothingLeft, [])
     }
 
-    // MARK: - Unsaved settings in ANY window (the review's L1)
-
-    @MainActor
-    func testUnsavedSettingsInTheOtherWindowCount() throws {
-        let root: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("SettingsSaveNotice-" + UUID().uuidString)
-        let courseURL: URL = root.appendingPathComponent("courses/ICS4U")
-        try FileManager.default.createDirectory(at: courseURL, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let fileURL: URL = courseURL.appendingPathComponent("course_config.json")
-        try JSONSerialization.data(withJSONObject: ["course_code": "ICS4U"], options: []).write(to: fileURL)
-
-        let suiteName: String = "SettingsSaveNoticeTests-" + UUID().uuidString
-        let defaults: UserDefaults = UserDefaults(suiteName: suiteName)!
-        defer {
-            defaults.removePersistentDomain(forName: suiteName)
-        }
-        let windowA: Course = Course(code: "ICS4U", directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: fileURL))
-        let windowB: Course = Course(code: "ICS4U", directoryURL: courseURL, configuration: try CourseConfiguration(contentsOf: fileURL))
-        let modelA: WorkspaceModel = WorkspaceModel(defaults: defaults)
-        let modelB: WorkspaceModel = WorkspaceModel(defaults: defaults)
-        modelA.courses = [windowA]
-        modelB.courses = [windowB]
-
-        XCTAssertFalse(WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: fileURL, in: [modelA, modelB]))
-        windowB.configuration.showReadingTime = true
-        XCTAssertFalse(windowA.configuration.hasUnsavedChanges, "the previewing window's own copy says nothing")
-        XCTAssertTrue(WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: fileURL, in: [modelA, modelB]))
-    }
-
-    @MainActor
-    func testADeployOrASchedulingWithUnsavedSettingsSaysSo() {
-        XCTAssertEqual(
-            SettingsSaveNotice.whenDeployStarts(settingsHaveUnsavedChanges: true),
-            SpecialNames.deployUsesSavedSettings
-        )
-        XCTAssertNil(SettingsSaveNotice.whenDeployStarts(settingsHaveUnsavedChanges: false))
-        XCTAssertEqual(
-            SettingsSaveNotice.whenSchedulingOpens(settingsHaveUnsavedChanges: true),
-            SpecialNames.schedulingUsesSavedSettings
-        )
-        XCTAssertNil(SettingsSaveNotice.whenSchedulingOpens(settingsHaveUnsavedChanges: false))
-    }
-
-    @MainActor
-    func testAPreviewStartedWithUnsavedSettingsSaysSo() {
-        XCTAssertEqual(
-            SettingsSaveNotice.whenPreviewStarts(settingsHaveUnsavedChanges: true),
-            SpecialNames.previewUsesSavedSettings
-        )
-        XCTAssertNil(SettingsSaveNotice.whenPreviewStarts(settingsHaveUnsavedChanges: false))
-    }
-
     /// The trail line names what the Save hid and showed, what it kept from
     /// elsewhere, and what was running — the line that would have settled
     /// #265 in one read.
@@ -274,11 +221,8 @@ final class SettingsSaveNoticeTests: XCTestCase {
         let expected: [String: String] = [
             "settingsSavedWhilePreviewing": SpecialNames.settingsSavedWhilePreviewing,
             "settingsSavedWhilePublishing": SpecialNames.settingsSavedWhilePublishing,
-            "previewUsesSavedSettings": SpecialNames.previewUsesSavedSettings,
             "settingsSaveReplacedSidebarChange": SpecialNames.settingsSaveReplacedSidebarChange,
             "settingsPreviewAgainNothingOpen": SpecialNames.settingsPreviewAgainNothingOpen,
-            "deployUsesSavedSettings": SpecialNames.deployUsesSavedSettings,
-            "schedulingUsesSavedSettings": SpecialNames.schedulingUsesSavedSettings,
             "settingsCouldNotBeReadToDeploy": SpecialNames.settingsCouldNotBeReadToDeploy(course: "{course}"),
         ]
         for (key, sentence) in expected {
@@ -293,11 +237,8 @@ final class SettingsSaveNoticeTests: XCTestCase {
         let sentences: [String] = [
             SpecialNames.settingsSavedWhilePreviewing,
             SpecialNames.settingsSavedWhilePublishing,
-            SpecialNames.previewUsesSavedSettings,
             SpecialNames.settingsSaveReplacedSidebarChange,
             SpecialNames.settingsPreviewAgainNothingOpen,
-            SpecialNames.deployUsesSavedSettings,
-            SpecialNames.schedulingUsesSavedSettings,
             SpecialNames.settingsCouldNotBeReadToDeploy(course: "ICS3U"),
         ]
         let forbidden: [String] = ["toolchain", "script", "docker", "container", "symlink", "vault", "config", "json", "build"]
@@ -313,39 +254,20 @@ final class SettingsSaveNoticeTests: XCTestCase {
     func testTheViewsDrawTheSentencesFromTheirOneHome() throws {
         let productFolderURL: URL = ActivityTrailWiringTests.productSourceFolderURL()
         var noticeSource: String = ""
-        var sectionSource: String = ""
         var settingsSource: String = ""
-        var sheetSource: String = ""
         for fileURL in ActivityTrailWiringTests.swiftFiles(under: productFolderURL) {
             if fileURL.lastPathComponent == "SettingsSaveNotice.swift" {
                 noticeSource = try String(contentsOf: fileURL, encoding: .utf8)
             }
-            if fileURL.lastPathComponent == "SectionDetailView.swift" {
-                sectionSource = try String(contentsOf: fileURL, encoding: .utf8)
-            }
             if fileURL.lastPathComponent == "CourseSettingsView.swift" {
                 settingsSource = try String(contentsOf: fileURL, encoding: .utf8)
             }
-            if fileURL.lastPathComponent == "ScheduleDeploySheet.swift" {
-                sheetSource = try String(contentsOf: fileURL, encoding: .utf8)
-            }
         }
-        // #335: the deploy and the schedule sheet say it too, and draw it.
-        XCTAssertTrue(noticeSource.contains("SpecialNames.deployUsesSavedSettings"))
-        XCTAssertTrue(noticeSource.contains("SpecialNames.schedulingUsesSavedSettings"))
-        XCTAssertTrue(sectionSource.contains("SettingsSaveNotice.whenDeployStarts("), "A deploy no longer asks about unsaved settings")
-        XCTAssertTrue(sheetSource.contains("SettingsSaveNotice.whenSchedulingOpens("), "The schedule sheet no longer asks about unsaved settings")
-        XCTAssertTrue(sheetSource.contains("Text(notice)"), "The schedule sheet no longer draws the unsaved-settings sentence")
-        XCTAssertTrue(
-            sheetSource.contains("WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL:"),
-            "The schedule sheet no longer asks every window about unsaved settings"
-        )
         XCTAssertTrue(noticeSource.contains("SpecialNames.settingsSavedWhilePreviewing"))
         XCTAssertTrue(noticeSource.contains("SpecialNames.settingsSavedWhilePublishing"))
-        XCTAssertTrue(noticeSource.contains("SpecialNames.previewUsesSavedSettings"))
         XCTAssertTrue(settingsSource.contains("SettingsSaveNotice.afterSave("), "Course Settings no longer asks what to say after a Save")
         XCTAssertTrue(settingsSource.contains("Text(sentence)"), "Course Settings no longer draws the after-Save sentences")
-        XCTAssertTrue(settingsSource.contains("Button(\"Preview Again\")"), "Course Settings lost its Preview Again button")
+        XCTAssertTrue(settingsSource.contains("Button(SpecialNames.settingsSavedWhilePreviewingButton)"), "Course Settings lost its Preview Again button")
         XCTAssertTrue(
             settingsSource.contains("reloadIfNothingUnsaved(url:"),
             "Course Settings no longer reads the file again when opened, so a folder the build discovered is not offered"
@@ -362,15 +284,6 @@ final class SettingsSaveNoticeTests: XCTestCase {
         XCTAssertTrue(
             settingsSource.contains(".disabled(sectionsStillPreviewed(offered:"),
             "Preview Again is no longer disabled when its preview has stopped"
-        )
-        XCTAssertTrue(
-            sectionSource.contains("WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL:"),
-            "Starting a preview no longer asks every window about unsaved settings"
-        )
-        XCTAssertTrue(sectionSource.contains("SettingsSaveNotice.whenPreviewStarts("), "Starting a preview no longer asks about unsaved settings")
-        XCTAssertTrue(
-            sectionSource.contains("UnsavedSettingsNoticeView(sentence: unsavedSettingsNotice,"),
-            "The section no longer draws the unsaved-settings sentence"
         )
     }
 
@@ -549,5 +462,36 @@ final class SettingsSaveNoticeTests: XCTestCase {
         XCTAssertTrue(line.contains("; Section 1’s scheduled deploy now goes to Netlify"), line)
         XCTAssertTrue(line.contains("; Section 2’s scheduled deploy could not go ahead as set now (it has never been deployed to Cloudflare Pages"), line)
     }
-}
 
+    // MARK: - One strip for several changes (#986)
+
+    /// Five changes with a preview up say the sentence once, and a later
+    /// change does not take away what is still true of a deploy set for
+    /// later. MUST FAIL with each write replacing the strip.
+    @MainActor func testAStillTrueSentenceStaysAndNothingIsSaidTwice() throws {
+        let moment: Date = Date(timeIntervalSinceNow: 86_400)
+        let moved: SettingsSaveNotice.ScheduledDeployAtSave = SettingsSaveNotice.ScheduledDeployAtSave(
+            section: 1, moment: moment, destinationsNow: ["Netlify"], refusal: nil
+        )
+        let first: SettingsSaveNotice = SettingsSaveNotice(
+            sentences: [SpecialNames.settingsSaveReplacedSidebarChange, moved.sentence()],
+            sectionsToPreviewAgain: [], scheduledDeploys: [moved]
+        )
+        let preview: SettingsSaveNotice = SettingsSaveNotice(
+            sentences: [SpecialNames.settingsSavedWhilePreviewing], sectionsToPreviewAgain: [1]
+        )
+        var strip: SettingsSaveNotice? = first
+        for _ in 1...5 {
+            strip = SettingsSaveNotice.showing(preview, after: strip, stillToCome: [(section: 1, when: moment)], destinationsNow: ["Netlify"])
+        }
+        XCTAssertEqual(strip?.sentences, [
+            SpecialNames.settingsSaveReplacedSidebarChange, moved.sentence(), SpecialNames.settingsSavedWhilePreviewing
+        ])
+        XCTAssertEqual(strip?.sectionsToPreviewAgain, [1])
+
+        // The deploy is no longer set, and the preview has closed.
+        let last: SettingsSaveNotice? = SettingsSaveNotice.showing(nil, after: strip, stillToCome: [], destinationsNow: ["Netlify"])
+        XCTAssertEqual(last?.sentences, [SpecialNames.settingsSaveReplacedSidebarChange])
+        XCTAssertNil(SettingsSaveNotice.showing(nil, after: preview, stillToCome: [], destinationsNow: ["Netlify"]))
+    }
+}

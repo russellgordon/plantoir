@@ -34,8 +34,8 @@ class Course: Identifiable {
     /// (#899 U4b): read from `CourseActivity`, because each window holds its
     /// own copy of the course. Its plan, check and swap run off the main
     /// actor, so the window stays live while every file in the moved folders
-    /// is read. While it is true, Save (button and ⌘S) and a second rename
-    /// are disabled, visibly, in every window; the rename sheet's Cancel is
+    /// is read. While it is true, a second rename
+    /// is disabled, visibly, in every window; the rename sheet's Cancel is
     /// disabled once the swap begins.
     var isRenamingAFolder: Bool {
         return CourseActivity.courseIsRenamingAFolder(folderPath: workingFolderPath, courseCode: code)

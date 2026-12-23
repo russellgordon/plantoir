@@ -45,7 +45,6 @@ Deploying is what uses the allowance. Publishing or hiding a page uses none, bec
 
 1. In the sidebar, select the course. Its settings show.
 2. In the {{control:deployingPart}} part, open {{control:deployingPartDeployTo}} and choose {{control:deployToNetlify}}.
-3. Press {{control:courseSettingsSaveButton}}.
 
 ## Deploy for the first time
 

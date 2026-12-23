@@ -10,17 +10,11 @@ import Foundation
 /// switches having "no correlation" with the site.
 ///
 /// The decision is kept out of the view so it can be tested without one.
-/// Whose sentence a section window's unsaved-settings banner is (#335).
-enum UnsavedSettingsNoticeOwner: Equatable {
-    case preview
-    case deploy
-}
-
 struct SettingsSaveNotice: Equatable {
 
     // MARK: - Stored properties
 
-    /// The sentences to show under the Save button, in order.
+    /// The sentences to show in the strip under the form, in order.
     let sentences: [String]
 
     /// The sections of this course with a preview open, which Preview Again
@@ -50,7 +44,7 @@ struct SettingsSaveNotice: Equatable {
 
         // MARK: - Functions
 
-        /// The sentence shown under the Save button.
+        /// The sentence shown in the strip.
         func sentence(locale: Locale = Locale.current) -> String {
             let moment: String = ScheduledDeploy.dayAndTimeText(self.moment, locale: locale)
             if let refusal {
@@ -130,6 +124,67 @@ struct SettingsSaveNotice: Equatable {
         )
     }
 
+    /// What the strip shows once a write has worked out `latest`, when it was
+    /// showing `earlier` (`savingSettings.theStrip`): a
+    /// sentence that is still true stays, and each is there once. What is
+    /// said about a running preview or deploy is always the latest write's.
+    /// `destinationsNow` is where the course deploys as just written: a deploy
+    /// is not said to go anywhere else.
+    static func showing(
+        _ latest: SettingsSaveNotice?,
+        after earlier: SettingsSaveNotice?,
+        stillToCome: [(section: Int, when: Date)],
+        destinationsNow: [String],
+        locale: Locale = Locale.current
+    ) -> SettingsSaveNotice? {
+        guard let earlier else {
+            return latest
+        }
+        var scheduled: [ScheduledDeployAtSave] = latest?.scheduledDeploys ?? []
+        for before in earlier.scheduledDeploys {
+            var isSaidAgain: Bool = false
+            for now in scheduled {
+                if now.section == before.section {
+                    isSaidAgain = true
+                }
+            }
+            var isStillToCome: Bool = false
+            for entry in stillToCome {
+                if entry.section == before.section && entry.when == before.moment {
+                    isStillToCome = true
+                }
+            }
+            // A deploy that could not go ahead is spoken of by every write
+            // until it can: not said again means put right.
+            let stillGoesThere: Bool = before.destinationsNow == destinationsNow
+            if !isSaidAgain && isStillToCome && stillGoesThere && before.refusal == nil {
+                scheduled.append(before)
+            }
+        }
+        var sentences: [String] = []
+        let sidebar: String = SpecialNames.settingsSaveReplacedSidebarChange
+        if earlier.sentences.contains(sidebar) || latest?.sentences.contains(sidebar) == true {
+            sentences.append(sidebar)
+        }
+        for deploy in scheduled {
+            sentences.append(deploy.sentence(locale: locale))
+        }
+        // What is running now is only ever the latest write's to say.
+        for sentence in [SpecialNames.settingsSavedWhilePublishing, SpecialNames.settingsSavedWhilePreviewing] {
+            if latest?.sentences.contains(sentence) == true {
+                sentences.append(sentence)
+            }
+        }
+        if sentences.isEmpty {
+            return nil
+        }
+        return SettingsSaveNotice(
+            sentences: sentences,
+            sectionsToPreviewAgain: latest?.sectionsToPreviewAgain ?? [],
+            scheduledDeploys: scheduled
+        )
+    }
+
     /// This course's deploys set to happen on its own IN THIS WORKING FOLDER
     /// that are still to come (#323) — found by the folder scan, so another
     /// working folder's deploy of the same section is never spoken about
@@ -174,10 +229,7 @@ struct SettingsSaveNotice: Equatable {
         }
         let destinationsAfter: [CourseConfiguration.DeployDestination] = saved.configuration.allDeployDestinations
         let changed: Bool = before != nil && destinationsBefore != destinationsAfter
-        var descriptions: [String] = []
-        for destination in destinationsAfter {
-            descriptions.append(DeployCommand.destinationDescription(for: destination))
-        }
+        let descriptions: [String] = destinationsNow(of: saved.configuration)
 
         var result: [ScheduledDeployAtSave] = []
         for entry in scheduled {
@@ -192,6 +244,38 @@ struct SettingsSaveNotice: Equatable {
             ))
         }
         return result
+    }
+
+    /// Where a course deploys, in the teacher's words, as the strip says it.
+    static func destinationsNow(of configuration: CourseConfiguration) -> [String] {
+        var descriptions: [String] = []
+        for destination in configuration.allDeployDestinations {
+            descriptions.append(DeployCommand.destinationDescription(for: destination))
+        }
+        return descriptions
+    }
+
+    /// This notice with nothing said of a deploy for a course that no longer
+    /// deploys where the sentence says. Nil when nothing is left to say.
+    func keepingDeploys(goingTo destinationsNow: [String], locale: Locale = Locale.current) -> SettingsSaveNotice? {
+        var kept: [ScheduledDeployAtSave] = []
+        var remaining: [String] = sentences
+        for deploy in scheduledDeploys {
+            if deploy.destinationsNow == destinationsNow {
+                kept.append(deploy)
+            } else {
+                let untrue: String = deploy.sentence(locale: locale)
+                remaining.removeAll(where: { (sentence: String) in
+                    return sentence == untrue
+                })
+            }
+        }
+        if remaining.isEmpty {
+            return nil
+        }
+        return SettingsSaveNotice(
+            sentences: remaining, sectionsToPreviewAgain: sectionsToPreviewAgain, scheduledDeploys: kept
+        )
     }
 
     /// This notice once Preview Again has been pressed: the preview sentence
@@ -263,41 +347,6 @@ struct SettingsSaveNotice: Equatable {
         return reachable
     }
 
-    /// What to say where a preview's progress appears, when it starts while
-    /// Course Settings holds changes nobody saved — or nil.
-    static func whenPreviewStarts(settingsHaveUnsavedChanges: Bool) -> String? {
-        if settingsHaveUnsavedChanges {
-            return SpecialNames.previewUsesSavedSettings
-        }
-        return nil
-    }
-
-    /// The same, when a deploy starts (#335) — or nil.
-    static func whenDeployStarts(settingsHaveUnsavedChanges: Bool) -> String? {
-        if settingsHaveUnsavedChanges {
-            return SpecialNames.deployUsesSavedSettings
-        }
-        return nil
-    }
-
-    /// The same, in the schedule sheet (#335) — or nil.
-    static func whenSchedulingOpens(settingsHaveUnsavedChanges: Bool) -> String? {
-        if settingsHaveUnsavedChanges {
-            return SpecialNames.schedulingUsesSavedSettings
-        }
-        return nil
-    }
-
-    /// `message` with the unsaved-settings sentence after it, or `message`
-    /// alone when there is none (#335). The one place a deploy's result gains
-    /// the sentence, for the window's assistant and the headless path alike.
-    static func addingTheNotice(_ notice: String?, to message: String) -> String {
-        guard let notice else {
-            return message
-        }
-        return message + "\n\n" + notice
-    }
-
     /// The kinds of place a course deploys to, in words for the trail:
     /// "Netlify", "Cloudflare Pages" or "a folder" — never a path or a site
     /// name (#335).
@@ -311,68 +360,6 @@ struct SettingsSaveNotice: Equatable {
             }
         }
         return kinds
-    }
-
-    /// Whether any copy of this course holding unsaved edits — `windowCourse`
-    /// or another window's — names a different KIND of destination from the
-    /// saved settings (#335).
-    static func unsavedDestinationDiffers(
-        from saved: Course,
-        windowCourse: Course?,
-        in models: [WorkspaceModel] = WorkspaceModel.windowModels
-    ) -> Bool {
-        let savedKinds: [String] = destinationKinds(of: saved.configuration)
-        var unsavedCopies: [Course] = []
-        if let windowCourse, windowCourse.configuration.hasUnsavedChanges {
-            unsavedCopies.append(windowCourse)
-        }
-        let wantedPath: String = FolderIdentity.canonicalPath(saved.configFileURL.standardizedFileURL.path)
-        for model in models {
-            for course in model.courses where course.configuration.hasUnsavedChanges {
-                let coursePath: String = FolderIdentity.canonicalPath(course.configFileURL.standardizedFileURL.path)
-                if coursePath == wantedPath {
-                    unsavedCopies.append(course)
-                }
-            }
-        }
-        for copy in unsavedCopies {
-            if destinationKinds(of: copy.configuration) != savedKinds {
-                return true
-            }
-        }
-        return false
-    }
-
-    /// The `deploy used the saved settings` line (#335): which act, where the
-    /// saved settings sent it, and whether the unsaved edits named a
-    /// different kind of destination. The one record that the screen and the
-    /// act disagreed — the `settings saved` line is absent, since nothing was
-    /// saved.
-    static func deployUsedTheSavedSettingsLine(act: String, savedKinds: [String], destinationDiffered: Bool) -> String {
-        var line: String = "\(act) while Course Settings had changes nobody saved — used the settings as last saved ("
-            + savedKinds.joined(separator: ", ") + ")"
-        if destinationDiffered {
-            line += "; the unsaved changes named somewhere else to deploy"
-        } else {
-            line += "; the unsaved changes did not change where it deploys"
-        }
-        return line
-    }
-
-    /// Writes that line.
-    static func noteDeployUsedTheSavedSettings(
-        act: String, saved: Course, windowCourse: Course?, sectionNumber: Int
-    ) {
-        ActivityTrail.note(
-            .deployUsedTheSavedSettings,
-            deployUsedTheSavedSettingsLine(
-                act: act,
-                savedKinds: destinationKinds(of: saved.configuration),
-                destinationDiffered: unsavedDestinationDiffers(from: saved, windowCourse: windowCourse)
-            ),
-            course: saved.code,
-            section: sectionNumber
-        )
     }
 
     /// The "settings saved" line for the trail: which sidebar items this Save

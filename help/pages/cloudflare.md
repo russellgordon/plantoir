@@ -51,7 +51,7 @@ You do this once. Every course that deploys to Cloudflare Pages uses the same ac
 ## Check where the course deploys
 
 1. In the sidebar, select the course. Its settings show.
-2. In the {{control:deployingPart}} part, look at {{control:deployingPartDeployTo}}. A new course already says {{control:deployToCloudflarePages}}. If yours does not, choose it and press {{control:courseSettingsSaveButton}}.
+2. In the {{control:deployingPart}} part, look at {{control:deployingPartDeployTo}}. A new course already says {{control:deployToCloudflarePages}}. If yours does not, choose it.
 
 {{picture:cloudflare-2}}
 alt: The Deploying part of a course's settings, with Deploy to set to Cloudflare Pages and the saved Account ID under it.

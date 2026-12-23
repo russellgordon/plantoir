@@ -264,7 +264,7 @@ final class WorkingFolderSelectionTests: XCTestCase {
             "cancelDeploy runs after a folder change may have moved the window on"
         )
         let deployCaptureBody: String = try XCTUnwrap(
-            bodyOfFunction(startingWith: "func deployAndWait(pressedByTheAssistant:", in: source)
+            bodyOfFunction(startingWith: "func deployAndWait(maker:", in: source)
         )
         XCTAssertTrue(
             deployCaptureBody.contains("run.folder = workspaceURL"),
@@ -281,7 +281,7 @@ final class WorkingFolderSelectionTests: XCTestCase {
                     + "nothing would ever reclaim it"
             ),
             (
-                "func deployAndWait(pressedByTheAssistant:",
+                "func deployAndWait(maker:",
                 "cancelDeploy reclaims the container-side build against the folder noted here"
             ),
         ]

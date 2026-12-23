@@ -43,7 +43,7 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         ))
         let start: String = try DeployAsksAboutLaterClassesTests.body(of: "    func startDeploy() {", in: view)
         let asks: Range<String.Index> = try XCTUnwrap(start.range(of: "askAboutClassesDatedLater(route: \"Deploy\")"))
-        let deploys: Range<String.Index> = try XCTUnwrap(start.range(of: "deployAndWait(pressedByTheAssistant: false)"))
+        let deploys: Range<String.Index> = try XCTUnwrap(start.range(of: "deployAndWait()"))
         XCTAssertLessThan(asks.lowerBound, deploys.lowerBound, "the Deploy button asks before it deploys")
         XCTAssertTrue(view.contains("await askAboutClassesDatedLater(route: \"the in-app assistant's deploy\", askedByTheAssistant: true)"),
                       "the window hands the question to the in-app assistant, saying it is the assistant's")

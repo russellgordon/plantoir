@@ -15,9 +15,8 @@ class CourseConfiguration {
     /// The decoded contents of `course_config.json`.
     var values: [String: Any]
 
-    /// The bytes most recently read from or written to disk: what a Save
-    /// merges against, and what `revertToFile(at:)` falls back to when the
-    /// file cannot be read.
+    /// The bytes most recently read from or written to disk: what a
+    /// write merges against.
     private var lastSavedData: Data
 
     // MARK: - Computed properties
@@ -346,9 +345,8 @@ class CourseConfiguration {
 
     /// What is wrong with a folder chosen for local-folder publishing, or
     /// nil when the folder is usable. Both the settings form and the
-    /// wizard check this live — and block saving when the edit sets or
-    /// changes the destination (`SaveEnablement`, #373) — so a deploy never
-    /// discovers the problem after the fact.
+    /// wizard check this live, so a deploy never discovers the problem
+    /// after the fact.
     static func deployFolderProblem(forPath rawPath: String) -> String? {
         let path: String = rawPath.trimmingCharacters(in: .whitespaces)
         if path.isEmpty {
@@ -2040,80 +2038,14 @@ class CourseConfiguration {
         WorkspaceModel.followWrite(of: self, at: planned.url)
     }
 
-    /// What Course Settings' Revert button does: the settings as the FILE
-    /// has them now, not as this copy last read them (issue #265).
-    ///
-    /// A copy with unsaved edits is deliberately left alone when another
-    /// window saves (`WorkspaceModel.followWrite`), so the bytes it last read
-    /// can be older than the file. Reverting to those put the other window's
-    /// Save back on screen as "nothing unsaved" — measured by the review: B
-    /// with an unsaved edit, A saves three hides, B reverts and shows the old
-    /// ten — and B's next Save wrote the old list back over A's, because it
-    /// now looked like a change B had made. Reading the file is what "put it
-    /// back the way it was saved" means when somebody else saved last.
-    ///
-    /// When the file cannot be read, falls back to the bytes this copy last
-    /// read, which is what Revert did before.
-    func revertToFile(at url: URL) throws {
-        if let data = try? Data(contentsOf: url),
-           let dictionary = CourseConfiguration.decodedDictionary(data) {
-            lastSavedData = data
-            values = dictionary
-            return
-        }
-        try discardChanges()
-    }
-
-    /// `excluded_items.<scope>` as this copy last read or wrote it — the
-    /// baseline its UNSAVED exclusion changes are measured against. Not the
-    /// file: another window may have saved an exclusion since, and a Revert
-    /// here does not take that back (issue #152's review, M1).
-    func savedExcludedItems(forScope scope: String) -> [String] {
-        guard let saved = CourseConfiguration.decodedDictionary(lastSavedData),
-              let excluded = saved["excluded_items"] as? [String: Any],
-              let entries = excluded[scope] as? [Any] else {
-            return []
-        }
-        var names: [String] = []
-        for entry in entries {
-            if let name = entry as? String {
-                names.append(name)
-            }
-        }
-        return names
-    }
-
     /// Reverts all in-memory edits back to the last data read from or
-    /// written to disk. Course Settings' Revert uses `revertToFile(at:)`.
+    /// written to disk. Only tests call it: there is no Revert (#986).
     func discardChanges() throws {
         let decoded: Any = try JSONSerialization.jsonObject(with: lastSavedData)
         guard let dictionary = decoded as? [String: Any] else {
             throw CourseConfigurationError.notADictionary
         }
         values = dictionary
-    }
-
-    /// Where the course publishes as this copy last read or wrote the file,
-    /// or nil when there is no such file content (a copy made in memory).
-    var savedDeployDestinations: [DeployDestination]? {
-        guard let saved = CourseConfiguration.decodedDictionary(lastSavedData) else {
-            return nil
-        }
-        let savedCopy: CourseConfiguration = CourseConfiguration(values: saved, lastSavedData: lastSavedData)
-        return savedCopy.allDeployDestinations
-    }
-
-    /// Whether this copy's unsaved changes move where the course publishes:
-    /// the primary destination, its folder, or any additional destination.
-    /// A copy with no saved content counts as changed. This is what decides
-    /// whether a destination problem may hold Save back (#373): a problem
-    /// with a destination already on disk is not made worse by saving a
-    /// colour scheme, so it only blocks an edit that changes the destination.
-    var deployDestinationsDifferFromSaved: Bool {
-        guard let saved = savedDeployDestinations else {
-            return true
-        }
-        return saved != allDeployDestinations
     }
 
     /// The settings as this copy last read or wrote the file; its own values

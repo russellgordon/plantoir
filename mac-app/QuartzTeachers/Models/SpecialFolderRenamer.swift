@@ -115,12 +115,9 @@ struct FolderRenameProblem: LocalizedError {
 /// what lets every key that names the folder be carried across in the same
 /// breath instead of being discovered as a mismatch weeks later.
 ///
-/// **It commits to disk immediately, and that is deliberate.** Course Settings
-/// otherwise holds edits in memory until Save, with Cancel reverting them. A
-/// folder that has really moved cannot be reverted by a Cancel, so pretending
-/// otherwise would be a lie; the sheet says so before the teacher agrees. Only
-/// the keys that name the folder are written, so their other unsaved edits
-/// stay unsaved.
+/// **It commits to disk immediately, and that is deliberate.** The sheet
+/// says so before the teacher agrees. Only the keys that name the folder are
+/// written, so a field still being typed in is left as it is.
 ///
 /// The sentences live in `contracts/shared-rules.json` → `specialNames.renameFolder`.
 enum SpecialFolderRenamer {

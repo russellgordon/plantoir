@@ -59,7 +59,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
     func testActsUseTheSavedSettingsAsTheContractSays() async throws {
         let section: [String: Any] = try sharedRulesSection("actsUseTheSavedSettings")
         let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 8)
+        XCTAssertEqual(cases.count, 6)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let act: String = try XCTUnwrap(testCase["act"] as? String)
@@ -74,14 +74,12 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
                     to: world.window.configFileURL, atomically: true, encoding: .utf8
                 )
             }
-            let anyCopyUnsaved: Bool = world.window.configuration.hasUnsavedChanges
-            let expectedNotice: String? = try sentence(named: expect["notice"] as? String)
 
             if act == "scheduleSheet" {
-                let shown: (plan: ScheduledDeployPlan?, unreadable: String?, notice: String?) =
+                let shown: (plan: ScheduledDeployPlan?, unreadable: String?) =
                     ScheduleDeploySheet.whatTheSheetShows(
                         windowCourse: world.window, sectionNumber: 1, when: later, now: Date(),
-                        cloudflareAccountID: "", workspaceURL: world.root, anyCopyUnsaved: anyCopyUnsaved
+                        cloudflareAccountID: "", workspaceURL: world.root
                     )
                 let plan: ScheduledDeployPlan = try XCTUnwrap(shown.plan, name)
                 XCTAssertEqual(plan.isSchedulable, expect["schedulable"] as? Bool, "\(name): \(plan.description)")
@@ -98,14 +96,13 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
                 if let destinations = expect["destinations"] as? [String] {
                     XCTAssertEqual(plan.destinations, describing(destinations, folder: world.folder), name)
                 }
-                XCTAssertEqual(shown.notice, expectedNotice, name)
                 continue
             }
 
             let uses: (
-                course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?, notice: String?
+                course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?
             ) = SectionDetailView.whatADeployUses(
-                windowCourse: world.window, anyCopyUnsaved: anyCopyUnsaved, cloudflareAccountID: ""
+                windowCourse: world.window, cloudflareAccountID: ""
             )
             XCTAssertEqual(destinationTypes(uses.destinations), expect["destinations"] as? [String] ?? [], name)
             if expect["refusal"] as? String == "settingsCouldNotBeReadToDeploy" {
@@ -114,21 +111,6 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
             } else {
                 XCTAssertNil(uses.refusal, name)
             }
-            XCTAssertEqual(uses.notice, expectedNotice, name)
-
-            // What the caller is told. Case 2 is the assistant pressing the
-            // window's button: the sentence is ADDED to what it reads out.
-            // The button's own result is never changed.
-            let result: AssistSiteWorkResult = AssistSiteWorkResult(succeeded: true, message: "Deployed.")
-            let told: AssistSiteWorkResult = SectionDetailView.whatTheAssistantIsTold(
-                result, notice: uses.notice, pressedByTheAssistant: act == "assistantDeployThroughWindow"
-            )
-            if act == "assistantDeployThroughWindow", let expectedNotice {
-                XCTAssertEqual(told.message, "Deployed.\n\n" + expectedNotice, name)
-            } else {
-                XCTAssertEqual(told.message, "Deployed.", name)
-            }
-
         }
     }
 
@@ -139,7 +121,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         applyUnsaved(["deploy_target": "local_folder", "deploy_folder_path": "{folder}"], to: world)
 
         let uses = SectionDetailView.whatADeployUses(
-            windowCourse: world.window, anyCopyUnsaved: true, cloudflareAccountID: ""
+            windowCourse: world.window, cloudflareAccountID: ""
         )
 
         XCTAssertEqual(destinationTypes(uses.destinations), ["netlify"])
@@ -155,7 +137,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         let refusal: String = SpecialNames.settingsCouldNotBeReadToDeploy(course: "ICS3U")
 
         let uses = SectionDetailView.whatADeployUses(
-            windowCourse: world.window, anyCopyUnsaved: false, cloudflareAccountID: ""
+            windowCourse: world.window, cloudflareAccountID: ""
         )
         XCTAssertNil(uses.course)
         XCTAssertEqual(uses.destinations.count, 0)
@@ -163,7 +145,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
 
         let shown = ScheduleDeploySheet.whatTheSheetShows(
             windowCourse: world.window, sectionNumber: 1, when: later, now: Date(),
-            cloudflareAccountID: "", workspaceURL: world.root, anyCopyUnsaved: false
+            cloudflareAccountID: "", workspaceURL: world.root
         )
         XCTAssertNil(shown.plan, "the sheet planned from the window's copy")
         XCTAssertEqual(shown.unreadable, refusal)
@@ -172,30 +154,11 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         XCTAssertEqual(
             ScheduleDeploySheet.scheduleFromTheSavedSettings(
                 windowCourse: world.window, sectionNumber: 1, when: later, workspaceURL: world.root,
-                cloudflareAccountID: "", anyCopyUnsaved: false, runner: launchControl
+                cloudflareAccountID: "", runner: launchControl
             ),
             refusal
         )
         XCTAssertEqual(launchControl.bootstrappedURLs.count, 0, "a deploy was set from the window's copy")
-    }
-
-    func testANoticeOnlyWhenSomethingIsUnsaved() throws {
-        let world: World = try makeWorld(saved: ["deploy_target": "netlify"], deployedBefore: ["netlify"])
-        let nothing = SectionDetailView.whatADeployUses(
-            windowCourse: world.window,
-            anyCopyUnsaved: world.window.configuration.hasUnsavedChanges,
-            cloudflareAccountID: ""
-        )
-        XCTAssertNil(nothing.notice)
-
-        applyUnsaved(["footer_html": "<p>An unsaved footer</p>"], to: world)
-        let footerOnly = SectionDetailView.whatADeployUses(
-            windowCourse: world.window,
-            anyCopyUnsaved: world.window.configuration.hasUnsavedChanges,
-            cloudflareAccountID: ""
-        )
-        XCTAssertEqual(footerOnly.notice, SpecialNames.deployUsesSavedSettings, "any unsaved setting is said")
-        XCTAssertEqual(destinationTypes(footerOnly.destinations), ["netlify"])
     }
 
     func testAsSavedNowNeverTouchesTheWindowsCopy() throws {
@@ -219,10 +182,9 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         applyUnsaved(["deploy_target": "local_folder", "deploy_folder_path": "{folder}"], to: refusing)
         let refused = ScheduleDeploySheet.whatTheSheetShows(
             windowCourse: refusing.window, sectionNumber: 1, when: later, now: Date(),
-            cloudflareAccountID: "", workspaceURL: refusing.root, anyCopyUnsaved: true
+            cloudflareAccountID: "", workspaceURL: refusing.root
         )
         XCTAssertEqual(refused.plan?.isSchedulable, false, "an unsaved folder is not what the run would use")
-        XCTAssertEqual(refused.notice, SpecialNames.schedulingUsesSavedSettings)
 
         let allowing: World = try makeWorld(
             saved: ["deploy_target": "local_folder", "deploy_folder_path": "{folder}"], deployedBefore: []
@@ -230,7 +192,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         applyUnsaved(["deploy_target": "netlify"], to: allowing)
         let allowed = ScheduleDeploySheet.whatTheSheetShows(
             windowCourse: allowing.window, sectionNumber: 1, when: later, now: Date(),
-            cloudflareAccountID: "", workspaceURL: allowing.root, anyCopyUnsaved: true
+            cloudflareAccountID: "", workspaceURL: allowing.root
         )
         XCTAssertEqual(allowed.plan?.isSchedulable, true, allowed.plan?.description ?? "")
         XCTAssertEqual(allowed.plan?.destinations, [allowing.folder.path])
@@ -247,7 +209,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         )
         let refusal: String? = ScheduleDeploySheet.scheduleFromTheSavedSettings(
             windowCourse: world.window, sectionNumber: 1, when: later, workspaceURL: world.root,
-            cloudflareAccountID: "", anyCopyUnsaved: false, runner: FakeLaunchControl()
+            cloudflareAccountID: "", runner: FakeLaunchControl()
         )
         XCTAssertNotNil(refusal)
         let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
@@ -265,7 +227,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
 
         let drawn = ScheduleDeploySheet.whatTheSheetShows(
             windowCourse: world.window, sectionNumber: 1, when: later, now: Date(),
-            cloudflareAccountID: "", workspaceURL: world.root, anyCopyUnsaved: true
+            cloudflareAccountID: "", workspaceURL: world.root
         )
         XCTAssertEqual(drawn.plan?.destinations, ["Netlify"])
 
@@ -278,7 +240,7 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         let launchControl: FakeLaunchControl = FakeLaunchControl()
         XCTAssertNil(ScheduleDeploySheet.scheduleFromTheSavedSettings(
             windowCourse: world.window, sectionNumber: 1, when: later, workspaceURL: world.root,
-            cloudflareAccountID: "", anyCopyUnsaved: true, runner: launchControl
+            cloudflareAccountID: "", runner: launchControl
         ))
         let plistURL: URL = try XCTUnwrap(launchControl.bootstrappedURLs.first)
         let plist: [String: Any] = try XCTUnwrap(
@@ -293,40 +255,12 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         XCTAssertEqual(scheduledTo, [world.folder.path], "not what was saved at the press")
 
         let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertTrue(trail.contains("ICS3U/1 · set a deploy for "), trail)
-        XCTAssertTrue(trail.contains("used the settings as last saved (a folder)"), trail)
         XCTAssertFalse(trail.contains(world.folder.path), "a path on the trail: \(trail)")
-    }
-
-    // MARK: - The trail line
-
-    func testTheTrailLineSaysWhetherTheDestinationDifferedByKindOnly() throws {
-        let world: World = try makeWorld(saved: ["deploy_target": "netlify"], deployedBefore: ["netlify"])
-        applyUnsaved(["deploy_target": "local_folder", "deploy_folder_path": "{folder}"], to: world)
-        let saved: Course = try world.window.asSavedNow()
-        XCTAssertTrue(SettingsSaveNotice.unsavedDestinationDiffers(from: saved, windowCourse: world.window, in: []))
-
-        SettingsSaveNotice.noteDeployUsedTheSavedSettings(
-            act: "deployed from the section window", saved: saved, windowCourse: world.window, sectionNumber: 1
-        )
-        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
-        XCTAssertTrue(trail.contains(
-            "ICS3U/1 · deployed from the section window while Course Settings had changes nobody saved — "
-                + "used the settings as last saved (Netlify); the unsaved changes named somewhere else to deploy"
-        ), trail)
-        XCTAssertFalse(trail.contains(world.folder.path), trail)
-
-        let sameKind: World = try makeWorld(saved: ["deploy_target": "netlify"], deployedBefore: ["netlify"])
-        applyUnsaved(["footer_html": "<p>x</p>"], to: sameKind)
-        XCTAssertFalse(SettingsSaveNotice.unsavedDestinationDiffers(
-            from: try sameKind.window.asSavedNow(), windowCourse: sameKind.window, in: []
-        ))
     }
 
     // MARK: - The source
 
-    /// `deployAndWait` reads destinations only from the saved course, and sets
-    /// the notice AFTER stopping the preview — whose stop clears it.
+    /// `deployAndWait` reads destinations only from the saved course.
     func testDeployAndWaitReadsDestinationsOnlyFromTheSavedCourse() throws {
         let body: String = try codeLines(
             of: "SectionDetailView.swift", from: "func deployAndWait(", to: "func openInBrowser("
@@ -337,89 +271,29 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
         let whole: String = try codeLines(of: "SectionDetailView.swift", from: "struct SectionDetailView", to: nil)
         XCTAssertFalse(whole.contains("var deployRefusalReason"), "the instance property that read the window's copy is back")
 
-        let stop: Range<String.Index> = try XCTUnwrap(body.range(of: "await stopPreviewAndWait()"))
-        let notice: Range<String.Index> = try XCTUnwrap(body.range(of: "unsavedSettingsNotice = uses.notice"))
-        XCTAssertTrue(stop.lowerBound < notice.lowerBound, "the notice is set before the preview stop that clears it")
-
         let sheet: String = try codeLines(of: "ScheduleDeploySheet.swift", from: "struct ScheduleDeploySheet", to: nil)
         XCTAssertFalse(sheet.contains("course: course,"), "the sheet hands the window's course to an act")
         XCTAssertFalse(sheet.contains("course: course\n"), "the sheet hands the window's course to an act")
     }
 
-    // MARK: - What the assistant is told, and whose sentence the banner is
-
-    /// The implementation review's F2: nothing pinned the assistant's copy of
-    /// the sentence. Both paths add it through ONE function, and the window's
-    /// every return after the sentence is set goes through `said(`.
-    func testTheAssistantIsToldTheSentenceOnBothPaths() throws {
-        let result: AssistSiteWorkResult = AssistSiteWorkResult(
-            succeeded: false, message: "Could not.", isAboutTheDestination: true
-        )
-        let told = SectionDetailView.whatTheAssistantIsTold(
-            result, notice: SpecialNames.deployUsesSavedSettings, pressedByTheAssistant: true
-        )
-        XCTAssertEqual(told.message, "Could not.\n\n" + SpecialNames.deployUsesSavedSettings)
-        XCTAssertFalse(told.succeeded)
-        XCTAssertTrue(told.isAboutTheDestination)
-        XCTAssertEqual(
-            SectionDetailView.whatTheAssistantIsTold(
-                result, notice: SpecialNames.deployUsesSavedSettings, pressedByTheAssistant: false
-            ).message,
-            "Could not.",
-            "the button's own result gains nothing: the window already shows the sentence"
-        )
-        XCTAssertEqual(
-            SectionDetailView.whatTheAssistantIsTold(result, notice: nil, pressedByTheAssistant: true).message,
-            "Could not."
-        )
-        XCTAssertEqual(SettingsSaveNotice.addingTheNotice(nil, to: "x"), "x")
-
-        let window: String = try codeLines(of: "SectionDetailView.swift", from: "struct SectionDetailView", to: nil)
-        XCTAssertTrue(
-            window.contains("deploy: { maker in await deployAndWait(pressedByTheAssistant: true, maker: maker) }"),
-            "the window controller the assistant presses no longer says it is the assistant"
-        )
-        let body: String = try codeLines(
-            of: "SectionDetailView.swift", from: "func deployAndWait(", to: "func openInBrowser("
-        )
-        let noticeSet: Range<String.Index> = try XCTUnwrap(body.range(of: "unsavedSettingsNotice = uses.notice"))
-        var returnsAfter: Int = 0
-        for line in body[noticeSet.upperBound...].components(separatedBy: "\n") {
-            let trimmed: String = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("return ") && !trimmed.hasPrefix("return SectionDetailView.whatTheAssistantIsTold(") {
-                returnsAfter += 1
-                XCTAssertTrue(trimmed.hasPrefix("return said("), "a result that skips the sentence: \(trimmed)")
+    /// No act says anything about unsaved Course Settings, on the screen, to
+    /// the assistant or on the trail (#986): the words, the band and the
+    /// trail's lines are gone from the whole app.
+    func testNoActSpeaksOfUnsavedSettings() throws {
+        let retired: [String] = [
+            "changes you have not saved", "UsesSavedSettings", "unsavedSettingsNotice", "UnsavedSettingsNoticeView",
+            "preview started with unsaved settings", "deploy used the saved settings", "settings save held back",
+            "exclusions reverted", "saveHeldBack", "Save Course Settings\", .", "Revert Course Settings",
+        ]
+        var filesRead: Int = 0
+        for fileURL in ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL()) {
+            let source: String = try String(contentsOf: fileURL, encoding: .utf8)
+            filesRead += 1
+            for words in retired {
+                XCTAssertFalse(source.contains(words), fileURL.lastPathComponent + " still has: " + words)
             }
         }
-        XCTAssertGreaterThanOrEqual(returnsAfter, 3)
-
-        let headless: String = try codeLines(
-            of: "AssistSiteWork.swift",
-            from: "    func deploy(course: Course, sectionNumber: Int, maker: UndoStepMaker) async -> AssistSiteWorkResult {",
-            to: nil
-        )
-        XCTAssertEqual(
-            headless.components(separatedBy: "SettingsSaveNotice.addingTheNotice(notice, to: message)").count - 1, 2,
-            "the headless deploy's failure and success results must both carry the sentence"
-        )
-    }
-
-    /// The implementation review's F3: a preview's wait loop can end the
-    /// preview after a deploy has set its own sentence. A state decides what
-    /// that clears, not the order the two happen in.
-    func testAPreviewEndingNeverTakesAwayADeploysSentence() throws {
-        XCTAssertFalse(SectionDetailView.previewEndClearsTheNotice(owner: .deploy))
-        XCTAssertTrue(SectionDetailView.previewEndClearsTheNotice(owner: .preview))
-        XCTAssertTrue(SectionDetailView.previewEndClearsTheNotice(owner: nil))
-
-        let release: String = try codeLines(
-            of: "SectionDetailView.swift", from: "func releasePreviewLease()", to: "static func refusalForAReferenceCourse"
-        )
-        XCTAssertTrue(release.contains("SectionDetailView.previewEndClearsTheNotice(owner: unsavedSettingsNoticeOwner)"))
-        let body: String = try codeLines(
-            of: "SectionDetailView.swift", from: "func deployAndWait(", to: "func openInBrowser("
-        )
-        XCTAssertTrue(body.contains("unsavedSettingsNoticeOwner = uses.notice == nil ? nil : .deploy"))
+        XCTAssertGreaterThan(filesRead, 100)
     }
 
     // MARK: - Helpers
@@ -513,18 +387,6 @@ final class ActsUseTheSavedSettingsTests: XCTestCase {
             types.append(destination.type)
         }
         return types
-    }
-
-    private func sentence(named key: String?) throws -> String? {
-        guard let key else {
-            return nil
-        }
-        let sentences: [String: String] = [
-            "deployUsesSavedSettings": SpecialNames.deployUsesSavedSettings,
-            "schedulingUsesSavedSettings": SpecialNames.schedulingUsesSavedSettings,
-            "previewUsesSavedSettings": SpecialNames.previewUsesSavedSettings,
-        ]
-        return try XCTUnwrap(sentences[key], "no sentence named \(key)")
     }
 
     private func sharedRulesSection(_ name: String) throws -> [String: Any] {

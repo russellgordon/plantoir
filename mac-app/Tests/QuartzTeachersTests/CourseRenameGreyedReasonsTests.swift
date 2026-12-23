@@ -4,7 +4,7 @@ import XCTest
 /// During a course rename, the two greyed places that are not menu items say
 /// the course's line too (Russell, 2026-12-12, round 6 Q4: "the same words
 /// everywhere"): the hover tip on a section's greyed Preview and Deploy, and
-/// the line beside the greyed Save in Course Settings. During a Rename
+/// the line beside a greyed control in Course Settings. During a Rename
 /// folder they keep the folder's line. The reason comes from the one rule
 /// the menus use (`SidebarView.renameMenuReason`, #899 pm-5).
 @MainActor
@@ -51,15 +51,15 @@ final class CourseRenameGreyedReasonsTests: XCTestCase {
         )
     }
 
-    /// The line beside the greyed Save, read from the real claims. MUST FAIL
+    /// The line beside a greyed control, read from the real claims. MUST FAIL
     /// with the folder's line kept during a course rename.
-    func testSaveSaysTheCoursesLineDuringACourseRename() throws {
+    func testCourseSettingsSaysTheCoursesLineDuringACourseRename() throws {
         let courseRename: CourseActivity.FolderRenameRecord? = CourseActivity.beginCourseRename(
             folderPath: folderPath, from: "ICS3U", to: "ICS4U"
         )
         XCTAssertNotNil(courseRename)
         XCTAssertEqual(
-            CourseSettingsView.whySaveWaitsForTheRename(folderPath: folderPath, courseCode: "ICS3U"),
+            CourseSettingsView.whyAControlWaitsForTheRename(folderPath: folderPath, courseCode: "ICS3U"),
             "Available once the course rename has finished"
         )
         if let courseRename {
@@ -68,7 +68,7 @@ final class CourseRenameGreyedReasonsTests: XCTestCase {
         let folderRename: CourseActivity.FolderRenameRecord? = CourseActivity.beginFolderRename(folderPath: folderPath, courseCode: "ICS3U")
         XCTAssertNotNil(folderRename)
         XCTAssertEqual(
-            CourseSettingsView.whySaveWaitsForTheRename(folderPath: folderPath, courseCode: "ICS3U"),
+            CourseSettingsView.whyAControlWaitsForTheRename(folderPath: folderPath, courseCode: "ICS3U"),
             CourseActivity.availableOnceTheFolderIsRenamed
         )
         let views: URL = TextFieldStyleScanTests.viewsURL()
@@ -77,12 +77,12 @@ final class CourseRenameGreyedReasonsTests: XCTestCase {
             encoding: .utf8
         )
         XCTAssertTrue(
-            source.contains("Text(CourseSettingsView.whySaveWaitsForTheRename(folderPath: course.workingFolderPath, courseCode: course.code))"),
-            "The line beside Save does not use the rename's reason."
+            source.contains("return whyAControlWaitsForTheRename(folderPath: course.workingFolderPath, courseCode: course.code)"),
+            "The line beside the Unit word's Rename… does not use the rename's reason."
         )
         XCTAssertFalse(
             source.contains("Text(CourseActivity.availableOnceTheFolderIsRenamed)"),
-            "The line beside Save still says the folder's line whatever is renamed."
+            "A line in Course Settings still says the folder's line whatever is renamed."
         )
     }
 }

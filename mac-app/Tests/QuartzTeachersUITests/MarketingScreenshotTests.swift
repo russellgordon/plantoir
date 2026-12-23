@@ -953,11 +953,7 @@ final class MarketingScenes: MarketingScreenshotCase {
         let primary: XCUIElement = table.descendants(matching: .any)
             .matching(identifier: "toggle-Curriculum").firstMatch
         XCTAssertEqual(primary.value as? Int, 1, "The Ontario Curriculum folder should stay ticked")
-        let saveButton: XCUIElement = application.buttons["saveButton"]
-        if saveButton.exists && saveButton.isEnabled {
-            saveButton.click()
-            settle(1.5)
-        }
+        settle(1.5)
         save(window, as: "curriculum-settings")
     }
 

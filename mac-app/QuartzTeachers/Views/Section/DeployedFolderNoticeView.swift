@@ -5,10 +5,12 @@ import SwiftUI
 /// here and in the Section menu. When the folder went away while it was
 /// shown, the same line says so instead, with a button to dismiss it.
 ///
-/// Its own view with nothing read from the environment, and no `fixedSize`
-/// on the sentence, for the reason `UnsavedSettingsNoticeView` gives: a split
-/// view measures a column by proposing next to no width, and a rigid text
-/// would claim its height at a character per line.
+/// Its own view with nothing read from the environment, and **no
+/// `fixedSize` on the sentence**, which holds for every notice in this
+/// column: a split view measures a column by proposing next to no width, and
+/// a rigid text would claim its height at a character per line. Measured on
+/// 2026-09-26, one such sentence claimed 1,337 points and pushed the site out
+/// of a 600-point window (`documentation/09-mac-app.md`, "A blank window").
 struct DeployedFolderNoticeView: View {
 
     // MARK: - Stored properties

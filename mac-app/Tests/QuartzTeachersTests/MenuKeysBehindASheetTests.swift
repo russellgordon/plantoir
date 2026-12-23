@@ -170,7 +170,7 @@ final class MenuKeysBehindASheetTests: XCTestCase {
         // whatever app is in front: with a sheet up, no menu verb is live
         // for it, File's Open items included.
         let enabledForThisWindow: Set<SubjectMenuRules.Item> = SubjectMenuRules.enabledItems(MenuSituation.assemble(
-            workspace: workspace, sidebar: nil, site: nil, settings: nil, previewController: nil
+            workspace: workspace, sidebar: nil, site: nil, previewController: nil
         ))
         XCTAssertTrue(enabledForThisWindow.isEmpty, "no menu verb is live for a window with a sheet up: \(enabledForThisWindow)")
         // The real menu shows that rule only while the sheet is the key
