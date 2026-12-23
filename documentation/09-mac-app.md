@@ -6105,6 +6105,43 @@ equal widths make aligned numbers "sit at one offset in both" columns. The
 skills follow the 14:19 refinement in both places. That file is his, not
 this repository's, and was left alone.
 
+**An app running, shown on a page (#1080, v2.0.0).** `plantoir-app-recordings`
+makes a still or a short silent video of an app's window for a course page.
+It exists because the first ones, made by an assistant on this Mac on
+2026-12-15, took several failed takes; the method that worked is the skill.
+The rule is `printablePages.agentGuidance.appRecordingsSkill`; its pins are
+in `mustSay`. What was decided, and why:
+
+- **Videos are made with ScreenCaptureKit**, not with macOS's own capture
+  command: its video mode hung with no file at 33 seconds, and once at 26.
+  `SCRecordingOutput` drops the last frame when nothing changes after it,
+  so `nudge` moves the pointer through the closing hold.
+- **A video is of one window, by its window number, never the screen or a
+  region of it** (the owner's rule, 2026-12-17: whatever else is open can
+  show student names). `rec` uses `SCContentFilter(desktopIndependentWindow:)`;
+  the issue's draft filmed a rectangle, and
+  `test_a_video_is_of_one_window_never_the_screen_or_a_region` forbids that
+  form. Measured on macOS 26 with a small app (2026-12-23): a bright window
+  floating over the app and another behind it were in no frame, also with a
+  see-through app window; the app's sheet, popover and menu were in the
+  video; the corners are black; macOS draws its sharing badge over the
+  window's three buttons, and `presenterOverlayPrivacyAlertSetting = .never`
+  does not remove it, so the skill says so. A command line program must ask
+  the window server something first (`CGMainDisplayID()`), or making the
+  one-window filter stops it with an assertion.
+- **The five tools ship as source** in the skill's `tools/` and are compiled
+  into a scratch folder: the skill's own folder is replaced whole by the
+  app. They compile in Swift 6 mode with no opt-out from the data-race
+  check; the issue's `rec.swift` waited on a semaphore, and the shipped one
+  waits for the recorder's own word that the file is finished.
+- **A Mac only.** Windows writes the same files (the skill folder is
+  enumerated), and the skill has an assistant there say so and offer
+  pictures the teacher takes.
+- **`![[clip.mp4|400]]` works** (it did not when the skill was drafted), so
+  the skill says a width sets a video's size.
+- `scripts/test_app_recordings_skill.py` checks the routes, the pins and the
+  tools, and on a Mac compiles each one. It runs none of them.
+
 **Handouts at the owner's own quality (#859 piece B, v2.0.0).** The bar,
 in Russell's words: teachers get handouts "at the quality level that I am
 producing with you on this machine". The plan's audit (30 rules and
@@ -6205,6 +6242,40 @@ fix is in what it is shown, and in a checker that fails:
   be what the button offers, but only after the assistant says students
   who press Print will get the answers and the teacher says yes; an answer
   key alone never is.
+
+
+**The owner's handout rulings of December (#859, v2.0.0).** His rulings of
+2026-12-18 and 2026-12-20, recorded on the issue, are in the skills:
+`plantoir-handouts` section 13 (an exercise is sized by its work, never its
+pages; how task cards, warmups and summaries are designed), section 14
+(exact mathematical words), and three new sections, 15 (how working is set
+out), 16 (colour that means something) and 17 (a package for a student
+working alone). The other skills point there rather than repeat them.
+
+- **The starters keep the rules they teach.** Four workings ran along one
+  line (the check in `Handout.tex`, two in `worked_examples.tex`, all of
+  `Quiz.tex`'s solutions), and an assistant imitates what it is shown, so
+  each is now one step per line;
+  `test_no_shipped_working_runs_along_one_line` keeps it so. The starter
+  gains `\eqout`, `\tint` and the three reserved tints, and so does
+  `Quiz.tex`. `test_no_skill_shows_working_along_one_line` holds the skills'
+  own examples to the rule, and
+  `test_the_three_tints_are_the_same_everywhere` the tints' values.
+- **A table's heading shade is not one of the three.** `tablehead` is a
+  fainter grey-blue; the skill says it never marks a term, rather than
+  changing the look of every table.
+- **The three tints' exact values are ours**: he ruled pale blue, pale
+  orange and pale green, and that they differ in lightness. `#BED7F5`,
+  `#FFDDB2` and `#DEF5D6` have luminances of about 212, 225 and 238 of 255.
+- **Two rulings read together.** On the 18th: no text names a thing by
+  colour alone. On the 20th: name a part by its colour ("the blue region").
+  The skill says to name it by colour, and that every part carries its
+  label.
+- **Not written:** the ` ```tikz left scale=1.5 ` form, because the site
+  does not have it yet (#1116, #1117); those issues add it to
+  `plantoir-math-graphs`. His rulings of 2026-11-15 and 16 (a test's
+  solutions, task-card answers, the question-and-answer audit) are still
+  owed on #859.
 
 **The fix round on #859 B** (Opus implementation review; rulings on the
 issue). Three rules changed:
