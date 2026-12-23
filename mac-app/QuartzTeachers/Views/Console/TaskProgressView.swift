@@ -440,8 +440,8 @@ struct TaskProgressView: View {
                                 .font(.headline)
                             Spacer()
                             if runner.wasCancelled {
-                                // Not a problem but a status, so not a
-                                // status colour (#994): its colour as before.
+                                // A state, not a problem (#994): the primary
+                                // label colour, readable everywhere (#1005).
                                 Label("Cancelled", systemImage: "xmark.circle.fill")
                                     .foregroundStyle(.orange)
                                     .accessibilityIdentifier("cancelledNotice")
@@ -455,7 +455,7 @@ struct TaskProgressView: View {
                                     .accessibilityIdentifier("closedForADeployNotice")
                             } else if exitCode == 0 {
                                 Label("Done", systemImage: "checkmark.circle.fill")
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(StatusColour.finished.style)
                             } else {
                                 Label("Something went wrong", systemImage: StatusColour.blocking.filledSymbolName)
                                     .foregroundStyle(StatusColour.blocking.style)
@@ -543,7 +543,7 @@ struct TaskProgressView: View {
                     }
 
                     if runner.isAwaitingInput {
-                        // A status, not a problem (#994): its colour as before.
+                        // A state, not a problem (#994), in the primary label colour (#1005).
                         Label("Waiting for your answer…", systemImage: "questionmark.bubble")
                             .foregroundStyle(.orange)
                             .accessibilityIdentifier("awaitingInputNotice")
@@ -551,7 +551,7 @@ struct TaskProgressView: View {
 
                     // The task is stopping itself; say so while it does.
                     if runner.wasCancelled && runner.isRunning {
-                        // A status, not a problem (#994): its colour as before.
+                        // A state, not a problem (#994), in the primary label colour (#1005).
                         Label("Cancelling…", systemImage: "xmark.circle")
                             .foregroundStyle(.orange)
                             .accessibilityIdentifier("cancellingNotice")

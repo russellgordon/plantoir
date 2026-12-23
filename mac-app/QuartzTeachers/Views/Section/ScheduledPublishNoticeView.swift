@@ -49,7 +49,7 @@ struct ScheduledPublishNoticeView: View {
         if needsAttention {
             return StatusColour.warning.color
         }
-        return Color.green
+        return StatusColour.finished.color
     }
 
     /// The sentence itself, which lives in `ScheduledPublishOutcome` because

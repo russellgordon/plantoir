@@ -67,7 +67,7 @@ struct DeployDestinationChecklist: View {
     static func tint(for leg: MultiDestinationDeployRunner.Leg) -> AnyShapeStyle {
         if leg.isFinished {
             if leg.succeeded {
-                return AnyShapeStyle(Color.green)
+                return AnyShapeStyle(StatusColour.finished.style)
             }
             // A failed leg is the stopping red (#994).
             return AnyShapeStyle(StatusColour.blocking.style)
