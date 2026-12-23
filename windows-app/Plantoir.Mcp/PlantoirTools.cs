@@ -2004,7 +2004,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         {
             var entry = entries[i];
             text.AppendLine($"{(i == entries.Count - 1 ? "most recent: " : "             ")}" +
-                            $"{entry.When:HH:mm} — {entry.Description} " +
+                            $"{entry.When:HH:mm} — {entry.DescriptionInAList} " +
                             $"({entry.Files.Count} file{(entry.Files.Count == 1 ? "" : "s")})");
         }
         // Never a tool's name: this sentence is read by a teacher, and

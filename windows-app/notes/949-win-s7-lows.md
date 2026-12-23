@@ -8,8 +8,11 @@ Started 22:18; hard stop 00:18 (120 minutes). Base 14e36f706.
 4. LOW 3: DONE. The comment in `UndoRolloverStepTests` states the rule, and the test asserts the timetable still holds the new meetings.
 5. Sweep of tree 48 (the trail when the question could not be shown): PARKED, nothing built. The Mac has no line for it: `showTheNewWebsiteQuestion` (`EditUndoCommands.swift`) is an app-wide `NSAlert.runModal()`, which answers Delete or Keep, and its trail has four words only (`UndoNewWebsiteAfterRollOver.Answer`). Windows still writes "offered, kept", beside its diagnostic line when `ShowAsync` throws; a closed window or no XamlRoot leaves no other line.
 
-Seen, not changed: `ApplyReDate`'s sentence to the teacher counts a class that was only hidden (its date already right) as re-dated (`classes`, `AssistWorkspace.cs`); the Mac counts only dates written (`SectionReDatePlanner.swift` 326-333).
+Review follow-up (started 22:37):
+- LOW 1: DONE. `ApplyReDate`'s reply counts only pages whose date was written, classes and the pages they use alike; every `reportedCounts` case is run through the tool.
+- LOW 2: DONE. A re-date's line in `list_recent_changes` ends " in ICS3U Section 1"; "undo that" keeps the bare clause.
+- Seen, not changed: when every date was DECLINED, Windows says "Every page ... is already on the day it should be." before the declined sentence; the contract (`reportedCounts`, last case's why) and the Mac (`sayingWhatWasReDated`, `anyDeclined`) say the declined sentence alone.
 
-Must-fail rows: `vm-tools/guest/949-ws7lows-mustfail.json`, 7, not run by the writer.
+Must-fail rows: `vm-tools/guest/949-ws7lows-mustfail.json`, 9, not run by the writer.
 
 Proof (vmb, 565814b46): seen red on 9ae200ffb, 12 of 73; then every class that touches today's undo, a rollover or a re-date, 793 passed, 1 skipped, 0 failed; the app project builds.
