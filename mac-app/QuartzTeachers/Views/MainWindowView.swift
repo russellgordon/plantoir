@@ -94,6 +94,9 @@ struct MainWindowView: View {
         // Asked before Plantoir closes a running Obsidian to add a course it
         // has never seen (#995): every route above ends here when it must.
         .modifier(ObsidianClosingAlert())
+        // #1008: what follows its yes when Obsidian is slow to close, or its
+        // list cannot be written.
+        .modifier(ObsidianWaitingPresenter())
         .fileImporter(
             isPresented: $workspace.isChoosingWorkspace,
             allowedContentTypes: [.folder]
@@ -579,6 +582,74 @@ private struct ObsidianClosingAlert: ViewModifier {
                 }
             }
         )
+    }
+}
+
+/// "Waiting for Obsidian to close" and "Could not open {course} in
+/// Obsidian" (#1008, prototype page four, drawings 33b and 33a). The sheet
+/// goes by itself once Obsidian has closed.
+private struct ObsidianWaitingPresenter: ViewModifier {
+
+    // MARK: - Stored properties
+
+    @Environment(WorkspaceModel.self) var workspace
+
+    // MARK: - Computed properties
+
+    private var waitingRequest: Binding<ObsidianClosingRequest?> {
+        return Binding(
+            get: { return workspace.obsidianWaitingRequest },
+            set: { request in
+                if request == nil {
+                    workspace.cancelWaitingForObsidian()
+                }
+            }
+        )
+    }
+
+    private var isNotAddedPresented: Binding<Bool> {
+        return Binding(
+            get: { return workspace.obsidianNotAddedRequest != nil },
+            set: { showing in
+                if !showing {
+                    workspace.obsidianNotAddedRequest = nil
+                }
+            }
+        )
+    }
+
+    // MARK: - Functions
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: waitingRequest) { request in
+                ObsidianWaitingSheet(courseCode: request.course.code) {
+                    workspace.cancelWaitingForObsidian()
+                }
+            }
+            .alert(
+                ObsidianClosingWording.filling(
+                    ObsidianWaitingWording.couldNotOpenTitle,
+                    course: workspace.obsidianNotAddedRequest?.opening.course.code ?? ""
+                ),
+                isPresented: isNotAddedPresented,
+                presenting: workspace.obsidianNotAddedRequest
+            ) { shown in
+                Button(ObsidianWaitingWording.tryAgain) {
+                    Task { @MainActor in
+                        await workspace.answerObsidianNotAdded(shown, tryAgain: true)
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button(ObsidianWaitingWording.cancel, role: .cancel) {
+                    Task { @MainActor in
+                        await workspace.answerObsidianNotAdded(shown, tryAgain: false)
+                    }
+                }
+                .keyboardShortcut(.cancelAction)
+            } message: { shown in
+                Text(ObsidianWaitingWording.couldNotOpenText(course: shown.opening.course.code))
+            }
     }
 }
 

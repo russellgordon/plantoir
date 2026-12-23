@@ -189,12 +189,31 @@ struct ObsidianOpening {
         await FolderActions.quitObsidianAndWait()
     }
 
-    /// The answer "Close Obsidian and Open" (#995): closes Obsidian, adds the
-    /// course to its list and opens again what it had on screen. Called only
-    /// from that answer, never on a press. Answers whether Obsidian closed;
-    /// when it did not, nothing was written and nothing handed over.
-    var closeAndRegister: @MainActor (_ vault: URL) async -> Bool = { vault in
-        return await FolderActions.closeObsidianAndRegister(vaultURL: vault)
+    /// Asks Obsidian to quit, and returns at once (#1008). Called only from
+    /// the answer "Close Obsidian and Open" (#995), never on a press.
+    var askToQuit: @MainActor () -> Void = {
+        FolderActions.askObsidianToQuit()
+    }
+
+    /// Returns once Obsidian has closed, however long that takes.
+    var untilClosed: @MainActor () async -> Void = {
+        await FolderActions.waitUntilObsidianHasClosed()
+    }
+
+    /// Adds the course to Obsidian's list, only ever while Obsidian is
+    /// closed; throws when it could not be added.
+    var register: @MainActor (_ vault: URL) throws -> Void = { vault in
+        try FolderActions.registerWithDefaults(vaultURL: vault)
+    }
+
+    /// The time Obsidian has to close before the waiting sheet comes up.
+    var beforeTheWaitingSheet: @MainActor () async -> Void = {
+        try? await Task.sleep(for: .seconds(ObsidianWaitingWording.secondsBeforeTheSheet))
+    }
+
+    /// The pause before adding the course is tried again.
+    var betweenTries: @MainActor () async -> Void = {
+        try? await Task.sleep(for: .seconds(ObsidianWaitingWording.secondsBetweenTries))
     }
 
     /// Opens these vaults again, in order.
@@ -469,15 +488,14 @@ extension WorkspaceModel {
     /// asked for; Cancel opens nothing and closes nothing.
     ///
     /// Asked again at the answer: if Obsidian has quit meanwhile, or now
-    /// knows the course, it simply opens, and nothing is closed. If
-    /// Obsidian does not close, nothing is written and nothing is handed
-    /// to it (`FolderActions.closeObsidianAndRegister`); if it closed but
-    /// the course still cannot be handed over (its list could not be
-    /// written), nothing more is tried. Every answer leaves its line on the
-    /// trail (`ObsidianClosingTrail`). Neither failure says anything on
-    /// screen: the route has no report for a course that could not be
-    /// opened in Obsidian, and designing one is Russell's (#995's second
-    /// morning question).
+    /// knows the course, it simply opens, and nothing is closed.
+    ///
+    /// Then Plantoir waits for Obsidian to close, on the Mac's own notice
+    /// that it has (#1008, Russell's rulings 127 and 132; `afterClosing` in
+    /// the contract). If it takes a while, "Waiting for Obsidian to close"
+    /// comes up, and goes by itself. Nothing is written while Obsidian runs,
+    /// and it is never forced. Cancel leaves the course unopened, and if
+    /// Obsidian closes after all, what it had open opens again.
     func answerObsidianClosing(_ request: ObsidianClosingRequest, closeObsidian: Bool) async {
         obsidianClosingRequest = nil
         let code: String = request.course.code
@@ -491,16 +509,67 @@ extension WorkspaceModel {
             openObsidian(request.folder, page: request.page, course: request.course)
             return
         }
-        let closed: Bool = await obsidianOpening.closeAndRegister(request.course.directoryURL)
-        if !closed {
-            ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.didNotClose, course: code))
+        ObsidianWait.forgetTheCancelledOne()
+        let wait: ObsidianWait = ObsidianWait(vaultsToOpenAgain: vaultsOpenInObsidian())
+        // A second press in this window, before the first wait's sheet came
+        // up: the newer one opens what was asked for last.
+        obsidianWait?.isReplaced = true
+        obsidianWait = wait
+        obsidianOpening.askToQuit()
+        let sheet: Task<Void, Never> = Task { @MainActor in
+            await self.obsidianOpening.beforeTheWaitingSheet()
+            if !Task.isCancelled && !wait.isOver {
+                self.obsidianWaitingRequest = request
+            }
+        }
+        await obsidianOpening.untilClosed()
+        wait.isOver = true
+        sheet.cancel()
+        if wait.isReplaced {
             return
         }
-        if handToObsidian(request.folder, page: request.page, course: request.course) == .mustCloseFirst {
-            ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.notAdded, course: code))
+        if wait.isCancelled {
+            if wait.opensAgain {
+                ObsidianWait.forgetTheCancelledOne()
+                ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.openedAgainAfterCancel, course: code))
+                obsidianOpening.reopen(wait.vaultsToOpenAgain)
+            }
             return
         }
-        ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.opened, course: code))
+        obsidianWaitingRequest = nil
+        await addToObsidianAndOpen(request, vaultsToOpenAgain: wait.vaultsToOpenAgain)
+    }
+
+    /// Cancel on "Waiting for Obsidian to close" (#1008): the course does
+    /// not open. Obsidian has been asked to quit and still may, so the wait
+    /// goes on behind the sheet, to open again what it had open if it does.
+    func cancelWaitingForObsidian() {
+        guard let request = obsidianWaitingRequest, let wait = obsidianWait else {
+            return
+        }
+        obsidianWaitingRequest = nil
+        if wait.isOver {
+            return
+        }
+        wait.cancel()
+        ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.didNotClose, course: request.course.code))
+    }
+
+    /// "Could not open {course} in Obsidian" was answered (#1008). Try Again
+    /// does all of it again; if Obsidian has been opened meanwhile, it is
+    /// not closed without asking. Cancel opens again what Obsidian had open,
+    /// as the closing question said it would.
+    func answerObsidianNotAdded(_ request: ObsidianNotAddedRequest, tryAgain: Bool) async {
+        obsidianNotAddedRequest = nil
+        if !tryAgain {
+            obsidianOpening.reopen(request.vaultsToOpenAgain)
+            return
+        }
+        if obsidianOpening.isRunning() {
+            openObsidian(request.opening.folder, page: request.opening.page, course: request.opening.course)
+            return
+        }
+        await addToObsidianAndOpen(request.opening, vaultsToOpenAgain: request.vaultsToOpenAgain)
     }
 
     /// Course Settings' How I Teach row (#329): the page, through the same
@@ -566,6 +635,47 @@ extension WorkspaceModel {
     }
 
     // MARK: - Private helpers
+
+    /// Obsidian has closed (#1008): adds the course to its list, trying
+    /// again a few times by itself when another program has hold of the
+    /// list, then opens again what Obsidian had open and opens the course.
+    /// Only when it keeps failing is the teacher told.
+    private func addToObsidianAndOpen(_ request: ObsidianClosingRequest, vaultsToOpenAgain: [String]) async {
+        let code: String = request.course.code
+        var added: Bool = false
+        var triesMade: Int = 0
+        while !added && triesMade < ObsidianWaitingWording.tries {
+            if triesMade > 0 {
+                await obsidianOpening.betweenTries()
+                // Opened meanwhile: it holds its list in memory again, so
+                // it is asked about like any running Obsidian.
+                if obsidianOpening.isRunning() {
+                    openObsidian(request.folder, page: request.page, course: request.course)
+                    return
+                }
+            }
+            triesMade += 1
+            do {
+                try obsidianOpening.register(request.course.directoryURL)
+                added = true
+            } catch {
+                added = false
+            }
+        }
+        if !added {
+            ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.notAdded, course: code))
+            obsidianNotAddedRequest = ObsidianNotAddedRequest(opening: request, vaultsToOpenAgain: vaultsToOpenAgain)
+            return
+        }
+        obsidianOpening.reopen(vaultsToOpenAgain)
+        if handToObsidian(request.folder, page: request.page, course: request.course) == .mustCloseFirst {
+            // Added, and yet not in the list Obsidian now has.
+            ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.notAdded, course: code))
+            obsidianNotAddedRequest = ObsidianNotAddedRequest(opening: request, vaultsToOpenAgain: [])
+            return
+        }
+        ActivityTrail.note(.obsidianClosingAsked, ObsidianClosingTrail.line(.opened, course: code))
+    }
 
     /// Every open in the route comes here (#995, D21): when handing Obsidian
     /// the file means closing a running Obsidian first — a course it has

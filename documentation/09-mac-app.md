@@ -10072,14 +10072,8 @@ offer's step 6 in `obsidianAddOnsForFigures.sequence` says the same.
 **Asked again at the answer** (reviews of #995): if Obsidian has quit or now
 knows the course, it just opens. If Obsidian does not close after the wait,
 nothing is written under it and nothing is handed to it: it does not know
-the course, so a link would only show Obsidian's own error
-(`FolderActions.closeObsidianAndRegister` answers whether it closed). If it
-closed but the hand-over still fails (the list could not be written), nothing
-more is tried. Both failures are on the trail only ("asked to close Obsidian
-to open a course", `obsidianNeverClosedUnasked.trail`): the route has no
-on-screen report for a course that could not be opened in Obsidian, and
-designing one is Russell's (a morning question, recommending the nearest
-existing words). And if Obsidian starts between the route's check and the
+the course, so a link would only show Obsidian's own error (what is shown
+then is in the next section, #1008). And if Obsidian starts between the route's check and the
 open, `FolderActions.open` hands nothing over and answers false, and the
 route asks instead of the press doing nothing. What opens again after the
 close is every vault Obsidian's list marks open, read before the quit — the
@@ -10096,13 +10090,48 @@ opens Obsidian too, so all three answers would have to carry the closing).
 
 **Ruled since (Russell, 2026-11-19, on #995):** the reopen question's button
 is "Close and Reopen Obsidian" (`obsidianAddOnsForFigures.wording.reopen`,
-changed on both apps under #1003), and an answer that cannot finish shows an
-alert, "Could not open {course} in Obsidian", one sentence and OK
-(`obsidianNeverClosedUnasked.couldNotOpen`). Windows shows that alert since
-#1003; **the mac does not yet**, and still writes only the trail line. Windows
-records the trail event since #1003 (its `NamedGapLedger.cs` entry is gone):
+changed on both apps under #1003). An answer that could not finish was to show
+an alert with one sentence and OK, which only Windows built (#1003); #1008
+replaced it on both, below. Windows records the trail event since #1003 (its `NamedGapLedger.cs` entry is gone):
 `documentation/12-windows-app.md` → "Windows never closes Obsidian unasked
 (#1003)".
+
+## Waiting for Obsidian to close (#1008)
+
+What follows "Close Obsidian and Open", from prototype page four, drawings 33a
+and 33b (Russell's rulings 127 and 132, 2026-12-23). The rule, the words, the
+numbers and nine cases are `obsidianNeverClosedUnasked.waiting`,
+`.couldNotOpen` and `.afterClosing`; `ObsidianWaitingTests` plays every case
+through the route.
+
+- **The wait has no end of its own.** `FolderActions.waitUntilClosed` listens
+  for the notice the Mac sends every app when another one quits
+  (`NSWorkspace.didTerminateApplicationNotification`), and starts listening
+  before it first looks, so a quit in between is not missed. It counts a
+  process as gone when its notice has come, even if the list of running apps
+  has not caught up. It replaced looking every tenth of a second for five
+  seconds. The add-ons' reopen and the rename still use that older wait
+  (`quitObsidianAndWait`).
+- **The sheet** (`ObsidianWaitingSheet`) comes up when Obsidian has not closed
+  after five seconds, the length of the old wait, so that an ordinary close
+  shows nothing. It goes by itself. Obsidian is never forced to quit.
+- **Cancel** leaves the course unopened. The wait goes on behind it
+  (`ObsidianWait.cancelledOne`, one for the whole app, since there is one
+  Obsidian), and if Obsidian closes after all, what it had open opens again.
+  Any other close that is agreed to takes its place.
+- **The alert** comes up only when the course could not be added to the list
+  after five tries half a second apart. Try Again does all of it again; if
+  Obsidian has been opened meanwhile, the closing question is asked, since
+  Plantoir never closes it unasked. Cancel opens again what Obsidian had open.
+- **The list is never replaced.** `FolderActions.registerVault` throws where it
+  used to swallow. Before #1008 a list that was there but could not be read, or
+  was cut short, was written over with a new one holding this course alone,
+  which would have taken every other course out of Obsidian. The write is
+  atomic, so a full disk leaves the old list whole.
+
+**Rejected:** showing the sheet at once (it would flash by at every ordinary
+close); a limit on the wait (Obsidian may be asking the teacher something, and
+"however Obsidian comes to close" is the ruling).
 
 ## Open in Obsidian opens the page the preview shows (#518)
 

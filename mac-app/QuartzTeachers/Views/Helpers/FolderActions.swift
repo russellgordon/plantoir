@@ -199,9 +199,9 @@ enum FolderActions {
     /// had never seen was registered by quitting a running Obsidian here,
     /// with every vault it had open, and nobody was asked. Now that case
     /// does nothing at all: the route (`WorkspaceModel.openObsidian`) asks
-    /// first, and on the answer "Close Obsidian and Open" calls
-    /// `closeObsidianAndRegister` below, after which the course IS
-    /// registered and this opens it straight away. The guard here is the
+    /// first, and on the answer "Close Obsidian and Open" closes it and
+    /// adds the course (`registerWithDefaults` below), after which the
+    /// course IS registered and this opens it straight away. The guard here is the
     /// backstop for the one moment the route cannot see: Obsidian started
     /// between its check and this call. It answers `.mustCloseFirst` then, and the
     /// route asks the question instead of doing nothing.
@@ -227,9 +227,7 @@ enum FolderActions {
         }
         // Obsidian is not running, so its list can be written without
         // closing anything: it reads the list fresh when the link starts it.
-        FolderActions.seedObsidianDefaultsIfMissing(inVault: vaultURL)
-        FolderActions.enableAutoRevealInLayout(ofVault: vaultURL)
-        FolderActions.registerVault(at: vaultURL)
+        try? FolderActions.registerWithDefaults(vaultURL: vaultURL)
         return FolderActions.handOver(obsidianLink)
     }
 
@@ -243,53 +241,13 @@ enum FolderActions {
         return .refused
     }
 
-    /// The answer "Close Obsidian and Open" (#995): closes Obsidian, adds
-    /// the course to its list while it is closed, and opens again what it
-    /// had open. The caller then opens the course itself, which is
-    /// registered by then. Called ONLY from that answer.
-    ///
-    /// What opens again is every vault Obsidian's list marks open, read
-    /// before the quit — the add-ons' reopen's own rule
-    /// (`ObsidianFigureAddOnsOffer.vaultsOpen`, #495 review B1), so a hidden
-    /// Obsidian's courses come back too and the two questions' "Opens
-    /// again" lines say the same true thing (#995 second review).
-    ///
-    /// If Obsidian is still running after the wait (a question of its own
-    /// on screen), nothing is written under it — it would write its own
-    /// list back over ours — and nothing is handed to it either: it does
-    /// not know the course, so a link would only show its own error. The
-    /// route notes that on the trail. Answers whether Obsidian closed. The
-    /// steps are replaceable so a test can drive the rule without an
-    /// Obsidian; the defaults are the real thing.
-    static func closeObsidianAndRegister(
-        vaultURL: URL,
-        vaultsMarkedOpen: () -> [String] = {
-            return ObsidianFigureAddOnsOffer.vaultsOpen(
-                obsidianRunning: FolderActions.obsidianIsRunning,
-                registryData: try? Data(contentsOf: FolderActions.obsidianRegistryFileURL)
-            )
-        },
-        quit: () async -> Void = { await FolderActions.quitObsidianAndWait() },
-        stillRunning: () -> Bool = { return FolderActions.obsidianIsRunning },
-        register: (URL) -> Void = { vault in FolderActions.registerWithDefaults(vaultURL: vault) },
-        reopen: ([String]) -> Void = { paths in FolderActions.reopenVaults(paths) }
-    ) async -> Bool {
-        let wereOpen: [String] = vaultsMarkedOpen()
-        await quit()
-        if stillRunning() {
-            return false
-        }
-        register(vaultURL)
-        reopen(wereOpen)
-        return true
-    }
-
     /// Seeds the defaults, turns on auto-reveal and adds the vault to the
     /// list: the writes that may happen only while Obsidian is closed.
-    static func registerWithDefaults(vaultURL: URL) {
+    /// Throws when the vault could not be added to the list (#1008).
+    static func registerWithDefaults(vaultURL: URL) throws {
         FolderActions.seedObsidianDefaultsIfMissing(inVault: vaultURL)
         FolderActions.enableAutoRevealInLayout(ofVault: vaultURL)
-        FolderActions.registerVault(at: vaultURL)
+        try FolderActions.registerVault(at: vaultURL, registryFileURL: FolderActions.obsidianRegistryFileURL)
     }
 
     /// The flag a run with its own state folder gives to use the real
@@ -323,7 +281,7 @@ enum FolderActions {
         if obsidianIsOutOfReach {
             return false
         }
-        return !NSRunningApplication.runningApplications(withBundleIdentifier: "md.obsidian").isEmpty
+        return !FolderActions.runningObsidians().isEmpty
     }
 
     /// Turns on the File Explorer's "auto-reveal current file" in a vault's
@@ -656,10 +614,34 @@ enum FolderActions {
         return try? JSONSerialization.data(withJSONObject: registry)
     }
 
-    /// Adds the vault to Obsidian's registry on disk.
-    static func registerVault(at vaultURL: URL) {
-        let registryFileURL: URL = FolderActions.obsidianRegistryFileURL
-        let existingData: Data? = try? Data(contentsOf: registryFileURL)
+    /// Why a vault could not be added to Obsidian's registry (#1008).
+    enum RegisteringProblem: Error {
+
+        /// The registry is there but cannot be read, or is not a list.
+        case theListCannotBeRead
+    }
+
+    /// Adds the vault to Obsidian's registry on disk, unless it is in it.
+    ///
+    /// Throws when it cannot (#1008): until then a failed write was
+    /// swallowed, and the course "opened" without being in the list. A
+    /// registry that is there but cannot be read is never replaced: a new
+    /// one would hold this vault alone, and every other vault the teacher
+    /// has would be gone from Obsidian. The write is whole or not at all, so
+    /// a full disk leaves the old list as it was.
+    static func registerVault(at vaultURL: URL, registryFileURL: URL) throws {
+        var existingData: Data? = nil
+        if FileManager.default.fileExists(atPath: registryFileURL.path) {
+            let onDisk: Data = try Data(contentsOf: registryFileURL)
+            let isAList: Bool = (try? JSONSerialization.jsonObject(with: onDisk)) is [String: Any]
+            if !isAList {
+                throw RegisteringProblem.theListCannotBeRead
+            }
+            existingData = onDisk
+        }
+        if FolderActions.folderIsInRegisteredVault(vaultURL.path, registryData: existingData) {
+            return
+        }
         var identifier: String = ""
         for _ in 1...16 {
             identifier.append("0123456789abcdef".randomElement() ?? "0")
@@ -671,13 +653,82 @@ enum FolderActions {
             identifier: identifier,
             timestamp: timestamp
         ) else {
-            return
+            throw RegisteringProblem.theListCannotBeRead
         }
-        try? FileManager.default.createDirectory(
+        try FileManager.default.createDirectory(
             at: registryFileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        try? updated.write(to: registryFileURL)
+        try updated.write(to: registryFileURL, options: .atomic)
+    }
+
+    /// Every Obsidian running now.
+    private static func runningObsidians() -> [NSRunningApplication] {
+        var running: [NSRunningApplication] = []
+        for application in NSRunningApplication.runningApplications(withBundleIdentifier: "md.obsidian") {
+            if !application.isTerminated {
+                running.append(application)
+            }
+        }
+        return running
+    }
+
+    /// Asks Obsidian to quit, as its own Quit does, and returns at once: a
+    /// question of its own may be on screen, and it is never forced.
+    static func askObsidianToQuit() {
+        if obsidianIsOutOfReach {
+            return
+        }
+        for application in FolderActions.runningObsidians() {
+            application.terminate()
+        }
+    }
+
+    /// Returns once no Obsidian is running, however long that takes and
+    /// however it comes to close (#1008).
+    static func waitUntilObsidianHasClosed() async {
+        if obsidianIsOutOfReach {
+            return
+        }
+        await FolderActions.waitUntilClosed(
+            notices: NSWorkspace.shared.notificationCenter,
+            running: {
+                var identifiers: Set<pid_t> = []
+                for application in FolderActions.runningObsidians() {
+                    identifiers.insert(application.processIdentifier)
+                }
+                return identifiers
+            }
+        )
+    }
+
+    /// The wait itself: on the notice the Mac sends every app when another
+    /// one quits, never by looking again on a timer. Listening starts before
+    /// the first look, so a quit between the two is not missed. A process
+    /// whose notice has come counts as gone even where the Mac's own list of
+    /// running apps has not caught up.
+    static func waitUntilClosed(notices: NotificationCenter, running: @MainActor () -> Set<pid_t>) async {
+        let (quits, continuation) = AsyncStream<pid_t>.makeStream()
+        let listener: NSObjectProtocol = notices.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: nil
+        ) { notice in
+            if let gone = notice.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
+                continuation.yield(gone.processIdentifier)
+            }
+        }
+        defer {
+            notices.removeObserver(listener)
+        }
+        var gone: Set<pid_t> = []
+        if running().isEmpty {
+            return
+        }
+        for await identifier in quits {
+            gone.insert(identifier)
+            if running().subtracting(gone).isEmpty {
+                return
+            }
+        }
     }
 
     /// Quits Obsidian and waits for it to be gone, so the registry write
@@ -686,6 +737,8 @@ enum FolderActions {
         if obsidianIsOutOfReach {
             return
         }
+        // Whoever asks for this quit opens again what Obsidian had open.
+        ObsidianWait.forgetTheCancelledOne()
         let obsidianBundleID: String = "md.obsidian"
         let running: [NSRunningApplication] = NSRunningApplication.runningApplications(withBundleIdentifier: obsidianBundleID)
         if running.isEmpty {

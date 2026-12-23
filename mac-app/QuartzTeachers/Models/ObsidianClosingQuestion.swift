@@ -25,6 +25,106 @@ struct ObsidianClosingRequest: Identifiable {
     }
 }
 
+/// One wait for Obsidian to close, from "Close Obsidian and Open" until it
+/// has gone (#1008).
+@MainActor
+final class ObsidianWait {
+
+    // MARK: - Stored properties
+
+    /// The wait whose sheet was cancelled while Obsidian was still open, if
+    /// any: should Obsidian close after all, what it had open opens again
+    /// (Russell's ruling 132). One for the whole app, since there is one
+    /// Obsidian; the next close anyone agrees to takes its place.
+    private(set) static var cancelledOne: ObsidianWait?
+
+    /// Every vault Obsidian had open when it was asked to quit.
+    let vaultsToOpenAgain: [String]
+
+    /// Cancel was pressed on the waiting sheet.
+    private(set) var isCancelled: Bool = false
+
+    /// The same window has begun another wait since.
+    var isReplaced: Bool = false
+
+    /// Obsidian has closed.
+    var isOver: Bool = false
+
+    // MARK: - Computed properties
+
+    /// Whether this cancelled wait still opens Obsidian again.
+    var opensAgain: Bool {
+        return ObsidianWait.cancelledOne === self
+    }
+
+    // MARK: - Initializer
+
+    init(vaultsToOpenAgain: [String]) {
+        self.vaultsToOpenAgain = vaultsToOpenAgain
+    }
+
+    // MARK: - Functions
+
+    func cancel() {
+        isCancelled = true
+        ObsidianWait.cancelledOne = self
+    }
+
+    /// Another close has been agreed to, and opens again what is open for
+    /// itself: the cancelled wait has nothing left to do.
+    static func forgetTheCancelledOne() {
+        cancelledOne = nil
+    }
+}
+
+/// "Could not open {course} in Obsidian" (#1008), waiting to be shown:
+/// Obsidian closed, but the course could not be added to its list.
+struct ObsidianNotAddedRequest {
+
+    // MARK: - Stored properties
+
+    let opening: ObsidianClosingRequest
+
+    /// What Obsidian had open, still to be opened again.
+    let vaultsToOpenAgain: [String]
+}
+
+/// The words of the waiting sheet and of the alert (#1008, prototype page
+/// four, drawings 33b and 33a): `contracts/shared-rules.json` →
+/// `obsidianNeverClosedUnasked.waiting` and `.couldNotOpen`, and the numbers
+/// from `.afterClosing`.
+nonisolated enum ObsidianWaitingWording {
+
+    // MARK: - Stored properties
+
+    static let waitingTitle: String = "Waiting for Obsidian to close"
+    static let waitingMessage: String = "{course} will open as soon as it does."
+    static let couldNotOpenTitle: String = "Could not open {course} in Obsidian"
+    static let couldNotOpenMessage: String = "{course} could not be added to Obsidian’s list."
+    static let likelyCauseLabel: String = "Likely cause"
+    static let likelyCauseValue: String = "Another program, such as antivirus software, was using the list; or the disk is full"
+    static let cancel: String = "Cancel"
+    static let tryAgain: String = "Try Again"
+
+    /// How long Obsidian has to close before the waiting sheet comes up: a
+    /// sheet that came and went at once would be a flash.
+    static let secondsBeforeTheSheet: Double = 5
+
+    /// How many times adding the course is tried before the alert, and how
+    /// far apart.
+    static let tries: Int = 5
+    static let secondsBetweenTries: Double = 0.5
+
+    // MARK: - Functions
+
+    /// The sentence, then the likely cause as a labelled fact on a line of
+    /// its own, as the closing question gives its facts.
+    static func couldNotOpenText(course: String) -> String {
+        return ObsidianClosingWording.filling(couldNotOpenMessage, course: course)
+            + "\n\n" + likelyCauseLabel + ": " + likelyCauseValue
+    }
+}
+
 /// The words of the question, and the go-ahead button the add-ons offer
 /// shows when its yes closes Obsidian.
 nonisolated enum ObsidianClosingWording {
@@ -80,6 +180,7 @@ nonisolated enum ObsidianClosingTrail {
         case cancelled
         case notNeeded
         case didNotClose
+        case openedAgainAfterCancel
         case notAdded
     }
 
@@ -95,6 +196,8 @@ nonisolated enum ObsidianClosingTrail {
             return course + " · opened in Obsidian without closing it: by the answer, Obsidian had quit or knew the course"
         case .didNotClose:
             return course + " · Obsidian did not close, so the course was not added to its list and did not open"
+        case .openedAgainAfterCancel:
+            return course + " · Obsidian closed after Cancel, so Plantoir opened it again"
         case .notAdded:
             return course + " · Obsidian closed, but the course could not be added to its list, so it did not open"
         }
