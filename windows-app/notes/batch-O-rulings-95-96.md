@@ -15,3 +15,5 @@ The ruling was asked on "the Mac allows it today". It does not. With the offline
 - `CourseActivity.reviseUnavailableReason` compares the course and the folder, never the section, for the outside doors; `SidebarView` and the click's refusal pass `sectionNumber: nil`.
 - `DoorCourseHoldTests.testAClickIsRefusedWithTheMenuBypassed` pins the refusal, and `shared-rules.json` -> `doorCourseHold.reviseCases` states it ("the in-app assistant is open on this course: the Claude door names that window", with `onWindows` saying Windows greys too).
 - What reads the other way is one `subjectMenus` case, whose situation lists only `localAssistant` in `reviseBlocked` while its `why` says the local assistant is open on another section. That situation is not one the Mac gathers.
+
+Ruling 102 (2026-12-23) withdraws 95: Revise With Claude stays greyed for the whole course on both. That case now blocks all four Revise items; no app code changes.
