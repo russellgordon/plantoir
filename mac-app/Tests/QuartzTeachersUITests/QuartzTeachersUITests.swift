@@ -916,6 +916,15 @@ final class QuartzTeachersUITests: XCTestCase {
         // checkbox a click ticks, drawing what it wrote. Read its value
         // before and after two clicks, so a box that draws one thing and
         // writes another shows up here and not in a teacher's saved file.
+        // It is below the window when the wizard opens, so it is scrolled to
+        // first, once the list of codes is out of the way (#982): that list
+        // floats over the form and would take the scroll itself.
+        let suggestionsList: XCUIElement = application.scrollViews["courseCodeSuggestionsList"]
+        if suggestionsList.exists {
+            codeField.typeKey(.escape, modifierFlags: [])
+            XCTAssertTrue(suggestionsList.waitForNonExistence(timeout: 5), "Escape should close the list of codes")
+        }
+        XCTAssertTrue(scrollForm(in: application, until: subjectFolder, topMargin: 160, linesAStep: 12), "The Marks list could not be scrolled into view")
         let valueBefore: String = "\(subjectFolder.value ?? "")"
         subjectFolder.click()
         XCTAssertNotEqual("\(subjectFolder.value ?? "")", valueBefore, "A click did not change the Marks checkbox")
@@ -925,6 +934,7 @@ final class QuartzTeachersUITests: XCTestCase {
         let skeletonToggle: XCUIElement = application.descendants(matching: .any)
             .matching(identifier: "skeletonToggle").firstMatch
         XCTAssertTrue(skeletonToggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollForm(in: application, until: skeletonToggle, topMargin: 160, linesAStep: 12), "The skeleton switch could not be scrolled into view")
         skeletonToggle.click()
 
         XCTAssertTrue(
