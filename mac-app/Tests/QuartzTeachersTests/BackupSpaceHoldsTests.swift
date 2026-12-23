@@ -46,6 +46,32 @@ final class BackupSpaceHoldsTests: BackupSpaceTestCase {
         try await assertStays(read)
     }
 
+    /// The assistant's window closed while its Restore Section runs: the
+    /// restore holds the backup, not the window, and lets go when it ends.
+    func testTheAssistantsRestoreHoldsItsBackupWhenTheWindowCloses() async throws {
+        let copy: URL = try makeAssistants(day: 1, megabytes: 700)
+        let newest: URL = try makeAssistants(day: 2, course: "MPM2D", megabytes: 600)
+        AssistActivity.begin(folderPath: rootURL.path, courseCode: "ICS3U", sectionNumber: 1)
+        AssistActivity.holdBackups(folderPath: rootURL.path, courseCode: "ICS3U", sectionNumber: 1) {
+            return [copy]
+        }
+        let session: AssistSession = AssistSession(courseCode: "ICS3U", sectionNumber: 1, workingFolder: rootURL)
+        var wasThereAfterThePass: Bool?
+        session.putTheSectionBack = { _, _ in
+            session.finish()
+            XCTAssertNil(AssistActivity.active, "the window's claim has gone")
+            _ = await self.startPass(after: newest, settings: self.makeSettings()).value
+            wasThereAfterThePass = self.isThere(copy)
+            throw CocoaError(.fileReadUnknown)
+        }
+
+        let restore: Task<Void, Never> = try XCTUnwrap(session.restoreSection(from: copy))
+        await restore.value
+
+        XCTAssertEqual(wasThereAfterThePass, true, "moved to the Trash while it was being read")
+        XCTAssertFalse(BackupsInUse.paths.contains(BackupSpace.comparablePath(copy)), "held after the restore ended")
+    }
+
     /// From the press in the Restore question, before the restore runs.
     func testARestoreHoldsItsBackupFromThePress() throws {
         let pressed: URL = try makeAssistants(day: 1, megabytes: 1)

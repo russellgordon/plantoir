@@ -14463,6 +14463,8 @@ during the measuring is seen. What is held is `heldPaths`
 a record that does not read) nothing is removed. The strict readings are
 `UndoHeldByZip.zipsTheListMayNeed` and `WorkLeaseFiles.whatOtherProgramsMayNeed`,
 beside the lenient ones the keep-five rule and Delete Backup use.
+A backup being read is held by the reading itself (`BackupsInUse`), never by a
+window: the assistant's Restore Section goes on after its window is closed.
 **Only the app removes.** The process an outside assistant talks to cannot see
 what the app's windows hold, so it starts no pass; the app's next one makes the
 room. Until the teacher has answered the one alert nothing is removed (ruling
