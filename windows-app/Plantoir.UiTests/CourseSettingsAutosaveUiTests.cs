@@ -752,13 +752,14 @@ public class CourseSettingsAutosaveUiTests
         using var app = new DrivenApp(WriteWithEveryBoxFilled);
         ShowTheCourse(app);
         TypeInTwoSteps(app, CourseName.Box, "a", "b");
-        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
-        Reads(app, CourseName.Box, CourseName.Stored + "a", "after Edit > Undo with the keyboard in the box");
         Minimise(app);
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
         app.BringToFront();
         Assert.True(Retry.WhileFalse(() => app.Find(CourseName.Box, CourseName.Box).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the box lost the keyboard");
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Reads(app, CourseName.Box, CourseName.Stored + "a", "back in front, after Edit > Undo with the keyboard in the box");
+        ClickInto(app, CourseName.Box);
         Control(VirtualKeyShort.KEY_Z);
-        Reads(app, CourseName.Box, CourseName.Stored, "after Ctrl+Z, back in front");
+        Reads(app, CourseName.Box, CourseName.Stored, "after the menu, then Ctrl+Z");
     }
 }

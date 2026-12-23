@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Newtonsoft.Json.Linq;
 using Plantoir.Core.Catalogs;
@@ -286,7 +287,11 @@ public sealed partial class CourseSettingsView : UserControl
             take();
             _autosave.FieldWasLeft(field);
             ShowWhatTheFieldsHold();
+            if (IsElsewhere(FocusManager.GetFocusedElement(box.XamlRoot) as DependencyObject, box)) box.ClearUndoRedoHistory();
         };
+        // Left by way of a menu, or given text by Plantoir while it was not the
+        // one being typed in: seen as the keyboard comes back.
+        box.GettingFocus += (_, args) => { if (IsElsewhere(args.OldFocusedElement, box)) box.ClearUndoRedoHistory(); };
         if (!returnEndsIt) return;
         box.KeyDown += (_, args) =>
         {
@@ -296,6 +301,24 @@ public sealed partial class CourseSettingsView : UserControl
             // A pasted https:// address is kept without it, and the box says so at once.
             if (_typedFields.TryGetValue(field, out TypedField? now)) ShowWhatIsKept(now);
         };
+    }
+
+    /// <summary>
+    /// Whether the keyboard in <paramref name="element"/> means the box was left:
+    /// its typing is then a step of the working folder's Undo, and the box's own
+    /// Undo has none of it (#1131, as on the mac). Not so for a menu or anything
+    /// else drawn over the page, which gives the keyboard back, nor for nowhere,
+    /// which is another app in front.
+    /// </summary>
+    private static bool IsElsewhere(DependencyObject? element, TextBox box)
+    {
+        if (element is null || box.XamlRoot?.Content is not { } page || MainWindow.IsInTheMenus(element)) return false;
+        for (DependencyObject? at = element; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (ReferenceEquals(at, box)) return false;
+            if (ReferenceEquals(at, page)) return true;
+        }
+        return false;
     }
 
     private bool IsTheFieldNow(string field, TextBox box) =>
