@@ -25,7 +25,7 @@ Started 13:28 on 2026-12-23; hard stop 16:48 (200 minutes). Base 7eb114a4c. VM A
 - See `documentation/07-deployment.md`, "Windows since #877". `Check-Engine` and `Check-PageLinks` moved above the self-test unchanged first, as on the Mac.
 - The comments in `verify-deploy.sh` that say Windows passes two arguments are now out of date; the file was left alone because another writer has the release tools.
 
-Must-fail rows: `vm-tools/guest/batch-1d-mustfail.json`, 8, not run by the writer.
+Must-fail rows: `vm-tools/guest/batch-1d-mustfail.json`, 11, not run by the writer.
 
 ## Proof (Windows VM A, the other two VMs busy beside it, load about 45)
 
@@ -34,3 +34,13 @@ Must-fail rows: `vm-tools/guest/batch-1d-mustfail.json`, 8, not run by the write
 - `verify-deploy.ps1 -SelfTest`: 24 passed, 0 failed. On the starved VM one timing case failed in two of the runs, a different one each time: first the page-links case (4 s was too short a wait, now 30 s), then #743's own "never serves the file" (21 s for three requests, against its 10 s ceiling; left as it was).
 - `test_handout_starters.py` with the runtime's Python: 10 pass and 9 skip in the VM, which has no tectonic or Poppler. All but one (skipped) pass on the Mac, which has them. The `pdfinfo` reading itself was not run on Windows; `-X warn_default_encoding` stands for it.
 - Not run: a real first publish.
+
+## Fix round after the review (from 16:32, on the physical PC)
+
+- M1: the section's front page (and any `index.md` Key Links points at) is no year-round page, so it is neither planned nor counted. The contract's `reportedCounts` gains a sixth case with a `frontPage`, and the Windows runner gives every case a front page. The mac owes: `testReDatingReportsWhatMovedAsTheContractSays` must write `section1/index.md` with the case's `frontPage.date`; without that the new case passes without looking.
+- M2: every route goes by position; `EvenSpread` and `IsTheDatesOnFile` are gone, and the tool descriptions say so.
+- M3: a re-date of some classes walks the whole section (`EveryClassAsTaught`), and moves only what a class it names claims. The same list gives the first day of class, so the year-round pages do not jump to the one class's day either. A class left out that is dated before the timetable's first meeting is on an earlier year's dates and is passed over; without that, a rollover naming some of the classes would leave shared pages and Key Links on last year.
+- #877: the self-test's `Check-Engine` deadline cases run on time of their own, the page that never comes must show three fetches asked to the end, and the front page answering late inside `Check-Engine` is a new case (the mac has none). 25 in all.
+- Seen red on c75895945: `ReDateTests` 5, the contract's cases 5 of 6 (the one whose classes sit on the first day cannot tell). `AClassLeftOnLastYearsDateHoldsNothingBack` passes from the start; it guards the fix for M3.
+- `verify-deploy.ps1 -SelfTest` on 434a49869, three runs: 25 passed, 0 failed each, about 91 s.
+- Green on 434a49869: the app builds; the 23 classes that touch this, 889 passed, 0 failed, 1 skipped.
