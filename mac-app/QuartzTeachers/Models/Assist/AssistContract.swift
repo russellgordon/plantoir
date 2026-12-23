@@ -953,6 +953,7 @@ enum AssistContract {
                 stillPinned: ".netlify_sites/section1.json"
             ),
             "rolloverCouldNotTellFromTheMenu": AssistWording.rolloverCouldNotTellFromTheMenu,
+            "rolloverCouldNotUpdateThePublishedPagesRecord": AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord,
             "rolloverDeploysToAFolderFromTheMenu": AssistWording.rolloverDeploysToAFolderFromTheMenu,
             "rolloverStartedANewWebsiteFromTheMenu": AssistWording.rolloverStartedANewWebsiteFromTheMenu(
                 keptAs: ".netlify_sites/section1.previous-2026-09-08_071500.json"

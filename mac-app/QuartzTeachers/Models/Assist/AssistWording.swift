@@ -2786,8 +2786,16 @@ nonisolated enum AssistWording {
              + "locked or open somewhere else."
     }
 
+    /// The whole reply when the old website's record of published pages cannot be
+    /// changed, so the rollover stopped (#958; Russell's words of
+    /// 2026-12-23), from the menu and from the assistant.
+    static let rolloverCouldNotUpdateThePublishedPagesRecord: String =
+        "Nothing was changed, because Plantoir could not update the old website's record of "
+        + "published pages. Try again in a moment."
+
     /// The finished line for a section that deploys only to a folder, in
-    /// place of `rolloverKeptTheSameWebsite`, which says "website".
+    /// place of `rolloverKeptTheSameWebsite`, which says "website". The
+    /// assistant says it too (#960).
     static let rolloverDeploysToAFolderFromTheMenu: String =
         "This section deploys to a folder, so where it deploys is unchanged. Nothing goes out until "
         + "you deploy."

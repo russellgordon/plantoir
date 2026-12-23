@@ -440,13 +440,29 @@ enum DeployCommand {
     /// where it is: no deploy reads it. When the legacy record cannot be
     /// brought in, this throws that refusal and nothing has been planned or
     /// changed.
+    ///
+    /// **A record of a host the course no longer deploys to** (#960) is set
+    /// aside with the rest; one that cannot be read, brought in or moved is
+    /// left where it is and never mentioned, since no deploy goes there. With
+    /// `onlyHostsNotInUse`, which a rollover that keeps the website passes,
+    /// those are the ONLY records planned: left in its place, one would send
+    /// a deploy to last year's website, unasked, once a teacher adds that
+    /// host back. Cases: `rollOverSheet.recordsThatCount`.
     static func planSiteRelease(
         forSection sectionNumber: Int,
         in course: Course,
         at moment: Date = Date(),
+        onlyHostsNotInUse: Bool = false,
         into step: JournaledStep
     ) throws(LegacyMarkerNotMovedIn) -> PlannedRelease {
-        let broughtIn: LegacyMarkerBroughtIn? = try moveTheLegacyMarkerIn(forSection: sectionNumber, in: course)
+        let hostsInUse: Set<String> = webHostsInUse(by: course)
+        let netlifyIsInUse: Bool = hostsInUse.contains("netlify")
+        var broughtIn: LegacyMarkerBroughtIn? = nil
+        if !netlifyIsInUse {
+            broughtIn = try? moveTheLegacyMarkerIn(forSection: sectionNumber, in: course)
+        } else if !onlyHostsNotInUse {
+            broughtIn = try moveTheLegacyMarkerIn(forSection: sectionNumber, in: course)
+        }
         let netlifySite: String? = netlifySiteADeployGoesOnWith(forSection: sectionNumber, in: course)
         let stampText: String = stamp(momentForATest ?? moment)
         var keptNames: KeptNames = KeptNames()
@@ -456,6 +472,10 @@ enum DeployCommand {
         var couldNotRead: [String] = []
 
         for destinationType in CourseConfiguration.knownDeployTargetTypes {
+            let isInUse: Bool = hostsInUse.contains(destinationType)
+            if isInUse && onlyHostsNotInUse {
+                continue
+            }
             guard let markerURL = firstDeployMarkerURL(
                 forSection: sectionNumber, in: course, destinationType: destinationType
             ) else {
@@ -469,7 +489,9 @@ enum DeployCommand {
                     // Its bytes cannot be read at all: what it names cannot
                     // be told now (11-19 #4), and the teacher is told
                     // exactly that (#899 night-2).
-                    couldNotRead.append(nameForTeacher(markerURL))
+                    if isInUse {
+                        couldNotRead.append(nameForTeacher(markerURL))
+                    }
                     continue
                 }
                 if netlifySite == nil {
@@ -481,12 +503,16 @@ enum DeployCommand {
                 }
             }
             guard let contents = try? String(contentsOf: markerURL, encoding: .utf8) else {
-                couldNotRead.append(nameForTeacher(markerURL))
+                if isInUse {
+                    couldNotRead.append(nameForTeacher(markerURL))
+                }
                 continue
             }
             let keptURL: URL = keptNames.choose(for: markerURL, stamp: stampText)
             if !step.move(markerURL, to: keptURL, standsApart: true) {
-                stillPinned.append(nameForTeacher(markerURL))
+                if isInUse {
+                    stillPinned.append(nameForTeacher(markerURL))
+                }
                 continue
             }
             keptFiles.append(nameForTeacher(keptURL))
@@ -500,7 +526,11 @@ enum DeployCommand {
         // The stale leftovers brought in from the built output (now or by
         // an earlier rollover), each set aside on its own. Nothing else is:
         // a file no deploy reads needs no moving (documentation 09).
-        for leftover in leftoverURLs(.fromBuiltOutput, forSection: sectionNumber, in: course) {
+        var leftovers: [URL] = []
+        if !(netlifyIsInUse && onlyHostsNotInUse) {
+            leftovers = leftoverURLs(.fromBuiltOutput, forSection: sectionNumber, in: course)
+        }
+        for leftover in leftovers {
             let keptURL: URL = keptNames.choose(for: leftover, stamp: stampText)
             guard let data = try? Data(contentsOf: leftover), step.setAside(leftover, to: keptURL) else {
                 continue
@@ -546,8 +576,13 @@ enum DeployCommand {
     /// current record or legacy record whose bytes cannot be read at all
     /// still pins (cannot tell now, 11-19 #4), as the release reports it
     /// still pinned or refuses. Cloudflare: any marker on disk.
+    ///
+    /// Only a record of a host the course deploys to NOW counts (#960): the
+    /// next deploy does not go to the website any other record names. The
+    /// cases are `subjectMenus.rollOverSheet.recordsThatCount`.
     static func sectionIsPinned(forSection sectionNumber: Int, in course: Course) -> Bool {
-        for destinationType in CourseConfiguration.knownDeployTargetTypes {
+        let hostsInUse: Set<String> = webHostsInUse(by: course)
+        for destinationType in CourseConfiguration.knownDeployTargetTypes where hostsInUse.contains(destinationType) {
             guard let markerURL = firstDeployMarkerURL(
                 forSection: sectionNumber, in: course, destinationType: destinationType
             ) else {
@@ -563,11 +598,25 @@ enum DeployCommand {
                 return true
             }
         }
+        // What is left to ask is Netlify's: the older record, and the site.
+        if !hostsInUse.contains("netlify") {
+            return false
+        }
         let legacyURL: URL = legacyMarkerURL(forSection: sectionNumber, in: course)
         if FileManager.default.fileExists(atPath: legacyURL.path) && (try? Data(contentsOf: legacyURL)) == nil {
             return true
         }
         return netlifySiteADeployGoesOnWith(forSection: sectionNumber, in: course) != nil
+    }
+
+    /// The web hosts the course deploys to now, the primary and every
+    /// additional destination; a folder is not one.
+    static func webHostsInUse(by course: Course) -> Set<String> {
+        var hosts: Set<String> = []
+        for destination in course.configuration.allDeployDestinations where destination.type != "local_folder" {
+            hosts.insert(destination.type)
+        }
+        return hosts
     }
 
     /// The moment, spelled the way both apps spell it in a kept filename.

@@ -120,10 +120,15 @@ final class RollOverRecordsTests: XCTestCase {
                     let stays: Bool = FileManager.default.fileExists(atPath: try place(of: record, in: made.course).path)
                     XCTAssertEqual(stays, !goes.contains(record), "\(why) \(record): \(said.summary)")
                 }
-                XCTAssertEqual(try rollovers.journal().read().records.count, 1, "one rollover, one step: \(why)")
-                XCTAssertEqual(
-                    rollovers.journal().undoNewest(resolveRoot: { _ in made.root }), .undone(seq: 1, leftApart: []), why
-                )
+                if surface == .mcp {
+                    // An outside assistant's undo is its own list (#959).
+                    _ = await AssistFixture.run("undo_last_change", with: [:], on: made.runner)
+                } else {
+                    XCTAssertEqual(try rollovers.journal().read().records.count, 1, "one rollover, one step: \(why)")
+                    XCTAssertEqual(
+                        rollovers.journal().undoNewest(resolveRoot: { _ in made.root }), .undone(seq: 1, leftApart: []), why
+                    )
+                }
                 for record in records {
                     // The older record is brought into the course's folder
                     // before the step, so Undo puts it back there.

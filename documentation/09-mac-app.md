@@ -8600,8 +8600,29 @@ The marker test is `DeployCommand.sectionIsPinned`, over the same URLs
 sheet and the release cannot disagree. The call carries only "new" or "same",
 so the window's "say one of two sentences" answer never reaches a sheet.
 
+**Only a record of a host the course deploys to now counts** (#960; Russell,
+2026-11-20). A course that moved from Netlify to Cloudflare keeps last year's
+Netlify record, and the next deploy does not go to that website, so
+`sectionIsPinned` does not count it and the sheet does not offer to keep it.
+Such a record is **set aside on either answer**
+(`planSiteRelease(onlyHostsNotInUse:)` for "same"): left in its place, it would
+send a deploy to last year's website, unasked, once a teacher adds that host
+back. One that cannot be read, brought in or moved stays where it is, is not
+mentioned and never stops the rollover. The assistant's window and an outside
+assistant follow the same rule: with no website to keep they do not ask, and
+say the menu's sentences rather than "the same website as last year"
+(`AssistToolRunner.noWebsiteToKeep`). Cases: `rollOverSheet.recordsThatCount`
+and `theAssistantsWindow`; tests: `RollOverRecordsTests`.
+
+**When the old website's record of published pages cannot be changed** (#958;
+Russell, 2026-12-23) the rollover stops with nothing changed, and the whole
+reply is `rolloverCouldNotUpdateThePublishedPagesRecord`, with no file's name
+(`PublishedPagesRecord.couldNotBeUpdated`; cases in
+`rollOverSheet.whenTheRecordCannotBeUpdated`).
+
 **What differs from the window, all on `.menu` only** (the plan review's
-amendment 1; the window and an outside assistant are unchanged, and
+amendment 1; the window and an outside assistant keep their own, apart from #960
+above, and
 `RolloverWebsiteTests` stays on `.local`):
 
 - **One undo entry, in both branches** ("rolled the section over to a new
@@ -8650,8 +8671,8 @@ amendment 1; the window and an outside assistant are unchanged, and
 - **Its own sentences** where the window's speak in the first person
   (`rolloverCouldNotStartANewWebsiteFromTheMenu`, amendment 13) or call a
   folder a website (`rolloverDeploysToAFolderFromTheMenu`, amendment 12, also
-  for "same" on a course that deploys only to a folder when an old host's
-  marker made the question appear, the review's M2).
+  for "same" on a course that deploys only to a folder with an old host's
+  marker, the review's M2; since #960 the assistant says this one too).
 - **A record that cannot be read is not one that could not be moved** (#899
   night-2). `DeployCommand.SiteRelease` keeps them in two lists:
   `couldNotRead` (the record exists and its bytes cannot be read, so whether

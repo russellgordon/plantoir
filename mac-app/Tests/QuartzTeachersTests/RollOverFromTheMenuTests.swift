@@ -357,13 +357,17 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertFalse(AssistWording.rolloverANewWebsiteIsMadeAtTheNextDeploy.contains("ask"), "Cloudflare asks for no name")
     }
 
-    /// "same" from the menu: every marker stays where it is.
+    /// "same" from the menu: every marker of a host the course deploys to
+    /// stays where it is (one of a host it does not is set aside, #960:
+    /// `RollOverRecordsTests`).
     func testKeepingTheWebsiteFromTheMenuLeavesEveryMarker() async throws {
         let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .menu, for: self)
         defer {
             try? FileManager.default.removeItem(at: made.root)
         }
         _ = RollOverFromTheMenuTests.countCopies(of: made)
+        _ = try RollOverFromTheMenuTests.deployingTo("netlify", made.course, alsoTo: "cloudflare_pages")
+        try made.course.configuration.reloadFromDisk(url: made.course.configFileURL)
         let markers: [URL] = try RollOverFromTheMenuTests.writeEveryMarker(in: made.course)
         let outcome: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: false)

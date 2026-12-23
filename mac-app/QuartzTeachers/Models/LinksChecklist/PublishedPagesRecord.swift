@@ -59,6 +59,34 @@ nonisolated enum PublishedPagesRecord {
         return false
     }
 
+    /// Whether `error` is a step refused because `section`'s record could
+    /// not be changed: a file of it, its folder, or the folder it is set
+    /// aside in (#958).
+    static func couldNotBeUpdated(_ error: Error, section: Int) -> Bool {
+        guard case JournaledStepError.refused(let refusal, _) = error else {
+            return false
+        }
+        let refusedAt: String
+        switch refusal {
+        case .couldNotWrite(let path, _, _):
+            refusedAt = path
+        case .fileIsInUse(let path):
+            refusedAt = path
+        case .cannotTellNow(let path):
+            refusedAt = path
+        case .changedSince(let firstPath, _):
+            refusedAt = firstPath
+        default:
+            return false
+        }
+        for part in refusedAt.split(separator: "/") {
+            if part.hasPrefix("section\(section).published-pages") {
+                return true
+            }
+        }
+        return false
+    }
+
     /// Sets the record aside at a rollover (`publishedPagesRecord.
     /// releasedWhenASectionRollsOver`): every fragment moves into
     /// `section<N>.published-pages.previous-<stamp>/`, beside the folder, and

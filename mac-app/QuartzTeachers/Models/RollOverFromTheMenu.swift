@@ -19,8 +19,8 @@ nonisolated enum RollOverFromTheMenu {
 
     /// What the sheet says about the website.
     enum Website: String, CaseIterable, Sendable {
-        /// A marker for the section is on disk (any destination type, the
-        /// legacy one included, an unreadable one included): the question,
+        /// A marker for the section, of a host the course deploys to now, is
+        /// on disk (an unreadable one included; #960): the question,
         /// with nothing chosen.
         case asked
         /// No marker, and the course deploys to a web host: there is no
