@@ -202,7 +202,6 @@ public class SectionSettingsUiTests
         Keyboard.Type(VirtualKeyShort.SPACE);
         OnlySectionShown(app, 6, of: 6);
         Assert.True(Preview(app, 6).Properties.HasKeyboardFocus.ValueOrDefault, "choosing a section took the keyboard away from its preview");
-        FlaUI.Core.Capturing.Capture.Element(app.Window).ToFile(Path.Combine(Path.GetTempPath(), "plantoir-986-previews.png"));
     }
 
     /// <summary>The words drawn inside a preview: Narrator says only its name, so they are in the raw view alone.</summary>
