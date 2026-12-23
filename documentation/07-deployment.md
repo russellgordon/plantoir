@@ -3256,10 +3256,10 @@ script:
   later GET in lower case while the build baked the created spelling. Host
   names now compare without case (RFC 4343), custom domains included. The
   build's capital is a product quirk, not a fault of the harness: deploy.py
-  does not tidy the FIRST site name a teacher types (the retry answer is
-  tidied), so a capital makes every later Netlify deploy rebuild, because
-  `ensure_base_url_and_rebuild` compares the two spellings exactly. That is
-  its own issue (drafted as the 597b follow-up), for both platforms.
+  did not tidy the FIRST site name a teacher types, so a capital made later
+  Netlify deploys rebuild. Since #918 both answers are tidied
+  (`tidy_typed_site_name`), and `ensure_base_url_and_rebuild` compares host
+  names without case, for a site made with a capital before that.
 - **Netlify's own badge script is refused by our policy on purpose**, and
   the clean-page row counted that refusal as a failure of all 11 pages in
   both engines. Both engines word it the same way on every page:

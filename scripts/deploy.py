@@ -142,6 +142,16 @@ def sanitize_netlify_name(name: str) -> str:
     name = re.sub(r"-{2,}", "-", name).strip("-")
     return name or "site"
 
+def tidy_typed_site_name(typed: str, suggestion: str) -> str:
+    """
+    The site name to send for what a teacher typed, or the suggestion when
+    nothing in it can be used (#918). Asked before sanitize_netlify_name,
+    which answers "site" for an empty name and so never lets a caller see one.
+    """
+    if not re.search(r"[a-z0-9]", typed.lower()):
+        return suggestion
+    return sanitize_netlify_name(typed)
+
 def clean_base_url(val: str | None) -> str:
     """Normalize a domain/baseUrl: strip http(s):// scheme, whitespace, and trailing slashes."""
     if not val:
@@ -295,6 +305,21 @@ def leg_custom_domain(course_dir: Path, section, leg_type: str) -> str:
     return clean_base_url(custom_domains.for_destination(config, section, leg_type))
 
 
+def is_the_same_address(first: str | None, second: str | None) -> bool:
+    """
+    Whether two cleaned addresses name one place. A host name ignores case
+    and the path after it does not. A Netlify site made before #918 can have
+    a capital in its saved record, which a build outside a deploy uses, while
+    Netlify answers in lower case: compared letter for letter, the deploy
+    after every such build rebuilt the site for nothing.
+    """
+    if first is None or second is None:
+        return first == second
+    first_host, _, first_path = first.partition("/")
+    second_host, _, second_path = second.partition("/")
+    return first_host.lower() == second_host.lower() and first_path == second_path
+
+
 def ensure_base_url_and_rebuild(section_dir: Path, target_domain: str, course_code: str, section: str, host_os: str):
     """
     If quartz.config.ts in internal build dir has a baseUrl that does not match target_domain,
@@ -324,7 +349,7 @@ def ensure_base_url_and_rebuild(section_dir: Path, target_domain: str, course_co
                 src = config_path.read_text(encoding="utf-8")
                 m = re.search(r'baseUrl\s*:\s*(["\'])([^"\']*)(\1)', src)
                 current_val = m.group(2) if m else None
-                if current_val != clean_target:
+                if not is_the_same_address(current_val, clean_target):
                     needs_rebuild = True
                     break
             except Exception:
@@ -610,7 +635,7 @@ def maybe_create_netlify_site_simple(token: str, team_slug: str | None, course_c
     print("\nChoose a Website Address.")
     print("Every website deployed to Netlify (*.netlify.app) needs a unique web address.")
     print("This name is shared globally with all users across the world.\n")
-    site_name = prompt("Enter Netlify site name", default=base).strip() or base
+    site_name = tidy_typed_site_name(prompt("Enter Netlify site name", default=base), base)
     path = f"/accounts/{team_slug}/sites" if team_slug else "/sites"
     attempt = 0
     while True:
@@ -635,7 +660,7 @@ def maybe_create_netlify_site_simple(token: str, team_slug: str | None, course_c
                 new_name = prompt("Choose a different Netlify site name (or 'q' to cancel)", default=suggestion).strip()
                 if new_name.lower() in {"q", "quit", "exit"}:
                     raise RuntimeError("User cancelled Netlify site creation after name conflict.") from e
-                site_name = sanitize_netlify_name(new_name) or suggestion
+                site_name = tidy_typed_site_name(new_name, suggestion)
                 continue
             raise
 
