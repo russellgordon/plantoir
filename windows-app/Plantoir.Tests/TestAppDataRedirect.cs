@@ -79,6 +79,17 @@ public class AppDataRedirectTests
     }
 
     /// <summary>
+    /// #931: a program a test starts without naming a trail folder inherits
+    /// the suite's, so its lines never land in the teacher's own trail.
+    /// </summary>
+    [Fact]
+    public void AProgramATestStartsInheritsTheSuitesTrailFolder()
+    {
+        Assert.Equal(TestTrailRedirect.ScratchTrailFolder,
+            Environment.GetEnvironmentVariable(Plantoir.Core.Scripting.LauncherEnvironment.TrailVariable));
+    }
+
+    /// <summary>
     /// #916 item 3: two runs given the SAME process id at different start
     /// times get two folders, so a recycled id never lands on an earlier run's
     /// settings. Before, the name was the process id alone.

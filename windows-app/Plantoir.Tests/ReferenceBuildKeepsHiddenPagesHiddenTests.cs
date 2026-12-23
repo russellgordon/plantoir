@@ -92,7 +92,7 @@ public class ReferenceBuildKeepsHiddenPagesHiddenTests : IDisposable
         Assert.Equal(0, Run("cmd.exe", $"/c mklink /J \"{Path.Combine(working, ".toolchain")}\" \"{ContractLoader.RepositoryRoot}\"", working).Exit);
         string appData = Directory.CreateDirectory(Path.Combine(_root, "appdata")).FullName;
 
-        var run = Run("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File preview.ps1 ICS3U-2025 1 --build-only", working,
+        var run = Run("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(working, "preview.ps1")}\" ICS3U-2025 1 --build-only", working,
             ("PLANTOIR_RUNTIME", NativeRuntime.Folder!), ("LOCALAPPDATA", appData));
         _output.WriteLine(run.Output.Length > 4000 ? run.Output[^4000..] : run.Output);
         Assert.True(run.Exit == 0, "the build did not finish: " + (run.Output.Length > 1500 ? run.Output[^1500..] : run.Output));

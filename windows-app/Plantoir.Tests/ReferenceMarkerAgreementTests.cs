@@ -94,7 +94,7 @@ public class ReferenceMarkerAgreementTests : IDisposable
     private static (int Exit, string Output) Run(string working, string runtime, string target)
     {
         var start = new ProcessStartInfo("powershell.exe",
-            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy.ps1 REF 1 --to-folder \"{target}\" --non-interactive")
+            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{Path.Combine(working, "deploy.ps1")}\" REF 1 --to-folder \"{target}\" --non-interactive")
         {
             WorkingDirectory = working, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true,

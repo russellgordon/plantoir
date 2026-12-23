@@ -8098,6 +8098,13 @@ handler itself threw. `UpdatePrompts.QuitForInstallAfterTheCopy` releases
 it too when the installer does not start. Test:
 `ToolchainReadinessTests.AHoldReleasedAfterACloseThatDidNotQuitLetsALaterCopyFinish`.
 
+**A look at a marker never stops its owner deleting it (#1120).** A waiting
+copy reads the other program's marker every half second, and
+`File.ReadAllText` refuses a delete while it has the file open. The other
+program's delete then failed for that moment, and a test that looked every
+20 ms met it now and then in a whole suite. `ToolchainReadiness.ReadMarker`
+opens the file sharing the delete, so it goes through at once.
+
 **A finished copy tries five times to take its marker away** (200 ms apart,
 the batch 4 implementation review's L1): a scanner or indexer holding the
 file for a moment would otherwise leave a LIVE marker for as long as this
@@ -9017,6 +9024,10 @@ the close handler returns at once for a window that is not the last one. The
 PC was an RDP session left idle for hours with LogonUI running, which is the
 suspect but not proven. Not chased further: re-run it with the session in
 use before believing it.
+Since #770 (2026-12-23) the test closes the second window only once it shows
+its courses, as `RenameFolderWindowCloseUiTests` does, whose close works;
+before, it asked as soon as UI Automation saw the window. That a Close asked
+that early is lost is the likeliest cause, not a proven one.
 The neighbouring UI tests the change touches (reference courses, Copy a Page,
 import for reference, Course Settings' Save, the sidebar's names) ran 13 of
 14; `ImportForReferenceUiTests.AnOldWorkingFolderIsImportedShelvedByYearAndLocked`

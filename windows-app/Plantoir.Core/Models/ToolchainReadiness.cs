@@ -96,6 +96,12 @@ public static class ToolchainReadiness
     internal static Action<TimeSpan> Pause { get; set; } = Thread.Sleep;
 
     /// <summary>
+    /// Called with a marker's path while a look at it has it OPEN, so a test
+    /// can take the marker away at that very moment (#1120). Null in the app.
+    /// </summary>
+    internal static Action<string>? MarkerIsOpen { get; set; }
+
+    /// <summary>
     /// Where startup.log lines go (the app sets it to <c>App.LogDiagnostic</c>):
     /// a copy that waited for another, or gave up waiting. Null: said nowhere.
     /// </summary>
@@ -180,6 +186,7 @@ public static class ToolchainReadiness
         Copier = ToolchainMirror.RefreshToolchain;
         GuidanceWriter = WriteGuidance;
         Pause = Thread.Sleep;
+        MarkerIsOpen = null;
     }
 
     // ---- Guidance for assistants (#496; the mac's #454) -------------------
@@ -755,13 +762,29 @@ public static class ToolchainReadiness
             string suffix = Path.GetFileName(marker)[MarkerPrefix.Length..];
             if (!int.TryParse(suffix, out int pid)) continue;
             string body;
-            try { body = File.ReadAllText(marker); }
+            try { body = ReadMarker(marker); }
             catch { continue; }
             var (name, start) = WorkLease.ReadBody(body);
             found.Add((marker, pid, name is not null && WorkLease.OwnerIsAlive(pid, name, start, "toolchain-copying"),
                        name is not null, MomentIn(body)));
         }
         return found;
+    }
+
+    /// <summary>
+    /// A marker's text, read without getting in its owner's way (#1120). A
+    /// waiting copy looks every half second, and <c>File.ReadAllText</c>
+    /// refuses a delete for as long as it has the file open, so a look could
+    /// stop the other program taking its own marker away. Sharing the delete
+    /// lets it through at once.
+    /// </summary>
+    private static string ReadMarker(string marker)
+    {
+        using var stream = new FileStream(marker, FileMode.Open, FileAccess.Read,
+                                          FileShare.ReadWrite | FileShare.Delete);
+        MarkerIsOpen?.Invoke(marker);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     /// <summary>
