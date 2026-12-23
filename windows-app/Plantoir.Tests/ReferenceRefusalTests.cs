@@ -444,6 +444,139 @@ public class ReferenceRefusalTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// #890: the line is written once per launch for each working folder,
+    /// course and section, and forgotten once that section is no longer set.
+    /// Every case of the contract's <c>oncePerLaunch</c> is played as data.
+    /// </summary>
+    [Fact]
+    public void ADeployThatCannotBeTurnedOffIsSaidOncePerLaunch()
+    {
+        var entry = ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray()
+            .Single(item => (string?)item!["event"] == "scheduled deploy could not be turned off")!;
+        var cases = entry["oncePerLaunch"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 9, $"only {cases.Count} cases found");
+
+        foreach (var played in cases)
+        {
+            var folders = new Dictionary<string, string>
+            {
+                ["A"] = FolderKeepingTwoCoursesForReference(),
+                ["B"] = FolderKeepingTwoCoursesForReference(),
+            };
+            try
+            {
+                ReferenceCourseUpkeep.ForgetWhatWasSaid();
+                int number = 0;
+                foreach (var reading in played!["readings"]!.AsArray())
+                {
+                    number++;
+                    if ((bool?)reading!["afterRelaunch"] == true) ReferenceCourseUpkeep.ForgetWhatWasSaid();
+                    string folder = folders[(string)reading["folder"]!];
+                    string course = (string)reading["course"]!;
+                    int[] refused = Sections(reading["refused"]);
+                    var (said, turnedOff) = Read(folder, course, Sections(reading["set"]), refused);
+
+                    string which = $"{(string?)played["name"]}, reading {number}";
+                    Assert.True(Sections(reading["said"]).SequenceEqual(said), $"{which}: said {string.Join(", ", said)}");
+                    Assert.True(Sections(reading["set"]).Except(refused).SequenceEqual(turnedOff),
+                        $"{which}: turned off {string.Join(", ", turnedOff)}");
+                }
+            }
+            finally
+            {
+                foreach (string folder in folders.Values) ReferenceFixtures.Remove(folder);
+            }
+        }
+    }
+
+    /// <summary>
+    /// #890: each section is turned off on its own, so one Task Scheduler will
+    /// not let go neither keeps the next one set nor has it said wrongly.
+    /// </summary>
+    [Fact]
+    public void ARefusedSectionDoesNotKeepTheNextOneSet()
+    {
+        ReferenceCourseUpkeep.ForgetWhatWasSaid();
+        string folder = FolderKeepingTwoCoursesForReference();
+        try
+        {
+            var (said, turnedOff) = Read(folder, "ICS3U", set: [1, 2], refused: [1]);
+            Assert.Equal([1], said);
+            Assert.Equal([2], turnedOff);
+        }
+        finally { ReferenceFixtures.Remove(folder); }
+    }
+
+    private static int[] Sections(JsonNode? list) => list!.AsArray().Select(number => (int)number!).ToArray();
+
+    /// <summary>A working folder of its own whose ICS3U and ICS4U are both kept for reference.</summary>
+    private static string FolderKeepingTwoCoursesForReference()
+    {
+        string folder = Directory.CreateTempSubdirectory("plantoir-once").FullName;
+        File.WriteAllText(Path.Combine(folder, Workspace.MarkerLauncher), "");
+        foreach (string code in new[] { "ICS3U", "ICS4U" })
+        {
+            string course = Path.Combine(folder, "courses", code);
+            Directory.CreateDirectory(course);
+            File.WriteAllText(Path.Combine(course, "course_config.json"),
+                "{\"course_code\":\"" + code + "\",\"kept_for_reference\":true,\"section_numbers\":[1,2],\"num_sections\":2}");
+        }
+        return folder;
+    }
+
+    /// <summary>
+    /// One reading of this course of the folder, with these sections of the course set and
+    /// these refused: the sections said not to have turned off, and those said
+    /// to have, in the order of their lines. Checks that every refused task,
+    /// and no other, is still set afterwards.
+    /// </summary>
+    private (int[] Said, int[] TurnedOff) Read(string folder, string course, int[] set, int[] refused)
+    {
+        _scheduler.Tasks.Clear();
+        _scheduler.RefusesToDelete.Clear();
+        var refusedTasks = new List<string>();
+        foreach (int section in set)
+        {
+            string task = _scheduler.AddNew(folder, course, section);
+            if (!refused.Contains(section)) continue;
+            _scheduler.RefusesToDelete.Add(task);
+            refusedTasks.Add(task);
+        }
+        TaskScheduling.ForgetTheList();   // remembered for two seconds, and the tasks were set behind its back
+
+        string trail = Path.Combine(folder + "-trail", "activity.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(trail)!);
+        ActivityTrail.SetCustomLogPathForTesting(trail);
+        try
+        {
+            var read = Workspace.DiscoverCourses(folder).Where(found => found.Code == course).ToList();
+            Assert.Single(read);
+            ReferenceCourseUpkeep.BringUpToDate(folder, read);
+            string[] lines = File.Exists(trail) ? File.ReadAllLines(trail) : [];
+            Assert.Equal(refusedTasks.Order(), _scheduler.Tasks.Keys.Order());
+            return (SectionsOn(lines, course, "could not turn off"), SectionsOn(lines, course, "turned off"));
+        }
+        finally
+        {
+            ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
+            try { Directory.Delete(Path.GetDirectoryName(trail)!, recursive: true); } catch { }
+        }
+    }
+
+    /// <summary>The sections of this course the trail holds this line for.</summary>
+    private static int[] SectionsOn(string[] lines, string course, string words)
+    {
+        var sections = new List<int>();
+        foreach (string line in lines)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(line,
+                $@"{course}/(\d+) · {words}: {System.Text.RegularExpressions.Regex.Escape(ReferenceCourseUpkeep.TurnedOffBecause)}$");
+            if (match.Success) sections.Add(int.Parse(match.Groups[1].Value));
+        }
+        return sections.ToArray();
+    }
+
     /// <summary>The refusal output, read back as the teacher's sentence (<c>app-rules.json → failureExplanations</c> cases 0-2).</summary>
     [Fact]
     public void TheLauncherRefusalIsExplainedInTheTeachersWords()

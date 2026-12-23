@@ -35,6 +35,9 @@ public static class ReferenceCourseUpkeep
         }
     }
 
+    /// <summary>For a test: nothing has been said yet, as after a launch.</summary>
+    internal static void ForgetWhatWasSaid() { }
+
     /// <summary>
     /// Turns off every deploy a reference course still has set. One that will
     /// not go is said on the trail, a line for each section still set (#890),

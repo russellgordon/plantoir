@@ -12,7 +12,7 @@ public class CompiledPythonStaysOutTests
 {
     private static string WindowsApp => Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
 
-    /// <summary>Each of the four recipe folders leaves out every <c>__pycache__</c> folder and every <c>.pyc</c> file.</summary>
+    /// <summary>Each of the four recipe folders leaves out every <c>__pycache__</c> folder and every <c>.pyc</c> and <c>.pyo</c> file.</summary>
     [Theory]
     [InlineData("patches")]
     [InlineData("scripts")]
@@ -30,13 +30,14 @@ public class CompiledPythonStaysOutTests
         string[] excluded = ((string?)include.Attribute("Exclude") ?? "").Split(';');
         Assert.Contains($@"..\..\{folder}\**\__pycache__\**", excluded);
         Assert.Contains($@"..\..\{folder}\**\*.pyc", excluded);
+        Assert.Contains($@"..\..\{folder}\**\*.pyo", excluded);
     }
 
     /// <summary>
     /// The release's own proof, read from the published tree
     /// (<c>check-no-bytecode.ps1</c>, the counterpart of the mac's
     /// <c>release/check-no-bytecode.sh</c>): a tree with none passes, one with
-    /// a cache folder or a loose <c>.pyc</c> is refused and the file named, and
+    /// a cache folder or a loose <c>.pyc</c> or <c>.pyo</c> is refused and the file named, and
     /// a folder that holds no recipe is refused too.
     /// </summary>
     [Fact]
@@ -61,11 +62,14 @@ public class CompiledPythonStaysOutTests
             var (clean, saidClean) = Check(root);
             Assert.True(clean == 0, saidClean);
 
-            string loose = Path.Combine(swift, "loose.pyc");
-            File.WriteAllText(loose, "");
-            var (withLoose, saidLoose) = Check(root);
-            Assert.True(withLoose != 0 && saidLoose.Contains("loose.pyc", StringComparison.Ordinal), saidLoose);
-            File.Delete(loose);
+            foreach (string name in new[] { "loose.pyc", "loose.pyo" })
+            {
+                string loose = Path.Combine(swift, name);
+                File.WriteAllText(loose, "");
+                var (withLoose, saidLoose) = Check(root);
+                Assert.True(withLoose != 0 && saidLoose.Contains(name, StringComparison.Ordinal), $"{name}: {saidLoose}");
+                File.Delete(loose);
+            }
 
             Directory.CreateDirectory(Path.Combine(swift, "__pycache__"));
             var (withCache, saidCache) = Check(root);

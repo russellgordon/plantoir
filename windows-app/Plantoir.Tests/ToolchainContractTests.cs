@@ -400,7 +400,7 @@ public class ToolchainContractTests
             @"<Content Include=""\.\.\\\.\.\\support\\\*\*""([^>]*)/>");
         Assert.True(support.Success, "Plantoir.csproj no longer takes support\\** as content.");
         // Compiled Python is all that is left out (#808).
-        Assert.Contains(@"Exclude=""..\..\support\**\__pycache__\**;..\..\support\**\*.pyc""", support.Groups[1].Value);
+        Assert.Contains(@"Exclude=""..\..\support\**\__pycache__\**;..\..\support\**\*.pyc;..\..\support\**\*.pyo""", support.Groups[1].Value);
         Assert.Contains(@"Link=""Toolchain\support\%(RecursiveDir)%(Filename)%(Extension)""", support.Groups[1].Value);
         // Nor does a later item take it back out: no Remove= names support or a .ggb.
         foreach (System.Text.RegularExpressions.Match remove in System.Text.RegularExpressions.Regex.Matches(project, @"Remove=""([^""]*)"""))
