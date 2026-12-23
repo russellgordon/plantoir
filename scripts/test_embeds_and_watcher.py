@@ -6,7 +6,9 @@ v4.5.0, on every build, so a section made by a released version gets them too:
 - #1058 a bulleted list or checklist shown from another page keeps the indent
   it has on its own page (`patch_embedded_list_indent`, styles/base.scss);
 - #1081 `![[clip.mp4|400]]` draws the video 400 px wide, as it does a picture
-  (`patch_video_embed_size`, plugins/transformers/ofm.ts).
+  (`patch_video_embed_size`, plugins/transformers/ofm.ts);
+- #703 the preview server's watcher reads Windows' paths and passes over a
+  file that is gone again (`patch_quartz_watcher_paths`, build.ts).
 
 What the site makes of them is checked where Quartz is: the video's HTML in
 scripts/check_video_rules_against_the_site.py, the list's place on the page
@@ -118,15 +120,52 @@ class VideoEmbedSizeTests(OneFilePatch):
         self.assert_made_once_and_only_where_it_fits(build_site.patch_video_embed_size, STOCK_OFM)
 
 
+class WatcherPathTests(OneFilePatch):
+
+    def stock_build_ts(self):
+        """patches/build.ts as it was before #703, which is what a section
+        made by a released version carries."""
+        text = (REPOSITORY / "patches" / "build.ts").read_text(encoding="utf-8")
+        for before, after in build_site.WATCHER_PATHS_REPLACEMENTS:
+            self.assertEqual(text.count(after), 1, after)
+            text = text.replace(after, before)
+        self.assertNotIn(build_site.WATCHER_PATHS_MARKER, text)
+        return text
+
+    def test_a_released_sections_copy_becomes_the_images_own(self):
+        text, answer, _ = self.patched(build_site.patch_quartz_watcher_paths, self.stock_build_ts())
+        self.assertTrue(answer)
+        self.assertEqual(text, (REPOSITORY / "patches" / "build.ts").read_text(encoding="utf-8"))
+
+    def test_every_event_of_the_watcher_is_read_with_forward_slashes(self):
+        text = (REPOSITORY / "patches" / "build.ts").read_text(encoding="utf-8")
+        for event in ("add", "change", "unlink"):
+            start = text.index(f'.on("{event}", (')
+            handler = text[start:text.index("changes.push", start)]
+            self.assertIn("const fp = toPosixPath(rawFp)", handler, event)
+            self.assertLess(handler.index("toPosixPath"), handler.index("buildData.ignored(fp)"), event)
+
+    def test_a_file_that_is_gone_again_is_passed_over_before_any_page_is_read(self):
+        text = (REPOSITORY / "patches" / "build.ts").read_text(encoding="utf-8")
+        gone = text.index('if (type !== "delete" && !existsSync(')
+        self.assertLess(text.index("changesSinceLastBuild[change.path] = change.type"), gone)
+        self.assertLess(gone, text.index("await parseMarkdown(ctx, pathsToParse)"))
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(
+            build_site.patch_quartz_watcher_paths, self.stock_build_ts())
+
+
 class WiringTests(unittest.TestCase):
 
-    def test_every_build_makes_the_changes(self):
+    def test_every_build_makes_the_three_changes(self):
         # In the part of build_section that runs on EVERY build: after the
         # block that only a new or fully rebuilt section goes through.
         source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
         always = source.index("    install_quartz_additions(output_dir)\n")
         for call in ('patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")',
-                     'patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")'):
+                     'patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
+                     'patch_quartz_watcher_paths(output_dir / "quartz" / "build.ts")'):
             self.assertEqual(source.count("\n    " + call), 1, call)
             self.assertGreater(source.index("\n    " + call), always, call)
 

@@ -4979,17 +4979,24 @@ this, for a stronger reason than its POSIX paths: its watcher never sees a
 write made on the Mac at all, because file events do not cross the Colima
 mount (FINDINGS, "But live reload is dead even where the port matches").
 
-**Not patched in 1.9.0** (decided for #671 on 2026-10-28; the follow-up is
-#703). The patch is small — an ALWAYS-section, idempotent
-`patch_quartz_watcher_posix_paths` beside `patch_quartz_build_clean`, with
-a marker comment and a `scripts/test_*.py` fixture — but it changes every
-folder's recipe hash, so every mac rebuilds its image and `verify.sh` has to
-gate it, for a path no teacher reaches: by the rule above, the watched
-folder changes only when a build rewrites it. **Whoever adds live
-re-merging — the only thing that would make the fault reachable — must
-apply the patch first**, and handle the vanished-file crash. Live re-merging
-as a feature would be its own issue, for both platforms and Russell to
-decide.
+**Patched in v2.0.0 (#703), on Quartz 4.5.0.** `patches/build.ts` carries it
+for the image and the Windows runtime, and `patch_quartz_watcher_paths`
+(ALWAYS section) gives it to a section made by a released version: the three
+handlers read the path through `toPosixPath`, and a rebuild passes over an
+added or changed file that is gone again. Not patched in 1.9.0 (decided on
+2026-10-28), because it changes every folder's recipe hash for a path no
+teacher reaches: by the rule above, the watched folder changes only when a
+build rewrites it. That is still so; the patch only makes live re-merging
+possible, and live re-merging would be its own issue, for both platforms and
+Russell to decide.
+
+Measured in the image on 2026-12-22, a real preview with 60 temporary pages
+added and removed inside its work copy: without the patch the first one ended
+the server (`Failed to process markdown content/Open/tmp1.md: ENOENT`), with
+it the server kept rebuilding, and an edited page was shown both ways (a
+Mac's paths have forward slashes). The backslash half was measured on Windows
+by #671 with the same three lines, and has not been run there again as built.
+`scripts/test_embeds_and_watcher.py` holds the patch to `patches/build.ts`.
 
 ## Quartz serves the OLD site before it builds the new one
 
