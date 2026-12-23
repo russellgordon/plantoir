@@ -252,6 +252,22 @@ final class CourseNamePlaceholderTests: XCTestCase {
         XCTAssertFalse(source.contains("course_name"), "the section page reads the course's name")
     }
 
+    /// A course to bring in for reference, with no name, is listed by the
+    /// name its code gives.
+    func testACourseToImportWithNoNameIsListedByTheNameShown() {
+        XCTAssertEqual(ImportCoursesForReferenceSheet.nameShown(for: found(named: "", problem: nil)), "Physics")
+        XCTAssertEqual(ImportCoursesForReferenceSheet.nameShown(for: found(named: "Mine", problem: nil)), "Mine")
+        XCTAssertNil(ImportCoursesForReferenceSheet.nameShown(for: found(named: "", problem: "It could not be read.")))
+    }
+
+    private func found(named name: String, problem: String?) -> ReferenceImportSource.FoundCourse {
+        return ReferenceImportSource.FoundCourse(
+            folderName: "SPH4U", courseCode: "SPH4U", courseName: name, sectionNumbers: [1],
+            pageCount: 1, fileCount: 1, byteCount: 1, problem: problem, suggestedSchoolYear: nil,
+            directoryURL: rootURL
+        )
+    }
+
     /// The pages Plantoir writes for a course with no name have a title.
     func testARepairedFrontPageHasTheNameShown() throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: rootURL)
