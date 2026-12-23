@@ -71,8 +71,15 @@ public static class UndoNewWebsiteAfterRollOver
     /// <summary><c>undo.wording.undoRollOverNewWebsiteTitle</c>.</summary>
     internal const string Title = "Delete the new website too?";
 
+    /// <summary>
+    /// What is true of the two websites, in the question's first paragraph; an
+    /// outside assistant's undo that gives up on the website answers with
+    /// these words alone (#959, Round 42 number 13).
+    /// </summary>
+    public const string StillOnline = "The new website you deployed is still online, and this section still uses it. Last year's website was not changed.";
+
     /// <summary><c>undo.wording.undoRollOverNewWebsiteMessage</c>, its first paragraph.</summary>
-    internal const string MessageFirst = "Section {section} of {course} is back as it was before Roll Over. The new website you deployed is still online, and this section still uses it. Last year's website was not changed.";
+    internal const string MessageFirst = "Section {section} of {course} is back as it was before Roll Over. " + StillOnline;
 
     /// <summary><c>undo.wording.undoRollOverNewWebsiteMessage</c>, its second paragraph.</summary>
     internal const string MessageSecond = "If you delete the new website, links students have saved to it will stop working, and Undo can't bring it back.";

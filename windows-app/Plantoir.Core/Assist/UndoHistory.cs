@@ -31,7 +31,33 @@ public sealed class UndoHistory
 
     /// <summary>What a file held before and after. Null means it did not exist.</summary>
     /// <param name="BeforeBytes">The file's bytes before, when the writer had them (#899 W7a, review 1 MEDIUM 3): written back as they were, so a page in another encoding (UTF-16) or with a byte-order mark comes back byte for byte.</param>
-    public readonly record struct FileState(string? Before, string? After, byte[]? BeforeBytes = null);
+    /// <param name="Apart">Set on a rollover's website record (#959), which never holds its change on the list.</param>
+    public readonly record struct FileState(string? Before, string? After, byte[]? BeforeBytes = null,
+                                            StandsApart Apart = StandsApart.No);
+
+    /// <summary>
+    /// How a rollover's website record stands apart from the rest of its
+    /// change, as the Undo list's <c>moveApart</c> and <c>setAside</c> do
+    /// (#959, Round 42 number 13; the mac's <c>AssistStandsApart</c>): changed
+    /// since, it is left where it is and the change still comes off the list.
+    /// The rows are <c>contracts/assist-cases.json</c> →
+    /// <c>undoFiles.websiteGivenUp</c>.
+    /// </summary>
+    public enum StandsApart
+    {
+        /// <summary>Not a website record: an edited one holds its change on the list.</summary>
+        No,
+
+        /// <summary>
+        /// The record of the website the section deploys to. When one is
+        /// changed since, every one of the change is left: the website is
+        /// given up.
+        /// </summary>
+        Website,
+
+        /// <summary>An old record no deploy reads: judged on its own.</summary>
+        NoDeployReads,
+    }
 
     private readonly List<Entry> _entries = new();
     private Dictionary<string, FileState>? _open;
@@ -319,14 +345,24 @@ public static class UndoVerdict
     }
 }
 
-/// <summary>Which sentence answers an undo (#564): the names are <c>assist-wording.json</c> keys.</summary>
-public enum UndoAnswer { NothingToUndo, Undid, UndidPartly, CouldNotUndo }
+/// <summary>
+/// Which sentence answers an undo (#564): the names are
+/// <c>assist-wording.json</c> keys, except <see cref="GaveUpOnTheWebsite"/>,
+/// whose words are <c>UndoNewWebsiteAfterRollOver.StillOnline</c> (#959).
+/// </summary>
+public enum UndoAnswer { NothingToUndo, Undid, UndidPartly, CouldNotUndo, GaveUpOnTheWebsite }
 
 /// <summary>How an undo went: what was written back, what was left alone, and what was already back.</summary>
 public sealed record UndoResult(
     bool Succeeded, string Description, IReadOnlyList<string> Restored, IReadOnlyList<string> Skipped,
     IReadOnlyList<string> AlreadyBack)
 {
+    /// <summary>A rollover's website records left as they are because they have changed since; they do not hold the change on the list (#959).</summary>
+    public IReadOnlyList<string> LeftApart { get; init; } = Array.Empty<string>();
+
+    /// <summary>Whether a new website, named by a record now where last year's was, is what was given up on.</summary>
+    public bool TheNewWebsiteIsOnline { get; init; }
+
     /// <summary>
     /// Every file back → undid (even when this press wrote nothing, its files
     /// all already back); written and left → undidPartly; nothing written and

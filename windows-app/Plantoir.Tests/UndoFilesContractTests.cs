@@ -150,13 +150,96 @@ public sealed class UndoFilesContractTests : IDisposable
         }
     }
 
-    /// <summary>Each sentence a press can be answered with is a real wording key.</summary>
+    /// <summary>
+    /// Every <c>websiteGivenUp</c> row (#959, Round 42 number 13): a
+    /// rollover's website records, undone once through the real tool, as an
+    /// outside assistant runs it. MUST FAIL with a record changed since
+    /// holding the change on the list.
+    /// </summary>
+    [Fact]
+    public async Task EveryWebsiteGivenUpRowEndsAsTheContractSays()
+    {
+        var rows = Family["websiteGivenUp"]!["cases"]!.AsArray();
+        Assert.True(rows.Count >= 5, "websiteGivenUp rows have gone missing");
+        foreach (var row in rows)
+        {
+            string name = row!["name"]!.ToString();
+            Assert.True(row["why"] is not null, $"{name} has no stated reason");
+            string folder = MakeFolder();
+            File.WriteAllText(Path.Combine(folder, "preview.ps1"), "# marker");
+            File.WriteAllText(Path.Combine(folder, "deploy.ps1"), "# marker");
+            var files = new Dictionary<string, UndoHistory.FileState>(StringComparer.OrdinalIgnoreCase);
+            foreach (var fileRow in row["files"]!.AsArray())
+            {
+                string host = fileRow!["host"]?.ToString() ?? "netlify";
+                Assert.True(host is "netlify" or "cloudflare_pages", $"{name}: unknown host {host}");
+                string place = Path.Combine(folder, "courses", "ICS3U", host == "netlify" ? ".netlify_sites" : ".cloudflare_sites");
+                Directory.CreateDirectory(place);
+                string path = Path.Combine(place, fileRow["name"]!.ToString());
+                Lay(fileRow.AsObject(), path);
+                UndoHistory.StandsApart apart = fileRow["record"]!.ToString() switch
+                {
+                    "website" => UndoHistory.StandsApart.Website,
+                    "noDeployReads" => UndoHistory.StandsApart.NoDeployReads,
+                    string other => throw new InvalidOperationException($"{name}: unknown record {other}"),
+                };
+                files[path] = new UndoHistory.FileState(fileRow["before"]?.GetValue<string>(), fileRow["after"]?.GetValue<string>(), Apart: apart);
+            }
+
+            // The rule itself, on a history of its own: the counts.
+            var before = files.Keys.ToDictionary(path => path, path => File.Exists(path) ? File.ReadAllText(path) : null);
+            var judged = new UndoHistory();
+            judged.Remember(Change(files));
+            UndoResult result = judged.Undo();
+            Assert.True(row["expectPutBack"]!.GetValue<int>() == result.Restored.Count, $"{name}: put back {result.Restored.Count}");
+            Assert.True(row["expectLeftApart"]!.GetValue<int>() == result.LeftApart.Count, $"{name}: left apart {result.LeftApart.Count}");
+            Assert.True(result.Skipped.Count == 0, $"{name}: something holds the change");
+            Assert.True(row["expectEntriesLeft"]!.GetValue<int>() == judged.Entries.Count, $"{name}: changes left {judged.Entries.Count}");
+            foreach (string path in result.LeftApart)
+                Assert.True(before[path] == (File.Exists(path) ? File.ReadAllText(path) : null), $"{name}: a record left apart was changed");
+            foreach (string path in result.Restored)
+                Assert.True(files[path].Before == File.ReadAllText(path), $"{name}: not put back");
+
+            // The same press through the tool, from the same disk: the words.
+            foreach (var (path, text) in before)
+            {
+                if (text is null) File.Delete(path);
+                else File.WriteAllText(path, text);
+            }
+            var history = new UndoHistory();
+            UndoHistory.Entry entry = Change(files);
+            history.Remember(entry);
+            var tools = new AssistScenarioTests.RealTools(new AssistWorkspace(folder, new FakeLauncher(), undo: history));
+            var answer = await tools.CallTool("undo_last_change", new JsonObject());
+            Assert.True(row["expectEntriesLeft"]!.GetValue<int>() == history.Entries.Count, $"{name}: changes left after the tool");
+            if (row["expectSays"] is { } says)
+            {
+                Assert.Equal(UndoAnswer.GaveUpOnTheWebsite, result.Answer);
+                Assert.Equal(says.ToString(), answer.Summary);
+                Assert.DoesNotContain(AssistWording.UndoIsStillAvailable, answer.Detail);
+                continue;
+            }
+            string sentence = row["expectSentence"]!.ToString();
+            Assert.True(sentence == Camel(result.Answer), $"{name}: {result.Answer}");
+            string expected = sentence switch
+            {
+                "undid" => AssistWording.Undid(entry.Description),
+                "couldNotUndo" => AssistWording.CouldNotUndo(entry.Description, result.LeftApart.Count),
+                _ => throw new InvalidOperationException($"{name}: unknown sentence {sentence}"),
+            };
+            Assert.StartsWith(expected, answer.Summary);
+            Assert.DoesNotContain(AssistWording.UndoIsStillAvailable, answer.Detail);
+        }
+    }
+
+    /// <summary>Each sentence a press can be answered with is a real wording key, but the website given up, whose words are the question's (#959).</summary>
     [Fact]
     public void EverySentenceNamedIsAWordingKey()
     {
         var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!.AsObject();
         foreach (var answer in Enum.GetValues<UndoAnswer>())
-            Assert.True(wording.ContainsKey(Camel(answer)), $"{Camel(answer)} is not a wording key");
+            if (answer != UndoAnswer.GaveUpOnTheWebsite)
+                Assert.True(wording.ContainsKey(Camel(answer)), $"{Camel(answer)} is not a wording key");
     }
 
     /// <summary>A page saved with a byte-order mark is the same page: the copies were read without it (the plan review's B1).</summary>

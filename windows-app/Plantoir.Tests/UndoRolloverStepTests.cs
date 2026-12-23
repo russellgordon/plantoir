@@ -369,6 +369,142 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Contains("last-year", File.ReadAllText(KeptNetlify));
     }
 
+    private const string ThisYear = """{"site_id": "this-year"}""";
+
+    /// <summary>
+    /// #959 with the deploy as the step it is today (#1071): a change, a
+    /// rollover onto a new website, then that website's first deploy. Edit ▸
+    /// Undo takes the deploy back, Undo again the rollover (its record left
+    /// apart, since the deploy wrote a new one), and the change before the
+    /// rollover is the next one offered and undone (the mac's
+    /// <c>testAfterADeployUndoTwiceReachesTheChangeBeforeTheRollover</c>).
+    /// MUST FAIL with the records judged with the rest of the step.
+    /// </summary>
+    [Fact]
+    public async Task AfterADeployUndoTwiceReachesTheChangeBeforeTheRollover()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        string notes = Path.Combine(Course, "notes.md");
+        UndoActionStep earlier = StepOfItsOwn("publishPages");
+        earlier.Write(notes, "An earlier change.\n");
+        earlier.Make();
+        string day2Before = File.ReadAllText(Day2);
+        string fragmentBefore = File.ReadAllText(Fragment);
+        RollOver(Workspace(AssistSurface.Menu), website: "new");
+        Assert.NotEqual(day2Before, File.ReadAllText(Day2));
+
+        // The first deploy to the new website: its record, its fragment and
+        // its own step, recorded as the deploy's runner records it.
+        File.WriteAllText(Netlify, ThisYear);
+        Directory.CreateDirectory(Record);
+        IReadOnlySet<string> fragmentsBefore = UndoDeployRecord.FragmentNames(Course, 1);
+        string newFragment = Path.Combine(Record, "20260910T120000Z-netlify.json");
+        File.WriteAllText(newFragment, """{"places": []}""");
+        const string line = "PLANTOIR_DEPLOY_REPLACED: {\"destination\":\"netlify\",\"site\":\"this-year\",\"before\":null,\"after\":\"first\"}";
+        var errors = new List<string>();
+        Assert.Equal(UndoDeployStepAnswer.Made, UndoDeployRecord.RecordTheDeploysStep(
+            StepOfItsOwn(UndoDeployOffer.DeployActionKey), "ICS3U", Course, 1, [new UndoDeployLeg("netlify", "Netlify", true, line)],
+            fragmentsBefore, "fp-1", errors.Add));
+        Assert.Empty(errors);
+        var host = new FakeWebsiteHost { StandInVersion = "one-page" };
+        host.Show("netlify", "this-year", new UndoWebsiteLive.Version("first"));
+
+        UndoOutcome first = await UndoFromTheEditMenu(host, seq: 3);
+        Assert.Equal((UndoOutcomeKind.Undone, 3L), (first.Kind, first.Seq));
+        Assert.False(File.Exists(newFragment), "the deploy is the first thing taken back");
+        Assert.NotEqual(day2Before, File.ReadAllText(Day2));
+
+        UndoOutcome second = await UndoFromTheEditMenu(host, seq: 2);
+        Assert.Equal((UndoOutcomeKind.Undone, 2L), (second.Kind, second.Seq));
+        Assert.Equal(["courses/ICS3U/.netlify_sites/section1.json"], second.LeftApart);
+        Assert.Equal(day2Before, File.ReadAllText(Day2));
+        Assert.Equal(fragmentBefore, File.ReadAllText(Fragment));
+        Assert.Equal(ThisYear, File.ReadAllText(Netlify));
+        Assert.Contains("last-year", File.ReadAllText(KeptNetlify));
+        Assert.Equal(1L, _scribe.Offer().Head?.Step.Seq);
+
+        UndoOutcome third = await UndoFromTheEditMenu(host, seq: 1);
+        Assert.Equal((UndoOutcomeKind.Undone, 1L), (third.Kind, third.Seq));
+        Assert.False(File.Exists(notes));
+    }
+
+    private UndoActionStep StepOfItsOwn(string actionKey) =>
+        new(new UndoStepMaker("sheet", actionKey), Folder, "ICS3U", 1,
+            undo: new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock), door: _scribe.Door());
+
+    /// <summary>The move as the Edit menu makes it: the step's websites read ahead, then the door.</summary>
+    private async Task<UndoOutcome> UndoFromTheEditMenu(FakeWebsiteHost host, long seq)
+    {
+        string builds = Path.Combine(Path.GetDirectoryName(_scribe.JournalFolder)!, "builds");
+        var places = new UndoMovePlaces(_scribe.Places, host, folder => builds);
+        await places.ReadAheadAsync(_scribe.Fold().Steps[seq].Step, standingIn: true);
+        return _scribe.Door(places: places).Undo();
+    }
+
+    // ---- An outside assistant's "undo that" (#959, Round 42 number 13) ----------
+
+    private static string UndoThat(AssistWorkspace workspace)
+    {
+        CallToolResult answered = new PlantoirTools(workspace).UndoLastChange();
+        return string.Join("\n", answered.Content.OfType<TextContentBlock>().Select(block => block.Text));
+    }
+
+    /// <summary>
+    /// A rollover onto a new website and its first deploy, then "undo that"
+    /// twice: the first gives up on the website, says so and deletes neither
+    /// record; the second puts the dates back (the mac's
+    /// <c>testAnOutsideAssistantsUndoAfterADeployNeverDeletesTheKeptMarker</c>).
+    /// MUST FAIL with last year's kept record in the entry (the first undo
+    /// deletes it) or the record holding its change on the list.
+    /// </summary>
+    [Fact]
+    public void AnOutsideAssistantsUndoAfterADeployGivesUpOnTheWebsiteAndGoesOnToTheDates()
+    {
+        LastYearsLeftovers();
+        LastYearsRecords();
+        string day2Before = File.ReadAllText(Day2);
+        string recordBefore = File.ReadAllText(Netlify);
+        var history = new UndoHistory();
+        AssistWorkspace workspace = Workspace(AssistSurface.Outside, history: history);
+        RollOver(workspace, website: "new");
+        Assert.NotEqual(day2Before, File.ReadAllText(Day2));
+        Assert.Equal(recordBefore, File.ReadAllText(KeptNetlify));
+        Assert.Equal(2, history.Entries.Count);
+        File.WriteAllText(Netlify, ThisYear);
+
+        string first = UndoThat(workspace);
+        Assert.True(File.Exists(KeptNetlify), "last year's kept record is never deleted");
+        Assert.Equal(recordBefore, File.ReadAllText(KeptNetlify));
+        Assert.Equal(ThisYear, File.ReadAllText(Netlify));
+        Assert.Equal("The new website you deployed is still online, and this section still uses it. Last year's website was not changed.", first);
+        Assert.Single(history.Entries);
+        Assert.NotEqual(day2Before, File.ReadAllText(Day2));
+
+        UndoThat(workspace);
+        Assert.Equal(day2Before, File.ReadAllText(Day2));
+        Assert.Empty(history.Entries);
+        Assert.Equal(ThisYear, File.ReadAllText(Netlify));
+        Assert.Equal(recordBefore, File.ReadAllText(KeptNetlify));
+    }
+
+    /// <summary>With no deploy between, the first "undo that" puts last year's record back where a deploy reads it, with the ordinary sentence; the kept copy stays.</summary>
+    [Fact]
+    public void AnOutsideAssistantsUndoWithNoDeployPutsTheRecordBack()
+    {
+        LastYearsRecords();
+        string recordBefore = File.ReadAllText(Netlify);
+        var history = new UndoHistory();
+        AssistWorkspace workspace = Workspace(AssistSurface.Outside, history: history);
+        RollOver(workspace, website: "new");
+        Assert.False(File.Exists(Netlify));
+
+        Assert.StartsWith(AssistWording.Undid("started a new website for Section 1"), UndoThat(workspace));
+        Assert.Equal(recordBefore, File.ReadAllText(Netlify));
+        Assert.True(File.Exists(KeptNetlify));
+        Assert.Single(history.Entries);
+    }
+
     [Fact]
     public void RecordsOnTwoHostsStayApartTogetherWhenOnlyOneWasDeployed()
     {
@@ -433,9 +569,8 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal("started a new website for Section 1", website.Description);
         Assert.Contains(Answered, pageRecord.Files.Keys);
         Assert.DoesNotContain(Netlify, pageRecord.Files.Keys);
-        Assert.Equal(2, website.Files.Count);
-        Assert.Contains(Netlify, website.Files.Keys);
-        Assert.Contains(KeptNetlify, website.Files.Keys);
+        // Only the half that left the record's place, never the kept copy's (#959).
+        Assert.Equal([Netlify], website.Files.Keys);
     }
 
     private string Leftover => Path.Combine(Course, ".netlify_sites", "section1.from-built-output.json");
@@ -468,13 +603,14 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal("started a new website for Section 1", website.Description);
         Assert.DoesNotContain(Leftover, pageRecord.Files.Keys);
         Assert.DoesNotContain(KeptLeftover, pageRecord.Files.Keys);
-        Assert.Equal(4, website.Files.Count);
+        Assert.Equal(2, website.Files.Count);
         Assert.Contains(Leftover, website.Files.Keys);
-        Assert.Contains(KeptLeftover, website.Files.Keys);
+        Assert.Contains(Netlify, website.Files.Keys);
 
         history.Undo();
         Assert.Equal(leftoverBytes, File.ReadAllBytes(Leftover));
-        Assert.False(File.Exists(KeptLeftover));
+        // The kept copy stays beside it, where nothing reads it (#959).
+        Assert.True(File.Exists(KeptLeftover));
         // The page record's entry is left alone: still set aside, still there.
         Assert.False(File.Exists(Answered));
         Assert.Equal("set aside the record of pages published last year", Assert.Single(history.Entries).Description);
@@ -485,7 +621,7 @@ public sealed class UndoRolloverStepTests : IDisposable
     /// (no record a deploy reads): an entry of its own, the mac's literal
     /// "set aside old website records no deploy reads for Section {N}"
     /// (<c>AssistToolRunner.swift</c> 5985-5993), holding exactly the
-    /// leftover's two halves. The mac has no test of its own for this. MUST
+    /// leftover's place (#959). The mac has no test of its own for this. MUST
     /// FAIL with the leftover left in the page record's entry or the entry
     /// named otherwise.
     /// </summary>
@@ -505,9 +641,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal("set aside the record of pages published last year", pageRecord.Description);
         Assert.DoesNotContain(Leftover, pageRecord.Files.Keys);
         Assert.Equal("set aside old website records no deploy reads for Section 1", leftovers.Description);
-        Assert.Equal(2, leftovers.Files.Count);
-        Assert.Contains(Leftover, leftovers.Files.Keys);
-        Assert.Contains(KeptLeftover, leftovers.Files.Keys);
+        Assert.Equal([Leftover], leftovers.Files.Keys);
     }
 
     // ---- A re-dating rollover onto a new website: the mac's two entries (#949 S7b fix) ----
@@ -539,13 +673,11 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Contains(Answered, reDate.Files.Keys);
         Assert.DoesNotContain(Netlify, reDate.Files.Keys);
         Assert.DoesNotContain(KeptNetlify, reDate.Files.Keys);
-        Assert.Equal(2, website.Files.Count);
-        Assert.Contains(Netlify, website.Files.Keys);
-        Assert.Contains(KeptNetlify, website.Files.Keys);
+        Assert.Equal([Netlify], website.Files.Keys);
     }
 
     /// <summary>
-    /// The same with a stale leftover set aside: its two halves are in the
+    /// The same with a stale leftover set aside: its place is in the
     /// website's entry with the records, never in the re-date's (the mac's
     /// release.savedFiles, 5998-6006). The mac has no test of its own for
     /// this. MUST FAIL with the leftover left in the re-date's entry.
@@ -565,9 +697,9 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.DoesNotContain(Leftover, reDate.Files.Keys);
         Assert.DoesNotContain(KeptLeftover, reDate.Files.Keys);
         Assert.Equal("started a new website for Section 1", website.Description);
-        Assert.Equal(4, website.Files.Count);
+        Assert.Equal(2, website.Files.Count);
         Assert.Contains(Leftover, website.Files.Keys);
-        Assert.Contains(KeptLeftover, website.Files.Keys);
+        Assert.Contains(Netlify, website.Files.Keys);
     }
 
     /// <summary>
@@ -593,8 +725,9 @@ public sealed class UndoRolloverStepTests : IDisposable
         history.Undo();
         Assert.Equal(recordBytes, File.ReadAllBytes(Netlify));
         Assert.Equal(leftoverBytes, File.ReadAllBytes(Leftover));
-        Assert.False(File.Exists(KeptNetlify));
-        Assert.False(File.Exists(KeptLeftover));
+        // The kept copies stay beside them, where nothing reads them (#959).
+        Assert.True(File.Exists(KeptNetlify));
+        Assert.True(File.Exists(KeptLeftover));
         Assert.Equal(reDatedDay2, File.ReadAllText(Day2));
         Assert.False(File.Exists(Answered));
         Assert.StartsWith("re-dated ICS3U Section 1", Assert.Single(history.Entries).Description);
@@ -602,6 +735,8 @@ public sealed class UndoRolloverStepTests : IDisposable
         history.Undo();
         Assert.Empty(history.Entries);
         var undone = Contents();
+        Assert.True(undone.Remove(Path.GetRelativePath(Course, KeptNetlify)));
+        Assert.True(undone.Remove(Path.GetRelativePath(Course, KeptLeftover)));
         Assert.Equal(string.Join(" | ", before.Keys), string.Join(" | ", undone.Keys));
         // Windows' own timetable file is left out: today's undo of the
         // re-date's entry does not put it back byte for byte on either path
