@@ -5544,7 +5544,10 @@ numbers, no ligatures, inline code; code students run is routed to
 on characters lining up (Russell, 2026-11-12), and a prompt or commit
 message students copy is always given in a wrapped one, even beside a
 screenshot, its phrases pinned in
-`printablePages.agentGuidance.mustSay` - doc 06 → P8), checklists students tick, a full section on My Progress
+`printablePages.agentGuidance.mustSay` - doc 06 → P8), the answers on an
+exercise page (#1057: a folded `[!answer]- Answers`, each answer numbered
+in bold; a printable page keeps `plantoir-printing`'s untitled box under
+each question or part), checklists students tick, a full section on My Progress
 ("from Plantoir 1.8.2", Russell's ruling of 2026-10-19: what the student
 sees, when the page appears, and a complete page whose items count - the
 three default headings or the course's `success_criteria_headings`, task
@@ -5555,7 +5558,8 @@ section where `include_my_progress` is off - `false`, or a per-section map
 read as `include_curriculum_coverage` is; checked against #545 as merged),
 wikilinks versus Markdown links
 (`[words](Page Name.md)` is not a link), `![[page]]`, footnotes, tags,
-Media pictures and PDFs, YouTube and Vimeo (since #692 both in the picture
+Media pictures and PDFs, what size to capture a screenshot of software so its
+text reads at the 720 px a page draws (#1061), YouTube and Vimeo (since #692 both in the picture
 form, `![words](Share address)`, documentation/06 T), PhET (since #674 the
 ` ```phet ` fence, documentation/06 S), GeoGebra (since #578 the
 ` ```geogebra ` fence in all three ways — a `.ggb` beside the page, typed

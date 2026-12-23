@@ -30467,7 +30467,14 @@
           "**Anything students copy goes in a text block.**",
           "**The course's How I Teach page comes first.**",
           "make the exercise as a PDF handout with its hints sheet",
-          "a school network has to allow youtube-nocookie.com as well as youtube.com"
+          "a school network has to allow youtube-nocookie.com as well as youtube.com",
+          "the solutions to its questions go in a folded callout titled Answers",
+          "Never title the box with only the question numbers",
+          "Start each answer with its question number in bold",
+          "Capture an editor or app window at about 1150 points wide",
+          "No line of code wraps in a screenshot.",
+          "shrink a copy of each picture to 720 pixels wide and look at it",
+          "about 85 characters before the block scrolls sideways"
         ],
         "plantoir-printing": [
           "A text block prints wrapped whether or not it says `wrap`.",
