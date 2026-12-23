@@ -1075,10 +1075,13 @@ def computed_landing_title(cfg, section_number, show_marker):
     # Cleaned before it is trimmed (#780): a NUL, a line break or a
     # right-to-left override in the name never reaches the site title, the
     # front page heading or a printed page's footer. A name that is nothing
-    # but such characters, or only spaces, falls back to the course code.
+    # but such characters, or only spaces, is the short title looked up for a
+    # known code, else the course code: what Course Settings makes of an
+    # emptied name and what its previews show (#986, Russell 2026-12-23).
     name = course_names.cleaned(str(cfg.get("course_name") or "")).strip()
     if not name:
-        name = str(cfg.get("course_code") or "").strip()
+        code_alone = str(cfg.get("course_code") or "").strip()
+        name = course_names.short_title_for_code(code_alone) or code_alone
     code = str(cfg.get("course_code") or "")
     # Deliberately literal: the switch alone decides. The app warns when
     # the name already carries the grade; what to do about it — edit the

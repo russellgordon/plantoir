@@ -147,8 +147,9 @@ reaches the terminal of whoever runs `./setup.sh` again (the implementation
 review's M1). What those two return is the value itself: cleaning a stored
 value other than the name is each reader's decision. No launcher prints a
 value read from `course_config.json`. A name that is nothing but control
-characters, or only spaces, falls back to the course code on the front page
-and the sharing card, as an absent one does (review L2).
+characters, or only spaces, is treated as an absent one: the front page shows
+the short title looked up for a known course code, else the code (#986, the
+same as Course Settings and its previews), and the sharing card shows the code.
 
 **What was measured.** The plan's 24 cases in Python and in Swift, all
 passing and idempotent; the plan review added French with U+202F (one code

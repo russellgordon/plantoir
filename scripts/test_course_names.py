@@ -138,11 +138,44 @@ class TheReaders(unittest.TestCase):
         title = build_site.computed_landing_title(config, 1, True)
         self.assertEqual(code_points(title), code_points(CLEAN_NAME + ", Section 1"))
 
-    def test_a_name_that_is_only_controls_falls_back_to_the_code(self):
+    def test_an_empty_name_is_the_short_title_of_a_known_code(self):
+        """Russell, 2026-12-22 and 2026-12-23 (#986): "A title looked up from
+        known codes is what I meant. Otherwise it defaults to the course
+        code." The same title Course Settings and its previews show."""
         import build_site
-        for raw in ("\u0000", "\n\u202e", "   "):
-            config = {"course_code": "SPH3U", "course_name": raw, "show_grade_in_title": False}
-            self.assertEqual(build_site.computed_landing_title(config, 1, True), "SPH3U, Section 1", repr(raw))
+        for raw in ("", "\u0000", "\n\u202e", "   ", None):
+            for code in ("SPH3U", "  sph3u "):
+                config = {"course_code": code, "course_name": raw, "show_grade_in_title": False}
+                self.assertEqual(build_site.computed_landing_title(config, 1, True), "Physics, Section 1", repr(raw))
+        config = {"course_code": "ICS3U", "course_name": ""}
+        self.assertEqual(build_site.computed_landing_title(config, 1, True), "Grade 11 Intro to Comp Sci, Section 1")
+
+    def test_an_empty_name_with_a_code_no_list_knows_is_the_code(self):
+        import build_site
+        for code in ("CODING", "EXB3U"):
+            config = {"course_code": code, "course_name": "", "show_grade_in_title": False}
+            self.assertEqual(build_site.computed_landing_title(config, 1, True), code + ", Section 1")
+
+    def test_an_emptied_name_is_what_the_contract_says(self):
+        import build_site
+        emptied = contracts.load("course-management.json")["defaultCourseName"]["whenEmptied"]
+        for case in emptied["cases"]:
+            config = {"course_code": case["code"], "course_name": case["typed"], "show_grade_in_title": False}
+            self.assertEqual(build_site.computed_landing_title(config, 1, False), case["expect"], case)
+
+    def test_the_title_is_the_code_when_the_lists_are_missing_or_broken(self):
+        import build_site
+        original = toolchain_paths.SUPPORT_DIR
+        config = {"course_code": "SPH3U", "course_name": "", "show_grade_in_title": False}
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                toolchain_paths.SUPPORT_DIR = Path(folder)
+                self.assertEqual(build_site.computed_landing_title(config, 1, True), "SPH3U, Section 1", "missing")
+                for broken in ("not json", "[]", '{"SPH3U": "Physics"}', '{"SPH3U": {"short_name": 3}}'):
+                    (Path(folder) / "ontario_secondary_courses.json").write_text(broken, encoding="utf-8")
+                    self.assertEqual(build_site.computed_landing_title(config, 1, True), "SPH3U, Section 1", broken)
+        finally:
+            toolchain_paths.SUPPORT_DIR = original
 
     def test_the_unit_word_is_shown_cleaned(self):
         import setup_course

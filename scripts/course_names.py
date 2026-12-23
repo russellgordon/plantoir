@@ -30,6 +30,13 @@ The ranges are written out in code rather than read from the contract at run
 time, the same as in Swift, and `scripts/test_course_names.py` pins them to
 the contract, so a change to one without the other fails a test.
 """
+import json
+
+import toolchain_paths
+
+# The two lists the apps read (`CourseNameCatalog` on both platforms). No code
+# is in both.
+LOOKUP_FILES = ("ontario_secondary_courses.json", "british_columbia_secondary_courses.json")
 
 
 def is_spaced_out(code_point: int) -> bool:
@@ -66,3 +73,29 @@ def cleaned(name: str) -> str:
         else:
             kept.append(character)
     return "".join(kept)
+
+
+def short_title_for_code(code):
+    """The short title a known course code has, or None for a code in no list.
+
+    The apps' own lookup (`CourseNameCatalog.defaultName`;
+    `contracts/course-management.json` -> `defaultCourseName`): the code
+    trimmed and in capitals, and only an entry holding both of its names. A
+    list that is missing or cannot be read knows no code, so a build goes on.
+    """
+    normalized = str(code or "").strip().upper()
+    if not normalized:
+        return None
+    for file_name in LOOKUP_FILES:
+        try:
+            with open(toolchain_paths.SUPPORT_DIR / file_name, encoding="utf-8") as handle:
+                entries = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        entry = entries.get(normalized) if isinstance(entries, dict) else None
+        if not isinstance(entry, dict):
+            continue
+        short = entry.get("short_name")
+        if isinstance(short, str) and isinstance(entry.get("formal_name"), str):
+            return short
+    return None
