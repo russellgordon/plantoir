@@ -52,6 +52,10 @@ final class ChosenSectionSettingsTests: XCTestCase {
 
     private var rootURL: URL!
 
+    /// This class's own Undo list and trail, never the account's.
+    private var listFolder: URL!
+    private var previousStore: ProblemReportStore?
+
     /// The window under test, and a title no other window has.
     private var hostedWindow: NSWindow?
     private let uniqueTitle: String = "chosen-section-\(UUID().uuidString)"
@@ -72,9 +76,19 @@ final class ChosenSectionSettingsTests: XCTestCase {
     override func setUp() async throws {
         rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("chosen-section-\(UUID().uuidString)", isDirectory: true)
+        listFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("chosen-section-list-\(UUID().uuidString)", isDirectory: true)
+        UndoJournalLocation.folderOverride = listFolder
+        previousStore = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: rootURL.appendingPathComponent("trail", isDirectory: true))
     }
 
     override func tearDown() async throws {
+        UndoJournalLocation.folderOverride = nil
+        if let previousStore {
+            ActivityTrail.store = previousStore
+        }
+        try? FileManager.default.removeItem(at: listFolder)
         try? FileManager.default.removeItem(at: rootURL)
     }
 
@@ -222,6 +236,23 @@ final class ChosenSectionSettingsTests: XCTestCase {
         try choose(4, in: host)
         XCTAssertEqual(sectionButtons(in: host).first?.titleOfSelectedItem, "Section 4")
         XCTAssertFalse(shown.course.configuration.hasUnsavedChanges, "choosing a section changes no setting")
+    }
+
+    /// Choosing a section is a look at it: no setting changes, nothing is
+    /// written, and Edit > Undo has nothing new.
+    func testChoosingASectionWritesNothing() throws {
+        let course: Course = try makeCourse(sections: [1, 2])
+        let before: Data = try Data(contentsOf: course.configFileURL)
+        let host: TableHost = try host(Shown(course: course), CourseSettingsSession())
+        defer {
+            host.close()
+        }
+        try choose(2, in: host)
+        try choose(1, in: host)
+        XCTAssertFalse(course.configuration.hasUnsavedChanges, "a setting changed")
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), before, "the settings file was written")
+        let journal: UndoJournal = UndoJournal(folderURL: try XCTUnwrap(listFolder))
+        XCTAssertEqual(try journal.read().records.count, 0, "an Undo step was made")
     }
 
     func testAChangeLandsOnTheChosenSectionOnly() throws {

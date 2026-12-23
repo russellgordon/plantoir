@@ -17,10 +17,14 @@ Course Settings shows one group of section settings, and it always belongs to th
 - Layout: "Group related items to clearly express related information or functions."
 
 ## Tests
-`ChosenSectionSettingsTests`, 11, on the real page in a real window. Red on the old form: 16 failures in 9 of the 11 (`[1, 2, 3, 4, 5, 6]` where one set was expected, no button, the headline sample still there, 57 points between the scheme and the fonts); the other two hold the words and the new-course sheet's samples.
+`ChosenSectionSettingsTests`, 12, on the real page in a real window. Red on the old form: 16 failures in 9 of the first 11 (`[1, 2, 3, 4, 5, 6]` where one set was expected, no button, the headline sample still there, 57 points between the scheme and the fonts); the other two hold the words and the new-course sheet's samples.
 `SaveEnablesTests.testASectionTogglePressedInTheRealWindowEnablesSave` now presses Section 1's switch: Section 2's is not in the window until it is chosen.
 
 The page names its window (title and subtitle), and the accessibility tree reads both as one title, so a test that finds its window by title must clear the subtitle.
 
 ## Must-fail rows
-`vm-tools/guest/mac-986-g-section-settings-mustfail.json`, 10 rows, not run.
+`vm-tools/guest/mac-986-g-section-settings-mustfail.json`, 11 rows; the first 10 have been run by script, row 11 (choosing a section writes nothing) has not.
+
+## Owed on the merged tree (with 986-b)
+Once a change is written as its edit ends: a domain being typed when another section is chosen is written once, for its own section (one step, `custom_domains`). It cannot be written on this branch, where nothing is written without Save. The class must then wait for the autosave before `tearDown` deletes its folder.
+Help (`section-look`, `destinations`, `course-settings`, `add-section`) is written with 986-h.
