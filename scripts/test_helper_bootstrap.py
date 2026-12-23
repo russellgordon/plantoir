@@ -618,8 +618,6 @@ class HelperBootstrapTests(unittest.TestCase):
     # ---- The website builder cannot start (#969) ----
 
     CANNOT_RUN_HERE = ("❌ This Mac can't run the website builder.\n"
-                       "   The builder needs a feature that this Mac does not have. This happens when macOS is\n"
-                       "   running inside another computer's virtual machine.\n"
                        "   Open your working folder in Plantoir on another Mac.\n")
 
     def arrange_a_builder(self, vm_exists, virtualization):

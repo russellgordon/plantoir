@@ -23,8 +23,6 @@ final class BuilderTroubleTests: XCTestCase {
     static let cannotRun: String = """
     🐳 Setting up this Mac…
     ❌ This Mac can't run the website builder.
-       The builder needs a feature that this Mac does not have. This happens when macOS is
-       running inside another computer's virtual machine.
        Open your working folder in Plantoir on another Mac.
     """
 

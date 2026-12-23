@@ -4447,12 +4447,10 @@ ensure_container_runtime() {
 
   # A Mac that can never run the builder is told at once, before anything is
   # downloaded or waited for (GitHub #969): inside most virtual machines macOS
-  # says 0 here. The app reads the first line word for word
+  # says 0 here. The app reads the first line word for word, and says why
   # (BuilderTrouble.swift). A Mac that gives no answer goes on as before.
   if [[ "$(sysctl -n kern.hv_support 2>/dev/null || true)" == "0" ]]; then
     echo "❌ This Mac can't run the website builder."
-    echo "   The builder needs a feature that this Mac does not have. This happens when macOS is"
-    echo "   running inside another computer's virtual machine."
     echo "   Open your working folder in Plantoir on another Mac."
     exit 1
   fi
