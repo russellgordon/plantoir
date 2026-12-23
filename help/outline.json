@@ -5,7 +5,7 @@
  "voice": "Documentation, not marketing: one task a page, steps in order, what you see after each, what to do when it goes wrong. Written by Fable from an Opus fact sheet; reviewed adversarially for accuracy, clarity, simple language and tone.",
  "anchorRule": "One anchor a page, written <a name=\"<anchor>\"></a> before the title; the file is <anchor>.html; a Help button opens a PAGE, never a place inside one (measured 2026-11-13: every anchor on a page resolves to its first).",
  "pageCount": 102,
- "sceneCount": 195,
+ "sceneCount": 194,
  "pictureFilesMac": 390,
  "readingTimeTotalMinutes": 272,
  "landingPage": {
@@ -322,7 +322,7 @@
       "File > New Course…",
       "Under New to this?, press Add Example Course (a Grade 9 science course, two sections)",
       "Preview its sections, change pages, try every menu",
-      "Course > Remove Course… when you are done; it moves to Archived"
+      "Course > Remove Course when you are done; it moves to Archived"
      ],
      "pictures": [
       {
@@ -1874,8 +1874,8 @@
      "steps": [
       "Course > Rename (or Return on the course row) changes the course CODE; the name is changed in Course Settings (link course-settings)",
       "A rename turns off the course's scheduled deploy and says so; the site's address does not change",
-      "To remove: Course > Remove Course… and confirm; it moves to Archived, nothing is deleted",
-      "File > Restore from Archive… brings it back (link archive)",
+      "To remove: Course > Remove Course; it moves to Archived at once, nothing is deleted",
+      "Edit > Undo or File > Restore from Archive brings it back (link archive)",
       "Section > Remove Section removes one section the same way"
      ],
      "pictures": [
@@ -1885,16 +1885,9 @@
         "Course code"
        ],
        "scene": "rename-remove-1"
-      },
-      {
-       "shows": "The Remove question",
-       "labels": [
-        "Remove"
-       ],
-       "scene": "rename-remove-2"
       }
      ],
-     "scenes": 2,
+     "scenes": 1,
      "readMinutes": 2,
      "notes": "",
      "id": "rename-remove",
@@ -1911,8 +1904,7 @@
      "assistant": false,
      "needsPictures": true,
      "sceneIds": [
-      "rename-remove-1",
-      "rename-remove-2"
+      "rename-remove-1"
      ],
      "indexed": true
     },
@@ -4145,7 +4137,7 @@
      "about": "Archived courses and sections: Restore from Archive, Import for Reference from an archive, Delete Archive.",
      "steps": [
       "Removing a course or a section moves it to Archived in the sidebar; nothing is deleted",
-      "Select its row under Archived; File > Restore from Archive…",
+      "Select its row under Archived; File > Restore from Archive",
       "A restore from Archived that a quit or a crash interrupted is put back the next time the folder opens, and the archive is still in Archived",
       "Or right-click > Import for Reference… to put it on the Reference Courses shelf",
       "Course > Delete Archive moves it to the Trash; Edit > Undo brings it back"

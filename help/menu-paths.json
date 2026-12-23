@@ -10,7 +10,7 @@
    "windows": null
   },
   "removeCourse": {
-   "mac": "Course \u25b8 Remove Course\u2026",
+   "mac": "Course \u25b8 Remove Course",
    "windows": null
   },
   "courseOpenInObsidian": {
@@ -131,7 +131,7 @@
    "windows": null
   },
   "restoreFromArchive": {
-   "mac": "File \u25b8 Restore from Archive\u2026",
+   "mac": "File \u25b8 Restore from Archive",
    "windows": null
   },
   "openRecent": {

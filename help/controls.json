@@ -1453,13 +1453,6 @@
    },
    "windows": null
   },
-  "removeCourseAlertRemoveButton": {
-   "label": "Remove",
-   "mac": {
-    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
-   },
-   "windows": null
-  },
   "sidebarArchived": {
    "label": "Archived",
    "mac": {
@@ -2085,6 +2078,13 @@
   },
   "sidebarRowDeleteBackupMenuItem": {
    "label": "Delete Backup",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
+   },
+   "windows": null
+  },
+  "sidebarArchivedRestoreMenuItem": {
+   "label": "Restore",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },

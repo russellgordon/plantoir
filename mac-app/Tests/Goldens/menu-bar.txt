@@ -25,7 +25,7 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
     Clear Menu
   ----
   Import Courses for Reference…
-  Restore from Archive…
+  Restore from Archive
   Reload Courses  [⇧⌘R]
   ----
   ----
@@ -64,7 +64,7 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
   ----
   Delete Backup
   Delete Archive
-  Remove Course…
+  Remove Course
 == Section
   Preview  [⌘Y]
   Preview at Last Viewed  [⌥⌘Y]  (alternate)

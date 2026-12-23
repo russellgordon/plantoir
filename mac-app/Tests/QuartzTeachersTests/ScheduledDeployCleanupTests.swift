@@ -677,10 +677,6 @@ final class ScheduledDeployCleanupTests: XCTestCase {
         }
 
         XCTAssertEqual(
-            ScheduledDeployCleanup.warningForRemovingASection(sectionNumber: 1),
-            try filled("confirmationSectionRemoved")
-        )
-        XCTAssertEqual(
             ScheduledDeployCleanup.warningForRemovingACourse(courseCode: "ICS3U", sections: [1]),
             try filled("confirmationCourseRemovedOneSection")
                 .replacingOccurrences(of: "{sections}", with: "Section 1")
@@ -766,26 +762,16 @@ final class ScheduledDeployCleanupTests: XCTestCase {
         try prepare()
         try makeCourse()
         XCTAssertNil(ScheduledDeployCleanup.warningForConfirmation(
-            courseCode: "ICS3U", sectionNumber: nil, inWorkingFolder: workingFolderURL
+            courseCode: "ICS3U", inWorkingFolder: workingFolderURL
         ))
 
         try writeAgent(sectionNumber: 2)
         XCTAssertEqual(
             ScheduledDeployCleanup.warningForConfirmation(
-                courseCode: "ICS3U", sectionNumber: 2, inWorkingFolder: workingFolderURL
-            ),
-            ScheduledDeployCleanup.warningForRemovingASection(sectionNumber: 2)
-        )
-        XCTAssertEqual(
-            ScheduledDeployCleanup.warningForConfirmation(
-                courseCode: "ICS3U", sectionNumber: nil, inWorkingFolder: workingFolderURL
+                courseCode: "ICS3U", inWorkingFolder: workingFolderURL
             ),
             ScheduledDeployCleanup.warningForRemovingACourse(courseCode: "ICS3U", sections: [2])
         )
-        // Section 1 has nothing scheduled, so removing it promises nothing.
-        XCTAssertNil(ScheduledDeployCleanup.warningForConfirmation(
-            courseCode: "ICS3U", sectionNumber: 1, inWorkingFolder: workingFolderURL
-        ))
     }
 
     /// A promise about ANOTHER working folder's deploy is a promise Plantoir
@@ -797,7 +783,7 @@ final class ScheduledDeployCleanupTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("other-workspace")
         try writeAgent(sectionNumber: 1, workingFolder: otherFolder)
         XCTAssertNil(ScheduledDeployCleanup.warningForConfirmation(
-            courseCode: "ICS3U", sectionNumber: nil, inWorkingFolder: workingFolderURL
+            courseCode: "ICS3U", inWorkingFolder: workingFolderURL
         ))
     }
 

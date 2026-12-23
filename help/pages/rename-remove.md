@@ -43,22 +43,19 @@ What changes and what does not:
 
 1. In the sidebar, select the course.
 2. Choose {{menu:removeCourse}}. You can also press the Delete key, or the minus button under the sidebar.
-3. An alert asks whether to remove the course. It says that nothing is deleted, and that the course and all of its sections move to {{control:sidebarArchived}}, at the bottom of the sidebar. If a deploy is scheduled for the course, the alert warns you, and the scheduled deploy is turned off. If the course is open in Obsidian, the alert asks instead whether to close Obsidian and remove the course.
 
-{{picture:rename-remove-2}}
-alt: The alert that asks whether to remove a course, saying that nothing is deleted, with the Remove and Cancel buttons.
+The course and all of its sections move to {{control:sidebarArchived}}, at the bottom of the sidebar. If the course is open in Obsidian, an alert first asks whether to close Obsidian and remove the course.
 
-4. Press {{control:removeCourseAlertRemoveButton}}. The course now sits under {{control:sidebarArchived}}.
+If a deploy was scheduled for the course, it is turned off. A banner across the top of the window says so, and stays until you dismiss it.
 
-To bring it back, choose {{menu:restoreFromArchive}}. [Bring back a removed course](page:archive) has the steps.
+To take the removal back straight away, choose Undo from the Edit menu. The scheduled deploy comes back with the course. To bring the course back later, choose {{menu:restoreFromArchive}}. [Bring back a removed course](page:archive) has the steps.
 
 ## Remove a section
 
 1. In the sidebar, select the section.
-2. Choose {{menu:removeSection}}.
-3. An alert asks whether to remove that section, and says that nothing is deleted. Press {{control:removeCourseAlertRemoveButton}}, and the section moves to {{control:sidebarArchived}}.
+2. Choose {{menu:removeSection}}. The section moves to {{control:sidebarArchived}}.
 
-If the section is the only one the course has, the alert asks about the whole course instead, and the whole course moves to {{control:sidebarArchived}}.
+If the section is the only one the course has, the whole course moves to {{control:sidebarArchived}}.
 
 ## If it does not work
 

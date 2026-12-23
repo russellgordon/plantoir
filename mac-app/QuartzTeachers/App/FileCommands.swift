@@ -89,9 +89,11 @@ struct FileCommands: Commands {
             .help(ReferenceImportWording.chooserMessage)
             .disabled(!enabled.contains(.importCoursesForReference))
 
-            Button("Restore from Archive…") {
+            Button("Restore from Archive") {
                 MenuRoute.run(.restoreFromArchive, in: workspace?.window) {
-                    workspace?.restoreRequest = workspace?.selectedArchivedItem
+                    if let item = workspace?.selectedArchivedItem {
+                        workspace?.restore(item)
+                    }
                 }
             }
             .disabled(!enabled.contains(.restoreFromArchive))

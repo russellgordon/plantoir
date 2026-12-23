@@ -80,7 +80,7 @@ struct CourseMenu: Commands {
             Divider()
 
             item("Back Up Now", .backUpNow, enabled)
-            // Not "Restore…": File ▸ Restore from Archive… restores an
+            // Not "Restore…": File ▸ Restore from Archive restores an
             // archived row, and two items saying the same words is what
             // #457 item 4 rules out.
             item("Restore from Backup…", .restoreFromBackup, enabled)
@@ -114,7 +114,7 @@ struct CourseMenu: Commands {
             // Destructive items last, behind a divider (#457 item 4).
             item("Delete Backup", .deleteBackup, enabled)
             item("Delete Archive", .deleteArchive, enabled)
-            item("Remove Course…", .removeCourse, enabled)
+            item("Remove Course", .removeCourse, enabled)
         }
     }
 

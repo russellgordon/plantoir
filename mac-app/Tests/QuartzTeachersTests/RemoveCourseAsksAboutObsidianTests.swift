@@ -163,40 +163,6 @@ final class RemoveCourseAsksAboutObsidianTests: XCTestCase {
         )
     }
 
-    /// The sidebar's choice (review L5): a whole course open in Obsidian is
-    /// asked the Obsidian question in place of the plain one; a course not
-    /// open there, and a section's removal, keep the plain question. MUST
-    /// FAIL if a course not open there is asked about Obsidian.
-    func testTheSidebarAsksAboutObsidianOnlyForACourseOpenThere() throws {
-        try prepare()
-        let course: Course = try makeCourse()
-        let plain: RemovalRequest = RemovalRequest(
-            courseCode: course.code, sectionNumber: nil, title: "Remove ICS3U?", message: "The plain question."
-        )
-        let notOpen: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
-            plain, course: course, openVaultPaths: ["/elsewhere/vault"]
-        )
-        XCTAssertEqual(notOpen.title, "Remove ICS3U?")
-        XCTAssertNil(notOpen.openVaultPaths)
-        XCTAssertEqual(notOpen.removeButton, "Remove")
-
-        let open: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
-            plain, course: course, openVaultPaths: [course.directoryURL.path]
-        )
-        XCTAssertEqual(open.title, CourseRenamer.obsidianHoldTitle(course: course.displayCode))
-        XCTAssertEqual(open.message, ScheduledDeployCleanup.removeCourseObsidianQuestion)
-        XCTAssertEqual(open.removeButton, ScheduledDeployCleanup.removeCourseObsidianButton)
-        XCTAssertEqual(open.openVaultPaths, [course.directoryURL.path])
-
-        let section: RemovalRequest = RemovalRequest(
-            courseCode: course.code, sectionNumber: 2, title: "Remove Section 2 of ICS3U?", message: "The plain question."
-        )
-        let sectionAsked: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
-            section, course: course, openVaultPaths: [course.directoryURL.path]
-        )
-        XCTAssertEqual(sectionAsked.title, "Remove Section 2 of ICS3U?")
-        XCTAssertNil(sectionAsked.openVaultPaths)
-    }
     /// MUST FAIL with the `removeTree` clause gone from `UndoObsidianHold.answer`.
     func testRedoRemoveCourseWithTheCourseOpenAsks() {
         let root: URL = URL(fileURLWithPath: "/Users/teacher/Teaching", isDirectory: true)
@@ -228,30 +194,26 @@ final class RemoveCourseAsksAboutObsidianTests: XCTestCase {
     }
 
     /// Round 38 number 2: with a scheduled deploy, the Obsidian question
-    /// also says it is turned off, the plain question's own sentence, in a
-    /// paragraph above "Proceed, closing Obsidian for you?". Without one it
-    /// is as before. MUST FAIL with the sentence left out.
+    /// also says it is turned off, in a paragraph above "Proceed, closing
+    /// Obsidian for you?". Without one it is as before. MUST FAIL with the
+    /// sentence left out.
     func testTheObsidianQuestionSaysTheScheduledDeploysAreTurnedOff() throws {
         try prepare()
         let course: Course = try makeCourse()
-        let warning: String = ScheduledDeployCleanup.warningForRemovingACourse(courseCode: course.code, sections: [1, 2])
-        let plain: RemovalRequest = RemovalRequest(
-            courseCode: course.code, sectionNumber: nil, title: "Remove ICS3U?", message: "The plain question.\n\n" + warning
-        )
-        let open: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
-            plain, course: course, openVaultPaths: [course.directoryURL.path], scheduledDeployWarning: warning
-        )
         XCTAssertEqual(
-            open.message,
+            ScheduledDeployCleanup.removeCourseObsidianQuestionNow(courseCode: course.code, inWorkingFolder: workingFolderURL),
+            ScheduledDeployCleanup.removeCourseObsidianQuestion
+        )
+        try plantAScheduledDeploy(sectionNumber: 1)
+        try plantAScheduledDeploy(sectionNumber: 2)
+        let warning: String = ScheduledDeployCleanup.warningForRemovingACourse(courseCode: course.code, sections: [1, 2])
+        XCTAssertEqual(
+            ScheduledDeployCleanup.removeCourseObsidianQuestionNow(courseCode: course.code, inWorkingFolder: workingFolderURL),
             "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
             + "To ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed.\n\n"
             + warning + "\n\n"
             + "Proceed, closing Obsidian for you?"
         )
-        let noDeploy: RemovalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
-            plain, course: course, openVaultPaths: [course.directoryURL.path], scheduledDeployWarning: nil
-        )
-        XCTAssertEqual(noDeploy.message, ScheduledDeployCleanup.removeCourseObsidianQuestion)
     }
 
     /// A deploy set for later for a section of this course in this working

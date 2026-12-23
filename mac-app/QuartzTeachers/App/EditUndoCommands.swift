@@ -1033,7 +1033,7 @@ final class EditUndoCommandsModel {
             let courseFolder: URL = URL(fileURLWithPath: request.from, isDirectory: true)
             let workingFolder: URL = courseFolder.deletingLastPathComponent().deletingLastPathComponent()
             let scheduledDeployWarning: String? = ScheduledDeployCleanup.warningForConfirmation(
-                courseCode: request.courseFolderName, sectionNumber: nil, inWorkingFolder: workingFolder
+                courseCode: request.courseFolderName, inWorkingFolder: workingFolder
             )
             if let scheduledDeployWarning {
                 return CourseRenamer.redoRemoveCourseObsidianQuestion(scheduledDeployWarning: scheduledDeployWarning)

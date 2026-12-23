@@ -155,7 +155,10 @@ final class WorkingFolderSelectionTests: XCTestCase {
             maker: .teacher
         )
         workspace.renamingCourseCode = "EXC2O"
-        workspace.restoreRequest = archive
+        workspace.removalRequest = RemovalRequest(
+            courseCode: "EXC2O", title: "EXC2O is open in Obsidian", message: "", openVaultPaths: []
+        )
+        workspace.turnedOffDeployBanners = [TurnedOffDeployBanner(course: "EXC2O", sectionNumber: nil)]
         workspace.archiveDeleteForGoodRequest = archive
         workspace.backupRestoreRequest = backup
         workspace.backupDeleteForGoodRequest = backup
@@ -172,7 +175,8 @@ final class WorkingFolderSelectionTests: XCTestCase {
         workspace.chooseWorkspace(at: secondFolder)
 
         XCTAssertNil(workspace.renamingCourseCode)
-        XCTAssertNil(workspace.restoreRequest)
+        XCTAssertNil(workspace.removalRequest)
+        XCTAssertTrue(workspace.turnedOffDeployBanners.isEmpty)
         XCTAssertNil(workspace.archiveDeleteForGoodRequest)
         XCTAssertNil(workspace.backupRestoreRequest)
         XCTAssertNil(workspace.backupDeleteForGoodRequest)

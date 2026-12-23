@@ -471,7 +471,7 @@ happened in the old folder.
 
 Two failures, one rule. A selection carried across DESCRIBES the old folder
 while the new one is on screen, which is the reported defect. A pending
-confirmation carried across would ACT there: `restoreRequest` and its four
+confirmation carried across would ACT there: `backupRestoreRequest` and its
 siblings each hold the file they were asked about, so answering one after the
 window had moved would restore or delete something in a folder nobody is
 looking at.
@@ -9169,18 +9169,18 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   ("Obsidian's add-ons for diagrams and graphs (#495)"). Since #518 a
   SECTION's press passes `atThePreviewedPage: true` and opens the page its
   preview shows ("Open in Obsidian opens the page the preview shows (#518)").
-- **Delete removes the selected sidebar row — by asking.** The key runs the
-  menu item `contracts/shared-rules.json` → `sidebarDeleteKey` names (Remove
-  Course…, Remove Section…, Delete Backup…, Delete Archive…) through
-  `performMenuItem`, so its enablement is the menu's and its question is the
-  menu's; where the item is greyed (a section of a course kept for reference,
-  anything under a sheet) it beeps. Driven: Delete on Section 2 asked "Remove
-  Section 2 of EXC2O?"; on a reference section, nothing. REJECTED: ⌘⌫ or ⌫ as
+- **Delete removes the selected sidebar row.** The key runs the menu item
+  `contracts/shared-rules.json` → `sidebarDeleteKey` names (Remove Course,
+  Remove Section, Delete Backup, Delete Archive) through `performMenuItem`, so
+  its enablement is the menu's and it does what the menu does: since #1002 a
+  course or a section goes to Archived with no question ("Removing and
+  restoring ask nothing (#1002 a)"); where the item is greyed (a section of a course kept for reference,
+  anything under a sheet) it beeps. REJECTED: ⌘⌫ or ⌫ as
   the menu items' key equivalent — matched before the field editor, it would
   take delete-a-word away from every text field in the window.
 - **Every removal is the last item of its context menu, behind a divider.**
-  Course and section rows gained Remove Course… / Remove Section… (a reference
-  course's row keeps Remove Course…, which the contract allows; a reference
+  Course and section rows gained Remove Course / Remove Section (a reference
+  course's row keeps Remove Course, which the contract allows; a reference
   section has none), and Course Settings lists' Remove became destructive and
   divided. `SheetConventionScanTests` reads `sectionRowMenu`, `courseRowMenu`
   and `backupsMenu` through their functions (the review found the first scan
@@ -13070,7 +13070,7 @@ and two ICS3Us would sit in one group. So:
   `CourseRestorer`'s archive restore and its restore of a backup whose course
   is gone still call `ReferenceShelfStore.recordArrival`, as `forgetRemoved`
   is still called on its own (both U5's);
-- Remove Course… forgets the placement (`CourseArchiver.archiveAndRemoveCourse`);
+- Remove Course forgets the placement (`CourseArchiver.archiveAndRemoveCourse`);
 - a replace KEEPS it, because the replacement takes the replaced course's
   folder name, and so its group (`ReferenceReplacer` writes no placement, and a
   scan holds it to that); a backup restored in place keeps it too;
@@ -13144,7 +13144,7 @@ taken out, 2 groups of 20 landed; the shelf rule comparing only the year,
 "the same code in a made group and in a year group" was refused; made groups
 inserted before the years, both order cases with made groups failed; an
 unreadable file read as no file, the half-written case read as absent and the
-next change OVERWROTE it; Remove Course… without forgetting, the freed name
+next change OVERWROTE it; Remove Course without forgetting, the freed name
 kept the group; a replace that recorded an arrival, the replacement lost its
 group. After the implementation review: the old cleaning rule, the emoji,
 Persian and override cases failed; Start the Groups Again deleting instead of
@@ -24619,7 +24619,7 @@ A `removeTree` or `createTree` may carry `heldBy {zip, identity, inZip}` (#899 u
 
 ### u7-3: Remove Course and Remove Section are one step each
 
-Remove Course… and Remove Section (`ScheduledDeployCleanup.removeCourse` and `removeSection`, through `CourseArchiver.archiveAndRemoveCourse` and `archiveAndRemoveSection`) make the archive first, exactly as before, and the archive stays in Archived whatever follows; then ONE step (`removeCourse`, `removeSection`, made by `menu`, holding the course's lease) takes the folder out as a `removeTree` held by that archive (`JournaledStep.takeOutTree`, u7-2's `heldBy`), with each deploy set for later the removal turns off as an `external` op to nothing (`scheduledDeploy:<label>`, as Rename Course and the rollover plan theirs), the reference shelf's placement of the course (`ReferenceShelfStore.forgetRemoved(_:coursesDirectoryURL:into:)`, planned inside the shelf's lock, which is held until the step is made) and, for a section, the settings' `section_numbers` and `num_sections` as `editJSON` ops. All or none: a deploy launchd will not let go refuses the whole step with today's "could not turn that off" sentence, and the course stays; before u7-3 the deploys were turned off first, so a removal that then failed said the deploy stayed off (`removalFailedAfterTurningItOff*`, which the Mac no longer reaches). Undo makes the folder again from the archive and sets each deploy again while its moment is ahead (a moment gone by is left apart and reported); Redo takes it out again; the archive in the Trash (Delete Archive) greys Undo Remove Course until Undo Delete Archive. The folder's listing and the make run off the main actor. A locked reference course is no longer unlocked between the zip and the delete (#351): the door takes it out whole and lifts the locks only once it is out of its place (U4c-4). The built website outside the working folder is still discarded after the step and is not part of it (it is made again from the pages). What the archive leaves out comes back too (Russell's Round 14, "Back exactly"): the archive is unchanged and still leaves out `CourseArchiver.excludedFromArchives` and Plantoir's figure add-ons, so before the step `CourseArchiver.takeOut` reads what it leaves out (`leftOutOfTheArchive`, past what the listing leaves out anyway: `.DS_Store` and a course's built site at its top). Plantoir's add-ons found exactly as a pass makes them from the app's carried copy are recorded by id in `heldBy.addOns` and never held: Undo makes each one at `.obsidian/plugins/<id>` from the carried copy (`UndoHeldByZip.putBackAddOns`, the same bytes `ObsidianFigureAddOns.carriedFolder` gives a pass), silently. Everything else left out (`.git`, `node_modules`, `build`, any add-on folder that is not exactly as carried) is zipped into the hidden held place (`courses/_backups/.plantoir-undo-held/`, `holdLeftOut`, links kept as links) and named in `heldBy.leftOut` {zip, identity}. The listing the step records is the whole folder's; Undo unzips the archive, then the held zip over it, then the add-ons, all beside the place, and only then checks the listing, so the course comes back byte for byte and the archive leaving them out never greys Undo. Redo takes the folder out again and the held zip stays for the next Undo; the list's prune deletes the held zip once the step leaves the list, as any zip in the held place. A step that is refused or not recorded deletes its held zip at once. Rejected: putting the add-ons in the held zip (12.9 MB per course that Plantoir already carries, and the ruling says Plantoir puts them back itself); running the add-on pass after the Undo (it would be a second step, and the listing check would grey before it ran); changing the archive (the ruling keeps it as it is).
+Remove Course and Remove Section (`ScheduledDeployCleanup.removeCourse` and `removeSection`, through `CourseArchiver.archiveAndRemoveCourse` and `archiveAndRemoveSection`) make the archive first, exactly as before, and the archive stays in Archived whatever follows; then ONE step (`removeCourse`, `removeSection`, made by `menu`, holding the course's lease) takes the folder out as a `removeTree` held by that archive (`JournaledStep.takeOutTree`, u7-2's `heldBy`), with each deploy set for later the removal turns off as an `external` op to nothing (`scheduledDeploy:<label>`, as Rename Course and the rollover plan theirs), the reference shelf's placement of the course (`ReferenceShelfStore.forgetRemoved(_:coursesDirectoryURL:into:)`, planned inside the shelf's lock, which is held until the step is made) and, for a section, the settings' `section_numbers` and `num_sections` as `editJSON` ops. All or none: a deploy launchd will not let go refuses the whole step with today's "could not turn that off" sentence, and the course stays; before u7-3 the deploys were turned off first, so a removal that then failed said the deploy stayed off (`removalFailedAfterTurningItOff*`, which the Mac no longer reaches). Undo makes the folder again from the archive and sets each deploy again while its moment is ahead (a moment gone by is left apart and reported); Redo takes it out again; the archive in the Trash (Delete Archive) greys Undo Remove Course until Undo Delete Archive. The folder's listing and the make run off the main actor. A locked reference course is no longer unlocked between the zip and the delete (#351): the door takes it out whole and lifts the locks only once it is out of its place (U4c-4). The built website outside the working folder is still discarded after the step and is not part of it (it is made again from the pages). What the archive leaves out comes back too (Russell's Round 14, "Back exactly"): the archive is unchanged and still leaves out `CourseArchiver.excludedFromArchives` and Plantoir's figure add-ons, so before the step `CourseArchiver.takeOut` reads what it leaves out (`leftOutOfTheArchive`, past what the listing leaves out anyway: `.DS_Store` and a course's built site at its top). Plantoir's add-ons found exactly as a pass makes them from the app's carried copy are recorded by id in `heldBy.addOns` and never held: Undo makes each one at `.obsidian/plugins/<id>` from the carried copy (`UndoHeldByZip.putBackAddOns`, the same bytes `ObsidianFigureAddOns.carriedFolder` gives a pass), silently. Everything else left out (`.git`, `node_modules`, `build`, any add-on folder that is not exactly as carried) is zipped into the hidden held place (`courses/_backups/.plantoir-undo-held/`, `holdLeftOut`, links kept as links) and named in `heldBy.leftOut` {zip, identity}. The listing the step records is the whole folder's; Undo unzips the archive, then the held zip over it, then the add-ons, all beside the place, and only then checks the listing, so the course comes back byte for byte and the archive leaving them out never greys Undo. Redo takes the folder out again and the held zip stays for the next Undo; the list's prune deletes the held zip once the step leaves the list, as any zip in the held place. A step that is refused or not recorded deletes its held zip at once. Rejected: putting the add-ons in the held zip (12.9 MB per course that Plantoir already carries, and the ruling says Plantoir puts them back itself); running the add-on pass after the Undo (it would be a second step, and the listing check would grey before it ran); changing the archive (the ruling keeps it as it is).
 
 ### u7-4: Restore from Archived is one step
 
@@ -24900,3 +24900,33 @@ Rename folder in Course Settings is the third caller of that at-once judgement (
 A whole-course restore settles a step that stopped part way (#899). The set-aside is per file and happens only AFTER the swap has replaced files, never before it. `UndoRestoreSetAside.swapHoldingTheList` takes the Undo list's own lock from before the first move (after the `swapping` record is written) and runs the swap, and its way back when it stops, inside that lock; the per-section keys are written inside it too, and the lock is not held across the unpack. When the list stays busy past `UndoSwitch.finishWaitSeconds` the restore does not start and says its existing "left as it was" sentence (`TheListIsBusy`). It sets aside (`setAsideSteps`) only when the restore has replaced files: every move made (the `done` record is written first, inside the lock), or the swap stopped part way with some files moved and not put back. A failed first move, or a stop where every file was put back, sets nothing aside: the step stays in flight (`begun`) with its staged files and recovery settles it by content as before. The callers are `WholeCourseRestore.restore` (every door: Backups, Archived, Restore Course in the Get Ready sheet) and `CourseRestorer.swapSectionInPlace`. Each step in flight that was made in this working folder and names a file under `courses/<CODE>` is judged per file: a step whose every op is inside what the restore replaces is closed `interrupted`, reason `setAsideByARestore`, naming every file, no clearing; any other step gets the journal event `filesReplacedByARestore` (reason `setAsideByARestore`, `paths` the files replaced) and stays in flight, and recovery (`UndoRecovery.settle`, the at-once judgement included) judges only the ops naming none of those files, never re-derives one, and closes the step `interrupted` when those settle, never on the list. Its staged files are tidied, keeping any kept original that is the only copy. A step of another course or another working folder is not touched. A restore settle that finishes a stopped restore (a `done` record at a later reading) sets aside the same way inside the lock (`UndoRestoreSetAside.setAsideAfterASettledRestore`). A list that cannot be read or written at all (not busy) still lets the restore run, with the trail line "undo set aside a change a restore replaced" in its could-not-be-reached form. The earlier steps of the restored course stay on the list as a restore has always left them; an Undo of one checks its files by content and refuses and clears when the restore changed them. Contract: `shared-rules.json` `activityTrail.mustRecord` and `file-formats.json` `undoJournal` `reason`. Details in `windows-app/notes/899-restore-settles-a-stopped-step.md`.
 
 Tests of the stopped-step classes (`UndoRestoreSetAsideTests`, `StartOfYearRestoreOfferTests`, `UndoActionStepsTests`) each point the Undo list at a folder of their own, so steps one class leaves in flight are never judged by another (tests only, 2026-11-27; `windows-app/notes/day27-7-two-gate-failures.md`).
+
+## Removing and restoring ask nothing (#1002 a)
+
+Russell, 2026-12-22 (Round 42, numbers 3, 4, 22 and 24): Remove Course, Remove
+Section and Restore from Archived happen at once, because Edit ▸ Undo takes
+each back. This is Apple's rule too (HIG, Alerts: "Avoid displaying alerts for
+common, undoable actions, even when they're destructive").
+
+- **One route.** The −, the menus and the Delete key call
+  `SidebarView.removeTheSelection`, which asks `WorkspaceModel`
+  (`WorkspaceModel+Removal.swift`) what the selected row removes
+  (`removalOfTheSelection`) and removes it (`remove`). The model holds the
+  work so a test can drive it; `ScheduledDeployCleanup` still owns the order,
+  the refusals and the trail.
+- **The one question left** is Remove Course with the course open in Obsidian
+  (#1092). `RemovalRequest` exists only for it. A section's removal has never
+  asked about Obsidian.
+- **The banner.** A removal that turned off a deploy set for later adds a
+  `TurnedOffDeployBanner` to `WorkspaceModel.turnedOffDeployBanners`, shown at
+  the top of the detail column above whatever is selected. It belongs to the
+  working folder, not a row: it stays through a change of selection and
+  through Undo, until Dismiss, and goes when the window opens another folder.
+  The words are `scheduledDeployCancellation.wording.turnedOffBanner`.
+- **A row chosen while the archive is being made stays chosen.** Until #1002
+  the selection was always cleared at the end; it is now cleared only when it
+  was the thing removed.
+- **Restoring** goes straight to `WorkspaceModel.restore`, which already
+  selected what it restored. Restoring a backup still asks.
+- The three dots went from Remove Course, Restore from Archive and an archived
+  row's Restore.

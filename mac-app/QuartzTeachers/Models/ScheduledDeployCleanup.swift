@@ -123,10 +123,8 @@ enum ScheduledDeployCleanup {
 
         /// What to tell the teacher, or nil when it all went through.
         ///
-        /// Nothing is said about a cancel that WORKED: the confirmation
-        /// already said it would happen, and a second alert saying it did is
-        /// noise. The rename shows one because a rename's confirmation never
-        /// mentions the schedule.
+        /// Nothing is said here about a cancel that WORKED: `stoppedSections`
+        /// becomes the window's banner (`TurnedOffDeployBanner`).
         let problem: String?
     }
 
@@ -146,10 +144,6 @@ enum ScheduledDeployCleanup {
     /// `AssistWording.linkedClassesWereLeftAlone` is a pair: one rendering
     /// cannot show both branches, and a contract holding half a sentence is a
     /// contract the other platform has to finish by guessing.
-    static func warningForRemovingASection(sectionNumber: Int) -> String {
-        return "Section \(sectionNumber) is set to deploy on its own. Removing it turns that off."
-    }
-
     static func warningForRemovingACourse(courseCode: String, sections: [Int]) -> String {
         let listed: String = CourseRenamer.listed(sections)
         if sections.count == 1 {
@@ -210,23 +204,17 @@ enum ScheduledDeployCleanup {
         )
     }
 
-    /// The extra sentence the removal confirmation carries, or nil when there
-    /// is nothing scheduled and the teacher gets the ordinary wording.
-    static func warningForConfirmation(
-        courseCode: String,
-        sectionNumber: Int?,
-        inWorkingFolder workingFolderURL: URL
-    ) -> String? {
+    /// The sentence Remove Course's Obsidian question, and its Redo's, says
+    /// about the deploys set for later, or nil when there is none. Only for
+    /// deploys set IN THIS WORKING FOLDER.
+    static func warningForConfirmation(courseCode: String, inWorkingFolder workingFolderURL: URL) -> String? {
         let agents: [ScheduledDeploy.Agent] = agentsOwnedBy(
             courseCode: courseCode,
-            sectionNumber: sectionNumber,
+            sectionNumber: nil,
             inWorkingFolder: workingFolderURL
         )
         if agents.isEmpty {
             return nil
-        }
-        if let sectionNumber, agents.count == 1 {
-            return warningForRemovingASection(sectionNumber: sectionNumber)
         }
         var sections: [Int] = []
         for agent in agents {
@@ -277,8 +265,8 @@ enum ScheduledDeployCleanup {
 
     /// Remove Course's question when Obsidian has the course open (Round 37
     /// number 10 of 2026-12-12-RULINGS-pm, `contracts/shared-rules.json` →
-    /// `undo.wording.removeCourseObsidianQuestion`), asked in place of the
-    /// plain "Remove …?" question, titled `CourseRenamer.obsidianHoldTitle`.
+    /// `undo.wording.removeCourseObsidianQuestion`), the only question
+    /// Remove Course asks, titled `CourseRenamer.obsidianHoldTitle`.
     static let removeCourseObsidianQuestion: String =
         "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
         + "To ensure that Obsidian does not show you files that have been removed by Plantoir, "
@@ -286,7 +274,7 @@ enum ScheduledDeployCleanup {
 
     /// The same question when the course has a deploy set for later
     /// (Round 38 number 2, `undo.wording.removeCourseObsidianQuestionWithScheduledDeploys`):
-    /// the plain question's own sentence about it, `warningForConfirmation`,
+    /// the sentence `warningForConfirmation` gives,
     /// in a paragraph above "Proceed, closing Obsidian for you?".
     static func removeCourseObsidianQuestion(scheduledDeployWarning: String) -> String {
         return "Remove Course takes away this course’s folder, which is currently open in Obsidian.\n\n"
@@ -294,6 +282,15 @@ enum ScheduledDeployCleanup {
             + "Obsidian should be closed.\n\n"
             + scheduledDeployWarning + "\n\n"
             + "Proceed, closing Obsidian for you?"
+    }
+
+    /// Remove Course's Obsidian question as it is asked now, with the
+    /// sentence about the course's deploys set for later when there are any.
+    static func removeCourseObsidianQuestionNow(courseCode: String, inWorkingFolder workingFolderURL: URL) -> String {
+        guard let warning = warningForConfirmation(courseCode: courseCode, inWorkingFolder: workingFolderURL) else {
+            return removeCourseObsidianQuestion
+        }
+        return removeCourseObsidianQuestion(scheduledDeployWarning: warning)
     }
 
     /// Its button that closes Obsidian and removes the course; the other is

@@ -23,9 +23,6 @@ struct SidebarView: View {
     /// why.
     @State var returnKey: SidebarReturnKey = SidebarReturnKey()
 
-    /// The item the remove button is asking about, if any.
-    @State var removalRequest: RemovalRequest?
-
     /// A failure while archiving, shown as an alert.
     @State var removalProblem: String?
 
@@ -254,9 +251,9 @@ struct SidebarView: View {
                                 .tag(SidebarSelection.archived(item.id))
                                 .accessibilityIdentifier("archived-\(item.id)")
                                 .contextMenu {
-                                    Button("Restore…", systemImage: "arrow.uturn.backward") {
+                                    Button("Restore", systemImage: "arrow.uturn.backward") {
                                         select(SidebarSelection.archived(item.id))
-                                        workspace.restoreRequest = item
+                                        workspace.restore(item)
                                     }
                                     .disabled(workspace.restoreFromArchivedWaits(item.courseCode))
                                     // A whole course only: a section's archive
@@ -392,12 +389,12 @@ struct SidebarView: View {
                 .focusedSceneValue(\.sidebarMenu, menuCommands)
         }
         .alert(
-            removalRequest?.title ?? "",
+            workspace.removalRequest?.title ?? "",
             isPresented: removalRequestIsPresented,
-            presenting: removalRequest
+            presenting: workspace.removalRequest
         ) { request in
-            Button(request.removeButton, role: .destructive) {
-                Task { await performRemoval(request) }
+            Button(ScheduledDeployCleanup.removeCourseObsidianButton, role: .destructive) {
+                Task { showWhatARemovalDid(await workspace.removeClosingObsidian(request)) }
             }
             Button("Cancel", role: .cancel) {
             }
@@ -423,20 +420,6 @@ struct SidebarView: View {
             .keyboardShortcut(.cancelAction)
         } message: { offer in
             Text(offer.message)
-        }
-        .alert(
-            "Restore \(workspace.restoreRequest?.title ?? "")?",
-            isPresented: restoreRequestIsPresented,
-            presenting: workspace.restoreRequest
-        ) { item in
-            Button("Restore") {
-                workspace.restore(item)
-            }
-            Button("Cancel", role: .cancel) {
-            }
-            .keyboardShortcut(.cancelAction)
-        } message: { item in
-            Text(restoreMessage(for: item))
         }
         .alert(
             OneSectionRestoreWording.title(course: workspace.backupRestoreRequest?.courseCode ?? ""),
@@ -889,20 +872,12 @@ struct SidebarView: View {
         return matchCount == 0
     }
 
-    /// What restoring this item will do, said plainly.
-    func restoreMessage(for item: ArchivedItem) -> String {
-        if let sectionNumber = item.sectionNumber {
-            return "Section \(sectionNumber) will be put back into \(item.courseCode), and will no longer be listed as archived."
-        }
-        return "\(item.courseCode) will be put back into Courses & Clubs, and will no longer be listed as archived."
-    }
-
     var removalRequestIsPresented: Binding<Bool> {
         return Binding(
-            get: { removalRequest != nil },
+            get: { workspace.removalRequest != nil },
             set: { isPresented in
                 if !isPresented {
-                    removalRequest = nil
+                    workspace.removalRequest = nil
                 }
             }
         )
@@ -918,17 +893,6 @@ struct SidebarView: View {
             set: { isPresented in
                 if !isPresented {
                     workspace.deployOfferAfterAnUndo = nil
-                }
-            }
-        )
-    }
-
-    var restoreRequestIsPresented: Binding<Bool> {
-        return Binding(
-            get: { workspace.restoreRequest != nil },
-            set: { isPresented in
-                if !isPresented {
-                    workspace.restoreRequest = nil
                 }
             }
         )
@@ -1547,7 +1511,7 @@ struct SidebarView: View {
                     Divider()
                     folderMenuItems(for: course.directoryURL, row: row)
                     Divider()
-                    removeItem("Remove Course…", course: course, row: row)
+                    removeItem("Remove Course", course: course, row: row)
                 }
         }
     }
@@ -2071,20 +2035,20 @@ struct SidebarView: View {
         Divider()
         folderMenuItems(for: course.directoryURL, row: row)
         Divider()
-        removeItem("Remove Course…", course: course, row: row)
+        removeItem("Remove Course", course: course, row: row)
     }
 
     /// The row's Remove item: LAST, behind a divider, destructive (#457, the
     /// HIG sweep; Backups and Archived already ended this way). It selects
-    /// its row and asks the question the − button and the menu bar ask —
-    /// archiving, never deleting. Greyed while a copy of the course is being
+    /// its row and does what the − button and the menu bar do — archiving,
+    /// never deleting. Greyed while a copy of the course is being
     /// zipped, as the menu item is. A section of a course kept for reference
     /// has no Remove Section (`interface.whatIsWithheld`); its course keeps
-    /// Remove Course….
+    /// Remove Course.
     func removeItem(_ title: String, course: Course, row: SidebarSelection) -> some View {
         return Button(title, systemImage: "archivebox", role: .destructive) {
             select(row)
-            prepareRemoval()
+            removeTheSelection()
         }
         // And while an Undo or Redo moves part of the course (#899 u7-12b).
         .disabled(workspace.isBeingCopied(course.code) || workspace.isBeingUndone(course.code))
@@ -2324,7 +2288,7 @@ struct SidebarView: View {
                 workspace.deleteArchive(archived)
             }
         case .removeCourse, .removeSection:
-            prepareRemoval()
+            removeTheSelection()
         case .scheduleDeploy:
             if let course, let sectionNumber {
                 scheduleRequest = ScheduledDeployRequest(course: course, sectionNumber: sectionNumber, when: nil)
@@ -2384,10 +2348,10 @@ struct SidebarView: View {
     }
 
     /// Delete, pressed with a sidebar row selected: runs the item the menu
-    /// bar would — Remove Course…, Remove Section, Delete Backup or Delete
+    /// bar would — Remove Course, Remove Section, Delete Backup or Delete
     /// Archive… — through `performMenuItem`, which asks the same rule the
     /// menu greys by (so nothing on a reference section, nothing under a
-    /// sheet: a beep, as for any greyed item) and then asks the same question.
+    /// sheet: a beep, as for any greyed item).
     func deleteKeyPressed() {
         guard let item = SubjectMenuRules.deleteKeyItem(for: menuCommands.situation.row) else {
             return
@@ -2395,153 +2359,22 @@ struct SidebarView: View {
         performMenuItem(item)
     }
 
-    /// Works out what the remove button would do and asks first.
-    func prepareRemoval() {
-        guard let selection = workspace.selection else {
+    /// The −, the menus and the Delete key: removes the selected course or
+    /// section at once (#1002, Round 42 number 3), since Edit ▸ Undo takes it
+    /// back. The work is `WorkspaceModel.remove`'s, where a test drives it.
+    func removeTheSelection() {
+        guard let removal = workspace.removalOfTheSelection() else {
             return
         }
-        guard let course = workspace.selectedCourse else {
-            return
-        }
-
-        switch selection {
-        case .course:
-            removalRequest = RemovalRequest(
-                courseCode: course.code,
-                sectionNumber: nil,
-                title: "Remove \(course.displayCode)?",
-                message: withScheduledDeployWarning(
-                    "Nothing is deleted. \(course.displayCode) and all of its sections move to Archived, at the bottom of the sidebar, where you can get them back.",
-                    courseCode: course.code,
-                    sectionNumber: nil
-                )
-            )
-        case .archived:
-            // The minus button removes live courses; an archived item is
-            // already put away.
-            return
-        case .backup, .allBackups:
-            // Deleting a backup is a real deletion, so it happens only
-            // through its own explicit menu item, never the minus button.
-            // The Delete key asks through that item (Course ▸ Delete
-            // Backup…), not through here (#457, the HIG sweep).
-            return
-        case .section(_, let sectionNumber):
-            if course.sectionNumbers.count <= 1 {
-                // Removing the only section leaves nothing behind, so be
-                // explicit that this removes the whole course.
-                removalRequest = RemovalRequest(
-                    courseCode: course.code,
-                    sectionNumber: nil,
-                    title: "Remove \(course.displayCode)?",
-                    message: withScheduledDeployWarning(
-                        "Section \(sectionNumber) is the only section of \(course.displayCode), so the whole course moves to Archived. Nothing is deleted — you can get it back from the bottom of the sidebar.",
-                        courseCode: course.code,
-                        sectionNumber: nil
-                    )
-                )
-            } else {
-                removalRequest = RemovalRequest(
-                    courseCode: course.code,
-                    sectionNumber: sectionNumber,
-                    title: "Remove Section \(sectionNumber) of \(course.displayCode)?",
-                    message: withScheduledDeployWarning(
-                        "Nothing is deleted. This section moves to Archived, at the bottom of the sidebar, where you can get it back.",
-                        courseCode: course.code,
-                        sectionNumber: sectionNumber
-                    )
-                )
-            }
-        }
-        askAboutObsidianInsteadIfTheCourseIsOpenThere(course)
+        Task { showWhatARemovalDid(await workspace.remove(removal)) }
     }
 
-    /// Remove Course with the course open in Obsidian (#1092, Round 37
-    /// number 10): its own question, in place of the plain one, never after
-    /// it, so the teacher is asked once.
-    func askAboutObsidianInsteadIfTheCourseIsOpenThere(_ course: Course) {
-        guard let request = removalRequest else {
+    /// The alert for a removal that could not go ahead, and the clocks
+    /// redrawn. Nil: nothing was tried.
+    func showWhatARemovalDid(_ result: ScheduledDeployCleanup.RemovalResult?) {
+        guard let result else {
             return
         }
-        var scheduledDeployWarning: String? = nil
-        if let workspaceURL = workspace.workspaceURL {
-            scheduledDeployWarning = ScheduledDeployCleanup.warningForConfirmation(
-                courseCode: course.code, sectionNumber: nil, inWorkingFolder: workspaceURL
-            )
-        }
-        removalRequest = RemovalRequest.askingAboutObsidianIfOpenThere(
-            request, course: course, openVaultPaths: FolderActions.openVaultPathsNow,
-            scheduledDeployWarning: scheduledDeployWarning
-        )
-    }
-
-    /// The confirmation's own sentence, with the scheduled-deploy warning
-    /// appended when there is one to give.
-    ///
-    /// Only when something really is scheduled IN THIS WORKING FOLDER: a
-    /// promise about another folder's deploy would be a promise Plantoir is
-    /// not going to keep.
-    func withScheduledDeployWarning(
-        _ message: String, courseCode: String, sectionNumber: Int?
-    ) -> String {
-        guard let workspaceURL = workspace.workspaceURL else {
-            return message
-        }
-        guard let warning = ScheduledDeployCleanup.warningForConfirmation(
-            courseCode: courseCode,
-            sectionNumber: sectionNumber,
-            inWorkingFolder: workspaceURL
-        ) else {
-            return message
-        }
-        return message + "\n\n" + warning
-    }
-
-    /// Carries the teacher's "Remove" through to the model, which turns the
-    /// scheduled deploy off FIRST and archives second.
-    ///
-    /// The view keeps one call and the alert; the order, the reporting and the
-    /// trail line live in `ScheduledDeployCleanup`, where a test can drive
-    /// them — nothing in the suite constructs this view. Async since #351:
-    /// the archive made before a removal is a zip, run off the main actor.
-    func performRemoval(_ request: RemovalRequest) async {
-        guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
-            return
-        }
-        var courseToRemove: Course?
-        for course in workspace.courses {
-            if course.code == request.courseCode {
-                courseToRemove = course
-            }
-        }
-        guard let courseToRemove else {
-            return
-        }
-        // One archive at a time (#351); the button is greyed then too.
-        if workspace.isBeingCopied(courseToRemove.code) {
-            return
-        }
-
-        var result: ScheduledDeployCleanup.RemovalResult
-        if let sectionNumber = request.sectionNumber {
-            result = await ScheduledDeployCleanup.removeSection(
-                sectionNumber,
-                from: courseToRemove,
-                coursesDirectoryURL: coursesDirectoryURL
-            )
-        } else if let openVaultPaths = request.openVaultPaths {
-            result = await ScheduledDeployCleanup.removeCourseClosingObsidian(
-                courseToRemove,
-                coursesDirectoryURL: coursesDirectoryURL,
-                openVaultPaths: openVaultPaths
-            )
-        } else {
-            result = await ScheduledDeployCleanup.removeCourse(
-                courseToRemove,
-                coursesDirectoryURL: coursesDirectoryURL
-            )
-        }
-
         if let problem = result.problem {
             if problem == ScheduledDeployCleanup.removeCourseObsidianDidNotClose {
                 removalProblemTitle = EditUndoWording.obsidianDidNotCloseTitle
@@ -2550,15 +2383,9 @@ struct SidebarView: View {
             }
             removalProblem = problem
         }
-        // Redraws the clocks: a deploy turned off on the way out must not
-        // leave its badge behind on a section that is still here.
+        // A deploy turned off on the way out must not leave its badge
+        // behind on a section that is still here.
         scheduleGeneration += 1
-        if !result.didRemove {
-            return
-        }
-
-        workspace.selection = nil
-        workspace.reloadCourses()
     }
 }
 
@@ -2577,75 +2404,6 @@ struct ScheduledDeployRequest: Identifiable {
 
     var id: String {
         return "\(course.code)-section\(sectionNumber)"
-    }
-}
-
-/// What the remove button is about to do, pending confirmation.
-struct RemovalRequest: Identifiable {
-
-    // MARK: - Stored properties
-
-    let courseCode: String
-
-    /// nil means the whole course.
-    let sectionNumber: Int?
-
-    let title: String
-    let message: String
-
-    /// The vaults open when the course was found open in Obsidian (#1092):
-    /// set, the answer closes Obsidian first. Nil for every other removal.
-    var openVaultPaths: [String]? = nil
-
-    // MARK: - Computed properties
-
-    /// The destructive button's name.
-    var removeButton: String {
-        if openVaultPaths != nil {
-            return ScheduledDeployCleanup.removeCourseObsidianButton
-        }
-        return "Remove"
-    }
-
-    // MARK: - Functions
-
-    /// The question a removal asks (#1092): a whole course open in Obsidian
-    /// is asked the Obsidian question in place of `request`; any other
-    /// removal keeps `request` as it is. With a deploy set for later
-    /// (`scheduledDeployWarning`, the plain question's own sentence, nil
-    /// for none) the question says it too (Round 38 number 2).
-    static func askingAboutObsidianIfOpenThere(
-        _ request: RemovalRequest, course: Course, openVaultPaths: [String], scheduledDeployWarning: String? = nil
-    ) -> RemovalRequest {
-        if request.sectionNumber != nil {
-            return request
-        }
-        if !ScheduledDeployCleanup.courseIsOpenInObsidian(course, openVaultPaths: openVaultPaths) {
-            return request
-        }
-        return RemovalRequest(
-            courseCode: request.courseCode,
-            sectionNumber: nil,
-            title: CourseRenamer.obsidianHoldTitle(course: course.displayCode),
-            message: obsidianQuestion(scheduledDeployWarning: scheduledDeployWarning),
-            openVaultPaths: openVaultPaths
-        )
-    }
-
-    /// Remove Course's Obsidian question, with the scheduled-deploy
-    /// sentence when there is one.
-    static func obsidianQuestion(scheduledDeployWarning: String?) -> String {
-        guard let scheduledDeployWarning else {
-            return ScheduledDeployCleanup.removeCourseObsidianQuestion
-        }
-        return ScheduledDeployCleanup.removeCourseObsidianQuestion(scheduledDeployWarning: scheduledDeployWarning)
-    }
-
-    var id: String {
-        if let sectionNumber {
-            return "\(courseCode)-section\(sectionNumber)"
-        }
-        return courseCode
     }
 }
 
