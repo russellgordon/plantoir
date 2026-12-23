@@ -77,6 +77,15 @@ final class SettingsWhenLeavingTests: XCTestCase {
         }
     }
 
+    /// A window a test looks for without keeping it.
+    @MainActor
+    final class LetGo {
+
+        // MARK: - Stored properties
+
+        weak var window: NSWindow? = nil
+    }
+
     /// What changes a course while its settings wait.
     enum Holder {
 
@@ -284,6 +293,27 @@ final class SettingsWhenLeavingTests: XCTestCase {
         await session.autosave(for: course).untilEverythingIsWritten()
         XCTAssertEqual(try onDisk(course).courseName, "Robots")
         XCTAssertEqual(try stepCount(), 1)
+    }
+
+    /// Shows the form in a window, closes it, and keeps nothing of either.
+    func showAndClose(_ course: Course) -> LetGo {
+        let letGo: LetGo = LetGo()
+        autoreleasepool {
+            let host: TableHost = TableHost(
+                CourseSettingsView(course: course, session: session), size: NSSize(width: 800, height: 5000)
+            )
+            letGo.window = host.window
+            XCTAssertNotNil(textField(holding: "Robotics", in: host.window.contentView), "the premise: the form is drawn")
+            host.close()
+        }
+        return letGo
+    }
+
+    /// The form knows its window, and must not keep it once closed.
+    func testAClosedFormsWindowIsLetGo() async throws {
+        let course: Course = try makeCourse(with: ["course_name": "Robotics"])
+        let letGo: LetGo = showAndClose(course)
+        try await wait("the closed window is let go", until: { return letGo.window == nil })
     }
 
     /// Another window's close is no end to this one's edit.

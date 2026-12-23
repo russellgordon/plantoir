@@ -26,11 +26,12 @@ Started 05:15 on 2026-12-23; hard stop 06:45. Base `int/56-course-settings-secon
 - A write that fails at a quit: the quit goes ahead and the trail says it (H3 is held).
 
 ## Tests
-`SettingsWhenLeavingTests` (19), the real form in a real window except the held write. Eight of the first eleven were red by an assertion first. `testAnotherWorkingFoldersCourseNeverTakesWhatWasTyped` was written with the fix and has not been seen red: its must-fail row is 8. Must-fail rows: `vm-tools/guest/mac-986-c-nothing-lost-when-leaving-mustfail.json` (13), not run.
+`SettingsWhenLeavingTests` (20), the real form in a real window except the held write. Eight of the first eleven were red by an assertion first. `testAnotherWorkingFoldersCourseNeverTakesWhatWasTyped` was written with the fix and has not been seen red: its must-fail row is 8. Must-fail rows: `vm-tools/guest/mac-986-c-nothing-lost-when-leaving-mustfail.json` (14), not run.
 
 ## Fix round (review `2026-12-23-review-986-c.md`)
 - **MEDIUM.** A change waiting for a restore, a rename or an Undo was dropped when its field still had the keyboard, which after a quit or a close it has for good. It is held back only when it was typed in since. Four tests, red first: quit during a restore and a folder rename, close during a restore and an Undo.
 - The quit's wait looks again until no autosave is writing. Asking for the autosave (done while the form is drawn) finishes nothing: `.onChange` of the course does (`thePageHasChangedCourse`). A re-read carries only the addresses typed in, not every section's.
+- **Second MEDIUM.** The form held its own window strongly, so a closed window showing Course Settings was never let go, and later test classes found its controls twice (`RemovingAsksNothingTests`, `UndoRenameFolderStepTests`). It is held weakly now; `testAClosedFormsWindowIsLetGo`, red first.
 - Left: text a write could not keep, then the courses read again (below): it is lost.
 
 ## Set aside

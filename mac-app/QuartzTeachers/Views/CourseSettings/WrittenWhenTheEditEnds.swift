@@ -62,22 +62,34 @@ struct WrittenWhenTheEditEnds: ViewModifier {
 /// fields may keep the keyboard and never disappear.
 struct FinishesTheEditAsItsWindowCloses: ViewModifier {
 
+    // MARK: - Types
+
+    /// The form's window, held weakly: the window holds the form, so a form
+    /// that held its window would keep both after the window closed.
+    @MainActor
+    final class FormWindow {
+
+        // MARK: - Stored properties
+
+        weak var window: NSWindow? = nil
+    }
+
     // MARK: - Stored properties
 
     let autosave: SettingsAutosave
 
-    @State var formWindow: NSWindow? = nil
+    @State var formWindow: FormWindow = FormWindow()
 
     // MARK: - Body
 
     func body(content: Content) -> some View {
         content
             .background(WindowAccessor { window in
-                formWindow = window
+                formWindow.window = window
             })
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
                 let closingWindow: NSWindow? = notification.object as? NSWindow
-                if let closingWindow, closingWindow === formWindow {
+                if let closingWindow, closingWindow === formWindow.window {
                     autosave.finishWhatIsBeingTyped()
                 }
             }
