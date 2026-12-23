@@ -45,7 +45,7 @@ the boundary is a TOP-LEVEL key — the file names them under `generated.keys`:
 | `cardPhrasings` | `AssistCardCommand.fixedShapes` |
 | `tools` | `AssistToolRunner.tools` / `.localTools` / `.mcpOnlyTools`, and each definition's `needsApproval` and `planTwinName` |
 | `toolSchemas` | `AssistToolRunner.localTools` and `.mcpTools`, emitted as each client really sends them — every argument, every description. **This row was missing until 2026-09-10**; what its absence cost is under "Reading a red suite" below. |
-| `nearMisses`, `scenarios`, `promptHistory`, `deployAtATime`, `windowBinding`, `hideIsUnpublish`, `echoedRequest`, `linksQuestion`, `pagesNamingNoPage`, `scheduleAndCancel`, `nextClassUnits`, `toolDescriptions`, `undoFiles`, `openInObsidian` | **Hand-written intent.** The generator preserves them; nothing in the code says what a near miss is, or what ORDER events must happen in — those are decisions, and a decision lives in the `documentation/` page that owns its subject, with a GitHub issue pointing at it when the other platform owes work — the handoff documents that used to hold them were retired on 2026-09-08. |
+| `nearMisses`, `scenarios`, `promptHistory`, `deployAtATime`, `windowBinding`, `hideIsUnpublish`, `echoedRequest`, `linksQuestion`, `pagesNamingNoPage`, `scheduleAndCancel`, `nextClassUnits`, `toolDescriptions`, `undoFiles`, `openInObsidian`, `redoThat` | **Hand-written intent.** The generator preserves them; nothing in the code says what a near miss is, or what ORDER events must happen in — those are decisions, and a decision lives in the `documentation/` page that owns its subject, with a GitHub issue pointing at it when the other platform owes work — the handoff documents that used to hold them were retired on 2026-09-08. |
 
 In `app-rules.json` the same split applies: `milestones` is a readout of
 `TaskMilestones` and `credentialRequests` a readout of `CredentialRequest` —
@@ -446,10 +446,12 @@ name by hand if it is a retired readout. **A file whose only fault is its
 whitespace** (CRLF line ends, a blank line between top-level members, a space
 or tab at the end of a line) is written back LF, without those, in its
 committed order; until the sweep any one of them sent the whole file to the
-sorted fallback, re-sorting every authored key without a word. A file in any
-other shape (not pretty-printed, a top-level key twice, a nested line
-indented two spaces) still falls back to the sorted encoding, which keeps
-every value but not the authors' order. Measured with the writer compiled
+sorted fallback, re-sorting every authored key without a word. A file in any other shape (not
+pretty-printed, a top-level key twice) still falls back to the sorted
+encoding, which keeps every value but not the authors' order. A nested key
+indented two spaces, like a top-level one, sorts only the hand-written key it
+is in; if its name is also a top-level key's, it counts as that key twice and
+the whole file is sorted. Measured with the writer compiled
 standalone on `origin/dev` 86ae77e53's and `origin/issue/stack10-integration`
 491d8a3fc's three files: all six came back byte for byte, twice. On doctored
 copies of dev's `app-rules.json`, a spacing edit inside `milestones` and an
@@ -459,10 +461,14 @@ line, a space after a comma and a tab at a line's end each came back as the
 pristine file, and `generated.keys` naming `linkRules` or a `staleReadout`
 was refused with the file untouched. Pinned by
 `AssistContractTests.testAGeneratedKeyIsWrittenInTheGeneratorsTextAndAStaleOneIsRefused`
-and the two tests of `ContractTextShapeTests`.
+and the tests of `ContractTextShapeTests`.
 The keeping is per top-level key: a key that held both a readout and authored
 text would be rewritten whole when the readout moved, and no key is mixed
 today.
+Under a file's "Wrote" line, one line says each thing "Wrote" alone would hide
+(#947): the file or a hand-written key sorted, and why; a generated key
+rewritten only in its form; or a committed file that is not JSON, from which
+nothing was kept.
 
 That diff is how the change TRAVELS, and the issue is how the other side finds
 out — see "A change here is a handover" above. Committing one without opening
