@@ -4551,7 +4551,7 @@
       "step": "removeReferenceGroup",
       "handEdits": false,
       "calls": [
-        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
         {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
         {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
@@ -4561,7 +4561,7 @@
         {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
-      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "a3ce43c201a34a4748af673fd1353d6b479071767331e55c4ce242495123a503"},
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "51663dc9c1b003ae5ba0c6fb49c7d77f66d63db2fa68d9eeb05eb487c12c237b"},
       "final": {"courses/.internal/reference-shelf.json": "882ce27fd555b42d12d1931ce1040c222f089217b94bb2127923d43d29eafbb0"}
     },
     {
@@ -4569,7 +4569,7 @@
       "step": "removeReferenceGroup",
       "handEdits": true,
       "calls": [
-        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
         {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
@@ -4592,7 +4592,7 @@
       "step": "removeReferenceGroup",
       "handEdits": true,
       "calls": [
-        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
         {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
         {"call": "handEdit", "kind": "deletePage", "path": "courses/.internal/reference-shelf.json", "head": null, "redo": 1},
         {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null},
@@ -4610,7 +4610,7 @@
       "step": "removeReferenceGroup",
       "handEdits": true,
       "calls": [
-        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
         {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
         {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
         {"call": "note", "head": 1, "redo": null},
@@ -4622,15 +4622,15 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
         {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "722746e49bcfe1bf7d3310f567683bad1184b46cd4c4855e86f32714965988ca"},
-      "final": {"courses/.internal/reference-shelf.json": "722746e49bcfe1bf7d3310f567683bad1184b46cd4c4855e86f32714965988ca"}
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "077f36bd413b43142663b343ac66d6ea2148a94181802e8c4a3b6bb46f1b15c6"},
+      "final": {"courses/.internal/reference-shelf.json": "077f36bd413b43142663b343ac66d6ea2148a94181802e8c4a3b6bb46f1b15c6"}
     },
     {
       "name": "action-197",
       "step": "removeReferenceGroup",
       "handEdits": true,
       "calls": [
-        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
         {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
         {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
@@ -4649,7 +4649,7 @@
       "step": "removeReferenceGroup",
       "handEdits": true,
       "calls": [
-        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON", "editJSON"], "head": 1, "redo": null},
+        {"call": "action", "step": "removeReferenceGroup", "expect": "applied", "seq": 1, "ops": ["editJSON"], "head": 1, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
         {"call": "note", "head": 1, "redo": null},

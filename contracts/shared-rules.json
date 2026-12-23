@@ -605,7 +605,7 @@
       {
         "carries": "the group's name and how many courses went back to the groups their school years put them in, and that no course was removed",
         "event": "reference group removed",
-        "why": "Added for #572's third piece. Removing a group sends its courses back to their years, so a teacher who finds a course in 2025-26 that they had filed elsewhere can be shown that the group was removed. Never written for a removal that was refused; that one leaves 'reference groups not changed'."
+        "why": "Added for #572's third piece. Removing a group takes its courses to Archived with it (#1002), so a teacher who misses a course can be shown that it went with its group. Never written for a removal that was refused; that one leaves 'reference groups not changed'."
       },
       {
         "carries": "the code the course shows, its folder, and the group it came from and the group it went to, by name",
@@ -19937,8 +19937,8 @@
       "whereItIsOffered": [
         "New Group...: on the Reference Courses heading's menu, beside New Reference Course..., and inside every Move to Group submenu (it makes the group and moves that course into it).",
         "Rename Group...: on a made group's row and on the no-year group's row. A year group offers neither Rename nor Remove: its name is its year.",
-        "Remove Group: on a made group's row only. An empty group goes at once; one that holds courses is asked about first (removeGroupAskingMenuItem, removeGroupTitle, removeGroupSentence, and the rows: removeGroupCoursesOne or removeGroupCoursesMany by how many it holds, and removeGroupStaysValue), and its courses go back to their year groups or the no-year group. That question has no default button, so Return does nothing, and Cancel answers Escape (#834; #973, Russell 2026-11-15, following Apple's Human Interface Guidelines).",
-        "Start the Groups Again...: on the Reference Courses heading's menu ONLY while the arrangement cannot be read (file-formats.json -> referenceShelf.startingAgain), under the sentence couldNotReadGroups, and asked first (startAgainTitle, startAgainSentence and its rows; no default button, so Return does nothing, and Cancel answering Escape, #834 and #973). It moves the unreadable arrangement aside under a dated name, never deleting it, and the shelf is the year layout with every control working again. While a NEWER Plantoir's arrangement is there, the heading's menu says arrangedByANewerPlantoir instead and offers nothing: an older app never moves a newer one's file.",
+        "Remove Group: on a made group's row only. As the Finder does with a folder, the group and every course in it go, to Archived, at once and with nothing asked, as ONE step on the Undo list; Undo brings all of it back (#1002, Round 42 of 2026-12-12-RULINGS-pm). An empty group just goes. Greyed while any of its courses is previewing, deploying or being copied, and while any of them is open in Obsidian; Redo Remove Group is greyed for that last reason too.",
+        "Start the Groups Again: on the Reference Courses heading's menu ONLY while the arrangement cannot be read (file-formats.json -> referenceShelf.startingAgain), under the sentence couldNotReadGroups, and nothing is asked: Edit > Undo takes it back (#1002). It moves the unreadable arrangement aside under a dated name, never deleting it, and the shelf is the year layout with every control working again. While a NEWER Plantoir's arrangement is there, the heading's menu says arrangedByANewerPlantoir instead and offers nothing: an older app never moves a newer one's file.",
         "Move to Group: a submenu on a reference course's row and in the menu bar's Course menu after Set School Year... (live where Set School Year is: subjectMenus item moveToGroup), so a teacher can reach it from the keyboard through menu search. It lists where the course's school year puts it first, named by what it is (the year label or the no-year group's name), then every made group A to Z, then a divider and New Group.... The group the course is in now carries a checkmark and does nothing.",
         "The Group picker: in the New Course wizard's reference mode ONLY (plan review M8), drawn only when the teacher has made at least one group, defaulting to wording.groupPickerDefault. Every other door (Import, Keep a Copy, Restore from Archived, a backup restored where its course is gone) lands the course by its school year, and Move to Group does the rest."
       ],
@@ -20590,10 +20590,10 @@
         ]
       },
       "removeCases": {
-        "rule": "Remove Group takes a made group off the shelf and its placements with it: every course in it goes back to its year group or the no-year group. NO COURSE IS REMOVED, renamed or changed, and every course folder is byte-identical afterwards. Refused, with removeWouldClash, when one of its courses would land beside another course of the same code; nothing is changed then. Run against REAL folders.",
+        "rule": "Remove Group takes a made group off the shelf and every course in it to Archived, as ONE step with no course (action removeReferenceGroup): for each course a removeTree held by its own archive, the move that lists that archive under Archived, and an external op for each deploy set for later that it turns off, exactly as Remove Course's own step; then the shelf file's groups, placements and archivedGroups, planned as ONE change. Every course is archived BEFORE anything is removed, so a failure on the way leaves the courses, the group and Archived as they were. The shelf's lock is taken before the list's, and the group's courses are read again inside it. No course goes back to its school year. Undo puts every course's files, the group and its placements back and takes the archives off Archived; Redo removes them again; a step cut off part way is recovered at the next launch. The record: file-formats.json -> referenceShelf.keys.archivedGroups. A turned-off deploy shows scheduledDeployCancellation.wording.turnedOffBanner, one per course. expectArchived is the folders whose archives are under Archived afterwards, each with an archivedGroups entry naming the removed group. Run against REAL folders.",
         "cases": [
           {
-            "name": "an empty group",
+            "name": "an empty group just goes",
             "file": {
               "version": 1,
               "groups": [
@@ -20613,6 +20613,7 @@
             ],
             "remove": "From colleagues",
             "expect": "removed",
+            "expectArchived": [],
             "expectGroupNames": [],
             "expectGroups": {
               "ICS3U-2025": "2025–26"
@@ -20620,7 +20621,7 @@
             "trail": "reference group removed"
           },
           {
-            "name": "a group holding two courses: they go back where their school years put them",
+            "name": "a group holding two courses: both go to Archived with it, and a course in another group stays",
             "file": {
               "version": 1,
               "groups": [
@@ -20658,18 +20659,20 @@
             ],
             "remove": "From colleagues",
             "expect": "removed",
+            "expectArchived": [
+              "ADA1O-REF",
+              "ICS3U-2025"
+            ],
             "expectGroupNames": [
               "Kept"
             ],
             "expectGroups": {
-              "ICS3U-2025": "2025–26",
-              "ADA1O-REF": "Other",
               "ICS4U-2024": "Kept"
             },
             "trail": "reference group removed"
           },
           {
-            "name": "a course that would clash in its year",
+            "name": "a course whose code its school year's group already holds goes too: nothing goes back to a year",
             "file": {
               "version": 1,
               "groups": [
@@ -20695,27 +20698,48 @@
               }
             ],
             "remove": "From colleagues",
-            "expect": "refused",
-            "sentence": "removeWouldClash",
-            "expectGroupNames": [
-              "From colleagues"
+            "expect": "removed",
+            "expectArchived": [
+              "ICS3U-2025"
             ],
+            "expectGroupNames": [],
             "expectGroups": {
-              "ICS3U-2025": "From colleagues",
               "ICS3U-2025-2": "2025–26"
             },
-            "trail": "reference groups not changed"
+            "trail": "reference group removed"
           },
           {
             "name": "a group whose id appears twice in the file does not come back under its other name",
-            "file": {"version": 1, "groups": [{"id": "g-4", "name": "Kept"}, {"id": "g-4", "name": "Twice"}], "placements": {}},
-            "courses": [{"folder": "ICS3U-2025", "code": "ICS3U", "year": 2025}],
+            "file": {
+              "version": 1,
+              "groups": [
+                {
+                  "id": "g-4",
+                  "name": "Kept"
+                },
+                {
+                  "id": "g-4",
+                  "name": "Twice"
+                }
+              ],
+              "placements": {}
+            },
+            "courses": [
+              {
+                "folder": "ICS3U-2025",
+                "code": "ICS3U",
+                "year": 2025
+              }
+            ],
             "remove": "Kept",
             "expect": "removed",
             "expectGroupNames": [],
-            "expectGroups": {"ICS3U-2025": "2025–26"},
+            "expectGroups": {
+              "ICS3U-2025": "2025–26"
+            },
             "trail": "reference group removed",
-            "why": "The reader shows the first entry with an id and keeps a repeat aside (file-formats.json -> referenceShelf.readingCases). Removing the group takes the kept entry with that id too; before, the next reading brought it back as Twice (implementation review L2)."
+            "why": "The reader shows the first entry with an id and keeps a repeat aside (file-formats.json -> referenceShelf.readingCases). Removing the group takes the kept entry with that id too; before, the next reading brought it back as Twice (implementation review L2).",
+            "expectArchived": []
           }
         ]
       },
@@ -20813,18 +20837,7 @@
         "renameGroupTitle": "Rename Group",
         "renameButton": "Rename",
         "removeGroupMenuItem": "Remove Group",
-        "removeGroupAskingMenuItem": "Remove Group…",
-        "removeGroupTitle": "Remove the group {group}?",
-        "removeGroupSentence": "The group is removed from the Reference Courses shelf.",
-        "removeGroupCoursesLabel": "Its courses",
-        "removeGroupCoursesNone": "None",
-        "removeGroupCoursesOne": "1 course, back to the group its school year puts it in",
-        "removeGroupCoursesMany": "{count} courses, back to the groups their school years put them in",
-        "removeGroupStaysLabel": "The courses themselves",
-        "removeGroupStaysValue": "Not removed, and nothing in them changes",
-        "removeButton": "Remove Group",
         "cancelButton": "Cancel",
-        "removeWouldClash": "{group} was not removed: its {course} would go back to {target}, which already has one. Move one of them to another group first.",
         "couldNotRemoveTitle": "Could not remove {group}",
         "moveToGroupMenuItem": "Move to Group",
         "couldNotMoveTitle": "Could not move {course}",
@@ -20836,22 +20849,11 @@
         "nameIsAYear": "A school year has a group of its own. Choose a name that is not a school year.",
         "nameIsTaken": "There is already a group called {name}.",
         "couldNotReadGroups": "The arrangement of the groups on the reference shelf cannot be read, so nothing was changed. Start the Groups Again, on the Reference Courses heading’s menu, sets them up afresh.",
-        "startAgainMenuItem": "Start the Groups Again…",
-        "startAgainTitle": "Start the groups on the reference shelf again?",
-        "startAgainSentence": "Every reference course goes back to the group its school year puts it in.",
-        "startAgainWhyLabel": "Because",
-        "startAgainWhyValue": "The groups’ arrangement could not be read",
-        "startAgainOwnGroupsLabel": "Groups you made",
-        "startAgainOwnGroupsValue": "Taken off the shelf",
-        "startAgainKeptLabel": "Kept",
-        "startAgainKeptValue": "What could not be read, beside the new arrangement",
-        "startAgainCoursesLabel": "Inside the courses",
-        "startAgainCoursesValue": "Nothing changes",
-        "startAgainButton": "Start Again",
+        "startAgainMenuItem": "Start the Groups Again",
         "couldNotStartAgainTitle": "Could not start the groups again",
         "arrangedByANewerPlantoir": "The reference shelf’s groups were last arranged by a newer version of Plantoir, so this one leaves them as they are.",
         "couldNotSaveGroups": "The reference shelf’s groups could not be saved, so nothing was changed.",
-        "rule": "{group} is a group's name as the shelf shows it; {course} the code a teacher reads (ICS3U); {target} the group a course would go back to; {name} a name already on the shelf, spelled as the shelf spells it; {count} a number of courses, two or more (removeGroupCoursesOne says one, removeGroupCoursesNone none; never '(s)'). The menu items that open a sheet or ask first end in a real ellipsis character; Remove Group on an EMPTY group asks nothing and has none. The removal question and the start-again question are sheets in the replace warning's shape (#834): the title, one sentence (removeGroupSentence, startAgainSentence), then the facts as labelled rows in the order written here (removeGroupCoursesLabel with one of removeGroupCoursesNone/One/Many, removeGroupStaysLabel with removeGroupStaysValue; startAgainWhy, startAgainOwnGroups, startAgainKept, startAgainCourses, each Label with its Value), then the action and Cancel. No button is the default, so Return does nothing; Cancel answers Escape and the action takes no key (#973, Russell 2026-11-15, following Apple's Human Interface Guidelines, Alerts: a Cancel button is not made the default, and no button is the default where a teacher should read the question rather than press Return out of habit). Closed any other way without an answer (Command-Period, or however the system ends the sheet), the question is answered Cancel, exactly once, and an answered question records nothing more when its sheet closes (#973, Russell 2026-11-16). From #834 until #973 Cancel was the default and answered Return and Escape; before #834 these were briefly alerts with Escape alone (#832). The one-paragraph removeGroupMessageNone/One/Many and startAgainMessage are retired. headingMenuLabel names the button on the Reference Courses heading that opens the heading's own menu (#834, Russell 2026-11-13: a visible control, so a teacher who never right-clicks finds the groups; the right-click and the Course menu stay); it opens exactly the items the right-click offers, and is never disabled, since New Reference Course... always applies where the heading is drawn. couldNotReadGroups says no 'try again in a moment', because waiting does not help a hand-edited or foreign-written copy; it names the way out. The year-group sentences of the shelf rule are unchanged (referenceCourses.wording); a made group's is referenceCourses.wording.codeAlreadyInThatGroup.",
+        "rule": "{group} is a group's name as the shelf shows it; {course} the code a teacher reads (ICS3U); {name} a name already on the shelf, spelled as the shelf spells it. The menu items that open a sheet end in a real ellipsis character; Remove Group and Start the Groups Again ask nothing, since Edit > Undo takes each back, and have none (#1002). headingMenuLabel names the button on the Reference Courses heading that opens the heading's own menu (#834, Russell 2026-11-13: a visible control, so a teacher who never right-clicks finds the groups; the right-click and the Course menu stay); it opens exactly the items the right-click offers, and is never disabled, since New Reference Course... always applies where the heading is drawn. couldNotReadGroups says no 'try again in a moment', because waiting does not help a hand-edited or foreign-written copy; it names the way out. The year-group sentences of the shelf rule are unchanged (referenceCourses.wording); a made group's is referenceCourses.wording.codeAlreadyInThatGroup.",
         "machineryCheck": "No 'file', 'JSON', 'placement', 'id', 'folder name', 'script' or 'container' in any sentence here."
       },
       "rejected": "Converting today's layout into a stored list on first open: it would write a file into every working folder on every Mac on upgrade, an older Plantoir and Windows would then disagree with the file, and year labels stored as names drift from reference_school_year the first time a year is set; deriving years and storing only what the teacher made gives the same picture with nothing to convert. The group in each course's course_config.json: a group must exist with no course in it, which a per-course key cannot say, and the arrangement belongs to the folder. Keeping placements when a course is removed so it comes back into its group (the plan's first answer): a freed folder name is reused by the next course of that code and year, which would inherit the group (plan review H2). Remove Group withheld while the group holds a course (the plan's first answer): the teacher would have to move every course out by hand to get rid of a group, when sending them back to their years is exactly what removing it means; asked first instead. The Group picker at every door (plan review M8). A confirmation for an EMPTY group: nothing is lost. Renamable year groups, nested groups, hand ordering and drag and drop (Russell, 2026-11-12, and section 10 of the plan)."
