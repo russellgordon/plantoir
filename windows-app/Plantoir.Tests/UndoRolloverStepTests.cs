@@ -718,51 +718,49 @@ public sealed class UndoRolloverStepTests : IDisposable
     /// re-dated (the mac's <c>testReDatingReportsWhatMovedAsTheContractSays</c>).
     /// MUST FAIL with every changed class counted.
     /// </summary>
-    [Fact]
-    public void AReDatesReplyCountsTheDatesWrittenAsTheContractsCasesSay()
+    [Theory]
+    [InlineData("every class moves and brings one page")]
+    [InlineData("some classes already on their days")]
+    [InlineData("the reported failure's shape")]
+    [InlineData("no date written: an overflow class already on the last day is only hidden")]
+    public void AReDatesReplyCountsTheDatesWrittenAsTheContractsCasesSay(string name)
     {
         JsonArray cases = ContractLoader.LoadJson("class-planning.json")["reDatingASection"]!["reportedCounts"]!["cases"]!.AsArray();
-        Assert.Contains(cases, one => ((string)one!["name"]!).Contains("only hidden"));
+        Assert.Equal(5, cases.Count);   // a new case is added above, or said why not
+        JsonNode one = Assert.Single(cases, each => (string)each!["name"]! == name)!;
         string classFolder = Path.Combine(Course, "section1", "All Classes");
         string sharedFolder = Path.Combine(Course, "Concepts");
-        foreach (JsonNode? one in cases)
-        {
-            string name = (string)one!["name"]!;
-            if (name == "classes already on their days, a page one brings moves") continue;
-            Directory.Delete(classFolder, recursive: true);
-            Directory.CreateDirectory(classFolder);
-            if (Directory.Exists(sharedFolder)) Directory.Delete(sharedFolder, recursive: true);
-            Directory.CreateDirectory(sharedFolder);
-            foreach (JsonNode? page in one["classes"]!.AsArray())
-                File.WriteAllText(Path.Combine(classFolder, (string)page!["title"]! + ".md"),
-                    $"---\npublish: true\ncreated: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
-            foreach (JsonNode? page in one["pages"]!.AsArray())
-                File.WriteAllText(Path.Combine(sharedFolder, (string)page!["title"]! + ".md"),
-                    $"---\npublishForSection1: {((bool?)page["visible"] == true ? "true" : "false")}\n" +
-                    $"createdSection1: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
-            var meetings = new List<DateOnly>();
-            foreach (JsonNode? day in one["timetable"]!.AsArray()) meetings.Add(DateOnly.Parse((string)day!, System.Globalization.CultureInfo.InvariantCulture));
-            TimetableMemory.Write(Folder, "ICS3U", 1, meetings.ToArray(), "typed in by hand", new DateOnly(2026, 9, 8));
+        Directory.Delete(classFolder, recursive: true);
+        Directory.CreateDirectory(classFolder);
+        Directory.CreateDirectory(sharedFolder);
+        foreach (JsonNode? page in one["classes"]!.AsArray())
+            File.WriteAllText(Path.Combine(classFolder, (string)page!["title"]! + ".md"),
+                $"---\npublish: true\ncreated: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
+        foreach (JsonNode? page in one["pages"]!.AsArray())
+            File.WriteAllText(Path.Combine(sharedFolder, (string)page!["title"]! + ".md"),
+                $"---\npublishForSection1: {((bool?)page["visible"] == true ? "true" : "false")}\n" +
+                $"createdSection1: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
+        var meetings = new List<DateOnly>();
+        foreach (JsonNode? day in one["timetable"]!.AsArray()) meetings.Add(DateOnly.Parse((string)day!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.True(TimetableMemory.Write(Folder, "ICS3U", 1, meetings.ToArray(), "typed in by hand", new DateOnly(2026, 9, 8)));
 
-            CallToolResult answered = new PlantoirTools(Workspace())
-                .ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
-                               firstDay: "", startYear: 0, website: "", rollover: "")
-                .GetAwaiter().GetResult();
-            string said = string.Join("\n", answered.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        CallToolResult answered = new PlantoirTools(Workspace())
+            .ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
+                           firstDay: "", startYear: 0, website: "", rollover: "")
+            .GetAwaiter().GetResult();
+        string said = string.Join("\n", answered.Content.OfType<TextContentBlock>().Select(block => block.Text));
 
-            JsonNode expect = one["expect"]!;
-            int classes = (int)expect["classesReDated"]!, pages = (int)expect["pagesTheyUseReDated"]!;
-            string wanted = (string)expect["sentence"]! switch
-            {
-                "reDated" => AssistWording.ReDated(classes, pages),
-                "reDatedOnlyPagesTheyUse" => AssistWording.ReDatedOnlyPagesTheyUse(pages),
-                _ => AssistWording.EveryPageIsAlreadyOnItsDay("ICS3U", "1"),
-            };
-            Assert.True(said.StartsWith(wanted, StringComparison.Ordinal), $"{name}: expected “{wanted}”, got: {said}");
-            // The plan is not empty in this case: the class was hidden, so the reply is ApplyReDate's.
-            if (name.Contains("only hidden"))
-                Assert.Contains("publish: false", File.ReadAllText(Path.Combine(classFolder, "Unit 1, Day 2.md")));
-        }
+        JsonNode expect = one["expect"]!;
+        int classes = (int)expect["classesReDated"]!, pages = (int)expect["pagesTheyUseReDated"]!;
+        string wanted = (string)expect["sentence"]! == "reDated"
+            ? AssistWording.ReDated(classes, pages)
+            : AssistWording.EveryPageIsAlreadyOnItsDay("ICS3U", "1");
+        string pagesNow = "";
+        foreach (string file in Directory.GetFiles(classFolder)) pagesNow += "\n" + Path.GetFileName(file) + ": " + File.ReadAllText(file).Replace("\n", " | ");
+        Assert.True(said.StartsWith(wanted, StringComparison.Ordinal), $"expected “{wanted}”, got: {said}{pagesNow}");
+        // The plan is not empty in this case: the class was hidden, so the reply is ApplyReDate's.
+        if (name.Contains("only hidden"))
+            Assert.Contains("publish: false", File.ReadAllText(Path.Combine(classFolder, "Unit 1, Day 2.md")));
 
         static string LinksOf(JsonNode page)
         {
