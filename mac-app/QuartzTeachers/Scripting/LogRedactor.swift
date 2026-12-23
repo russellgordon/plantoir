@@ -61,6 +61,11 @@ nonisolated enum LogRedactor {
     /// few dozen characters.
     static let labelReach: Int = 1_000
 
+    /// How many lines with writing on them are read below an unfinishable
+    /// line for the value its last words label. The longest label a rule
+    /// reads across line breaks is a handful of words.
+    static let linesReadBelow: Int = 100
+
     /// **Redacting twice changes nothing (#780).** The rules that take
     /// whatever follows a label (`labelledSecret`, `bearerHeader`, and since
     /// #853 `basicAuthHeader` and `userFlag`) do not take a value that is
@@ -432,35 +437,90 @@ nonisolated enum LogRedactor {
     /// nothing to say what it is.
     ///
     /// Only the last `labelReach` characters of the line are read for such
-    /// a label, since the line as a whole is what no rule could finish.
+    /// a label, each run of blanks counted as one, since the line as a whole
+    /// is what no rule could finish. Below it, only the first
+    /// `linesReadBelow` lines with anything on them are read: a value ends
+    /// where its line ends, and reading all of a large report again for
+    /// every removed line took most of a minute (#1141's review).
     static func textLeft(
         _ below: String, afterRemoving line: String, expressions: [NSRegularExpression]
     ) -> String {
-        let lineToItsLastWord: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
-        let endOfLine: NSString = String(lineToItsLastWord.suffix(labelReach)) as NSString
-        let read: NSString = (endOfLine as String) + below as NSString
+        let endOfLine: String = endWithBlanksShortened(of: line)
+        let firstLinesBelow: Substring = startOfText(below, linesWithWriting: linesReadBelow)
+        let read: String = endOfLine + firstLinesBelow
+        let lengthOfEnd: Int = endOfLine.utf16.count
 
-        var removedUpTo: Int = endOfLine.length
+        var removedUpTo: Int = lengthOfEnd
+        var gaveUp: Bool = false
         for expression in expressions {
             expression.enumerateMatches(
-                in: read as String,
+                in: read,
                 options: [.reportCompletion],
-                range: NSRange(location: 0, length: read.length)
+                range: NSRange(location: 0, length: read.utf16.count)
             ) { match, flags, stop in
                 if flags.contains(.internalError) {
-                    removedUpTo = read.length
+                    gaveUp = true
                 }
                 guard let match: NSTextCheckingResult = match else {
                     return
                 }
-                if match.range.location >= endOfLine.length {
+                if match.range.location >= lengthOfEnd {
                     stop.pointee = true
                     return
                 }
                 removedUpTo = max(removedUpTo, NSMaxRange(match.range))
             }
         }
-        return read.substring(from: removedUpTo)
+        if gaveUp {
+            return ""
+        }
+        return (below as NSString).substring(from: removedUpTo - lengthOfEnd)
+    }
+
+    /// The last `labelReach` characters of a line, with the blanks at its
+    /// end left off and every other run of blanks written as one space.
+    static func endWithBlanksShortened(of line: String) -> String {
+        var charactersFromTheEnd: [Character] = []
+        var blankIsWaiting: Bool = false
+        for character in line.reversed() {
+            if character.isWhitespace {
+                blankIsWaiting = !charactersFromTheEnd.isEmpty
+                continue
+            }
+            if blankIsWaiting {
+                charactersFromTheEnd.append(" ")
+                blankIsWaiting = false
+            }
+            charactersFromTheEnd.append(character)
+            if charactersFromTheEnd.count >= labelReach {
+                break
+            }
+        }
+        return String(charactersFromTheEnd.reversed())
+    }
+
+    /// The start of a text, up to the end of the line that is the
+    /// `linesWithWriting`th to hold anything but blanks.
+    static func startOfText(_ text: String, linesWithWriting: Int) -> Substring {
+        var linesFound: Int = 0
+        var lineHasWriting: Bool = false
+        var position: String.Index = text.startIndex
+        while position < text.endIndex {
+            let character: Character = text[position]
+            if character.isNewline {
+                if lineHasWriting {
+                    linesFound += 1
+                    if linesFound == linesWithWriting {
+                        return text[..<position]
+                    }
+                }
+                lineHasWriting = false
+            } else if !character.isWhitespace {
+                lineHasWriting = true
+            }
+            position = text.index(after: position)
+        }
+        return text[...]
     }
 
     /// Removes any run of exactly 40 token characters — the shape of a

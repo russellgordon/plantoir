@@ -550,7 +550,11 @@ final class SharedRulesContractTests: XCTestCase {
             let piece: String = try XCTUnwrap(repeated["text"] as? String)
             let times: Int = try XCTUnwrap(repeated["times"] as? Int)
             XCTAssertTrue(template.contains("{long}"), why)
-            let input: String = template.replacingOccurrences(of: "{long}", with: String(repeating: piece, count: times))
+            var input: String = template.replacingOccurrences(of: "{long}", with: String(repeating: piece, count: times))
+            if let blanks: Int = testCase["blanks"] as? Int {
+                input = input.replacingOccurrences(of: "{blanks}", with: String(repeating: " ", count: blanks))
+            }
+            XCTAssertFalse(input.contains("{blanks}"), "blanks not filled: \(why)")
 
             // Messages name the case only: the text is far too long to print.
             let redacted: String = LogRedactor.redacting(input)

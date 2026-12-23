@@ -17123,6 +17123,10 @@ keep it certain:
   cannot be judged without it. So the line's label and its time are lost too.
 - A line that ends with a label (`… token:`) takes the value on the line below
   with it (`textLeft`); without its label nothing would say what that value is.
+  The line's last 1,000 characters are read for the label with each run of
+  blanks counted as one (the review's L1: `Authorization:`, 1,200 spaces and
+  `Basic` hid the label), and only the first 100 lines with writing on them
+  below it, since a value ends where its line ends.
 
 If the rules still cannot finish, no one line is to blame (a label, then
 hundreds of thousands of blank lines). The whole text is then replaced by
@@ -17130,12 +17134,13 @@ hundreds of thousands of blank lines). The whole text is then replaced by
 
 Measured with the old and the new file compiled alone: all 80 short contract
 cases right in both; 60,000 generated texts of 3 to 14 pieces, line breaks
-among them, byte for byte the same; the nine `longValueCases` all red before
-and green now. Time, best of seven: a report of 6.9 million characters with
+among them, byte for byte the same; the first nine `longValueCases` all red
+before and green now, and the one for L1 red on the first version of this fix. Time, best of seven: a report of 6.9 million characters with
 secrets on each line 3.76 s before and 3.65 s now; 4.8 million with nothing to
 remove 3.01 and 2.97 s; one line of 100,000 characters 0.049 and 0.048 s. Only
-a text with such a line costs more: 7.3 million characters with one, 4.0 s
-before (leaking) and 8.7 s now.
+a text with such a line costs more: every line is tried again, about twice the
+time. Ten such lines at the top of 9.5 million characters took 41 s when all
+the text below was read for each (the review's L2), and take 7.9 s now.
 
 Rejected: a limit on a value's length in the pattern (`\S{1,n}`), which leaves
 the rest of the value in the text, and which nine patterns would need; writing
