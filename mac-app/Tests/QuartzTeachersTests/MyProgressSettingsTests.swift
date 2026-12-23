@@ -434,8 +434,12 @@ final class MyProgressSettingsTests: XCTestCase {
         host.window.appearance = NSAppearance(named: .aqua)
         host.pump()
         let whileOn: CGFloat = try contrastOfTheFirstRow(in: host)
+        list.select(rowsWithIDs: [SuccessCriteriaHeadingsList.rowID(for: "Learning goals")], for: course)
+        host.pump()
+        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(integer: 0))
         course.configuration.includesMyProgress = false
         host.pump()
+        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(), "a greyed row is highlighted")
         let whileOff: CGFloat = try contrastOfTheFirstRow(in: host)
         XCTAssertGreaterThan(whileOn, 0.5, "the premise: the heading was drawn")
         XCTAssertGreaterThan(whileOff, 0.05, "the heading can still be read")

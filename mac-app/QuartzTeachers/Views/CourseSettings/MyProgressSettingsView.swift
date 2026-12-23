@@ -73,7 +73,11 @@ struct SuccessCriteriaHeadingsTable: View {
 
     var selection: Binding<Set<String>> {
         return Binding(
-            get: { return list.selectedRowIDs(for: course) },
+            get: {
+                // A greyed list highlights nothing; the choice is back with
+                // the switch.
+                return isEnabled ? list.selectedRowIDs(for: course) : []
+            },
             set: { (ids: Set<String>) in
                 if isEnabled {
                     list.select(rowsWithIDs: ids, for: course)
