@@ -3088,13 +3088,25 @@ cases: `contracts/shared-rules.json` → `figureFences`.
    the info string's first word, exactly. Simulations, sketches and runnable
    code are found by the same call. Since #937 it leaves out a fence the
    site's parser opens none for: inside an HTML block (a `<!-- -->` comment
-   over several lines, a `<div>` up to its first empty line), or indented four
-   columns or more past the text it sits in. Until then a simulation commented
-   out with `<!-- -->` stopped a build made offline. Fuzzed against the site's
-   parser on 30,000 deliberately tangled pages: 18,590 read wrongly before,
-   1,011 after, 19 of them a block now missed, the ones looked at each after
-   an unclosed or badly indented list fence that the walk already
-   misread; no block in `support/`'s pages reads differently. The plain
+   over several lines, a `<div>` up to its first empty line) or a `$$` block,
+   or indented four columns or more past the text it sits in. Until then a
+   simulation commented out with `<!-- -->` stopped a build made offline. The
+   lines are read as CommonMark reads them (`_SiteBlocks`: the quotes, list
+   items and footnotes each line is in, then what it starts there), and
+   Quartz's own first step is part of it: `ofm.ts` adds an empty quoted line
+   after every callout's title, so a list under one may start at any number.
+   A first version left that step out and lost a simulation in
+   `> [!question]` / `> 2. Graph it.`. Where
+   the site's parser is irregular (a lone tag, or text straight after a quote,
+   and then a list from 2 or another tag with no empty line between) the page
+   is read the old way, which counts more than the site shows and misses
+   nothing. Fuzzed on 2026-12-23 against the site's parser with that callout
+   step, the quizzes' own, maths and page settings: 200,000 pages as a teacher
+   writes them (callouts, quotes, lists from any number, tables, `$$`, tabs or
+   spaces) and 800,000 deliberately tangled ones, about a million blocks, and
+   no block missed. Read wrongly: 12,072 and 518,457 pages before, 6,822 and
+   139,958 after, each now a block counted that the site does not show. No
+   block in `support/`'s 723 pages with a fence reads differently. The plain
    `fenced_blocks` is kept as it was, because each app carries a copy of it
    (`FigureFenceScan`, for the figure add-ons) and Windows' suite compares the
    two page by page; the only cost of the difference is an add-on offered for

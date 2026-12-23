@@ -213,8 +213,6 @@ class TheSharedAnswerIsTheContracts(unittest.TestCase):
                     self.assertEqual(reason, because)
 
 
-@unittest.skipUnless(HAS_BASH, "needs bash")
-@unittest.skipIf(ON_WINDOWS, "deploy.sh is the mac's launcher")
 class AFolderNobodyCanListCountsAsChanged(unittest.TestCase):
     """#870: `os.walk` passes over a folder it cannot list, so what is in it
     was read as unchanged and a deploy sent the last build's copy of it.
@@ -262,6 +260,7 @@ class AFolderNobodyCanListCountsAsChanged(unittest.TestCase):
 
 
 @unittest.skipUnless(HAS_BASH, "needs bash")
+@unittest.skipIf(ON_WINDOWS, "deploy.sh is the mac's launcher")
 class DeploySHAsksTheSameQuestion(unittest.TestCase):
     """deploy.sh's own question, cut out of the launcher, against every case.
     Run under /bin/bash where there is one: the mac's 3.2 is what a teacher's

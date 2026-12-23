@@ -193,7 +193,9 @@ function vimeoPlayer(address) {
     id = parts[3]
   } else if (parts[0] === "manage" && parts[1] === "videos" && /^\d+$/.test(parts[2] ?? "") && parts.length <= 4) {
     id = parts[2]
-    if (parts.length === 4) {
+    // After the number stands the video's privacy part or the name of one of
+    // Vimeo's own settings pages, which the player must not be sent.
+    if (parts.length === 4 && /^[0-9a-f]+$/i.test(parts[3])) {
       hash = parts[3]
     }
   }

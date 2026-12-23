@@ -31676,6 +31676,36 @@
               "line": 3
             }
           ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a callout's title (#937)",
+          "page": "> [!question]\n> 2. Graph it.\n>     ```geogebra\n>     f(x) = x^2\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 10, under a callout's title with words",
+          "page": "> [!question] Homework\n> 10. Graph it.\n>\n>     ```geogebra\n>     f(x) = x^2\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 4
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a table",
+          "page": "| a | b |\n| --- | --- |\n| 1 | 2 |\n2. Graph it.\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 5
+            }
+          ]
         }
       ]
     },
@@ -32349,6 +32379,36 @@
             {
               "block": 1,
               "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a callout's title (#937)",
+          "page": "> [!question]\n> 2. Graph it.\n>     ```phet\n>     sim: ph-scale\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 10, under a callout's title with words",
+          "page": "> [!question] Homework\n> 10. Graph it.\n>\n>     ```phet\n>     sim: ph-scale\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 4
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a table",
+          "page": "| a | b |\n| --- | --- |\n| 1 | 2 |\n2. Graph it.\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 5
             }
           ]
         }
@@ -35359,7 +35419,7 @@
       "Ids are positional: a runnable block inserted ABOVE others gives every block below it a new id, which sets aside students' saved edits on those blocks. Add new blocks after the ones students already use.",
       "Each Run starts from a reset interpreter (harness), but a program can still leave residue in the same page visit: a standard-library module it changed stays changed, and `random`'s state carries on (S3). Stop, then Run, starts clean.",
       "The build's fence reader and the site's parser can still read a shape nobody has measured differently (pageShapes); the site then shows plain code and says so on a `plantoir: error:` line and as a folder problem (siteDisagrees, siteHealth.checks -> runnableCodeShownAsPlainCode).",
-      "Measured by fuzzing (review N2, 2026-10-17): the build's reader also counted a fence indented four spaces at the top of a page (indented code to the site) and a fence inside an HTML block such as <div>, until #937 taught it both; the site, for its part, decodes a character reference in the info string (`&#114;un` reads as `run`), keeps a fence inside a `$$` maths block as maths, and reads a few deeper quote-and-list nestings differently - each of those shows as plain code with the safety net's line; and a lazy line that leaves a list fence open makes the build's reader carry on and count a block the site shows as code text (bytes only). Fuzz: 856 random pages, 38 disagreeing, every one in these groups (a second fuzz by the review, 1,284 pages, found the last group 3 times).",
+      "Measured by fuzzing (review N2, 2026-10-17): the build's reader also counted a fence indented four spaces at the top of a page (indented code to the site) and a fence inside an HTML block such as <div>, until #937 taught it both; the site, for its part, decodes a character reference in the info string (`&#114;un` reads as `run`), and reads a few deeper quote-and-list nestings differently - each of those shows as plain code with the safety net's line. A fence inside a `$$` maths block, and a lazy line that leaves a list fence open, were two more groups until #937 (a page where the site's own parser is irregular is still read the old way). Fuzz: 856 random pages, 38 disagreeing, every one in these groups (a second fuzz by the review, 1,284 pages, found the last group 3 times).",
       "The page's code needs a browser that runs module workers: Safari and iPadOS 15 or later, Chrome 80 or later, Firefox 114 or later.",
       "A site opened as files on a computer, rather than from its web address, cannot run code: Safari 26.6 and Chrome for Testing 155 run none of a page's scripts from a file (measured 2026-10-17), so the blocks show as their highlighted code with no Run button; a browser that does run them is told words.needsWebAddress. KaTeX's faces DID load from a file in both (measured), so the maths keeps its look.",
       "Swift blocks are read-only (#493 Path A): a student changes the input and runs it again, never the code. Editing would need a compiler somewhere other than the student's browser - the compile service of #493 §7, specified and deliberately not built.",
@@ -45676,6 +45736,17 @@
           "player": {
             "host": "vimeo",
             "src": "https://player.vimeo.com/video/123456789?h=abcdef1234&dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "a word after the number in the owner's own address is not a privacy part (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789/privacy)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?dnt=1",
             "title": "Vimeo video"
           }
         }

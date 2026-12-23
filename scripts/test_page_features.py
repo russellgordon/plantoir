@@ -388,6 +388,14 @@ class RunnerFenceTests(unittest.TestCase):
                 self.assertEqual(page_features.runner_fences(case["page"], False), [],
                                  "a page that does not opt in has no runner")
 
+    def test_a_runnable_block_the_site_does_not_open_is_not_a_runner(self):
+        # #937: commented out, inside a <div>, or a paragraph carrying on.
+        for page in ("<!--\n```python run\nprint(1)\n```\n-->\n",
+                     "<div>\n```python run\nprint(1)\n```\n</div>\n",
+                     "Some words.\n    ```python run\n    print(1)\n    ```\n"):
+            with self.subTest(page=page):
+                self.assertEqual(page_features.runner_fences(page, True), [])
+
     def test_every_ids_case_names_its_runners_as_the_contract_says(self):
         for case in runner_rules("ids", "cases"):
             with self.subTest(slug=case["slug"]):

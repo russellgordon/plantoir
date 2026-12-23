@@ -139,7 +139,8 @@ class CommentTests(unittest.TestCase):
 class WhereAFenceDoesNotOpenTests(unittest.TestCase):
     """#937: what the site's parser reads as an HTML block, a paragraph or
     indented code. Each answer is the site's own (mdast-util-from-markdown
-    with GFM); the contract's fence cases go through that parser in the gate."""
+    with GFM), after Quartz's own step for callouts; the contract's fence
+    cases go through both in the gate."""
 
     def _fence_lines(self, page: str) -> list:
         lines = []
@@ -157,6 +158,23 @@ class WhereAFenceDoesNotOpenTests(unittest.TestCase):
             "after a tag of no known name in a paragraph": ("Words\n<span>\n```x\na\n```\n", [3]),
             "after a comment in a callout that has ended": ("> <!--\n```x\na\n```\n", [2]),
             "after a comment in a list item that has ended": ("- <!--\n\n```x\na\n```\n", [3]),
+            # Quartz adds an empty line after a callout's title, so a list of
+            # any number may start under it.
+            "in a list from 2 under a callout's title": ("> [!question]\n> 2. a\n>     ```x\n>     a\n>     ```\n", [3]),
+            "in a list from 10 under a callout's title with words":
+                ("> [!question] Homework\n> 10. a\n>\n>     ```x\n>     a\n>     ```\n", [4]),
+            "in a list from 2 under a callout in a quiz":
+                ("> [!quiz]\n> > [!success]\n> > 2. a\n> >     ```x\n> >     a\n> >     ```\n", [4]),
+            "in a list from 2 under a table":
+                ("| a | b |\n| - | - |\n| 1 | 2 |\n2. a\n    ```x\n    a\n    ```\n", [5]),
+            "in a list from 2 under a $$ block": ("$$\nx\n$$\n2. a\n    ```x\n    a\n    ```\n", [5]),
+            "after a $$ block holding a tag": ("$$\n<div>\n$$\n```x\na\n```\n", [4]),
+            "after page settings holding a tag": ("---\nnote: |\n  <!-- a\n---\n```x\na\n```\n", [5]),
+            "after a fence its list item ended": ("- ```x\n  a\n\nWords.\n\n```x\na\n```\n", [1, 6]),
+            # The site's parser is irregular here, so the plain walk answers.
+            "in a list from 3 after a table where a quote ended":
+                ("> [!tip] Words\n    | - | - |\n3. ```x\n   a\n   ```\n", [3]),
+            "in a list item, by a tab, in a callout": ("> - a\n>\n> \t```x\n> \ta\n> \t```\n", [3]),
         }
         for name, (page, lines) in pages.items():
             with self.subTest(page=name):
@@ -169,6 +187,8 @@ class WhereAFenceDoesNotOpenTests(unittest.TestCase):
             "a comment with an empty line in it": "<!--\n\n```x\na\n```\n\n-->\n",
             "a comment in a callout": "> <!--\n> ```x\n> a\n> ```\n> -->\n",
             "a comment in a list item": "- <!--\n  ```x\n  a\n  ```\n  -->\n",
+            "in a $$ block": "$$\n```x\na\n```\n$$\n",
+            "in a list item from 2 that carries a paragraph on": "Words.\n2. a\n    ```x\n    a\n    ```\n",
             "a script": "<script>\n\n```x\na\n```\n</script>\n",
             "a lone tag of no known name": "<span>\n```x\na\n```\n</span>\n",
         }
