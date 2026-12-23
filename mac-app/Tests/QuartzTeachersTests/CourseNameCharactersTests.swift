@@ -157,6 +157,11 @@ final class CourseNameCharactersTests: XCTestCase {
                 if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") {
                     continue
                 }
+                // Says when the name field's edit is written (#986): it reads and
+                // writes nothing, and the field's binding uses the setter.
+                if line.trimmingCharacters(in: .whitespaces) == ".writtenWhenTheEditEnds(\"course_name\")" {
+                    continue
+                }
                 linesNamingTheKey += 1
                 if url.lastPathComponent == "CourseConfiguration.swift" {
                     continue
