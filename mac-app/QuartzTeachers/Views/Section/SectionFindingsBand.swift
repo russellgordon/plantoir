@@ -21,8 +21,8 @@ struct SectionFindingsBand: View {
     /// `linksChecklist.wording.bandOne` or `band`, or nil for no line.
     let hiddenPagesLine: String?
 
-    /// False while this section is being deployed, when the list could not
-    /// publish anything.
+    /// False while the menu item for the same list is greyed
+    /// (`WorkspaceModel.startOfYearGroupWaits`).
     let canReview: Bool
 
     let showProblems: () -> Void

@@ -213,10 +213,6 @@ struct SectionDetailView: View {
     /// The links checklist on screen (#379), opened by the band's Review….
     @State var linksChecklist: LinksChecklistSheetModel?
 
-    /// How many hidden pages the band's line says are linked to, 0 for no
-    /// line (#991), as `reloadTheHiddenPages` last read it.
-    @State var hiddenPagesLinked: Int = 0
-
     /// Why a deploy could not start, shown as an alert.
     @State var deployRefusal: String?
 

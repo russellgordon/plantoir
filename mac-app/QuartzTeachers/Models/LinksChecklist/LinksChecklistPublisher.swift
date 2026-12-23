@@ -519,7 +519,7 @@ enum LinksChecklistPublisher {
         // the later classes it published kept, all or none. The front page
         // is not repointed for the checklist (#379, ruling F1).
         let step: JournaledStep = JournaledStep(
-            course: course, section: sectionNumber, maker: UndoStepMaker.sheet("answerTheLinksChecklist")
+            course: course, section: sectionNumber, maker: UndoStepMaker.sheet(LinksChecklistAnswered.publishActionKey)
         )
         do {
             let applied: AssistPublishPlanner.PlannedWrites = try AssistPublishPlanner.planWrites(
@@ -717,7 +717,10 @@ enum LinksChecklistPublisher {
         for row in offer.rows where !LinksChecklistGate.startsTicked(row, answered: answered) {
             unticked.insert(row.place)
         }
-        rememberTheAnswer(offer: offer, leftUnticked: unticked, course: course, sectionNumber: sectionNumber)
+        rememberTheAnswer(
+            offer: offer, leftUnticked: unticked, course: course, sectionNumber: sectionNumber,
+            actionKey: LinksChecklistAnswered.dismissActionKey
+        )
         noteSetAside(course: course, sectionNumber: sectionNumber, how: .dismissed, count: offer.rows.count,
                      withTheirPage: 0)
     }
@@ -740,9 +743,12 @@ enum LinksChecklistPublisher {
     /// ticked class brought — never a row left only because the row it comes
     /// under was left (#385).
     static func rememberTheAnswer(offer: LinksChecklistOffer, leftUnticked unticked: Set<String>,
-                                  course: Course, sectionNumber: Int, into step: JournaledStep? = nil) {
+                                  course: Course, sectionNumber: Int, into step: JournaledStep? = nil,
+                                  actionKey: String = LinksChecklistAnswered.publishActionKey) {
         let answered: LinksChecklistAnswered = LinksChecklistAnswered(offered: offer.places, leftUnticked: unticked)
-        try? answered.write(courseDirectory: course.directoryURL, section: sectionNumber, into: step)
+        try? answered.write(
+            courseDirectory: course.directoryURL, section: sectionNumber, into: step, actionKey: actionKey
+        )
     }
 
     static func noteSetAside(course: Course, sectionNumber: Int, how: SetAside, count: Int, withTheirPage: Int) {

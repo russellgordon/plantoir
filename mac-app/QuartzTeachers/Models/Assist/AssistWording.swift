@@ -2210,11 +2210,11 @@ nonisolated enum AssistWording {
 
     /// The one sentence an assistant says for the #333 finding when the
     /// build has written a links checklist offer the teacher has not yet
-    /// answered (#379): the section window will offer to publish the pages,
+    /// answered (#379): a line on the section's page offers to publish them (#991),
     /// so the list of pairs is not read out.
     static func linksIntoHiddenPagesWillBeOffered(course: String, section: String) -> String {
         return "Some links on pages students can see lead to pages that are still hidden. "
-             + "Plantoir will offer to publish them when you next open \(course) Section \(section)."
+             + "A line on \(course) Section \(section)'s page offers to publish them."
     }
 
     /// (T) Asked to publish or hide the page by name. The local window can

@@ -3799,7 +3799,7 @@ def _offer_the_links_checklist(content_root: Path, course_dir: Path, course_code
     — so a dead link fixed in Obsidian stops being offered — and prints one
     marker line the app matches to the build it watched. A course kept for
     reference (or one whose settings cannot say) gets no offer: last year's
-    course is frozen, and the finding's alert stays exactly as it was.
+    course is frozen, and the finding is a row on the Problems tab alone.
     Never fails a build: the offer is a convenience on top of a finding that
     has already been announced.
     """

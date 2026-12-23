@@ -22,14 +22,19 @@ extension SectionDetailView {
 
     /// "Pages students can see link to 3 hidden pages.", while unanswered.
     var hiddenPagesLine: String? {
-        return LinksChecklistWording.bandLine(count: hiddenPagesLinked)
+        guard let folder = workspace.workspaceURL else {
+            return nil
+        }
+        return LinksChecklistWording.bandLine(count: SectionProblems.shared.hiddenPagesCount(
+            folder: folder, courseCode: course.code, sectionNumber: sectionNumber
+        ))
     }
 
     var findingsBand: some View {
         SectionFindingsBand(
             problemsLine: problemsLine,
             hiddenPagesLine: hiddenPagesLine,
-            canReview: !deployRun.isBusy,
+            canReview: !workspace.startOfYearGroupWaits(course.code),
             showProblems: showTheNewProblems,
             dismissProblems: {
                 answerTheProblemsLine("Dismiss")
@@ -43,6 +48,11 @@ extension SectionDetailView {
         .onChange(of: hiddenPagesLine, initial: true) { _, sentence in
             tellVoiceOver(sentence, line: "hidden pages")
         }
+        // An Edit ▸ Undo or Redo chosen in any window on this folder: a
+        // Dismiss taken back brings the line back here at once.
+        .onChange(of: workspace.undoResultsShown) { (_: Int, _: Int) in
+            reloadTheHiddenPages()
+        }
     }
 
     // MARK: - Functions
@@ -54,21 +64,12 @@ extension SectionDetailView {
         reloadTheHiddenPages()
     }
 
-    /// Two small files, read when one can have changed and never while the
-    /// view is drawn (`linksChecklist.offeredWhen.whenItIsRead`).
+    /// The hidden pages' line alone, for every window showing the section.
     func reloadTheHiddenPages() {
-        let offer: LinksChecklistOffer? = LinksChecklistOffer.read(
-            courseDirectory: course.directoryURL, section: sectionNumber
-        )?.offer
-        let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
-            courseDirectory: course.directoryURL, section: sectionNumber
-        )
-        let count: Int = LinksChecklistGate.bandCount(
-            offer: offer, answered: answered, isKeptForReference: course.isKeptForReference
-        )
-        if hiddenPagesLinked != count {
-            hiddenPagesLinked = count
+        guard let folder = workspace.workspaceURL else {
+            return
         }
+        SectionProblems.shared.reloadTheHiddenPages(folder: folder, course: course, sectionNumber: sectionNumber)
     }
 
     /// Show: the Problems tab, which names each problem.
@@ -123,11 +124,8 @@ extension SectionDetailView {
         guard let folder = workspace.workspaceURL else {
             return
         }
-        let isNew: Bool = SectionProblems.shared.isNewToVoiceOver(
+        SectionProblems.shared.announceOnce(
             sentence, line: line, folder: folder, courseCode: course.code, sectionNumber: sectionNumber
         )
-        if isNew, let sentence {
-            AccessibilityNotification.Announcement(sentence).post()
-        }
     }
 }

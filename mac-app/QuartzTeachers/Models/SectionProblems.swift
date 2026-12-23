@@ -1,3 +1,4 @@
+import Accessibility
 import Foundation
 import Observation
 
@@ -50,8 +51,18 @@ final class SectionProblems {
     /// out when a record is read or answered, never while a view is drawn.
     private(set) var unanswered: [String: [String]] = [:]
 
+    /// How many hidden pages the band's other line says are linked to, by
+    /// section, absent for no line, as `reloadTheHiddenPages` last read it
+    /// (`linksChecklist.offeredWhen`). Kept here and not in the view, which is
+    /// rebuilt at every selection: a section opened again starts from the line
+    /// it had, so VoiceOver does not hear it again.
+    private(set) var hiddenPagesLinked: [String: Int] = [:]
+
     /// The band's lines VoiceOver has already been told, by section and line.
     @ObservationIgnored private var announced: [String: String] = [:]
+
+    /// Says a sentence to VoiceOver; a test listens instead.
+    @ObservationIgnored var announce: @MainActor (String) -> Void = SectionProblems.tellVoiceOver
 
     /// Moves whenever any run in this app prints a `PLANTOIR_PROBLEMS:`
     /// marker, or the links checklist's, which comes later in the same build;
@@ -133,6 +144,31 @@ final class SectionProblems {
         return unanswered[key(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)]?.count ?? 0
     }
 
+    /// How many hidden pages the band says are linked to. Memory only.
+    func hiddenPagesCount(folder: URL, courseCode: String, sectionNumber: Int) -> Int {
+        return hiddenPagesLinked[key(folder: folder, courseCode: courseCode, sectionNumber: sectionNumber)] ?? 0
+    }
+
+    /// Reads what the band says about links to hidden pages: two small files,
+    /// read when one can have changed and never while a view is drawn
+    /// (`linksChecklist.offeredWhen.whenItIsRead`).
+    func reloadTheHiddenPages(folder: URL, course: Course, sectionNumber: Int) {
+        let offer: LinksChecklistOffer? = LinksChecklistOffer.read(
+            courseDirectory: course.directoryURL, section: sectionNumber
+        )?.offer
+        let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
+            courseDirectory: course.directoryURL, section: sectionNumber
+        )
+        let count: Int = LinksChecklistGate.bandCount(
+            offer: offer, answered: answered, isKeptForReference: course.isKeptForReference
+        )
+        let sectionKey: String = key(folder: folder, courseCode: course.code, sectionNumber: sectionNumber)
+        let counted: Int? = count == 0 ? nil : count
+        if hiddenPagesLinked[sectionKey] != counted {
+            hiddenPagesLinked[sectionKey] = counted
+        }
+    }
+
     /// Works out what the band counts for a record just read, and keeps what
     /// the answers cover in step with it.
     private func workOutWhatIsUnanswered(
@@ -181,6 +217,20 @@ final class SectionProblems {
         }
         announced[lineKey] = sentence
         return sentence != nil
+    }
+
+    /// Says `sentence` to VoiceOver when it is new to it.
+    func announceOnce(_ sentence: String?, line: String, folder: URL, courseCode: String, sectionNumber: Int) {
+        let isNew: Bool = isNewToVoiceOver(
+            sentence, line: line, folder: folder, courseCode: courseCode, sectionNumber: sectionNumber
+        )
+        if isNew, let sentence {
+            announce(sentence)
+        }
+    }
+
+    static func tellVoiceOver(_ sentence: String) {
+        AccessibilityNotification.Announcement(sentence).post()
     }
 
     /// The tab a section shows, as far as this store can say: Problems only
@@ -240,7 +290,9 @@ final class SectionProblems {
     func reset() {
         records = [:]
         unanswered = [:]
+        hiddenPagesLinked = [:]
         announced = [:]
+        announce = SectionProblems.tellVoiceOver
         tabs = [:]
         unticked = [:]
         keys = [:]

@@ -230,6 +230,13 @@ nonisolated struct LinksChecklistAnswered: Sendable, Equatable {
 
     // MARK: - Stored properties
 
+    /// The step the list's Publish makes: "Undo Publish Pages That Links
+    /// Lead To".
+    static let publishActionKey: String = "answerTheLinksChecklist"
+
+    /// The step the band's Dismiss makes: "Undo Dismiss" (#991, ruling 152).
+    static let dismissActionKey: String = "dismissHiddenPagesLine"
+
     let offered: Set<String>
     let leftUnticked: Set<String>
 
@@ -265,8 +272,12 @@ nonisolated struct LinksChecklistAnswered: Sendable, Equatable {
     /// wins between two windows: the worst outcome is being asked once more.
     ///
     /// Through the door (#899, U3): planned into `step` when the answer is
-    /// part of a larger step (Publish's pages), otherwise one step of its own.
-    func write(courseDirectory: URL, section: Int, at moment: Date = Date(), into step: JournaledStep? = nil) throws {
+    /// part of a larger step (Publish's pages), otherwise one step of its
+    /// own, named by `actionKey`.
+    func write(
+        courseDirectory: URL, section: Int, at moment: Date = Date(), into step: JournaledStep? = nil,
+        actionKey: String = LinksChecklistAnswered.publishActionKey
+    ) throws {
         let url: URL = LinksChecklistAnswered.fileURL(courseDirectory: courseDirectory, section: section)
         let formatter: ISO8601DateFormatter = ISO8601DateFormatter()
         let object: [String: Any] = [
@@ -282,7 +293,7 @@ nonisolated struct LinksChecklistAnswered: Sendable, Equatable {
         }
         let own: JournaledStep = JournaledStep(
             courseCode: courseDirectory.lastPathComponent, courseDirectory: courseDirectory,
-            section: section, maker: UndoStepMaker.sheet("answerTheLinksChecklist")
+            section: section, maker: UndoStepMaker.sheet(actionKey)
         )
         own.write(data, to: url)
         try own.make()

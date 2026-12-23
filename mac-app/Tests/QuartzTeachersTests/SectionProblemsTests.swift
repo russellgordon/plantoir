@@ -401,6 +401,18 @@ final class SectionProblemsTests: XCTestCase {
         XCTAssertEqual(findings.components(separatedBy: "linksChecklist = ").count - 1, 1)
         XCTAssertTrue(try body(of: "func reviewTheHiddenPages(", in: findings).contains("linksChecklist = "))
         XCTAssertFalse(findings.contains("OutcomeIsUp"), "what a build found puts up an alert")
+        // And only the band's button is given that press: nothing that reads
+        // what a build found, or shows the section, may name it.
+        var named: [String] = []
+        for file in try everyViewSource() {
+            for line in file.components(separatedBy: "\n") where line.contains("reviewTheHiddenPages") {
+                named.append(line.trimmingCharacters(in: .whitespaces))
+            }
+        }
+        XCTAssertEqual(
+            named.sorted(), ["func reviewTheHiddenPages() {", "reviewHiddenPages: reviewTheHiddenPages,"],
+            "something but the press of Review… opens the list"
+        )
 
         // The one alert left is a repair's outcome, after a press.
         XCTAssertEqual(view.components(separatedBy: "repairOutcomeIsUp = true").count - 1, 2)
@@ -563,6 +575,22 @@ final class SectionProblemsTests: XCTestCase {
         let url: URL = SectionProblemsRecord.url(courseFolder: course.directoryURL, sectionNumber: section)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: url)
+    }
+
+    /// The source of every file under the app's `Views`.
+    func everyViewSource() throws -> [String] {
+        let views: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views")
+        let walk: FileManager.DirectoryEnumerator = try XCTUnwrap(
+            FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil)
+        )
+        var sources: [String] = []
+        for case let url as URL in walk where url.pathExtension == "swift" {
+            sources.append(try String(contentsOf: url, encoding: .utf8))
+        }
+        XCTAssertGreaterThan(sources.count, 50)
+        return sources
     }
 
     func readSource(_ relativePath: String) throws -> String {
