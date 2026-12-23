@@ -187,6 +187,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.wording</c>, by key: missing here or said differently (<c>ReferenceCourseTests.EverySentenceIsTheContracts</c>).</summary>
     internal const string ShelfWording = "shared-rules.json → referenceCourses.wording";
 
+    /// <summary><c>shared-rules.json</c> → <c>undo.wording.refusedForAnotherChange</c>, by key: a sentence whose action is not here yet (<c>RefusedForAnotherChangeTests.TheContractsKeysAreTheSentencesSaidHere</c>).</summary>
+    internal const string RefusedForAnotherChangeWording = "shared-rules.json → undo.wording.refusedForAnotherChange";
+
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.importing.wording</c>, by key: missing here or said differently (<c>ReferenceImportTests.EverySentenceIsTheContracts</c>).</summary>
     internal const string ImportWording = "shared-rules.json → referenceCourses.importing.wording";
 
@@ -676,6 +679,7 @@ internal static class NamedGapLedger
              "the same code in one made group", "the same code in a made group and in a year group",
              "the same code in two made groups"),
         Owed(ShelfWording, 827, V200, Reason827, "codeAlreadyInThatGroup"),
+        Owed(RefusedForAnotherChangeWording, 827, V200, Reason827, "removeGroup"),
         Owed(SubjectMenuItems, 827, V200, Reason827, "moveToGroup"),
         // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
         // sentence; Windows has no Replace It… yet.

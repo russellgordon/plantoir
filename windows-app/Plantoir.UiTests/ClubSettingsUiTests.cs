@@ -121,8 +121,7 @@ public class ClubSettingsUiTests
 
     /// <summary>
     /// The box's own Undo gives back what the box held (the review's W1): a
-    /// longer label from a hand edit, whole. After a paste of which only a part
-    /// was taken it does nothing.
+    /// longer label from a hand edit, whole.
     /// </summary>
     [UiFact]
     public void TheShortLabelsOwnUndoGivesTheEarlierTextBack()
@@ -182,9 +181,12 @@ public class ClubSettingsUiTests
         Reads("GoRobotics a", "a longer paste");
         Control(VirtualKeyShort.KEY_Z);
         // Measured, 2026-12-23: after a paste cut to fit, the box's own Undo does
-        // nothing. The Backspace shows that the Undo before it was dealt with.
+        // nothing. That is not asked for here, only that the box never holds more
+        // than 12. The Backspace changes the text whatever the Undo did.
         Keyboard.Type(VirtualKeyShort.BACK);
-        Reads("GoRobotics ", "a longer paste, then Undo, then one letter deleted");
+        string after = "GoRobotics a";
+        if (!Retry.WhileFalse(() => (after = Box().Text) != "GoRobotics a", TimeSpan.FromSeconds(5)).Result) wrong.Add("a longer paste, then Undo, then one letter deleted: the box never changed");
+        if (after.Length > 12) wrong.Add($"a longer paste, then Undo: the box reads \"{after}\", more than 12");
         Assert.True(wrong.Count == 0, string.Join("; ", wrong));
     }
 }

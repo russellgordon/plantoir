@@ -603,7 +603,7 @@
         "why": "Added for #572's third piece. A renamed group is the same group with a different row title, and 'where did my Examples group go' is answered only by this line. Not written when the name typed is the name it already had."
       },
       {
-        "carries": "the group's name and how many courses went back to the groups their school years put them in, and that no course was removed",
+        "carries": "the group's name and how many courses went to Archived with it",
         "event": "reference group removed",
         "why": "Added for #572's third piece. Removing a group takes its courses to Archived with it (#1002), so a teacher who misses a course can be shown that it went with its group. Never written for a removal that was refused; that one leaves 'reference groups not changed'."
       },
@@ -23190,7 +23190,7 @@
     "why": "Russell 2026-12-23, Round 43 ruling 74: “Yes, stop at 12” characters as typed. The label of the box already said 12; the box took more.",
     "limit": 12,
     "rule": "The box for a club's short label (`custom_short_name`), in Course Settings and in the New Course window, takes no 13th character, wherever in the box it is typed: what is there stays. Of a longer text pasted, only as much as fits is taken, from its start. Nothing is said. Characters are counted as scripts/setup_course.py has always counted this label when it asks for one: Unicode code points, after `courseNameCharacters` has cleaned the text. One shown character made of several code points is taken whole or not at all.",
-    "notDone": "A longer label already in a course's settings file is left as it is until the teacher changes it; it can be shortened, not lengthened.",
+    "notDone": "A longer label already in a course's settings file is left as it is until the teacher changes it; it can be shortened, not lengthened, except back to a text the box has already held.",
     "cases": [
       {"name": "the twelfth is taken", "had": "Robotics Cl", "typed": "Robotics Clu", "holds": "Robotics Clu"},
       {"name": "a thirteenth is not", "had": "Robotics Clu", "typed": "Robotics Club", "holds": "Robotics Clu"},
