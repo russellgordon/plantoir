@@ -86,6 +86,7 @@ struct MainWindowView: View {
         // sidebar: the section window's toolbar button is reachable with the
         // sidebar collapsed (#457, the HIG sweep).
         .modifier(LockedPagesNoteAlert())
+        .modifier(BackupSpaceAlert())
         // Obsidian's add-ons for diagrams and graphs (#495): asked by the
         // same route, before Obsidian opens, and on the window for the same
         // reason.

@@ -55,6 +55,9 @@ enum CourseArchiver {
             for: occasion
         )
         pruneBackups(forCourseCode: course.code, coursesDirectoryURL: coursesDirectoryURL)
+        // The limit on what the folder's backups use (#1063), after the
+        // fives. Not awaited: a saved copy never waits for it.
+        BackupSpaceKeeper.start(after: backupURL, for: occasion, coursesDirectoryURL: coursesDirectoryURL)
         return backupURL
     }
 

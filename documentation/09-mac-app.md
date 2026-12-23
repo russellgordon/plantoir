@@ -4666,7 +4666,7 @@ brought to match in stage 3.
 
   **The width changes with the pane too (#1028).** As in Safari's
   Settings, choosing a pane gives the window that pane's width: Assistant
-  650, Obsidian 580, Other Assistants 560, Preview and Deploying 540.
+  650, Obsidian 580, Other Assistants 560, Preview, Deploying and Backups 540.
   Nothing is stored and the window has no resize handle. A wider pane
   grows the window to the right from its left edge, so the rule above
   holds across the screen as well (`leftAfterResize`,
@@ -14445,8 +14445,23 @@ a restore or an import, and the shared Media store's own accounting (its trail
 lines carry counts, no size, since 785b-7's lows). `backups.sizeCases` and the two `assist-wording.json` keys
 `backupSizeCouldNotBeRead` and `backupSizeCouldNotBeReadShort` were removed
 with Windows' piece `2026-12-07-windows-no-backup-shows-a-size`, with the
-Mac's two constants that fed them. #1063 (the cap)
-builds its own count against the store when it is built.
+Mac's two constants that fed them.
+
+**The limit on the space backups use (#1063).** Settings ▸ Backups is the one
+place it is shown, and the one alert about it. `BackupSpaceLimit` is the
+choice, `BackupSpace` the count and the rule (`backups.spaceLimit` in
+`contracts/course-management.json`), `BackupSpaceKeeper` the pass started
+after every saved copy, not awaited. What a backup uses is its zip and the
+shared pictures it lists, each picture once for the folder; removing one of
+two backups that list the same pictures frees only its zip. The pass measures
+off the main actor, then asks who holds a backup and moves files to the Trash
+in ONE turn of the main actor, so a hold taken during the measuring is seen.
+When the backups cannot be made to fit, nothing is removed: taking Plantoir's
+own away would cost the teacher ways back and still leave them over (R43-92).
+It is not a step on the Undo list, being no action of the teacher's; the Trash
+is the way back. Rejected: counting a picture no backup lists (the sweep takes
+it within a day or so, and backups would go to make room for it), and the
+delete door (it is an Undo step and speaks to the teacher).
 
 **Deleting several.** `WorkspaceModel.deleteBackups` removes each permanently,
 as the single delete always did (the single delete is now its one-item case),

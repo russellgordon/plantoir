@@ -449,6 +449,10 @@ class WorkspaceModel {
     /// on the picker, or as an alert when the window keeps a folder.
     var folderNotOpened: FolderNotOpened?
 
+    /// The one alert about the space backups use, waiting for this window
+    /// (#1063, `BackupSpaceAlert`).
+    var backupSpaceNotice: BackupSpaceNotice?
+
     /// Which courses' sidebar disclosure triangles are open, and whether
     /// the Archived group is — per window, remembered with the folder so
     /// a restored window shows the same courses unfolded.
@@ -4341,7 +4345,7 @@ class WorkspaceModel {
 
     /// Clears a selection or a confirmation that names a backup no longer in
     /// the list.
-    private func letGoOfBackupsThatAreGone() {
+    func letGoOfBackupsThatAreGone() {
         var listed: Set<String> = []
         for item in backupItems {
             listed.insert(item.id)

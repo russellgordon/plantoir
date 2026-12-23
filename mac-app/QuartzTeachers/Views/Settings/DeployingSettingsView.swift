@@ -235,6 +235,8 @@ enum SettingsPane: String {
     /// Obsidian's add-ons for diagrams and graphs (#495).
     case obsidian
     case deploying
+    /// How much space backups may use (#1063).
+    case backups
     /// Claude Code, Codex and GitHub Copilot, set up from inside Plantoir (#855).
     case otherAssistants
 
@@ -260,6 +262,8 @@ enum SettingsPane: String {
         case .obsidian:
             return 580
         case .deploying:
+            return 540
+        case .backups:
             return 540
         case .otherAssistants:
             return 560

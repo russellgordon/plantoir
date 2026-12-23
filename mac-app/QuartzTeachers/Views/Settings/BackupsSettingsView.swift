@@ -1,0 +1,170 @@
+import AppKit
+import SwiftUI
+
+/// Plantoir ▸ Settings ▸ Backups (#1063, R43-80 and R43-92): what the
+/// backups of the working folder in front use, and how much they may.
+///
+/// The one place the space backups use is shown. With more than one working
+/// folder open, the front one's name is above the line.
+struct BackupsSettingsView: View {
+
+    // MARK: - Types
+
+    /// The working folder in front, as the pane shows it.
+    struct FrontFolder: Equatable {
+
+        // MARK: - Stored properties
+
+        let coursesDirectoryURL: URL
+
+        /// Its name, or nil when it is the only folder open.
+        let name: String?
+
+        /// Its backups' names, so the pane counts again when they change.
+        let backupIDs: [String]
+    }
+
+    // MARK: - Stored properties
+
+    @State var settings: AppSettings = AppSettings.shared
+
+    @State var frontFolder: FrontFolder?
+
+    /// What that folder's backups use, or nil until they are measured.
+    @State var entries: [BackupSpace.Entry]?
+
+    // MARK: - Computed properties
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker(usesLabel, selection: $settings.backupSpaceLimit) {
+                        ForEach(BackupSpaceLimit.allCases) { limit in
+                            Text(limit.title).tag(limit)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("backupSpaceLimitPicker")
+                    if let overTheLimit {
+                        Label(overTheLimit, systemImage: "exclamationmark.triangle")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("backupsOverTheLimit")
+                    }
+                }
+            } header: {
+                if let name = frontFolder?.name {
+                    Text(name)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            followTheFrontFolder()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeMainNotification)) { _ in
+            followTheFrontFolder()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            followTheFrontFolder()
+        }
+        .onChange(of: BackupsSettingsView.backupIDsOfEveryWindow()) {
+            followTheFrontFolder()
+        }
+        .task(id: frontFolder) {
+            await measure()
+        }
+        .onChange(of: settings.backupSpaceLimit) {
+            ActivityTrail.note(.backupSpaceLimitChosen, BackupsSettingsView.limitChangedWords)
+        }
+        // `.contain` BEFORE the identifier (#353): without it SwiftUI puts
+        // the container's identifier on every element inside it.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("backupsSettings")
+    }
+
+    /// "Backups use 640 MB", or the pane's own name while there is no
+    /// folder to count or the count is not in yet.
+    private var usesLabel: String {
+        guard let entries else {
+            return BackupSpaceWording.paneTitle
+        }
+        return BackupSpaceWording.uses(BackupSpace.inUse(entries))
+    }
+
+    private var overTheLimit: String? {
+        return BackupsSettingsView.overTheLimit(entries: entries ?? [], limit: settings.backupSpaceLimit)
+    }
+
+    // MARK: - Functions
+
+    /// The trail's words for a new choice: never a size.
+    static let limitChangedWords: String = "Settings ▸ Backups — changed how much space backups may use"
+
+    /// The line under the menu, only while the teacher's own backups alone
+    /// pass the limit.
+    static func overTheLimit(entries: [BackupSpace.Entry], limit: BackupSpaceLimit) -> String? {
+        let teachersOwn: Int64 = BackupSpace.inUseByTheTeachersOwn(entries)
+        guard let limitBytes = limit.bytes, teachersOwn > limitBytes else {
+            return nil
+        }
+        return BackupSpaceWording.overTheLimit(teachersOwn: teachersOwn)
+    }
+
+    /// The folder to count: `front`'s, named only when `models` have more
+    /// than one working folder open between them.
+    static func frontFolder(front: WorkspaceModel?, among models: [WorkspaceModel]) -> FrontFolder? {
+        guard let coursesDirectoryURL = front?.coursesDirectoryURL else {
+            return nil
+        }
+        var openFolders: Set<String> = []
+        for model in models {
+            if let theirs = model.coursesDirectoryURL {
+                openFolders.insert(BackupSpace.comparablePath(theirs))
+            }
+        }
+        var name: String?
+        if openFolders.count > 1 {
+            name = coursesDirectoryURL.deletingLastPathComponent().lastPathComponent
+        }
+        var backupIDs: [String] = []
+        for item in front?.backupItems ?? [] {
+            backupIDs.append(item.id)
+        }
+        return FrontFolder(coursesDirectoryURL: coursesDirectoryURL, name: name, backupIDs: backupIDs)
+    }
+
+    private static func backupIDsOfEveryWindow() -> [String] {
+        var ids: [String] = []
+        for model in WorkspaceModel.windowModels {
+            for item in model.backupItems {
+                ids.append(item.id)
+            }
+        }
+        return ids
+    }
+
+    private func followTheFrontFolder() {
+        let found: FrontFolder? = BackupsSettingsView.frontFolder(
+            front: UndoMenuState.frontmostWindowModel(), among: WorkspaceModel.windowModels
+        )
+        if found?.coursesDirectoryURL != frontFolder?.coursesDirectoryURL {
+            entries = nil
+        }
+        frontFolder = found
+    }
+
+    private func measure() async {
+        guard let frontFolder else {
+            return
+        }
+        let measured: [BackupSpace.Entry] = await BackupSpace.measured(
+            inCoursesDirectory: frontFolder.coursesDirectoryURL
+        )
+        if !Task.isCancelled {
+            entries = measured
+        }
+    }
+}

@@ -1142,6 +1142,13 @@ nonisolated enum ActivityTrail {
         /// never carries. Never a Media file's name is put there by Plantoir.
         case backupCouldNotBeSaved = "backup could not be saved"
 
+        /// The limit on what a working folder's backups use moved Plantoir's
+        /// own oldest ones to the Trash, or could not (#1063). Never a size.
+        case backupsMovedForSpace = "backups moved to the Trash for space"
+
+        /// The teacher chose another limit in Settings ▸ Backups (#1063).
+        case backupSpaceLimitChosen = "backup space limit chosen in Settings"
+
         /// The shared Media store was swept (#785): how many pictures no
         /// backup needs were removed; or that none were, and why (a backup
         /// or a file could not be read). No size and no word of how pictures

@@ -145,6 +145,18 @@ nonisolated enum BackupOccasion: Hashable, Sendable {
         }
     }
 
+    /// Whether Plantoir saved the copy on its own, rather than the teacher
+    /// pressing Back Up. Only such a copy makes room for itself under the
+    /// limit on what backups use (#1063).
+    var isPlantoirsOwn: Bool {
+        switch self {
+        case .teacherPressedBackUp:
+            return false
+        case .beforeAnAction, .assistant, .menu:
+            return true
+        }
+    }
+
     /// Whether the copy keeps each Media file once, in the working folder's
     /// shared store (#785, Russell's ruling 2026-11-13): every copy Plantoir
     /// saves on its own does; a Back Up the teacher pressed is a whole zip
