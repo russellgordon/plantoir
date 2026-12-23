@@ -162,6 +162,90 @@ public sealed class TrailLinesContractTests : IDisposable
         }
     }
 
+    // ---- The short label and the section labels (#880, the mac's #822) --------
+
+    /// <summary>
+    /// Every <c>labelCases</c> row read through <see cref="CourseConfiguration"/>:
+    /// the short label cleaned and untrimmed, as the mac reads it, and a
+    /// section's own label exactly as the build shows it. The course-wide
+    /// <c>emojis.default</c> is not read by either app, so its row is checked
+    /// for the short label only.
+    /// </summary>
+    [Fact]
+    public void EveryLabelCaseReadsCleaned()
+    {
+        var cases = CourseNameCharacters()["labelCases"]!.AsArray();
+        Assert.True(cases.Count >= 9);
+        int sectionLabels = 0;
+        foreach (var testCase in cases)
+        {
+            string name = testCase!["name"]!.ToString();
+            var config = testCase["config"]!;
+            int section = testCase["section"]!.GetValue<int>();
+            var configuration = CourseConfiguration.FromBytes(System.Text.Encoding.UTF8.GetBytes(config.ToJsonString()));
+
+            string rawShort = config["custom_short_name"]?.ToString() ?? "";
+            Assert.True(OneLineText.Cleaned(rawShort) == configuration.CustomShortName, $"{name}: {Units(configuration.CustomShortName)}");
+            if (config["emojis"]?["sections"]?["section" + section] is null) continue;
+            sectionLabels++;
+            string expect = testCase["expectSectionLabel"]!.ToString();
+            Assert.True(expect == configuration.Emoji(section), $"{name}: {Units(configuration.Emoji(section))}");
+        }
+        Assert.Equal(4, sectionLabels);
+    }
+
+    /// <summary>
+    /// Setting either label stores it cleaned, and any Save heals both in a
+    /// file a script or a hand edit left them dirty in, whatever was edited.
+    /// </summary>
+    [Fact]
+    public void TheLabelsAreSetAndSavedCleaned()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "plantoir-labels-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = Path.Combine(folder, "course_config.json");
+            File.WriteAllText(path, "{\"course_code\": \"CODING\", \"custom_short_name\": \"Code\\nClub\\u202e\", " +
+                "\"emojis\": {\"sections\": {\"section1\": \"\\u202e📚\\u2066\", \"section2\": \"🔬\"}}, \"footer_html\": \"\"}");
+            var configuration = CourseConfiguration.Load(path);
+            configuration.FooterHtml = "<p>Room 204</p>";
+            configuration.Write(path);
+
+            var written = JsonNode.Parse(File.ReadAllText(path))!;
+            Assert.Equal("Code Club", written["custom_short_name"]!.ToString());
+            Assert.Equal("📚", written["emojis"]!["sections"]!["section1"]!.ToString());
+            Assert.Equal("🔬", written["emojis"]!["sections"]!["section2"]!.ToString());
+            Assert.Equal("<p>Room 204</p>", written["footer_html"]!.ToString());
+
+            configuration.CustomShortName = "Robots\u202e\n";
+            configuration.SetEmoji(2, "\u2066C\u202eS");
+            configuration.Write(path);
+            written = JsonNode.Parse(File.ReadAllText(path))!;
+            Assert.Equal("Robots ", written["custom_short_name"]!.ToString());
+            Assert.Equal("CS", written["emojis"]!["sections"]!["section2"]!.ToString());
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    /// <summary>
+    /// The New Course window writes the short label cleaned and then trimmed,
+    /// the section labels cleaned, and no short label for a course that is not
+    /// a club (the mac's <c>shortLabelToWrite</c> and <c>sectionLabelToWrite</c>).
+    /// </summary>
+    [Fact]
+    public void TheNewCourseWindowWritesTheLabelsCleaned()
+    {
+        Assert.Equal("Code Club", CourseConfiguration.NewCourseShortLabel("Code\nClub\0", isClub: true));
+        Assert.Equal("", CourseConfiguration.NewCourseShortLabel("\u202e\n", isClub: true));
+        Assert.Equal("", CourseConfiguration.NewCourseShortLabel("Code Club", isClub: false));
+        Assert.Equal("📚", CourseConfiguration.NewCourseSectionLabel("📚\u202e"));
+
+        string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        Assert.Contains("CourseConfiguration.NewCourseShortLabel(_shortBox.Text, IsClubCode(code))", window);
+        Assert.Contains("PerSection(_ => CourseConfiguration.NewCourseSectionLabel(_emoji))", window);
+    }
+
     /// <summary>
     /// A unit plan's name is put on one line with the course-name rule first,
     /// as the mac's is (<see cref="UnitPlans.OneLine"/>): every <c>cases</c>

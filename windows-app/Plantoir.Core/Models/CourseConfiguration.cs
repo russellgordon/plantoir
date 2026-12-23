@@ -183,6 +183,7 @@ public sealed class CourseConfiguration
         // for a key this copy did not change, which would keep a raw name.
         if (written["course_name"] is JValue { Type: JTokenType.String } storedName)
             written["course_name"] = OneLineText.CourseName((string)storedName!);
+        CleanLabels(written);   // and both labels, for the same reason (#880)
         return (written, Serialize(written), kept, replaced);
     }
 
@@ -923,11 +924,26 @@ public sealed class CourseConfiguration
         set => _values["course_name"] = OneLineText.CourseName(value);
     }
 
+    /// <summary>
+    /// A club's short label, cleaned where it is read and where it is set, as
+    /// <see cref="CourseName"/> is (#880, the mac's #822). Not trimmed.
+    /// </summary>
     public string CustomShortName
     {
-        get => StringValue("custom_short_name");
-        set => _values["custom_short_name"] = value;
+        get => OneLineText.Cleaned(StringValue("custom_short_name"));
+        set => _values["custom_short_name"] = OneLineText.Cleaned(value);
     }
+
+    /// <summary>
+    /// The short label the New Course window writes: cleaned BEFORE it is
+    /// trimmed (<c>courseNameCharacters.noTrimming</c>), and none for a course
+    /// that is not a club (the mac's <c>shortLabelToWrite</c>).
+    /// </summary>
+    public static string NewCourseShortLabel(string typed, bool isClub) =>
+        isClub ? OneLineText.Cleaned(typed).Trim() : "";
+
+    /// <summary>The label the New Course window writes for each section, cleaned (the mac's <c>sectionLabelToWrite</c>).</summary>
+    public static string NewCourseSectionLabel(string chosen) => OneLineText.Cleaned(chosen);
 
     /// <summary>
     /// Where publishes go: "netlify" (the default) or "local_folder" — a
@@ -1635,14 +1651,38 @@ public sealed class CourseConfiguration
 
     // ---- Per-section nested maps ({key: {"sections": {"sectionN": v}}}) --
 
+    /// <summary>
+    /// A section's label beside the title as the build shows it: cleaned, then
+    /// trimmed, and the book when nothing is left
+    /// (<c>courseNameCharacters.labelCases</c>, #880). Trimmed because the
+    /// field compares its first character with this one's: a stray control
+    /// read as a leading space would be saved over merely by passing through.
+    /// </summary>
     public string Emoji(int section)
     {
-        string raw = NestedString("emojis", "sections", SectionKey(section));
-        return raw.Length == 0 ? "📚" : raw;
+        string label = OneLineText.Cleaned(NestedString("emojis", "sections", SectionKey(section))).Trim();
+        return label.Length == 0 ? "📚" : label;
     }
 
     public void SetEmoji(int section, string emoji) =>
-        SetNestedValue("emojis", "sections", SectionKey(section), emoji);
+        SetNestedValue("emojis", "sections", SectionKey(section), OneLineText.Cleaned(emoji));
+
+    /// <summary>
+    /// The short label and every section's label in <paramref name="settings"/>,
+    /// cleaned (#880, the mac's <c>cleanLabels(in:)</c>). A key that is absent,
+    /// or not text, is left as it is.
+    /// </summary>
+    private static void CleanLabels(JObject settings)
+    {
+        if (settings["custom_short_name"] is JValue { Type: JTokenType.String } shortLabel)
+            settings["custom_short_name"] = OneLineText.Cleaned((string)shortLabel!);
+        if (settings["emojis"] is not JObject emojis || emojis["sections"] is not JObject sections) return;
+        foreach (var section in sections.Properties())
+        {
+            if (section.Value is JValue { Type: JTokenType.String } label)
+                section.Value = OneLineText.Cleaned((string)label!);
+        }
+    }
 
     /// <summary>
     /// The destination types that have a site address, so the only ones a
