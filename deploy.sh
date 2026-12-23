@@ -1820,6 +1820,12 @@ KEEP_REPLACED_IN=""
 # a section's first deploy stands in for the class site. deploy.py uploads
 # it to the section's recorded website and nothing is built or recorded.
 ONE_PAGE=""
+# --report-preflight-changes <file> (#1097), Plantoir's own use: a rebuild this
+# deploy makes, here or in deploy.py, writes nothing inside the course and
+# writes what it would have changed to that file (preview.sh's flag, passed
+# on), so the app makes it part of the deploy's one step. A deploy typed in
+# Terminal passes none, and its rebuild writes in the course as before.
+REPORT_PREFLIGHT_CHANGES=""
 TARGET="netlify"
 # Whether --target was typed. Without it, and without --to-folder, the
 # destination comes from the course's own settings (#668, below).
@@ -1880,6 +1886,11 @@ while [[ $# -gt 0 ]]; do
       ONE_PAGE="$2"; shift ;;
     --one-page=*)
       ONE_PAGE="${1#*=}" ;;
+    --report-preflight-changes)
+      if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
+      REPORT_PREFLIGHT_CHANGES="$2"; shift ;;
+    --report-preflight-changes=*)
+      REPORT_PREFLIGHT_CHANGES="${1#*=}" ;;
     --diagnose) DIAGNOSE="--diagnose" ;;
     --non-interactive) NON_INTERACTIVE="true" ;;
     --team|--team-slug)
@@ -2844,6 +2855,9 @@ if [[ -n "$_REBUILD_FOR" ]]; then
   esac
   _TOOLCHAIN_EXTRA=()
   if [[ "$NON_INTERACTIVE" == "true" ]]; then _TOOLCHAIN_EXTRA+=(--non-interactive); fi
+  if [[ -n "$REPORT_PREFLIGHT_CHANGES" ]]; then
+    _TOOLCHAIN_EXTRA+=(--report-preflight-changes "$REPORT_PREFLIGHT_CHANGES")
+  fi
   # The same image this run compares with, or the build would stamp another.
   if [[ -n "$OVERRIDE_IMAGE" ]]; then _TOOLCHAIN_EXTRA+=(--image "$OVERRIDE_IMAGE"); fi
   # `|| _rc=$?` for the reasons written at the preview rebuild below.
@@ -3056,6 +3070,9 @@ if [[ -n "$TO_FOLDER" ]]; then
     # script would then publish, successfully, against the wrong one.
     _PREVIEW_EXTRA=()
     if [[ "$NON_INTERACTIVE" == "true" ]]; then _PREVIEW_EXTRA+=(--non-interactive); fi
+    if [[ -n "$REPORT_PREFLIGHT_CHANGES" ]]; then
+      _PREVIEW_EXTRA+=(--report-preflight-changes "$REPORT_PREFLIGHT_CHANGES")
+    fi
     # `|| _rc=$?`, and BOTH halves of that are load-bearing under this script's
     # `set -euo pipefail` (line 2). Two wrong shapes were shipped here in turn,
     # so both are written down:
@@ -6102,6 +6119,7 @@ docker exec $_EXEC_TTY \
   -e TARGET="${TARGET}" \
   -e CF_ACCOUNT="${CF_ACCOUNT}" \
   -e ONE_PAGE="${ONE_PAGE}" \
+  -e REPORT_PREFLIGHT_CHANGES="${REPORT_PREFLIGHT_CHANGES}" \
   -e PLANTOIR_PAGES_ALREADY_ASKED=1 \
   -e PAT_FILE="${DEPLOY_PAT_FILE}" \
   "$CONTAINER_NAME" \
@@ -6116,6 +6134,10 @@ docker exec $_EXEC_TTY \
     # The one page (#1071 D4c) as one word whatever its folder is called
     # (the builds folder is under "Application Support"), so never in opts.
     if [ -n "$ONE_PAGE" ]; then set -- --one-page "$ONE_PAGE"; else set --; fi;
+    # The report file (#1097) the same way: it is in the builds folder too.
+    if [ -n "$REPORT_PREFLIGHT_CHANGES" ]; then
+      set -- "$@" --report-preflight-changes "$REPORT_PREFLIGHT_CHANGES";
+    fi;
     # The course in double quotes: a code may carry one space ("AP CALC"),
     # and unquoted it reached deploy.py as two words (#378 review N1).
     if [ "$TARGET" = "cloudflare" ]; then

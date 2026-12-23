@@ -59,9 +59,15 @@ class MultiDestinationDeployRunner {
     /// The report this run's build handed over instead of writing its
     /// preflight's changes in the course (#1071 D3b), read and checked as a
     /// preview's is, held until the legs finish: it lands in the deploy's
-    /// step or not at all. Nil when the build was skipped, gave no report,
-    /// or the report did not read.
+    /// step or not at all. The newest one that read: a rebuild a leg makes
+    /// for itself reports the same course again, whole, so its report takes
+    /// the place of the one before (#1097). Nil when nothing was built, no
+    /// build gave a report, or none read.
     var heldPreflightReport: PreviewSettingsStep.Report?
+
+    /// The runner whose build gave the held report: its console shows the
+    /// report's sentences, and it holds the report's activity lines.
+    var heldPreflightReportRunner: ScriptRunner?
 
     var currentLegIndex: Int = 0
     var isRunning: Bool = false
@@ -373,13 +379,7 @@ class MultiDestinationDeployRunner {
                 // assistant's deploy is no step (Round 27), so its build
                 // writes them as before.
                 if workingFolder != nil && !maker.appendsNothing {
-                    let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: workingDirectory)
-                    runner.preflightReportFile = reportFile
-                    runner.answersThePreflightLater = true
-                    runner.whenPreflightReports = { [weak self] (line: String) -> [String]? in
-                        self?.heldPreflightReport = PreviewSettingsStep.report(line: line, file: reportFile)
-                        return nil
-                    }
+                    let reportFile: URL = holdTheReport(of: runner, workingDirectory: workingDirectory)
                     buildArguments = PreviewSettingsStep.appPreviewArguments(buildArguments, reportFile: reportFile)
                 }
                 runner.run(
@@ -442,13 +442,21 @@ class MultiDestinationDeployRunner {
             if destination.type == "local_folder", let workingFolder, !maker.appendsNothing {
                 keptPlaces[index] = UndoDeployRecord.newKeptPlace(forWorkingFolder: workingFolder)
             }
+            // A rebuild the leg makes for itself reports its changes the
+            // same way, in a file of the leg's own (#1097): deploy.py builds
+            // again for each web host's address.
+            var legsReportFile: URL?
+            if workingFolder != nil && !maker.appendsNothing {
+                legsReportFile = holdTheReport(of: runner, workingDirectory: workingDirectory)
+            }
             let arguments: [String] = DeployCommand.arguments(
                 courseCode: course.code,
                 sectionNumber: sectionNumber,
                 destination: destination,
                 cloudflareAccountID: cloudflareAccountID,
                 unattended: unattended,
-                keepReplacedIn: keptPlaces[index]
+                keepReplacedIn: keptPlaces[index],
+                reportFile: legsReportFile
             )
             runner.run(
                 scriptNamed: DeployCommand.scriptName,
@@ -487,6 +495,24 @@ class MultiDestinationDeployRunner {
         )
     }
 
+    /// Names a new report file for the script `runner` is about to run, and
+    /// holds the report its build writes there until the legs finish. A
+    /// report that does not read leaves the one already held.
+    func holdTheReport(of runner: ScriptRunner, workingDirectory: URL) -> URL {
+        let reportFile: URL = PreviewSettingsStep.newReportFile(forWorkingFolder: workingDirectory)
+        runner.preflightReportFile = reportFile
+        runner.answersThePreflightLater = true
+        runner.whenPreflightReports = { [weak self, weak runner] (line: String) -> [String]? in
+            guard let self, let report = PreviewSettingsStep.report(line: line, file: reportFile) else {
+                return nil
+            }
+            self.heldPreflightReport = report
+            self.heldPreflightReportRunner = runner
+            return []
+        }
+        return reportFile
+    }
+
     /// Records the deploy as ONE step on the list of the section's own
     /// working folder, once its last leg has finished (#1071 D3a,
     /// `undo.deployStep`): one `website` op per web-host leg that succeeded,
@@ -514,11 +540,17 @@ class MultiDestinationDeployRunner {
         // The build's report is answered once, here, whatever happens:
         // shown only when it landed (#1071 D3b).
         let report: PreviewSettingsStep.Report? = heldPreflightReport
+        let reportRunner: ScriptRunner? = heldPreflightReportRunner
         heldPreflightReport = nil
+        heldPreflightReportRunner = nil
         var landedSentences: [String]?
         defer {
-            if let buildRunner = legs.first?.runner {
-                buildRunner.answerTheHeldPreflight(landedSentences)
+            for leg in legs {
+                if leg.runner === reportRunner {
+                    leg.runner.answerTheHeldPreflight(landedSentences)
+                } else {
+                    leg.runner.answerTheHeldPreflight(nil)
+                }
             }
         }
         guard outcome.anySucceeded, let workingFolder else {

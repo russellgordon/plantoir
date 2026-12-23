@@ -2650,6 +2650,19 @@
         "why" : "An Undo of a first deploy keeps the website's address and shows one page in place of the class site; a second uploader would be a second set of rules for the hosts, so the one page goes through deploy.py. The token reaches it only as the launcher hands every token over (a file read inside the container), never in an argument list, a log or an error."
       },
       {
+        "flag" : "--report-preflight-changes <file>",
+        "meaning" : "Plantoir's own use (#1097): a rebuild this deploy makes for itself, by the launcher (preview --build-only) or by deploy.py (its rebuild for the destination's address, one for each web host, or of a preview's or an older Plantoir's build), is given preview's flag of the same name and this file, so it writes nothing inside the course and prints the PLANTOIR_PREFLIGHT_CHANGES: line. The path reaches preview and deploy.py as ONE word (the builds folder's path has a space). Without a value it is refused, exit 1; a deploy given no file rebuilds and writes in the course as before.",
+        "usedFor" : [
+          "every leg of a deploy the app records as a step (undo.deployStep)",
+          "every leg of a deploy set for later, when it runs"
+        ],
+        "notUsedFor" : [
+          "an outside assistant's deploy, which is no step",
+          "a deploy typed at a command line"
+        ],
+        "why" : "The course as it stands is unchanged until the deploy's step is made, so each rebuild reports the same changes again, whole. The newest report that reads takes the place of the one before it, and it alone lands in the step (undo.deployStep.step). Before this the rebuild wrote the files itself, outside the step: Undo Deploy left them, and the held report no longer matched the course and was dropped under a trail line that blamed the teacher's own typing."
+      },
+      {
         "flag" : "--image <tag>",
         "macOnly" : true,
         "meaning" : "Publish using a particular already-built image instead of the one the recipe hashes to.",

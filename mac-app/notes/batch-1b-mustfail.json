@@ -1,0 +1,83 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/RestoreSettle.swift",
+  "find": "                if hold.coursesFolder == wanted.coursesFolder && hold.stagingName == wanted.stagingName {\n                    return false\n                }\n",
+  "replace": "",
+  "classes": [
+   "RestoreRecoveryTests"
+  ],
+  "mustFail": [
+   "testASecondSettleInTheSameProgramLeavesTheRecordAlone"
+  ],
+  "breaks": "two settles of one restore in one program both move its files (#1082)"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/Undo/UndoRecovery.swift",
+  "find": "                    beingSettledElsewhere[record.step.seq] = place\n",
+  "replace": "                    _ = place\n",
+  "classes": [
+   "UndoReplaceContentsTests"
+  ],
+  "mustFail": [
+   "testAStepWhoseCourseIsBeingSettledHereIsLeftForTheNextRecovery"
+  ],
+  "breaks": "recovery judges a step by a half-moved course and clears the list (#1082)"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/RestoreSettle.swift",
+  "find": "        defer { letGo(of: hold) }\n",
+  "replace": "",
+  "classes": [
+   "RestoreRecoveryTests"
+  ],
+  "mustFail": [
+   "testASecondSettleInTheSameProgramLeavesTheRecordAlone"
+  ],
+  "breaks": "a settled restore is held for ever (#1082)"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+  "find": "                reportFile: legsReportFile\n",
+  "replace": "                reportFile: nil\n",
+  "classes": [
+   "UndoDeployPreflightTests"
+  ],
+  "mustFail": [
+   "testEachLegIsGivenAReportFileOfItsOwn",
+   "testALegsOwnRebuildLandsInTheDeploysStep",
+   "testTheNewestOfSeveralReportsLandsOnce",
+   "testARebuildOnTheBuildsOwnConsoleIsReadToo"
+  ],
+  "breaks": "a leg's own rebuild writes in the course outside the deploy's step (#1097)"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Scripting/ScriptRunner.swift",
+  "find": "                    if whenPreflightReports?(trimmed) != nil {\n                        reportedStepTrailLines = heldStepTrailLines\n                    }\n",
+  "replace": "                    if whenPreflightReports?(trimmed) != nil {\n                        reportedStepTrailLines += heldStepTrailLines\n                    }\n",
+  "classes": [
+   "UndoDeployPreflightTests"
+  ],
+  "mustFail": [
+   "testARebuildOnTheBuildsOwnConsoleIsReadToo"
+  ],
+  "breaks": "the pages dated are written twice on the activity record (#1097)"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+  "find": "                reportFile: buildReportFile\n",
+  "replace": "                reportFile: nil\n",
+  "classes": [
+   "UndoScheduledDeployRunStepTests"
+  ],
+  "mustFail": [
+   "testEveryLegOfTheRunIsGivenTheRunsReportFile"
+  ],
+  "breaks": "a deploy set for later rebuilds outside its step (#1097)"
+ }
+]
