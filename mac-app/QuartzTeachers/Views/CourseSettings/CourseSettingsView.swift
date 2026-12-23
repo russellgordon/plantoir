@@ -413,7 +413,7 @@ struct CourseSettingsView: View {
                     }
                     Spacer()
                     if !saveNotice.sectionsToPreviewAgain.isEmpty {
-                        Button("Preview Again") {
+                        Button(SpecialNames.settingsSavedWhilePreviewingButton) {
                             previewAgain(sections: sectionsStillPreviewed(offered: saveNotice.sectionsToPreviewAgain))
                         }
                         .disabled(sectionsStillPreviewed(offered: saveNotice.sectionsToPreviewAgain).isEmpty)
@@ -450,6 +450,12 @@ struct CourseSettingsView: View {
                 if let saveProblem {
                     StatusColour.blocking.sentence(saveProblem)
                         .font(.callout)
+                    if settingsSession.canTryAgain {
+                        Button(RestoreWholeCourseWording.tryAgainButton) {
+                            tryARefusedChangeAgain()
+                        }
+                        .accessibilityIdentifier("settingsTryAgainButton")
+                    }
                 } else if course.isRenamingAFolder && course.configuration.hasUnsavedChanges {
                     // Save is disabled while a Rename folder of this course
                     // runs, in any window (#899 U4b): said beside it, as a
@@ -925,6 +931,14 @@ struct CourseSettingsView: View {
         }
     }
 
+    /// Try Again, beside the sentence for a change refused because another
+    /// was under way.
+    func tryARefusedChangeAgain() {
+        saveProblem = nil
+        settingsSession.canTryAgain = false
+        settingsSession.autosave(for: course).writeWhatWasNotKept()
+    }
+
     /// Writes one finished change as one step (#986), for the autosave,
     /// which decides when, tries a failure again and says so if it must.
     func writeAFinishedChange(_ change: SettingsAutosave.Change) async -> SettingsAutosave.Outcome {
@@ -948,6 +962,7 @@ struct CourseSettingsView: View {
     /// could not do and has not said itself is `.failed`.
     func writeSettings(only change: SettingsAutosave.Change?) async -> SettingsAutosave.Outcome {
         saveProblem = nil
+        settingsSession.canTryAgain = false
         // The file's bytes before this Save: which settings a Save that
         // cannot finish would put back, and what they held (#899).
         let bytesBefore: Data? = try? Data(contentsOf: course.configFileURL)
@@ -1012,7 +1027,12 @@ struct CourseSettingsView: View {
                 replacedChangesFromElsewhere: result.replacedChangesFromElsewhere,
                 scheduledDeploys: scheduledDeploysAtSave
             )
-            saveNotice = notice
+            saveNotice = SettingsSaveNotice.showing(
+                notice, after: saveNotice,
+                stillToCome: SettingsSaveNotice.scheduledDeploysStillToCome(
+                    courseCode: course.code, workingFolder: URL(fileURLWithPath: workingFolderPath)
+                )
+            )
             var printingBefore: SettingsSaveNotice.PrintingSnapshot? = nil
             if let onDisk {
                 printingBefore = SettingsSaveNotice.PrintingSnapshot(onDisk)
@@ -1055,6 +1075,7 @@ struct CourseSettingsView: View {
                 saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(
                     course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                 ))
+                settingsSession.canTryAgain = true
                 ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
                 return .refused
             }
@@ -1131,11 +1152,16 @@ struct CourseSettingsView: View {
 
     /// Put It Back, with what is being typed left in its field (#986).
     func putBackKeepingWhatIsTyped(_ offer: SettingPutBackOffer) -> String? {
-        let keysBeingTyped: Set<String> = settingsSession.autosave(for: course).keysBeingTyped
+        let autosave: SettingsAutosave = settingsSession.autosave(for: course)
+        let keysNotWritten: Set<String> = autosave.keysNotWritten
         let onScreen: [String: Any] = course.configuration.values
         let refused: String? = CourseSettingsView.putBack(offer, course: course)
-        for key in keysBeingTyped {
+        for key in keysNotWritten {
             course.configuration.values[key] = onScreen[key]
+        }
+        if refused == nil {
+            // What was finished behind the write that stopped (#986).
+            autosave.writeWhatWasNotKept()
         }
         return refused
     }

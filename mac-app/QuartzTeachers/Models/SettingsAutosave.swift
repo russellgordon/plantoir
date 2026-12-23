@@ -166,6 +166,12 @@ final class SettingsAutosave {
         return keys
     }
 
+    /// What is on screen and not in the file: what is being typed, and what
+    /// a write could not keep.
+    var keysNotWritten: Set<String> {
+        return keysBeingTyped.union(notKept)
+    }
+
     // MARK: - Initializer
 
     /// `earlier` wrote for the same page before the course was read again: a
@@ -261,6 +267,24 @@ final class SettingsAutosave {
         }
     }
 
+    /// Writes what an earlier write could not keep, with nothing else having
+    /// changed: Try Again was pressed, or Put It Back was chosen and changes
+    /// had been waiting behind the write that stopped.
+    func writeWhatWasNotKept() {
+        var change: Change = Change()
+        for key in notKept {
+            if !fieldsBeingEdited.values.contains(key) {
+                change.take(key, from: course.configuration.values)
+            }
+        }
+        change.folders = takeFoldersToMake()
+        if change.isEmpty {
+            return
+        }
+        lastSeen = change.applied(to: lastSeen)
+        lineUp(change)
+    }
+
     // MARK: - Private helpers
 
     /// Lines up what changed since the last look as ONE change, leaving out
@@ -292,16 +316,34 @@ final class SettingsAutosave {
             }
             change.take(key, from: current)
         }
-        for folder in addedFolders {
-            if !folder.isInAChange {
-                folder.isInAChange = true
-                change.folders.append(folder)
-            }
-        }
+        change.folders = takeFoldersToMake()
         if change.isEmpty {
             return
         }
         lastSeen = change.applied(to: lastSeen)
+        lineUp(change)
+    }
+
+    /// The folders no change holds yet. One whose name has left its list
+    /// again since is forgotten, never made.
+    private func takeFoldersToMake() -> [AddedFolder] {
+        var folders: [AddedFolder] = []
+        for folder in addedFolders {
+            if folder.isInAChange {
+                continue
+            }
+            if isStillListed(folder) {
+                folder.isInAChange = true
+                folders.append(folder)
+            } else {
+                forget([folder])
+            }
+        }
+        return folders
+    }
+
+    /// Puts a change behind those waiting, and starts writing if nothing is.
+    private func lineUp(_ change: Change) {
         waiting.append(change)
         if writing == nil {
             writing = Task { @MainActor in

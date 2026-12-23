@@ -130,6 +130,63 @@ struct SettingsSaveNotice: Equatable {
         )
     }
 
+    /// What the strip shows once a write has worked out `latest`, when it was
+    /// showing `earlier` (`savingSettings.whenAChangeIsWritten.theStrip`): a
+    /// sentence that is still true stays, and each is there once. What is
+    /// said about a running preview or deploy is always the latest write's.
+    static func showing(
+        _ latest: SettingsSaveNotice?,
+        after earlier: SettingsSaveNotice?,
+        stillToCome: [(section: Int, when: Date)],
+        locale: Locale = Locale.current
+    ) -> SettingsSaveNotice? {
+        guard let earlier else {
+            return latest
+        }
+        var scheduled: [ScheduledDeployAtSave] = latest?.scheduledDeploys ?? []
+        for before in earlier.scheduledDeploys {
+            var isSaidAgain: Bool = false
+            for now in scheduled {
+                if now.section == before.section {
+                    isSaidAgain = true
+                }
+            }
+            var isStillToCome: Bool = false
+            for entry in stillToCome {
+                if entry.section == before.section && entry.when == before.moment {
+                    isStillToCome = true
+                }
+            }
+            // A deploy that could not go ahead is spoken of by every write
+            // until it can: not said again means put right.
+            if !isSaidAgain && isStillToCome && before.refusal == nil {
+                scheduled.append(before)
+            }
+        }
+        var sentences: [String] = []
+        let sidebar: String = SpecialNames.settingsSaveReplacedSidebarChange
+        if earlier.sentences.contains(sidebar) || latest?.sentences.contains(sidebar) == true {
+            sentences.append(sidebar)
+        }
+        for deploy in scheduled {
+            sentences.append(deploy.sentence(locale: locale))
+        }
+        // What is running now is only ever the latest write's to say.
+        for sentence in [SpecialNames.settingsSavedWhilePublishing, SpecialNames.settingsSavedWhilePreviewing] {
+            if latest?.sentences.contains(sentence) == true {
+                sentences.append(sentence)
+            }
+        }
+        if sentences.isEmpty {
+            return nil
+        }
+        return SettingsSaveNotice(
+            sentences: sentences,
+            sectionsToPreviewAgain: latest?.sectionsToPreviewAgain ?? [],
+            scheduledDeploys: scheduled
+        )
+    }
+
     /// This course's deploys set to happen on its own IN THIS WORKING FOLDER
     /// that are still to come (#323) — found by the folder scan, so another
     /// working folder's deploy of the same section is never spoken about

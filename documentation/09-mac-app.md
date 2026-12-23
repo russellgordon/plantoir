@@ -23041,10 +23041,8 @@ stays off.
   `writePages`), the highest folder of its path that is not there yet being
   the tree's root. All of them or none: a place taken by the time the step is
   made refuses the step and nothing is made or said, as a folder that could
-  not be made said nothing before. The list's own change is Save's, in
-  Save's step, as before. Undo takes a folder out only while its listing is
-  what the step made; a page the teacher put in it refuses the Undo and names
-  the folder (#986 ruling 7).
+  not be made said nothing before. Since #986 the same step
+  also puts the folder's name in its list, so one Undo takes both back.
 - **Set School Year** (`SetSchoolYearSheet.write`, key `setSchoolYear`): one
   step, its one `editJSON` `reference_school_year`.
 - **`StringListEditorView`** writes no file; `removeItem(named:)`, which the

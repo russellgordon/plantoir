@@ -59,7 +59,7 @@ enum SpecialNames {
         "This folder holds curriculum expectations with a coverage map of their own. Removing it takes that map off your website."
 
     nonisolated static let renameFolderExplanation: String =
-        "This renames the folder on your Mac — in every section that has one — and points your pages’ links at the new name. It happens straight away, so Cancel in Settings will not undo it."
+        "This renames the folder on your Mac — in every section that has one — and points your pages’ links at the new name. It happens straight away."
 
     nonisolated static let renameFolderProblemEmpty: String =
         "Type the folder’s new name."
@@ -103,12 +103,15 @@ enum SpecialNames {
     /// open (issue #265). A preview bakes every setting in when its build
     /// starts, so a Save changes nothing it shows until it is built again —
     /// measured: 20 s after a save, the served sidebar filter was unchanged.
-    /// The Preview Again button beside it rebuilds the open preview. About
+    /// The Preview button beside it rebuilds the open preview. About
     /// EVERY setting, not only the sidebar: footer, colours and reading time
     /// are baked in the same way. `contracts/shared-rules.json` →
     /// `specialNames.settingsSavedWhilePreviewing`.
     nonisolated static let settingsSavedWhilePreviewing: String =
-        "A preview of this course is still showing the settings it started with. Press Preview Again to see what you just saved."
+        "Settings have changed. Press Preview to see their effect."
+
+    /// The button beside it: builds that preview afresh.
+    nonisolated static let settingsSavedWhilePreviewingButton: String = "Preview"
 
     /// Beside "Saved ✓" when a publish of this course is running. The publish
     /// read the settings when its build began, so it sends the earlier ones.

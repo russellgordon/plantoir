@@ -515,6 +515,60 @@ final class SettingsAutosaveTests: XCTestCase {
         XCTAssertEqual(try onDisk(course)["locale"] as? String, "fr-CA")
     }
 
+    /// A folder that could not be made is forgotten once its name has left
+    /// the list again. MUST FAIL with the list not asked.
+    func testAFolderTakenOffTheListAgainIsNeverMade() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        var timesTold: Int = 0
+        let autosave: SettingsAutosave = autosave(for: course, failing: 2, told: { timesTold += 1 })
+        course.configuration.sharedFolders.append("Labs")
+        autosave.folderWasAdded("Labs", scope: .shared)
+        autosave.valuesChanged()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(timesTold, 1)
+
+        course.configuration.sharedFolders.removeLast()
+        autosave.valuesChanged()
+        course.configuration.locale = "fr-CA"
+        autosave.valuesChanged()
+        await autosave.untilEverythingIsWritten()
+
+        XCTAssertEqual(try onDisk(course)["locale"] as? String, "fr-CA")
+        let labs: URL = course.directoryURL.appendingPathComponent("Labs")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: labs.path), "made after it was taken off the list")
+    }
+
+    /// A refused change has a way to be tried again with nothing else
+    /// changed. MUST FAIL with nothing written until the next change.
+    func testARefusedChangeIsWrittenByTryAgain() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        var refuses: Bool = true
+        let autosave: SettingsAutosave = SettingsAutosave(
+            course: course,
+            write: { (change: SettingsAutosave.Change) in
+                if refuses {
+                    return .refused
+                }
+                return await form.writeAFinishedChange(change)
+            },
+            couldNotBeWritten: { (_: any Error) in XCTFail("not refused") }
+        )
+        course.configuration.locale = "fr-CA"
+        autosave.valuesChanged()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), 0)
+
+        refuses = false
+        autosave.writeWhatWasNotKept()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try onDisk(course)["locale"] as? String, "fr-CA")
+        XCTAssertEqual(try stepCount(), 1)
+        autosave.writeWhatWasNotKept()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), 1, "nothing was left to write")
+    }
+
     // MARK: - The course read again
 
     /// The settings changed in another window while this page showed
@@ -574,13 +628,11 @@ final class SettingsAutosaveTests: XCTestCase {
         XCTAssertFalse(after === before, "the premise: the course is read again")
         try await wait("the form shows the new course", until: { return session.writesFor(after) })
 
-        let stepsBefore: Int = try stepCount()
         after.configuration.locale = "fr-CA"
         try await wait("the file has it", until: { return try onDisk(after)["locale"] as? String == "fr-CA" })
         await session.autosave(for: after).untilEverythingIsWritten()
         XCTAssertEqual(try settingsOfEachStep().last, ["locale"])
         XCTAssertEqual(session.autosave(for: after).keysBeingTyped, ["course_name"])
-        XCTAssertGreaterThanOrEqual(try stepCount(), stepsBefore)
     }
 
     // MARK: - In a window

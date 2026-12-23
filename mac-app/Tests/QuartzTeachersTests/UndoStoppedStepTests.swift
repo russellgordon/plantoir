@@ -483,6 +483,32 @@ final class UndoStoppedStepTests: XCTestCase {
         XCTAssertEqual(course.configuration.footerHTML, "half ty")
     }
 
+    /// #986: a second change already finished while the first was stopping
+    /// stays on screen and is written once Put It Back has been chosen.
+    /// MUST FAIL with only what is being typed kept.
+    func testAChangeFinishedBehindAStopIsKeptAndWritten() async throws {
+        let course: Course = try courseIn2026()
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        course.configuration.courseName = "Computer Science"
+        stopTheSwapPartWay(holding: .unreadable)
+        session.autosave(for: course).valuesChanged()
+        course.configuration.locale = "fr-CA"
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        clearTheStop()
+        chmod(course.configFileURL.path, 0o644)
+
+        let offer: SettingPutBackOffer = try XCTUnwrap(session.putBackOffer)
+        XCTAssertNil(form.putBackKeepingWhatIsTyped(offer))
+        await session.autosave(for: course).untilEverythingIsWritten()
+
+        XCTAssertEqual(course.configuration.locale, "fr-CA")
+        let written: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
+        XCTAssertEqual(written.locale, "fr-CA")
+        XCTAssertEqual(written.courseName, "Introduction to Computer Science")
+    }
+
     /// Several settings at once: the offer names the course settings and
     /// puts them back as they were (wording parked for the director).
     func testSaveCourseSettingsOfSeveralFieldsOffersThemBackTogether() throws {

@@ -20,7 +20,7 @@ nonisolated enum UnitWordRenameWording {
     static let renameButton: String = "Rename…"
 
     static let explanation: String =
-        "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away, so Cancel in Settings will not undo it. To change it back, rename it again; a backup of the whole course is saved first, as a last resort."
+        "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away. To change it back, rename it again; a backup of the whole course is saved first, as a last resort."
 
     /// The one thing a teacher would otherwise report as a defect: a page
     /// called "Unit 2 Test", or a sentence saying "by the end of Unit 3",

@@ -274,11 +274,8 @@ final class SettingsSaveNoticeTests: XCTestCase {
         let expected: [String: String] = [
             "settingsSavedWhilePreviewing": SpecialNames.settingsSavedWhilePreviewing,
             "settingsSavedWhilePublishing": SpecialNames.settingsSavedWhilePublishing,
-            "previewUsesSavedSettings": SpecialNames.previewUsesSavedSettings,
             "settingsSaveReplacedSidebarChange": SpecialNames.settingsSaveReplacedSidebarChange,
             "settingsPreviewAgainNothingOpen": SpecialNames.settingsPreviewAgainNothingOpen,
-            "deployUsesSavedSettings": SpecialNames.deployUsesSavedSettings,
-            "schedulingUsesSavedSettings": SpecialNames.schedulingUsesSavedSettings,
             "settingsCouldNotBeReadToDeploy": SpecialNames.settingsCouldNotBeReadToDeploy(course: "{course}"),
         ]
         for (key, sentence) in expected {
@@ -345,7 +342,7 @@ final class SettingsSaveNoticeTests: XCTestCase {
         XCTAssertTrue(noticeSource.contains("SpecialNames.previewUsesSavedSettings"))
         XCTAssertTrue(settingsSource.contains("SettingsSaveNotice.afterSave("), "Course Settings no longer asks what to say after a Save")
         XCTAssertTrue(settingsSource.contains("Text(sentence)"), "Course Settings no longer draws the after-Save sentences")
-        XCTAssertTrue(settingsSource.contains("Button(\"Preview Again\")"), "Course Settings lost its Preview Again button")
+        XCTAssertTrue(settingsSource.contains("Button(SpecialNames.settingsSavedWhilePreviewingButton)"), "Course Settings lost its Preview Again button")
         XCTAssertTrue(
             settingsSource.contains("reloadIfNothingUnsaved(url:"),
             "Course Settings no longer reads the file again when opened, so a folder the build discovered is not offered"
@@ -549,5 +546,36 @@ final class SettingsSaveNoticeTests: XCTestCase {
         XCTAssertTrue(line.contains("; Section 1’s scheduled deploy now goes to Netlify"), line)
         XCTAssertTrue(line.contains("; Section 2’s scheduled deploy could not go ahead as set now (it has never been deployed to Cloudflare Pages"), line)
     }
-}
 
+    // MARK: - One strip for several changes (#986)
+
+    /// Five changes with a preview up say the sentence once, and a later
+    /// change does not take away what is still true of a deploy set for
+    /// later. MUST FAIL with each write replacing the strip.
+    @MainActor func testAStillTrueSentenceStaysAndNothingIsSaidTwice() throws {
+        let moment: Date = Date(timeIntervalSinceNow: 86_400)
+        let moved: SettingsSaveNotice.ScheduledDeployAtSave = SettingsSaveNotice.ScheduledDeployAtSave(
+            section: 1, moment: moment, destinationsNow: ["Netlify"], refusal: nil
+        )
+        let first: SettingsSaveNotice = SettingsSaveNotice(
+            sentences: [SpecialNames.settingsSaveReplacedSidebarChange, moved.sentence()],
+            sectionsToPreviewAgain: [], scheduledDeploys: [moved]
+        )
+        let preview: SettingsSaveNotice = SettingsSaveNotice(
+            sentences: [SpecialNames.settingsSavedWhilePreviewing], sectionsToPreviewAgain: [1]
+        )
+        var strip: SettingsSaveNotice? = first
+        for _ in 1...5 {
+            strip = SettingsSaveNotice.showing(preview, after: strip, stillToCome: [(section: 1, when: moment)])
+        }
+        XCTAssertEqual(strip?.sentences, [
+            SpecialNames.settingsSaveReplacedSidebarChange, moved.sentence(), SpecialNames.settingsSavedWhilePreviewing
+        ])
+        XCTAssertEqual(strip?.sectionsToPreviewAgain, [1])
+
+        // The deploy is no longer set, and the preview has closed.
+        let last: SettingsSaveNotice? = SettingsSaveNotice.showing(nil, after: strip, stillToCome: [])
+        XCTAssertEqual(last?.sentences, [SpecialNames.settingsSaveReplacedSidebarChange])
+        XCTAssertNil(SettingsSaveNotice.showing(nil, after: preview, stillToCome: []))
+    }
+}

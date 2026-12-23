@@ -45,6 +45,10 @@ final class CourseSettingsSession {
     /// alert offering to put it back (#899, fix round one).
     var putBackOffer: SettingPutBackOffer? = nil
 
+    /// Whether `saveProblem` is about a change that was refused because
+    /// another was under way, so Try Again is offered beside it (#986).
+    var canTryAgain: Bool = false
+
     /// A change could not be written, twice: its alert is on screen (#986).
     var couldNotBeSaved: Bool = false
 
