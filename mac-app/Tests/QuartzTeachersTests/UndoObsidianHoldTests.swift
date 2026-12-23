@@ -215,6 +215,38 @@ final class UndoObsidianHoldTests: XCTestCase {
         XCTAssertEqual(answer(step, .redo, open: [place]), .noQuestion)
     }
 
+    /// Round 42 number 14 (2026-12-22): Undo of Restore from Backup, when
+    /// it takes the course's folder away, says its own menu name in both
+    /// sentences. MUST FAIL while the step is asked about as a New Course.
+    func testUndoRestoreFromBackupSaysItsOwnNameInBothSentences() throws {
+        let place: String = root.appendingPathComponent("courses/HIST1O").path
+        let step: UndoStep = landingStep(action: UndoRestoreBackupStep.actionKey)
+        guard case .closeObsidianFirst(let request) = answer(step, .undo, open: [place]) else {
+            XCTFail("asks nothing")
+            return
+        }
+        XCTAssertEqual(request.after, .takenOut)
+        let asked: String = CourseRenamer.obsidianQuestion(for: request.question, openVaultCount: 1)
+        let action: String = EditUndoWording.actionName(of: request.question)
+        let stillOpen: String = EditUndoWording.obsidianDidNotClose(.backward, action: action)
+        XCTAssertEqual(
+            asked,
+            "Undo Restore from Backup removes this course’s folder, which is currently open in Obsidian.\n\n"
+                + "To ensure that Obsidian does not show you files that have been removed by Plantoir, Obsidian should be closed. "
+                + "Proceed, closing Obsidian for you?"
+        )
+        XCTAssertEqual(
+            stillOpen,
+            "Plantoir did not undo Restore from Backup, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again."
+        )
+        let rules: [String: Any] = try UndoContractReplay.contract("shared-rules.json")
+        let undo: [String: Any] = try XCTUnwrap(rules["undo"] as? [String: Any])
+        let wording: [String: Any] = try XCTUnwrap(undo["wording"] as? [String: Any])
+        XCTAssertEqual(asked, wording["undoRestoreFromBackupObsidianQuestion"] as? String)
+        XCTAssertEqual(stillOpen, wording["undoRestoreFromBackupObsidianDidNotClose"] as? String)
+        XCTAssertEqual(answer(step, .redo, open: [place]), .noQuestion)
+    }
+
     func testAFolderMadeInsideACourseAsksNothing() {
         let place: String = root.appendingPathComponent("courses/HIST1O").path
         let addFolder: UndoStep = landingStep(action: "addFolder", at: "courses/HIST1O/Unit 2")
