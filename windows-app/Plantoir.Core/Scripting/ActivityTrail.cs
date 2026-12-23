@@ -545,6 +545,12 @@ public static class ActivityTrail
         /// </summary>
         ScheduledDeployTurnedOff,
         /// <summary>
+        /// Reading the folder tried to turn off a deploy a course kept for
+        /// reference still had set, and Task Scheduler would not let it go
+        /// (#890). Carries the course, the section and why it was to go off.
+        /// </summary>
+        ScheduledDeployCouldNotBeTurnedOff,
+        /// <summary>
         /// A new scheduled deploy replaced one already set for the section
         /// (#261). Carries course, section, the old moment and the new one —
         /// written where the task is written, from a reading taken before the
@@ -1129,6 +1135,7 @@ public static class ActivityTrail
         Event.PreviewClosedForADeploy => "preview closed for a deploy",
         Event.ScheduledPublishWaitedForTheCourse => "scheduled publish waited for the course",
         Event.ScheduledDeployTurnedOff => "scheduled deploy turned off",
+        Event.ScheduledDeployCouldNotBeTurnedOff => "scheduled deploy could not be turned off",
         Event.ScheduledDeployReplaced => "scheduled deploy replaced",
         Event.ScheduledDeployCouldNotBeSet => "scheduled deploy could not be set",
         Event.ScheduledPublishReadTheCoursesSettings => "scheduled publish read the course's settings",

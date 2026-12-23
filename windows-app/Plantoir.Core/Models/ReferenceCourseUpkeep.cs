@@ -31,12 +31,33 @@ public static class ReferenceCourseUpkeep
             var outcome = ReferenceLock.EnsureLocked(course);
             if (!outcome.IsQuiet)
                 ActivityTrail.Note(ActivityTrail.Event.ReferenceCoursePagesLockedAgain, TrailLine(outcome, ReferenceCourse.ShownCode(course)));
-            try
-            {
-                if (ScheduledDeployRemoval.ScheduledSections(workingFolder, course.Code).Count > 0)
-                    ScheduledDeployRemoval.TurnOffFirst(workingFolder, course.Code, section: null, TurnedOffBecause);
-            }
-            catch { /* the launcher refuses it on its own when it fires; the next read tries again */ }
+            TurnOffItsDeploys(workingFolder, course.Code);
+        }
+    }
+
+    /// <summary>
+    /// Turns off every deploy a reference course still has set. One that will
+    /// not go is said on the trail, a line for each section still set (#890),
+    /// and nowhere else: the launcher refuses it on its own when it fires, and
+    /// the next read tries again.
+    /// </summary>
+    private static void TurnOffItsDeploys(string workingFolder, string courseCode)
+    {
+        IReadOnlyList<int> stillSet = [];
+        try
+        {
+            stillSet = ScheduledDeployRemoval.ScheduledSections(workingFolder, courseCode);
+            if (stillSet.Count > 0)
+                ScheduledDeployRemoval.TurnOffFirst(workingFolder, courseCode, section: null, TurnedOffBecause);
+        }
+        catch (Exception)
+        {
+            // Asked again: a section turned off before the refusal has its own line already.
+            try { stillSet = ScheduledDeployRemoval.ScheduledSections(workingFolder, courseCode); }
+            catch (Exception) { /* the sections found above are the best there is */ }
+            foreach (int section in stillSet)
+                ActivityTrail.Note(ActivityTrail.Event.ScheduledDeployCouldNotBeTurnedOff,
+                    $"could not turn off: {TurnedOffBecause}", courseCode, section);
         }
     }
 

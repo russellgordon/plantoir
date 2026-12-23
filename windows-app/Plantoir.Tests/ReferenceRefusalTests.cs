@@ -411,6 +411,39 @@ public class ReferenceRefusalTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// #890: a reference course's deploy that Task Scheduler would not let go
+    /// is said on the trail, one line for each section still set
+    /// (<c>activityTrail.mustRecord</c> → <c>scheduled deploy could not be
+    /// turned off</c>), and never as one that was turned off. The reading goes
+    /// on: the pages are locked all the same.
+    /// </summary>
+    [Fact]
+    public void AReferenceCoursesDeployThatCannotBeTurnedOffIsSaidOnTheTrail()
+    {
+        string trail = Path.Combine(_folder + "-trail", "activity.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(trail)!);
+        ActivityTrail.SetCustomLogPathForTesting(trail);
+        try
+        {
+            string task = _scheduler.AddNew(_folder, "ICS3U-2025", 1);
+            _scheduler.DeletingFails = true;
+            ReferenceCourseUpkeep.BringUpToDate(_folder, Workspace.DiscoverCourses(_folder));
+
+            Assert.DoesNotContain(task, _scheduler.Deleted.Where(name => !_scheduler.Tasks.ContainsKey(name)));
+            string[] lines = File.Exists(trail) ? File.ReadAllLines(trail) : [];
+            string couldNot = $"ICS3U-2025/1 · could not turn off: {ReferenceCourseUpkeep.TurnedOffBecause}";
+            Assert.Single(lines, line => line.EndsWith(couldNot, StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, line => line.Contains(" · turned off:", StringComparison.Ordinal));
+            Assert.True(ReferenceLock.IsLocked(Path.Combine(Kept.DirectoryPath, "section1", "index.md")));
+        }
+        finally
+        {
+            ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
+            try { Directory.Delete(Path.GetDirectoryName(trail)!, recursive: true); } catch { }
+        }
+    }
+
     /// <summary>The refusal output, read back as the teacher's sentence (<c>app-rules.json → failureExplanations</c> cases 0-2).</summary>
     [Fact]
     public void TheLauncherRefusalIsExplainedInTheTeachersWords()
