@@ -4515,7 +4515,13 @@ the figure went 435.58 → 829.17 → 433.58 px, a 393.6 px jump and back.
   with and without reduced motion, and the figure's height and the page's scroll height on
   every change and every frame until drawn (within 1 px); then presses a
   fourth, unopened sketch with its file refused (`Fetch.failRequest`) and
-  reads `couldNotLoad` below it with the button back. On dev's loader it
+  reads `couldNotLoad` below it with the button back. That wait
+  (`browser-checks/lib/refused_sketch.mjs`, #819) first confirms the press
+  landed, presses once more if it did not (a NOTE line in the log), and then
+  waits 75 s, past the page's own 60 s `GIVE_UP_MS`; it once waited about 20 s
+  after a press it never confirmed, and failed a gate now and then on a busy
+  Mac with an empty message. With the refusal held back 25 s in a real Chrome
+  the old wait fails with that same line and this one passes. On dev's loader it
   fails twelve ways per phase, the 393.6 px jump among them. The box-under-card
   reading cannot fail in Chromium, which kept the ratio without the fix;
   the same reading in headless WebKit (outside the gate, Playwright) fails
