@@ -46,7 +46,7 @@ struct TaskConsoleView: View {
                 } else if let exitCode = runner.lastExitCode {
                     if exitCode == 0 {
                         Label("Finished", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(StatusColour.finished.style)
                     } else if runner.wasClosedForADeploy {
                         Label(ScriptRunner.closedForADeployOutcome, systemImage: "stop.circle.fill")
                             .foregroundStyle(.secondary)

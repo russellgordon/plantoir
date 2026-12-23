@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The two colours a sentence about a problem wears (#994, HIG findings D37,
-/// D38 and inconsistency 10), and the symbol that goes with each.
+/// D38 and inconsistency 10), the green of a task that finished (#1005), and
+/// the symbol that goes with each.
 ///
 /// Russell's ruling, 2026-11-18: **red for a problem that stops the teacher
 /// going ahead** (a name already taken, a form that will not submit, an act
@@ -12,7 +13,7 @@ import SwiftUI
 /// objects, indicate interactivity, or communicate essential information").
 ///
 /// The values live in the asset catalog (`StatusColours.xcassets`,
-/// `StatusWarning` and `StatusBlocking`), each with Any, Dark, and High
+/// `StatusWarning`, `StatusBlocking` and `StatusFinished`), each with Any, Dark, and High
 /// Contrast variants of both, so the system picks the variant and redraws
 /// when the teacher switches appearance or Increase Contrast (HIG, Dark
 /// Mode: "When you need a custom color, add a Color Set asset to your app's
@@ -31,6 +32,14 @@ import SwiftUI
 /// Contrast, from the HIG's Color page), which pass; the system red measures
 /// 4.29:1 on a grouped Form row, so Dark gets a lighter red.
 ///
+/// The green (#1005): the system green measures 2.22:1 on white in Light, so
+/// Light gets a darker green; Dark keeps the system green's own published
+/// values (R48 G209 B88, and R74 G217 B104 with Increase Contrast).
+///
+/// A state that is neither a problem nor a finish ("Cancelled", "Waiting for
+/// your answer…", "Cancelling…") has no case here: it wears the system's
+/// primary label colour (#1005), and its symbol says which state it is.
+///
 /// Every value is checked by `StatusColourTests` against the lightest and
 /// darkest backgrounds a sentence sits on, in all four variants.
 enum StatusColour {
@@ -43,6 +52,9 @@ enum StatusColour {
     /// Red for a problem that stops the teacher going ahead.
     case blocking
 
+    /// Green for a task that finished (#1005).
+    case finished
+
     // MARK: - Computed properties
 
     /// The Color Set's name in `StatusColours.xcassets`.
@@ -52,6 +64,8 @@ enum StatusColour {
             return "StatusWarning"
         case .blocking:
             return "StatusBlocking"
+        case .finished:
+            return "StatusFinished"
         }
     }
 
@@ -77,13 +91,16 @@ enum StatusColour {
 
     /// The symbol that says the same thing as the colour: a triangle for a
     /// caution (the one the sidebar and every caution label already wear), a
-    /// stop sign for a problem that stops. One symbol per meaning, app-wide.
+    /// stop sign for a problem that stops, a tick for a finish. One symbol per
+    /// meaning, app-wide.
     var symbolName: String {
         switch self {
         case .warning:
             return "exclamationmark.triangle"
         case .blocking:
             return "xmark.octagon"
+        case .finished:
+            return "checkmark.circle"
         }
     }
 
@@ -121,6 +138,25 @@ enum StatusColour {
     /// selected row (increased background prominence) it does.
     nonisolated static func followsTheRow(prominence: BackgroundProminence) -> Bool {
         return prominence == .increased
+    }
+}
+
+/// The tint of the Assistant's Deploy button (#1005): a darker orange, so
+/// its white title is readable. White on the system orange measured 2.31:1
+/// in Light and 2.23:1 in Dark. A button's tint and not a status, so it is
+/// not a `StatusColour`; the same shades serve Light and Dark, because the
+/// title is white in both.
+enum DeployButtonTint {
+
+    // MARK: - Stored properties
+
+    /// The Color Set's name in `StatusColours.xcassets`.
+    nonisolated static let assetName: String = "DeployButtonTint"
+
+    // MARK: - Computed properties
+
+    static var color: Color {
+        return Color(assetName)
     }
 }
 

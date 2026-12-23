@@ -53,6 +53,88 @@ final class StatusColourTests: XCTestCase {
         try assertReadable(StatusColour.blocking)
     }
 
+    /// The green of "Done" and "Finished" (#1005), the same. The system green
+    /// measures 2.22:1 on white.
+    func testTheFinishedGreenIsReadableInEveryVariant() throws {
+        try assertReadable(StatusColour.finished)
+    }
+
+    /// Dark already passed with the system green, so Dark is unchanged: the
+    /// Color Set's Dark value is the system green's own (#1005).
+    func testTheFinishedGreenIsTheSystemsOwnInDark() throws {
+        let values: [String: String] = try StatusColourTests.assetValues(of: .finished)
+        XCTAssertEqual(values["dark"], "30D158")
+    }
+
+    /// The tick on the scheduled-deploy band when the news is good: the band
+    /// is the same green at 12% over the window (#1005).
+    func testTheFinishedGreenIsReadableOnItsOwnBand() throws {
+        let values: [String: String] = try StatusColourTests.assetValues(of: .finished)
+        let windows: [(String, String)] = [
+            ("light", "FFFFFF"), ("lightIncreasedContrast", "FFFFFF"),
+            ("light", "ECECEC"), ("lightIncreasedContrast", "ECECEC"),
+            ("dark", "1E1E1E"), ("darkIncreasedContrast", "1E1E1E"),
+        ]
+        for (variant, window) in windows {
+            let green: String = try XCTUnwrap(values[variant], variant)
+            let band: String = StatusColourTests.blend(green, at: 0.12, over: window)
+            let ratio: Double = StatusColourTests.contrastRatio(green, band)
+            XCTAssertGreaterThanOrEqual(ratio, minimumRatio, "\(variant): #\(green) on #\(band) is \(ratio)")
+        }
+    }
+
+    /// The Assistant's Deploy button (#1005): its white title on its tint,
+    /// 4.5:1 in Light and Dark and 7:1 with Increase Contrast. White on the
+    /// system orange measures 2.31:1.
+    func testTheDeployButtonsTitleIsReadableOnItsTint() throws {
+        let values: [String: String] = try StatusColourTests.assetValues(named: DeployButtonTint.assetName)
+        let bars: [(String, Double)] = [
+            ("light", minimumRatio), ("lightIncreasedContrast", increasedContrastRatio),
+            ("dark", minimumRatio), ("darkIncreasedContrast", increasedContrastRatio),
+        ]
+        for (variant, bar) in bars {
+            let tint: String = try XCTUnwrap(values[variant], variant)
+            let ratio: Double = StatusColourTests.contrastRatio("FFFFFF", tint)
+            XCTAssertGreaterThanOrEqual(ratio, bar, "\(variant): white on #\(tint) is \(ratio)")
+        }
+        XCTAssertNotNil(NSColor(named: DeployButtonTint.assetName), "it is in the asset catalog")
+    }
+
+    /// "Cancelled", "Waiting for your answer…" and "Cancelling…" wear the
+    /// primary label colour (#1005), readable in Light and Dark.
+    func testTheStatesWearTheReadableLabelColour() throws {
+        let light: NSAppearance = NSAppearance(named: .aqua)!
+        let dark: NSAppearance = NSAppearance(named: .darkAqua)!
+        for background in lightBackgrounds {
+            let drawn: String = StatusColourTests.hex(of: NSColor.labelColor, in: light, over: background)
+            let ratio: Double = StatusColourTests.contrastRatio(drawn, background)
+            XCTAssertGreaterThanOrEqual(ratio, minimumRatio, "Light, on #\(background): \(ratio)")
+        }
+        for background in darkBackgrounds {
+            let drawn: String = StatusColourTests.hex(of: NSColor.labelColor, in: dark, over: background)
+            let ratio: Double = StatusColourTests.contrastRatio(drawn, background)
+            XCTAssertGreaterThanOrEqual(ratio, minimumRatio, "Dark, on #\(background): \(ratio)")
+        }
+        let source: String = try String(
+            contentsOf: ActivityTrailWiringTests.productSourceFolderURL()
+                .appendingPathComponent("Views/Console/TaskProgressView.swift"),
+            encoding: .utf8
+        )
+        let lines: [String] = source.components(separatedBy: "\n")
+        for words in ["Label(\"Cancelled\"", "Label(\"Waiting for your answer…\"", "Label(\"Cancelling…\""] {
+            var found: Bool = false
+            var index: Int = 0
+            while index < lines.count - 1 {
+                if lines[index].contains(words) {
+                    found = true
+                    XCTAssertTrue(lines[index + 1].contains(".foregroundStyle(.primary)"), words)
+                }
+                index += 1
+            }
+            XCTAssertTrue(found, words)
+        }
+    }
+
     /// The system colours fail the same check, so the tests above are not
     /// passing for a reason that has nothing to do with the values chosen.
     func testTheSystemColoursFailTheSameCheckInLight() {
@@ -69,7 +151,7 @@ final class StatusColourTests: XCTestCase {
     /// Increase Contrast has a value of its own in Light and in Dark, and in
     /// Light it is the stronger of the two.
     func testIncreaseContrastHasItsOwnStrongerValues() throws {
-        for kind in [StatusColour.warning, StatusColour.blocking] {
+        for kind in [StatusColour.warning, StatusColour.blocking, StatusColour.finished] {
             let values: [String: String] = try StatusColourTests.assetValues(of: kind)
             let kindName: String = "\(kind)"
             let light: String = try XCTUnwrap(values["light"], kindName)
@@ -91,7 +173,7 @@ final class StatusColourTests: XCTestCase {
     /// itself as plain Aqua, so the high-contrast values are checked from
     /// the catalog above, not by resolving here.)
     func testTheAppDrawsTheColorSetsValues() throws {
-        for kind in [StatusColour.warning, StatusColour.blocking] {
+        for kind in [StatusColour.warning, StatusColour.blocking, StatusColour.finished] {
             let values: [String: String] = try StatusColourTests.assetValues(of: kind)
             let kindName: String = "\(kind)"
             let colour: NSColor = try XCTUnwrap(NSColor(named: kind.assetName), "\(kindName) is in the asset catalog")
@@ -117,6 +199,11 @@ final class StatusColourTests: XCTestCase {
         for (variant, value) in red {
             let hue: Double = StatusColourTests.hue(of: value)
             XCTAssertTrue(hue >= 340 || hue <= 4, "red \(variant) #\(value) has hue \(hue)")
+        }
+        let green: [String: String] = try StatusColourTests.assetValues(of: .finished)
+        for (variant, value) in green {
+            let hue: Double = StatusColourTests.hue(of: value)
+            XCTAssertTrue(hue >= 120 && hue <= 150, "green \(variant) #\(value) has hue \(hue)")
         }
     }
 
@@ -169,34 +256,26 @@ final class StatusColourTests: XCTestCase {
         XCTAssertNotEqual(selectedHex, plainHex)
     }
 
-    // MARK: - Nothing goes back to the system orange or red
+    // MARK: - Nothing goes back to the system orange, red or green
 
-    /// Every orange or red the app target draws comes from `StatusColour`.
+    /// Every orange, red or (#1005) green the app target draws comes from `StatusColour`.
     /// The scan covers every Swift file under `QuartzTeachers/` and every
-    /// way a system orange or red is written: `.orange` and `.red` wherever
-    /// they appear (`.foregroundStyle(.red)`, `.tint(.orange)`,
+    /// way one is written: `.orange`, `.red` and `.green` wherever they
+    /// appear (`.foregroundStyle(.red)`, `.tint(.orange)`,
     /// `return … .red`, `.fill(.orange)`, `.foregroundColor(.red)`,
-    /// `Color.orange`, `NSColor.red`), and `systemOrange` and `systemRed`.
-    /// Comment lines are skipped. The exemptions are named below, each with
-    /// its reason, and an exemption that no longer matches fails too.
-    func testNothingInTheAppUsesTheSystemOrangeOrRed() throws {
+    /// `Color.orange`, `NSColor.red`), and `systemOrange`, `systemRed`
+    /// and `systemGreen`.
+    /// Comment lines are skipped. There are no exemptions since #1005;
+    /// one added later is named with its reason, and fails if it matches nothing.
+    func testNothingInTheAppUsesTheSystemOrangeRedOrGreen() throws {
         let productFolder: URL = ActivityTrailWiringTests.productSourceFolderURL()
         let files: [URL] = ActivityTrailWiringTests.swiftFiles(under: productFolder)
         XCTAssertGreaterThan(files.count, 100, "the scan found the app's sources")
         let systemColour: NSRegularExpression = try NSRegularExpression(
-            pattern: "(^|[^A-Za-z0-9_])\\.(orange|red)\\b|system(Orange|Red)\\b"
+            pattern: "(^|[^A-Za-z0-9_])\\.(orange|red|green)\\b|system(Orange|Red|Green)\\b"
         )
         // File name, then a piece of the line, then why it is allowed.
-        let exemptions: [(String, String, String)] = [
-            ("AssistWindowView.swift", ".tint(isDeploy ? .orange : .accentColor)",
-             "the Deploy button's tint: a button, not a status; its contrast (2.31:1) is a separate issue"),
-            ("TaskProgressView.swift", "Label(\"Cancelled\"",
-             "a status, not a problem: kept as it was (review of #994)"),
-            ("TaskProgressView.swift", "Label(\"Waiting for your answer…\"",
-             "a status, not a problem: kept as it was (review of #994)"),
-            ("TaskProgressView.swift", "Label(\"Cancelling…\"",
-             "a status, not a problem: kept as it was (review of #994)"),
-        ]
+        let exemptions: [(String, String, String)] = []
         var exemptionsUsed: Set<Int> = []
         var offences: [String] = []
         for file in files {
@@ -292,9 +371,14 @@ final class StatusColourTests: XCTestCase {
     /// ("light", "lightIncreasedContrast", "dark", "darkIncreasedContrast"),
     /// read from the asset catalog's source.
     static func assetValues(of kind: StatusColour) throws -> [String: String] {
+        return try assetValues(named: kind.assetName)
+    }
+
+    /// The same, for any Color Set beside the status colours.
+    static func assetValues(named assetName: String) throws -> [String: String] {
         let url: URL = ActivityTrailWiringTests.productSourceFolderURL()
             .appendingPathComponent("StatusColours.xcassets", isDirectory: true)
-            .appendingPathComponent(kind.assetName + ".colorset", isDirectory: true)
+            .appendingPathComponent(assetName + ".colorset", isDirectory: true)
             .appendingPathComponent("Contents.json")
         let data: Data = try Data(contentsOf: url)
         let root: [String: Any] = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -346,6 +430,30 @@ final class StatusColourTests: XCTestCase {
             let green: Int = Int((resolved.greenComponent * 255.0).rounded())
             let blue: Int = Int((resolved.blueComponent * 255.0).rounded())
             result = String(format: "%02X%02X%02X", red, green, blue)
+        }
+        return result
+    }
+
+    /// The colour as it is drawn over an opaque background: a label colour is
+    /// partly transparent, so what is read is the blend.
+    static func hex(of colour: NSColor, in appearance: NSAppearance, over background: String) -> String {
+        var alpha: Double = 1.0
+        appearance.performAsCurrentDrawingAppearance {
+            alpha = Double((colour.usingColorSpace(.sRGB) ?? colour).alphaComponent)
+        }
+        return blend(hex(of: colour, in: appearance), at: alpha, over: background)
+    }
+
+    /// Six hex digits at an opacity over six more.
+    static func blend(_ top: String, at opacity: Double, over bottom: String) -> String {
+        let topCharacters: [Character] = Array(top)
+        let bottomCharacters: [Character] = Array(bottom)
+        var result: String = ""
+        for start in [0, 2, 4] {
+            let above: Double = Double(Int(String(topCharacters[start...(start + 1)]), radix: 16) ?? 0)
+            let below: Double = Double(Int(String(bottomCharacters[start...(start + 1)]), radix: 16) ?? 0)
+            let mixed: Int = Int((above * opacity + below * (1.0 - opacity)).rounded())
+            result += String(format: "%02X", mixed)
         }
         return result
     }
