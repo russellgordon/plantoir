@@ -139,10 +139,35 @@ students try before they peek:
 > $2x + 3 = 11$, so $2x = 8$ and $x = 4$.
 ```
 
+**Answers on an exercise page**: the solutions to its questions go in a
+folded callout titled Answers, of the kind `answer`:
+
+```markdown
+> [!answer]- Answers
+>
+> **5.** There is no square at index 6, so the program stops.
+>
+> **6.** The loop runs four times, once for each square.
+```
+
+- **Never title the box with only the question numbers**
+  (`> [!answer]- 1 and 2`, `> [!answer]- 5`): the title says what is in the
+  box.
+- **Start each answer with its question number in bold** (`**5.**`), also
+  when the box holds one answer, because the title does not give it.
+- A folded box that answers no numbered question (what the results area
+  should show after a step, say) keeps a title that says what it shows.
+- Use `answer` for these, not `solution`. Neither is on the list of kinds
+  above, so both show as a `note`-coloured box; `answer` is the kind the
+  quiz and printing skills use as well.
+- On a page with `printable: true`, write the answers as `plantoir-printing`
+  says instead: one box for each question, with no title, because the
+  answer key adds the question's number itself.
+
 A callout inside a callout adds a `>` per level (`> > [!hint]- Hint`).
-`[!quiz]`, `[!answer]` and `[!explain]` are the quiz skill's: read
-`plantoir-quizzes` before writing one. A printable page's answer callouts
-are the printing skill's.
+Inside a `[!quiz]`, `[!answer]` and `[!explain]` are the quiz skill's, and
+an `[!answer]` there is what the website checks a student's answer against:
+read `plantoir-quizzes` before writing one.
 
 ## 6. Diagrams: flowcharts, timelines, pie charts
 
@@ -818,7 +843,8 @@ of these pages, whether or not anything is printed.
   more it gives is the teacher's (the handouts skill's section 13). On a page that prints, a
   folded hint prints opened where it is (`plantoir-printing`); if students
   should get the hints separately on paper, make the exercise as a PDF
-  handout with its hints sheet.
+  handout with its hints sheet. When the page gives the answers, they go in
+  a folded callout titled Answers (section 5).
 - **Wording** is plain English (the handouts skill's section 14): short
   sentences, the thing named, no idioms, and say what the student sees,
   then what to do.
