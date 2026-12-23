@@ -12,17 +12,30 @@ import SwiftUI
 /// a 24pt imitation of this bezel until #456; the sidebar's rename card, the
 /// assistant's composer and an alert's field were exempt until #457.)
 ///
-/// It is also where Undo and Redo inside a box reach the form (#1131). AppKit
-/// changes the box's text for them without the "text changed" notice typing
-/// gives, so SwiftUI never took the text, and what the teacher had undone was
-/// what got saved. The box's own undo manager says when it has undone or
-/// redone something, and the notice is given then.
+/// It is also where Undo and Redo inside a field reach the form (#1131,
+/// `HandsOverWhatUndoChanges`).
 struct BorderedTextField: ViewModifier {
+
+    // MARK: - Body
+
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.roundedBorder)
+            .handsOverWhatUndoChanges()
+    }
+}
+
+/// Tells the form what Undo or Redo inside a box left there (#1131).
+///
+/// AppKit changes the box's text for them without the "text changed" notice
+/// typing gives, so SwiftUI never took the text, and what the teacher had
+/// undone was what got saved. The box's own undo manager says when it has
+/// undone or redone something, and the notice is given then.
+struct HandsOverWhatUndoChanges: ViewModifier {
 
     // MARK: - Stored properties
 
-    /// The window this box is in, so an Undo in another window is not taken
-    /// for one here.
+    /// The window this box is in, where the text being edited is found.
     @State private var boxWindow: FinishesTheEditAsItsWindowCloses.FormWindow = .init()
 
     @FocusState private var hasTheKeyboard: Bool
@@ -31,7 +44,6 @@ struct BorderedTextField: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .textFieldStyle(.roundedBorder)
             .focused($hasTheKeyboard)
             .background(WindowAccessor { (window: NSWindow) in
                 boxWindow.window = window
@@ -55,7 +67,7 @@ struct BorderedTextField: ViewModifier {
         guard let editor = boxWindow.window?.firstResponder as? NSTextView else {
             return
         }
-        if editor.isFieldEditor && editor.undoManager === undoManager {
+        if editor.undoManager === undoManager {
             editor.didChangeText()
         }
     }
@@ -68,5 +80,11 @@ extension View {
     /// The bordered style every editable text field wears (#374).
     func borderedTextField() -> some View {
         return modifier(BorderedTextField())
+    }
+
+    /// Undo and Redo inside this box reach the form. Every text field has it
+    /// from `borderedTextField()`; a `TextEditor` asks for it itself.
+    func handsOverWhatUndoChanges() -> some View {
+        return modifier(HandsOverWhatUndoChanges())
     }
 }

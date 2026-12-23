@@ -173,17 +173,25 @@ final class UndoInTheBoxTests: XCTestCase {
 
     /// Types `typed` as one thing Undo takes back.
     func type(_ typed: String, into editor: NSTextView) throws {
-        editor.breakUndoCoalescing()
-        for character in typed {
-            editor.insertText(String(character), replacementRange: editor.selectedRange())
+        try asOneUndo(in: editor) {
+            for character in typed {
+                editor.insertText(String(character), replacementRange: editor.selectedRange())
+            }
         }
-        try closeTheUndoGroup(of: editor)
     }
 
-    func closeTheUndoGroup(of editor: NSTextView) throws {
+    /// AppKit groups what one key event changes. A test has no key event, so
+    /// the group is made here.
+    func asOneUndo(in editor: NSTextView, _ edit: () -> Void) throws {
         let undoManager: UndoManager = try XCTUnwrap(editor.undoManager)
+        XCTAssertEqual(undoManager.groupingLevel, 0, "a group was left open")
+        undoManager.groupsByEvent = false
+        undoManager.beginUndoGrouping()
         editor.breakUndoCoalescing()
-        try wait("the undo manager closes its group", until: { return undoManager.groupingLevel == 0 })
+        edit()
+        editor.breakUndoCoalescing()
+        undoManager.endUndoGrouping()
+        undoManager.groupsByEvent = true
     }
 
     /// Return, as a window offers it to its default button.
@@ -291,7 +299,7 @@ final class UndoInTheBoxTests: XCTestCase {
         try checkUndoThenLeave(UndoInTheBoxTests.webAddress)
     }
 
-    /// The footer is a text box, not a `borderedTextField()`.
+    /// The footer is a `TextEditor`, not a `borderedTextField()`.
     func testUndoInTheFooterBox() throws {
         try checkUndoThenLeave(UndoInTheBoxTests.footer)
     }
@@ -329,8 +337,9 @@ final class UndoInTheBoxTests: XCTestCase {
             if left.isEmpty {
                 editor.selectAll(nil)
             }
-            editor.deleteBackward(nil)
-            try closeTheUndoGroup(of: editor)
+            try asOneUndo(in: editor) {
+                editor.deleteBackward(nil)
+            }
             try wait("“\(left)” is in the form", until: { return value(of: box, in: course.configuration) == left })
             choose("undo", in: editor)
             XCTAssertEqual(editor.string, long, "the box after Undo of “\(left)”")
