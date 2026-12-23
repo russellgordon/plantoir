@@ -57,6 +57,10 @@ public sealed class ReferenceShelfTests : IDisposable
     /// Whether two readings of the file hold the same members. An Undo moves a
     /// member and nothing else (<c>opKinds.editJSON</c>), so one it puts back
     /// may stand after the others: the values are what it promises, not the bytes.
+    /// WHAT THIS HIDES until #1143 is fixed (both platforms): the step that MADE
+    /// the file is undone only if its bytes are exactly the ones written, so an
+    /// Undo that gives back only the values leaves that earlier step refused,
+    /// and the list cleared. <see cref="MakingTwoGroupsWithNoFileYetIsUndoneTwice"/> holds it.
     /// </summary>
     private static bool HoldsTheSame(byte[]? one, byte[]? other)
     {
@@ -628,6 +632,160 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.True(unreadable.AsSpan().SequenceEqual(ShelfBytes(courses)));
         Assert.Contains("did not record which group ICS3U-2025 is in on the Reference Courses shelf: " + ReferenceGroupWording.CouldNotReadGroups,
             Trail(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A course on the shelf, with its placement in a made group.</summary>
+    private static Course ACourseInAGroup(string courses)
+    {
+        Course course = WriteCourse(courses, new ReferenceShelf.Entry("ICS3U-2025", "ICS3U", 2025));
+        WriteShelf(courses, APlacementLeftBehind);
+        return course;
+    }
+
+    private static BackupItem BackupOf(Course course, string courses) =>
+        BackupItem.From(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()), course.Code)!;
+
+    private void Import(string courses, UndoForThisProcess list)
+    {
+        string source = Path.Combine(_root, "from-" + _folders, "ICS3U");
+        Directory.CreateDirectory(Path.Combine(source, "section1"));
+        File.WriteAllText(Path.Combine(source, "course_config.json"), "{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"num_sections\": 1}");
+        File.WriteAllText(Path.Combine(source, "section1", "index.md"), "# Last year\n");
+        ReferenceImport.FoundCourse found = Assert.Single(ReferenceImport.CoursesIn(Path.GetDirectoryName(source)!, new DateOnly(2026, 9, 20)));
+        ReferenceImport.Outcome outcome = Assert.Single(ReferenceImport.ImportCourses([new ReferenceImport.Request(found, 2025)], courses, [], [],
+            "last-year", null, default, list));
+        Assert.Equal("ICS3U-2025", outcome.Made!.FolderName);
+    }
+
+    /// <summary>The doors that are here, each run for real in a folder whose shelf has a placement under the name the course gets.</summary>
+    private Dictionary<string, Func<string, UndoForThisProcess, Task>> ArrivalDoorsHere() => new()
+    {
+        ["Import Courses for Reference..."] = (courses, list) =>
+        {
+            WriteShelf(courses, APlacementLeftBehind);
+            Import(courses, list);
+            return Task.CompletedTask;
+        },
+        ["Keep a Copy for Reference..."] = (courses, list) =>
+        {
+            WriteShelf(courses, APlacementLeftBehind);
+            KeepACopy(courses, list);
+            return Task.CompletedTask;
+        },
+        ["Restore from Archived (a whole course)"] = (courses, list) =>
+        {
+            string archive = CourseArchiver.ArchiveAndRemoveCourse(ACourseInAGroup(courses), courses, list);
+            WriteShelf(courses, APlacementLeftBehind);
+            CourseRestorer.Restore(new ArchivedItem("ICS3U-2025", null, DateTime.Now, archive), courses, [], list);
+            return Task.CompletedTask;
+        },
+        ["Restore from Backup, its course gone"] = async (courses, list) =>
+        {
+            Course course = ACourseInAGroup(courses);
+            BackupItem backup = BackupOf(course, courses);
+            CourseArchiver.ArchiveAndRemoveCourse(course, courses, list);
+            WriteShelf(courses, APlacementLeftBehind);
+            await CourseRestorer.RestoreWholeCourse(backup, null, courses, list);
+        },
+        ["Restore from Backup, its course still there"] = async (courses, list) =>
+        {
+            Course course = ACourseInAGroup(courses);
+            await CourseRestorer.RestoreWholeCourse(BackupOf(course, courses), course, courses, list);
+        },
+        ["Remove Course..."] = (courses, list) =>
+        {
+            CourseArchiver.ArchiveAndRemoveCourse(ACourseInAGroup(courses), courses, list);
+            return Task.CompletedTask;
+        },
+    };
+
+    /// <summary>
+    /// Whether a door this app did not have on 2026-12-23 has come, read from
+    /// the source: the wizard's lands through the shelf's own step, a replace
+    /// has a type of its own. The entry then goes, and the door is run above.
+    /// </summary>
+    private static bool ADoorHasCome(string door)
+    {
+        string models = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models");
+        if (door.Contains("replacing", StringComparison.Ordinal)) return File.Exists(Path.Combine(models, "ReferenceReplacer.cs"));
+        string creation = Path.Combine(models, "ReferenceCreation.cs");
+        return File.Exists(creation) && File.ReadAllText(creation).Contains("ReferenceShelfStore.LandAsOneStep(", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EveryDoorALandingCourseComesThroughWritesItsPlacement()
+    {
+        JsonArray cases = Groups["arrivals"]!["cases"]!.AsArray();
+        Assert.Equal(11, cases.Count);
+        NamedGapLedger.StillNamed(NamedGapLedger.ShelfArrivalDoors, cases.Select(one => one!["door"]!.ToString()));
+        Dictionary<string, Func<string, UndoForThisProcess, Task>> doorsHere = ArrivalDoorsHere();
+        int run = 0;
+        foreach (JsonNode? theCase in cases)
+        {
+            string door = theCase!["door"]!.ToString();
+            string writes = theCase["writes"]!.ToString();
+            NamedGapLedger.Entry? held = NamedGapLedger.Holding(NamedGapLedger.ShelfArrivalDoors, door);
+            if (!doorsHere.TryGetValue(door, out Func<string, UndoForThisProcess, Task>? comeThrough))
+            {
+                Assert.True(held is not null, $"{door}: not run here, and not held in NamedGapLedger");
+                Assert.False(ADoorHasCome(door), NamedGapLedger.ClosedMessage(held!));
+                continue;
+            }
+            (string courses, UndoForThisProcess list) = ANewFolder();
+            await comeThrough(courses, list);
+            run++;
+            Assert.Equal(writes != "forgotten", Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
+            string? placed = ReferenceShelfStore.Read(courses).Arrangement.Placements.GetValueOrDefault("ICS3U-2025");
+            void Check() => Assert.True(placed == (writes == "kept" ? "g-1" : null), $"{door}: the course was left in the group \"{placed}\"");
+            if (held is null) Check();
+            else NamedGapLedger.HeldCaseStillStopsAtItsGap(held, Check, "was left in the group");
+        }
+        Assert.Equal(doorsHere.Count, run);
+    }
+
+    [Fact]
+    public void AFolderNameUsedAgainDoesNotInheritAGroup()
+    {
+        JsonNode theCase = Assert.Single(Groups["arrivals"]!["recycledFolderNameCases"]!.AsArray())!;
+        string[] steps = ["remove ICS3U-2025 (Remove Course...)", "import another ICS3U for 2025–26, given the freed name ICS3U-2025"];
+        Assert.True(steps.SequenceEqual(TextList(theCase["steps"]!)), "the case's steps are not the ones run here");
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        var entry = new ReferenceShelf.Entry("ICS3U-2025", "ICS3U", 2025);
+        Course course = WriteCourse(courses, entry);
+        WriteShelf(courses, FileOf(theCase));
+
+        CourseArchiver.ArchiveAndRemoveCourse(course, courses, list);
+        Import(courses, list);
+
+        ReferenceShelf.Arrangement now = ReferenceShelfStore.Read(courses).Arrangement;
+        Assert.Equal(Texts(theCase["expectGroups"]!), TitlesByFolder([entry], now));
+        Assert.Equal(Texts(theCase["expectPlacements"]!), now.Placements);
+        Assert.Single(now.Groups);   // the group itself goes nowhere when a course leaves it
+    }
+
+    /// <summary>
+    /// A KNOWN FAILURE, on both platforms (#1143), held in
+    /// <see cref="NamedGapLedger"/>, which a signed cut refuses: with no shelf
+    /// file yet, New Group twice then Undo twice should be undone twice, with
+    /// no file left. The second Undo is refused today, and the list cleared.
+    /// This turns red the day it is fixed, or the day it fails another way.
+    /// </summary>
+    [Fact]
+    public void MakingTwoGroupsWithNoFileYetIsUndoneTwice()
+    {
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        Assert.Null(ReferenceShelfStore.MakeGroup("First", courses, null, list).Refusal);
+        Assert.Null(ReferenceShelfStore.MakeGroup("Second", courses, null, list).Refusal);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.Equal("First", Assert.Single(ReferenceShelfStore.Read(courses).Arrangement.Groups).Name);
+
+        NamedGapLedger.Entry held = NamedGapLedger.Holding(NamedGapLedger.ShelfUndoSequences, "no file yet: New Group, New Group, Undo, Undo")!;
+        UndoOutcomeKind second = list.Door().Undo().Kind;
+        NamedGapLedger.HeldCaseStillStopsAtItsGap(held, () =>
+        {
+            Assert.True(second == UndoOutcomeKind.Undone, $"the second Undo was not made: {second}");
+            Assert.False(File.Exists(ReferenceShelfStore.FilePath(courses)));
+        }, "the second Undo was not made: " + UndoOutcomeKind.Refused);
     }
 
     [Fact]

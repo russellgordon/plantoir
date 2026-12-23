@@ -7000,7 +7000,13 @@ order, the name rule, reading and encoding the file) and
 - **Restore from Backup when its course is gone** does not clear a placement
   yet: `UndoRestoreBackupStep` writes its own journal lines, and the shelf's
   change must join them. Remove Course clears it first, so only a course folder
-  deleted by hand and then restored can still come back in its old group.
+  deleted by hand and then restored can still come back in its old group. The
+  door is held in `NamedGapLedger` (`ShelfArrivalDoors`), beside the wizard's
+  and a replace's, and run by `EveryDoorALandingCourseComesThroughWritesItsPlacement`.
+- **#1143, both platforms:** with no shelf file yet, New Group twice then Undo
+  twice refuses the second Undo and clears the list. The step that made the file
+  needs its exact bytes, and a later step's Undo gives back values only. Held as
+  `ShelfUndoSequences`; it has to go before 3c-4 gives a teacher the menus.
 - **New Reference Course…** (#823) lands through `NewCourseCreator`; once both
   are merged it lands through `LandAsOneStep`, so its step is
   `newCourseForReference` and it can take a made group.
