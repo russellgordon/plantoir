@@ -147,7 +147,7 @@ public sealed class SettingsAutosave
     /// <param name="couldNotBeWritten">Tells the teacher once that a change could not be written.</param>
     /// <param name="anotherAction">Null when nothing else is changing the course; else a task that ends when it has ended.</param>
     /// <param name="pause">The footer box's pause; two seconds by default.</param>
-    /// <param name="stillWaits">Not Now was answered with another change waiting behind the one that stopped.</param>
+    /// <param name="stillWaits">The question about a change that stopped was answered, and another change still waits.</param>
     /// <param name="everythingIsWritten">No change that could not be written is left.</param>
     public SettingsAutosave(Func<JObject> current, Func<JObject?> lastReadOrWritten, Func<Change, Task<Attempt>> write,
                             Action<Exception> couldNotBeWritten, Func<Task?>? anotherAction = null,
@@ -258,8 +258,8 @@ public sealed class SettingsAutosave
     /// <param name="isStillShown">Asked once those writes have ended: a page left meanwhile leaves the look to the course's next one.</param>
     public async Task WriteWhatAnEarlierPageLeft(Func<bool> isStillShown)
     {
-        await Task.CompletedTask;
-        if (!AnyIsWriting && isStillShown()) ValuesChanged();
+        await WhenEveryWriteEnds();
+        if (isStillShown()) ValuesChanged();
     }
 
     /// <summary>The settings were read again, as after an Undo: what now holds what the file holds waits for nothing.</summary>
@@ -474,6 +474,8 @@ public sealed class SettingsAutosave
                         break;
                 }
                 TellIfEverythingIsWritten();
+                // The answer took the row away; an earlier change may still need it.
+                if (attempt.Outcome == Outcome.StoppedPartWay && HasSomethingToTryAgain) _stillWaits();
             }
         }
         finally

@@ -17,17 +17,25 @@ Started 02:01 on 2026-12-23; hard stop 03:31. Branch `issue/986-b-save-and-rever
 - `CourseSettingsSaveTests.ADestinationProblemHoldsSaveBackOnlyWhenTheEditMovesWhereTheCoursePublishes`; the rest of that class is `CourseSettingsShapesTests`, on the Mac's golden shapes.
 - `FolderRenameButtonsTests`: `SaveIsDisabledWithTheMenuReasonWhileAClaimHoldsAndComesBackAfter`, `WithNoUnsavedChangeSaveSaysNoReasonDuringARename`, `TheRenameReasonComesBeforeADestinationProblemsSentence`.
 - `ActsUseTheSavedSettingsTests.TheTrailLineNamesKindsNeverPaths`, `PlanningTabTests.EverySaveOnPlanningCaseHolds`, `CourseSettingsHeldFileTests.ARevertOnAHeldFileSaysNothingWasRevertedAndWhy`.
-- `CourseSettingsSaveUiTests`, the whole class.
+- `CourseSettingsSaveUiTests`, the whole class. What it said of a club (a control that writes as it is first drawn) is now `CourseSettingsAutosaveUiTests.OpeningACourseOrAClubWritesNothing`.
 
 ## Left
 - `PublishingChoiceView` still looks at the deploy folder on the window's thread on this branch; `issue/986-e-deploy-folder-win` moves it off.
-- The Preview button greys at the press that finds no preview, not the moment the last one stops: Windows has no notice for a preview ending.
+- `CourseConfiguration.SaveCourseSettings`, a second whole-form write path that only tests use, is a rider: its tests move to `WriteOneChangeAsync`.
+- Two looks at the disk stay on the window's thread, both riders: Put It Back (`SettingPutBack.AnswerForAChange`, then `RevertToFile`), on the Mac too; and another window's page drawn again after each write, where `BuildForm` walks the course folder.
+
+## After the review (started 02:45 on 2026-12-23; hard stop 03:35)
+- M1: a page's one look as it appears is put after every write in hand (`SettingsAutosave.WriteWhatAnEarlierPageLeft`), never skipped, and made only if the page is still the one shown.
+- The Preview button greys the moment the last preview stops (`CourseActivity.PreviewChanged`). These notes said Windows had no such notice; it has.
+- The row with Try Again comes back after Put It Back when an earlier change still waits, as on the Mac.
+- One separator, not two, after Copy a Page in the Course menu. The `AnswerForASave` nothing called is out. Comments that spoke of Save or Revert as controls are put right.
+- Back in the tests: a club opened writes nothing; `RevertToFile` shows the other window's hides.
 
 ## Proof (VM B, 2026-12-23)
 - Red: `5345a68ce`, 11 of 52 failed, each by an assertion. Green: `8f31d1da0`, 483 passed, 1 skipped, over the piece's own classes.
 - Window tests: 10 different ones passed, over `8f31d1da0` and `432aa11d0` (only two window-test files differ between them). In the first run two rename ones failed: the name's field had the keyboard, so the page rightly held the change; they now press Return.
-- The must-fail rows (`vm-tools/guest/win-986-b2-mustfail.json`, 14) have not been run.
-
+- The must-fail rows (`vm-tools/guest/win-986-b2-mustfail.json`, 19) have not been run.
 ## Set aside
 - A write that fails after the teacher has gone to a section shows no alert; the trail has the line, and the course's page tries again when next opened.
 - Going back to a page after Not Now tries what waited again, as on the Mac.
+- A change stops part way after the teacher has left the page and come back, and they answer Not Now: the new page's look tries that change once more, so the question can come up again. Nothing is lost.

@@ -150,10 +150,7 @@ public static class SettingPutBack
                ReferenceCourse.CouldNotSetSchoolYear(ReferenceCourse.ShownCode(course)),
                () => ReadAgain(course), door, HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath));
 
-    /// <summary>Save's answer: its line by the offer's setting; a failed Put It Back says Save's failure line, naming no file.</summary>
-    public static string? AnswerForASave(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course) =>
-        AnswerForASave(answer, offer, course, null);
-
+    /// <summary>Course Settings' answer: its line by the offer's setting; a failed Put It Back says the failure line, naming no file.</summary>
     internal static string? AnswerForASave(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course, UndoDoor? door) =>
         Answer(answer, offer, course.Code, ActivityTrail.Event.SettingsCouldNotBeSaved, offer.Setting,
                CourseConfiguration.SaveFailureLine(new UndoStepNotMadeException()),
@@ -161,7 +158,7 @@ public static class SettingPutBack
 
     /// <summary>
     /// The answer for one finished change of Course Settings (#986): as
-    /// <see cref="AnswerForASave(SettingPutBackAnswer, SettingPutBackOffer, Course)"/>,
+    /// <see cref="AnswerForASave"/>,
     /// but only what <paramref name="stopped"/> held goes back. Anything else
     /// typed or chosen meanwhile stays on screen, to be written next (the
     /// mac's <c>putBackKeepingWhatIsTyped</c>).

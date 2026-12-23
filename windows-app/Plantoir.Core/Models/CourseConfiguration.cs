@@ -647,7 +647,7 @@ public sealed class CourseConfiguration
     /// Once the step <see cref="PlanRecordOnDisk"/> planned into is made, the
     /// change is applied to this copy too, and the file as it is now becomes
     /// its last-saved state (the plan's bytes when it cannot be read back), so
-    /// Revert keeps the change and drops only what was never saved, as after
+    /// <see cref="RevertToFile"/> keeps the change and drops only what was never written, as after
     /// <see cref="RecordOnDisk"/>.
     /// </summary>
     internal void FinishRecord(PlannedRecord planned, Func<JObject, JObject> change, string path)
@@ -880,8 +880,8 @@ public sealed class CourseConfiguration
     /// bytes, never the computation the compare just proved stale.</para>
     ///
     /// <para>Afterwards the change is applied to this object too, and the
-    /// bytes written become its last-saved state, so Revert keeps the rename
-    /// (it is on disk) and drops only what was never saved.</para>
+    /// bytes written become its last-saved state, so <see cref="RevertToFile"/>
+    /// keeps the rename (it is on disk) and drops only what was never written.</para>
     /// </summary>
     public void RecordOnDisk(Func<JObject, JObject> change, string path)
     {
@@ -1056,10 +1056,9 @@ public sealed class CourseConfiguration
         {
             // Choosing again what the SAVED settings already meant leaves the
             // key as it was saved — absent stays absent — so a teacher who
-            // picks a folder and then Netlify again has nothing to save.
-            // Writing "netlify" over an absent key read as an unsaved change
-            // (Revert stayed on); found by CourseSettingsSaveUiTests on its
-            // first unlocked run, bundle 11.
+            // picks a folder and then Netlify again has nothing to write.
+            // Writing "netlify" over an absent key read as a change (found
+            // through the real window, bundle 11).
             var saved = LastReadOrWritten();
             var savedRaw = saved?["deploy_target"];
             string savedMeant = savedRaw?.Type == JTokenType.String && ((string)savedRaw!).Length > 0 ? (string)savedRaw! : "netlify";

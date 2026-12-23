@@ -153,8 +153,26 @@ public sealed partial class CourseSettingsView : UserControl
         _listeningForOtherActions = listen;
         // #899 W8b-19b2: a Rename folder's claim beginning or ending, in any
         // window, greys or frees the Unit word's Rename….
-        if (listen) CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
-        else CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+        // #986: a preview stopping, in any window, greys the strip's Preview.
+        if (listen)
+        {
+            CourseActivity.FolderRenameChanged += OnFolderRenameChanged;
+            CourseActivity.PreviewChanged += OnPreviewChanged;
+            GreyPreviewIfNoneIsOpen();
+        }
+        else
+        {
+            CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
+            CourseActivity.PreviewChanged -= OnPreviewChanged;
+        }
+    }
+
+    private void OnPreviewChanged() => DispatcherQueue?.TryEnqueue(GreyPreviewIfNoneIsOpen);
+
+    /// <summary>The last preview the strip speaks of has stopped: its button greys, with why (<c>settingsPreviewAgainNothingOpen</c>).</summary>
+    private void GreyPreviewIfNoneIsOpen()
+    {
+        if (_strip.PreviewCanBePressed && OpenPreviewsOfThisCourse().Count == 0) Show(_strip.OnceThePreviewStopped());
     }
 
     private void OnFolderRenameChanged() => DispatcherQueue?.TryEnqueue(() =>
@@ -445,7 +463,7 @@ public sealed partial class CourseSettingsView : UserControl
         TryAgainButton.Visibility = canTryAgain ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Not Now, or a Put It Back that failed, with another change waiting behind the one that stopped.</summary>
+    /// <summary>The question about a change that stopped was answered, either way, and another change still waits.</summary>
     private void SayAChangeStillWaits() =>
         OfferTryAgain(PageOnScreen is { } page && page.NotWrittenText.Text.Length > 0 ? page.NotWrittenText.Text
             : CourseSettingsWording.CouldNotBeSavedTitle(ReferenceCourse.ShownCode(_course)));

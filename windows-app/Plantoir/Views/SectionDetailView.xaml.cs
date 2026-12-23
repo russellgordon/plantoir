@@ -3288,7 +3288,6 @@ public sealed partial class SectionDetailView : UserControl
                                   _course.Code, _sectionNumber.ToString(), run.Runner.Legs.FirstOrDefault())
                               ?? MultiDestinationDeployRunner.Result(
                                   _course.Code, _sectionNumber.ToString(), destinations.Count, run.Runner.CurrentOutcome)).Message;
-            // Added to what the assistant says, too (#357): it pressed this button.
             run.EndPublish();
 
             // What the build said about this course's folders, taken from the

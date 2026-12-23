@@ -112,7 +112,7 @@ public sealed class PublishingChoiceView
     /// always null in Netlify mode, which needs no settings here. Checks
     /// every ADDITIONAL destination too, for the same reason the primary's
     /// own check exists: a bad folder or missing Cloudflare Account ID
-    /// blocks Save, rather than failing silently the first time a
+    /// is said here, rather than failing silently the first time a
     /// deploy actually reaches it. Mirrors the mac's PublishingChoiceView.
     /// In the new-course dialog a MISSING Account ID is not a problem here
     /// (#739; <see cref="PublishingDestinations.WizardCreateRefusal"/>): it is

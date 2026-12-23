@@ -102,7 +102,6 @@ public sealed partial class MainWindow
         Add(course, CopyPageWording.Templates["menuItem"], "courseCopyAPage", Item.CopyAPage,
             Key(VirtualKey.K, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "Ctrl+Shift+K"));
         course.Add(new MenuFlyoutSeparator());
-        course.Add(new MenuFlyoutSeparator());
         // "Rename": no "Course", no ellipsis (mac #491 item 8). It opens a
         // dialog here, but the name is the command's, and a second word for it
         // would be a second command to learn.

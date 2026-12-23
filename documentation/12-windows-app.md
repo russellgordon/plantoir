@@ -99,13 +99,16 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     facts, not text: the sidebar list replaced from elsewhere, deploys set for
     later, then what is running, with a Preview button that stops and starts
     every open preview of the course in whichever window (greyed, with
-    `settingsPreviewAgainNothingOpen`, once a press finds none). A later write
+    `settingsPreviewAgainNothingOpen`, the moment the last one stops:
+    `CourseActivity.PreviewChanged`). A later write
     keeps what is still true; where a deploy will go is kept only while it is
     set for the same moment and the course still deploys there, and goes at an
     Undo or another window's write (`ShowTheSettingsReadAgain`).
   - **The change that is not written**, with Try Again: a refused change by its
     own sentence, one that failed twice by the alert's title, and one that
-    waited behind a stopped write when the teacher answers Not Now. It stays
+    waited behind a stopped write when the teacher answers Not Now. A page
+    looks once as it appears, after every write in hand has ended, so a change
+    an earlier page left is never shown as if it were written. The row stays
     until `SettingsAutosave.HasSomethingToTryAgain` is false. A Put It Back
     that failed says so in the same row until the next change is written.
   - Both alerts and both rows belong to the course's page, not to the form
