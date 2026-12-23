@@ -417,7 +417,7 @@ struct PlanningTabView: View {
             return
         }
         let message: String = PlanAUnit.openingMessage(
-            courseCode: course.code, courseName: course.configuration.courseName
+            courseCode: course.code, courseName: course.configuration.shownCourseName
         )
         let opened: Bool
         switch assistant {
@@ -425,21 +425,21 @@ struct PlanningTabView: View {
             opened = ClaudeCodeLauncher.open(
                 workspacePath: folder.path,
                 courseCode: course.code,
-                courseName: course.configuration.courseName,
+                courseName: course.configuration.shownCourseName,
                 greeting: message
             )
         case .codex:
             opened = CodexLauncher.open(
                 workspacePath: folder.path,
                 courseCode: course.code,
-                courseName: course.configuration.courseName,
+                courseName: course.configuration.shownCourseName,
                 greeting: message
             )
         case .copilot:
             opened = CopilotLauncher.open(
                 workspacePath: folder.path,
                 courseCode: course.code,
-                courseName: course.configuration.courseName,
+                courseName: course.configuration.shownCourseName,
                 greeting: message
             )
         }

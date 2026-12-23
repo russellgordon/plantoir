@@ -653,7 +653,7 @@ enum SiteHealthRepair {
         // name holding ": " would put back a front page the build cannot read.
         return """
         ---
-        title: \(FolderScaffold.frontmatterTitle(course.configuration.courseName))
+        title: \(FolderScaffold.frontmatterTitle(course.configuration.shownCourseName))
         ---
 
         """

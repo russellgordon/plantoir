@@ -304,9 +304,9 @@ final class SettingsAutosave {
 
     // MARK: - Private helpers
 
-    /// An edit of this setting has ended: an emptied course name and a custom
-    /// domain that cannot be an address put themselves right before anything
-    /// is written, so neither ever reaches the file.
+    /// An edit of this setting has ended: a course name of only spaces becomes
+    /// no name, and a custom domain that cannot be an address goes back to the
+    /// last good one, before anything is written.
     private func putRight(_ key: String) {
         course.configuration.putRightAtTheEndOfAnEdit(key, lastGood: lastSeen)
     }

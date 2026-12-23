@@ -106,7 +106,7 @@ struct CourseDetailView: View {
                 if let folder = workspace.workspaceURL {
                     PlanningTabView(course: course, folder: folder, model: planning)
                         .navigationTitle(course.displayCode)
-                        .navigationSubtitle(course.configuration.courseName)
+                        .navigationSubtitle(course.configuration.shownCourseName)
                 }
             }
         }

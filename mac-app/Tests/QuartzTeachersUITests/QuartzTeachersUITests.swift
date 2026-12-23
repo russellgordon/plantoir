@@ -172,13 +172,15 @@ final class QuartzTeachersUITests: XCTestCase {
         codeField.click()
         codeField.typeText("ICS3U")
 
-        // Typing a known Ontario code should auto-fill the SHORT name.
+        // Typing a known Ontario code leaves the name empty, with the SHORT
+        // name as its placeholder.
         let nameField: XCUIElement = application.textFields["wizardCourseNameField"]
         let expectedName: String = "Intro to Comp Sci"
-        let autoFilled: NSPredicate = NSPredicate(format: "value == %@", expectedName)
+        let autoFilled: NSPredicate = NSPredicate(format: "placeholderValue == %@", expectedName)
         let expectation: XCTNSPredicateExpectation = XCTNSPredicateExpectation(predicate: autoFilled, object: nameField)
         let waitResult: XCTWaiter.Result = XCTWaiter().wait(for: [expectation], timeout: 5)
-        XCTAssertEqual(waitResult, .completed, "The course name should auto-fill from the code; value was: \(String(describing: nameField.value))")
+        XCTAssertEqual(waitResult, .completed, "The empty name should show the code's short name; placeholder was: \(String(describing: nameField.placeholderValue))")
+        XCTAssertEqual("\(nameField.value ?? "")", "", "Plantoir typed a name in")
 
         // The RENDERED affirmative button says what the contract says.
         //
@@ -208,8 +210,7 @@ final class QuartzTeachersUITests: XCTestCase {
 
     /// The course-code field's popup: typing narrows a floating list of
     /// rich rows (code, example-content badge, formal name), and picking
-    /// one sets both the code and — via the existing auto-fill — the
-    /// course name in one action.
+    /// one sets the code, and the empty course name shows what it gives.
     func testCourseCodePopupShowsRichSuggestionsAndSelectionFillsBothFields() throws {
         let application: XCUIApplication = try launchApp()
 
@@ -240,11 +241,11 @@ final class QuartzTeachersUITests: XCTestCase {
         // …and the popup should close (the field now holds an exact code).
         XCTAssertFalse(suggestionsList.exists, "The popup should close once a code is chosen")
 
-        // …and auto-fills the course name.
+        // …and the empty course name shows the short one.
         let nameField: XCUIElement = application.textFields["wizardCourseNameField"]
-        let nameSettled: NSPredicate = NSPredicate(format: "value == %@", "Chem")
+        let nameSettled: NSPredicate = NSPredicate(format: "placeholderValue == %@", "Chem")
         let nameExpectation: XCTNSPredicateExpectation = XCTNSPredicateExpectation(predicate: nameSettled, object: nameField)
-        XCTAssertEqual(XCTWaiter().wait(for: [nameExpectation], timeout: 5), .completed, "Selecting a suggestion should auto-fill the course name; value was: \(String(describing: nameField.value))")
+        XCTAssertEqual(XCTWaiter().wait(for: [nameExpectation], timeout: 5), .completed, "Selecting a suggestion should show its short name; placeholder was: \(String(describing: nameField.placeholderValue))")
 
         let closeButton2: XCUIElement = application.buttons["wizardCloseButton"]
         closeButton2.click()

@@ -34,9 +34,7 @@ struct SectionPreviewLook: Equatable {
         }
         siteTitle = title
         pageTitle = CourseConfiguration.landingTitle(
-            courseName: CourseConfiguration.courseNameAtTheEndOfAnEdit(
-                typed: configuration.courseName, courseCode: configuration.courseCode
-            ),
+            courseName: configuration.shownCourseName,
             courseCode: configuration.courseCode,
             showsGrade: configuration.showsGradeInTitle(forSection: sectionNumber),
             showsSectionMarker: showsMarker,

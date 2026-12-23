@@ -58,6 +58,25 @@ final class CourseNamePlaceholderTests: XCTestCase {
         return nil
     }
 
+    private func editableFields(under view: NSView) -> [NSTextField] {
+        var found: [NSTextField] = []
+        if let field = view as? NSTextField, field.isEditable {
+            found.append(field)
+        }
+        for child in view.subviews {
+            found.append(contentsOf: editableFields(under: child))
+        }
+        return found
+    }
+
+    private func fieldsSeen(under view: NSView) -> [String] {
+        var seen: [String] = []
+        for field in editableFields(under: view) {
+            seen.append("“\(field.stringValue)” (\(placeholder(of: field) ?? "nothing"))")
+        }
+        return seen
+    }
+
     private func placeholder(of field: NSTextField) -> String? {
         if let attributed = field.placeholderAttributedString {
             return attributed.string
@@ -154,5 +173,76 @@ final class CourseNamePlaceholderTests: XCTestCase {
         XCTAssertTrue(runUntil(timeout: 5) { course.configuration.courseName.isEmpty }, "clearing the box never reached the course")
         XCTAssertTrue(runUntil(timeout: 5) { placeholder(of: field) == "Intro to Comp Sci" }, placeholder(of: field) ?? "nothing")
         XCTAssertEqual(course.configuration.courseName, "", "the placeholder is shown, never written")
+
+        // Leaving the box: it stays empty, and so does the file.
+        XCTAssertTrue(window.makeFirstResponder(nil))
+        XCTAssertTrue(runUntil(timeout: 10) {
+            let saved: CourseConfiguration? = try? CourseConfiguration(contentsOf: course.configFileURL)
+            return saved?.values["course_name"] as? String == "" && !course.configuration.hasUnsavedChanges
+        }, "the empty name never reached the file")
+        XCTAssertEqual(field.stringValue, "", "Plantoir typed a name into the box")
+        XCTAssertEqual(placeholder(of: field), "Intro to Comp Sci")
+        XCTAssertEqual(window.subtitle, "Intro to Comp Sci", "the window's subtitle shows the name shown")
+    }
+
+    /// The New Course window: typing a code leaves the name empty, with the
+    /// name the code gives as its placeholder.
+    func testNewCourseLeavesTheNameEmptyWithItsPlaceholder() throws {
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = rootURL
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(x: -6000, y: -6000, width: 800, height: 900),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        let host: NSView = NSHostingView(rootView: NewCourseWizardView().environment(workspace))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        for (typed, expected) in [("ICS3U", "Intro to Comp Sci"), ("CODING", "CODING"), ("SPH4U", "Physics")] {
+            let codeField: NSTextField = try XCTUnwrap(editableFields(under: host).first, "no course code field")
+            XCTAssertTrue(window.makeFirstResponder(codeField))
+            let editor: NSTextView = try XCTUnwrap(codeField.currentEditor() as? NSTextView)
+            editor.selectAll(nil)
+            editor.insertText(typed, replacementRange: editor.selectedRange())
+            XCTAssertTrue(runUntil(timeout: 5) {
+                for field in editableFields(under: host) {
+                    if field.stringValue.isEmpty && placeholder(of: field) == expected {
+                        return true
+                    }
+                }
+                return false
+            }, "\(typed): no empty field shows “\(expected)”: \(fieldsSeen(under: host))")
+            for field in editableFields(under: host) where field !== codeField {
+                XCTAssertNotEqual(field.stringValue, expected, "\(typed): Plantoir typed the name in")
+            }
+        }
+    }
+
+    /// Return makes a course with no name only when its code is a known one.
+    func testANameIsSettledByTypingOneOrByAKnownCode() {
+        XCTAssertTrue(NewCourseWizardView.nameIsSettled(typed: "", courseCode: "ics3u"))
+        XCTAssertFalse(NewCourseWizardView.nameIsSettled(typed: "  ", courseCode: "CODING"))
+        XCTAssertTrue(NewCourseWizardView.nameIsSettled(typed: "Coding Club", courseCode: "CODING"))
+    }
+
+    /// Preview and Deploy never ask for the name: what greys them reads no
+    /// name, so an unnamed course's stay as a named one's would be.
+    func testNothingThatGreysPreviewOrDeployReadsTheName() throws {
+        let source: String = try AccessibilityNamesTests.source("Views/Section/SectionDetailView.swift")
+        XCTAssertTrue(source.contains(".disabled(!previewButtonIsEnabled)"))
+        XCTAssertTrue(source.contains(".disabled(!deployButtonIsEnabled)"))
+        XCTAssertFalse(source.contains(".courseName"), "the section page reads the course's name")
+        XCTAssertFalse(source.contains("course_name"), "the section page reads the course's name")
+    }
+
+    /// The pages Plantoir writes for a course with no name have a title.
+    func testARepairedFrontPageHasTheNameShown() throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: rootURL)
+        course.configuration.courseName = ""
+        XCTAssertTrue(SiteHealthRepair.frontPageText(for: course).contains("title: Intro to Comp Sci\n"))
     }
 }

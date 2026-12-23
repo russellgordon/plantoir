@@ -2,9 +2,9 @@ import SwiftUI
 import XCTest
 @testable import QuartzTeachers
 
-/// #986 d: when an edit ends, an emptied course name has become the name the
-/// course's code gives and a custom domain that cannot be an address has gone
-/// back to the last good one, with nothing said
+/// #986 d: when an edit ends, an emptied course name stays empty, in the
+/// field and in the file (Russell, 2026-12-23), and a custom domain that
+/// cannot be an address has gone back to the last good one, with nothing said
 /// (`contracts/course-management.json` → `defaultCourseName.whenEmptied`;
 /// `contracts/shared-rules.json` → `savingSettings.customDomainAtTheEndOfAnEdit`).
 @MainActor
@@ -152,7 +152,7 @@ final class TypedValuesResolveTests: XCTestCase {
 
     // MARK: - The contract's cases
 
-    func testAnEmptiedNameBecomesTheNameTheCodeGives() async throws {
+    func testAnEmptiedNameStaysEmptyAndTheNameItsCodeGivesIsShown() async throws {
         let section: [String: Any] = try XCTUnwrap(try contract("course-management.json")["defaultCourseName"] as? [String: Any])
         let rule: [String: Any] = try XCTUnwrap(section["whenEmptied"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
@@ -162,7 +162,7 @@ final class TypedValuesResolveTests: XCTestCase {
             let code: String = try XCTUnwrap(testCase["code"] as? String)
             let before: String = try XCTUnwrap(testCase["before"] as? String)
             let typed: String = try XCTUnwrap(testCase["typed"] as? String)
-            let expected: String = try XCTUnwrap(testCase["expect"] as? String)
+            let kept: String = try XCTUnwrap(testCase["kept"] as? String)
             let what: String = "\(code), “\(before)” to “\(typed)”"
             let course: Course = try makeCourse(with: ["course_code": code, "course_name": before])
             let autosave: SettingsAutosave = session.autosave(for: course)
@@ -178,8 +178,9 @@ final class TypedValuesResolveTests: XCTestCase {
             autosave.fieldWasLeft(field: field)
             autosave.valuesChanged()
             await autosave.untilEverythingIsWritten()
-            XCTAssertEqual(course.configuration.courseName, expected, what)
-            XCTAssertEqual(try onDisk(course)["course_name"] as? String, expected, what)
+            XCTAssertEqual(course.configuration.courseName, kept, what)
+            XCTAssertEqual(try onDisk(course)["course_name"] as? String, kept, what)
+            XCTAssertEqual(course.configuration.shownCourseName, try XCTUnwrap(testCase["expect"] as? String), what)
             XCTAssertEqual(try stepCount(), try XCTUnwrap(testCase["steps"] as? Int), what)
             if try stepCount() == 1 {
                 XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1), what)
@@ -253,7 +254,7 @@ final class TypedValuesResolveTests: XCTestCase {
 
     /// Try Again finishes the edit in the field that has the keyboard, as
     /// Return does.
-    func testTryAgainNeverWritesAnEmptyName() async throws {
+    func testTryAgainWritesTheEmptyNameEmpty() async throws {
         let course: Course = try makeCourse(with: ["course_name": "Computer Science"])
         let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
         var failuresLeft: Int = 2
@@ -278,7 +279,7 @@ final class TypedValuesResolveTests: XCTestCase {
         course.configuration.courseName = ""
         autosave.writeWhatWasNotKept(evenWhileEdited: true)
         await autosave.untilEverythingIsWritten()
-        XCTAssertEqual(try onDisk(course)["course_name"] as? String, "Intro to Comp Sci")
+        XCTAssertEqual(try onDisk(course)["course_name"] as? String, "")
     }
 
     /// The same course in two windows: a domain that goes back in one writes
