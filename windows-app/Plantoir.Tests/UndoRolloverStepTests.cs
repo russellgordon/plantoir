@@ -603,12 +603,12 @@ public sealed class UndoRolloverStepTests : IDisposable
 
     /// <summary>
     /// The dates already right, onto a new website, with a stale leftover set
-    /// aside: its two halves are in the "started a new website" entry with the
-    /// records, as the mac's <c>planSiteRelease</c> puts them (499-510) and its
-    /// entry holds them (<c>AssistToolRunner.swift</c> 5998-6006), never in
-    /// the page record's; undoing that one entry puts the leftover back byte
-    /// for byte. The mac has no test of its own for this. MUST FAIL with the
-    /// leftover's pairs left out of the website's entry.
+    /// aside: the place it left, never its kept copy's (#959), is in the
+    /// "started a new website" entry with the record's, as the mac's
+    /// <c>onlyTheHalvesMovedAway</c> leaves them, never in the page record's;
+    /// undoing that one entry puts the leftover back byte for byte and leaves
+    /// the kept copy beside it. The mac has no test of its own for this. MUST
+    /// FAIL with the leftover's place left out of the website's entry.
     /// </summary>
     [Fact]
     public void ALeftoverSetAsideIsInTheNewWebsitesEntryForTodayAndComesBackWithIt()
