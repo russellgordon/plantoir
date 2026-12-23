@@ -53,6 +53,10 @@ final class WindowClaimRound {
 
     private var observers: [NSObjectProtocol] = []
 
+    /// Ends the round when claims close, if macOS never says it has finished
+    /// restoring windows (#1015).
+    private var claimsClose: Task<Void, Never>?
+
     // MARK: - Initializer
 
     /// - Parameters:
@@ -110,6 +114,16 @@ final class WindowClaimRound {
         restoration.whenFinished {
             self.restorationFinished()
         }
+        // The deadline is the claims' own, not a guess: past it nothing is
+        // left to claim, so waiting longer could only leave a window waiting.
+        let secondsLeft: TimeInterval = max(0, WindowFolderMemory.claimsOpenUntil.timeIntervalSinceNow)
+        claimsClose = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(secondsLeft))
+            if Task.isCancelled {
+                return
+            }
+            self.restorationFinished()
+        }
     }
 
     /// The window moved or was resized.
@@ -164,6 +178,8 @@ final class WindowClaimRound {
 
     private func end() {
         isOver = true
+        claimsClose?.cancel()
+        claimsClose = nil
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)
         }

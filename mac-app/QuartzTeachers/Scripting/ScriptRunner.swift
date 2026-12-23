@@ -238,13 +238,13 @@ class ScriptRunner {
     private var recordWrittenAt: Date?
 
     /// The pending "output has gone quiet, write the record" work.
-    private var recordWrite: DispatchWorkItem?
+    private var recordWrite: Task<Void, Never>?
 
     /// Where a finished task's record is written. Replaceable so a test can
     /// point it at a folder of its own rather than at the real one.
     var reportStore: ProblemReportStore = ProblemReportStore.standard
 
-    private var promptCheck: DispatchWorkItem?
+    private var promptCheck: Task<Void, Never>?
 
     private var process: Process?
     private var terminal: PseudoTerminal?
@@ -731,10 +731,11 @@ class ScriptRunner {
         if !needsScheduling {
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + ScriptRunner.flushInterval) {
-            MainActor.assumeIsolated {
-                self.flushBufferedOutput()
-            }
+        // The delay is the behaviour: chunks arriving close together reach
+        // the interface as one update.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(ScriptRunner.flushInterval))
+            self.flushBufferedOutput()
         }
     }
 
@@ -788,36 +789,37 @@ class ScriptRunner {
     /// question and, if so, publish it for the interface to ask.
     private func schedulePromptCheck() {
         promptCheck?.cancel()
-        let check: DispatchWorkItem = DispatchWorkItem {
-            MainActor.assumeIsolated {
-                if !self.isRunning {
-                    return
+        // The delay is the behaviour: three seconds with nothing said.
+        promptCheck = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            if Task.isCancelled {
+                return
+            }
+            if !self.isRunning {
+                return
+            }
+            let line: String = self.transcript.currentLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty {
+                return
+            }
+            if ScriptRunner.looksLikeQuestion(line) {
+                let asked = ScriptRunner.separateDefaultAnswer(from: line)
+                self.pendingQuestion = asked.question
+                self.suggestedAnswer = asked.suggestedAnswer
+                self.pendingCancelToken = asked.cancelToken
+                self.isAskingAboutPlanShareLists = PlanShareLists.isTheListsQuestion(asked.question)
+                self.pendingCredentialRequest = self.isAskingAboutPlanShareLists
+                    ? nil : CredentialRequest.matching(asked.question)
+                if let request = self.pendingCredentialRequest {
+                    // A first publish that "never finished" is usually
+                    // this: a task waiting behind a dialog nobody saw.
+                    // The line names WHICH credential; the answer to it
+                    // is a secret and is never recorded.
+                    ActivityTrail.note(.askedForACredential, "asked for the " + request.fieldLabel)
                 }
-                let line: String = self.transcript.currentLine.trimmingCharacters(in: .whitespaces)
-                if line.isEmpty {
-                    return
-                }
-                if ScriptRunner.looksLikeQuestion(line) {
-                    let asked = ScriptRunner.separateDefaultAnswer(from: line)
-                    self.pendingQuestion = asked.question
-                    self.suggestedAnswer = asked.suggestedAnswer
-                    self.pendingCancelToken = asked.cancelToken
-                    self.isAskingAboutPlanShareLists = PlanShareLists.isTheListsQuestion(asked.question)
-                    self.pendingCredentialRequest = self.isAskingAboutPlanShareLists
-                        ? nil : CredentialRequest.matching(asked.question)
-                    if let request = self.pendingCredentialRequest {
-                        // A first publish that "never finished" is usually
-                        // this: a task waiting behind a dialog nobody saw.
-                        // The line names WHICH credential; the answer to it
-                        // is a secret and is never recorded.
-                        ActivityTrail.note(.askedForACredential, "asked for the " + request.fieldLabel)
-                    }
-                    self.isAwaitingInput = true
-                }
+                self.isAwaitingInput = true
             }
         }
-        promptCheck = check
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: check)
     }
 
     /// A plain-language reason the task failed, when its output shows a
@@ -1904,18 +1906,17 @@ class ScriptRunner {
     /// whole.
     private func scheduleRecordWriteWhenOutputGoesQuiet() {
         recordWrite?.cancel()
-        let work: DispatchWorkItem = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.isRunning else {
-                    return
-                }
-                self.writeRecordOfRun(exitCode: nil)
+        // The delay is the behaviour: it measures how long output is quiet.
+        recordWrite = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(ScriptRunner.recordQuietInterval))
+            if Task.isCancelled {
+                return
             }
+            guard let self, self.isRunning else {
+                return
+            }
+            self.writeRecordOfRun(exitCode: nil)
         }
-        recordWrite = work
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + ScriptRunner.recordQuietInterval, execute: work
-        )
     }
 
     /// How often a running task's record is brought up to date. Ten seconds

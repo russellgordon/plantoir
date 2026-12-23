@@ -278,9 +278,11 @@ final class WindowClaimRoundTests: XCTestCase {
             WindowFolderMemory.Entry(path: "/tmp/998-moved", frame: movedFrame)
         ])
         var decisions: [String] = []
+        var frameReadings: Int = 0
         let round: WindowClaimRound = WindowClaimRound(
             claimant: WindowFolderClaimant(),
             frame: {
+                frameReadings += 1
                 return NSStringFromRect(nsWindow.frame)
             },
             windowHasSettled: {
@@ -302,6 +304,10 @@ final class WindowClaimRoundTests: XCTestCase {
         nsWindow.setFrame(movedTo, display: false)
         XCTAssertEqual(decisions, ["/tmp/998-moved matched by frame"], "claimed at the move")
         XCTAssertTrue(round.isOver)
+        // The observers went with the round: another move reads no frame.
+        let readingsAtTheClaim: Int = frameReadings
+        nsWindow.setFrame(startingFrame, display: false)
+        XCTAssertEqual(frameReadings, readingsAtTheClaim, "still watching after the claim")
     }
 
     /// The house rule, held in the files: no timed retry left in the claim.
@@ -316,7 +322,15 @@ final class WindowClaimRoundTests: XCTestCase {
             "QuartzTeachers/Models/WindowClaimRound.swift",
             "QuartzTeachers/Models/LaunchRestoration.swift"
         ] {
-            let source: String = try String(contentsOf: root.appendingPathComponent(relativePath), encoding: .utf8)
+            var source: String = try String(contentsOf: root.appendingPathComponent(relativePath), encoding: .utf8)
+            if relativePath.hasSuffix("WindowClaimRound.swift") {
+                // The one wait allowed (#1015): the round ends at the claims'
+                // own deadline when macOS never says it has finished. It
+                // retries nothing.
+                let bound: String = "WindowFolderMemory.claimsOpenUntil.timeIntervalSinceNow"
+                XCTAssertTrue(source.contains(bound), "the wait is not the claims' own deadline")
+                source = source.replacingOccurrences(of: "try? await Task.sleep(for: .seconds(secondsLeft))", with: "")
+            }
             for forbidden in ["Task.sleep", "asyncAfter(", "DispatchQueue.main", "attemptsLeft"] {
                 XCTAssertFalse(source.contains(forbidden), "\(relativePath) uses \(forbidden)")
             }
