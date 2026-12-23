@@ -20,8 +20,9 @@ import Foundation
 /// So by this moment every restored window exists and has been handed its
 /// frame, on both. It is recorded from `applicationWillFinishLaunching`,
 /// before any window exists. Nothing else marks it: if it were ever not
-/// posted, a launching window would keep its quiet spinner rather than
-/// guess, and no launch measured has done that.
+/// posted, a launching window's wait ends when claims close
+/// (`WindowFolderMemory.claimsOpenUntil`, #1015), and no launch measured has
+/// needed that.
 @MainActor
 final class LaunchRestoration {
 

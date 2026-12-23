@@ -19,7 +19,9 @@ import Foundation
 ///   another frame. So the hand-over reading is the one that matches on 15,
 ///   and no single later reading would do on both.
 /// - **It gives up when restoration has finished, one pass of the main actor
-///   after that moment** (a task enqueued then), never on a clock. Every
+///   after that moment** (a task enqueued then). If macOS never says so,
+///   it gives up when claims close (`WindowFolderMemory.claimsOpenUntil`,
+///   #1015): nothing is left to claim then. Every
 ///   restored window has been handed over by then: on 26 all of them in the
 ///   pass the give-up is enqueued behind, on 15 before the notification.
 /// - **It never takes, by order, an entry remembered at another open
