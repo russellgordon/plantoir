@@ -34,14 +34,14 @@ public class CourseSettingsSaveUiTests
     }
 
     [UiFact]
-    public void MovingThePublishingToAFolderNotYetChosenIsHeldBackAndSaysWhy()
+    public void MovingThePublishingToCloudflareWithNoAccountIdIsHeldBackAndSaysWhy()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
         app.SelectCourse(CourseFixtures.NeverAsked);
 
-        DeployPicker.Choose(app, "local_folder");   // "A folder on this PC", no folder yet
+        DeployPicker.Choose(app, "cloudflare_pages");   // no Account ID on this PC
         Assert.True(Retry.WhileFalse(() => app.Find("revertButton", "Revert").IsEnabled, TimeSpan.FromSeconds(3)).Result);
-        Assert.False(app.Find("saveButton", "Save").IsEnabled, "Save is enabled for a move to a folder not chosen");
+        Assert.False(app.Find("saveButton", "Save").IsEnabled, "Save is enabled for a move to Cloudflare with no Account ID");
         Assert.StartsWith(SaveHeldBackOpening(), app.Find("savedConfirmation", "the note beside Save").Name);
 
         DeployPicker.Choose(app, "netlify");   // back to Netlify: nothing unsaved

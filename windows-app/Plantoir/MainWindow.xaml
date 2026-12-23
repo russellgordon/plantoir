@@ -108,32 +108,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="Working folder:" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <BreadcrumbBar x:Name="FolderCrumbs" Grid.Column="1" VerticalAlignment="Center"
-                           ItemClicked="FolderCrumbs_ItemClicked" AutomationProperties.AutomationId="windowPathBar">
-                <BreadcrumbBar.ItemTemplate>
-                    <DataTemplate>
-                        <!-- BreadcrumbBar generates its own BreadcrumbBarItem
-                             container per entry — this template supplies only
-                             that container's CONTENT, never another
-                             BreadcrumbBarItem (nesting one broke rendering
-                             entirely: every crumb fell back to the bound
-                             object's ToString()). Tooltip, context menu and
-                             double-click attach to this root panel instead. -->
-                        <StackPanel Orientation="Horizontal" Spacing="6"
-                                    ToolTipService.ToolTip="{Binding Path}"
-                                    DoubleTapped="Crumb_DoubleTapped">
-                            <StackPanel.ContextFlyout>
-                                <MenuFlyout>
-                                    <MenuFlyoutItem Text="Show in File Explorer" Click="CrumbShowInExplorer_Click" />
-                                    <MenuFlyoutItem Text="Open Folder" Click="CrumbOpenFolder_Click" />
-                                </MenuFlyout>
-                            </StackPanel.ContextFlyout>
-                            <Image Source="{Binding Icon}" Width="16" Height="16" VerticalAlignment="Center" Margin="0,2,0,0" />
-                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </DataTemplate>
-                </BreadcrumbBar.ItemTemplate>
-            </BreadcrumbBar>
+            <views:FolderTrail x:Name="WorkingFolderTrail" Grid.Column="1" VerticalAlignment="Center" Identifier="windowPathBar" />
         </Grid>
     </Grid>
 </Window>

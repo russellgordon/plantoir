@@ -85,7 +85,7 @@ public static class PublishingDestinations
         var parts = new List<NoticePart>();
         // Course Settings says nothing about a MISSING one: "Not set yet" and
         // Open Settings… stand alone (#986, courseSettingsWording.missingAccountID).
-        bool saysIt = true;
+        bool saysIt = accountIdMayWait || !AccountIdIsMissing(cloudflareAccountId);
         if (saysIt && CourseConfiguration.CloudflareAccountProblem(cloudflareAccountId ?? "") is { } problem)
         {
             parts.Add(new NoticePart(problem + " ", Caution: true));

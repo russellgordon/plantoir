@@ -29,6 +29,8 @@ public sealed record DeployFolderRow(string Path, DeployFolderRow.Trail Shown, s
     public static DeployFolderRow For(string rawPath, bool? isUsable)
     {
         string path = rawPath.Trim();
+        if (CourseConfiguration.DeployFolderLocationProblem(rawPath) is { } problem) return new(path, Trail.None, problem);
+        if (isUsable == false) return new(path, Trail.Questioned, CourseSettingsWording.DeployFolderGone);
         return new(path, Trail.Plain, null);
     }
 }
@@ -65,7 +67,8 @@ public static class DeployFolders
     /// not asked about here.
     /// </summary>
     public static bool AllUsable(IEnumerable<CourseConfiguration.DeployDestination> destinations, FolderLooks? looks = null) =>
-        true;
+        destinations.All(destination => destination.Type != "local_folder"
+                                        || Row(destination.Path, looks).Shown == DeployFolderRow.Trail.Plain);
 
     // ---- The disk's answer ---------------------------------------------------------
 
@@ -87,7 +90,7 @@ public static class DeployFolders
     /// </summary>
     internal static bool TakesFiles(string path)
     {
-        if (path.Length > 0) return CourseConfiguration.DeployFolderProblem(path) is null;
+        if (!Directory.Exists(path)) return false;
         using SafeFileHandle folder = CreateFile(path, FileAddFile | FileAddSubdirectory, ShareAll, IntPtr.Zero,
                                                  OpenExisting, BackupSemantics, IntPtr.Zero);
         return !folder.IsInvalid;

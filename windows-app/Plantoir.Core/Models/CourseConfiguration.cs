@@ -1103,7 +1103,7 @@ public sealed class CourseConfiguration
     /// written, not as edited: what a deploy pressed now would use (#986).
     /// </summary>
     public List<DeployDestination> SavedDeployDestinations =>
-        AllDeployDestinations;
+        LastReadOrWritten() is { } saved ? FromDictionary(saved).AllDeployDestinations : AllDeployDestinations;
 
     /// <summary>
     /// The folder local-folder publishes land in; each section gets its own

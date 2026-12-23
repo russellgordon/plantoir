@@ -14,9 +14,13 @@ namespace Plantoir.Views;
 /// used by BOTH Course Settings and the new-course wizard, so the two offer
 /// exactly the same behaviour and wording (rows 101–102; mirrors the mac's
 /// PublishingChoiceView). Validation is live: the problem line follows every
-/// keystroke and every choice, and callers gate Save/Create on
-/// <see cref="Problem"/> so a publish can never discover a bad setting after
-/// the fact.
+/// choice, and callers gate Save/Create on <see cref="Problem"/> so a publish
+/// can never discover a bad setting after the fact.
+///
+/// A deploy folder is only ever set by the folder picker (#986;
+/// <c>configurationRules.deployFolderRow</c>) and drawn by the working folder's
+/// own trail. The disk is never asked on this thread:
+/// <see cref="DeployFolders"/> keeps the last look's answer.
 ///
 /// The Cloudflare account ID is SHOWN here, read-only, with Open Settings…
 /// beside it (#491, the mac's #457 item 4): it is the teacher's, not the
@@ -55,6 +59,12 @@ public sealed class PublishingChoiceView
     /// </summary>
     public event Action? AccountRefreshed;
 
+    /// <summary>
+    /// Raised after a look at the deploy folders answered something new (#986):
+    /// not a change to the course either. The wizard listens, so Create follows.
+    /// </summary>
+    public event Action? FoldersLookedAt;
+
     private readonly Func<string> _getTarget;
     private readonly Func<string> _getPath;
     private readonly Func<string> _getAccount;
@@ -63,16 +73,21 @@ public sealed class PublishingChoiceView
     private readonly StackPanel _folderArea;
     private readonly StackPanel _cloudflareArea;
     private readonly StackPanel _additionalArea;
-    private readonly TextBox _pathBox;
     private readonly TextBlock _accountValue;
-    private readonly TextBlock _problemText;
-    private readonly TextBlock _caption;
+    private readonly FolderDetail _folder;
+    private FolderDetail? _additionalFolder;
+    private readonly ComboBox _targetBox;
+    private readonly Action<string> _setTarget;
+    private readonly Action<string> _setPath;
+    private readonly DeployFolderChoice _choice;
+    private readonly Func<PublishingChoiceView?> _onScreen;
     private readonly TextBlock _cloudflareNotice;
     private readonly TextBlock _cloudflareCaption;
     private readonly TextBlock _netlifyNote;
     private readonly bool _accountIdMayWait;
     private readonly Window _pickerOwner;
-    private bool _updatingFromModel;
+    private ToggleSwitch? _additionalFolderSwitch;
+    private StackPanel? _additionalFolderArea;
     private bool _listeningForTheAccount;
 
     /// <summary>
@@ -107,7 +122,7 @@ public sealed class PublishingChoiceView
         {
             string? primaryProblem = _getTarget() switch
             {
-                "local_folder" => CourseConfiguration.DeployFolderProblem(_getPath()),
+                "local_folder" => DeployFolders.Row(_getPath()).Line,
                 "cloudflare_pages" => AccountRefusal(),
                 _ => null,
             };
@@ -116,7 +131,7 @@ public sealed class PublishingChoiceView
             {
                 string? problem = target.Type switch
                 {
-                    "local_folder" => CourseConfiguration.DeployFolderProblem(target.Path),
+                    "local_folder" => DeployFolders.Row(target.Path).Line,
                     "cloudflare_pages" => AccountRefusal(),
                     _ => null,
                 };
@@ -135,12 +150,17 @@ public sealed class PublishingChoiceView
     /// MISSING Account ID is a warning there, not a refusal (#739). Course
     /// Settings leaves it false, because saving a changed destination still
     /// needs the ID.</param>
+    /// <param name="onScreen">The view showing this course or new course when
+    /// the picker answers, which takes the folder chosen (#986): the course
+    /// may have been read again meanwhile, by an Undo in another window. Null
+    /// when it has gone; nothing is then written.</param>
     public PublishingChoiceView(Window pickerOwner,
                                 Func<string> getTarget, Action<string> setTarget,
                                 Func<string> getPath, Action<string> setPath,
                                 Func<string> getAccount,
                                 Func<IReadOnlyList<CourseConfiguration.AdditionalDeployTarget>> getAdditional,
                                 Action<IReadOnlyList<CourseConfiguration.AdditionalDeployTarget>> setAdditional,
+                                Func<PublishingChoiceView?> onScreen,
                                 bool accountIdMayWait = false)
     {
         _pickerOwner = pickerOwner;
@@ -150,16 +170,20 @@ public sealed class PublishingChoiceView
         _getAccount = getAccount;
         _getAdditional = getAdditional;
         _setAdditional = setAdditional;
+        _setTarget = setTarget;
+        _setPath = setPath;
+        _onScreen = onScreen;
+        _choice = new DeployFolderChoice(() => Services.DeployFolderPicker.Ask(
+            WinRT.Interop.WindowNative.GetWindowHandle(_pickerOwner)));
 
         Root = new StackPanel { Spacing = 6 };
 
         // In pickerOrder (#739): Cloudflare Pages, Netlify, a folder. An
         // unknown or absent saved value shows as Netlify, which is what it
         // deploys to (whenTheKeyIsAbsent).
-        var targetBox = new ComboBox { MinWidth = 300 };
+        var targetBox = _targetBox = new ComboBox { MinWidth = 300 };
         foreach (string type in PublishingDestinations.PickerOrder) targetBox.Items.Add(FriendlyName(type));
-        int savedIndex = IndexOf(getTarget());
-        targetBox.SelectedIndex = savedIndex >= 0 ? savedIndex : IndexOf(PublishingDestinations.WhenTheKeyIsAbsent);
+        targetBox.SelectedIndex = ShownIndex;
         AutomationProperties.SetAutomationId(targetBox, "deployTargetPicker");
         AutomationProperties.SetName(targetBox, "Deploy to");
         Root.Children.Add(FormBuilders.LabeledRow("Deploy to", targetBox));
@@ -171,25 +195,9 @@ public sealed class PublishingChoiceView
 
         // ---- Folder ----
         _folderArea = new StackPanel { Spacing = 4 };
-        var pathRow = new Grid { ColumnSpacing = 8 };
-        pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _pathBox = new TextBox { Text = getPath(), PlaceholderText = "Folder" };
-        AutomationProperties.SetAutomationId(_pathBox, "deployFolderField");
-        // The mac's name for it, "Folder" (#1012, #1020): the placeholder alone is not one.
-        AutomationProperties.SetName(_pathBox, "Folder");
-        pathRow.Children.Add(_pathBox);
-        var chooseButton = new Button { Content = "Choose…" };
-        AutomationProperties.SetAutomationId(chooseButton, "deployFolderChooseButton");
-        Grid.SetColumn(chooseButton, 1);
-        pathRow.Children.Add(chooseButton);
-        _folderArea.Children.Add(pathRow);
-
-        _problemText = CautionLine("deployFolderProblem");
-        _folderArea.Children.Add(_problemText);
-        _caption = FormBuilders.ExampleCaption(
-            "Each section deploys into its own subfolder here — section1, section2 — and only changed files are copied. Upload the folder to your web host however you prefer (e.g. over SFTP). Netlify isn’t involved.");
-        _folderArea.Children.Add(_caption);
+        _folder = new FolderDetail(_folderArea, "deployFolderTrail", "deployFolderChooseButton", "deployFolderProblem",
+                                   () => ChooseAFolder(DeployFolderSlot.Primary),
+                                   "Each section deploys into its own subfolder here — section1, section2 — and only changed files are copied. Upload the folder to your web host however you prefer (e.g. over SFTP). Netlify isn’t involved.");
         Root.Children.Add(_folderArea);
 
         // ---- Cloudflare ----
@@ -224,38 +232,24 @@ public sealed class PublishingChoiceView
 
         targetBox.SelectionChanged += (_, _) =>
         {
-            if (_updatingFromModel) return;
-            int chosen = targetBox.SelectedIndex;
-            setTarget(chosen >= 0 && chosen < PublishingDestinations.PickerOrder.Count
-                ? PublishingDestinations.PickerOrder[chosen]
-                : PublishingDestinations.WhenTheKeyIsAbsent);
+            int index = targetBox.SelectedIndex;
+            string chosen = index >= 0 && index < PublishingDestinations.PickerOrder.Count
+                ? PublishingDestinations.PickerOrder[index]
+                : PublishingDestinations.WhenTheKeyIsAbsent;
+            if (index == ShownIndex) return;   // the menu put back, not a choice
+            // A folder is chosen before the destination counts as changed: the
+            // menu shows the folder entry while the picker is open, and Cancel
+            // puts it back with nothing changed (#986).
+            if (DeployFolderChoice.NeedsAFolder(chosen, getPath()))
+            {
+                ChooseAFolder(DeployFolderSlot.Primary);
+                return;
+            }
+            setTarget(chosen);
             RefreshAreas();
             RebuildAdditionalArea();
             Changed?.Invoke();
         };
-        _pathBox.TextChanged += (_, _) =>
-        {
-            if (_updatingFromModel) return;
-            setPath(_pathBox.Text);
-            RefreshAreas();
-            Changed?.Invoke();
-        };
-        chooseButton.Click += async (_, _) =>
-        {
-            var picker = new Windows.Storage.Pickers.FolderPicker();
-            WinRT.Interop.InitializeWithWindow.Initialize(picker,
-                WinRT.Interop.WindowNative.GetWindowHandle(_pickerOwner));
-            picker.FileTypeFilter.Add("*");
-            var folder = await picker.PickSingleFolderAsync();
-            if (folder is null) return;
-            _updatingFromModel = true;
-            _pathBox.Text = folder.Path;
-            _updatingFromModel = false;
-            setPath(folder.Path);
-            RefreshAreas();   // validation runs on the choice instantly
-            Changed?.Invoke();
-        };
-
         RefreshAreas();
         RebuildAdditionalArea();
 
@@ -273,7 +267,7 @@ public sealed class PublishingChoiceView
         // the wizard was cancelled, measured IsLoaded false. The ignored one is
         // written to the diagnostic log, so that if it ever turned out to be a
         // real departure (and the view leaked its subscription) it would show.
-        Root.Loaded += (_, _) => ListenForTheAccount(true);
+        Root.Loaded += (_, _) => { ListenForTheAccount(true); LookAtTheFolders(); };
         Root.Unloaded += (_, _) =>
         {
             if (!Root.IsLoaded) ListenForTheAccount(false);
@@ -285,8 +279,147 @@ public sealed class PublishingChoiceView
     {
         if (listen == _listeningForTheAccount) return;
         _listeningForTheAccount = listen;
-        if (listen) AppSettings.CloudflareAccountIdChanged += OnAccountChangedInSettings;
-        else AppSettings.CloudflareAccountIdChanged -= OnAccountChangedInSettings;
+        if (listen)
+        {
+            AppSettings.CloudflareAccountIdChanged += OnAccountChangedInSettings;
+            DeployFolders.Looks.Changed += OnFoldersLookedAt;
+            Services.DriveChanges.Changed += LookAtTheFolders;
+            _pickerOwner.Activated += OnWindowActivated;
+        }
+        else
+        {
+            AppSettings.CloudflareAccountIdChanged -= OnAccountChangedInSettings;
+            DeployFolders.Looks.Changed -= OnFoldersLookedAt;
+            Services.DriveChanges.Changed -= LookAtTheFolders;
+            _pickerOwner.Activated -= OnWindowActivated;
+        }
+    }
+
+    // ---- The deploy folders (#986) --------------------------------------------------
+
+    /// <summary>Opens the picker for one of the two folders; the view on screen when it answers takes the folder.</summary>
+    private void ChooseAFolder(DeployFolderSlot slot) =>
+        _ = _choice.Choose(slot, (chosenSlot, path) => _onScreen()?.Take(chosenSlot, path), PutTheControlsBack);
+
+    /// <summary>
+    /// Writes the folder the picker answered with. The destination and its
+    /// folder are set before <see cref="Changed"/> is raised, once, so they are
+    /// one change and one Undo step.
+    /// </summary>
+    private void Take(DeployFolderSlot slot, string path)
+    {
+        if (slot == DeployFolderSlot.Primary)
+        {
+            _setPath(path);
+            if (_getTarget() != "local_folder") _setTarget("local_folder");
+        }
+        else _setAdditional(DeployFolderChoice.WithFolder(_getAdditional(), path));
+        DeployFolders.LookAt(path);
+        PutTheControlsBack();
+        // Which additional destinations there are follows the primary.
+        if (slot == DeployFolderSlot.Primary) RebuildAdditionalArea();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The menu, the folder's switch and the rows as the settings have them; no
+    /// change to the course. Nothing is made again, so the keyboard stays where
+    /// it was.
+    /// </summary>
+    private void PutTheControlsBack()
+    {
+        _targetBox.SelectedIndex = ShownIndex;
+        if (_additionalFolderSwitch is not null && _additionalFolderArea is not null)
+        {
+            bool isOn = CourseConfiguration.HasAdditionalDeployTarget(_getAdditional(), "local_folder");
+            _additionalFolderSwitch.IsOn = isOn;
+            _additionalFolderArea.Visibility = isOn ? Visibility.Visible : Visibility.Collapsed;
+        }
+        RefreshAreas();
+    }
+
+    /// <summary>The menu entry of the destination as the settings have it.</summary>
+    private int ShownIndex
+    {
+        get
+        {
+            int index = IndexOf(_getTarget());
+            return index >= 0 ? index : IndexOf(PublishingDestinations.WhenTheKeyIsAbsent);
+        }
+    }
+
+    /// <summary>
+    /// Has the folders chosen here looked at again, off this thread: as the
+    /// view shows, as its window comes to the front, and as a drive comes or
+    /// goes. Never on a timer.
+    /// </summary>
+    private void LookAtTheFolders()
+    {
+        if (_getTarget() == "local_folder") DeployFolders.LookAt(_getPath());
+        foreach (var target in _getAdditional())
+            if (target.Type == "local_folder") DeployFolders.LookAt(target.Path);
+    }
+
+    private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState != WindowActivationState.Deactivated) LookAtTheFolders();
+    }
+
+    /// <summary>An answer that is news, on a thread of its own.</summary>
+    private void OnFoldersLookedAt() => Root.DispatcherQueue?.TryEnqueue(() =>
+    {
+        ShowTheFolders();
+        FoldersLookedAt?.Invoke();
+    });
+
+    private void ShowTheFolders()
+    {
+        _folder.Show(DeployFolders.Row(_getPath()));
+        _additionalFolder?.Show(DeployFolders.Row(CourseConfiguration.AdditionalDeployTargetPath(_getAdditional(), "local_folder")));
+    }
+
+    /// <summary>
+    /// A deploy folder's trail with Choose… beside it, and what is said under
+    /// it: the same for the primary folder and the additional one, and never a
+    /// text box.
+    /// </summary>
+    private sealed class FolderDetail
+    {
+        private readonly FolderTrail _trail;
+        private readonly TextBlock _line;
+        private readonly TextBlock? _caption;
+
+        public FolderDetail(Panel into, string trailId, string chooseId, string lineId, Action choose, string? caption)
+        {
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _trail = new FolderTrail { Identifier = trailId, SpokenName = "Folder", VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(_trail);
+            var button = new Button { Content = "Choose…" };
+            AutomationProperties.SetAutomationId(button, chooseId);
+            button.Click += (_, _) => choose();
+            Grid.SetColumn(button, 1);
+            row.Children.Add(button);
+            into.Children.Add(FormBuilders.LabeledRow("Folder", row));
+            // Plain text, neither coloured nor with a symbol (deployFolderRow.howToRead).
+            _line = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+            AutomationProperties.SetAutomationId(_line, lineId);
+            into.Children.Add(_line);
+            if (caption is null) return;
+            _caption = FormBuilders.ExampleCaption(caption);
+            into.Children.Add(_caption);
+        }
+
+        public void Show(DeployFolderRow row)
+        {
+            bool drawn = row.Shown != DeployFolderRow.Trail.None;
+            _trail.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
+            if (drawn) _trail.Show(row.Path, lastIsQuestioned: row.Shown == DeployFolderRow.Trail.Questioned);
+            _line.Text = row.Line ?? "";
+            _line.Visibility = row.Line is null ? Visibility.Collapsed : Visibility.Visible;
+            if (_caption is not null) _caption.Visibility = row.Line is null ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     /// <summary>Raised on the thread that changed it — the Settings window's — so marshalled to this view's own.</summary>
@@ -365,6 +498,9 @@ public sealed class PublishingChoiceView
         _additionalAccountValue = null;
         _additionalCloudflareNotice = null;
         _additionalNetlifyNote = null;
+        _additionalFolder = null;
+        _additionalFolderSwitch = null;
+        _additionalFolderArea = null;
         var availableTypes = CourseConfiguration.AvailableAdditionalDeployTargetTypes(_getTarget());
         if (availableTypes.Count == 0) return;
 
@@ -391,51 +527,16 @@ public sealed class PublishingChoiceView
             _additionalArea.Children.Add(row);
 
             StackPanel? detailArea = null;
-            TextBox? folderBox = null;
-            TextBlock? folderProblemText = null;
 
             if (type == "local_folder")
             {
                 detailArea = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 4) };
-                var pathRow = new Grid { ColumnSpacing = 8 };
-                pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                folderBox = new TextBox
-                {
-                    Text = CourseConfiguration.AdditionalDeployTargetPath(_getAdditional(), type),
-                    PlaceholderText = "Folder",
-                };
-                AutomationProperties.SetAutomationId(folderBox, $"additionalDeployFolderField-{type}");
-                AutomationProperties.SetName(folderBox, "Folder");
-                pathRow.Children.Add(folderBox);
-                var chooseAdditional = new Button { Content = "Choose…" };
-                Grid.SetColumn(chooseAdditional, 1);
-                pathRow.Children.Add(chooseAdditional);
-                detailArea.Children.Add(pathRow);
-
-                folderProblemText = CautionLine($"additionalDeployFolderProblem-{type}");
-                detailArea.Children.Add(folderProblemText);
-
-                chooseAdditional.Click += async (_, _) =>
-                {
-                    var picker = new Windows.Storage.Pickers.FolderPicker();
-                    WinRT.Interop.InitializeWithWindow.Initialize(picker,
-                        WinRT.Interop.WindowNative.GetWindowHandle(_pickerOwner));
-                    picker.FileTypeFilter.Add("*");
-                    var folder = await picker.PickSingleFolderAsync();
-                    if (folder is null) return;
-                    folderBox.Text = folder.Path;
-                    _setAdditional(CourseConfiguration.SettingAdditionalDeployTargetPath(_getAdditional(), folder.Path, type));
-                    RefreshAdditionalProblem(folderProblemText, type);
-                    Changed?.Invoke();
-                };
-                folderBox.TextChanged += (_, _) =>
-                {
-                    _setAdditional(CourseConfiguration.SettingAdditionalDeployTargetPath(_getAdditional(), folderBox.Text, type));
-                    RefreshAdditionalProblem(folderProblemText, type);
-                    Changed?.Invoke();
-                };
-                RefreshAdditionalProblem(folderProblemText, type);
+                _additionalFolder = new FolderDetail(detailArea, $"additionalDeployFolderTrail-{type}",
+                                                     $"additionalDeployFolderChooseButton-{type}",
+                                                     $"additionalDeployFolderProblem-{type}",
+                                                     () => ChooseAFolder(DeployFolderSlot.Additional), caption: null);
+                _additionalFolderSwitch = toggle;
+                _additionalFolderArea = detailArea;
                 _additionalArea.Children.Add(detailArea);
             }
             else if (type == "cloudflare_pages")
@@ -472,6 +573,14 @@ public sealed class PublishingChoiceView
             StackPanel? capturedDetailArea = detailArea;
             toggle.Toggled += (_, _) =>
             {
+                // The switch put back, not a choice.
+                if (toggle.IsOn == CourseConfiguration.HasAdditionalDeployTarget(_getAdditional(), capturedType)) return;
+                // A folder is chosen before the switch counts as on (#986).
+                if (toggle.IsOn && capturedType == "local_folder")
+                {
+                    ChooseAFolder(DeployFolderSlot.Additional);
+                    return;
+                }
                 _setAdditional(CourseConfiguration.SettingAdditionalDeployTarget(_getAdditional(), toggle.IsOn, capturedType));
                 if (capturedDetailArea is not null)
                     capturedDetailArea.Visibility = toggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
@@ -481,15 +590,8 @@ public sealed class PublishingChoiceView
             if (detailArea is not null)
                 detailArea.Visibility = toggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
         }
+        ShowTheFolders();
         RefreshNotes();
-    }
-
-    private void RefreshAdditionalProblem(TextBlock problemText, string type)
-    {
-        string path = CourseConfiguration.AdditionalDeployTargetPath(_getAdditional(), type);
-        string? problem = CourseConfiguration.DeployFolderProblem(path);
-        problemText.Text = problem ?? "";
-        problemText.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void RefreshAdditionalCloudflareProblem()
@@ -546,19 +648,6 @@ public sealed class PublishingChoiceView
             _additionalNetlifyNote.Visibility = shows && !netlifyIsPrimary ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static TextBlock CautionLine(string automationId)
-    {
-        var line = new TextBlock
-        {
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
-            Visibility = Visibility.Collapsed,
-        };
-        AutomationProperties.SetAutomationId(line, automationId);
-        return line;
-    }
-
     private void RefreshAreas()
     {
         string target = _getTarget();
@@ -567,10 +656,7 @@ public sealed class PublishingChoiceView
         _folderArea.Visibility = folderMode ? Visibility.Visible : Visibility.Collapsed;
         _cloudflareArea.Visibility = cloudflareMode ? Visibility.Visible : Visibility.Collapsed;
 
-        // Only the visible area's problem is shown; Problem itself already
-        // reports on whichever mode is active.
-        string? problem = Problem;
-        ShowProblem(_problemText, _caption, folderMode ? problem : null);
+        ShowTheFolders();
         // The notice says what is wrong with the ID even where that does not
         // hold Create back (the new-course dialog, #739), so it is read from
         // the ID rather than from Problem.
@@ -579,12 +665,5 @@ public sealed class PublishingChoiceView
         ShowNotice(_cloudflareNotice, "cloudflareAccountProblem", "cloudflareSizeNote");
         RefreshAdditionalCloudflareProblem();
         RefreshNotes();
-    }
-
-    private static void ShowProblem(TextBlock line, TextBlock caption, string? problem)
-    {
-        line.Text = problem ?? "";
-        line.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
-        caption.Visibility = problem is null ? Visibility.Visible : Visibility.Collapsed;
     }
 }

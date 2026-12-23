@@ -80,7 +80,7 @@ public class PlaceholderFieldNamesUiTests
         MenuBar.CloseDialog(app);
 
         app.SelectCourse(FolderCourse);
-        AssertNamed(app.Find("deployFolderField", "the deploy folder box"), "Folder", "the deploy folder box");
+        AssertNamed(app.Find("deployFolderTrail", "the deploy folder's trail"), "Folder", "the deploy folder's trail");
 
         app.SelectSection(CourseFixtures.Renamed, 1);
         EndToEnd.PressMenuBarItem(app, "Classes", "classesClassDates");

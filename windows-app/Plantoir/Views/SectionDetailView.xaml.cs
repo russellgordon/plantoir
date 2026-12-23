@@ -237,6 +237,8 @@ public sealed partial class SectionDetailView : UserControl
         if (!ReferenceCourse.IsKeptForReference(course)) ShowWhereDeployGoes(course);
         _problemsView.FollowTheCourse(course);
         SectionTitle.Text = TitleText;
+        LookAtTheDeployFolders();
+        RefreshChrome();
         _ = RefreshPublishedMarker();
         ReadTheProblems();
     }
@@ -412,6 +414,13 @@ public sealed partial class SectionDetailView : UserControl
         // ending greys or ungreys Preview and Deploy. Static, so let go on Unloaded.
         SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
         SidebarPane.CopyMarkChanged += OnCopyMarkChanged;
+        // #986: a deploy folder found gone or back greys or ungreys Deploy, and
+        // a drive coming or going has it looked at. Static, so let go on Unloaded.
+        DeployFolders.Looks.Changed -= OnDeployFoldersLookedAt;
+        DeployFolders.Looks.Changed += OnDeployFoldersLookedAt;
+        Services.DriveChanges.Changed -= LookAtTheDeployFolders;
+        Services.DriveChanges.Changed += LookAtTheDeployFolders;
+        LookAtTheDeployFolders();
         ReadTheOfferAgain();   // #889 offeredWhen: the section shows
         ShowTheProblems();
         ReadTheProblems();
@@ -453,12 +462,32 @@ public sealed partial class SectionDetailView : UserControl
         CourseActivity.FolderRenameChanged -= OnFolderRenameChanged;
         CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
         SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
+        DeployFolders.Looks.Changed -= OnDeployFoldersLookedAt;
+        Services.DriveChanges.Changed -= LookAtTheDeployFolders;
         // A preview being built still stops when its section is left
         // (#706 kept it so: its port, its web view and the quit record are the
         // window's). The DEPLOY goes on — it is the run's, claims and all.
         StopPreview();
         _window.Activated -= OnWindowActivated;
     }
+
+    // ---- The course's deploy folders (#986) --------------------------------
+
+    /// <summary>
+    /// Has the folders this course's SAVED settings deploy to looked at again,
+    /// off this thread: as the page shows, as the window comes to the front,
+    /// as a drive comes or goes and after an Undo. Never on a timer.
+    /// </summary>
+    private void LookAtTheDeployFolders()
+    {
+        if (!_isTornDown) DeployFolders.LookAt(_course.Configuration.SavedDeployDestinations);
+    }
+
+    /// <summary>An answer that is news, on a thread of its own.</summary>
+    private void OnDeployFoldersLookedAt() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!_isTornDown) RefreshChrome();
+    });
 
     // ---- The section's deploy, shared (#728) ------------------------------
 
@@ -514,6 +543,7 @@ public sealed partial class SectionDetailView : UserControl
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {
         if (args.WindowActivationState == WindowActivationState.Deactivated) return;
+        LookAtTheDeployFolders();
         _ = RefreshPublishedMarker();
         // Also here, not only on Loaded. A teacher who leaves Plantoir open
         // overnight — which the scheduled-deploy feature itself suggests, to
@@ -693,7 +723,8 @@ public sealed partial class SectionDetailView : UserControl
         // #949 E2b: an Undo moving this section greys both the same way, with
         // no reason added (no sentence names an Undo under way).
         bool undoing = ThisSectionIsBeingUndone;
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held);
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held,
+                                           DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations));
         DeployButton.IsEnabled = deploy.Enabled;
         ToolTipService.SetToolTip(DeployButton, deploy.Tip);
 
@@ -3621,7 +3652,8 @@ public sealed partial class SectionDetailView : UserControl
         string? held = CourseActivity.LongChangeMenuReason(folder, course.Code);
         bool copying = SidebarPane.IsZipping(folder, course.Code);
         bool undoing = CourseActivity.SectionIsBeingUndone(folder, course.Code, section);
-        return !SectionButtons.Deploy(underWay, building, notReady, held is not null, copying || undoing, course.Code, held).Enabled;
+        return !SectionButtons.Deploy(underWay, building, notReady, held is not null, copying || undoing, course.Code, held,
+                                     DeployFolders.AllUsable(course.Configuration.SavedDeployDestinations)).Enabled;
     }
 
     /// <summary>Section > Deploy…: the toolbar button's own handler, on its own predicate, asked again now; false when it was greyed (nothing pressed).</summary>

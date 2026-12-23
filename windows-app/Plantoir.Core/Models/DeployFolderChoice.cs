@@ -25,20 +25,29 @@ public sealed class DeployFolderChoice(Func<Task<string?>> ask)
     /// </summary>
     public async Task Choose(DeployFolderSlot slot, Action<DeployFolderSlot, string> take, Action putBack)
     {
+        if (Asking is not null)
+        {
+            putBack();
+            return;
+        }
         Asking = slot;
         string? path;
         try { path = await ask(); }
         finally { Asking = null; }
-        take(slot, path ?? "");
+        if (path is null) putBack();
+        else take(slot, path);
     }
 
     /// <summary>Whether choosing the folder destination has to ask for a folder first.</summary>
-    public static bool NeedsAFolder(string type, string rawPath) => false;
+    public static bool NeedsAFolder(string type, string rawPath) => type == "local_folder" && rawPath.Trim().Length == 0;
 
     /// <summary>The additional destinations with the folder one going to <paramref name="path"/>, switched on when it was off.</summary>
     public static List<CourseConfiguration.AdditionalDeployTarget> WithFolder(
         IReadOnlyList<CourseConfiguration.AdditionalDeployTarget> targets, string path)
     {
-        return targets.ToList();
+        var result = targets.Select(target => target.Type == "local_folder" ? target with { Path = path } : target).ToList();
+        if (!CourseConfiguration.HasAdditionalDeployTarget(targets, "local_folder"))
+            result.Add(new CourseConfiguration.AdditionalDeployTarget("local_folder", path));
+        return result;
     }
 }

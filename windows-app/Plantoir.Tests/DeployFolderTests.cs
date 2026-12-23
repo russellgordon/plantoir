@@ -123,7 +123,8 @@ public sealed class DeployFolderTests : IDisposable
     [Fact]
     public void LookingAtAFolderWritesNothingInIt()
     {
-        DateTime before = Directory.GetLastWriteTimeUtc(_folder);
+        var before = new DateTime(2026, 1, 5, 8, 0, 0, DateTimeKind.Utc);
+        Directory.SetLastWriteTimeUtc(_folder, before);
         Assert.True(DeployFolders.TakesFiles(_folder));
         Assert.Equal(before, Directory.GetLastWriteTimeUtc(_folder));
         Assert.Empty(Directory.GetFileSystemEntries(_folder));

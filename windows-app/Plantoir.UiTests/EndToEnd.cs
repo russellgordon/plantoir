@@ -192,6 +192,15 @@ internal static class EndToEnd
         if (Picker() is not null) throw new Xunit.Sdk.XunitException($"the folder picker would not take {folder}");
     }
 
+    /// <summary>The folder picker's own window, once it is open.</summary>
+    public static AutomationElement OpenFolderPicker(DrivenApp app) =>
+        Retry.WhileNull(() => FolderPickerOrNull(app), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result
+        ?? throw new Xunit.Sdk.XunitException("the folder picker never opened");
+
+    public static AutomationElement? FolderPickerOrNull(DrivenApp app) =>
+        app.Window.FindFirstDescendant(cf => cf.ByClassName("#32770"))
+        ?? app.Desktop.FindFirstChild(cf => cf.ByClassName("#32770").And(cf.ByProcessId(app.ProcessId)));
+
     /// <summary>Open a top-level menu of the window's menu bar and press one of its items.</summary>
     public static void PressMenuBarItem(DrivenApp app, string menu, string itemAutomationId)
     {

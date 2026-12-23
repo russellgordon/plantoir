@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 
@@ -38,5 +39,41 @@ public sealed class PathBarCrumb(FolderCrumb crumb) : INotifyPropertyChanged
             _icon = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Icon)));
         }
+    }
+
+    private bool _isQuestioned;
+
+    /// <summary>The folder can no longer be used: drawn as a folder with a question mark (#986).</summary>
+    public bool IsQuestioned
+    {
+        get => _isQuestioned;
+        set
+        {
+            if (_isQuestioned == value) return;
+            _isQuestioned = value;
+            Say(nameof(PlainFolder), nameof(QuestionMark));
+        }
+    }
+
+    private bool _isThere = true;
+
+    /// <summary>Whether the folder is there to be shown or opened. True until the disk has answered.</summary>
+    public bool IsThere
+    {
+        get => _isThere;
+        set
+        {
+            if (_isThere == value) return;
+            _isThere = value;
+            Say(nameof(IsThere), nameof(PlainFolder));
+        }
+    }
+
+    public Visibility PlainFolder => _isQuestioned || !_isThere ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility QuestionMark => _isQuestioned ? Visibility.Visible : Visibility.Collapsed;
+
+    private void Say(params string[] properties)
+    {
+        foreach (string property in properties) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
     }
 }

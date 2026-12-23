@@ -62,7 +62,7 @@ public static class SectionButtons
     public static Look Deploy(bool deployUnderWay, bool building, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true)
     {
         string? greyed = GreyedReason(notReady, renamingAFolder, heldReason);
-        string? noFolder = null;
+        string? noFolder = deployFoldersAreUsable ? null : CourseSettingsWording.DeployFolderGone;
         return new Look(!deployUnderWay && !building && !copying && greyed is null && noFolder is null,
             greyed ?? (building ? BuildingElsewhere(courseCode) : noFolder ?? DeployOrdinaryHelp),
             greyed ?? (building ? "" : noFolder ?? ""));

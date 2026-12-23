@@ -118,19 +118,17 @@ public class PublishingDestinationsUiTests
     }
 
     /// <summary>
-    /// <c>deployWithoutAnAccountID</c>'s folder case: refused for the folder
-    /// first, which is put right in the course's own settings — so no Open
-    /// Settings…, and no line for this event.
+    /// A course whose folder was never chosen: Deploy is greyed for the folder
+    /// (#986), so nothing is refused and nothing is on the trail for the ID.
     /// </summary>
     [UiFact]
-    public void AFolderRefusedFirstOffersNoOpenSettingsAndNoLine()
+    public void AFolderNeverChosenGreysDeploy()
     {
         using var app = new DrivenApp(ThreeCourses);
-        var (dialog, said) = RefusalAfterDeploy(app, NoFolderCode);
-        string folderProblem = CourseConfiguration.DeployFolderProblem("")!;
-        Assert.Contains(folderProblem, said);
-        Assert.Null(dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton")));
-        MenuBar.CloseDialog(app);
+        app.SelectSection(NoFolderCode, 1);
+        var deploy = app.Find("deployButton", "the Deploy button");
+        Assert.True(Retry.WhileFalse(() => !deploy.IsEnabled, TimeSpan.FromSeconds(10)).Result, "Deploy is offered with no folder chosen");
+        Assert.Equal(CourseSettingsWording.DeployFolderGone, deploy.HelpText);
         Assert.DoesNotContain("deploy refused: ", MenuBar.Trail(app));
     }
 

@@ -36,6 +36,11 @@ public sealed class FolderLooks(Func<string, bool> question)
     {
         lock (_lock)
         {
+            if (_underWay.TryGetValue(path, out Task<bool>? running))
+            {
+                _askedAgain.Add(path);
+                return running;
+            }
             Task<bool> look = Task.Factory.StartNew(() => AskUntilNobodyAsksAgain(path), CancellationToken.None,
                                                     TaskCreationOptions.LongRunning, TaskScheduler.Default);
             _underWay[path] = look;
