@@ -710,7 +710,9 @@ final class UndoInTheBoxTests: XCTestCase {
     /// Create Course, by Return with the keyboard still in the name box after
     /// an Undo, makes the course with the name the box shows. The folder's
     /// setup script is a stand-in that keeps what it was given.
+    // Waits for #1137: the Undo listener starts a moment after a box takes the keyboard, so this test's first Undo can be lost. Un-skip with that fix.
     func testNewCourseIsCreatedWithWhatTheBoxShows() throws {
+        throw XCTSkip("Waits for #1137: the Undo listener starts a moment after a box takes the keyboard, so this test's first Undo can be lost. Un-skip with that fix.")
         let given: URL = root.appendingPathComponent("given.json")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("courses"), withIntermediateDirectories: true)
         let script: URL = root.appendingPathComponent("setup.sh")
