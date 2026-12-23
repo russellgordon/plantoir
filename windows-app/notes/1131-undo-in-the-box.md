@@ -1,6 +1,6 @@
 # #1131, Windows: Undo and Redo inside a settings box
 
-Base `454051a70`. Tests only: no product code changed.
+Base `454051a70`. One change to the product, at the end of this note; the rest is tests.
 
 What a settings box shows after its own Undo or Redo is what the setting holds and what is written. Windows already held this: `FollowTypedField` follows `TextChanged`, which an Undo in the box raises too, and `FollowTheEdit` reads the box again when it is left. The window tests passed on their first run (VM B, 2026-12-23), so they are pins, not fixes.
 
@@ -16,3 +16,16 @@ Must-fail, on `WhatABoxShowsAfterItsOwnUndoIsWhatIsKept`:
 
 1. `TextChanged` ignores a text no longer than the setting, and the box is not read when it is left: red ("Functionsab", not "Functionsa").
 2. Only the reading when the box is left is taken out: still green. `TextChanged` alone has the text by then, so the tests do not pin that second reading.
+
+## A box that was left (product code changed)
+
+Before: back in a box that had been left, Ctrl+Z took the typing back although it was already a step of the working folder's Undo. Seen red for Course name, the footer and a section's web address (each box showed the stored text again, "Functions" for "Functionsab").
+
+Now `CourseSettingsView.FollowTheEdit` clears the box's own history (`ClearUndoRedoHistory`) when the keyboard goes from it to anything else on the page, and once more as it comes back from there (a box left by way of a menu, or given text by Plantoir meanwhile). A menu, anything else drawn over the page and another app in front are not the box left: `ABoxKeepsItsOwnUndoThroughTheEditMenuAndAnotherApp`.
+
+- Every box followed by `FollowTypedField` has it, the short label's included. New Course does not use it and is unchanged.
+- The emoji boxes (`FormBuilders.EmojiChoiceField`) do not use it either, and keep their history when left.
+
+## A failure not explained
+
+`ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds` failed once on 2026-12-23 (VM B, `1f8faab6b`): the course's page shown again had "nowhere" in the web address. It did not come back in 19 runs. The test now looks in the file first, then waits for the box, and says what each held.
