@@ -23,6 +23,7 @@ Stdlib only. Run with:
     python3 scripts/test_share_plan.py
 """
 import contextlib
+import http.client
 import re
 import io
 import json
@@ -786,6 +787,17 @@ class MainAddressTests(ShareTestCase):
         self.assertEqual(self.run_share("--protect")[0], 0)
         self.assertLess(self.clock.seconds - started[0], 10)
 
+    def test_an_answer_plantoir_cannot_read_reopens_the_main_address(self):
+        # A copy may still be on its way when the main address has closed.
+        item = share_plan.Watched("https://x/", share_plan.PASSWORD_CLOSED_MAIN, share_plan.PASSWORD_OPEN, True)
+        share_plan.fetch_address = lambda url, credential=None: (401, {})
+        self.assertEqual(share_plan.wait_until_closed([item], 90, TOKEN, ACCOUNT, "x"), [])
+        self.assertTrue(item.is_closed)
+        share_plan.fetch_address = lambda url, credential=None: (None, {})
+        item.look(share_plan.Turn(TOKEN, ACCOUNT, "x"), 0)
+        self.assertFalse(item.is_closed)
+        self.assertFalse(item.seen_open, "nobody saw it open")
+
     def test_a_404_does_not_close_the_main_address(self):
         # Review R5.
         item = share_plan.Watched("https://x/", share_plan.PASSWORD_CLOSED_MAIN, share_plan.PASSWORD_OPEN, True)
@@ -855,6 +867,16 @@ class NewProjectTests(ShareTestCase):
         self.give_credential()
         self.assertEqual(self.run_share("--protect")[0], 1)
         self.assertLessEqual(self.clock.seconds, 95)
+
+    def test_a_wrong_clock_never_lengthens_the_wait_past_a_new_projects(self):
+        # By this computer's clock the project is made an hour from now.
+        self.project_age = -3600
+        self.silent_until_age = 100_000
+        self.assertEqual(share_plan.seconds_until_settled({"created_on": "2026-12-01T12:00:00Z"}), 150)
+        began = self.clock.seconds
+        self.give_credential()
+        self.assertEqual(self.run_share("--protect")[0], 1)
+        self.assertLessEqual(self.clock.seconds - began, 155)
 
     def test_a_copy_seen_open_does_not_lengthen_the_wait(self):
         self.silent_until_age = 0
@@ -929,6 +951,50 @@ class WhatAnAnswerMeansTests(ShareTestCase):
                     item.look(share_plan.Turn(TOKEN, ACCOUNT, "gone-project"), 0)
                     found = "closed" if item.agreeing else "open" if item.seen_open else "unknown"
                     self.assertEqual(found, case[kind])
+
+    def a_page_is_cut_off(self, headers):
+        class Answer:
+            status = 200
+
+            def __init__(self):
+                self.headers = headers
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *problem):
+                return False
+
+            def read(self):
+                raise http.client.IncompleteRead(b"<html>")
+
+        class Opener:
+            def open(self, request, timeout=None):
+                return Answer()
+
+        share_plan.fetch_address = self.REAL_FETCH
+        original = share_plan.urllib.request.build_opener
+        share_plan.urllib.request.build_opener = lambda *handlers: Opener()
+        self.addCleanup(setattr, share_plan.urllib.request, "build_opener", original)
+
+    def test_a_page_cut_off_is_an_open_address_and_not_silence(self):
+        copy = share_plan.Watched("https://c.x/", share_plan.PASSWORD_CLOSED_COPY, share_plan.PASSWORD_OPEN)
+        share_plan.fetch_address = lambda url, credential=None: (404, {})
+        self.assertEqual(share_plan.wait_until_closed([copy], 60, TOKEN, ACCOUNT, "x"), [])
+        self.a_page_is_cut_off({})
+        copy.look(share_plan.Turn(TOKEN, ACCOUNT, "x"), 0)
+        self.assertTrue(copy.seen_open)
+        self.assertFalse(copy.is_closed)
+
+    def test_a_page_cut_off_proves_no_share(self):
+        share_plan.cloudflare_api = lambda *arguments, **keywords: {"canonical_deployment": {"uses_functions": True}}
+        for cut_off in (False, True):
+            page = {"x-plantoir-share": "abc"}
+            if cut_off:
+                page[share_plan.CUT_OFF_KEY] = "yes"
+            missing = {"x-plantoir-share": "abc", "cache-control": "no-store"}
+            share_plan.fetch_address = lambda url, credential=None: (200, page) if url == "https://x/" else (404, missing)
+            self.assertEqual(share_plan._proven_once("https://x/", False, None, TOKEN, ACCOUNT, "x", "abc"), not cut_off)
 
     def test_a_resolver_that_cannot_be_reached_says_nothing(self):
         # Review H2, probe E: the real error, not a stand-in for the fetch.

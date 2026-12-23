@@ -72,6 +72,9 @@ PASSWORD_SAVED_MARKER = "PLANTOIR_PLAN_PASSWORD_SAVED:"
 # What fetch_address puts in its headers when the name did not resolve.
 GONE_KEY = "x-plantoir-gone"
 
+# What it puts there when the answer began and its page was cut off.
+CUT_OFF_KEY = "x-plantoir-cut-off"
+
 # The resolver's two ways of saying "there is no such name". Any other
 # failure of a lookup (EAI_AGAIN above all, which is a resolver that could
 # not be reached) says nothing about the name.
@@ -141,8 +144,14 @@ def fetch_address(url: str, credential: str | None = None):
     opener = urllib.request.build_opener(_NoRedirect)
     try:
         with opener.open(request, timeout=15) as answer:
-            answer.read()
-            return answer.status, _lower(answer.headers)
+            headers = _lower(answer.headers)
+            try:
+                answer.read()
+            except Exception:
+                # The address did answer, and that is what a watch asks: a
+                # 200 whose page is cut off is an open address, not silence.
+                headers[CUT_OFF_KEY] = "yes"
+            return answer.status, headers
     except urllib.error.HTTPError as error:
         return error.code, _lower(error.headers)
     except urllib.error.URLError as error:
@@ -382,14 +391,14 @@ def _proven_once(address: str, protected: bool, credential: str | None, token: s
     # main address answers the previous one for a moment, and when the two
     # answer alike only the share's own header tells them apart.
     status, headers = fetch_address(address)
-    if headers.get("x-plantoir-share", "") != share_id:
+    if headers.get("x-plantoir-share", "") != share_id or headers.get(CUT_OFF_KEY):
         return False
     if protected:
         challenge = headers.get("www-authenticate", "")
         if status != 401 or not challenge.lower().startswith("basic"):
             return False
         status, headers = fetch_address(address, credential)
-        if status != 200 or headers.get("x-plantoir-share", "") != share_id:
+        if status != 200 or headers.get("x-plantoir-share", "") != share_id or headers.get(CUT_OFF_KEY):
             return False
     elif status != 200:
         return False
