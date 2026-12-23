@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -269,6 +270,50 @@ class CommandLineTests(unittest.TestCase):
         offline = self.run_compare(small_contract(), {"quartz": "offline.json", "wrangler": "offline.json",
                                                       "pagedjs": "lockfile-step-offline.json"})
         self.assertEqual(offline.returncode, 2, offline.stdout)
+
+
+class MovedPackagesTests(unittest.TestCase):
+    """The packages moved past an advisory (#1066, #1119): the Dockerfile and
+    Windows' fetch-runtime.ps1 move the same ones in Quartz's tree, each with
+    its own `npm ls`, and the figures lockfile holds its own two."""
+
+    QUARTZ_MOVES = {
+        "dependencies.ws": "8.23.1",
+        "overrides.cross-spawn": "7.1.2",
+        "overrides.parse5": "8.1.1",
+    }
+
+    def moves_in(self, recipe: str) -> dict[str, str]:
+        line = re.search(r"pkg set ((?:(?:dependencies|overrides)\.\S+=\S+ ?)+)", recipe)
+        self.assertIsNotNone(line, "no `npm pkg set` for Quartz")
+        moves: dict[str, str] = {}
+        for word in line.group(1).split():
+            name, version = word.split("=")
+            moves[name] = version
+        return moves
+
+    def test_both_recipes_move_the_same_quartz_packages_and_check_each(self) -> None:
+        for path in ["Dockerfile", "windows-app/Vendor/fetch-runtime.ps1"]:
+            with self.subTest(recipe=path):
+                recipe = (npm_audit.REPOSITORY / path).read_text(encoding="utf-8-sig")
+                self.assertEqual(self.moves_in(recipe), self.QUARTZ_MOVES)
+                for name, version in self.QUARTZ_MOVES.items():
+                    package = name.split(".", 1)[1]
+                    guard = rf"(?m)^[^#\n]*npm(?:\.cmd\")? ls {re.escape(package)}@{re.escape(version)}(?=\s|$)"
+                    self.assertRegex(recipe, guard)
+
+    def test_the_figures_lockfile_holds_the_moved_packages(self) -> None:
+        figures = npm_audit.REPOSITORY / "support" / "figures"
+        package = json.loads((figures / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((figures / "package-lock.json").read_text(encoding="utf-8"))
+        moves = {"parse5": "8.1.1", "domutils": "4.1.2"}
+        self.assertEqual(package.get("overrides"), moves)
+        for name, version in moves.items():
+            found = []
+            for place, entry in lock["packages"].items():
+                if place.endswith("node_modules/" + name):
+                    found.append(entry["version"])
+            self.assertEqual(found, [version], name)
 
 
 class RealContractTests(unittest.TestCase):

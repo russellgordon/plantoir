@@ -438,7 +438,7 @@ graphs](05-build-pipeline.md#diagrams-and-graphs-what-the-build-does-485-e1-v170
   `jsdom ^23`, `svgo ^3` and `memfs ^4`, and svgo shapes every drawing, so
   an unpinned install would change pictures under teachers. Measured:
   **133 packages, 5,445 files, 39.8 MB of files (57 MB on ext4), 14.4 MB
-  compressed.** The same lockfile on NTFS, in the Windows runtime's
+  compressed** (136 packages and 5,306 files since #1119). The same lockfile on NTFS, in the Windows runtime's
   `runtime\vendor\tikz-engine` (#503, measured 2026-10-15 on an i5-8365U,
   Windows 11 Pro 26200): 133 packages, 5,450 files (5,448 under
   `node_modules` plus the folder's `package.json` and lockfile), 40,838,241
@@ -1163,7 +1163,7 @@ lockfile, so each tree needs one:
 | Tree (`npmAudit.trees`) | In the image | Lockfile | Packages |
 |---|---|---|---|
 | `quartz` | `/opt/quartz` | Quartz v4.5.0's own `package-lock.json`, dev dependencies included | 614 |
-| `tikz-engine` | `/opt/vendor/tikz-engine` | `support/figures/package-lock.json` (`npm ci --omit=dev`) | 133 |
+| `tikz-engine` | `/opt/vendor/tikz-engine` | `support/figures/package-lock.json` (`npm ci --omit=dev`) | 136 (133 before #1119) |
 | `wrangler` | `/usr/lib/node_modules/wrangler` | **none**: a global install keeps no lockfile (`npm audit` there says `ENOLOCK`). One is built from the INSTALLED tree: the folder is copied into an empty project, then `npm install --package-lock-only --ignore-scripts` runs. With no lockfile present, npm starts its ideal tree from the actual one, so the lockfile records the installed versions: miniflare, undici, ws, sharp and esbuild were checked against `npm ls`. This needs no network. | 35 |
 | `pagedjs` | `/opt/vendor/pagedjs/paged.min.js` | built from the pin's version in an empty project | 18 |
 | `function-plot` | `/opt/vendor/function-plot/function-plot.js` | built from the pin's version | 28 |
@@ -1283,6 +1283,29 @@ then read 55 advisories across 5 trees, 53 accepted, 2 moderates reported
 stale: the quartz ws entry's two (fixed by 8.23.1) and picomatch
 GHSA-fc5q-39xc-vjpf. The stale entries were left in place for the next
 revisit.
+
+**Re-run 2026-12-23 for #1119.** Three high advisories, new to the database
+that week, turned every gate red, in four (tree, advisory) pairs: parse5
+GHSA-wp8c-jm64-5g84 (7.0.0 up to 8.1.1) in quartz (7.1.2, under
+hast-util-from-html, hast-util-raw and rehype-citation) and in tikz-engine
+(7.3.0, under jsdom); and domutils GHSA-42h4-gpjh-8xhf and
+GHSA-67qx-9g9r-35qr (up to 4.0.2, under svgo's css-select) in tikz-engine.
+None was accepted. No version inside the range their users ask for has the
+fix, so each is an OVERRIDE to the first major that does: parse5 8.1.1 in the
+Dockerfile and `fetch-runtime.ps1` (each with its own `npm ls`), parse5 8.1.1
+and domutils 4.1.2 in `support/figures/package.json` and its lockfile. Both
+are ES modules only, which Node 22.23.4 lets the CommonJS jsdom and css-select
+`require`. Because the majors moved, the output was compared, on this Mac with
+Node 22.23.4 and npm 10.9.9 rather than in the image: Quartz's own docs (180
+files) built with each parse5 differ only in the random list ids two builds
+of the SAME tree also differ in; and 42 TikZ bodies gave the same answer from
+each engine, byte for byte, the 20 drawings and the 22 refusals alike. svgo hands
+css-select its own adapter, so domutils' functions are not what it runs. The
+figures lockfile is part of the figure cache's engine id, so each diagram is
+drawn once more after the update. The five trees then read 58 advisories, 53
+accepted, 0 blocking, with the moderates reported and the same 3 stale.
+`scripts/test_npm_audit.py` (`MovedPackagesTests`) holds the two recipes and
+the lockfile to these versions.
 
 **Revisited at every cut** (RELEASING.md step 2). Read verify.sh's npm-audit
 line; a SKIP means it was not checked, so run it again online. Then run

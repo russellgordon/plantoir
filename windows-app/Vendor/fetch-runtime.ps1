@@ -714,8 +714,9 @@ try {
     Push-Location $quartzDir
     # #1066, the Dockerfile's own move: ws to exactly 8.23.1 and cross-spawn
     # to exactly 7.1.2 (an override), past the versions v4.5.0's lockfile
-    # names, which carry high and critical npm advisories.
-    & "$nodeDir\npm.cmd" pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2
+    # names, which carry high and critical npm advisories. #1119 adds parse5,
+    # to exactly 8.1.1 (an override), for the same reason.
+    & "$nodeDir\npm.cmd" pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 overrides.parse5=8.1.1
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm pkg set for Quartz failed" }
     & "$nodeDir\npm.cmd" install --no-audit --no-fund --silent
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm install for Quartz failed" }
@@ -725,6 +726,8 @@ try {
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls ws@8.23.1 failed: Quartz's install did not resolve the pinned ws" }
     & "$nodeDir\npm.cmd" ls cross-spawn@7.1.2 | Out-Null
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls cross-spawn@7.1.2 failed: Quartz's install did not resolve the overridden cross-spawn" }
+    & "$nodeDir\npm.cmd" ls parse5@8.1.1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ls parse5@8.1.1 failed: Quartz's install did not resolve the overridden parse5" }
     Pop-Location
 
     # Bake the Explorer hide-filter anchor AND the side lists' steady labels
@@ -928,7 +931,7 @@ if missing:
 
     # node-tikzjax 1.0.5 (#503): the TikZ engine, run at BUILD time by
     # support\figures\plantoir-figures.mjs with the runtime's node. Installed
-    # from the LOCKFILE, which pins all 133 packages under it - never
+    # from the LOCKFILE, which pins all 136 packages under it - never
     # `npm install`. NOT named `tikz`: that is a site's fonts folder, and this
     # one is never copied into a site.
     $tikzDir = Join-Path $VendorOut "tikz-engine"
