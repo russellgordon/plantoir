@@ -56,6 +56,11 @@ nonisolated enum LogRedactor {
     /// credential. Cloudflare API tokens are 40 characters.
     static let secretLength: Int = 40
 
+    /// How far back from the end of an unfinishable line a label is looked
+    /// for (`textLeft`). The longest label a rule reads is a
+    /// few dozen characters.
+    static let labelReach: Int = 1_000
+
     /// **Redacting twice changes nothing (#780).** The rules that take
     /// whatever follows a label (`labelledSecret`, `bearerHeader`, and since
     /// #853 `basicAuthHeader` and `userFlag`) do not take a value that is
@@ -288,32 +293,174 @@ nonisolated enum LogRedactor {
     /// passes the same rules in another order, to show that a
     /// `problemReportRedaction.ruleOrder` case depends on the order.
     static func redacting(_ text: String, applyingInOrder rules: [RedactionRule]) -> String {
+        if let finished: String = applyingEvery(rules, to: text) {
+            return removingLongSecrets(from: finished)
+        }
+        // A rule gave up part way (#1141). The lines that made it give up
+        // come out whole, and every rule reads what is left from the start.
+        let judgeable: String = removingLinesNoRuleCouldFinish(from: text, rules: rules)
+        if let finished: String = applyingEvery(rules, to: judgeable) {
+            return removingLongSecrets(from: finished)
+        }
+        // Still not finished, though no one line is the reason: a label and
+        // hundreds of thousands of blank lines after it does this. Nothing
+        // is known about such a text, so none of it is written.
+        return removedToken
+    }
+
+    /// The text with every rule applied in turn, or `nil` when one of them
+    /// could not finish.
+    static func applyingEvery(_ rules: [RedactionRule], to text: String) -> String? {
         var result: String = text
         for rule in rules {
-            result = applying(rule, to: result)
+            guard let applied: String = applying(rule, to: result) else {
+                return nil
+            }
+            result = applied
         }
-        result = removingLongSecrets(from: result)
         return result
     }
 
-    /// Applies one pattern rule.
+    /// Applies one pattern rule, or returns `nil` when the matcher gave up
+    /// before the end of the text.
+    ///
+    /// **The matcher can give up (#1141).** It has a fixed amount of room to
+    /// remember where it has been, and one value that runs unbroken for a
+    /// few hundred thousand characters fills it. It then stops, for the
+    /// whole text and not only for that value, and
+    /// `stringByReplacingMatches` returns what it had done so far without
+    /// saying so: every secret after that point was written out. Asking for
+    /// `reportCompletion` is what makes it say so.
     ///
     /// A pattern that will not compile is a mistake in this file rather
     /// than in the text, and the safe thing to do with text that could not
     /// be cleaned is to leave the rule out rather than to write the text
     /// out uncleaned — but every rule here is covered by a contract case,
     /// so a broken pattern fails a test long before it reaches a teacher.
-    static func applying(_ rule: RedactionRule, to text: String) -> String {
+    static func applying(_ rule: RedactionRule, to text: String) -> String? {
         guard let expression = try? NSRegularExpression(pattern: rule.pattern) else {
             return text
         }
-        let whole: NSRange = NSRange(text.startIndex..<text.endIndex, in: text)
-        return expression.stringByReplacingMatches(
+        let original: NSString = text as NSString
+        let result: NSMutableString = NSMutableString()
+        var copiedUpTo: Int = 0
+        var gaveUp: Bool = false
+        expression.enumerateMatches(
             in: text,
-            options: [],
-            range: whole,
-            withTemplate: rule.replacement
-        )
+            options: [.reportCompletion],
+            range: NSRange(location: 0, length: original.length)
+        ) { match, flags, _ in
+            if flags.contains(.internalError) {
+                gaveUp = true
+            }
+            guard let match: NSTextCheckingResult = match else {
+                return
+            }
+            let untouched: NSRange = NSRange(location: copiedUpTo, length: match.range.location - copiedUpTo)
+            result.append(original.substring(with: untouched))
+            result.append(expression.replacementString(
+                for: match, in: text, offset: 0, template: rule.replacement
+            ))
+            copiedUpTo = NSMaxRange(match.range)
+        }
+        if gaveUp {
+            return nil
+        }
+        if copiedUpTo == 0 {
+            return text
+        }
+        result.append(original.substring(from: copiedUpTo))
+        return result as String
+    }
+
+    /// The text with each line that some rule cannot finish replaced whole
+    /// by the token placeholder (#1141).
+    ///
+    /// The whole LINE goes, not only its longest run of characters: a rule
+    /// may read across spaces (a quoted `-u` value, an account folder of
+    /// several words), so what stands beside the run cannot be judged
+    /// without it.
+    ///
+    /// The lines are taken from the last to the first, so what follows a
+    /// removed line has already been made readable when it is looked at.
+    static func removingLinesNoRuleCouldFinish(from text: String, rules: [RedactionRule]) -> String {
+        var expressions: [NSRegularExpression] = []
+        for rule in rules {
+            if let expression = try? NSRegularExpression(pattern: rule.pattern) {
+                expressions.append(expression)
+            }
+        }
+
+        // What is kept, the last line first. A removed line and everything
+        // below it become one piece.
+        var keptFromTheEnd: [String] = []
+        for line in text.components(separatedBy: "\n").reversed() {
+            if canEveryRuleFinish(expressions, on: line) {
+                keptFromTheEnd.append(line)
+                continue
+            }
+            var below: String = ""
+            if !keptFromTheEnd.isEmpty {
+                below = "\n" + keptFromTheEnd.reversed().joined(separator: "\n")
+            }
+            let whatStays: String = textLeft(below, afterRemoving: line, expressions: expressions)
+            keptFromTheEnd = [removedToken + whatStays]
+        }
+        return keptFromTheEnd.reversed().joined(separator: "\n")
+    }
+
+    /// Whether every rule reaches the end of this line.
+    static func canEveryRuleFinish(_ expressions: [NSRegularExpression], on line: String) -> Bool {
+        let whole: NSRange = NSRange(line.startIndex..<line.endIndex, in: line)
+        for expression in expressions {
+            var gaveUp: Bool = false
+            expression.enumerateMatches(in: line, options: [.reportCompletion], range: whole) { _, flags, _ in
+                if flags.contains(.internalError) {
+                    gaveUp = true
+                }
+            }
+            if gaveUp {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// The text below an unfinishable line, without the start of it that
+    /// the line's own last words label: `… token:` and then the token on a
+    /// line below. Removing the label alone would leave that value with
+    /// nothing to say what it is.
+    ///
+    /// Only the last `labelReach` characters of the line are read for such
+    /// a label, since the line as a whole is what no rule could finish.
+    static func textLeft(
+        _ below: String, afterRemoving line: String, expressions: [NSRegularExpression]
+    ) -> String {
+        let lineToItsLastWord: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        let endOfLine: NSString = String(lineToItsLastWord.suffix(labelReach)) as NSString
+        let read: NSString = (endOfLine as String) + below as NSString
+
+        var removedUpTo: Int = endOfLine.length
+        for expression in expressions {
+            expression.enumerateMatches(
+                in: read as String,
+                options: [.reportCompletion],
+                range: NSRange(location: 0, length: read.length)
+            ) { match, flags, stop in
+                if flags.contains(.internalError) {
+                    removedUpTo = read.length
+                }
+                guard let match: NSTextCheckingResult = match else {
+                    return
+                }
+                if match.range.location >= endOfLine.length {
+                    stop.pointee = true
+                    return
+                }
+                removedUpTo = max(removedUpTo, NSMaxRange(match.range))
+            }
+        }
+        return read.substring(from: removedUpTo)
     }
 
     /// Removes any run of exactly 40 token characters — the shape of a
