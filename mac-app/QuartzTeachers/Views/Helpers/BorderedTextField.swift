@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The ONE style every editable text field in Plantoir wears: the bordered,
@@ -10,13 +11,93 @@ import SwiftUI
 /// no allow-list (#457). (The wizard's fields and the searchable picker drew
 /// a 24pt imitation of this bezel until #456; the sidebar's rename card, the
 /// assistant's composer and an alert's field were exempt until #457.)
+///
+/// It is also where Undo and Redo inside a field reach the form (#1131,
+/// `HandsOverWhatUndoChanges`).
 struct BorderedTextField: ViewModifier {
 
-    // MARK: - Functions
+    // MARK: - Body
 
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.roundedBorder)
+            .handsOverWhatUndoChanges()
+    }
+}
+
+/// Tells the form what Undo or Redo inside a box left there (#1131).
+///
+/// AppKit changes the box's text for them without the "text changed" notice
+/// typing gives, so SwiftUI never took the text, and what the teacher had
+/// undone was what got saved. While the box has the keyboard, `UndoListener`
+/// gives that notice.
+struct HandsOverWhatUndoChanges: ViewModifier {
+
+    // MARK: - Stored properties
+
+    @State private var listener: UndoListener = UndoListener()
+
+    @FocusState private var hasTheKeyboard: Bool
+
+    // MARK: - Body
+
+    func body(content: Content) -> some View {
+        content
+            .focused($hasTheKeyboard)
+            .background(WindowAccessor { (window: NSWindow) in
+                listener.window = window
+            })
+            .onChange(of: hasTheKeyboard, initial: true) { (_: Bool, hasItNow: Bool) in
+                if hasItNow {
+                    listener.start()
+                } else {
+                    listener.stop()
+                }
+            }
+    }
+}
+
+/// Hears the undo manager of the text being edited say that it has undone or
+/// redone something, and gives the notice typing gives.
+///
+/// It listens to the notification itself, not through SwiftUI's `onReceive`:
+/// that runs inside a SwiftUI update, where a `TextEditor` gets the form's
+/// old text back before the form has taken the new, and the Undo is lost.
+@MainActor
+final class UndoListener: NSObject {
+
+    // MARK: - Stored properties
+
+    /// The window the box is in, where the text being edited is found. Held
+    /// weakly: the window holds the form, and the form holds this.
+    weak var window: NSWindow? = nil
+
+    // MARK: - Functions
+
+    func start() {
+        stop()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(somethingWasUndoneOrRedone), name: .NSUndoManagerDidUndoChange, object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(somethingWasUndoneOrRedone), name: .NSUndoManagerDidRedoChange, object: nil
+        )
+    }
+
+    func stop() {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func somethingWasUndoneOrRedone(_ notification: Notification) {
+        guard let undoManager = notification.object as? UndoManager else {
+            return
+        }
+        guard let editor = window?.firstResponder as? NSTextView else {
+            return
+        }
+        if editor.undoManager === undoManager {
+            editor.didChangeText()
+        }
     }
 }
 
@@ -27,5 +108,11 @@ extension View {
     /// The bordered style every editable text field wears (#374).
     func borderedTextField() -> some View {
         return modifier(BorderedTextField())
+    }
+
+    /// Undo and Redo inside this box reach the form. Every text field has it
+    /// from `borderedTextField()`; a `TextEditor` asks for it itself.
+    func handsOverWhatUndoChanges() -> some View {
+        return modifier(HandsOverWhatUndoChanges())
     }
 }

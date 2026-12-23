@@ -5,6 +5,17 @@ import SwiftUI
 /// window. It takes no 13th character (`ClubShortLabel`).
 struct ClubShortLabelField: View {
 
+    // MARK: - Types
+
+    /// Every text the box has held since it took the keyboard.
+    @MainActor
+    final class HeldTexts {
+
+        // MARK: - Stored properties
+
+        var texts: Set<String> = []
+    }
+
     // MARK: - Stored properties
 
     let title: String
@@ -14,6 +25,10 @@ struct ClubShortLabelField: View {
     /// The window this box is in, so the text being typed is found in this
     /// window and no other.
     @State private var boxWindow: FinishesTheEditAsItsWindowCloses.FormWindow = .init()
+
+    /// Undo and Redo bring back only what the box has held, and that is taken
+    /// whole: an older label may be longer than the limit (#1131).
+    @State private var held: HeldTexts = HeldTexts()
 
     @FocusState private var hasTheKeyboard: Bool
 
@@ -38,6 +53,7 @@ struct ClubShortLabelField: View {
             .focused($hasTheKeyboard)
             .onChange(of: hasTheKeyboard) { (_: Bool, hasItNow: Bool) in
                 if hasItNow {
+                    held.texts = [label]
                     refuseWhatDoesNotFit()
                 }
             }
@@ -59,6 +75,11 @@ struct ClubShortLabelField: View {
 
     /// What the box now holds, for an edit no formatter was asked about.
     private func take(_ typed: String) {
+        held.texts.insert(label)
+        if held.texts.contains(typed) {
+            label = typed
+            return
+        }
         let editor: NSTextView? = editorHolding(typed)
         var afterTheCaret: String? = nil
         if let editor {
@@ -66,6 +87,7 @@ struct ClubShortLabelField: View {
         }
         let kept: String = ClubShortLabel.held(typed: typed, insteadOf: label, afterTheCaret: afterTheCaret)
         label = kept
+        held.texts.insert(kept)
         if let editor, kept != typed {
             // The value may be what it was, and then the box is not drawn
             // again: what was not taken is taken out of it here.
