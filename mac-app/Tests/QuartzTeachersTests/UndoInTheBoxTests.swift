@@ -716,6 +716,10 @@ final class UndoInTheBoxTests: XCTestCase {
     /// code box before SwiftUI has heard that it was entered; the list then
     /// stayed open, and Return with it, about one time in four.
     func testNewCourseIsCreatedWithWhatTheBoxShows() throws {
+        XCTAssertEqual(try nameMade(beforeUndo: { (_: NSWindow) in }), "Robotics")
+    }
+
+    func nameMade(beforeUndo: (NSWindow) throws -> Void) throws -> String {
         let given: URL = root.appendingPathComponent("given.json")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("courses"), withIntermediateDirectories: true)
         let script: URL = root.appendingPathComponent("setup.sh")
@@ -746,24 +750,52 @@ final class UndoInTheBoxTests: XCTestCase {
         let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
         try type("Robotics", into: editor)
         try type(" Club", into: editor)
+        try beforeUndo(window)
         choose("undo", in: editor)
         XCTAssertEqual(editor.string, "Robotics")
         try wait("Create Course takes Return", until: { return try pressReturn(in: window) })
         try wait("the setup was given a course", until: { return FileManager.default.fileExists(atPath: given.path) })
         try wait("its settings are whole", until: { return (try? CourseConfiguration(contentsOf: given)) != nil })
-        XCTAssertEqual(try CourseConfiguration(contentsOf: given).courseName, "Robotics")
+        return try CourseConfiguration(contentsOf: given).courseName
     }
 
-    /// PROBE only.
-    func testProbeNewCourseSixtyTimes() throws {
+    func probe(_ what: String, _ count: Int, beforeUndo: (NSWindow) throws -> Void) throws {
         let first: URL = root
         defer {
             root = first
         }
-        for round in 1...60 {
-            root = first.appendingPathComponent("round-\(round)")
+        var right: Int = 0
+        for round in 1...count {
+            root = first.appendingPathComponent("round-\(round)-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            try testNewCourseIsCreatedWithWhatTheBoxShows()
+            if try nameMade(beforeUndo: beforeUndo) == "Robotics" {
+                right += 1
+            }
         }
+        print("UNDO-FROM PROBE \(what): \(right) of \(count) right")
+    }
+
+    func testProbeTurns() throws {
+        for turns in [0, 1, 2, 3, 5, 10] {
+            var longest: TimeInterval = 0
+            try probe("\(turns) turns before Undo", 20, beforeUndo: { (_: NSWindow) in
+                let start: Date = Date()
+                for _ in 0..<turns {
+                    RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+                }
+                longest = max(longest, Date().timeIntervalSince(start))
+            })
+            print("UNDO-FROM PROBE \(turns) turns took at most \(longest) s")
+        }
+    }
+
+    func testProbeDefaultButton() throws {
+        var longest: TimeInterval = 0
+        try probe("once Create Course is the default", 60, beforeUndo: { (window: NSWindow) in
+            let start: Date = Date()
+            try wait("Create Course is the default button", until: { return window.defaultButtonCell != nil })
+            longest = max(longest, Date().timeIntervalSince(start))
+        })
+        print("UNDO-FROM PROBE default after at most \(longest) s")
     }
 }
