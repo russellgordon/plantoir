@@ -17103,6 +17103,47 @@ not read (an identifier, not a credential); and a compact JSON line whose
 `Bearer …` value is followed by a labelled one, because the two header rules
 still read to the next space, as before.
 
+**One very long value no longer switches a rule off (#1141).** The system's
+matcher has a fixed amount of room to remember where it has been. A value that
+runs unbroken for about 200,000 to 290,000 characters fills it, and it then
+stops for the whole text. `stringByReplacingMatches` returns what it had done
+so far and says nothing, so a secret ABOVE the long value went and every one
+below it was written out. Nine of the rules did it at 400,000 characters (both
+home folders, the three label rules, the three account rules and `userFlag`),
+`labelledSecret` also on a long run with no label at all.
+
+`LogRedactor.applying` now asks the matcher to report (`.reportCompletion`,
+whose `.internalError` flag is the only sign), and returns `nil` when it gave
+up. Then `removingLinesNoRuleCouldFinish` tries each line of the original text
+against every rule, replaces each line that some rule cannot finish with
+`[removed: token]`, and all the rules start again on what is left. Two details
+keep it certain:
+- The whole LINE goes, not only its long run, because rules read across spaces
+  (`-u 'a name:pass …'`, a two-word account name): what stands beside the run
+  cannot be judged without it. So the line's label and its time are lost too.
+- A line that ends with a label (`… token:`) takes the value on the line below
+  with it (`textLeft`); without its label nothing would say what that value is.
+
+If the rules still cannot finish, no one line is to blame (a label, then
+hundreds of thousands of blank lines). The whole text is then replaced by
+`[removed: token]`. No pattern changed.
+
+Measured with the old and the new file compiled alone: all 80 short contract
+cases right in both; 60,000 generated texts of 3 to 14 pieces, line breaks
+among them, byte for byte the same; the nine `longValueCases` all red before
+and green now. Time, best of seven: a report of 6.9 million characters with
+secrets on each line 3.76 s before and 3.65 s now; 4.8 million with nothing to
+remove 3.01 and 2.97 s; one line of 100,000 characters 0.049 and 0.048 s. Only
+a text with such a line costs more: 7.3 million characters with one, 4.0 s
+before (leaking) and 8.7 s now.
+
+Rejected: a limit on a value's length in the pattern (`\S{1,n}`), which leaves
+the rest of the value in the text, and which nine patterns would need; writing
+the patterns so that they use no room, which cannot be done for the home-folder
+rules' groups and would have to be proved again for every later rule; and
+applying every rule line by line always, which loses a value written on the
+line below its label.
+
 `ruleOrder.cases` has a third line, `password: teacher@school.example`: the
 pinned order says a password was removed, and an order with `emailAddress`
 moved before `labelledSecret` says an address was. Such an order passes every
