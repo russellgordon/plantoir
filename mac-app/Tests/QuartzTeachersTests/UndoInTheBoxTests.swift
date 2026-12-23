@@ -445,6 +445,26 @@ final class UndoInTheBoxTests: XCTestCase {
         XCTAssertEqual(notices.total, 1)
     }
 
+    /// A text view that looks after its own Undo (Class Dates), in a window
+    /// whose only box is a field, keeps its typing when it is left.
+    func testATextViewThatDidNotAskKeepsItsTypingWhenLeft() throws {
+        let window: NSWindow = shown(
+            TextField("A field", text: Binding.constant("")).borderedTextField(), size: NSSize(width: 300, height: 200)
+        )
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        try wait("the field is drawn", until: { return !boxes(in: window.contentView).isEmpty })
+        let box: NSTextView = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 60))
+        box.allowsUndo = true
+        window.contentView?.addSubview(box)
+        XCTAssertTrue(window.makeFirstResponder(box))
+        try type("a", into: box)
+        XCTAssertTrue(window.makeFirstResponder(nil))
+        XCTAssertEqual(box.undoManager?.canUndo, true)
+    }
+
     // MARK: - Redo, then leave
 
     func testRedoInTheCourseNameBox() throws {
