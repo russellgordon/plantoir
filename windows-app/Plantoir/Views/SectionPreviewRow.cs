@@ -303,7 +303,7 @@ internal static class SectionPreviewThumbnail
         title.TextWrapping = TextWrapping.Wrap;
         page.Children.Add(title);
         page.Children.Add(Line(CourseSettingsWording.SectionPreviewWelcome, CourseSettingsWording.SectionPreviewWelcomeLink));
-        page.Children.Add(Line(CourseSettingsWording.SectionPreviewStart, CourseSettingsWording.SectionPreviewStartLink));
+        page.Children.Add(Line(CourseSettingsWording.SectionPreviewStart(look.UnitWord), CourseSettingsWording.SectionPreviewStartLink(look.UnitWord)));
 
         // On a canvas, so that what is past the edge is drawn and then cut there.
         var corner = new Canvas { Width = Width, Height = Height, Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, Width, Height) } };
