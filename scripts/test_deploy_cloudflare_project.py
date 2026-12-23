@@ -44,14 +44,22 @@ class FakeCloudflare:
     """Stands in for cloudflare_api: a set of projects that exist, and a log."""
 
     def __init__(self, existing: set, get_failure: str | None = None,
-                 post_failure: str | None = None):
+                 post_failure: str | None = None, upload_refusals: int = 0):
         self.existing = set(existing)
         self.get_failure = get_failure
         self.post_failure = post_failure
+        # How many times the upload's own question is answered "Project not
+        # found" before Cloudflare knows a project it has just made (#1072).
+        self.upload_refusals = upload_refusals
         self.calls: list = []
 
     def __call__(self, method, path, token, payload=None):
         self.calls.append((method, path, payload))
+        if method == "GET" and path.endswith("/upload-token"):
+            if self.upload_refusals > 0:
+                self.upload_refusals -= 1
+                raise RuntimeError("Cloudflare API error 404: Project not found.")
+            return {"jwt": "not-a-token"}
         if method == "GET":
             if self.get_failure is not None:
                 raise RuntimeError(self.get_failure)
@@ -67,6 +75,13 @@ class FakeCloudflare:
             # A recreated project can come back on a different address.
             return {"name": name, "id": "new-id", "subdomain": f"{name}-7x2.pages.dev"}
         raise AssertionError(f"unexpected {method} {path}")
+
+    def upload_questions(self) -> list:
+        result = []
+        for method, path, _payload in self.calls:
+            if method == "GET" and path.endswith("/upload-token"):
+                result.append(path)
+        return result
 
     def posted(self) -> list:
         result = []
@@ -209,6 +224,87 @@ class APublishWhoseSavedProjectWasDeleted(unittest.TestCase):
         self.publish(fake)
         self.assertEqual(fake.posted(), [], "only a 404 means the project is gone")
         self.assertEqual(self.uploaded_to, ["ada1o-s1-2026-testing"])
+
+
+class FakeClock:
+    """Stands in for the clock: a sleep moves it on and takes no time."""
+
+    def __init__(self):
+        self.seconds = 0.0
+
+    def monotonic(self) -> float:
+        return self.seconds
+
+    def sleep(self, seconds: float):
+        self.seconds += seconds
+
+
+class TheUploadWaitsUntilCloudflareKnowsANewProject(unittest.TestCase):
+    """#1072: a project made seconds earlier can be known to one part of
+    Cloudflare and not yet to the one wrangler asks for its upload token,
+    which then fails the publish with "Project not found" (8000007)."""
+
+    NAME = "ada1o-s1-2026-testing"
+    QUESTION = f"/accounts/an-account/pages/projects/{NAME}/upload-token"
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.course_dir = Path(self.temporary.name) / "ADA1O"
+        self.public_dir = Path(self.temporary.name) / "section1" / "public"
+        self.public_dir.mkdir(parents=True)
+        (self.public_dir / "index.html").write_text("<html></html>", encoding="utf-8")
+        self.clock = FakeClock()
+        self.refusals_left_at_upload: list = []
+
+    def save_marker(self):
+        deploy.save_cloudflare_marker(self.course_dir, "1", {
+            "name": self.NAME, "id": "old-id",
+            "subdomain": f"{self.NAME}.pages.dev", "account_id": "an-account",
+        })
+
+    def publish(self, fake: FakeCloudflare):
+        def fake_upload(public_dir, project_name, token, account_id):
+            self.assertEqual(project_name, self.NAME)
+            self.refusals_left_at_upload.append(fake.upload_refusals)
+
+        environment = {"CLOUDFLARE_API_TOKEN": "a-token", "CLOUDFLARE_ACCOUNT_ID": "an-account"}
+        with mock.patch.dict("os.environ", environment, clear=True), \
+             mock.patch.object(deploy, "cloudflare_api", fake), \
+             mock.patch.object(deploy, "time", self.clock), \
+             mock.patch.object(deploy, "suggest_pages_name", lambda *arguments: self.NAME), \
+             mock.patch.object(deploy, "deploy_to_cloudflare", fake_upload), \
+             mock.patch.object(deploy, "ensure_base_url_and_rebuild", lambda *arguments: None), \
+             redirect_stdout(io.StringIO()):
+            deploy.publish_to_cloudflare(self.public_dir, self.course_dir, "ADA1O", "1", "Testing")
+
+    def test_a_first_publish_uploads_only_once_cloudflare_knows_the_project(self):
+        fake = FakeCloudflare(existing=set(), upload_refusals=3)
+        self.publish(fake)
+        self.assertEqual(self.refusals_left_at_upload, [0])
+        self.assertEqual(fake.upload_questions(), [self.QUESTION] * 4)
+
+    def test_a_project_made_again_is_waited_for_too(self):
+        self.save_marker()
+        fake = FakeCloudflare(existing=set(), upload_refusals=3)
+        self.publish(fake)
+        self.assertEqual(self.refusals_left_at_upload, [0])
+        self.assertEqual(fake.upload_questions(), [self.QUESTION] * 4)
+
+    def test_a_project_cloudflare_never_shows_is_left_to_the_upload_to_report(self):
+        fake = FakeCloudflare(existing=set(), upload_refusals=10_000)
+        self.publish(fake)
+        self.assertEqual(len(self.refusals_left_at_upload), 1, "the upload must still be tried")
+        self.assertLessEqual(self.clock.seconds, 31)
+        self.assertGreaterEqual(self.clock.seconds, 29)
+
+    def test_a_section_that_has_published_before_asks_nothing_more(self):
+        self.save_marker()
+        fake = FakeCloudflare(existing={self.NAME}, upload_refusals=3)
+        self.publish(fake)
+        self.assertEqual(fake.upload_questions(), [])
+        self.assertEqual(self.clock.seconds, 0)
+        self.assertEqual(len(self.refusals_left_at_upload), 1)
 
 
 class TheMarkerIsTheContractsOwn(unittest.TestCase):

@@ -696,6 +696,10 @@ def save_netlify_marker(course_dir: Path, section: str | int, site: dict):
 # checked here, before anything is sent, and reported by filename.
 CF_MAX_FILE_BYTES = 25 * 1024 * 1024
 CF_API = "https://api.cloudflare.com/client/v4"
+# How long an upload waits for Cloudflare to know a project it has just made,
+# and how often it asks (#1072).
+CF_NEW_PROJECT_SECONDS = 30
+CF_NEW_PROJECT_ASK_EVERY = 1
 
 def cloudflare_api(method: str, path: str, token: str, payload: dict | None = None):
     """
@@ -808,6 +812,33 @@ def ensure_pages_project(token: str, account_id: str, name: str) -> dict:
         "POST", f"/accounts/{account_id}/pages/projects", token,
         {"name": name, "production_branch": "main"},
     )
+
+def wait_until_new_project_takes_uploads(token: str, account_id: str, name: str) -> bool:
+    """
+    Wait until Cloudflare would accept an upload to a project just made.
+
+    Making a project and uploading to it are answered by different parts of
+    Cloudflare, and the second can go on saying "Project not found" (8000007)
+    for some seconds after the first has made it. wrangler asks for its upload
+    token once and does not ask again, so a section's first publish failed and
+    the next one worked (#1072). The question asked here is wrangler's own,
+    because the project's ordinary record already answers while this one does
+    not. The token in the answer is not kept or shown.
+
+    Returns False when Cloudflare has not answered in CF_NEW_PROJECT_SECONDS.
+    The caller uploads all the same: what is wrong is then wrangler's to say.
+    """
+    give_up_at = time.monotonic() + CF_NEW_PROJECT_SECONDS
+    while True:
+        try:
+            cloudflare_api("GET", f"/accounts/{account_id}/pages/projects/{name}/upload-token", token)
+            return True
+        except (RuntimeError, OSError, ValueError):
+            # Not yet, a dropped connection, or an answer that is not JSON.
+            pass
+        if time.monotonic() >= give_up_at:
+            return False
+        time.sleep(CF_NEW_PROJECT_ASK_EVERY)
 
 def oversized_for_cloudflare(public_dir: Path) -> list[tuple[str, int]]:
     """Files Cloudflare Pages will refuse, newest complaint first."""
@@ -1035,6 +1066,7 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
 
     marker = load_cloudflare_marker(course_dir, section)
     remade_now = False
+    made_now = False
     if marker and marker.get("name"):
         project_name = marker["name"]
         print(f" Using this section's existing Cloudflare project: {project_name}")
@@ -1075,6 +1107,7 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
             "subdomain": project.get("subdomain"),
             "account_id": account_id,
         })
+        made_now = True
         print(f" Cloudflare project ready: {project_name}")
 
     marker = load_cloudflare_marker(course_dir, section) or {}
@@ -1100,6 +1133,11 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
         before = cloudflare_live_deployment(token, account_id, project_name)
 
     print(" Uploading the built site to Cloudflare…")
+    if made_now or remade_now:
+        # Here and not where the project is made: its record is saved by now,
+        # so a Cancel during the wait loses nothing, and any rebuild above has
+        # already used up some of the time Cloudflare needs.
+        wait_until_new_project_takes_uploads(token, account_id, project_name)
     after = deploy_to_cloudflare(public_dir, project_name, token, account_id)
     if not after:
         # No entry in wrangler's output: the project's own record of what it

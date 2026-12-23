@@ -2064,6 +2064,10 @@ delegated, for three reasons, any one of which is enough:
 - **The project exists before wrangler runs**: `ensure_pages_project` makes
   it through the API on a first publish, and `remake_pages_project_if_gone`
   on a deleted one, so wrangler never sees a project to create.
+  After either, `wait_until_new_project_takes_uploads` asks for the upload
+  token, wrangler's own next question, until Cloudflare gives one or 30 s have
+  passed (#1072): the project's record can answer while that question still
+  says "Project not found" (8000007), and wrangler asks it only once.
 - **On the mac, `docker exec` hands wrangler six named variables only**
   (`deploy.sh`), so a teacher's `CLAUDECODE` never reaches it. On Windows
   `deploy.py` runs natively and the teacher's environment does reach wrangler
