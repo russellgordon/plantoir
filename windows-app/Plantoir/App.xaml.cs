@@ -544,6 +544,35 @@ public partial class App : Application
         else if (!_uiThread!.TryEnqueue(QuitTime)) LogDiagnostic("QuitForUpdate: the UI thread would not take the quit");
     }
 
+    /// <summary>
+    /// Finishes what is being typed in every window's Course Settings, and
+    /// returns once every write has ended (#986 c): the quit an update asks
+    /// for raises no window's Closing, where a close does the same. A write
+    /// that fails has ended too. Callable on any thread; the fields are read
+    /// on the windows' own.
+    /// </summary>
+    public static async Task FinishWhatIsTypedInEveryWindow()
+    {
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void finish()
+        {
+            foreach (MainWindow window in OpenWindows)
+            {
+                try { window.FinishWhatIsTypedInCourseSettings(); }
+                catch (Exception ex) { LogDiagnostic($"finishing what is typed before an update: {ex.Message}"); }
+            }
+            finished.SetResult();
+        }
+        if (_uiThread is null || _uiThread.HasThreadAccess) finish();
+        else if (!_uiThread.TryEnqueue(finish))
+        {
+            LogDiagnostic("FinishWhatIsTypedInEveryWindow: the UI thread would not take it");
+            finished.SetResult();
+        }
+        await finished.Task;
+        await SettingsAutosave.WhenEveryWriteEnds();
+    }
+
     /// <summary>The UI thread's queue, kept by OnLaunched: the quit an update asks for is carried to it (#632).</summary>
     private static Microsoft.UI.Dispatching.DispatcherQueue? _uiThread;
 

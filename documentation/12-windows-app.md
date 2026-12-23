@@ -133,6 +133,14 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     nothing said (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): an emptied
     course name takes its code's title, else the code; a custom domain that
     cannot be an address goes back to the last good one.
+  - **Leaving ends the edit as Enter does** (`leaving`): `WriteWhatIsBeingTyped`
+    from the window's Closing, from its Deactivated, and from
+    `App.FinishWhatIsTypedInEveryWindow` before an update's installer starts
+    (that quit raises no Closing). The quit waits on
+    `SettingsAutosave.WhenEveryWriteEnds`; the close that comes back does not
+    begin a failed write again. On switching app a half-typed web address
+    stays in its box, not written. What waited for a restore or a rename is
+    written when that ends, though its field still has the keyboard.
 - **The acts read the saved file (#357 / mac #335).** `SavedSettings.Read` at
   the Deploy press (and the assistant pressing it) and in the schedule sheet
   (on open and again at the press); unreadable refuses with

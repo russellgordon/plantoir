@@ -601,7 +601,14 @@ public sealed partial class MainWindow : Window
     /// <summary>While the last window's close waits for a Settings change in hand to be made (#949 E1d): a second close asks nothing.</summary>
     private bool _waitingForSettings;
 
-    /// <summary>The wait above has been done once; the close that follows does not wait again.</summary>
+    /// <summary>The close now coming back has waited for the settings' writes (#986 c): one that failed is not begun again by it.</summary>
+    private bool _settingsWaitedFor;
+
+    /// <summary>What is still being typed in this window's Course Settings is finished, as Enter does; the write goes on after this returns.</summary>
+    internal void FinishWhatIsTypedInCourseSettings(bool afterTheWait = false) =>
+        (DetailHost.Content as CourseSettingsView)?.WriteWhatIsBeingTyped(afterTheWait);
+
+    /// <summary>The wait for the tools copy has been done once; the close that follows does not wait again.</summary>
     private bool _copiesWaitedFor;
 
     /// <summary>
@@ -639,7 +646,10 @@ public sealed partial class MainWindow : Window
         {
             // What is still being typed in this window's Course Settings is
             // finished (#986): its write begins here, and a quit waits for it.
-            (DetailHost.Content as CourseSettingsView)?.WriteWhatIsBeingTyped();
+            // Coming back from that wait, a write that failed is not begun again.
+            bool afterTheWait = _settingsWaitedFor;
+            _settingsWaitedFor = false;
+            FinishWhatIsTypedInCourseSettings(afterTheWait);
             // A second close while this one waits does nothing new.
             // A second close while this one waits (another close, a sign-out)
             // asks nothing and refuses nothing: this close finishes as it
@@ -767,6 +777,7 @@ public sealed partial class MainWindow : Window
                 App.LogDiagnostic("closing waits for a Settings change to be made");
                 await App.Settings.WhenTheChangesInHandEnd();
                 await SettingsAutosave.WhenEveryWriteEnds();
+                _settingsWaitedFor = true;
                 _waitingForSettings = false;   // before Close(), as the swap's flag
                 App.LogDiagnostic("closing: the Settings change has been made");
             }

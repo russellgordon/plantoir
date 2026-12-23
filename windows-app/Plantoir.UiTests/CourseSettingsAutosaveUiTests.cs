@@ -198,9 +198,15 @@ public class CourseSettingsAutosaveUiTests
         // Plantoir leaves the front.
         TypeIn(app, field, "nowhere");
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
-        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, "leaving the front did not end the edit");
-        Assert.Equal(good, Bytes(path));
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
+        app.BringToFront();
+        Assert.Equal("nowhere", Shown(app, field));   // nothing typed is taken away (#986 c)
+        Assert.Equal(good, Bytes(path));
+        DateTime writtenLast = File.GetLastWriteTimeUtc(path);
+        Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the field lost the keyboard");
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, "Enter did not put the good domain back");
+        Assert.Equal(writtenLast, File.GetLastWriteTimeUtc(path));
 
         // The page goes.
         TypeIn(app, field, "nowhere");
@@ -217,6 +223,59 @@ public class CourseSettingsAutosaveUiTests
         app.Window.Close();
         Assert.True(Retry.WhileFalse(() => app.HasExited, TimeSpan.FromSeconds(60)).Result, "Plantoir never closed");
         Assert.Equal(good, Bytes(path));
+    }
+
+    /// <summary>#986 c: another app in front finishes the name, and the field goes on; the courses read again keep what is half typed, and Enter writes it.</summary>
+    [UiFact]
+    public void SwitchingAppWritesTheNameAndReloadCoursesKeepsWhatIsHalfTyped()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        string path = ConfigPath(app);
+        app.SelectCourse(Code);
+        Type(app, "Half");
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Minimized);
+        if (!Retry.WhileFalse(() => Name(path) == "Half", Patience).Result)
+        {
+            string trail = Directory.EnumerateFiles(Path.GetDirectoryName(app.StateDirectory)!, "activity.txt", SearchOption.AllDirectories).FirstOrDefault() is { } file
+                ? string.Join(" / ", Bytes(file).Split('\n').TakeLast(4)) : "no trail";
+            Assert.Fail($"switching app did not write the name: the file says \"{Name(path)}\"; the trail ends {trail}");
+        }
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
+        app.BringToFront();
+        Assert.True(Retry.WhileFalse(() => app.Find("courseNameField", "Course name").Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the field lost the keyboard");
+
+        Type(app, "Half more");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_R);   // File > Reload Courses, the field keeping the keyboard
+        Wait.UntilInputIsProcessed();
+        Thread.Sleep(2000);   // nothing on screen says the courses were read again
+        Assert.Equal("Half more", Shown(app, "courseNameField"));
+        Assert.Equal("Half", Name(path));
+        app.Find("courseNameField", "Course name").Focus();
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.True(Retry.WhileFalse(() => Name(path) == "Half more", Patience).Result, "after the courses were read again Enter wrote nothing");
+
+        // The course's page made anew shows it too.
+        app.SelectCourse(CourseFixtures.Club);
+        Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Coding Club", Patience).Result, "the club's page never came");
+        app.SelectCourse(Code);
+        Assert.True(Retry.WhileFalse(() => Shown(app, "courseNameField") == "Half more", Patience).Result, "the course read again does not have what was typed");
+    }
+
+    /// <summary>#986 c: a write that fails as the window closes does not keep Plantoir open.</summary>
+    [UiFact]
+    public void AWriteThatFailsAsTheWindowClosesLetsPlantoirGo()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        string path = ConfigPath(app);
+        string opened = Bytes(path);
+        app.SelectCourse(Code);
+        Type(app, "Cannot be kept");
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))   // read by others, never replaced
+        {
+            app.Window.Close();
+            Assert.True(Retry.WhileFalse(() => app.HasExited, TimeSpan.FromSeconds(60)).Result, "Plantoir never closed");
+        }
+        Assert.Equal(opened, Bytes(path));
     }
 
     /// <summary>A write that really fails, twice: the alert, then the row with Try Again, which writes the change once the file can be written.</summary>
