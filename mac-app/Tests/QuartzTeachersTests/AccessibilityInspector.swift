@@ -236,6 +236,20 @@ enum AccessibilityInspector {
         return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
     }
 
+    /// Whether the element with this identifier is there and can be pressed. A
+    /// press on a greyed button can report success and do nothing, so a test
+    /// that has just changed what enables one waits for this first.
+    @MainActor
+    static func isEnabled(identifier: String) -> Bool {
+        let applicationElement: AXUIElement = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
+        guard let element = findElement(from: applicationElement, identifier: identifier, depth: 0) else {
+            return false
+        }
+        var enabledValue: CFTypeRef?
+        let result: AXError = AXUIElementCopyAttributeValue(element, kAXEnabledAttribute as CFString, &enabledValue)
+        return result == .success && (enabledValue as? Bool) == true
+    }
+
     private static func findElement(from element: AXUIElement, identifier: String, depth: Int) -> AXUIElement? {
         if depth > 60 {
             return nil

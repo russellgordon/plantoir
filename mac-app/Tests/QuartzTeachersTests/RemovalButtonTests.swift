@@ -80,10 +80,11 @@ final class RemovalButtonTests: XCTestCase {
             workspace.selection = nil
         }
         try AccessibilityInspector.skipUnlessTheWindowCanBeRead(workspace.window)
-        let pressed: Bool = try await wait {
-            return AccessibilityInspector.press(identifier: "removeSelectedButton")
+        let enabled: Bool = try await wait {
+            return AccessibilityInspector.isEnabled(identifier: "removeSelectedButton")
         }
-        XCTAssertTrue(pressed, "The − button should be present and enabled with a course selected")
+        XCTAssertTrue(enabled, "The − button should be present and enabled with a course selected")
+        XCTAssertTrue(AccessibilityInspector.press(identifier: "removeSelectedButton"), "− could not be pressed")
 
         let removed: Bool = try await wait {
             return !courseCodes(in: workspace).contains(code)
