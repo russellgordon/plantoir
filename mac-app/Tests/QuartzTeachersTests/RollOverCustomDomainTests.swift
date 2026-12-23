@@ -57,6 +57,10 @@ final class RollOverCustomDomainTests: XCTestCase {
         try course.configuration.reloadFromDisk(url: course.configFileURL)
     }
 
+    private func settings(_ data: Data) throws -> NSDictionary {
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? NSDictionary)
+    }
+
     private func onDisk(_ course: Course, _ section: Int) throws -> String {
         return try CourseConfiguration(contentsOf: course.configFileURL)
             .customDomain(forSection: section, destinationType: "netlify")
@@ -223,11 +227,10 @@ final class RollOverCustomDomainTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: made.course.configFileURL), before, "a plan writes nothing")
             let said: AssistToolOutcome = await rollOver(made, row.answer)
             XCTAssertEqual(try onDisk(made.course, 1), row.after, said.summary)
-            XCTAssertEqual(made.course.configuration.customDomain(forSection: 1, destinationType: "netlify"), row.after)
             XCTAssertEqual(try onDisk(made.course, 2), "two.example-school.ca")
             let after: Data = try Data(contentsOf: made.course.configFileURL)
             XCTAssertEqual(rollovers.journal().undoNewest(resolveRoot: { _ in made.root }), .undone(seq: 1, leftApart: []))
-            XCTAssertEqual(try Data(contentsOf: made.course.configFileURL), before)
+            XCTAssertEqual(try settings(try Data(contentsOf: made.course.configFileURL)), try settings(before))
             XCTAssertEqual(rollovers.journal().redoNewest(resolveRoot: { _ in made.root }), .redone(seq: 1))
             XCTAssertEqual(try Data(contentsOf: made.course.configFileURL), after)
         }

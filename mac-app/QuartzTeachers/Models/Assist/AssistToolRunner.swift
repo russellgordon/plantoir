@@ -5190,7 +5190,7 @@ final class AssistToolRunner {
                 if surface == .menu {
                     card = asked.plan.describe(noun: asked.located.course.configuration.classNoun) + "\n\n"
                         + menuRolloverPlanLines(
-                            websiteAnswer, asked.located,
+                            websiteAnswer, asked.located, arguments,
                             newWebsite: newWebsite.trimmingCharacters(in: .whitespacesAndNewlines)
                         )
                 }

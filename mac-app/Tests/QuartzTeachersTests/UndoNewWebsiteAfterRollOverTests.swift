@@ -250,7 +250,7 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
         XCTAssertEqual(
             asked.last,
             "Section 1 of ICS3U is back as it was before Roll Over. The new website you deployed is still online, "
-                + "and this section still uses it. Last year's website was not changed.\n\n"
+                + "and this section still uses it. The old website was not changed.\n\n"
                 + "If you delete the new website, links students have saved to it will stop working, and Undo can't bring it back."
         )
         XCTAssertEqual(UndoNewWebsiteAfterRollOver.keepButton, "Keep Website")
