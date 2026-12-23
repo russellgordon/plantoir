@@ -22,3 +22,6 @@ So the order is unchanged: Restore Section N, Restore Whole Course, Cancel. Russ
 
 ## Seen red
 See the hand-back; rows in `vm-tools/guest/win-3b-1-mustfail.json`.
+
+## The fix round after the review (18:37, 2026-12-23): written, NOT BUILT
+All three VMs and the PC were taken, so nothing at bc444e3e8 has been compiled or run. Owed before a merge: the build; `QuestionDialogScanTests`, `DialogFirstFocusTests`, `QuestionRowsContractTests`, `ConfirmationFolderGuardTests`, `QuitConfirmationTests`; in a VM, five times each, `RestoreSectionDialogUiTests`, `AssistantRemoveQuestionUiTests`, `GuidanceQuestionAndTheQuitQuestionUiTests`, `UpdateOfferUiTests`, `QuestionDialogKeysUiTests`; must-fail rows 3b1-7 to 3b1-11; and `Light-restore-one-section.png` again.
