@@ -47,7 +47,7 @@ public sealed class UndoHoldCasesTests : IDisposable
     public async Task EveryHoldCaseIsTheWindowsAnswer()
     {
         var cases = ContractLoader.LoadJson("shared-rules.json")["undo"]!["holdCases"]!.AsArray();
-        Assert.True(cases.Count >= 22);
+        Assert.True(cases.Count >= 35);
         int replayed = 0;
         foreach (JsonNode? row in cases)
         {
@@ -67,17 +67,23 @@ public sealed class UndoHoldCasesTests : IDisposable
     {
         var folder = new EditUndoFolder(_root, "F" + Guid.NewGuid().ToString("N")[..8]);
         MakeTheStep(folder, row["step"]!);
+        // asked: the item the row asks about, Undo when it does not say.
+        string asked = row["asked"]?.ToString() ?? "undo";
+        Assert.True(asked is "undo" or "redo", name + ": an item this replay does not know: " + asked);
+        bool redo = asked == "redo";
+        if (redo) Assert.Equal(UndoOutcomeKind.Undone, folder.List.Door().Undo().Kind);
         var holders = new List<IDisposable>();
         try
         {
             foreach (JsonNode? held in row["held"]!.AsArray()) Hold(folder.Folder, held!, holders);
             EditUndoMenu menu = MenuOf(folder);
             await menu.Refresh();
-            UndoMenuItem shown = menu.Shown(new UndoMenuFront(folder.Folder, "TST1O")).Undo;
+            (UndoMenuItem Undo, UndoMenuItem Redo) items = menu.Shown(new UndoMenuFront(folder.Folder, "TST1O"));
+            UndoMenuItem shown = redo ? items.Redo : items.Undo;
             bool available = (bool)row["available"]!;
             Assert.True(available == shown.IsEnabled, name + ": " + (shown.IsEnabled ? "enabled" : "greyed"));
             // Greyed or not, the title still names the step.
-            Assert.True(shown.Title.StartsWith("Undo Add Section", StringComparison.Ordinal), name + ": " + shown.Title);
+            Assert.True(shown.Title.StartsWith((redo ? "Redo " : "Undo ") + TitleName(row["step"]!), StringComparison.Ordinal), name + ": " + shown.Title);
         }
         finally
         {
@@ -91,6 +97,7 @@ public sealed class UndoHoldCasesTests : IDisposable
     {
         var folder = new EditUndoFolder(_root, "M" + Guid.NewGuid().ToString("N")[..8]);
         string page = MakeTheStep(folder, row["step"]!);
+        IReadOnlyList<string> courses = CoursesHeld(row["step"]!);
         bool backward = row["move"]!.ToString() == "undo";
         EditUndoMenu menu = MenuOf(folder);
         if (!backward)
@@ -121,7 +128,12 @@ public sealed class UndoHoldCasesTests : IDisposable
         bool seenHeldWhileItRan = false;
         void Look()
         {
-            if (OwnLeaseFileIsThere(folder.Folder) && UndoHoldsInThisCopy.Now().Held.Count > 0) seenHeldWhileItRan = true;
+            // Every course the step names at once, on disk and here (#1127).
+            foreach (string course in courses)
+            {
+                if (!OwnLeaseFileIsThere(folder.Folder, course) || !CourseActivity.CourseIsBeingUndone(folder.Folder, course)) return;
+            }
+            seenHeldWhileItRan = true;
         }
         CourseActivity.UndoHoldsChanged += Look;
         EditUndoChoice choice;
@@ -129,7 +141,7 @@ public sealed class UndoHoldCasesTests : IDisposable
         {
             // The changed-by-hand Undo is greyed in the menu: the move is chosen through the lease taking itself.
             if (shown.IsEnabled) choice = await menu.Choose(backward, shown, trail: null);
-            else choice = new EditUndoChoice(await Task.Run(() => UndoLeaseTaking.Move(folder.List, backward, menu.Last.Undo.Seq!.Value)), null, folder.Folder);
+            else choice = new EditUndoChoice(await Task.Run(() => UndoLeaseTaking.Move(folder.List, backward, (backward ? menu.Last.Undo : menu.Last.Redo).Seq!.Value)), null, folder.Folder);
         }
         finally
         {
@@ -152,7 +164,8 @@ public sealed class UndoHoldCasesTests : IDisposable
                 Assert.True((whileItRuns.ToString() == "held") == seenHeldWhileItRan, name + ": while it ran another program saw " + seenHeldWhileItRan);
             // Afterwards: nothing of the move's lease is left, here or on disk.
             Assert.True(row["afterwards"]!.ToString() == "free", name);
-            Assert.False(OwnLeaseFileIsThere(folder.Folder), name + ": the build lease file was left");
+            foreach (string course in courses)
+                Assert.False(OwnLeaseFileIsThere(folder.Folder, course), name + ": the build lease file of " + course + " was left");
             Assert.True(UndoHoldsInThisCopy.Now().Held.Count == 0, name + ": this copy still holds it");
         }
         finally
@@ -166,17 +179,53 @@ public sealed class UndoHoldCasesTests : IDisposable
     private static EditUndoMenu MenuOf(EditUndoFolder folder) =>
         new(() => folder.Folder, _ => folder.List);
 
-    /// <summary>The row's step, made through the door: a new page in section 1 of its course, or a step with no course.</summary>
+    /// <summary>The courses a step with no course removes (#1127); none when the row does not say.</summary>
+    private static IReadOnlyList<string> Removes(JsonNode step)
+    {
+        var codes = new List<string>();
+        if (step["removes"] is JsonArray removes)
+        {
+            foreach (JsonNode? code in removes) codes.Add(code!.ToString());
+        }
+        return codes;
+    }
+
+    /// <summary>Every course a move of the step holds while it runs.</summary>
+    private static IReadOnlyList<string> CoursesHeld(JsonNode step) => Removes(step) is { Count: > 0 } removed ? removed : ["TST1O"];
+
+    private static bool ChangesTheShelf(JsonNode step) => step["shelf"] is JsonNode shelf && (bool)shelf!;
+
+    /// <summary>What the step is called after "Undo " or "Redo ".</summary>
+    private static string TitleName(JsonNode step)
+    {
+        if (Removes(step).Count > 0) return "Remove Group";
+        return ChangesTheShelf(step) ? "New Group" : "Add Section";
+    }
+
+    /// <summary>
+    /// The row's step, made through the door: a new page in section 1 of its
+    /// course, or a step with no course; <c>removes</c>, those course folders
+    /// taken out; <c>shelf</c>, the working folder's own file. Answers the
+    /// page a row changes by hand: the LAST removed course's, with <c>removes</c>.
+    /// </summary>
     private static string MakeTheStep(EditUndoFolder folder, JsonNode step)
     {
         string? course = step["course"]?.ToString();
         long? section = step["section"] is JsonNode number ? (long)number : (long?)null;
         string? holds = step["holds"]?.ToString();
-        string relative = "courses/TST1O/section1/Held.md";
+        if (Removes(step) is { Count: > 0 } removed)
+        {
+            foreach (string code in removed) UndoRemovalOfCourses.WriteCourse(folder.Folder, code);
+            UndoOutcome made = folder.List.Door().Perform(UndoRemovalOfCourses.Draft(folder.Folder, [.. removed]));
+            Assert.Equal(UndoOutcomeKind.Applied, made.Kind);
+            return UndoRemovalOfCourses.Page(folder.Folder, removed[^1]);
+        }
+        bool shelf = ChangesTheShelf(step);
+        string relative = shelf ? "courses/.internal/reference-shelf.json" : "courses/TST1O/section1/Held.md";
         UndoOutcome outcome = folder.List.Door().Perform(new UndoStepDraft
         {
-            ActionKey = "addSection", MadeBy = "menu", WorkingFolder = folder.Folder, Course = course, Section = section, Holds = holds,
-            Changes = [new UndoFileChange(relative, null, Encoding.UTF8.GetBytes("# Held\n"))],
+            ActionKey = shelf ? "newReferenceGroup" : "addSection", MadeBy = "menu", WorkingFolder = folder.Folder, Course = course, Section = section, Holds = holds,
+            Changes = [new UndoFileChange(relative, null, Encoding.UTF8.GetBytes(shelf ? "{}\n" : "# Held\n"))],
         });
         Assert.Equal(UndoOutcomeKind.Applied, outcome.Kind);
         return folder.Full(relative);
@@ -186,9 +235,10 @@ public sealed class UndoHoldCasesTests : IDisposable
     private void Hold(string folder, JsonNode held, List<IDisposable> holders)
     {
         string by = held["by"]!.ToString();
+        string course = held["course"]?.ToString() ?? "TST1O";
         if (by == "anotherProgram")
         {
-            holders.Add(AnotherProgramsLease(folder, held["kind"]!.ToString()));
+            holders.Add(AnotherProgramsLease(folder, course, held["kind"]!.ToString()));
             return;
         }
         int section = held["section"] is JsonNode number ? (int)number : 1;
@@ -196,53 +246,53 @@ public sealed class UndoHoldCasesTests : IDisposable
         switch (what)
         {
             case "preview":
-                PreviewLeases.Lease lease = PreviewLeases.Take(folder, "TST1O", section);
+                PreviewLeases.Lease lease = PreviewLeases.Take(folder, course, section);
                 holders.Add(new Ending(() => PreviewLeases.Release(lease)));
                 break;
             case "previewBuild":
-                holders.Add(CourseActivity.BeginPreviewBuild(folder, "TST1O", section));
+                holders.Add(CourseActivity.BeginPreviewBuild(folder, course, section));
                 break;
             case "deploy":
-                holders.Add(CourseActivity.BeginPublish(folder, "TST1O", section));
+                holders.Add(CourseActivity.BeginPublish(folder, course, section));
                 break;
             case "assistantWorking":
-                AssistActivity.ReportWork(folder, "TST1O", section, working: true);
-                holders.Add(new Ending(() => AssistActivity.ReportWork(folder, "TST1O", section, working: false)));
+                AssistActivity.ReportWork(folder, course, section, working: true);
+                holders.Add(new Ending(() => AssistActivity.ReportWork(folder, course, section, working: false)));
                 break;
             case "renameCourse":
-                holders.Add(CourseActivity.BeginCourseRename(folder, "TST1O", "TST2O")!);
+                holders.Add(CourseActivity.BeginCourseRename(folder, course, "TST2O")!);
                 break;
             case "restoreCourse":
-                holders.Add(CourseActivity.BeginRestore(folder, "TST1O"));
+                holders.Add(CourseActivity.BeginRestore(folder, course));
                 break;
             case "backup":
-                holders.Add(CourseActivity.BeginCopy(folder, "TST1O"));
+                holders.Add(CourseActivity.BeginCopy(folder, course));
                 break;
             case "renameUnitWord":
-                holders.Add(CourseActivity.BeginUnitWordRename(folder, "TST1O"));
+                holders.Add(CourseActivity.BeginUnitWordRename(folder, course));
                 break;
             default:
                 throw new ArgumentException("a holder this replay does not know: " + what);
         }
     }
 
-    /// <summary>A live child process's lease file of <paramref name="kind"/> on TST1O.</summary>
-    private IDisposable AnotherProgramsLease(string folder, string kind)
+    /// <summary>A live child process's lease file of <paramref name="kind"/> on <paramref name="course"/>.</summary>
+    private IDisposable AnotherProgramsLease(string folder, string course, string kind)
     {
         var child = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
         _children.Add(child);
         string activity = Path.Combine(folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(activity);
-        string path = Path.Combine(activity, $"TST1O.{kind}.{child.Id}.lease");
+        string path = Path.Combine(activity, $"{course}.{kind}.{child.Id}.lease");
         File.WriteAllText(path, $"{child.Id}\n{child.ProcessName}\n2026-12-17T00:00:00Z\n");
         return new Ending(() => { try { File.Delete(path); } catch { } });
     }
 
-    private static bool OwnLeaseFileIsThere(string folder)
+    private static bool OwnLeaseFileIsThere(string folder, string course)
     {
         string activity = Path.Combine(folder, "courses", ".internal", "activity");
-        return File.Exists(Path.Combine(activity, $"TST1O.{WorkLease.Building}.{Environment.ProcessId}.lease"));
+        return File.Exists(Path.Combine(activity, $"{course}.{WorkLease.Building}.{Environment.ProcessId}.lease"));
     }
 
     private sealed class Ending(Action end) : IDisposable

@@ -37,10 +37,15 @@ public sealed class UndoRecoveryContractTests
         "withAMovedFolder", "movedFolder", "keptCopyLeftInsideTheFolder",
         // U4b3 kept-original-named's (W8b-21c, W8b-21c2), re-laid on a plain step (#1055 M5, W3)
         "keptPageLines", "withAPlainPageMove",
+        // #1127
+        "withTwoCoursesRemoved",
     };
 
     private const string First = "courses/TST1O/Section 1/Classes/first.md";
     private const string Second = "courses/TST1O/Section 1/Classes/second.md";
+    /// <summary>#1127: the courses a <c>withTwoCoursesRemoved</c> row takes out, in the step's order.</summary>
+    private static readonly string[] TwoCourses = ["TST3O", "TST4O"];
+
     private const string Third = "courses/TST1O/Section 1/Classes/third.md";
 
     /// <summary>visibleNameTaken with withAPlainPageMove: the page's first visible name, already a file holding <c>earlier</c>.</summary>
@@ -55,7 +60,7 @@ public sealed class UndoRecoveryContractTests
     public void TheContractHoldsTheRecoveryCases()
     {
         // 41 when W3 was written (U1's 20 and U2b's 21); a count that falls is a contract change to read.
-        Assert.True(UndoContract.Undo.GetProperty("recoveryCases").GetArrayLength() >= 41);
+        Assert.True(UndoContract.Undo.GetProperty("recoveryCases").GetArrayLength() >= 45);
         Assert.Equal(UndoContract.Undo.GetProperty("recoveryCases").GetArrayLength(), Cases().Count());
     }
 
@@ -140,6 +145,14 @@ public sealed class UndoRecoveryContractTests
         // #1055 M5 (W3): in place of the two pages, the kept-page guard's
         // plain step, no link anywhere (UndoPlainPageMoveForTheCases).
         bool plainPageMove = Flag(recoveryCase, "withAPlainPageMove");
+        // #1127: in place of the two pages, a step with no course that takes out
+        // courses/TST3O, then courses/TST4O; an undo swaps TST4O first.
+        bool twoCourses = Flag(recoveryCase, "withTwoCoursesRemoved");
+        string workingFolder = Path.TrimEndingDirectorySeparator(scribe.FullPath("A", ""));
+        if (twoCourses)
+        {
+            foreach (string code in TwoCourses) UndoRemovalOfCourses.WriteCourse(workingFolder, code);
+        }
         bool byOps = withAMove || withATree || withAPreference || withAMovedFolder || plainPageMove;
         scribe.Places.Write(UndoKindsForTheCases.Preference, new UndoJson.Text("a"));
         JsonArray? ops = null;
@@ -184,7 +197,7 @@ public sealed class UndoRecoveryContractTests
             if (withAMove) ops.Add(UndoKindsForTheCases.FrontPageRecompute());
             if (withAMovedFolder) ops.Add(UndoKindsForTheCases.EditInside(UndoKindsForTheCases.RenamedFolder + "/a.md"));
         }
-        UndoOutcome MakeTheStep(UndoDoor door) => byOps ? door.Perform(scribe.OpsDraft("A", (JsonArray)ops!.DeepClone(), blobs)) : door.Perform(draft);
+        UndoOutcome MakeTheStep(UndoDoor door) => twoCourses ? door.Perform(UndoRemovalOfCourses.Draft(workingFolder, TwoCourses)) : byOps ? door.Perform(scribe.OpsDraft("A", (JsonArray)ops!.DeepClone(), blobs)) : door.Perform(draft);
 
         UndoOutcome stopped;
         long seq;
@@ -452,6 +465,16 @@ public sealed class UndoRecoveryContractTests
         {
             // Every row that lays the plain step leaves its pages unchecked.
             Assert.Fail("a files value this replay does not check with withAPlainPageMove: " + files);
+        }
+        else if (twoCourses)
+        {
+            Assert.True(files is "before" or "after", "a files value this replay does not check with withTwoCoursesRemoved: " + files);
+            foreach (string code in TwoCourses)
+            {
+                if (files == "before") Assert.True(UndoRemovalOfCourses.IsWhole(workingFolder, code), code + " is not there as it was");
+                else Assert.True(UndoRemovalOfCourses.IsGone(workingFolder, code), code + " is still there");
+            }
+            Assert.Empty(leftovers);
         }
         else if (files != "unchecked")
         {
