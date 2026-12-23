@@ -38,6 +38,7 @@ import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { headersFor } from "../support/quartz/cli/plantoirIsolation.mjs"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder, pagePath] = process.argv.slice(2)
 if (!chromePath || !siteFolder || !pagePath) {
@@ -146,8 +147,6 @@ window.__swift = {
       })(),
     }
   },
-  setInput: (index, text) => { window.__swift.block(index).querySelector(".plantoir-runner-input-lines").value = text },
-  press: (index, name) => window.__swift.block(index).querySelector(".plantoir-runner-" + name).click(),
   settled: async (index, words, seconds) => {
     const until = Date.now() + seconds * 1000
     while (Date.now() < until) {
@@ -194,6 +193,17 @@ async function connect(chunk) {
     if (answer?.exceptionDetails) throw new Error(JSON.stringify(answer.exceptionDetails).slice(0, 400))
     return answer?.result?.value
   }
+  // A runner's buttons and its input box, reached by a real pointer (#761:
+  // a scripted .click() presses a button nobody could reach).
+  const pointer = realPointer({ send, evaluate })
+  const pieceOf = (index, name) => `window.__swift.block(${index}).querySelector(".plantoir-runner-${name}")`
+  const pressIn = (index, name) => pointer.press(pieceOf(index, name), `block ${index}'s ${name}`)
+  const typeInput = async (index, text) => {
+    await pressIn(index, "input-lines")
+    await evaluate(`(() => { ${pieceOf(index, "input-lines")}.select(); return 1 })()`)
+    if (text === "") await evaluate(`(() => { document.execCommand("delete"); return 1 })()`)
+    else await send("Input.insertText", { text })
+  }
   const problems = []
   const expect = (what, ok, detail) => {
     if (!ok) problems.push(`${what}${detail === undefined ? "" : ": " + JSON.stringify(detail).slice(0, 400)}`)
@@ -201,9 +211,9 @@ async function connect(chunk) {
   const ENDED = [said("finished"), said("finishedWithError"), said("stopped"), said("couldNotLoad"), said("crashed"),
     said("notReady"), said("exitCode").split("{code}")[0] + "*"]
   const run = async (index, input, seconds = 60) => {
-    if (input !== null) await evaluate(`window.__swift.setInput(${index}, ${JSON.stringify(input)})`)
+    if (input !== null) await typeInput(index, input)
     const began = Date.now()
-    await evaluate(`window.__swift.press(${index}, "run")`)
+    await pressIn(index, "run")
     await evaluate(`window.__swift.settled(${index}, ${JSON.stringify(ENDED)}, ${seconds})`)
     const ms = Date.now() - began
     await pause(150)
@@ -264,11 +274,11 @@ async function connect(chunk) {
         && state.output.includes("You are old enough to drive in Ontario.") && state.status === said("finished"), state)
 
       // 3. Stop a loop that never ends; Run works again.
-      await evaluate(`window.__swift.press(1, "run")`)
+      await pressIn(1, "run")
       await evaluate(`window.__swift.settled(1, ${JSON.stringify([said("running")])}, 30)`)
       await pause(1500)
       const stopBegan = Date.now()
-      await evaluate(`window.__swift.press(1, "stop")`)
+      await pressIn(1, "stop")
       state = await evaluate("window.__swift.state(1)")
       const stopMs = Date.now() - stopBegan
       expect("Stop ends a loop that never ends", state.status === said("stopped") && !state.runDisabled && state.output === "spinning\n", state)
@@ -292,7 +302,7 @@ async function connect(chunk) {
 
       // 7. The full library.
       const before = served.swiftRequests.length
-      await evaluate(`window.__swift.setInput(5, ${JSON.stringify(gate("05-arrays.stdin").replace(/\n$/, ""))})`)
+      await typeInput(5, gate("05-arrays.stdin").replace(/\n$/, ""))
       state = await run(5, null)
       const fullFirstRun = { ms: state.ms, bytes: served.swiftRequests.slice(before).filter((r) => r.path.endsWith(".wasm")).reduce((sum, r) => sum + r.bytes, 0) }
       const wanted = gate("05-arrays.expected").replace("Type some whole numbers separated by spaces:\n",
@@ -327,7 +337,7 @@ async function connect(chunk) {
       }
       const waitFor = (index, words, seconds = 15) => evaluate(`window.__swift.settled(${index}, ${JSON.stringify(words)}, ${seconds})`)
       const liveRun = async (index, answers, before) => {
-        await evaluate(`window.__swift.press(${index}, "run")`)
+        await pressIn(index, "run")
         const prompts = []
         for (const answer of answers) {
           await waitFor(index, WAITING)
@@ -351,7 +361,7 @@ async function connect(chunk) {
         live.state.output === promptBox && live.prompts[0].before === "What is your name? ", live)
       live = await liveRun(5, gate("05-arrays.stdin").replace(/\n$/, "").split("\n"))
       expect("the full library asks live, with the box's transcript", live.state.output === fullBox && live.state.status === said("finished"), live)
-      await evaluate(`window.__swift.press(6, "run")`)
+      await pressIn(6, "run")
       await waitFor(6, WAITING)
       await press("d", 68, 2)
       await waitFor(6, ENDED)
@@ -359,9 +369,9 @@ async function connect(chunk) {
       state = await evaluate("window.__swift.state(6)")
       expect("Ctrl-D is the end of input: readLine() is nil, and stays nil", state.output === "What is your name? Nice to meet you, .\nHow many pets do you have? 0 pets. Lovely!\n"
         && state.status === said("finished"), state)
-      await evaluate(`window.__swift.press(0, "run")`)
+      await pressIn(0, "run")
       await waitFor(0, WAITING)
-      await evaluate(`window.__swift.press(0, "stop")`)
+      await pressIn(0, "stop")
       state = await evaluate("window.__swift.state(0)")
       expect("Stop ends a Swift program that waits", state.status === said("stopped") && !state.answerShown, state)
 

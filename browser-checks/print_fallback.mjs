@@ -53,6 +53,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder] = process.argv.slice(2)
 if (!chromePath || !siteFolder) {
@@ -243,11 +244,15 @@ async function run(chunk) {
     }
     if (!ready) throw new Error(`${plan}: the fixture's Print button never appeared`)
     await pause(300)
-    const press = () => { pressed = true; return evaluate(`(() => {
-      window.__pressedAt = Math.round(performance.now())
-      document.querySelector('.plantoir-print button[data-mode="questionsOnly"]').click()
-      return window.__pressedAt
-    })()`) }
+    // The menu opened and the choice made by a real pointer (#761).
+    const pointer = realPointer({ send, evaluate })
+    const press = async () => {
+      if (!(await evaluate("document.querySelector('.plantoir-print details').open"))) await pointer.press("document.querySelector('.plantoir-print summary')", "Print")
+      pressed = true
+      await pointer.press(`document.querySelector('.plantoir-print button[data-mode="questionsOnly"]')`, "Questions only",
+        { onPress: "window.__pressedAt = Math.round(performance.now())" })
+      return evaluate("window.__pressedAt")
+    }
     const state = () => evaluate(`({
       now: Math.round(performance.now()), pressedAt: window.__pressedAt,
       status: document.querySelector(".plantoir-print-status")?.textContent ?? "",

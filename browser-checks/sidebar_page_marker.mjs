@@ -44,6 +44,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, pageUrl, folderPageUrl, folderName, nestedFolderName, longTitle] = process.argv.slice(2)
 const nestedPath = folderName + "/" + nestedFolderName
@@ -268,6 +269,7 @@ async function connect(chunk) {
   // Opens the named folder with a click on its chevron, unless it is open
   // already; then waits until its list has a height that has stopped growing
   // (the folder opens with a .3 s grid transition).
+  const pointer = realPointer({ send, evaluate })
   const openFolder = async (name) => {
     const state = await evaluate(`(() => {
       const row = window.__plMarker.folderRow(${JSON.stringify(name)})
@@ -275,10 +277,12 @@ async function connect(chunk) {
       const outer = row.querySelector(":scope > .folder-outer")
       const icon = row.querySelector(":scope > .folder-container > svg.folder-icon")
       if (!outer || !icon) return "no chevron"
-      if (!outer.classList.contains("open")) icon.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-      return "ok"
+      return outer.classList.contains("open") ? "open" : "closed"
     })()`)
-    if (state !== "ok") return state
+    if (state !== "open" && state !== "closed") return state
+    if (state === "closed") {
+      await pointer.press(`window.__plMarker.folderRow(${JSON.stringify(name)}).querySelector(":scope > .folder-container > svg.folder-icon")`, `the chevron of ${name}`)
+    }
     let last = -1
     for (let attempt = 0; attempt < 60; attempt += 1) {
       const height = await evaluate(`(() => {
