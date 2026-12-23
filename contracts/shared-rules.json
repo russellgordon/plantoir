@@ -383,7 +383,7 @@
       {
         "carries": "the course code — after the words 'new course' when the refusal came in the New Course wizard, so it can be told from the same refusal in Course Settings — which list it is in ('the shared folders', 'the shared files', 'the per-section folders', 'the per-section files', 'the marks list' or, for the curriculum folders offered a coverage map each, 'the curriculum folders'), the item name, and the reason sentence the teacher was shown (a specialNames sentence, never page content)",
         "event": "removal blocked",
-        "why": "A teacher tried to remove or untick a folder or file a feature depends on (Course Settings or the New Course Wizard) and was shown why it cannot go. 'I could not remove the folder' is a report support will receive; the line says which rule refused, and whether it happened while a course was being made or in one that already exists."
+        "why": "A folder or file a feature depends on cannot be removed or unticked (Course Settings or the New Course Wizard), its − and tick are greyed, and the teacher pressed its ⓘ and was shown why (#986). 'I could not remove the folder' is a report support will receive; the line says which rule refused, and whether it happened while a course was being made or in one that already exists."
       },
       {
         "carries": "the course code, the old folder name, the new one, which list it was in, and how many folders on disk were moved and pages relinked. On the Mac, the same event records a rename that stopped part way and could not all be put back (#899 U4b, the final sweep's M1): one left renamed only in part names each of THIS rename's folders that the disk shows at its new name (a move this run planned, or a place the record of the rename it finishes says an earlier, interrupted run moved; never a folder that was at the new name all along, and never a link; U4b2-5), as a path inside the course (the course's own special folder), and counts the files kept beside their pages; one with none of its folders at the new name counts the kept files; either names any of its places the disk could not be read at, and any folder at the new name that an earlier run whose record did not say what it moved (one a released Windows build or an older Mac build wrote, file-formats.json → folderRenameRecord) may have moved, as one it could not tell was this rename's ('could not tell whether this rename moved these: …'), never as still called the new name (U4b2-6); and with none known at the new name but any of those, it begins 'may have renamed the folder … only in part', never 'did not rename'. Windows records the same three part-way lines (W8b piece 18b). Never a page's name: a kept file is a count",
@@ -3006,10 +3006,10 @@
       ]
     },
     "floor": {
-      "rule": "While the curriculum coverage map is on, Course Settings REFUSES a removal from a folder list, or an untick in the Marks checklist, when BEFORE it at least one name in the course's marks pool names a folder found on disk, and AFTER it none does. \"Found on disk\" means found by the checklist's own walk (`gradedFolders.choices.walk`: four levels, the skip list, `excluded_items` applied), compared the way the build compares, case ignored — and the walk keeps EVERY occurrence of a name, each with the course-level folder it was found under and the folder directly inside a section folder it was found under, so a name found in two places is still found when one of them goes. \"After\" is the removal rule's own answer: for a removal, the same walk without every occurrence found under the removed folder — its course-level folder for a shared removal, its folder inside a section for a per-section one, compared EXACTLY, because `excluded_items` matches exactly — and the pool as `removingAFolder` leaves it; for an untick, the pool without that name. A course never asked about marks has the pool the historical rule infers from what is offered, before and after. When the walk finds no folder at all, every pooled name counts as found, before and after: that is the old rule, kept so that an unreadable or empty course folder cannot switch the floor off. The same comparison decides whether a removal is ASKED about: it is when the removal changes the pool or takes a pooled name from found to not found, and it is not otherwise. The New Course wizard is out of scope: it has no disk, and its pool is reconciled again on every removal, so it has no names without folders.",
-      "outcomes": "`refused` is a block with the sentence `specialNames.lastGradedFolderBlocked`, and a runner asserts that SENTENCE, not merely that something refused: a per-section fixture with one per-section folder would otherwise pass on `lastPerSectionFolderBlocked`. `confirmed` is the graded removal confirmation, `specialNames.removeGradedFolderConfirmation`. `ordinary` is neither: the gesture simply happens. An untick is never `confirmed`. The blocks Course Settings asks BEFORE the floor are kept out of every fixture: no case has a curriculum folder, and every per-section case has at least two per-section folders besides the class folder, which each one LISTS by its literal name \"All Classes\" so that no runner has to decide which folder it is (#413). That is the rule both apps follow for a course that recorded no class_folder (decided by Russell 2026-10-03: only a folder literally named \"All Classes\", or a recorded name, is protected as the class folder; nothing is guessed), and the gesture never names it.",
+      "rule": "While the curriculum coverage map is on, Course Settings REFUSES a removal from a folder list, or an untick in the Marks checklist, when BEFORE it at least one name in the course's marks pool names a folder found on disk, and AFTER it none does. \"Found on disk\" means found by the checklist's own walk (`gradedFolders.choices.walk`: four levels, the skip list, `excluded_items` applied), compared the way the build compares, case ignored — and the walk keeps EVERY occurrence of a name, each with the course-level folder it was found under and the folder directly inside a section folder it was found under, so a name found in two places is still found when one of them goes. \"After\" is the removal rule's own answer: for a removal, the same walk without every occurrence found under the removed folder — its course-level folder for a shared removal, its folder inside a section for a per-section one, compared EXACTLY, because `excluded_items` matches exactly — and the pool as `removingAFolder` leaves it; for an untick, the pool without that name. A course never asked about marks has the pool the historical rule infers from what is offered, before and after. When the walk finds no folder at all, every pooled name counts as found, before and after: that is the old rule, kept so that an unreadable or empty course folder cannot switch the floor off. A removal that is not refused happens at once and asks nothing (#986, `specialNames.neededItemsAreGreyed`). The New Course wizard is out of scope: it has no disk, and its pool is reconciled again on every removal, so it has no names without folders.",
+      "outcomes": "`refused` is a block with the sentence `specialNames.lastGradedFolderBlocked`, and a runner asserts that SENTENCE, not merely that something refused: a per-section fixture with one per-section folder would otherwise pass on `lastPerSectionFolderBlocked`. `ordinary` is the other: the gesture simply happens, and nothing is asked (#986). The blocks Course Settings asks BEFORE the floor are kept out of every fixture: no case has a curriculum folder, and every per-section case has at least two per-section folders besides the class folder, which each one LISTS by its literal name \"All Classes\" so that no runner has to decide which folder it is (#413). That is the rule both apps follow for a course that recorded no class_folder (decided by Russell 2026-10-03: only a folder literally named \"All Classes\", or a recorded name, is protected as the class folder; nothing is guessed), and the gesture never names it.",
       "howToRunACase": "Make a course folder holding `directories` (and a `section1` inside it: the course has one section), with `sharedFolders`, `perSectionFolders`, `graded` as `graded_folders` (null: the key is ABSENT, never asked) and `include_curriculum_coverage` = `coverage` (true when the field is absent). Then ask the protection Course Settings uses for the gesture at the moment it is made: `{\"untick\": name}` is the Marks checklist's; `{\"remove\": {\"name\", \"scope\"}}` is that row's in the shared (`shared`) or per-section (`per_section`) folder list.",
-      "why": "GitHub issue #152, from #80's second item. The floor used to ask whether the folder was the LAST NAME in the pool, without looking at the disk, and that cut both ways: a pooled name whose folder had been deleted refused its own removal on the strength of a folder that was not there (F4, F14), and it let the last REAL folder go while it sat in the pool beside it (F5, F6), leaving every expectation reading as never evaluated. `removingAFolder` case 8's kept name is the same phantom, reached by removing its parent (F8). Asking whether the pool would SURVIVE the gesture, rather than whether this is the last name, is the sharpening documentation/04 had already predicted, and it fixes the edge recorded there as conservative (F7). THE CONFIRMATION follows the same comparison so that its sentence stays true: removing `Portfolios` while a pooled `Tests` holds the floor up takes `Portfolios/Tasks` out of the marks, and is now asked about (F9); removing a top-level `Tasks` that `Portfolios/Tasks` keeps changes nothing about the marks and leaves the name in the pool, so it is not (F7, F16), where it used to show 'Removing it will take it out of your course's marks pool' about a name that stayed. WHEN THE WALK IS TAKEN: once per drawing of the page, shared by the checklist and all three lists; again when the window becomes key; and afresh for the row a teacher acts on. The last is not optional: the floor now depends on the disk, and a teacher who deletes a folder in Finder with Settings open — #80's own scenario — would otherwise be answered from a walk taken before the deletion. What is still open, and recorded: a course folder that is readable but whose every folder is hidden, skipped or excluded walks as empty, so the floor falls back to counting the declared pool, phantoms included — which is the old behaviour, not a new fault.",
+      "why": "GitHub issue #152, from #80's second item. The floor used to ask whether the folder was the LAST NAME in the pool, without looking at the disk, and that cut both ways: a pooled name whose folder had been deleted refused its own removal on the strength of a folder that was not there (F4, F14), and it let the last REAL folder go while it sat in the pool beside it (F5, F6), leaving every expectation reading as never evaluated. `removingAFolder` case 8's kept name is the same phantom, reached by removing its parent (F8). Asking whether the pool would SURVIVE the gesture, rather than whether this is the last name, is the sharpening documentation/04 had already predicted, and it fixes the edge recorded there as conservative (F7). WHEN THE WALK IS TAKEN: once per drawing of the page, shared by the checklist and all three lists; again when the window becomes key; and afresh for the row a teacher acts on. The last is not optional: the floor now depends on the disk, and a teacher who deletes a folder in Finder with Settings open — #80's own scenario — would otherwise be answered from a walk taken before the deletion. What is still open, and recorded: a course folder that is readable but whose every folder is hidden, skipped or excluded walks as empty, so the floor falls back to counting the declared pool, phantoms included — which is the old behaviour, not a new fault.",
       "rejected": [
         "Count only names found on disk, but keep asking 'is this the last pooled name': F8 still passes and F7 is still refused, so the kept name's one real harm stays open — and it saves nothing, because finding a name on disk needs the same walk.",
         "Take names without a folder out of the pool (the app or the build repairing it): a pooled name with no folder is a preserved answer (`choices` case 11, #142's no-repair ruling), and rewriting it is the silent repair #142 rejected.",
@@ -3028,18 +3028,18 @@
           "graded": ["Tasks"],
           "directories": ["Concepts", "Tasks"],
           "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "refused" },
-        { "name": "F3: with the coverage map off there is no floor, and the removal is still asked about",
+        { "name": "F3: with the coverage map off there is no floor",
           "sharedFolders": ["Concepts", "Tasks"], "perSectionFolders": [],
           "graded": ["Tasks"],
           "directories": ["Concepts", "Tasks"],
           "coverage": false,
-          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "confirmed" },
+          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "ordinary" },
         { "name": "F4: a pooled folder deleted on disk does not block its own removal",
           "sharedFolders": ["Concepts", "Tasks"], "perSectionFolders": [],
           "graded": ["Tasks"],
           "directories": ["Concepts"],
-          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "confirmed",
-          "why": "#80's second item, the refusing half: the old floor counted the NAME and refused on the strength of a folder that is not there. Confirmed rather than ordinary because the removal takes `Tasks` out of the pool, which is what the message says." },
+          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "ordinary",
+          "why": "#80's second item, the refusing half: the old floor counted the NAME and refused on the strength of a folder that is not there." },
         { "name": "F5: a pooled folder deleted on disk does not hold the floor up for an untick",
           "sharedFolders": ["Concepts", "Tasks", "Tests"], "perSectionFolders": [],
           "graded": ["Tasks", "Tests"],
@@ -3051,24 +3051,24 @@
           "graded": ["Tasks", "Tests"],
           "directories": ["Concepts", "Tasks"],
           "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "refused" },
-        { "name": "F7: removing a top-level folder whose name a nested folder keeps is neither refused nor asked about",
+        { "name": "F7: removing a top-level folder whose name a nested folder keeps is not refused",
           "sharedFolders": ["Concepts", "Portfolios", "Tasks"], "perSectionFolders": [],
           "graded": ["Tasks"],
           "directories": ["Concepts", "Portfolios", "Portfolios/Tasks", "Tasks"],
           "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "ordinary",
-          "why": "The edge docs 04 recorded as conservative: `Portfolios/Tasks` keeps `Tasks` in the pool (removingAFolder case 2) and counting, so nothing about the marks changes — and the confirmation's 'Removing it will take it out of your course's marks pool' would be untrue." },
+          "why": "The edge docs 04 recorded as conservative: `Portfolios/Tasks` keeps `Tasks` in the pool (removingAFolder case 2) and counting, so nothing about the marks changes." },
         { "name": "F8: removing the folder that holds the only pooled folder is refused",
           "sharedFolders": ["Concepts", "Portfolios"], "perSectionFolders": [],
           "graded": ["Tasks"],
           "directories": ["Concepts", "Portfolios", "Portfolios/Tasks"],
           "gesture": {"remove": {"name": "Portfolios", "scope": "shared"}}, "expect": "refused",
           "why": "removingAFolder case 8 keeps `Tasks` in the pool, where it would match nothing; counting it would switch the floor off." },
-        { "name": "F9: the same removal while another pooled folder holds the floor up is asked about",
+        { "name": "F9: the same removal goes while another pooled folder holds the floor up",
           "sharedFolders": ["Concepts", "Portfolios", "Tests"], "perSectionFolders": [],
           "graded": ["Tasks", "Tests"],
           "directories": ["Concepts", "Portfolios", "Portfolios/Tasks", "Tests"],
-          "gesture": {"remove": {"name": "Portfolios", "scope": "shared"}}, "expect": "confirmed",
-          "why": "`Portfolios/Tasks` stops counting, so the removal is not silent: the existing confirmation is true of `Portfolios`, which does hold work that counts for marks." },
+          "gesture": {"remove": {"name": "Portfolios", "scope": "shared"}}, "expect": "ordinary",
+          "why": "`Portfolios/Tasks` stops counting, but `Tests` still does, so the pool survives the removal." },
         { "name": "F10: a course never asked is floored by what the historical rule counts",
           "sharedFolders": ["Concepts", "Tasks"], "perSectionFolders": [],
           "graded": null,
@@ -3095,14 +3095,14 @@
           "sharedFolders": ["Concepts"], "perSectionFolders": ["All Classes", "Handouts", "Labs"],
           "graded": ["Handouts"],
           "directories": ["Concepts", "section1/All Classes", "section1/Labs"],
-          "gesture": {"remove": {"name": "Handouts", "scope": "per_section"}}, "expect": "confirmed" },
+          "gesture": {"remove": {"name": "Handouts", "scope": "per_section"}}, "expect": "ordinary" },
         { "name": "F15: a pooled folder deeper than the walk sees counts as gone",
           "sharedFolders": ["Concepts", "Tasks", "Units"], "perSectionFolders": [],
           "graded": ["Tasks", "Deep"],
           "directories": ["Concepts", "Tasks", "Units/A/B/C/Deep"],
           "gesture": {"untick": "Tasks"}, "expect": "refused",
           "why": "Pins the direction of the recorded depth edge: the floor refuses where the build would still have counted `Deep` five levels down. It errs toward a refusal that explains itself; the opposite error is a map that silently reads never evaluated." },
-        { "name": "F16: removing a parent while the same name is still found elsewhere is neither refused nor asked about",
+        { "name": "F16: removing a parent while the same name is still found elsewhere is not refused",
           "sharedFolders": ["Concepts", "Portfolios", "Tasks"], "perSectionFolders": [],
           "graded": ["Tasks"],
           "directories": ["Concepts", "Portfolios", "Portfolios/Tasks", "Tasks"],
@@ -13428,20 +13428,9 @@
       "reason": "Every section needs an index.md page for its home page. Without it, the section cannot be deployed.",
       "why": "Explains why index.md cannot be removed from per-section files."
     },
-    "removeGradedFolderConfirmation": {
-      "title": "Remove “{name}”?",
-      "message": "This folder holds work that counts for marks. Removing it will take it out of your course’s marks pool.",
-      "why": "Prompts for confirmation when removing a graded folder when other graded folders exist."
-    },
-    "removeCurriculumFolderConfirmation": {
-      "title": "Remove “{name}”?",
-      "message": "This folder holds your curriculum expectations. Removing it means expectations will not be available if you later enable curriculum coverage.",
-      "why": "Prompts for confirmation when removing a curriculum folder when curriculum coverage is off."
-    },
-    "removeCurriculumFolderWithItsMapConfirmation": {
-      "title": "Remove “{name}”?",
-      "message": "This folder holds curriculum expectations with a coverage map of their own. Removing it takes that map off your website.",
-      "why": "Asked, rather than refused, when the coverage map is on and the course has ANOTHER curriculum folder with a map (#128): the course keeps a map, so removing this one is allowed, but it is not a small thing. It does not promise that another map stays - the plan's first draft did, and on a two-curricula course as the wizard used to make it (College Board empty) that sentence was false in both directions."
+    "neededItemsAreGreyed": {
+      "rule": "Course Settings and the New Course wizard: what may go goes at once and asks nothing (the list, `excluded_items` and the marks pool change together, as one change that Edit > Undo takes back). What the course needs is GREYED, not refused: the − button, the row's own Remove, and the tick of a folder that must stay ticked, all from the protection the table was drawn with. With several rows selected, − and Remove act on all of them, as one change, and are greyed if any one of them is needed. The Delete key does what − does, so it does nothing while − is greyed; Space does what a click on the tick does. The reason is one of the `...Blocked` sentences of this section, shown when the teacher presses the row's ⓘ, and pressing it leaves the `removal blocked` trail line. The act asks the protection again, from the disk as it is then: if a row has become needed since the table was drawn, nothing is removed or unticked, nothing is said, and the table is drawn again, now greyed.",
+      "why": "#986 f. Russell, Round 42 number 5 of 2026-12-12-RULINGS-pm (2026-12-22): 'Anything that can be undone does not need a confirmation.' Replaces removeGradedFolderConfirmation, removeCurriculumFolderConfirmation and removeCurriculumFolderWithItsMapConfirmation, deleted rather than kept unused. In the wizard nothing exists yet, so there is nothing to ask about there either."
     },
     "curriculumFoldersResolution": {
       "note": "Which curriculum folders a course has, for the build's maps and for what both apps protect and name (#128). DECLARED names come first: curriculum_folders, in order, then the legacy curriculum_folder if it is not already there (null, empty, non-string and path-like entries dropped; repeats compared ignoring letter case). `mapped` is the build's answer: every declared folder among `folders` that holds an expectation page (`withPages`, found in any letter case, the LIST's spelling kept), in declared order - or, when none does, the ONE folder the old scan finds: the alphabetically first whose name mentions 'curriculum' and holds a LETTER-FIRST page (`A1.1`, the only shape before #128), and only when none does, the first holding any expectation page. `withLetterFirstPages`, when a case gives it, names the folders among `withPages` holding a letter-first page; absent, every folder in `withPages` does. `resolved` is what the apps protect and name: `mapped` when it is not empty, otherwise the single folder the old by-name rule gives - the first declared name in the list, else the alphabetically first name mentioning 'curriculum' - so a course whose folders are still empty is protected exactly as before. `titles` is curriculumRules.coveragePageTitles over `mapped`. The build reads the merged tree on disk; the apps read the course folder's SHARED folders on disk (withPages); the wizard, which has no disk yet, treats the payload's declared folder as holding pages when curriculum pages are being installed.",
@@ -13817,7 +13806,7 @@
       ]
     },
     "curriculumFolderProtection": {
-      "rule": "For a shared folder in curriculumFoldersResolution's `resolved` list: (1) while the coverage map is on and it is the ONLY resolved folder, it is blocked - curriculumFolderBlockedByCoverageSetting in Course Settings, curriculumFolderBlockedByCoverageMap in the wizard; (2) in the wizard, while curriculum pages are being installed, the payload's declared folder is blocked by curriculumFolderBlockedByCurriculumPages; (3) while the map is on and another resolved folder remains, removing it asks first, with removeCurriculumFolderWithItsMapConfirmation; (4) with the map off it asks with removeCurriculumFolderConfirmation. A folder not in `resolved` is not a curriculum folder here, and the other rules (the marks pool) decide.",
+      "rule": "For a shared folder in curriculumFoldersResolution's `resolved` list: (1) while the coverage map is on and it is the ONLY resolved folder, it is blocked - curriculumFolderBlockedByCoverageSetting in Course Settings, curriculumFolderBlockedByCoverageMap in the wizard; (2) in the wizard, while curriculum pages are being installed, the payload's declared folder is blocked by curriculumFolderBlockedByCurriculumPages; (3) otherwise - another resolved folder remains, or the map is off - it is ordinary: it goes at once and nothing is asked (neededItemsAreGreyed). A folder not in `resolved` is not a curriculum folder here, and the other rules (the marks pool) decide.",
       "why": "Only the LAST folder with a map is refused, because only removing that one takes the course's last map away. Before #128 exactly one folder was ever protected, chosen by name - on a two-curricula course, College Board, while Ontario, whose pages the map was built from, could be removed without a word.",
       "cases": [
         {
@@ -13883,8 +13872,8 @@
           "coverageOn": true,
           "pagesOn": false,
           "declaredPayloadFolder": null,
-          "kind": "consequential",
-          "sentence": "removeCurriculumFolderWithItsMapConfirmation"
+          "kind": "ordinary",
+          "sentence": null
         },
         {
           "name": "the other of two maps, map on",
@@ -13897,8 +13886,8 @@
           "coverageOn": true,
           "pagesOn": false,
           "declaredPayloadFolder": null,
-          "kind": "consequential",
-          "sentence": "removeCurriculumFolderWithItsMapConfirmation"
+          "kind": "ordinary",
+          "sentence": null
         },
         {
           "name": "one of two, map off",
@@ -13911,8 +13900,8 @@
           "coverageOn": false,
           "pagesOn": false,
           "declaredPayloadFolder": null,
-          "kind": "consequential",
-          "sentence": "removeCurriculumFolderConfirmation"
+          "kind": "ordinary",
+          "sentence": null
         },
         {
           "name": "the only folder, map off",
@@ -13924,8 +13913,8 @@
           "coverageOn": false,
           "pagesOn": false,
           "declaredPayloadFolder": null,
-          "kind": "consequential",
-          "sentence": "removeCurriculumFolderConfirmation"
+          "kind": "ordinary",
+          "sentence": null
         },
         {
           "name": "wizard, pages on, map off: the declared folder",
@@ -13950,8 +13939,8 @@
           "coverageOn": false,
           "pagesOn": false,
           "declaredPayloadFolder": "Curriculum",
-          "kind": "consequential",
-          "sentence": "removeCurriculumFolderConfirmation"
+          "kind": "ordinary",
+          "sentence": null
         },
         {
           "name": "a folder that is not a curriculum folder",
