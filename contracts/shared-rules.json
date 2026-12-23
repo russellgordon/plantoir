@@ -23323,7 +23323,7 @@
     },
     "theStrip": {"rule": "There is no Save, no Revert, no Command-S and no word about unsaved settings anywhere (#986). Under the form one strip shows only when there is something to do. Every write works out its own sentences (specialNames.settingsSaved*, settingsSaveReplacedSidebarChange and the scheduledDeploys sentences); each sentence is there once however many changes were made. A later write does not take away a sentence that is still true: the sidebar list replaced from elsewhere stays; the sentence saying where a scheduled deploy will go stays only while that deploy is still set for the same moment AND the course, as its file says, still deploys to the places the sentence names, unless the later write has a new sentence for the same section. It goes as soon as the settings are read again and the course deploys somewhere else, so an Edit > Undo of the change takes the sentence away itself, with no further write. The sentence that a scheduled deploy cannot go ahead is said again by every write that finds it true, goes at the first write that does not, and goes in the same way when the settings are read again and the course deploys somewhere else. The sentences about a running preview or deploy are always the latest write's."},
     "customDomainAtTheEndOfAnEdit": {
-      "rule": "When an edit of a section's custom domain ends (Return, or the field is left) with something that cannot be an address, the field goes back to its last good value: what it held when the last edit of it ended. A value can be an address when it has no space in it and at least one dot, judged after a pasted scheme, anything from the first slash on, and the spaces around it are dropped (app-rules.json configurationRules.customDomain). Empty is good: it means the host's own address. Nothing is said, then or while typing. Going back writes nothing and is no Undo step, and leaves custom_domains exactly as it was stored: absent if it was absent, the older bare string if it was that. The same rule for each section's field and each destination's. While the field is still being edited it may hold anything.",
+      "rule": "When an edit of a section's custom domain ends (Return, or the field is left) with something that cannot be an address, the field goes back to its last good value: what it held when the last edit of it ended, or empty when that cannot be an address either (released versions saved one with only a warning). A stored value that cannot be an address is shown as it is, and nothing is written, until the teacher changes that field; a field left as it was found has not been changed. A value can be an address when it has no space in it and at least one dot, judged after a pasted scheme (in capitals or not), anything from the first slash on, and the spaces around it are dropped (app-rules.json configurationRules.customDomain). Empty is good: it means the host's own address. Nothing is said, then or while typing. Going back to a good value writes nothing and is no Undo step, and leaves custom_domains exactly as it was stored: absent if it was absent, the older bare string if it was that. The same rule for each section's field and each destination's. While the field is still being edited it may hold anything.",
       "why": "#986, ruled by Russell 2026-12-22 (Round 42 items 29 and 42): a field that goes back to its last good value, with no sentence.",
       "canBeAnAddress": [
         {
@@ -23350,7 +23350,7 @@
           "why": "A space."
         }
       ],
-      "casesShape": "The course deploys to Netlify and Cloudflare Pages, Netlify first. before and after are custom_domains in the file (null: the key is absent), typed is what section 1's field for destination holds when the edit ends, steps the number of Undo steps the edit makes.",
+      "casesShape": "The course deploys to Netlify and Cloudflare Pages, Netlify first. before and after are custom_domains in the file (null: the key is absent), typed is what section 1's field for destination holds when the edit ends, steps the number of Undo steps the edit makes. No domain has two shapes, both read as none: the Mac stores \"\" under the destination, Windows removes the destination's entry. So before comparing after with the file, drop every destination whose value is \"\" from both.",
       "cases": [
         {
           "name": "no dot goes back",
@@ -23491,6 +23491,99 @@
             }
           },
           "steps": 0
+        },
+        {
+          "name": "a stored value that cannot be an address is never the last good one: the field is left empty",
+          "before": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u"
+              }
+            }
+          },
+          "destination": "netlify",
+          "typed": "my site",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": ""
+              }
+            }
+          },
+          "steps": 1
+        },
+        {
+          "name": "the same, stored as the older bare string",
+          "before": {
+            "sections": {
+              "section1": "ics3u"
+            }
+          },
+          "destination": "netlify",
+          "typed": "my site",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": ""
+              }
+            }
+          },
+          "steps": 1
+        },
+        {
+          "name": "a stored value that cannot be an address, left as it was found, stays",
+          "before": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u"
+              }
+            }
+          },
+          "destination": "netlify",
+          "typed": "ics3u",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u"
+              }
+            }
+          },
+          "steps": 0
+        },
+        {
+          "name": "a good one typed in another field leaves it as it was stored",
+          "before": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u"
+              }
+            }
+          },
+          "destination": "cloudflare_pages",
+          "typed": "cf.school.ca",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": "ics3u",
+                "cloudflare_pages": "cf.school.ca"
+              }
+            }
+          },
+          "steps": 1
+        },
+        {
+          "name": "a pasted address with its scheme in capitals is kept as its domain",
+          "before": null,
+          "destination": "netlify",
+          "typed": "HTTPS://cs.school.ca/",
+          "after": {
+            "sections": {
+              "section1": {
+                "netlify": "cs.school.ca"
+              }
+            }
+          },
+          "steps": 1
         }
       ]
     }
