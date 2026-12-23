@@ -95,6 +95,20 @@ public sealed class UndoNewWebsiteAfterRollOverTests : IDisposable
         Assert.Null(QuestionAfter(RollOverStep(), [Record], new DeletingHost()));
     }
 
+    /// <summary>
+    /// No course named: nothing is asked, never the question with an empty
+    /// course (the mac's <c>guard let course = judged.course</c>,
+    /// <c>EditUndoCommands.swift</c> 920). MUST FAIL with the question asked.
+    /// </summary>
+    [Fact]
+    public void AStepNamingNoCourseAsksNothing()
+    {
+        UndoStep step = RollOverStep() with { Course = null };
+        Assert.Null(UndoNewWebsiteAfterRollOver.QuestionAfter(
+            new UndoDeployOffer.Before(step, _root, new Dictionary<string, string?>()),
+            new UndoOutcome(UndoOutcomeKind.Undone, step.Seq) { LeftApart = [Record] }, null, 2, () => new DeletingHost()));
+    }
+
     [Fact]
     public void AKeptRecordMissingAsksNothing()
     {

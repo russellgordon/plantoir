@@ -3644,6 +3644,14 @@ public sealed partial class AssistWorkspace
         }
     }
 
+    /// <summary>
+    /// A re-date's own entry of today's undo, by how many classes' dates it
+    /// wrote: the mac's literals (<c>SectionReDatePlanner.apply</c>, 355-361);
+    /// no contract key holds them. An outside assistant's "undo that" says
+    /// it back.
+    /// </summary>
+    internal static string WhatAReDateDid(int classes) => "";
+
     /// <summary>Carry out a re-date the teacher has agreed to, after backing the course up.</summary>
     public AssistResult ApplyReDate(ReDatePlan plan, IProgress<string>? progress = null,
                                     bool isARollover = false, WebsiteRelease? newWebsite = null)
