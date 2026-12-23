@@ -30879,7 +30879,7 @@
   "figureFences": {
     "rule": "#485 E1. A ```tikz fence (a LaTeX TikZ picture, written as the Obsidian TikZJax plugin reads it) is DRAWN when the site is built, by the same TeX engine that plugin carries (node-tikzjax 1.0.5: its tex.wasm, core.dump and all 212 TeX files are byte-identical to obsidian-tikzjax 0.5.2's, measured by SHA-256), and placed in the page as an SVG: students download no engine. A ```functionplot fence (a graph of y = f(x), in obsidian-functionplot 1.2.1's syntax) is CHECKED when the site is built, with the evaluator the site draws it with (function-plot 1.25.4), and drawn in the student's browser from function-plot served by the site itself - never from another address. Both are emitted as printablePages.figures says (`<figure class=\"pl-figure pl-tikz\">` / `pl-functionplot`) with a figcaption holding the description a screen reader reads. A figure that cannot be drawn shows words.site.diagramCouldNotBeDrawn or graphCouldNotBeDrawn to students and is reported to the teacher (siteHealth.checks -> figuresCouldNotBeDrawn, one finding per section build) and to an assistant (a `plantoir: error:` line per figure, issue #485 section 7.5). Only pages students can see count; the fence IS the opt-in, so there is no page setting and no course switch.",
     "fences": {
-      "rule": "The fence's language is the info string's FIRST WORD, exactly `tikz` or `functionplot` - the names the two plugins register; the rest of the info string is ignored. Found with readingALink.whatIsCode's fence rule, after every `%%` comment is removed as Quartz removes it: at any quote depth (a callout, folded or not), in a list item's indented content or on the list marker's own line (`- ```tikz`, review S1), with backticks or tildes. `block` counts each engine's fences on the page from 1; `line` is the opening fence's line; `body`, where a case gives one, is the content the engines are handed. Whether Obsidian also reads another capitalisation was not measured (review N6); the guidance always writes lowercase.",
+      "rule": "The fence's language is the info string's FIRST WORD, exactly `tikz` or `functionplot` - the names the two plugins register; the rest of the info string is ignored. Found with readingALink.whatIsCode's fence rule, after every `%%` comment is removed as Quartz removes it: at any quote depth (a callout, folded or not), in a list item's indented content or on the list marker's own line (`- ```tikz`, review S1), with backticks or tildes. `block` counts each engine's fences on the page from 1; `line` is the opening fence's line; `body`, where a case gives one, is the content the engines are handed. Whether Obsidian also reads another capitalisation was not measured (review N6); the guidance always writes lowercase. The build then leaves out a fence the site's reader opens none for (#937: inside an HTML block, a comment over several lines among them, or indented four columns past its text), as phetFences.fences does; the apps' scan for the figure add-ons still counts one, so these cases do not hold it.",
       "cases": [
         {
           "name": "a tikz fence",
@@ -31016,6 +31016,39 @@
               "engine": "tikz",
               "block": 2,
               "line": 13
+            }
+          ]
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```tikz\n\\begin{document}\n\\end{document}\n```\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```tikz\n\\begin{document}\n\\end{document}\n```\n\n</div>\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```tikz\n    \\begin{document}\n    \\end{document}\n    ```\n",
+          "found": [
+            {
+              "engine": "tikz",
+              "block": 1,
+              "line": 3
             }
           ]
         }
@@ -31626,7 +31659,7 @@
   "geogebraFences": {
     "rule": "#578 (v1.9.0). A ```geogebra fence (or ~~~geogebra) on a page students can see becomes a GeoGebra sketch they can drag, opened with a tap and served by the class site itself - never by geogebra.org. Python prepares and Quartz places, as for figureFences: scripts/geogebra.py reads every fence on the pages students can see (by the gate's own visibility rule), finds the sketch's file, takes its size and its thumbnail, and hands the site's transformer (support/quartz/plugins/transformers/plantoirGeoGebra.ts) a manifest in quartz/plantoir-geogebra/; the loader (support/quartz/components/scripts/geogebra.inline.ts) loads GeoGebra's engine from static/geogebra only when a student taps. A fence that cannot be shown stays the plain code block it always was, and the teacher is told where (siteHealth -> geogebraSketchesNotReady, and a `plantoir: error:` line). A site with no sketch carries no static/geogebra, no manifest, and its pages are byte for byte as before.",
     "fences": {
-      "rule": "The info string's FIRST WORD, exactly `geogebra` (the name the Obsidian GeoGebra plugin registers); backticks or tildes; at any quote depth, in a list item, %% comments removed - figureFences.fences' reader (markdown_code.fenced_blocks), a fence opened after a second container on a list marker's line excluded, as figures exclude it. Pages students can see are found with ONE page scan for the word `geogebra` alone, as phetFences.fences does (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` geogebra is a sketch to the site, so the scans for ```geogebra and ~~~geogebra missed it and the page deployed with a code block where the sketch belongs, #938); sketches_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_geogebra.ContractCaseTests).",
+      "rule": "The info string's FIRST WORD, exactly `geogebra` (the name the Obsidian GeoGebra plugin registers); backticks or tildes; at any quote depth, in a list item, %% comments removed - figureFences.fences' reader (markdown_code.fenced_blocks_the_site_shows), a fence opened after a second container on a list marker's line excluded, as figures exclude it. Pages students can see are found with ONE page scan for the word `geogebra` alone, as phetFences.fences does (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` geogebra is a sketch to the site, so the scans for ```geogebra and ~~~geogebra missed it and the page deployed with a code block where the sketch belongs, #938); sketches_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_geogebra.ContractCaseTests).",
       "cases": [
         {"name": "a geogebra fence", "page": "Intro.\n\n```geogebra\nf(x) = x^2\n```\n", "found": [{"block": 1, "line": 3}]},
         {"name": "tildes", "page": "~~~geogebra\nf(x) = x^2\n~~~\n", "found": [{"block": 1, "line": 1}]},
@@ -31635,7 +31668,82 @@
         {"name": "a space before the language", "page": "Intro.\n\n``` geogebra\nf(x) = x^2\n```\n", "found": [{"block": 1, "line": 3}]},
         {"name": "tildes with spaces before the language", "page": "~~~   geogebra\nf(x) = x^2\n~~~\n", "found": [{"block": 1, "line": 1}]},
         {"name": "inside a folded callout", "page": "> [!example]- A sketch\n> ```geogebra\n> f(x) = x^2\n> ```\n", "found": [{"block": 1, "line": 2}]},
-        {"name": "two on a page", "page": "```geogebra\nf(x) = x\n```\n\n~~~geogebra\ng(x) = 2x\n~~~\n", "found": [{"block": 1, "line": 1}, {"block": 2, "line": 5}]}
+        {"name": "two on a page", "page": "```geogebra\nf(x) = x\n```\n\n~~~geogebra\ng(x) = 2x\n~~~\n", "found": [{"block": 1, "line": 1}, {"block": 2, "line": 5}]},
+        {
+          "name": "commented out with <!-- --> over several lines (#937)",
+          "page": "Intro.\n\n<!--\n```geogebra\nf(x) = x^2\n```\n-->\n",
+          "found": []
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```geogebra\nf(x) = x^2\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div> with no blank line (#937)",
+          "page": "<div>\n```geogebra\nf(x) = x^2\n```\n</div>\n",
+          "found": []
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```geogebra\nf(x) = x^2\n```\n\n</div>\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces straight after a line of a paragraph (#937)",
+          "page": "Some words.\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": []
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a callout's title (#937)",
+          "page": "> [!question]\n> 2. Graph it.\n>     ```geogebra\n>     f(x) = x^2\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 10, under a callout's title with words",
+          "page": "> [!question] Homework\n> 10. Graph it.\n>\n>     ```geogebra\n>     f(x) = x^2\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 4
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a table",
+          "page": "| a | b |\n| --- | --- |\n| 1 | 2 |\n2. Graph it.\n    ```geogebra\n    f(x) = x^2\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 5
+            }
+          ]
+        }
       ]
     },
     "settings": {
@@ -32199,7 +32307,7 @@
   "phetFences": {
     "rule": "#674 (v2.0.0). A ```phet fence (or ~~~phet) on a page students can see becomes a card with the simulation's picture, its title, the teacher's description and a button; a tap opens the simulation in place, from the class site's OWN copy, and a student's browser asks PhET nothing. Python prepares and Quartz places, as for geogebraFences: scripts/phet.py reads every fence on the pages students can see (by the gate's own visibility rule), finds the simulation among the copies kept on this computer or downloads it from PhET now (keptDownloads; ruling: downloaded only when a page uses it, and kept), writes it into the site at static/phet/<sim>/ and hands the site's transformer (support/quartz/plugins/transformers/plantoirPhet.ts) a manifest in quartz/plantoir-phet/; the loader (support/quartz/components/scripts/phet.inline.ts) makes the frame only when a student taps. A fence that cannot be shown stays the code block it was and is a folder problem (siteHealth -> phetSimulationsNotReady); a simulation that is not kept and cannot be downloaded STOPS the build (stop). Measured 2026-11-13: documentation/05-build-pipeline.md -> PhET simulations: what the build does; documentation/06-quartz-customizations.md -> S.",
     "fences": {
-      "rule": "The info string's FIRST WORD, exactly `phet`; backticks or tildes; at any quote depth, in a list item, %% comments removed: markdown_code.fenced_blocks, as geogebraFences.fences. Found with ONE page scan for the word `phet` alone (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` phet is a simulation to the site, so a scan for ```phet missed it and the page deployed without its simulation, measured 2026-11-13 by the fix review); simulations_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_phet.FenceTests).",
+      "rule": "The info string's FIRST WORD, exactly `phet`; backticks or tildes; at any quote depth, in a list item, %% comments removed: markdown_code.fenced_blocks_the_site_shows, as geogebraFences.fences. Found with ONE page scan for the word `phet` alone (a scan's must_contain is a plain substring test, and CommonMark lets spaces stand between the fence and its language: ``` phet is a simulation to the site, so a scan for ```phet missed it and the page deployed without its simulation, measured 2026-11-13 by the fix review); simulations_on_page then reads each page exactly. Every case here whose `found` is not empty is also a page that scan keeps (test_phet.FenceTests). Not a fence, as the site's reader has it (#937): one inside an HTML block (a comment over several lines runs to its `-->`; a <div> and other tags to the next blank line), and one indented four columns or more past the text it sits in.",
       "cases": [
         {
           "name": "a phet fence",
@@ -32265,6 +32373,81 @@
           "name": "a word that only starts with phet",
           "page": "```phetio\nsim: ph-scale\n```\n",
           "found": []
+        },
+        {
+          "name": "commented out with <!-- --> over several lines (#937)",
+          "page": "Intro.\n\n<!--\n```phet\nsim: ph-scale\n```\n-->\n",
+          "found": []
+        },
+        {
+          "name": "after a comment that has ended",
+          "page": "<!-- a note\nto myself -->\n```phet\nsim: ph-scale\n```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "inside a <div> with no blank line (#937)",
+          "page": "<div>\n```phet\nsim: ph-scale\n```\n</div>\n",
+          "found": []
+        },
+        {
+          "name": "inside a <div>, after a blank line",
+          "page": "<div>\n\n```phet\nsim: ph-scale\n```\n\n</div>\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "indented four spaces straight after a line of a paragraph (#937)",
+          "page": "Some words.\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": []
+        },
+        {
+          "name": "indented four spaces inside a list item",
+          "page": "- An item.\n\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a callout's title (#937)",
+          "page": "> [!question]\n> 2. Graph it.\n>     ```phet\n>     sim: ph-scale\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 10, under a callout's title with words",
+          "page": "> [!question] Homework\n> 10. Graph it.\n>\n>     ```phet\n>     sim: ph-scale\n>     ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 4
+            }
+          ]
+        },
+        {
+          "name": "in a list that starts at 2, straight under a table",
+          "page": "| a | b |\n| --- | --- |\n| 1 | 2 |\n2. Graph it.\n    ```phet\n    sim: ph-scale\n    ```\n",
+          "found": [
+            {
+              "block": 1,
+              "line": 5
+            }
+          ]
         }
       ]
     },
@@ -33223,7 +33406,7 @@
         }
       ],
       "pageShapes": {
-        "rule": "Where a fence can SIT, on a page that opts in, read by both sides: the site's transformer (codeRunnerRule.findRunners over Quartz's own parse) and the build's count (page_features.runner_fences over markdown_code.fenced_blocks, the #313 fence rule). `runners` is how many runnable blocks BOTH sides find; `siteBodies` is the code each runnable block holds on the site. A fence opened on a line that opens a list item holding another container on that same line (`- - ```python run`, `1. > ```python run`) is a code block to the site's parser and was nothing to the build's reader, which then misread every fence after it (review S2, measured with remark). The build's reader now opens it too, marked `nested` (markdown_code.fenced_blocks), so the fences after it are read alike; and it is NOT a runner on either side (the transformer skips such a block), so it stays the plain highlighted block it always was. A lazy line (indented less than its list item's content) ends the block on the site and not in the build's reader: both find ONE runner and agree on whether the site carries the engine, which is all #455 asks of the build; the site's body is the one that runs. For Swift (#493) the build compiles the body IT read, so the two keys differ and the site shows that block as plain code with a `plantoir: error:` line (siteDisagrees, words.blockNotCompiled) - the reader was NOT changed to follow lazy lines (#493: the brief keeps the fence rule as it is; the safety net names the block, and the lazy line is a mistake a teacher can see and fix). Where the two still disagree in a shape nobody has measured, siteDisagrees is the safety net.",
+        "rule": "Where a fence can SIT, on a page that opts in, read by both sides: the site's transformer (codeRunnerRule.findRunners over Quartz's own parse) and the build's count (page_features.runner_fences over markdown_code.fenced_blocks, the #313 fence rule). `runners` is how many runnable blocks BOTH sides find; `siteBodies` is the code each runnable block holds on the site. A fence opened on a line that opens a list item holding another container on that same line (`- - ```python run`, `1. > ```python run`) is a code block to the site's parser and was nothing to the build's reader, which then misread every fence after it (review S2, measured with remark). The build's reader now opens it too, marked `nested` (markdown_code.fenced_blocks), so the fences after it are read alike; and it is NOT a runner on either side (the transformer skips such a block), so it stays the plain highlighted block it always was. A lazy line (indented less than its list item's content) ends the block on the site, and since #937 in the build's reader too, so both read the same body. The build's reader is given the WHOLE page, settings included: with them taken off, a rule at the top reads as the start of settings and a first line loses its indent. Where the two still disagree in a shape nobody has measured, siteDisagrees is the safety net.",
         "cases": [
           {
             "name": "at the top level",
@@ -33296,7 +33479,7 @@
             "siteBodies": [
               "x = 8"
             ],
-            "why": "The two-space line ends the list item, and with it the block, on the site; the build's reader keeps it. One runner either way."
+            "why": "The two-space line ends the list item, and with it the block, on both sides."
           },
           {
             "name": "a lazy line in a Swift block in a list item",
@@ -33305,7 +33488,23 @@
             "siteBodies": [
               "let x = 8"
             ],
-            "why": "As the Python case above: one runner on both sides, but the build compiles `let x = 8\\nprint(x)` and the site looks for the key of `let x = 8`, finds none, and shows plain code with a plantoir: error: line (siteDisagrees)."
+            "why": "As the Python case above: the build compiles `let x = 8`, which is the code the site looks for."
+          },
+          {
+            "name": "a page that opens with a rule under its settings, with another below the block (#937)",
+            "page": "---\ntitle: T\ncodeRunner: true\n---\n\n---\n\n```python run\nprint(1)\n```\n\n---\n",
+            "runners": 1,
+            "siteBodies": [
+              "print(1)"
+            ]
+          },
+          {
+            "name": "a page whose first line is an indented bullet holding the block (#937)",
+            "page": "---\ntitle: T\ncodeRunner: true\n---\n  - Try it:\n\n      ```python run\n      print(1)\n      ```\n",
+            "runners": 1,
+            "siteBodies": [
+              "print(1)"
+            ]
           }
         ]
       }
@@ -35273,7 +35472,7 @@
       "Ids are positional: a runnable block inserted ABOVE others gives every block below it a new id, which sets aside students' saved edits on those blocks. Add new blocks after the ones students already use.",
       "Each Run starts from a reset interpreter (harness), but a program can still leave residue in the same page visit: a standard-library module it changed stays changed, and `random`'s state carries on (S3). Stop, then Run, starts clean.",
       "The build's fence reader and the site's parser can still read a shape nobody has measured differently (pageShapes); the site then shows plain code and says so on a `plantoir: error:` line and as a folder problem (siteDisagrees, siteHealth.checks -> runnableCodeShownAsPlainCode).",
-      "Measured by fuzzing (review N2, 2026-10-17): the build's reader also counts a fence indented four spaces at the top of a page (indented code to the site) and a fence inside an HTML block such as <div> - the site then carries the engine for nothing, which costs bytes and nothing else; the site, for its part, decodes a character reference in the info string (`&#114;un` reads as `run`), keeps a fence inside a `$$` maths block as maths, and reads a few deeper quote-and-list nestings differently - each of those shows as plain code with the safety net's line; and a lazy line that leaves a list fence open makes the build's reader carry on and count a block the site shows as code text (bytes only). Fuzz: 856 random pages, 38 disagreeing, every one in these groups (a second fuzz by the review, 1,284 pages, found the last group 3 times).",
+      "Measured by fuzzing (review N2, 2026-10-17): the build's reader also counted a fence indented four spaces at the top of a page (indented code to the site) and a fence inside an HTML block such as <div>, until #937 taught it both; the site, for its part, decodes a character reference in the info string (`&#114;un` reads as `run`), and reads a few deeper quote-and-list nestings differently - each of those shows as plain code with the safety net's line. A fence inside a `$$` maths block, and a lazy line that leaves a list fence open, were two more groups until #937 (a page where the site's own parser is irregular is still read the old way). Fuzz: 856 random pages, 38 disagreeing, every one in these groups (a second fuzz by the review, 1,284 pages, found the last group 3 times).",
       "The page's code needs a browser that runs module workers: Safari and iPadOS 15 or later, Chrome 80 or later, Firefox 114 or later.",
       "A site opened as files on a computer, rather than from its web address, cannot run code: Safari 26.6 and Chrome for Testing 155 run none of a page's scripts from a file (measured 2026-10-17), so the blocks show as their highlighted code with no Run button; a browser that does run them is told words.needsWebAddress. KaTeX's faces DID load from a file in both (measured), so the maths keeps its look.",
       "Swift blocks are read-only (#493 Path A): a student changes the input and runs it again, never the code. Editing would need a compiler somewhere other than the student's browser - the compile service of #493 §7, specified and deliberately not built.",
@@ -35281,7 +35480,7 @@
       "Swift programs are capped at 256 MB of memory (review S5): a list that grows for ever traps in about a tenth of a second instead of filling the tab - and Embedded Swift says so with a misleading `Fatal error: Unexpectedly found nil while unwrapping an Optional value` (measured), not 'out of memory'.",
       "A Swift program that recurses deeply hits the BROWSER's stack before its own: about 5,000 calls in Chrome 155 and only about 2,000 in Safari 26.6 and the iPadOS 26.5 simulator (fine at 2,000, crashing at 3,000, both libraries - implementation review), and it ends with words.crashed and no `Fatal error:` line (review S5). Write recursive examples that stay well under 1,000 calls deep.",
       "`Int` is 32 bits here (wasm32): it holds up to 2,147,483,647, so `13!`, Fibonacci(47) or a large running total overflows - and an overflow stops the program with words.crashed and NO `Fatal error:` line, in both libraries (measured 2026-10-17: `-assert-config Debug` keeps preconditions' messages, but an arithmetic overflow check compiles to a bare trap - even with `-Onone` (7.4 MB unoptimised, the full library), which is therefore no cheap way to a message; swift-gate 15 pins the silent trap). On a Mac or an iPad the same program runs, because Int is 64 bits there. Use `Int64` (or `Double`) for factorials and large totals, or check the range.",
-      "A Swift block whose code the build's fence reader and the site's parser read differently (a lazy line in a list item: pageShapes) has two different keys; the site shows it as plain code with a `plantoir: error:` line naming it and as a folder problem (siteDisagrees, words.blockNotCompiled; siteHealth.checks -> runnableCodeShownAsPlainCode). A Swift fence the build's reader cannot see is never compiled, for the same reason.",
+      "A Swift block whose code the build's fence reader and the site's parser read differently (siteDisagrees) has two different keys; the site shows it as plain code with a `plantoir: error:` line naming it and as a folder problem (siteDisagrees, words.blockNotCompiled; siteHealth.checks -> runnableCodeShownAsPlainCode). A Swift fence the build's reader cannot see is never compiled, for the same reason.",
       "Swift is compiled by the launcher, before the build: on a Mac in the Swift image, on Windows (since v1.8.6, #570) with the swift.org Windows toolchain fetched on first use (swift.windows). deploy.py's own rebuild for a different web address uses only what a preview already compiled.",
       "The first preview with a Swift block downloads about 1.3 GB on a Mac and takes a few minutes (the Swift image, built once per Mac and kept); after that a new block takes about 1-2 s to compile (Embedded) or 7-10 s (the full library, most of it wasm-opt), several at once. On Windows the first time downloads about 2.3 GB (about 30 s on a fast line, about 6 minutes at 50 Mbit/s) and keeps about 0.9 GB; a new block then takes about 5-12 s (Embedded) or about 50 s (the full library, almost all of it wasm-opt), measured on an i5-8365U.",
       "Live input (#583) needs a page its host sends the isolation headers for (isolation): a folder publish, a host that strips headers, a page shown inside a learning platform's frame, a preview opened from another device over the network (not a secure context) and Safari or iPadOS before 15.2 all get the input box, with words.inputAhead.",
@@ -45516,22 +45715,133 @@
         "expect": {
           "unchanged": "<iframe src=\"https://player.vimeo.com/video/22439234\" width=\"640\" height=\"360\" allow=\"fullscreen; picture-in-picture\" allowfullscreen></iframe>"
         }
+      },
+      {
+        "name": "a YouTube live stream or premiere, as the Share button gives it (#940)",
+        "page": "![](https://www.youtube.com/live/WUvTyaaNkzM?si=abcDEF123)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube player address with an end time (#940)",
+        "page": "![](https://www.youtube.com/embed/WUvTyaaNkzM?start=30&end=90)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM?start=30&end=90",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube address typed without https:// still plays",
+        "page": "![](www.youtube.com/watch?v=WUvTyaaNkzM)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "a YouTube address on the phone's site",
+        "page": "![](https://m.youtube.com/watch?v=WUvTyaaNkzM)",
+        "expect": {
+          "player": {
+            "host": "youtube",
+            "src": "https://www.youtube-nocookie.com/embed/WUvTyaaNkzM",
+            "title": "YouTube video"
+          }
+        }
+      },
+      {
+        "name": "one Vimeo video inside a showcase (#940)",
+        "page": "![](https://vimeo.com/showcase/1234567/video/76979871)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/76979871?dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "the Vimeo address in the owner's own browser after an upload (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "the owner's own address of an unlisted Vimeo video keeps its privacy part (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789/abcdef1234)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?h=abcdef1234&dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "a word after the number in the owner's own address is not a privacy part (#940)",
+        "page": "![](https://vimeo.com/manage/videos/123456789/privacy)",
+        "expect": {
+          "player": {
+            "host": "vimeo",
+            "src": "https://player.vimeo.com/video/123456789?dnt=1",
+            "title": "Vimeo video"
+          }
+        }
+      },
+      {
+        "name": "a picture in a folder whose name ends in v is a picture (#940)",
+        "page": "![A diagram](Media/Dev/diagram.png)",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
+      },
+      {
+        "name": "the same picture in Obsidian's own form (#940)",
+        "page": "![[Media/Dev/diagram.png]]",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
+      },
+      {
+        "name": "a picture on another website whose folder ends in v",
+        "page": "![](https://example.com/dev/diagram.png)",
+        "expect": {
+          "picture": true,
+          "note": false
+        }
       }
     ],
     "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whether notAVideo was printed); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",
-      "A Vimeo showcase is not made a player: its embed address could not be verified (2026-11-13). It stays a picture, with the note.",
+      "A whole Vimeo showcase is not made a player (one video inside it is): its embed address could not be verified (2026-11-13). It stays a picture, with the note.",
       "A video its owner limited to specific domains plays only on the domains listed; the class site's address must be one of them.",
       "Videos need the internet and do not print.",
-      "The YouTube rule is Quartz's own ytLinkRegex, copied unchanged, and it is not limited to YouTube's addresses: a picture whose path has a folder ending in v and an 11-character file name (Media/Dev/diagram.png, as ![](...) or ![[...]]) becomes a player for a video that does not exist (measured 2026-11-13, #692 implementation review finding 3). OFM did the same before #692, to youtube.com, and its own step would still do it after PlantoirVideo, so it is a follow-up, not this piece.",
-      "Three Share-button or browser addresses still show a broken picture, as before #692: youtube.com/live/<id> (a live stream or premiere: no player and no note), vimeo.com/showcase/<sid>/video/<id> (one video in a showcase: the note), and vimeo.com/manage/videos/<id> (the address in the owner's own browser after an upload: the note). A YouTube player address's end= and a playlist's index= are dropped. Measured 2026-11-13; a follow-up."
+      "A playlist's index= is dropped: the player starts at the video named, or at the playlist's first."
     ],
     "rejected": [
       "A tap before a player loads (a card with the video's title and a Play button): offered on #692 and not chosen.",
       "Running after OFM and patching its player: the words in the brackets are already gone.",
-      "Turning OFM's enableYouTubeEmbed off: an edit to every section's settings that buys nothing over leaving it to find nothing.",
+      "Turning OFM's enableYouTubeEmbed off: an <img> typed as HTML with a YouTube address gets its player from that step. It is held to YouTube's own addresses instead (#940, build_site.patch_youtube_addresses), as PlantoirVideo is.",
       "A per-video width (![Title|400](address)): the size is ruled, and the width part is dropped from the title instead.",
       "Vimeo's title=0, byline=0 and portrait=0: the video's owner sets them in Vimeo's embed settings, which is Vimeo's default.",
       "Google Drive, Loom and Stream: each has its own sharing pitfalls, and #692 proposed Vimeo now and the rest later."

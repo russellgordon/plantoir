@@ -371,17 +371,19 @@ def runner_for(lang, meta, opted_in):
     return {"fence": row["fence"], "flags": flags, "row": row}
 
 
-def runner_fences(body: str, opted_in) -> list:
+def runner_fences(text: str, opted_in) -> list:
     """
-    The runnable blocks on one page's body, in order, read with the #313 fence
-    rule (markdown_code.fenced_blocks): [{"fence", "flags", "line", "body"}].
+    The runnable blocks on one page, in order, read with the #313 fence
+    rule (markdown_code.fenced_blocks_the_site_shows): [{"fence", "flags", "line", "body"}].
+    `text` is the whole page, its settings included: with them taken off, a
+    rule at the top reads as the start of settings.
     A block opened after a second container on a list marker's line is not
     runnable (codeRunnerBlocks.fences.pageShapes), on either side.
     """
-    if not opts_in(opted_in) or ("```" not in body and "~~~" not in body):
+    if not opts_in(opted_in) or ("```" not in text and "~~~" not in text):
         return []
     found = []
-    for block in markdown_code.fenced_blocks(body):
+    for block in markdown_code.fenced_blocks_the_site_shows(text):
         if block["nested"]:
             continue
         # The raw info string, split as the site splits it (INFO_SPACE).
@@ -398,25 +400,25 @@ def runner_id(slug: str, fence: str, n: int) -> str:
     return f"{slug}-{RUNNER_LANGUAGES[fence]['idPrefix']}-{n}"
 
 
-def runner_ids(slug: str, body: str) -> list:
+def runner_ids(slug: str, text: str) -> list:
     """The id of every runnable block on a page that opts in, n counting each
     language's blocks from 1. The site names them (codeRunner.ts); this is the
     same rule, for the contract's cases."""
     counts = {}
     ids = []
-    for runner in runner_fences(body, True):
+    for runner in runner_fences(text, True):
         counts[runner["fence"]] = counts.get(runner["fence"], 0) + 1
         ids.append(runner_id(slug, runner["fence"], counts[runner["fence"]]))
     return ids
 
 
-def runner_engines_on_page(code_runner_value, body: str) -> set:
+def runner_engines_on_page(code_runner_value, text: str) -> set:
     """The engines one page makes its site carry: none unless it opts in
     (`codeRunner` is the boolean true) AND holds a runnable block of the
     language (codeRunnerBlocks.siteCarriesEngine). The caller applies the
     visibility rule."""
     engines = set()
-    for runner in runner_fences(body, code_runner_value):
+    for runner in runner_fences(text, code_runner_value):
         engines.add(RUNNER_LANGUAGES[runner["fence"]]["engine"])
     return engines
 

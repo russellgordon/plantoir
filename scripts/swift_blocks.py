@@ -164,12 +164,12 @@ def toolchain_id(swift_dir=None, windows=None, scripts_dir=None) -> str:
     return digest.hexdigest()[:16]
 
 
-def swift_fences(body: str, opted_in) -> list:
+def swift_fences(text: str, opted_in) -> list:
     """The page's runnable Swift blocks, read by the build's fence reader
     (page_features.runner_fences): [{"line", "body", "n"}], n counting the
     page's Swift blocks from 1."""
     found = []
-    for runner in page_features.runner_fences(body, opted_in):
+    for runner in page_features.runner_fences(text, opted_in):
         if runner["fence"] != FENCE:
             continue
         found.append({"line": runner["line"], "body": runner["body"], "n": len(found) + 1})
@@ -412,7 +412,7 @@ def prepare(pages: list, output_dir, cache_root, swift_dir=None, windows=None, p
     """
     Put each Swift block's binary into the site and say which blocks have
     none. `pages` are the pages students can see: [{"place", "codeRunner"
-    (as parsed), "body", "source" (the teacher's file's text or None)}].
+    (as parsed), "text" (the whole page), "source" (the teacher's file's text or None)}].
     Never compiles and never raises past its caller's guard. Answers
     {"problems": [...], "blocks": n, "ready": n}.
     """
@@ -440,7 +440,7 @@ def prepare(pages: list, output_dir, cache_root, swift_dir=None, windows=None, p
     not_in_this_cache = 0
     large = []
     for page in pages:
-        for block in swift_fences(page.get("body") or "", page_features.opts_in(page.get("codeRunner"))):
+        for block in swift_fences(page.get("text") or "", page_features.opts_in(page.get("codeRunner"))):
             blocks += 1
             program, dropped = normalise(block["body"])
             key = hashlib.sha256(program.encode("utf-8")).hexdigest()

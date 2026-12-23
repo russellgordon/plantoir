@@ -213,6 +213,52 @@ class TheSharedAnswerIsTheContracts(unittest.TestCase):
                     self.assertEqual(reason, because)
 
 
+class AFolderNobodyCanListCountsAsChanged(unittest.TestCase):
+    """#870: `os.walk` passes over a folder it cannot list, so what is in it
+    was read as unchanged and a deploy sent the last build's copy of it.
+    Windows' own reader has counted it as changed since #799."""
+
+    def setUp(self):
+        self.course = Path(tempfile.mkdtemp(prefix="plantoir-unlistable-"))
+        self.addCleanup(shutil.rmtree, self.course, True)
+        (self.course / "notes").mkdir()
+        (self.course / "notes" / "day-1.md").write_text("# Day 1\n", encoding="utf-8")
+        self.later_than_everything = time.time_ns() + 3_600_000_000_000
+
+    def _changed_when_listing_raises(self, error: OSError) -> bool:
+        real_scandir = os.scandir
+        closed_folder = str(self.course / "notes")
+
+        def scandir(path="."):
+            if os.fspath(path) == closed_folder:
+                raise error
+            return real_scandir(path)
+
+        with mock.patch.object(os, "scandir", scandir):
+            return toolchain_paths.something_in_the_course_is_newer(
+                self.course, self.later_than_everything)
+
+    def test_a_folder_that_cannot_be_listed_is_a_change(self):
+        self.assertFalse(toolchain_paths.something_in_the_course_is_newer(
+            self.course, self.later_than_everything))
+        self.assertTrue(self._changed_when_listing_raises(PermissionError(13, "denied")))
+
+    def test_a_folder_that_is_not_there_is_not_one(self):
+        # Gone since its parent was read: the parent's own time shows it, and
+        # an entry whose target is gone would otherwise build on every deploy.
+        self.assertFalse(self._changed_when_listing_raises(FileNotFoundError(2, "gone")))
+
+    @unittest.skipIf(ON_WINDOWS, "a folder's permissions are not set this way on Windows")
+    def test_a_real_folder_without_permission(self):
+        if os.geteuid() == 0:
+            self.skipTest("root can list every folder")
+        closed_folder = self.course / "notes"
+        closed_folder.chmod(0)
+        self.addCleanup(closed_folder.chmod, 0o755)
+        self.assertTrue(toolchain_paths.something_in_the_course_is_newer(
+            self.course, self.later_than_everything))
+
+
 @unittest.skipUnless(HAS_BASH, "needs bash")
 @unittest.skipIf(ON_WINDOWS, "deploy.sh is the mac's launcher")
 class DeploySHAsksTheSameQuestion(unittest.TestCase):

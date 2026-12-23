@@ -634,8 +634,8 @@ and do not print:
   well as youtube.com; if a YouTube video plays at home and not at school,
   that is the likely reason, and the school's network team can allow it.
 - **The mistakes**: `[words](address)` without the `!` is only a link; a
-  `vimeo.com/showcase/...` or a channel's own page is not one video and
-  stays a broken picture (the build prints a note naming the line); pasting
+  showcase's own page (`vimeo.com/showcase/<number>`) or a channel's is not
+  one video and stays a broken picture (the build prints a note naming the line); pasting
   `player.vimeo.com` code by habit still works, but that player gets
   none of the size, the title or the do-not-track setting.
 - Obsidian shows the Vimeo line as a player only with the community add-on

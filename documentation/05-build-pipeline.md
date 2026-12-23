@@ -2841,9 +2841,13 @@ see the reason for.
   (#799's review, L2): an access-denied folder inside the course answers
   `pages`, because passing it over would deploy the last build's copy of it
   (`AFolderThatCannotBeListedCountsAsChanged`, which fails on the code before
-  it). The shared Python's `os.walk` passes such a folder over
-  (`onerror=None`) and reads it as unchanged: a known limit of the shared
-  reader, for the same later issue as the junction loop above. Reach is low:
+  it). The shared Python reads it the same way since #870
+  (`something_in_the_course_is_newer` gives `os.walk` an `onerror`;
+  `AFolderNobodyCanListCountsAsChanged` in
+  `scripts/test_build_freshness_reuse.py`), except that a folder which is
+  not THERE is passed over: its parent's time shows it went. Still passing
+  one over: `deploy.sh`'s `find` (`pages_or_clock_ask_for_a_build`) and the
+  Mac app's `newestChangeDate`. Reach is low:
   the teacher's own course and a denied ACL. A junction whose TARGET is gone
   is not such a folder: it is an entry with its own times, read like any
   other, and is not walked (`ADanglingJunctionInsideTheCourseIsNotAFolderThatCannotBeListed`;
@@ -3081,10 +3085,39 @@ cases: `contracts/shared-rules.json` → `figureFences`.
 2. **Which pages.** `figures.pages_students_see`: every processed page the
    gate's own rule (`_is_draft`) shows, outside Media. The fence is the
    opt-in — no page setting, no course switch.
-3. **Finding fences.** `markdown_code.fenced_blocks`: the #313 fence rule
-   (any quote depth, list items, backticks or tildes), run after every `%%`
-   comment is removed as Quartz removes it. The language is the info
-   string's first word, exactly.
+3. **Finding fences.** `markdown_code.fenced_blocks_the_site_shows`: the
+   #313 fence rule (any quote depth, list items, backticks or tildes), run
+   after every `%%` comment is removed as Quartz removes it. The language is
+   the info string's first word, exactly. Simulations, sketches and runnable
+   code are found by the same call. Since #937 it leaves out a fence the
+   site's parser opens none for: inside an HTML block (a `<!-- -->` comment
+   over several lines, a `<div>` up to its first empty line) or a `$$` block,
+   or indented four columns or more past the text it sits in. Until then a
+   simulation commented out with `<!-- -->` stopped a build made offline. The
+   lines are read as CommonMark reads them (`_SiteBlocks`: the quotes, list
+   items and footnotes each line is in, then what it starts there), and
+   Quartz's own first step is part of it: `ofm.ts` adds an empty quoted line
+   after every callout's title, so a list under one may start at any number.
+   A first version left that step out and lost a simulation in
+   `> [!question]` / `> 2. Graph it.`. Where
+   the site's parser is irregular (a lone tag, or text straight after a quote,
+   and then a list from 2 or another tag with no empty line between) the page
+   is read the old way, which counts more than the site shows and misses
+   nothing. Fuzzed on 2026-12-23 against the site's parser with that callout
+   step, the quizzes' own, maths and page settings: 200,000 pages as a teacher
+   writes them (callouts, quotes, lists from any number, tables, `$$`, tabs or
+   spaces) and 800,000 deliberately tangled ones, about a million blocks: none
+   missed on a WHOLE page. Every caller must hand over the whole page: the
+   runnable code's two handed it without its settings, and a rule at the top
+   then read as the start of settings and hid the blocks under it. Fuzzed
+   again through those two as the build calls them (28,054 pages, many opening
+   with a rule or an indented line): none missed. Read wrongly: 12,072 and 518,457 pages before, 6,822 and
+   139,958 after, each now a block counted that the site does not show. No
+   block in `support/`'s 723 pages with a fence reads differently. The plain
+   `fenced_blocks` is kept as it was, because each app carries a copy of it
+   (`FigureFenceScan`, for the figure add-ons) and Windows' suite compares the
+   two page by page; the only cost of the difference is an add-on offered for
+   a figure that is commented out.
 4. **Keys and the cache.** A figure is named by SHA-256 of its *tidied*
    fence (obsidian-tikzjax's own tidying: drop `&nbsp;`, trim each line with
    JavaScript's trim set, drop empty lines). The cache is
@@ -3370,8 +3403,8 @@ rule, not Quartz's parser. Every shape the reviews measured is now read alike
 (`codeRunnerBlocks.fences.pageShapes`, checked through both readers in the
 image by `check_runner_rules_against_the_site.py`); a fence opened after a
 second container on a list marker's line (`- - ```python run`) is runnable on
-NEITHER side; a lazy line in a list item gives both sides one runner but
-different bodies (the site's is the one that runs). A shape nobody has
+NEITHER side; a lazy line in a list item ends the
+block on both sides (since #937; the build kept reading until then). A shape nobody has
 measured that the two read differently shows as plain code with the
 `plantoir: error:` line above — the safety net — and, since #567, as the
 `runnableCodeShownAsPlainCode` folder problem, said from the site's build
@@ -3809,14 +3842,12 @@ advice); `(60)` as `offline` or a reason of its own (above); moving the
 free-space check's and the wait's sentences into the contract too (correct,
 and not needed: they already say the right thing).
 
-**Known limit.** The build's fence reader and Quartz's parser read a lazy line
-in a list item differently (`fences.pageShapes`): the build compiles the body
-IT read and the site looks for the key of a shorter body, finds none, and
-shows the block as plain code with a `plantoir: error:` line
-(`words.blockNotCompiled`) and, since #567, as the
-`runnableCodeShownAsPlainCode` folder problem. The fence reader was deliberately NOT changed to
-follow lazy lines (the brief keeps the fence rule as #455 left it; the safety
-net names the block). A Swift block the build's reader cannot see at all is
+**Known limit.** Where the build's fence reader and Quartz's parser still read
+a block differently, the build compiles the body IT read and the site looks
+for the key of another, finds none, and shows the block as plain code with a
+`plantoir: error:` line (`words.blockNotCompiled`) and, since #567, as the
+`runnableCodeShownAsPlainCode` folder problem. A lazy line in a list item was
+such a shape until #937. A Swift block the build's reader cannot see at all is
 never compiled, and is named the same way.
 
 **Rejected:** compiling in the build (it cannot start the Swift image); a
