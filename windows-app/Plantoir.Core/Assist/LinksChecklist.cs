@@ -266,6 +266,8 @@ public static class LinksChecklist
         return moved;
     }
 
+    internal static bool TheRecordCouldNotBeUpdated(Exception error, int section) => false;
+
     /// <summary>
     /// Every place the section's published-pages record holds — the union of
     /// every fragment's <c>places</c> (<c>file-formats.json</c> →
