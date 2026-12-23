@@ -74,6 +74,10 @@ is already there. It needs Node 22, npm and the network once. Without it the
 rendered check in Safari's engine is a SKIP by name (#597), counted again in
 `verify.sh`'s last lines; `documentation/06-quartz-customizations.md` → R.
 
+`verify.sh` needs the Mac's own `python3` to be **3.10 or later** and says so
+before it starts (#935): the one macOS ships with the command-line tools is
+3.9. `brew install python` puts a newer one first on `PATH`.
+
 `python3 browser-checks/lib/plant_phet.py fetch` is **optional** too, and also
 only for `verify.sh`: it downloads the one PhET simulation the rendered check
 and the page-authoring skill's example use (#674), refusing any file whose

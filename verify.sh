@@ -119,6 +119,34 @@ if [[ ! -t 0 ]]; then
   exit 1
 fi
 
+# -------------------- 0.1. The Mac's own python3 is 3.10 or later --------------------
+# >>> HOST PYTHON >>> — extracted between these markers and run by
+# scripts/test_verify_host_python.py. Keep the markers.
+#
+# The shared scripts use Python 3.10's syntax (`str | None`), and step 0 runs
+# their tests on this Mac's own python3. The one macOS ships with the
+# command-line tools is 3.9, which fails a dozen of those tests for that
+# reason alone (#935), so an older one is refused here, before any of them.
+require_host_python() {
+  local found version
+  found="$(command -v python3 || true)"
+  if [[ -z "$found" ]]; then
+    echo "❌ verify.sh needs Python 3.10 or later, and there is no python3 on this Mac's PATH."
+    echo "   Install one (brew install python), then run this again."
+    exit 1
+  fi
+  version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || true)"
+  if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+    echo "❌ verify.sh needs Python 3.10 or later; the python3 it found is ${version:-one that does not run}: $found"
+    echo "   The shared scripts' tests run on this Mac's own python3, and an older one fails them for that reason alone."
+    echo "   Install a newer one (brew install python) or put it first on PATH, then run this again."
+    exit 1
+  fi
+  echo "🐍 Python $version: $found"
+}
+# <<< HOST PYTHON <<<
+require_host_python
+
 # -------------------- 0.2. One verify.sh at a time on this Mac --------------------
 # >>> VERIFY LOCK >>> — extracted between these markers and run by
 # scripts/test_verify_lock.py. Keep the markers.
@@ -1191,6 +1219,12 @@ for _two_at_once in test_deploy_token_handoff test_shared_writes_two_at_once tes
   fi
 done
 
+if (cd scripts && python3 "$(ran_by_name test_verify_host_python.py)") >/tmp/verify_host_python_test.log 2>&1; then
+  pass "verify.sh says which python3 it found and refuses one older than 3.10 before any test (scripts/test_verify_host_python.py, #935)"
+else
+  fail "verify.sh says which python3 it found and refuses one older than 3.10 before any test (scripts/test_verify_host_python.py, #935)"
+  cat /tmp/verify_host_python_test.log
+fi
 if (cd scripts && python3 "$(ran_by_name test_verify_lock.py)") >/tmp/verify_lock_test.log 2>&1; then
   pass "verify.sh lets one run at a time hold this Mac, names the holder to a second, and lets go on every exit (scripts/test_verify_lock.py)"
 else
