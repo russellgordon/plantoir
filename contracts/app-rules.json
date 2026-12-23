@@ -8522,10 +8522,25 @@
       }
     ],
     "windowTitle" : {
-      "note" : "What the main window's title says (#996, ruled on #975 and as D34). Authored, not a readout. The TITLE BAR only: every sentence, panel and accessibility name that says ICS3U-S1 goes on saying it. With a COURSE selected the title is as it was.",
+      "courseCases" : [
+        {
+          "courseFolder" : "EXC2O",
+          "courseShown" : "EXC2O",
+          "expectTitle" : "EXC2O",
+          "keptForReference" : false
+        },
+        {
+          "courseFolder" : "ICS3U-2025",
+          "courseShown" : "ICS3U",
+          "expectTitle" : "ICS3U",
+          "keptForReference" : true
+        }
+      ],
+      "note" : "What the main window's title says (#996, ruled on #975 and as D34). Authored, not a readout. The TITLE BAR only: every sentence and panel that says ICS3U-S1 goes on saying it.",
       "rules" : {
+        "course" : "With a course selected, on any of its tabs, the title is the course's code as a teacher sees it (a reference course shows ICS3U, never ICS3U-2025), and nothing after it.",
         "noFolderOpen" : "With no working folder open, the title is the app's own name, as it was.",
-        "noneSelected" : "With no course or section selected (nothing, an archive, a backup, or All Backups), the title is the working folder's name, as the Finder or File Explorer shows it.",
+        "noneSelected" : "With no course or section selected (nothing, an archive, a backup, All Backups, or a selection that is no longer there), the title is the working folder's name, as the Finder or File Explorer shows it.",
         "section" : "With a section selected, the title is \"{course} Section {number}\", where {course} is the code a teacher sees (a reference course shows ICS3U, never ICS3U-2025), then marker.suffix when the section has unpublished edits."
       },
       "sectionCases" : [
@@ -8575,6 +8590,12 @@
         {
           "expectTitle" : "Teaching",
           "selected" : "allBackups",
+          "workingFolder" : "Teaching"
+        },
+        {
+          "expectTitle" : "Teaching",
+          "selected" : "courseNoLongerThere",
+          "why" : "The course that was selected is gone from the working folder.",
           "workingFolder" : "Teaching"
         },
         {
