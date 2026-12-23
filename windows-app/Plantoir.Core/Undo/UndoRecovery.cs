@@ -1414,6 +1414,12 @@ internal static class UndoRecovery
                 opsToPutBack = opsToPutBack.Where(op => op.Kind != UndoOp.FolderDeploy).ToList();
             }
             putBack = folderFilesPutBack;
+            // A step left in flight for its old page has still had its other
+            // files put back in the deploy folder: said once, when it is done.
+            void NoteTheFilesPutBack()
+            {
+                if (folderFilesPutBack > 0) notes.Words.Add(UndoFolderDeploy.RepairedWords(folderFilesPutBack));
+            }
             if (opsToPutBack.Count > 0)
             {
                 UndoCheck.PlanResult plan;
@@ -1507,7 +1513,11 @@ internal static class UndoRecovery
                         {
                             if (!leftPartWay.Contains(path)) leftPartWay.Add(path);
                         }
-                        if (OldPageOnlyHeld(inTheWay) is { } keptHeld) return SettleAnswer.AgainFor(keptHeld);
+                        if (OldPageOnlyHeld(inTheWay) is { } keptHeld)
+                        {
+                            NoteTheFilesPutBack();
+                            return SettleAnswer.AgainFor(keptHeld);
+                        }
                         events.Add(Interrupted(step.Seq, phaseWord, "couldNotPutBack", PathsOnly(leftPartWay)));
                         events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });
                         if (seams?.Stops("recoveryBeforeWriting") == true) return SettleAnswer.Halted;
@@ -1545,7 +1555,11 @@ internal static class UndoRecovery
             }
             else
             {
-                if (OldPageOnlyHeld(inTheWay) is { } keptHeld) return SettleAnswer.AgainFor(keptHeld);
+                if (OldPageOnlyHeld(inTheWay) is { } keptHeld)
+                {
+                    NoteTheFilesPutBack();
+                    return SettleAnswer.AgainFor(keptHeld);
+                }
                 outcome = UndoRecoveryOutcome.Interrupted;
                 events.Add(Interrupted(step.Seq, phaseWord, "changedByHand", PathsOnly(inTheWay)));
                 events.Add(new JsonObject { ["event"] = "cleared", ["reason"] = "interrupted" });

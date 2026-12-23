@@ -102,7 +102,10 @@ internal static class UndoWebsiteRecovery
         // known by its message (#1071 D4c3, the mac's onePagesLiveByTheirMessage).
         places.NoteRecorded(await OnePagesLiveByTheirMessageAsync(records, watching, places).ConfigureAwait(false));
         UndoRecoveryRun run = await UndoRecoveryLeases.RecoverHoldingAsync(journal, places, steps, doorWith).ConfigureAwait(false);
-        if (watching.MetAHostThatDidNotAnswer) journal.Memory.NoteARefusedSwap(key, journal.Now);
+        // A step the host answered for, left for another reason (a file of it in
+        // use), waits its turn on the same schedule: never read again at every action.
+        bool leftForLater = run.Left is { } left && steps.Any(step => left.ContainsKey(step.Seq));
+        if (watching.MetAHostThatDidNotAnswer || leftForLater) journal.Memory.NoteARefusedSwap(key, journal.Now);
         else journal.Memory.ForgetTheRefusedSwap(key);
         return run.Settled.Count;
     }
@@ -174,6 +177,8 @@ internal static class UndoWebsiteRecovery
         }
         catch (Exception error)
         {
+            // On the schedule too, so a fault that stays is not met, and said, at every action.
+            journal.Memory.NoteARefusedSwap(ScheduleKey(journal), journal.Now);
             diagnostic?.Invoke($"undo website settling did not finish: {error.GetType().Name}");
         }
         finally
