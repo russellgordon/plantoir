@@ -756,7 +756,16 @@ public class CourseSettingsAutosaveUiTests
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
         app.BringToFront();
         Assert.True(Retry.WhileFalse(() => app.Find(CourseName.Box, CourseName.Box).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the box lost the keyboard");
-        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        // Pressed once it is lit: a history wrongly cleared leaves it grey.
+        var undo = Retry.WhileNull(() =>
+        {
+            var item = MenuBar.Open(app, "Edit", "editUndo")["editUndo"];
+            if (item.IsEnabled) return item;
+            MenuBar.Close();
+            return null;
+        }, Patience).Result;
+        Assert.True(undo is not null, "back in front, with the keyboard in the box, Edit > Undo stayed grey");
+        DrivenApp.PressMenuItem(undo!);
         Reads(app, CourseName.Box, CourseName.Stored + "a", "back in front, after Edit > Undo with the keyboard in the box");
         ClickInto(app, CourseName.Box);
         Control(VirtualKeyShort.KEY_Z);
