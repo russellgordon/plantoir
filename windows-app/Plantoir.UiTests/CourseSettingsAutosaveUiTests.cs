@@ -135,6 +135,8 @@ public class CourseSettingsAutosaveUiTests
         {
             for (var child = walker.GetFirstChild(parent); child is not null; child = walker.GetNextSibling(child))
             {
+                // The ✕ a box with text draws while it has the keyboard is a button, its glyph a text.
+                if (child.Properties.ControlType.ValueOrDefault == FlaUI.Core.Definitions.ControlType.Button) continue;
                 if (child.Properties.ControlType.ValueOrDefault == FlaUI.Core.Definitions.ControlType.Text) drawn.Add(child.Properties.Name.ValueOrDefault ?? "");
                 Read(child);
             }
