@@ -658,12 +658,14 @@ nonisolated enum UndoRecovery {
     /// what it holds while something else (a file, a folder or a link) now
     /// holds that place is renamed, exclusively and never over anything,
     /// to the first free visible name beside its place, `<name> (kept by
-    /// Undo).md`, then `(kept by Undo 2)` and on (the folder's rule,
+    /// Undo).md`, then `(kept by Undo) 2.md` and on (the folder's rule,
     /// Russell's ruling of 2026-11-19; the words before the extension, his
     /// ruling of 2026-11-26). The trail line naming the place and the
     /// visible name is written just before the rename (the intent first).
-    /// A kept original whose place is free, or one beside its own page, is
-    /// left as it is. False when a place or a name cannot be read now: it
+    /// A page the step edited in place is kept the same way once another
+    /// program has changed it (`editedPageChangedSince`; Round 43 number 58).
+    /// A kept original whose place is free, or one beside a page nobody
+    /// changed, is left as it is. False when a place or a name cannot be read now: it
     /// stays hidden for a later try and nothing is said.
     @discardableResult
     static func keepPagesWhosePlaceIsTaken(of step: UndoStep, root: URL) -> Bool {
@@ -676,6 +678,19 @@ nonisolated enum UndoRecovery {
             }
         }
         var allNamed: Bool = true
+        for op in step.ops {
+            guard let page = op.path, !places.contains(page) else {
+                continue
+            }
+            switch UndoRecovery.editedPageChangedSince(op, page: page, root: root) {
+            case .neither:
+                places.append(page)
+            case .cannotTell:
+                allNamed = false
+            case .before, .after:
+                continue
+            }
+        }
         for place in places {
             let placeURL: URL = UndoPlacePath.url(root: root, relative: place)
             for kept in UndoRecovery.keptOriginalFiles(of: step, beside: placeURL) {
@@ -701,6 +716,22 @@ nonisolated enum UndoRecovery {
             }
         }
         return allNamed
+    }
+
+    /// What a page an op edits in place holds now: `neither` when another
+    /// program changed it since, so its kept original is the teacher's page
+    /// as it was. `before` for anything that is not a page (a course's
+    /// settings file is never given a visible second copy) and for a file
+    /// kept true by a rule, which is written again and not put back.
+    static func editedPageChangedSince(_ op: UndoOp, page: String, root: URL) -> UndoOpState {
+        if op.knownKind == .recompute || (page as NSString).pathExtension.lowercased() != "md" {
+            return .before
+        }
+        let item: UndoItem = UndoItem.read(at: UndoPlacePath.url(root: root, relative: page))
+        if item == .absent {
+            return .before
+        }
+        return UndoCheck.state(of: op, in: item)
     }
 
     /// A place's path inside the working folder, or its last name when it

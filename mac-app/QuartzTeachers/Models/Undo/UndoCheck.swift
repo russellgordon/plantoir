@@ -2324,14 +2324,14 @@ nonisolated enum UndoSwap {
 
     /// The visible name a folder set aside, or a page kept only in its
     /// hidden original, is kept under when something else holds its place:
-    /// `<name> (kept by Undo)`, then `(kept by Undo 2)`, `(kept by Undo 3)`
-    /// and on, the first that nothing holds. A page's words go before its
+    /// `<name> (kept by Undo)`, then `(kept by Undo) 2`, `(kept by Undo) 3`
+    /// and on, as the Finder names a second copy (Round 43 number 58), the first that nothing holds. A page's words go before its
     /// extension (`Unit 1, Day 3 (kept by Undo).md`, Russell's ruling of
     /// 2026-11-26); a folder's after its whole name.
     static func visibleName(for place: String, number: Int, isAPage: Bool = false) -> String {
         var words: String = " (kept by Undo)"
         if number > 1 {
-            words = " (kept by Undo \(number))"
+            words = " (kept by Undo) \(number)"
         }
         let pageExtension: String = (place as NSString).pathExtension
         if isAPage && !pageExtension.isEmpty {
@@ -2401,7 +2401,7 @@ nonisolated enum UndoSwap {
     /// of the step, not where the folder goes (the director's rule after
     /// U2b's third review). When something else holds its place it is
     /// renamed to a visible name beside it, `<name> (kept by Undo)`, or
-    /// `(kept by Undo 2)` and on when that is taken too, so nothing of the
+    /// `(kept by Undo) 2` and on when that is taken too, so nothing of the
     /// teacher's stays hidden and nothing is merged or overwritten
     /// (Russell's ruling of 2026-11-19). Both renames never replace, so
     /// either happened or did not, and a death after one leaves nothing to

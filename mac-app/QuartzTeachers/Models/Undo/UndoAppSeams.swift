@@ -535,7 +535,7 @@ nonisolated enum UndoTrail {
     }
 
     /// `ICS3U/1 · the undo list keeps the page courses/ICS3U/section1/Unit
-    /// 1, Day 3.md, removed or moved away by a change that stopped, as
+    /// 1, Day 3.md, from a change that stopped, as
     /// courses/ICS3U/section1/Unit 1, Day 3 (kept by Undo).md, because
     /// something else now holds courses/ICS3U/section1/Unit 1, Day 3.md`.
     /// Written just before the rename. Never page text.
@@ -544,7 +544,7 @@ nonisolated enum UndoTrail {
         if let section {
             line += "/\(section)"
         }
-        return line + " · the undo list keeps the page \(place), removed or moved away by a change that stopped, as \(keptAs), because something else now holds \(place)"
+        return line + " · the undo list keeps the page \(place), from a change that stopped, as \(keptAs), because something else now holds \(place)"
     }
 
     /// `ICS3U/1 · the undo list set aside a change that stopped part way

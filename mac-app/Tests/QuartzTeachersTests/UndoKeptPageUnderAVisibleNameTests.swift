@@ -104,14 +104,14 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
     }
 
     /// The same with the visible name already taken: kept as `(kept by
-    /// Undo 2)`, the taken name untouched.
+    /// Undo) 2`, the taken name untouched.
     func testAPageKeptUnderAVisibleNameSkipsATakenName() throws {
         let found: KeptPageProbe = try probeAKeptPage(visibleNameTaken: true)
         XCTAssertEqual(stagedLeft(under: found.root), [])
         XCTAssertEqual(UndoItem.read(at: found.root.appendingPathComponent(section + "Unit 1, Day 3 (kept by Undo).md")), .file(Data("earlier\n".utf8)))
-        XCTAssertEqual(UndoItem.read(at: found.root.appendingPathComponent(section + "Unit 1, Day 3 (kept by Undo 2).md")), .file(Data("Three.\n".utf8)))
+        XCTAssertEqual(UndoItem.read(at: found.root.appendingPathComponent(section + "Unit 1, Day 3 (kept by Undo) 2.md")), .file(Data("Three.\n".utf8)))
         XCTAssertEqual(try String(contentsOf: found.root.appendingPathComponent(day(3)), encoding: .utf8), "Someone else's.\n")
-        XCTAssertEqual(found.lines, [day(3) + " -> " + section + "Unit 1, Day 3 (kept by Undo 2).md"])
+        XCTAssertEqual(found.lines, [day(3) + " -> " + section + "Unit 1, Day 3 (kept by Undo) 2.md"])
     }
 
     // MARK: - An edited page and a new page (#1049)
@@ -157,15 +157,39 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
 
     /// The first of these through the door by a process that dies, then
     /// recovered by another: the other program's page stays, and the page as
-    /// it was stays under its kept name beside it, as for any page changed
-    /// since (`undo.recoveryCases`, the kept original no longer matching).
+    /// it was is kept beside it under a visible name, named on the trail
+    /// (Round 43 number 58).
     func testRecoverySettlesAnEditThatWasNotPutBack() throws {
         let found: KeptPageProbe = try probeAKeptPage(visibleNameTaken: false, of: try layAnEdit(named: "edit-recovered"))
         XCTAssertEqual(try text(at: day(3), in: found.root), "Someone else's.\n")
-        let left: [String] = stagedLeft(under: found.root)
-        XCTAssertEqual(left.count, 1, "\(left)")
-        XCTAssertEqual(try text(at: try XCTUnwrap(left.first), in: found.root), "Three.\n")
+        XCTAssertEqual(stagedLeft(under: found.root), [])
+        XCTAssertEqual(UndoItem.read(at: found.root.appendingPathComponent(keptDay3)), .file(Data("Three.\n".utf8)))
+        XCTAssertEqual(found.lines, [day(3) + " -> " + keptDay3])
         XCTAssertEqual(found.phase, "interrupted", "the step is \(found.phase)")
+    }
+
+    /// The same with the visible name taken: the Finder's next name, the
+    /// taken one untouched.
+    func testAnEditedPageKeptUnderAVisibleNameSkipsATakenName() throws {
+        let found: KeptPageProbe = try probeAKeptPage(visibleNameTaken: true, of: try layAnEdit(named: "edit-name-taken"))
+        XCTAssertEqual(stagedLeft(under: found.root), [])
+        XCTAssertEqual(UndoItem.read(at: found.root.appendingPathComponent(keptDay3)), .file(Data("earlier\n".utf8)))
+        let second: String = section + "Unit 1, Day 3 (kept by Undo) 2.md"
+        XCTAssertEqual(UndoItem.read(at: found.root.appendingPathComponent(second)), .file(Data("Three.\n".utf8)))
+        XCTAssertEqual(found.lines, [day(3) + " -> " + second])
+    }
+
+    /// The recovery itself killed once the page has its visible name: the
+    /// next one finds nothing hidden, keeps that file and makes no second.
+    func testTheRecoveryAfterAKillKeepsTheVisibleName() throws {
+        let laid: LaidStep = try layAnEdit(named: "edit-killed-again")
+        let found: KeptPageProbe = try probeAKeptPage(visibleNameTaken: false, of: laid)
+        // What the next process does first for a step already closed.
+        let step: UndoStep = try XCTUnwrap(try laid.journal.read().records[1]?.step)
+        XCTAssertTrue(UndoRecovery.keepPagesWhosePlaceIsTaken(of: step, root: laid.root))
+        XCTAssertEqual(UndoItem.read(at: found.root.appendingPathComponent(keptDay3)), .file(Data("Three.\n".utf8)))
+        XCTAssertEqual(UndoItem.read(at: found.root.appendingPathComponent(section + "Unit 1, Day 3 (kept by Undo) 2.md")), .absent)
+        XCTAssertEqual(try text(at: day(3), in: found.root), "Someone else's.\n")
     }
 
     /// A page another program writes at a new page's place in the instant
@@ -484,6 +508,10 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
         let lines: [String]
 
         let phase: String
+    }
+
+    var keptDay3: String {
+        return section + "Unit 1, Day 3 (kept by Undo).md"
     }
 
     func day(_ number: Int) -> String {
