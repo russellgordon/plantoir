@@ -20566,8 +20566,21 @@ this is the app's half.
 - **Never safer than the site** (implementation review H1): a marker left in
   state `sending` by a share that stopped part way reads as
   `words.lastShareUnfinished` (the plans may be open), and one in state
-  `stopping` as `words.stopUnconfirmed`, each with Stop Sharing
+  `stopping` as a banner, each with Stop Sharing
   (`PlanSharing.barStatus`, `barCases`).
+- **The banner (#1087)**: `PlanSharing.notice` gives `PlanShareNoticeView` its
+  words: Stopping sharing… while a Stop Sharing runs, then, after a minute,
+  that the plans may still be open (saying the address still opens only when
+  one was seen open; Try Again stops again, without a second question) or that they still open without the password (Try Again is Share
+  Again, for this school year only, because it sends what is in the plans now;
+  an earlier year's banner names Stop Sharing instead). The older copy's line
+  and the waiting password's stay under a banner (`PlanSharing.furtherLines`).
+- **A password that cannot be used (#922)** is marked in the credential sheet
+  as it is typed, with the reason, and Continue is greyed
+  (`PlanPasswordCheck`, `credential.passwordCheck`). SwiftUI's secure field
+  keeps a pasted line break (seen 2026-12-23, macOS 26), so it can be named;
+  sent on, it would have ended the answer early. A password still too short
+  only greys Continue.
 - **Before EVERY share (#833)** the launcher lists the plan's documents, each
   with where it starts, and asks. The app reads one JSON marker line per
   document (`PlanShareLists`, `PlanShareDocument`, kept out of the console)

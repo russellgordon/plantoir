@@ -34,6 +34,7 @@ import json
 import subprocess
 import tempfile
 import unittest
+import urllib.error
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -94,6 +95,58 @@ class FakeCloudflare:
             if method == "POST":
                 result.append(payload)
         return result
+
+
+def refusal(status: int, code: int, message: str) -> urllib.error.HTTPError:
+    """Cloudflare's own envelope for a refusal."""
+    body = json.dumps({"success": False, "errors": [{"code": code, "message": message}], "result": None})
+    return urllib.error.HTTPError("https://api", status, "refused", None, io.BytesIO(body.encode("utf-8")))
+
+
+class TheAccountIsFull(unittest.TestCase):
+    """#723: recognised by Cloudflare's code, never by its words."""
+
+    def ask(self, answer):
+        with mock.patch.object(deploy.urllib.request, "urlopen", side_effect=answer):
+            deploy.cloudflare_api("POST", "/accounts/a/pages/projects", "a-token", {"name": "x"})
+
+    def test_the_code_is_what_tells_it(self):
+        with self.assertRaises(deploy.CloudflareAccountFull):
+            self.ask(refusal(400, 8000027, "(Cloudflare's own words)"))
+
+    def test_another_refusal_is_not_it(self):
+        for code, words in ((8000007, "Project not found"), (10000, "maximum number of projects")):
+            with self.assertRaises(RuntimeError) as caught:
+                self.ask(refusal(400, code, words))
+            self.assertNotIsInstance(caught.exception, deploy.CloudflareAccountFull)
+
+    def test_it_is_told_apart_from_a_name_taken(self):
+        with mock.patch.object(deploy, "cloudflare_api", side_effect=[
+                RuntimeError("Cloudflare API error 404: Project not found."),
+                deploy.CloudflareAccountFull("Cloudflare API error 409: (its own words)")]):
+            with self.assertRaises(deploy.CloudflareAccountFull):
+                deploy.remake_pages_project_if_gone("t", "a", "x")
+
+    def test_a_deploy_says_the_contracts_lines(self):
+        rules = json.loads((Path(__file__).resolve().parents[1] / "contracts" / "app-rules.json")
+                           .read_text(encoding="utf-8"))
+        expected = None
+        for case in rules["failureExplanations"]["cases"]:
+            if "no room for another website" in case["output"]:
+                expected = case["output"]
+        said = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(said), \
+                mock.patch.dict("os.environ", {"CLOUDFLARE_API_TOKEN": "t", "CLOUDFLARE_ACCOUNT_ID": "a"}), \
+                mock.patch.object(deploy, "note_cloudflare_refusals"), \
+                mock.patch.object(deploy, "cloudflare_api", side_effect=[
+                    RuntimeError("Cloudflare API error 404: Project not found."),
+                    deploy.CloudflareAccountFull("Cloudflare API error 400: (Cloudflare's own words)")]):
+            public = Path(folder) / "section1" / "public"
+            public.mkdir(parents=True)
+            with self.assertRaises(SystemExit) as left:
+                deploy.publish_to_cloudflare(public, Path(folder), "ICS3U", "1", "gordon")
+        self.assertEqual(left.exception.code, 1)
+        self.assertEqual(said.getvalue().rstrip("\n"), expected)
 
 
 class WranglerIsInvokedSoItCannotAsk(unittest.TestCase):

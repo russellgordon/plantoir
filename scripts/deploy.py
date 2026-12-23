@@ -744,6 +744,24 @@ CF_NEW_PROJECT_ASK_EVERY = 1
 # How long one of those questions may take to be answered.
 CF_NEW_PROJECT_ANSWER_SECONDS = 10
 
+# Cloudflare's code for "this account can hold no more Pages projects"
+# (#723). Read in the titles of Cloudflare's community forum, 2026-12-23;
+# neither its documentation nor wrangler's source names it, and no refusal
+# with it has been seen here.
+CF_ACCOUNT_FULL_CODE = 8000027
+
+# Ruling 142 (2026-12-23): no number, because accounts differ.
+ACCOUNT_FULL_SENTENCE = "Your Cloudflare account has no room for another website."
+ACCOUNT_FULL_ADVICE = (
+    "On Cloudflare, delete a website you no longer need, such as one from an earlier year. "
+    "Its address will stop working.",
+)
+
+
+class CloudflareAccountFull(RuntimeError):
+    """Cloudflare refused another Pages project because the account is full."""
+
+
 def cloudflare_api(method: str, path: str, token: str, payload: dict | None = None,
                    timeout: float | None = None):
     """
@@ -764,14 +782,25 @@ def cloudflare_api(method: str, path: str, token: str, payload: dict | None = No
             raw = resp.read()
     except urllib.error.HTTPError as e:
         raw = e.read()
-        raise RuntimeError(f"Cloudflare API error {e.code}: {_cf_errors(raw)}") from e
+        raise _cf_error_kind(raw)(f"Cloudflare API error {e.code}: {_cf_errors(raw)}") from e
     if not raw:
         return {}
     data = json.loads(raw.decode("utf-8"))
     if not data.get("success", True):
-        raise RuntimeError(f"Cloudflare API error: {_cf_errors(raw)}")
+        raise _cf_error_kind(raw)(f"Cloudflare API error: {_cf_errors(raw)}")
     result = data.get("result")
     return {} if result is None else result
+
+def _cf_error_kind(raw: bytes) -> type:
+    """Which exception a refusal is, by Cloudflare's own error code, never by
+    its words, which it can reword."""
+    try:
+        for error in json.loads(raw.decode("utf-8", errors="ignore")).get("errors") or []:
+            if str(error.get("code")) == str(CF_ACCOUNT_FULL_CODE):
+                return CloudflareAccountFull
+    except Exception:
+        pass
+    return RuntimeError
 
 def _cf_errors(raw: bytes) -> str:
     try:
@@ -1069,6 +1098,9 @@ def remake_pages_project_if_gone(token: str, account_id: str, name: str) -> dict
             "POST", f"/accounts/{account_id}/pages/projects", token,
             {"name": name, "production_branch": "main"},
         )
+    except CloudflareAccountFull:
+        # Whatever status it came with (#723).
+        raise
     except RuntimeError as e:
         # A 409 means the name is taken in this account — the project EXISTS
         # and the 404 was spurious (eventual consistency), so the upload can
@@ -1077,6 +1109,17 @@ def remake_pages_project_if_gone(token: str, account_id: str, name: str) -> dict
         if "error 409" in str(e):
             return None
         raise
+
+def stop_for_a_full_account(error: Exception, course_code: str, section: str) -> None:
+    """Says why no project could be made, and ends the deploy (#723). The app
+    lifts these lines (app-rules.json -> failureExplanations)."""
+    print(f" Cloudflare said: {error}")
+    print(f"❌ {course_code} Section {section} was not deployed. {ACCOUNT_FULL_SENTENCE} "
+          "Each section uses one every year.")
+    for line in ACCOUNT_FULL_ADVICE:
+        print(f"   {line}")
+    print("   Then choose Deploy again.")
+    sys.exit(1)
 
 def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
                           section: str, teacher_last_name: str | None):
@@ -1118,7 +1161,10 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
     if marker and marker.get("name"):
         project_name = marker["name"]
         print(f" Using this section's existing Cloudflare project: {project_name}")
-        remade = remake_pages_project_if_gone(token, account_id, project_name)
+        try:
+            remade = remake_pages_project_if_gone(token, account_id, project_name)
+        except CloudflareAccountFull as error:
+            stop_for_a_full_account(error, course_code, section)
         if remade is not None:
             remade_now = True
             project_name = remade.get("name") or project_name
@@ -1147,7 +1193,10 @@ def publish_to_cloudflare(public_dir: Path, course_dir: Path, course_code: str,
             except Exception:
                 teacher_last_name = None
         project_name = suggest_pages_name(course_code, section, teacher_last_name)
-        project = ensure_pages_project(token, account_id, project_name)
+        try:
+            project = ensure_pages_project(token, account_id, project_name)
+        except CloudflareAccountFull as error:
+            stop_for_a_full_account(error, course_code, section)
         project_name = project.get("name") or project_name
         save_cloudflare_marker(course_dir, section, {
             "name": project_name,

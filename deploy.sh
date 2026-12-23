@@ -880,7 +880,7 @@ get_cf_account_keychain() {
   /usr/bin/security find-generic-password -s "$CF_ACCOUNT_KEYCHAIN_SERVICE" -a "$USER" -w 2>/dev/null || true
 }
 set_cf_account_keychain() {
-  /usr/bin/security add-generic-password -U -s "$CF_ACCOUNT_KEYCHAIN_SERVICE" -a "$USER" -w "$1" >/dev/null
+  keychain_save_secret "$CF_ACCOUNT_KEYCHAIN_SERVICE" "$USER" "$1"
 }
 delete_cf_account_keychain() {
   /usr/bin/security delete-generic-password -s "$CF_ACCOUNT_KEYCHAIN_SERVICE" -a "$USER" >/dev/null 2>&1 || true
@@ -3635,8 +3635,9 @@ fi
 # username:password. The rules are contracts/shared-rules.json ->
 # unitPlanning.share.credential. They reach the website builder through a
 # pipe into a file only the user can read, which share_plan.py deletes as soon
-# as it has read it; never argv beyond the Keychain store's instant (as the
-# tokens' are), never an environment variable, never printed.
+# as it has read it; never in any program's arguments (#922: saved by
+# keychain_save_secret, as the tokens are), never an environment variable,
+# never printed.
 PLAN_KEYCHAIN_SERVICE="containerized-quartz-unit-plan"
 PLAN_KEYCHAIN_ACCOUNT="${WORKDIR_ID}/${COURSE_CODE}"
 PLAN_CRED=""
@@ -3646,7 +3647,7 @@ get_plan_credential_keychain() {
   /usr/bin/security find-generic-password -s "$PLAN_KEYCHAIN_SERVICE" -a "$PLAN_KEYCHAIN_ACCOUNT" -w 2>/dev/null || true
 }
 set_plan_credential_keychain() {
-  /usr/bin/security add-generic-password -U -s "$PLAN_KEYCHAIN_SERVICE" -a "$PLAN_KEYCHAIN_ACCOUNT" -w "$1" >/dev/null
+  keychain_save_secret "$PLAN_KEYCHAIN_SERVICE" "$PLAN_KEYCHAIN_ACCOUNT" "$1"
 }
 delete_plan_credential_keychain() {
   /usr/bin/security delete-generic-password -s "$PLAN_KEYCHAIN_SERVICE" -a "$PLAN_KEYCHAIN_ACCOUNT" >/dev/null 2>&1 || true

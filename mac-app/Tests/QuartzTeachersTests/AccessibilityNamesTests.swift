@@ -197,13 +197,17 @@ final class AccessibilityNamesTests: XCTestCase {
         ))
     }
 
-    /// Plan Share's three lines that say a share may not be what the
+    /// Plan Share's lines that say a share may not be what the
     /// teacher expects wear the caution's colour and triangle (D19); the
     /// plain status lines do not.
     func testPlanSharesCautionLinesAreNotWordsAlone() throws {
         let bar: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareBar.swift")
         XCTAssertNotNil(bar.range(of: "StatusColour.warning.sentence(PlanSharingWording.lastShareUnfinished)"))
-        XCTAssertNotNil(bar.range(of: "StatusColour.warning.sentence(PlanSharingWording.stopUnconfirmed)"))
+        // The banner's triangle (#1087), hidden from VoiceOver, which hears the words.
+        // Which banners are cautions is PlanSharingTests' to say.
+        XCTAssertNotNil(bar.range(
+            of: "if notice.isCaution {\n                Image(systemName: StatusColour.warning.symbolName)"
+        ))
         XCTAssertNotNil(bar.range(of: "StatusColour.warning.sentence(PlanSharingWording.newPasswordNotInUse)"))
         XCTAssertNil(bar.range(of: "StatusColour.warning.sentence(PlanSharingWording.openToAnyone)"))
     }

@@ -72,6 +72,14 @@ PASSWORD_SAVED_MARKER = "PLANTOIR_PLAN_PASSWORD_SAVED:"
 # What fetch_address puts in its headers when the name did not resolve.
 GONE_KEY = "x-plantoir-gone"
 
+# What it puts there when the answer began and its page was cut off.
+CUT_OFF_KEY = "x-plantoir-cut-off"
+
+# The resolver's two ways of saying "there is no such name". Any other
+# failure of a lookup (EAI_AGAIN above all, which is a resolver that could
+# not be reached) says nothing about the name.
+NO_SUCH_NAME = (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME))
+
 # The statuses Cloudflare answers for a Pages project that no longer exists
 # (measured 2026-11-12: 522 and 530, "error code: 1016").
 GONE_STATUSES = (522, 530)
@@ -84,8 +92,27 @@ STALE_SECONDS = 600
 CREDENTIAL_ROOT = Path("/tmp")
 
 PROOF_SECONDS = 60
-STOP_SECONDS = 30
+CLOSE_SECONDS = 60
+# The main address goes on giving the version before now and then for about
+# 36 s, with up to 24 s of good answers between (measured 2026-12-23,
+# watchedAddresses.mainAddress): so it is watched for at least
+# MAIN_WATCHED_SECONDS, the last MAIN_CLOSED_SECONDS of them all closed, and
+# given up on at MAIN_GIVE_UP_SECONDS.
+MAIN_WATCHED_SECONDS = 60
+MAIN_CLOSED_SECONDS = 30
+MAIN_GIVE_UP_SECONDS = 90
+# A new project's copies have no certificate of their own for its first 120
+# to 135 s (measured), so until it is this old no answer from one is waited
+# out rather than given up on.
+NEW_PROJECT_SETTLED_SECONDS = 150
+# How long a share without a password looks at the copies on the list, only
+# to take off it those that are closed.
+TIDY_SECONDS = 4
 PROOF_EVERY = 2
+# How many answers in a row must agree before an address is called closed
+# (#1087, each address counted by itself): while Cloudflare is slow, one of its servers can say an address is
+# gone while another still answers with the plans.
+AGREEING_ANSWERS = 3
 NEW_PROJECT_SECONDS = 60
 NAME_TRIES = 3
 
@@ -117,15 +144,23 @@ def fetch_address(url: str, credential: str | None = None):
     opener = urllib.request.build_opener(_NoRedirect)
     try:
         with opener.open(request, timeout=15) as answer:
-            answer.read()
-            return answer.status, _lower(answer.headers)
+            headers = _lower(answer.headers)
+            try:
+                answer.read()
+            except Exception:
+                # The address did answer, and that is what a watch asks: a
+                # 200 whose page is cut off is an open address, not silence.
+                headers[CUT_OFF_KEY] = "yes"
+            return answer.status, headers
     except urllib.error.HTTPError as error:
         return error.code, _lower(error.headers)
     except urllib.error.URLError as error:
-        # The one failure that is evidence: the name no longer resolves,
+        # The one failure that can be evidence: the name no longer resolves,
         # which is how a deleted Pages project ends (measured, after about
-        # 100 s). Every other failure says nothing either way.
-        if isinstance(error.reason, socket.gaierror):
+        # 100 s). Every other failure says nothing either way, and this one
+        # is believed only while the network is seen to be up
+        # (`what_the_address_says`): some systems say it when offline too.
+        if isinstance(error.reason, socket.gaierror) and error.reason.errno in NO_SUCH_NAME:
             return None, {GONE_KEY: "nameNotFound"}
         return None, {}
     except Exception:
@@ -158,6 +193,15 @@ def say_refused(course: str, key: str, count: int | None = None, **values) -> No
     print(f"❌ {sentence}")
     tail = f" {count}" if count is not None else ""
     print(f"{REFUSED_MARKER} {code_word(course)} {key}{tail}", flush=True)
+
+
+def say_still_open(course: str) -> None:
+    """The banner's words in the console too (words.stillOpen…, #1087)."""
+    words = share_words()["words"]
+    print("❌ " + words["stillOpenTitle"])
+    print("   " + words["stillOpenMessage"])
+    print("   " + words["stillOpenAdvice"])
+    print(f"{REFUSED_MARKER} {code_word(course)} stillOpenWithoutPassword", flush=True)
 
 
 def marker_path(course_dir: Path, year: int) -> Path:
@@ -311,6 +355,9 @@ def make_project(token: str, account: str, course: str, year: int) -> dict:
                 "production_branch": "main",
                 "deployment_configs": fail_closed_configs(),
             })
+        except deploy.CloudflareAccountFull:
+            # Whatever status it came with: another name would not help.
+            raise
         except RuntimeError as error:
             if "error 409" in str(error):
                 last_error = error
@@ -344,14 +391,14 @@ def _proven_once(address: str, protected: bool, credential: str | None, token: s
     # main address answers the previous one for a moment, and when the two
     # answer alike only the share's own header tells them apart.
     status, headers = fetch_address(address)
-    if headers.get("x-plantoir-share", "") != share_id:
+    if headers.get("x-plantoir-share", "") != share_id or headers.get(CUT_OFF_KEY):
         return False
     if protected:
         challenge = headers.get("www-authenticate", "")
         if status != 401 or not challenge.lower().startswith("basic"):
             return False
         status, headers = fetch_address(address, credential)
-        if status != 200 or headers.get("x-plantoir-share", "") != share_id:
+        if status != 200 or headers.get("x-plantoir-share", "") != share_id or headers.get(CUT_OFF_KEY):
             return False
     elif status != 200:
         return False
@@ -368,59 +415,254 @@ def _proven_once(address: str, protected: bool, credential: str | None, token: s
     return canonical.get("uses_functions") is True
 
 
-def delete_older_deployments(token: str, account: str, name: str) -> int:
-    """Deletes every deployment but the canonical one; returns how many are
-    still there afterwards (0 when all went)."""
+def network_is_up(token: str, account: str, name: str) -> bool:
+    """Whether Cloudflare's API gives a definite answer about the project
+    right now: its record, or that there is none. Asked only after a name did
+    not resolve, because a computer that is offline can say that of every
+    name."""
+    try:
+        cloudflare_api("GET", project_path(account, name), token, timeout=15)
+        return True
+    except RuntimeError as error:
+        return "error 404" in str(error)
+    except Exception:
+        return False
+
+
+class Turn:
+    """One round of looks. Whether the network is up is asked at most once in
+    it, however many names do not resolve."""
+
+    def __init__(self, token: str, account: str, name: str):
+        self.token = token
+        self.account = account
+        self.name = name
+        self.up = None
+
+    def network_is_up(self) -> bool:
+        if self.up is None:
+            self.up = network_is_up(self.token, self.account, self.name)
+        return self.up
+
+
+def what_the_address_says(address: str, turn: Turn) -> str:
+    """What a visitor with no password meets, in one word: "opens" (a 200),
+    "asks" (a 401), "noPage" (a 404), "gone" (522 or 530, or no such name
+    while the network is up), and "unknown" for everything else: no answer, a
+    timeout, a school filter's 403, a 5xx, a lookup that failed."""
+    status, headers = fetch_address(address)
+    if status == 200:
+        return "opens"
+    if status == 401:
+        return "asks"
+    if headers.get("x-plantoir-share"):
+        return "answers"
+    if status == 404:
+        return "noPage"
+    if status in GONE_STATUSES:
+        return "gone"
+    if headers.get(GONE_KEY) and turn.network_is_up():
+        return "gone"
+    return "unknown"
+
+
+# What counts as closed, and what as still open (watchedAddresses in the
+# contract). Every other word means Plantoir does not know.
+# A copy's own address answers 404 once Cloudflare has deleted the copy
+# (measured); a main address has not been seen to, so there it is unknown.
+PASSWORD_CLOSED_MAIN = ("asks", "gone")
+PASSWORD_CLOSED_COPY = ("asks", "noPage", "gone")
+PASSWORD_OPEN = ("opens",)
+STOP_CLOSED_COPY = ("noPage", "gone")
+STOP_CLOSED_MAIN = ("gone",)
+STOP_OPEN = ("opens", "asks", "answers")
+
+
+class Watched:
+    """One address being watched until it is seen to be closed. `settles` is
+    for a main address whose earlier version may have been open: three closed
+    answers are not enough there (watchedAddresses.mainAddress)."""
+
+    def __init__(self, address: str, closed: tuple, opened: tuple, settles: bool = False):
+        self.address = address
+        self.closed = closed
+        self.opened = opened
+        self.settles = settles
+        self.agreeing = 0
+        self.closed_since = None
+        self.seen_open = False
+        self.is_closed = False
+
+    def look(self, turn: Turn, start: float) -> None:
+        looked_at = now()
+        word = what_the_address_says(self.address, turn)
+        if word in self.closed:
+            if self.agreeing == 0:
+                self.closed_since = looked_at
+            self.agreeing += 1
+            self.seen_open = False
+            if self.agreeing >= AGREEING_ANSWERS and self.has_settled(start, looked_at):
+                self.is_closed = True
+            return
+        self.agreeing = 0
+        # An answer Plantoir cannot read leaves the last one it could, but a
+        # main address is then no longer known to be closed.
+        if word in self.opened:
+            self.seen_open = True
+        if self.seen_open or self.settles:
+            self.is_closed = False
+
+    def has_settled(self, start: float, looked_at: float) -> bool:
+        if not self.settles:
+            return True
+        return looked_at - start >= MAIN_WATCHED_SECONDS and looked_at - self.closed_since >= MAIN_CLOSED_SECONDS
+
+
+def not_closed(watched: list) -> list:
+    out = []
+    for item in watched:
+        if not item.is_closed:
+            out.append(item)
+    return out
+
+
+def wait_until_closed(watched: list, seconds: float, token: str, account: str, name: str,
+                      silent_until: float = 0) -> list:
+    """Looks at every address every PROOF_EVERY seconds until all are closed
+    together, for up to `seconds`; one already closed is looked at again, and
+    counts as open again if it opens. Returns the ones not seen to be closed,
+    empty when all were. "Could not check" is never "closed": an answer that
+    is neither starts that address's count again (#1087). `silent_until` lets
+    the wait run on, up to that many seconds, while all that is missing is
+    copies that give no answer Plantoir can read."""
+    start = now()
+    while True:
+        turn = Turn(token, account, name)
+        failing = False
+        for item in watched:
+            # Several slow addresses must not stretch the minute; a wait of
+            # no seconds still looks at each of them once.
+            if failing and seconds > 0 and now() - start >= max(seconds, silent_until):
+                break
+            item.look(turn, start)
+            if item.agreeing == 0:
+                failing = True
+        remaining = not_closed(watched)
+        if not remaining:
+            return []
+        elapsed = now() - start
+        if elapsed >= seconds:
+            silent_copies_only = True
+            on_their_way = True
+            for item in remaining:
+                if item.settles or item.seen_open:
+                    silent_copies_only = False
+                if item.settles or item.agreeing == 0:
+                    on_their_way = False
+            # Copies part way through their three answers are let finish.
+            if not on_their_way and not (silent_copies_only and elapsed < silent_until):
+                return remaining
+        sleep(PROOF_EVERY)
+
+
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def seconds_until_settled(project: dict | None) -> float:
+    """How long until a project is NEW_PROJECT_SETTLED_SECONDS old, by the
+    moment Cloudflare says it was made; 0 when it does not say."""
+    made = str((project or {}).get("created_on") or "")
+    try:
+        moment = dt.datetime.strptime(made[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return 0
+    left = NEW_PROJECT_SETTLED_SECONDS - (utc_now() - moment).total_seconds()
+    # Never more than a new project needs, whatever this computer's clock says.
+    return max(0, min(left, NEW_PROJECT_SETTLED_SECONDS))
+
+
+def merged(*lists) -> list:
+    """Every address in the lists, once each, in order."""
+    out = []
+    for addresses in lists:
+        for address in addresses or []:
+            if address not in out:
+                out.append(address)
+    return out
+
+
+def copies_to_look_at(marker: dict | None) -> list:
+    """The copies' own addresses the year's marker says were never seen to
+    be closed (markerFile: `notSeenClosed`, and `stillOpen` within it)."""
+    marker = marker or {}
+    return merged(marker.get("notSeenClosed"), marker.get("stillOpen"))
+
+
+def copy_address(deployment: dict) -> str | None:
+    url = deployment.get("url")
+    return url.rstrip("/") + "/" if url else None
+
+
+def older_deployments(token: str, account: str, name: str) -> list | None:
+    """Every deployment but the canonical one, or None when Cloudflare did
+    not say."""
+    try:
+        project = cloudflare_api("GET", project_path(account, name), token)
+        deployments = cloudflare_api("GET", project_path(account, name) + "/deployments", token)
+    except Exception:
+        return None
+    canonical_id = ((project or {}).get("canonical_deployment") or {}).get("id")
+    if not canonical_id:
+        return None
+    older = []
+    for deployment in deployments or []:
+        if deployment.get("id") and deployment.get("id") != canonical_id:
+            older.append(deployment)
+    return older
+
+
+def delete_older_deployments(token: str, account: str, name: str, older: list | None,
+                             note_addresses) -> tuple[int, bool]:
+    """Deletes every deployment but the canonical one, starting from `older`.
+    Returns how many are still there, and whether Cloudflare listed them all:
+    a copy it did not list is one nobody can look at. `note_addresses` is
+    given each round's addresses BEFORE any is deleted, because Cloudflare
+    lists a deleted copy no longer."""
     remaining = 0
-    for _ in range(5):
-        try:
-            project = cloudflare_api("GET", project_path(account, name), token)
-            deployments = cloudflare_api("GET", project_path(account, name) + "/deployments", token)
-        except Exception:
-            return max(remaining, 1)
-        canonical_id = ((project or {}).get("canonical_deployment") or {}).get("id")
-        if not canonical_id:
-            return max(len(deployments or []) - 1, 1)
-        older = []
-        for deployment in deployments or []:
-            if deployment.get("id") and deployment.get("id") != canonical_id:
-                older.append(deployment["id"])
+    every_address_known = True
+    for turn in range(5):
+        if turn > 0:
+            older = older_deployments(token, account, name)
+        if older is None:
+            return max(remaining, 1), False
         if not older:
-            return 0
+            return 0, every_address_known
+        found = []
+        for deployment in older:
+            address = copy_address(deployment)
+            if address:
+                found.append(address)
+            else:
+                every_address_known = False
+        note_addresses(found)
         remaining = 0
         deleted_any = False
-        for deployment_id in older:
+        for deployment in older:
             try:
-                cloudflare_api("DELETE", project_path(account, name) + f"/deployments/{deployment_id}?force=true", token)
+                cloudflare_api("DELETE", project_path(account, name) + f"/deployments/{deployment['id']}?force=true", token)
                 deleted_any = True
             except Exception:
                 remaining += 1
         if not deleted_any:
-            return remaining
-    return remaining
+            return remaining, every_address_known
+    return remaining, False
 
 
 # -------------------------------------------------------------------- share
 
 def utc_now_text() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
-
-def older_deployment_count(token: str, account: str, name: str) -> int:
-    """How many deployments are not the canonical one, before any is
-    deleted; 1 when that cannot be told, so the bar says an older copy may
-    still answer rather than nothing."""
-    try:
-        project = cloudflare_api("GET", project_path(account, name), token)
-        deployments = cloudflare_api("GET", project_path(account, name) + "/deployments", token)
-    except Exception:
-        return 1
-    canonical_id = ((project or {}).get("canonical_deployment") or {}).get("id")
-    count = 0
-    for deployment in deployments or []:
-        if deployment.get("id") and deployment.get("id") != canonical_id:
-            count += 1
-    return count
 
 
 def one_line(text: str) -> str:
@@ -662,6 +904,15 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
             "documentsHeldBack": staged.documents_held_back,
         }
         sending.update(carried(before, choices))
+        # Every copy never seen to be closed stays on the list, whatever this
+        # share asks for. `stillOpen` does not: nothing has been looked at
+        # yet, and the banner it brings speaks of a password sent (#1087).
+        to_look_at = []
+        for copy in copies_to_look_at(before):
+            if copy != address:
+                to_look_at.append(copy)
+        if to_look_at:
+            sending["notSeenClosed"] = to_look_at
         write_marker(path, sending)
 
         fail_closed = set_fail_closed(token, account, name)
@@ -694,15 +945,18 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
 
     proven = prove(address, protected, credential_kept, token, account, name, share_id)
     credential_kept = None
-    shown_protected = protected and proven
+    older = older_deployments(token, account, name)
     record = {
         "name": name,
         "subdomain": subdomain,
         "address": address,
         "year": year,
-        "state": "shared" if proven else "sending",
+        # A password is not called on until every copy's own address is seen
+        # to be closed as well, so a Cancel from here to there leaves the
+        # share unfinished (interruptionCases, #1087).
+        "state": "shared" if proven and not protected else "sending",
         "asked": "protected" if protected else "open",
-        "protected": shown_protected,
+        "protected": False,
         "failClosed": fail_closed,
         "answerKeys": "in" if (keys_in or not proven and (marker or {}).get("answerKeys") == "in") else "out",
         "answerKeysLeftOut": (0 if (keys_in or not proven and (marker or {}).get("answerKeys") == "in")
@@ -711,16 +965,73 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         "units": staged.units,
         # Counted before the deletes, so a Cancel during them leaves the bar
         # saying an older copy may still answer (review M2).
-        "oldCopies": older_deployment_count(token, account, name),
+        "oldCopies": 1 if older is None else len(older),
         "documentsShared": staged.documents_shared,
         "documentsHeldBack": staged.documents_held_back,
     }
     # A new password waiting for a share stops waiting only once the
     # address is proved (changePasswordCases).
     record.update(carried(marker, choices, proven=proven))
+    if to_look_at:
+        record["notSeenClosed"] = to_look_at
     write_marker(path, record)
-    old_copies = delete_older_deployments(token, account, name)
-    record["oldCopies"] = old_copies
+
+    def note_addresses(found: list) -> None:
+        record["notSeenClosed"] = merged(record.get("notSeenClosed"), found)
+        write_marker(path, record)
+
+    record["oldCopies"], all_listed = delete_older_deployments(token, account, name, older, note_addresses)
+    old_copies = record["oldCopies"]
+    shown_protected = False
+    if protected:
+        # Only a version before this one that may have been open can still be
+        # given by the main address: a first share has none, and one that
+        # asked for a password is no different to a visitor without it.
+        was_open = bool((marker or {}).get("address")) and (marker or {}).get("protected") is not True
+        watched = [Watched(address, PASSWORD_CLOSED_MAIN, PASSWORD_OPEN, settles=was_open)]
+        for copy in record.get("notSeenClosed") or []:
+            if copy != address:
+                watched.append(Watched(copy, PASSWORD_CLOSED_COPY, PASSWORD_OPEN))
+        # A share the address did not prove is not waited for: it is not
+        # called protected whatever the copies say, and a copy leaves the
+        # list only on its three closed answers, as ever.
+        if proven:
+            remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS if was_open else CLOSE_SECONDS,
+                                          token, account, name, silent_until=seconds_until_settled(project))
+        else:
+            remaining = wait_until_closed(watched, 0, token, account, name)
+        still_open = []
+        for item in remaining:
+            if item.seen_open:
+                still_open.append(item.address)
+        not_seen_closed = []
+        for item in remaining:
+            if item.address != address:
+                not_seen_closed.append(item.address)
+        record.pop("notSeenClosed", None)
+        if not_seen_closed:
+            record["notSeenClosed"] = not_seen_closed
+        shown_protected = proven and not remaining and all_listed
+        if shown_protected:
+            record["state"] = "shared"
+            record["protected"] = True
+        if still_open:
+            record["stillOpen"] = still_open
+            write_marker(path, record)
+            say_still_open(course)
+            return 1
+        proven = shown_protected
+    elif proven and record.get("notSeenClosed"):
+        # Open plans updated often would otherwise add an address each time.
+        watched = []
+        for copy in record["notSeenClosed"]:
+            watched.append(Watched(copy, STOP_CLOSED_COPY, STOP_OPEN))
+        del record["notSeenClosed"]
+        left = []
+        for item in wait_until_closed(watched, TIDY_SECONDS, token, account, name):
+            left.append(item.address)
+        if left:
+            record["notSeenClosed"] = left
     write_marker(path, record)
     if not proven:
         if protected:
@@ -740,25 +1051,35 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
 
 # --------------------------------------------------------------------- stop
 
-def what_the_address_says(address: str) -> str:
-    """unitPlanning.share.stopCases: "plans" while it answers as a plan site
-    (200, 401, or anything carrying the worker's share header), "gone" only
-    on an answer that proves the site is gone (522 or 530, or the name no
-    longer resolving), and "unknown" for anything else: no answer at all, a
-    school filter's 403, a 5xx, a 404."""
-    status, headers = fetch_address(address)
-    if headers.get("x-plantoir-share") or status in (200, 401):
-        return "plans"
-    if status in GONE_STATUSES or headers.get(GONE_KEY):
-        return "gone"
-    return "unknown"
+def every_copys_address(token: str, account: str, name: str) -> list | None:
+    """The own address of every copy Cloudflare holds of the project, empty
+    when there is no such project, None when Cloudflare did not say."""
+    try:
+        deployments = cloudflare_api("GET", project_path(account, name) + "/deployments", token)
+    except RuntimeError as error:
+        return [] if "error 404" in str(error) else None
+    except Exception:
+        return None
+    found = []
+    for deployment in deployments or []:
+        address = copy_address(deployment)
+        if address is None:
+            return None
+        found.append(address)
+    return found
+
+
+def say_stop_failed(course: str, year: int, address: str) -> None:
+    print("❌ " + share_words()["words"]["stopFailed"])
+    print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} failed", flush=True)
 
 
 def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> int:
-    """unitPlanning.share.stopSharing: stopped is said only once the address
-    was fetched and no longer answers with the plans (review M5). A delete
-    Cloudflare answers with 404 proves nothing on its own: the token may now
-    reach another account, and the site in the first one is still up."""
+    """unitPlanning.share.stopSharing: stopped is said only once every address
+    (the main one, and each copy's own) was fetched and is closed (review M5,
+    #1087). A delete Cloudflare answers with 404 proves nothing on its own:
+    the token may now reach another account, and the site in the first one is
+    still up."""
     path = marker_path(course_dir, year)
     marker = unit_plan_site.read_json_file(path) if path.exists() else None
     if not marker or not marker.get("name"):
@@ -766,9 +1087,28 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
         return 0
     name = marker["name"]
     address = marker.get("address") or f"https://{marker.get('subdomain') or name + '.pages.dev'}/"
+    # Asked for before anything is deleted: afterwards Cloudflare has no list.
+    try:
+        project = cloudflare_api("GET", project_path(account, name), token)
+    except Exception:
+        project = None
+    listed = every_copys_address(token, account, name)
+    if listed is None:
+        say_stop_failed(course, year, address)
+        return 1
+    copies = []
+    for copy in merged(copies_to_look_at(marker), listed):
+        if copy != address:
+            copies.append(copy)
     stopping = dict(marker)
     stopping["state"] = "stopping"
     stopping["address"] = address
+    # Nothing has been looked at yet, and every copy is on the list by its
+    # own address now, a refused one included.
+    stopping.pop("stillOpen", None)
+    stopping["oldCopies"] = 0
+    if copies:
+        stopping["notSeenClosed"] = copies
     write_marker(path, stopping)
     outcome = _delete_project(token, account, name)
     if outcome == "failed":
@@ -783,20 +1123,42 @@ def stop(course: str, course_dir: Path, year: int, token: str, account: str) -> 
             pass
         outcome = _delete_project(token, account, name)
     if outcome == "failed":
-        # Cloudflare refused the delete: the site is up as it was.
-        write_marker(path, marker)
-        print("❌ " + share_words()["words"]["stopFailed"])
-        print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} failed", flush=True)
+        # Cloudflare refused the delete: the site is up as it was, but for
+        # copies deleted one by one above, which stay on the list.
+        restored = dict(marker)
+        if copies:
+            restored["notSeenClosed"] = copies
+        write_marker(path, restored)
+        say_stop_failed(course, year, address)
         return 1
-    # Stopped only on an answer that proves it (fix review M2): a share
-    # that cannot tell keeps the marker, the row and the saved password.
-    start = now()
-    while what_the_address_says(address) != "gone":
-        if now() - start >= STOP_SECONDS:
-            print("❌ " + share_words()["words"]["stopUnconfirmed"])
-            print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} unconfirmed", flush=True)
-            return 1
-        sleep(PROOF_EVERY)
+    # A stop that cannot tell keeps the marker, the row and the saved
+    # password (fix review M2).
+    watched = [Watched(address, STOP_CLOSED_MAIN, STOP_OPEN, settles=True)]
+    for copy in copies:
+        watched.append(Watched(copy, STOP_CLOSED_COPY, STOP_OPEN))
+    remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS, token, account, name,
+                                  silent_until=seconds_until_settled(project))
+    if remaining:
+        still_open = []
+        for item in remaining:
+            if item.seen_open:
+                still_open.append(item.address)
+        if still_open:
+            stopping["stillOpen"] = still_open
+        stopping.pop("notSeenClosed", None)
+        not_seen_closed = []
+        for item in remaining:
+            if item.address != address:
+                not_seen_closed.append(item.address)
+        if not_seen_closed:
+            stopping["notSeenClosed"] = not_seen_closed
+        write_marker(path, stopping)
+        words = share_words()["words"]
+        print("❌ " + words["stopUnconfirmedTitle"])
+        print("   " + words["stopUnconfirmedMessage" if still_open else "stopNotCheckedMessage"])
+        print("   " + words["stopUnconfirmedAdvice"])
+        print(f"{STOPPED_MARKER} {code_word(course)} {year} {address} unconfirmed", flush=True)
+        return 1
     try:
         path.unlink()
     except OSError:
@@ -890,6 +1252,11 @@ def main(argv=None) -> int:
             forget_a_marker_that_never_shared(course_dir, year)
         return status
     except RuntimeError as error:
+        if isinstance(error, deploy.CloudflareAccountFull):
+            # The ruled words for a full account (#723, ruling 142).
+            print(f"❌ {deploy.ACCOUNT_FULL_SENTENCE}")
+            for line in deploy.ACCOUNT_FULL_ADVICE:
+                print(f"   {line}")
         # Cloudflare's own words, which never carry the username or password:
         # neither is ever sent to its API.
         print(f" Cloudflare said: {error}")
