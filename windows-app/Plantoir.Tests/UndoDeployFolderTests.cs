@@ -247,6 +247,19 @@ public sealed class UndoDeployFolderTests : IDisposable
         Assert.NotNull(_scribe.Offer().Head);
     }
 
+    /// <summary>The trail puts a file that could not be written in the deploy's folder only when it is there: a kept copy is inside the working folder (as the in-use line, Round 42 number 16).</summary>
+    [Fact]
+    public void TheTrailNeverPutsAKeptCopyThatCouldNotBeWrittenInTheDeploysFolder()
+    {
+        string kept = Path.Combine(KeptPlace, "index.html");
+        var keptCopy = new UndoRefusal(UndoRefusalKind.CouldNotWrite, kept) { DeployFolder = _site };
+        Assert.Equal("nothing could be written to " + kept, EditUndoWording.Reason(new UndoOutcome(UndoOutcomeKind.Refused, Refusal: keptCopy)));
+
+        string published = At("index.html");
+        var websiteFile = new UndoRefusal(UndoRefusalKind.CouldNotWrite, published) { DeployFolder = _site };
+        Assert.Equal("could not write " + published + " in a folder deploy's folder", EditUndoWording.Reason(new UndoOutcome(UndoOutcomeKind.Refused, Refusal: websiteFile)));
+    }
+
     [Fact]
     public async Task AFileInUseSaysOneOfTheWebsitesFiles()
     {
