@@ -1447,8 +1447,8 @@ public sealed class NewCourseDialog : ContentDialog
     /// </summary>
     private void PreTickTheClubBox()
     {
-        if (_clubTouched) return;
-        bool club = IsClubCode(NormalizedCode);
+        // Never in New Reference Course… (#1144): the rule says why.
+        bool club = ClubCodeRule.ClubBoxAfterTyping(NormalizedCode, _nameCatalog, IsClub, _clubTouched, _cameForReference);
         if (IsClub == club) return;
         _settingClubInCode = true;
         try { _clubBox.IsChecked = club; }
