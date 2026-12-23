@@ -185,7 +185,9 @@ internal sealed class UndoSeams
 /// what the check saw (the plan review's L4: a hard link is the page as it
 /// was AT the swap, so an edit that raced it shows), and a difference reverses
 /// the step as changed since. A swap that cannot go in reverses those already
-/// made from their originals. Every place is checked inside the working
+/// made from their originals, each only while its place still holds what the
+/// swap wrote there (#1123): what another program changed since is never
+/// replaced or deleted, and the step is left for recovery. Every place is checked inside the working
 /// folder with links resolved at every change.</para>
 ///
 /// <para><b>Tidy.</b> Once every swap is in, the originals and anything
@@ -276,6 +278,29 @@ internal static class UndoSwap
             return false;
         }
 
+        // Takes a folder this swap made back to `onto`, from where it is
+        // removed (its staged name, or the caller's staging folder): only
+        // while its listing is still the one the swap made (#1123, the mac's
+        // takeBackAFolderMade). Looked at in its place first, so a folder
+        // another program wrote in is never moved; then renamed aside and
+        // looked at again there, as a folder taken out is. Aside it has the
+        // kept (-orig) name, never the -new one: a folder left there, because
+        // it differs and cannot go back or because the process died, is put
+        // back or kept visibly by recovery, never deleted. Nothing else of the
+        // step's is ever inside it (opKinds.wholeOps), so any
+        // difference is another program's.
+        bool TakeBackAFolderMade(UndoSwapTarget target, string onto, string listingSha)
+        {
+            UndoListingRule rule = UndoListingRules.ForPlace(target.RelativePath);
+            bool IsAsTheSwapMadeIt(string folder) => string.Equals(UndoTreeReading.Read(folder, rule).ListingSha, listingSha, StringComparison.Ordinal);
+            if (!IsAsTheSwapMadeIt(target.FullPath)) return false;
+            string aside = BesidePath(target.FullPath, label, "orig");
+            if (RenameWithRetries(target.FullPath, aside, replace: false, seams) != 0) return false;
+            if (IsAsTheSwapMadeIt(aside) && RenameWithRetries(aside, onto, replace: false, seams) == 0) return true;
+            _ = RenameWithRetries(aside, target.FullPath, replace: false, seams);
+            return false;
+        }
+
         // True when every swap already made was reversed. False when one could
         // not be (its page still holds this step's content): the step is then
         // half applied, its original is left under its staged name, and the
@@ -295,17 +320,17 @@ internal static class UndoSwap
                         if (RenameWithRetries(target.FullPath, move.FromFull, replace: false, seams) != 0) whole = false;
                         else FollowTheMove(target.RelativePath, move.FromRelative, target.FullPath, move.FromFull);
                         continue;
-                    case UndoSwapChange.MakeTree:
+                    case UndoSwapChange.MakeTree tree:
                     {
                         // Back under its staged name, removed with the rest.
                         string back = BesidePath(target.FullPath, label, "new");
-                        if (RenameWithRetries(target.FullPath, back, replace: false, seams) == 0) stagedFolders[index] = back;
+                        if (TakeBackAFolderMade(target, back, tree.Listing.Sha)) stagedFolders[index] = back;
                         else whole = false;
                         continue;
                     }
                     case UndoSwapChange.TakeInTree takeIn:
                         // Back under the caller's own staged name, untouched (W-U4c-1).
-                        if (RenameWithRetries(target.FullPath, takeIn.FromFull, replace: false, seams) != 0) whole = false;
+                        if (!TakeBackAFolderMade(target, takeIn.FromFull, takeIn.ListingSha)) whole = false;
                         continue;
                     case UndoSwapChange.TakeTree:
                         // Never removed by the tidy that follows: put back, or,
@@ -332,7 +357,12 @@ internal static class UndoSwap
                     // the tidy's to remove.
                     original.LetGo();
                     originals[index] = null;
-                    if (seams?.PutBackFailsAt?.Invoke(index) == true) whole = false;
+                    // Only over what this swap wrote there, or where nothing
+                    // is: another program's change is never replaced (#1123).
+                    // Looked at before it is shown, so an original that stays
+                    // kept stays Hidden throughout.
+                    AtThePlace there = LookAtThePlace(target);
+                    if (seams?.PutBackFailsAt?.Invoke(index) == true || there == AtThePlace.SomethingElse) whole = false;
                     else
                     {
                         // Shown again before it is the page again; hidden
@@ -341,17 +371,20 @@ internal static class UndoSwap
                         // under its kept name, left for recovery, so a page
                         // is never left Hidden (part two, review 1, LOW 1).
                         if (!ShowTheKeptFile(original, seams?.ShowingTheKeptFileFailsAt?.Invoke(index) == true)) whole = false;
-                        else if (RenameWithRetries(original.Path, target.FullPath, replace: true, seams) != 0)
+                        else if (RenameWithRetries(original.Path, target.FullPath, replace: there == AtThePlace.WhatTheSwapWrote, seams) != 0)
                         {
                             whole = false;
                             HideTheKeptFile(original);
                         }
                     }
                 }
-                else if (!TryDelete(target.FullPath))
+                else
                 {
-                    // There was no file: the one the swap made goes.
-                    whole = false;
+                    // There was no file: the one the swap made goes, only
+                    // while it still holds what the swap wrote (#1123).
+                    AtThePlace there = LookAtThePlace(target);
+                    if (there == AtThePlace.SomethingElse) whole = false;
+                    else if (there == AtThePlace.WhatTheSwapWrote && !TryDelete(target.FullPath)) whole = false;
                 }
             }
             return whole;
@@ -1218,6 +1251,27 @@ internal static class UndoSwap
         }
         return null;
     }
+
+    /// <summary>What a page's place holds when a swap already made there is about to be reversed.</summary>
+    private enum AtThePlace
+    {
+        Nothing,
+        WhatTheSwapWrote,
+        /// <summary>Another program's change, a folder, or a file that cannot be read now: never replaced, never deleted.</summary>
+        SomethingElse,
+    }
+
+    /// <summary>
+    /// Looks at a page's place just before its put-back (#1123, the mac's
+    /// <c>putBackAKeptOriginal</c> and <c>takeAwayTheFileMade</c>). A write in
+    /// the instant between this look and the rename or delete is not seen.
+    /// </summary>
+    private static AtThePlace LookAtThePlace(UndoSwapTarget target) => UndoCurrent.Read(target.FullPath) switch
+    {
+        UndoCurrent.Absent => AtThePlace.Nothing,
+        UndoCurrent.Bytes bytes when target.Replacement is not null && SameBytes(bytes.Content, target.Replacement) => AtThePlace.WhatTheSwapWrote,
+        _ => AtThePlace.SomethingElse,
+    };
 
     /// <summary>Whether what is there now is what the check saw: the same bytes, or no file where none was expected.</summary>
     private static bool Holds(UndoCurrent now, byte[]? expected) => now switch
