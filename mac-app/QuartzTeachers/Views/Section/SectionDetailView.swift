@@ -2813,8 +2813,8 @@ struct SectionDetailView: View {
     }
 
     /// What a deploy from this window uses (#335): the course as its settings
-    /// file says it is at this moment, where that sends it, why it would be
-    /// refused, and what to say when some window holds unsaved edits.
+    /// file says it is at this moment, where that sends it, and why it would be
+    /// refused.
     ///
     /// **Read from the file, never from `windowCourse`'s settings.** The
     /// launcher's own deploy reads the file for everything but the

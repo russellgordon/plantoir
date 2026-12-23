@@ -99,7 +99,7 @@ enum SpecialNames {
     nonisolated static let contentStructureTip: String =
         "Tip: you can also simply create new folders and files in Obsidian — they’re added to your site automatically the next time you preview. The exception is anything you remove here: it stays off your site, even if you make it again in Obsidian, until you add it back here."
 
-    /// Beside "Saved ✓" in Course Settings when a preview of this course is
+    /// In the strip in Course Settings when a preview of this course is
     /// open (issue #265). A preview bakes every setting in when its build
     /// starts, so a Save changes nothing it shows until it is built again —
     /// measured: 20 s after a save, the served sidebar filter was unchanged.
@@ -113,7 +113,7 @@ enum SpecialNames {
     /// The button beside it: builds that preview afresh.
     nonisolated static let settingsSavedWhilePreviewingButton: String = "Preview"
 
-    /// Beside "Saved ✓" when a publish of this course is running. The publish
+    /// In the same strip when a publish of this course is running. The publish
     /// read the settings when its build began, so it sends the earlier ones.
     /// "Publish again" is TRUE advice: the next Publish compares the course
     /// with the time that build STARTED (`BuildFreshness.needsRebuild`), so a

@@ -2039,7 +2039,7 @@ class CourseConfiguration {
     }
 
     /// Reverts all in-memory edits back to the last data read from or
-    /// written to disk.
+    /// written to disk. Only tests call it: there is no Revert (#986).
     func discardChanges() throws {
         let decoded: Any = try JSONSerialization.jsonObject(with: lastSavedData)
         guard let dictionary = decoded as? [String: Any] else {

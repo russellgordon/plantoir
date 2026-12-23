@@ -509,6 +509,27 @@ final class UndoStoppedStepTests: XCTestCase {
         XCTAssertEqual(written.courseName, "Introduction to Computer Science")
     }
 
+    /// #986: Not Now, with a second change waiting behind the one that
+    /// stopped: Try Again is there for it. MUST FAIL with Not Now only noted.
+    func testNotNowLeavesTryAgainForAChangeBehindTheStop() async throws {
+        let course: Course = try courseIn2026()
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        course.configuration.courseName = "Computer Science"
+        stopTheSwapPartWay(holding: .unreadable)
+        session.autosave(for: course).valuesChanged()
+        course.configuration.locale = "fr-CA"
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        clearTheStop()
+        chmod(course.configFileURL.path, 0o644)
+
+        let offer: SettingPutBackOffer = try XCTUnwrap(session.putBackOffer)
+        form.answerTheOffer(.notNow, to: offer)
+        XCTAssertTrue(session.canTryAgain)
+        XCTAssertEqual(session.saveProblem, CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode))
+    }
+
     /// Several settings at once: the offer names the course settings and
     /// puts them back as they were (wording parked for the director).
     func testSaveCourseSettingsOfSeveralFieldsOffersThemBackTogether() throws {

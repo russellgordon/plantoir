@@ -457,7 +457,7 @@ final class SettingsAutosaveTests: XCTestCase {
         session.autosave(for: course).valuesChanged()
         await session.autosave(for: course).untilEverythingIsWritten()
         XCTAssertTrue(session.couldNotBeSaved)
-        XCTAssertNil(session.saveProblem, "said once, by the alert")
+        XCTAssertEqual(session.saveProblem, CourseSettingsWording.couldNotBeSavedTitle(course: "ICS3U"))
         XCTAssertEqual(trailLines(containing: "tried twice"), 1)
     }
 
@@ -567,6 +567,211 @@ final class SettingsAutosaveTests: XCTestCase {
         autosave.writeWhatWasNotKept()
         await autosave.untilEverythingIsWritten()
         XCTAssertEqual(try stepCount(), 1, "nothing was left to write")
+    }
+
+    /// A change that failed twice has Try Again on screen once the alert is
+    /// closed, and pressing it writes the change. MUST FAIL with the bottom
+    /// row kept for a refused change only.
+    func testTryAgainIsOnScreenAfterAFailedWriteAndWritesIt() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let folder: String = course.directoryURL.path
+        defer {
+            chmod(folder, 0o755)
+        }
+        let window: NSWindow = shown(CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        try await wait("the form is drawn", until: { return !textFields(in: window.contentView).isEmpty })
+        chmod(folder, 0o555)
+        course.configuration.hiddenItems = ["Media"]
+        try await wait("the alert is raised", until: { return session.couldNotBeSaved })
+        session.couldNotBeSaved = false
+        try AccessibilityInspector.skipUnlessTheWindowCanBeRead(window)
+        try await wait("Try Again is on screen", until: { return tryAgainButton(in: window) != nil })
+        let title: String = try XCTUnwrap(window.accessibilityTitle())
+        let button: AccessibilityTree.Element = try XCTUnwrap(tryAgainButton(in: window))
+        XCTAssertEqual(button.names, [RestoreWholeCourseWording.tryAgainButton])
+        XCTAssertEqual(button.enabled, "1")
+        // The tree measures down from the top of the main display.
+        let top: CGFloat = try XCTUnwrap(NSScreen.screens.first).frame.maxY
+        let frame: NSRect = NSRect(
+            x: button.frame.minX, y: top - button.frame.maxY, width: button.frame.width, height: button.frame.height
+        )
+        XCTAssertTrue(window.frame.contains(frame), "the button is out of the window: \(frame), \(window.frame)")
+
+        chmod(folder, 0o755)
+        let stepsBefore: Int = try stepCount()
+        XCTAssertEqual(AccessibilityTree.press(identifiedAs: "settingsTryAgainButton", inWindowTitled: title), [.success])
+        try await wait("the file has it", until: { return try onDisk(course)["hidden"] as? [String] == ["Media"] })
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), stepsBefore + 1)
+        try await wait("the button has gone", until: { return tryAgainButton(in: window) == nil })
+    }
+
+    /// The Try Again button as VoiceOver is given it, if it is drawn. The
+    /// form names its window, course and subtitle, so the title is asked for.
+    func tryAgainButton(in window: NSWindow) -> AccessibilityTree.Element? {
+        let tree: AccessibilityTree = AccessibilityTree(ofWindowTitled: window.accessibilityTitle() ?? "")
+        return tree.elements(identifiedAs: "settingsTryAgainButton").first
+    }
+
+    /// Return was pressed in a field, the write failed, and Try Again is
+    /// clicked: a click leaves the keyboard in the field, and the change is
+    /// written all the same. MUST FAIL with what is being edited left out.
+    func testTryAgainWritesAFieldThatStillHasTheKeyboard() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let folder: String = course.directoryURL.path
+        defer {
+            chmod(folder, 0o755)
+        }
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        let field: UUID = UUID()
+        autosave.editBegan(field: field, key: "course_name")
+        course.configuration.courseName = "Robotics"
+        chmod(folder, 0o555)
+        autosave.editEnded(field: field)
+        await autosave.untilEverythingIsWritten()
+        XCTAssertTrue(session.canTryAgain)
+
+        chmod(folder, 0o755)
+        form.tryAgain()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try onDisk(course)["course_name"] as? String, "Robotics")
+        XCTAssertNil(session.saveProblem)
+        XCTAssertFalse(session.canTryAgain)
+    }
+
+    /// Try Again stays while another change is written and the one that
+    /// failed still is not. MUST FAIL with any write clearing the row.
+    func testTryAgainStaysUntilTheChangeItIsAboutIsWritten() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let folder: String = course.directoryURL.path
+        defer {
+            chmod(folder, 0o755)
+        }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        let field: UUID = UUID()
+        autosave.editBegan(field: field, key: "course_name")
+        course.configuration.courseName = "Robotics"
+        chmod(folder, 0o555)
+        autosave.editEnded(field: field)
+        await autosave.untilEverythingIsWritten()
+        chmod(folder, 0o755)
+
+        course.configuration.hiddenItems = ["Media"]
+        autosave.valuesChanged()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try onDisk(course)["hidden"] as? [String], ["Media"])
+        XCTAssertNotEqual(try onDisk(course)["course_name"] as? String, "Robotics", "the premise: it still waits for its field")
+        XCTAssertTrue(session.canTryAgain, "the form looks saved")
+
+        autosave.fieldWasLeft(field: field)
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try onDisk(course)["course_name"] as? String, "Robotics")
+        XCTAssertFalse(session.canTryAgain)
+    }
+
+    /// The control was put back to what the file holds: there is nothing to
+    /// try again. MUST FAIL with the row cleared only by a write.
+    func testAFailedChangeTakenBackLeavesNoTryAgain() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let folder: String = course.directoryURL.path
+        defer {
+            chmod(folder, 0o755)
+        }
+        let asSaved: Bool = true
+        try start(course, with: "show_reading_time", as: asSaved)
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        chmod(folder, 0o555)
+        course.configuration.showReadingTime = !asSaved
+        autosave.valuesChanged()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertTrue(session.canTryAgain)
+
+        course.configuration.showReadingTime = asSaved
+        autosave.valuesChanged()
+        await autosave.untilEverythingIsWritten()
+        XCTAssertNil(session.saveProblem)
+        XCTAssertFalse(session.canTryAgain)
+    }
+
+    // MARK: - What the strip says of a scheduled deploy
+
+    /// A course that has deployed to Netlify, with a deploy of its section
+    /// set for tomorrow, moved to a folder: the strip says where it goes now.
+    func courseWhoseScheduledDeployWasMoved() async throws -> Course {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        try start(course, with: "deploy_target", as: "netlify")
+        let sites: URL = course.directoryURL.appendingPathComponent(".netlify_sites")
+        try FileManager.default.createDirectory(at: sites, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: sites.appendingPathComponent("section1.json"))
+        let agents: URL = root.appendingPathComponent("LaunchAgents")
+        let destination: URL = root.appendingPathComponent("published-here")
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        ScheduledDeploy.launchAgentsDirectoryOverride = agents
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
+        let plist: [String: Any] = ScheduledDeploy.propertyList(
+            courseCode: course.code, sectionNumber: 1, when: Date().addingTimeInterval(86_400),
+            workspaceURL: URL(fileURLWithPath: course.workingFolderPath)
+        )
+        let label: String = try XCTUnwrap(plist["Label"] as? String)
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: ScheduledDeploy.plistURL(label: label))
+
+        course.configuration.values["deploy_target"] = "local_folder"
+        course.configuration.values["deploy_folder_path"] = destination.path
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(session.saveNotice?.scheduledDeploys.count, 1, "the premise: the strip speaks of the deploy")
+        XCTAssertNil(session.saveNotice?.scheduledDeploys.first?.refusal)
+        return course
+    }
+
+    func forgetTheScheduledDeploys() {
+        ScheduledDeploy.launchAgentsDirectoryOverride = nil
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
+    }
+
+    /// Deploy to was changed, taken back with Edit > Undo, and another
+    /// setting changed: the strip no longer says the deploy goes to the
+    /// folder. MUST FAIL with only the deploy's time looked at.
+    func testTheStripForgetsAPlaceTheDeployNoLongerGoesTo() async throws {
+        defer {
+            forgetTheScheduledDeploys()
+        }
+        let course: Course = try await courseWhoseScheduledDeployWasMoved()
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))
+        try course.configuration.reloadFromDisk(url: course.configFileURL)
+        XCTAssertEqual(try onDisk(course)["deploy_target"] as? String, "netlify")
+
+        course.configuration.hiddenItems = ["Media"]
+        session.autosave(for: course).valuesChanged()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try onDisk(course)["hidden"] as? [String], ["Media"])
+        XCTAssertNil(session.saveNotice, "it still says: \(session.saveNotice?.sentences ?? [])")
+    }
+
+    /// The sentence goes with the Undo itself, on the form. MUST FAIL with
+    /// the strip worked out only at a write.
+    func testTheStripForgetsItAtTheUndo() async throws {
+        defer {
+            forgetTheScheduledDeploys()
+        }
+        let course: Course = try await courseWhoseScheduledDeployWasMoved()
+        let window: NSWindow = shown(CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        try await wait("the form is drawn", until: { return !textFields(in: window.contentView).isEmpty })
+        XCTAssertNotNil(session.saveNotice, "a sentence that is still true stays")
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))
+        try course.configuration.reloadFromDisk(url: course.configFileURL)
+        try await wait("the sentence has gone", until: { return session.saveNotice == nil })
     }
 
     // MARK: - The course read again

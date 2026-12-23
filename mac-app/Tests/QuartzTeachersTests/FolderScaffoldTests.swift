@@ -222,6 +222,9 @@ final class FolderScaffoldTests: XCTestCase {
             UndoJournalLocation.folderOverride = previousList
         }
 
+        // As the list's editor does: the name is in the list first (#986).
+        course.configuration.sharedFolders.append("Labs")
+        view.folderWasAdded("Labs", scope: .shared)
         let fromThePress: String? = await view.noticeAfterAddingAFolder("Labs", scope: .shared)
         let fromTheOlderForm: String? = view.noticeAfterFolderChange("Labs", change: .added, scope: .shared)
 

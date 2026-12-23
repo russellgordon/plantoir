@@ -459,8 +459,8 @@ final class GradedFolderChoicesTests: XCTestCase {
 
     // MARK: - The trail
 
-    /// When `item excluded`, `item re-included` are
-    /// written, on the click, is
+    /// When `item excluded` and `item re-included` are written, on the
+    /// click, is
     /// `contracts/shared-rules.json` → `excludedItems.recordedOnClick`, played
     /// through this same page by `ExcludedItemsContractTests`.
 

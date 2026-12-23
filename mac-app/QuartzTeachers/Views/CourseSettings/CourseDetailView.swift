@@ -135,7 +135,9 @@ struct CourseDetailView: View {
 /// The page under the tabs: the settings form, or the Planning tab, never
 /// both. Its own view, with the Planning half handed in, so a test can draw
 /// it with no window model and look at what is in the tree
-/// (`CourseDetailStructureTests`).
+/// (`CourseDetailStructureTests`). The alerts about a change that was not
+/// written are here, not on the form: a field's write can fail after Planning
+/// is chosen, when the form is gone (#986).
 struct CourseDetailContent<Planning: View>: View {
 
     // MARK: - Stored properties
@@ -144,6 +146,12 @@ struct CourseDetailContent<Planning: View>: View {
     let session: CourseSettingsSession
     let showsPlanning: Bool
     @ViewBuilder let planning: () -> Planning
+
+    // MARK: - Computed properties
+
+    var form: CourseSettingsView {
+        return CourseSettingsView(course: course, session: session)
+    }
 
     // MARK: - Body
 
@@ -154,8 +162,19 @@ struct CourseDetailContent<Planning: View>: View {
             if showsPlanning {
                 planning()
             } else {
-                CourseSettingsView(course: course, session: session)
+                form
             }
+        }
+        .alert(
+            CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode),
+            isPresented: Bindable(session).couldNotBeSaved
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(CourseSettingsWording.couldNotBeSavedMessage)
+        }
+        .settingPutBackAlert(offer: Bindable(session).putBackOffer) { answer, shown in
+            form.answerTheOffer(answer, to: shown)
         }
     }
 }

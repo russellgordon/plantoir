@@ -134,6 +134,10 @@ final class SettingsAutosave {
     /// Tells the teacher once that a change could not be written, given why.
     private let couldNotBeWritten: @MainActor (any Error) -> Void
 
+    /// Told each time a change ends with nothing left that a write could not
+    /// keep: there is nothing to try again.
+    private let everythingIsKept: @MainActor () -> Void
+
     /// The footer box's pause; throws when more is typed meanwhile.
     private let pause: @MainActor () async throws -> Void
 
@@ -172,6 +176,11 @@ final class SettingsAutosave {
         return keysBeingTyped.union(notKept)
     }
 
+    /// Whether a write could not keep something: Try Again has work to do.
+    var hasSomethingToTryAgain: Bool {
+        return !notKept.isEmpty
+    }
+
     // MARK: - Initializer
 
     /// `earlier` wrote for the same page before the course was read again: a
@@ -181,6 +190,7 @@ final class SettingsAutosave {
         takingOverFrom earlier: SettingsAutosave? = nil,
         write: @escaping @MainActor (Change) async -> Outcome,
         couldNotBeWritten: @escaping @MainActor (any Error) -> Void,
+        everythingIsKept: @escaping @MainActor () -> Void = {},
         pause: @escaping @MainActor () async throws -> Void = {
             try await Task.sleep(for: .seconds(SettingsAutosave.footerPauseSeconds))
         }
@@ -188,6 +198,7 @@ final class SettingsAutosave {
         self.course = course
         self.write = write
         self.couldNotBeWritten = couldNotBeWritten
+        self.everythingIsKept = everythingIsKept
         self.pause = pause
         self.lastSeen = course.configuration.savedValues
         if let earlier {
@@ -269,16 +280,19 @@ final class SettingsAutosave {
 
     /// Writes what an earlier write could not keep, with nothing else having
     /// changed: Try Again was pressed, or Put It Back was chosen and changes
-    /// had been waiting behind the write that stopped.
-    func writeWhatWasNotKept() {
+    /// had been waiting behind the write that stopped. Pressing Try Again
+    /// finishes an edit as Return does (`evenWhileEdited`): a click leaves the
+    /// keyboard in its field.
+    func writeWhatWasNotKept(evenWhileEdited: Bool = false) {
         var change: Change = Change()
         for key in notKept {
-            if !fieldsBeingEdited.values.contains(key) {
+            if evenWhileEdited || !fieldsBeingEdited.values.contains(key) {
                 change.take(key, from: course.configuration.values)
             }
         }
         change.folders = takeFoldersToMake()
         if change.isEmpty {
+            tellIfEverythingIsKept()
             return
         }
         lastSeen = change.applied(to: lastSeen)
@@ -376,6 +390,7 @@ final class SettingsAutosave {
             case .done:
                 notKept.subtract(change.keys)
                 forget(change.folders)
+                tellIfEverythingIsKept()
             case .stoppedPartWay:
                 // The teacher is being asked: nothing more is written
                 // behind the question.
@@ -388,6 +403,12 @@ final class SettingsAutosave {
                 keepForTheNextWrite(change)
                 couldNotBeWritten(error)
             }
+        }
+    }
+
+    private func tellIfEverythingIsKept() {
+        if !hasSomethingToTryAgain {
+            everythingIsKept()
         }
     }
 

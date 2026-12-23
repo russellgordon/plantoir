@@ -14,11 +14,12 @@ import Observation
 /// - `saveNotice`: what the last change could not reach (issue #265). It stays
 ///   until it is no longer true, Preview Again, or leaving the course, so a look at
 ///   the plan must not clear it.
-/// - `saveProblem`: why the last change was not written.
+/// - `saveProblem`: why a change is not written; it stays until it is.
 /// - `howITeachProblem`: why the How I Teach page could not be made (#329).
 /// - `unitWordNotice`: what the last unit-word rename did.
 /// - `putBackOffer` and `couldNotBeSaved`: the two alerts of a change that was
-///   not written (#986); a field's edit can end as the form goes away.
+///   not written (#986), raised on the page (`CourseDetailContent`): a field's
+///   edit can end as the form goes away.
 ///
 /// It starts afresh for each course: the page is rebuilt per course
 /// (`.id(code)` in `MainWindowView`), and so is this.
@@ -36,8 +37,8 @@ final class CourseSettingsSession {
     /// alert offering to put it back (#899, fix round one).
     var putBackOffer: SettingPutBackOffer? = nil
 
-    /// Whether `saveProblem` is about a change that was refused because
-    /// another was under way, so Try Again is offered beside it (#986).
+    /// Whether `saveProblem` is about a change still waiting to be written,
+    /// refused or failed, so Try Again is offered beside it (#986).
     var canTryAgain: Bool = false
 
     /// A change could not be written, twice: its alert is on screen (#986).
@@ -52,6 +53,19 @@ final class CourseSettingsSession {
     @ObservationIgnored private var autosavesCourse: Course? = nil
 
     // MARK: - Functions
+
+    /// The bottom row of the form, with Try Again: `sentence` until the
+    /// change it is about is written.
+    func offerTryAgain(_ sentence: String) {
+        saveProblem = sentence
+        canTryAgain = true
+    }
+
+    /// Nothing is waiting to be written: the bottom row goes.
+    func nothingToTryAgain() {
+        saveProblem = nil
+        canTryAgain = false
+    }
 
     /// Whether the page's changes are written to this very `Course`.
     func writesFor(_ course: Course) -> Bool {
@@ -75,10 +89,14 @@ final class CourseSettingsSession {
             },
             couldNotBeWritten: { [weak self] (error: any Error) in
                 self?.couldNotBeSaved = true
+                self?.offerTryAgain(CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode))
                 ActivityTrail.note(
                     .settingsCouldNotBeSaved,
                     "could not save the settings for " + course.code + " — tried twice — " + error.localizedDescription
                 )
+            },
+            everythingIsKept: { [weak self] in
+                self?.nothingToTryAgain()
             }
         )
         madeAutosave = made

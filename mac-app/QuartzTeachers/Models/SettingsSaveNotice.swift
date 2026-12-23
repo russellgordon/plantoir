@@ -125,13 +125,16 @@ struct SettingsSaveNotice: Equatable {
     }
 
     /// What the strip shows once a write has worked out `latest`, when it was
-    /// showing `earlier` (`savingSettings.whenAChangeIsWritten.theStrip`): a
+    /// showing `earlier` (`savingSettings.theStrip`): a
     /// sentence that is still true stays, and each is there once. What is
     /// said about a running preview or deploy is always the latest write's.
+    /// `destinationsNow` is where the course deploys as just written: a deploy
+    /// is not said to go anywhere else.
     static func showing(
         _ latest: SettingsSaveNotice?,
         after earlier: SettingsSaveNotice?,
         stillToCome: [(section: Int, when: Date)],
+        destinationsNow: [String],
         locale: Locale = Locale.current
     ) -> SettingsSaveNotice? {
         guard let earlier else {
@@ -153,7 +156,8 @@ struct SettingsSaveNotice: Equatable {
             }
             // A deploy that could not go ahead is spoken of by every write
             // until it can: not said again means put right.
-            if !isSaidAgain && isStillToCome && before.refusal == nil {
+            let stillGoesThere: Bool = before.destinationsNow == destinationsNow
+            if !isSaidAgain && isStillToCome && stillGoesThere && before.refusal == nil {
                 scheduled.append(before)
             }
         }
@@ -225,10 +229,7 @@ struct SettingsSaveNotice: Equatable {
         }
         let destinationsAfter: [CourseConfiguration.DeployDestination] = saved.configuration.allDeployDestinations
         let changed: Bool = before != nil && destinationsBefore != destinationsAfter
-        var descriptions: [String] = []
-        for destination in destinationsAfter {
-            descriptions.append(DeployCommand.destinationDescription(for: destination))
-        }
+        let descriptions: [String] = destinationsNow(of: saved.configuration)
 
         var result: [ScheduledDeployAtSave] = []
         for entry in scheduled {
@@ -243,6 +244,38 @@ struct SettingsSaveNotice: Equatable {
             ))
         }
         return result
+    }
+
+    /// Where a course deploys, in the teacher's words, as the strip says it.
+    static func destinationsNow(of configuration: CourseConfiguration) -> [String] {
+        var descriptions: [String] = []
+        for destination in configuration.allDeployDestinations {
+            descriptions.append(DeployCommand.destinationDescription(for: destination))
+        }
+        return descriptions
+    }
+
+    /// This notice with nothing said of a deploy for a course that no longer
+    /// deploys where the sentence says. Nil when nothing is left to say.
+    func keepingDeploys(goingTo destinationsNow: [String], locale: Locale = Locale.current) -> SettingsSaveNotice? {
+        var kept: [ScheduledDeployAtSave] = []
+        var remaining: [String] = sentences
+        for deploy in scheduledDeploys {
+            if deploy.destinationsNow == destinationsNow {
+                kept.append(deploy)
+            } else {
+                let untrue: String = deploy.sentence(locale: locale)
+                remaining.removeAll(where: { (sentence: String) in
+                    return sentence == untrue
+                })
+            }
+        }
+        if remaining.isEmpty {
+            return nil
+        }
+        return SettingsSaveNotice(
+            sentences: remaining, sectionsToPreviewAgain: sectionsToPreviewAgain, scheduledDeploys: kept
+        )
     }
 
     /// This notice once Preview Again has been pressed: the preview sentence

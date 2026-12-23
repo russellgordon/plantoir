@@ -482,7 +482,7 @@ final class SettingsSaveNoticeTests: XCTestCase {
         )
         var strip: SettingsSaveNotice? = first
         for _ in 1...5 {
-            strip = SettingsSaveNotice.showing(preview, after: strip, stillToCome: [(section: 1, when: moment)])
+            strip = SettingsSaveNotice.showing(preview, after: strip, stillToCome: [(section: 1, when: moment)], destinationsNow: ["Netlify"])
         }
         XCTAssertEqual(strip?.sentences, [
             SpecialNames.settingsSaveReplacedSidebarChange, moved.sentence(), SpecialNames.settingsSavedWhilePreviewing
@@ -490,8 +490,8 @@ final class SettingsSaveNoticeTests: XCTestCase {
         XCTAssertEqual(strip?.sectionsToPreviewAgain, [1])
 
         // The deploy is no longer set, and the preview has closed.
-        let last: SettingsSaveNotice? = SettingsSaveNotice.showing(nil, after: strip, stillToCome: [])
+        let last: SettingsSaveNotice? = SettingsSaveNotice.showing(nil, after: strip, stillToCome: [], destinationsNow: ["Netlify"])
         XCTAssertEqual(last?.sentences, [SpecialNames.settingsSaveReplacedSidebarChange])
-        XCTAssertNil(SettingsSaveNotice.showing(nil, after: preview, stillToCome: []))
+        XCTAssertNil(SettingsSaveNotice.showing(nil, after: preview, stillToCome: [], destinationsNow: ["Netlify"]))
     }
 }

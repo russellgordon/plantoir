@@ -274,4 +274,69 @@ final class CourseDetailStructureTests: XCTestCase {
         XCTAssertEqual(back?.stringValue, "Typed on Settings")
     }
 
+    /// A field's write that fails with Planning chosen is never silent: the
+    /// alert is on the course page, and Settings has Try Again when the
+    /// teacher comes back to it. MUST FAIL with the alert on the form.
+    func testAWriteThatFailsWithPlanningShowingIsSaid() throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: try XCTUnwrap(rootURL))
+        let folder: String = course.directoryURL.path
+        defer {
+            chmod(folder, 0o755)
+        }
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let shown: Shown = Shown()
+        let (window, host) = window(showing: Page(course: course, session: session, shown: shown))
+        window.orderFrontRegardless()
+        defer {
+            window.close()
+        }
+        var found: NSTextField? = nil
+        XCTAssertTrue(runUntil(timeout: 5) {
+            found = courseNameField(under: host, showing: course.configuration.courseName)
+            return found != nil
+        })
+        let field: NSTextField = try XCTUnwrap(found)
+        XCTAssertTrue(window.makeFirstResponder(field))
+        XCTAssertTrue(runUntil(timeout: 5) { !session.autosave(for: course).fieldsBeingEdited.isEmpty })
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText("Typed on Settings", replacementRange: editor.selectedRange())
+        XCTAssertTrue(runUntil(timeout: 2) { course.configuration.courseName == "Typed on Settings" })
+
+        chmod(folder, 0o555)
+        shown.planning = true
+        XCTAssertTrue(runUntil(timeout: 10) { session.couldNotBeSaved }, "the write never failed")
+        XCTAssertTrue(runUntil(timeout: 5) { window.attachedSheet != nil }, "nothing was said on Planning")
+        var words: [String] = []
+        for view in allViews(under: try XCTUnwrap(window.attachedSheet?.contentView)) {
+            if let text = view as? NSTextField {
+                words.append(text.stringValue)
+            }
+        }
+        XCTAssertTrue(words.contains(CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode)), "\(words)")
+
+        session.couldNotBeSaved = false
+        XCTAssertTrue(runUntil(timeout: 5) { window.attachedSheet == nil })
+        shown.planning = false
+        XCTAssertTrue(runUntil(timeout: 5) { courseNameField(under: host, showing: "Typed on Settings") != nil })
+        XCTAssertTrue(session.canTryAgain, "Settings offers Try Again")
+    }
+
+    /// The offer to put a stopped write back is on the page too. MUST FAIL
+    /// with the offer on the form.
+    func testTheOfferToPutBackIsMadeWithPlanningShowing() throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: try XCTUnwrap(rootURL))
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let shown: Shown = Shown()
+        shown.planning = true
+        let (window, _) = window(showing: Page(course: course, session: session, shown: shown))
+        window.orderFrontRegardless()
+        defer {
+            window.close()
+        }
+        session.putBackOffer = SettingPutBackOffer(seq: 1, setting: "course name", valueBefore: "Before")
+        XCTAssertTrue(runUntil(timeout: 5) { window.attachedSheet != nil }, "nothing was offered on Planning")
+        session.putBackOffer = nil
+        XCTAssertTrue(runUntil(timeout: 5) { window.attachedSheet == nil })
+    }
 }

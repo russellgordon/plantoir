@@ -661,7 +661,7 @@ that finished while the teacher was on section 2 showed "Done" on return.
   into an observed dictionary from `body` would be a state change during a
   view update. The run itself is observable.
 - `SectionDeployRun` holds the runner, `isPreparing`, the deploy's `folder`,
-  its unsaved-settings sentence (#335), and `findingsAreWaiting` plus an
+  and `findingsAreWaiting` plus an
   `endings` counter. **It is never replaced**: a running task holds it, and a
   view that found a new object would watch something nothing writes. A
   finished run keeps its legs until that section's next deploy starts over
@@ -2613,7 +2613,7 @@ of one folder or a key built from one:
 | `ReferenceStaging.claimKey` | own `realpath` | (one copy instead of four) |
 | `WorkspaceModel.folderIsInUse` | `==` | **the container of the folder on screen was stopped** when it was re-chosen in another spelling |
 | `WorkspaceModel.chooseWorkspace`, `pointAtFolder`, `adoptRestoredPath`, the cloud-notice sibling windows, `previewIsRunning` | `==` / `!=` | the same stop; a notice treated as a new choice; a selection dropped; a course read as not previewing |
-| `WorkspaceModel.followWrite`, `anyCopyHasUnsavedChanges`, `followBackupDeletion`, `heldBackupPaths`, `comparablePath` | `resolvingSymlinksInPath` | a Save or a deletion in one window not followed in the other |
+| `WorkspaceModel.followWrite`, `followBackupDeletion`, `heldBackupPaths`, `comparablePath` | `resolvingSymlinksInPath` | a Save or a deletion in one window not followed in the other |
 | `PreviewLeases.lease` | `==` | **two previews handed the same port** in one container |
 | `CourseActivity`, `SettingsSaveNotice` | `==` / `standardizedFileURL` | a busy course read as idle |
 | `AssistToolRunner.openWindowModel`, `SectionDetailView`, `SectionScheduleSheet.mine` | `==` / `!=` | the assistant made a second model for an open folder; a lease or a prompt not recognised |
@@ -5129,7 +5129,13 @@ served sidebar filter was unchanged. So:
   `app-rules.json` → `buildFreshness` (the rule and `buildStartedMarker`).
 - The strip does not fade; it stays until it is no longer true, Preview is
   pressed (which takes away only the preview sentence and its button), or the
-  teacher leaves the course.
+  teacher leaves the course. What it says of a scheduled deploy goes as soon as
+  the course no longer deploys there, at an Edit > Undo too.
+- **A change that could not be written** keeps the row at the bottom of the
+  form, with Try Again, until it is written: refused at once, or failed twice
+  and said by the alert. The alert, and the offer to put a stopped write back,
+  are on the course page (`CourseDetailContent`), so they come up with Planning
+  showing too.
 - **Nothing is said about unsaved settings** (#986), at a preview, a deploy or
   in the schedule sheet. The acts read the FILE (`Course.asSavedNow()`), and a
   file that cannot be read refuses with `settingsCouldNotBeReadToDeploy` —

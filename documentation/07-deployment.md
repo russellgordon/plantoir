@@ -5174,8 +5174,7 @@ page. What is read AT SCHEDULING still matters for the refusals the sheet and
 the assistants give then: since #322 either assistant reads the SAVED file
 (docs 10 → "Settings are read at the call, not when the window opened"), and
 since [#335](https://github.com/russellgordon/plantoir/issues/335) the schedule
-SHEET does too — at every redraw and again at the press — and says so when
-Course Settings holds unsaved edits; see "The window's acts read the saved
+SHEET does too — at every redraw and again at the press; see "The window's acts read the saved
 settings too (#335)" at the end of this page. The run reads the file again
 when it fires.
 
@@ -5908,7 +5907,7 @@ them needs anything done on the mac.
 
 ### The window's acts read the saved settings too (#335)
 
-**What was wrong, read from the code.** Course Settings keeps its edits in the
+**What was wrong, read from the code.** Course Settings then kept its edits in the
 course's SHARED in-memory configuration until Save, and a section window's
 `course` is that copy. Three acts read it: the Deploy button, the local
 assistant's `deploy_section` through an open section window (both are
@@ -5932,7 +5931,7 @@ model:
   only, so nothing can reach the window's copy through an instance property),
   `BuildFreshness.whyRebuild` (whose reason the runner writes on the trail
   after its own build first, #768) and `MultiDestinationDeployRunner.run`. The decision is the
-  static `SectionDetailView.whatADeployUses(windowCourse:anyCopyUnsaved:cloudflareAccountID:)`,
+  static `SectionDetailView.whatADeployUses(windowCourse:cloudflareAccountID:)`,
   so the suite can drive it without a view.
 - The sheet reads it on every redraw (`ScheduleDeploySheet.whatTheSheetShows`
   — one ~2 KB file, and nothing cached, because a cache is #322's bug) and
@@ -5940,7 +5939,7 @@ model:
   between drawing and pressing; the refusal note and `scheduleDeploy` both get
   the copy read at the press.
 - The headless path (`AssistToolchainWork.deploy`, an in-app assistant with no
-  window) already had #322's fresh copy; it now also SAYS it.
+  window) already had #322's fresh copy.
 
 **When the file cannot be read** the act is refused with
 `specialNames.settingsCouldNotBeReadToDeploy` and nothing is deployed or set.
@@ -5953,26 +5952,20 @@ nobody had saved, and the trail had a line for it. A change is now written as
 it is finished, so the file is what the form shows, and the sentences, the
 band and the trail line are gone. The acts still read the FILE.
 
-**Rejected:** saving automatically before the act (it writes a half-typed
+**Rejected** (in #335, while Course Settings still had a Save): saving automatically before the act (it writes a half-typed
 setting — #265's precedent); refusing while anything is unsaved (deploying the
 saved settings may be the point); using the unsaved edits for everything (the
 card, both assistants, `deploy.py` and the scheduled run all read the file, and
 the publish would still be mixed); fixing only the sheet (it leaves the worse
-half); a notice only when the destination differs (the preview's notice fires
-for any unsaved edit, and the trail line records the difference); **a Save
-button in the sheet** (the director's ruling on the plan: a second Save path
-would either duplicate Course Settings' validation, after-Save notice and trail
-line or skip them, the unsaved edits may be in another window, and since #323 a
-Save after scheduling is honoured anyway — the sheet's sentence says so);
-refreshing the window's copy from disk before the act (it throws away the
+half); refreshing the window's copy from disk before the act (it throws away the
 teacher's unsaved edits). A `SavedCourse` wrapper type that would make passing
 a window's copy to an act a compile error was considered and left for a fourth
 caller; `scheduleDeploy` and `MultiDestinationDeployRunner.run` carry a comment
 saying what to pass.
 
-Contract: `shared-rules.json` → `actsUseTheSavedSettings` (seven cases; an eighth since #396), the
-three `specialNames` keys and the trail event. Mac tests:
-`ActsUseTheSavedSettingsTests` and the extended `SettingsSaveNoticeTests`.
+Contract: `shared-rules.json` → `actsUseTheSavedSettings` (six cases) and
+`specialNames.settingsCouldNotBeReadToDeploy`. Mac tests:
+`ActsUseTheSavedSettingsTests`.
 **Windows** looks like the same shape (`SidebarPane.xaml.cs` and
 `SectionDetailView.xaml.cs` read `Configuration.AllDeployDestinations` off the
 shared copy) and owes the check, the cases, the keys and the event (#357 —

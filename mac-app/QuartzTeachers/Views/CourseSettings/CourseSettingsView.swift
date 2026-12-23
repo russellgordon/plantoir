@@ -425,8 +425,8 @@ struct CourseSettingsView: View {
                 .accessibilityIdentifier("settingsSaveNotice")
             }
 
-            // What kept a change from being written, with Try Again when
-            // another change was under way.
+            // What kept a change from being written, with Try Again, until
+            // it is written.
             if let saveProblem {
                 HStack {
                     StatusColour.blocking.sentence(saveProblem)
@@ -434,7 +434,7 @@ struct CourseSettingsView: View {
                     Spacer()
                     if settingsSession.canTryAgain {
                         Button(RestoreWholeCourseWording.tryAgainButton) {
-                            tryARefusedChangeAgain()
+                            tryAgain()
                         }
                         .accessibilityIdentifier("settingsTryAgainButton")
                     }
@@ -449,23 +449,10 @@ struct CourseSettingsView: View {
         // settings may have changed while Planning was shown.
         .onChange(of: NSDictionary(dictionary: course.configuration.values), initial: true) {
             settingsSession.autosave(for: course).valuesChanged()
+            forgetWhereDeploysNoLongerGo()
         }
-        .alert(
-            CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode),
-            isPresented: Bindable(settingsSession).couldNotBeSaved
-        ) {
-            Button("OK") {}
-        } message: {
-            Text(CourseSettingsWording.couldNotBeSavedMessage)
-        }
-        .settingPutBackAlert(offer: Bindable(settingsSession).putBackOffer) { answer, shown in
-            if answer == .notNow {
-                ActivityTrail.note(.settingsCouldNotBeSaved, SettingStopTrail.notNow(setting: shown.setting, course: course.code))
-            }
-            if answer == .putItBack, let refused = putBackKeepingWhatIsTyped(shown) {
-                saveProblem = refused
-            }
-        }
+        // The two alerts of a change that was not written are the page's
+        // (`CourseDetailContent`): Planning may be showing by then.
         .sheet(isPresented: $isShowingFoldersHelp) {
             SpecialFoldersHelpView(course: course)
         }
@@ -717,12 +704,27 @@ struct CourseSettingsView: View {
         return RemovalTrail.inCourseSettings(courseCode: course.code, list: list)
     }
 
-    /// Try Again, beside the sentence for a change refused because another
-    /// was under way.
-    func tryARefusedChangeAgain() {
-        saveProblem = nil
-        settingsSession.canTryAgain = false
-        settingsSession.autosave(for: course).writeWhatWasNotKept()
+    /// Try Again, beside the sentence for a change that is not written. The
+    /// sentence goes when it is.
+    func tryAgain() {
+        settingsSession.autosave(for: course).writeWhatWasNotKept(evenWhileEdited: true)
+    }
+
+    /// The settings were read again or changed: the strip drops what it says
+    /// of a deploy that no longer goes there, as after an Edit > Undo.
+    func forgetWhereDeploysNoLongerGo() {
+        guard let saveNotice else {
+            return
+        }
+        let saved: CourseConfiguration = CourseConfiguration(
+            values: course.configuration.savedValues, lastSavedData: Data()
+        )
+        let stillTrue: SettingsSaveNotice? = saveNotice.keepingDeploys(
+            goingTo: SettingsSaveNotice.destinationsNow(of: saved)
+        )
+        if stillTrue != saveNotice {
+            self.saveNotice = stillTrue
+        }
     }
 
     /// Writes one finished change as one step (#986), for the autosave,
@@ -747,8 +749,6 @@ struct CourseSettingsView: View {
     /// trail line for what was written. What it could not do and has not said
     /// itself is `.failed`.
     func writeSettings(only change: SettingsAutosave.Change) async -> SettingsAutosave.Outcome {
-        saveProblem = nil
-        settingsSession.canTryAgain = false
         // The file's bytes before this write: which settings a write that
         // cannot finish would put back, and what they held (#899).
         let bytesBefore: Data? = try? Data(contentsOf: course.configFileURL)
@@ -769,6 +769,7 @@ struct CourseSettingsView: View {
             var hiddenAfter: [String] = []
             var printingAfter: SettingsSaveNotice.PrintingSnapshot? = nil
             var scheduledDeploysAtSave: [SettingsSaveNotice.ScheduledDeployAtSave] = []
+            var destinationsNow: [String] = []
             // A folder added is made in the same step as its name reaches
             // the list, and the step is Add Folder's (#986).
             let addedFolders: [SettingsAutosave.AddedFolder] = change.folders
@@ -788,6 +789,7 @@ struct CourseSettingsView: View {
                 whileTheFileIsShown: {
                     hiddenAfter = course.configuration.hiddenItems
                     printingAfter = SettingsSaveNotice.PrintingSnapshot(course.configuration)
+                    destinationsNow = SettingsSaveNotice.destinationsNow(of: course.configuration)
                     scheduledDeploysAtSave = SettingsSaveNotice.scheduledDeploysAtSave(
                         before: onDisk,
                         saved: course,
@@ -817,7 +819,8 @@ struct CourseSettingsView: View {
                 notice, after: saveNotice,
                 stillToCome: SettingsSaveNotice.scheduledDeploysStillToCome(
                     courseCode: course.code, workingFolder: URL(fileURLWithPath: workingFolderPath)
-                )
+                ),
+                destinationsNow: destinationsNow
             )
             var printingBefore: SettingsSaveNotice.PrintingSnapshot? = nil
             if let onDisk {
@@ -838,6 +841,7 @@ struct CourseSettingsView: View {
             // to be put back, never a sentence naming the file (#899).
             // Only what this write asked for: what is half typed, or waits
             // its turn, is no part of the offer (#986).
+            settingsSession.nothingToTryAgain()
             putBackOffer = CourseSettingsView.putBackOffer(
                 seq: seq, before: bytesBefore ?? Data(),
                 wanted: change.applied(to: course.configuration.savedValues)
@@ -851,10 +855,9 @@ struct CourseSettingsView: View {
             // because the list was held by another change: Round 27's
             // sentence (#899 u7-24), told by type.
             if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
-                saveProblem = RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(
+                settingsSession.offerTryAgain(RefusedForAnotherChange.said(RefusedForAnotherChange.saveCourseSettings(
                     course: course.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
-                ))
-                settingsSession.canTryAgain = true
+                )))
                 ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
                 return .refused
             }
@@ -927,6 +930,23 @@ struct CourseSettingsView: View {
             return nil
         }
         return "Could not save: " + JournaledStepError.notMade.localizedDescription
+    }
+
+    /// The answer to the offer to put a stopped write back. A change that
+    /// waited behind that write is written after Put It Back; otherwise Try
+    /// Again is there for it.
+    func answerTheOffer(_ answer: SettingPutBackAnswer, to offer: SettingPutBackOffer) {
+        let somethingWaits: Bool = settingsSession.autosave(for: course).hasSomethingToTryAgain
+        if answer == .notNow {
+            ActivityTrail.note(.settingsCouldNotBeSaved, SettingStopTrail.notNow(setting: offer.setting, course: course.code))
+            if somethingWaits {
+                settingsSession.offerTryAgain(CourseSettingsWording.couldNotBeSavedTitle(course: course.displayCode))
+            }
+        }
+        if answer == .putItBack, let refused = putBackKeepingWhatIsTyped(offer) {
+            saveProblem = refused
+            settingsSession.canTryAgain = somethingWaits
+        }
     }
 
     /// Put It Back, with what is being typed left in its field (#986).
