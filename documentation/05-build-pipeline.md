@@ -5881,9 +5881,12 @@ simply publish. It is a contract case (`whenShown`) so that nobody
 
 ### What is shown
 
-`base` is the existing title (`ICS3U-S1`); the marker appends `" — Edited"`
-— em dash, spaces either side, capital E, all of it Pages'. Contract cases
-in `publishedFreshness.marker`.
+`base` is the section as a teacher says it (`ICS3U Section 1`, #996); the
+marker appends `" — Edited"` — em dash, spaces either side, capital E, all of
+it Pages'. Contract cases in `publishedFreshness.marker`. The title bar only:
+sentences go on naming the section `ICS3U-S1`. With no course or section
+selected, the title is the working folder's name as the Finder shows it
+(`publishedFreshness.windowTitle`; `MainWindowTitle.swift` on the Mac).
 
 **A section that has never published shows NO marker.** Pages does the
 opposite (`Untitled 3 — Edited` on a document never saved), and it was

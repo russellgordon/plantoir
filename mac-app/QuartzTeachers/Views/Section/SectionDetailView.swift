@@ -331,11 +331,13 @@ struct SectionDetailView: View {
         return "\(course.displayCode)-S\(sectionNumber)"
     }
 
-    /// What the window's title bar says — the name, plus the marker when
-    /// there is something unpublished.
+    /// What the window's title bar says: "ICS3U Section 1", plus the marker
+    /// when there is something unpublished. Its own form of the name (#996),
+    /// never `sectionName`, which the sentences go on using.
     var titleText: String {
-        return SectionPublishState.windowTitle(
-            base: sectionName,
+        return MainWindowTitle.section(
+            courseShown: course.displayCode,
+            sectionNumber: sectionNumber,
             hasUnpublishedEdits: hasUnpublishedEdits
         )
     }
