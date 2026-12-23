@@ -185,9 +185,10 @@ def read_dmg_version(dmg: Path) -> tuple[str, str]:
 # window (the slice-2 review's M1): a label for the OTHER platform, and the
 # Downloads section with its SHA-256 table. The cut-release skill writes the
 # notes in exactly this shape ("Write the notes"), and marks platform-only
-# lines "(Windows)" / "(macOS)".
+# lines "(Windows)" / "(Mac)"; until #841 the second was "(macOS)", which
+# the notes of an older release can still carry.
 OTHER_PLATFORM_LABEL = "(Windows)"
-OWN_PLATFORM_LABEL = "(macOS)"
+OWN_PLATFORM_LABELS = ("(Mac)", "(macOS)")
 SECTIONS_NOT_SHOWN = ("downloads",)
 
 # The one-platform sentence the skill requires ("Windows: no changes — the
@@ -238,8 +239,8 @@ def notes_for_the_mac(notes_markdown: str) -> list[str]:
     """The approved notes, less what a Mac's update window must not show:
     the Downloads section (its checksum table and the line under it), every
     line labelled for Windows, the "Windows: …" status sentence wherever it
-    sits in the first paragraph, and table rows anywhere. "(macOS)" labels are
-    dropped, since every line in this window is about the Mac."""
+    sits in the first paragraph, and table rows anywhere. "(Mac)" and "(macOS)"
+    labels are dropped, since every line in this window is about the Mac."""
     kept: list[str] = []
     skipping_section = False
     for raw in notes_markdown.splitlines():
@@ -265,7 +266,9 @@ def notes_for_the_mac(notes_markdown: str) -> list[str]:
         line = OTHER_PLATFORM_SENTENCE.sub("", line).rstrip()
         if line == "" and raw.strip() != "":
             continue
-        kept.append(line.replace(" " + OWN_PLATFORM_LABEL, "").replace(OWN_PLATFORM_LABEL, "").rstrip())
+        for label in OWN_PLATFORM_LABELS:
+            line = line.replace(" " + label, "").replace(label, "")
+        kept.append(line.strip())
     return kept
 
 

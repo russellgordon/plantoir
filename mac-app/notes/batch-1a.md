@@ -21,3 +21,13 @@ copy and any token code. The "Deploying to ..." line is no longer printed before
 routes, 10 sign-out routes that go on. The token code itself was not run: it clears this Mac's Keychain.
 Contract: only the `why` of `deployExtras` "--logout" changed. Windows copies nothing.
 Known before and unchanged on both platforms: a folder course with NO folder chosen says that first.
+
+## #841: the owed Mac piece DONE; the issue stays open for the Windows feed (#857)
+
+`website/update_feed.py` drops "(Mac)" as well as "(macOS)" from the Mac's update window. The cut-release
+skill labels with "(Mac)" and names the route for rewording more than the newest release.
+Test: `website/test_update_feed.py` `MacUpdateWindowNotesTests` (seen red). The published notes of 1.9.3
+and 1.9.0, read from GitHub and rendered, match `macos-notes.html`. `UpdateFeedTests` in the same file was
+not run: it needs Sparkle's tools fetched into this worktree and makes disk images.
+Still owed on the issue: Check for Updates… looked at on an installed copy older than 1.9.3.
+Nothing public was changed.
