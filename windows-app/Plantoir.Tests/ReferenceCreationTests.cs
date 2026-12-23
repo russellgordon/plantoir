@@ -256,6 +256,10 @@ public sealed class ReferenceCreationTests : IDisposable
 
         Assert.Equal(UndoOutcomeKind.Redone, List().Door().Redo().Kind);
         Assert.Equal("A loop repeats work.", File.ReadAllText(Path.Combine(Landed, "Concepts", "Loops.md")).Trim());
+        // Undo lifts the lock with the folder it takes out; the window's read of
+        // the folder after a Redo locks the course again, as after any other.
+        var course = new Course("ICS3U-2026", Landed, CourseConfiguration.Load(Path.Combine(Landed, "course_config.json")));
+        ReferenceCourseUpkeep.BringUpToDate(Workspace, [course]);
         Assert.True(ReferenceLock.IsLocked(Path.Combine(Landed, "Concepts", "Loops.md")));
     }
 
