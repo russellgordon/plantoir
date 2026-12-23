@@ -22,7 +22,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     private Thread? _readerThread;
     private Thread? _exitThread;
     // Which run is current (#1016 review): bumped by every start, and carried
-    // by each finish the reader and exit watcher post, so a finish that
+    // by each finish posted, so a finish that
     // arrives after the next run has started (a build's late second finish
     // landing on its deploy leg) finishes nothing.
     private int _runNumber;
@@ -410,8 +410,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // NOT reliably closed when the child exits — WSL leaves a background
         // process holding it open — so waiting on end-of-stream alone can hang
         // forever and the "Done" state would never appear. When the process
-        // exits we close the pseudo console (unblocking the reader) and finish.
-        _exitThread = new Thread(() => ExitWatch(process, readerThread, thisRun)) { IsBackground = true };
+        // exits we close the pseudo console: what it still holds is passed on
+        // and the reader comes to the end of the stream, and only the reader
+        // finishes the run (#1100), so the last line is never lost.
+        _exitThread = new Thread(() => ExitWatch(process)) { IsBackground = true };
         _exitThread.Start();
     }
 
@@ -422,27 +424,27 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         var chars = new char[16384];
         while (true)
         {
+            BeforeEachOutputReadForTests?.Invoke();
             int count = process.ReadOutput(buffer);
             if (count <= 0) break;
             int charCount = decoder.GetChars(buffer, 0, count, chars, 0);
             BufferOutput(new string(chars, 0, charCount));
         }
-        // End of stream (the console closed on its own — the common case).
+        // End of stream: everything the script said has been read, so the run
+        // may finish. The only place that finishes one that ended by itself.
         process.WaitForExit(10_000);
         int exitCode = process.ExitCode ?? -1;
         Post(() => FinishRunNumber(runNumber, exitCode));
     }
 
-    private void ExitWatch(ConPtyProcess process, Thread readerThread, int runNumber)
+    private static void ExitWatch(ConPtyProcess process)
     {
         process.WaitForExit(-1);          // block until the child actually exits
-        int exitCode = process.ExitCode ?? -1;
-        process.ClosePty();               // unblock the reader so it drains and ends
-        // THIS run's reader, not the field: by now the field may hold the
-        // next run's.
-        readerThread.Join(3000);          // let the final output flush through first
-        Post(() => FinishRunNumber(runNumber, exitCode));
+        process.ClosePty();               // the reader reads what is left, then its end of stream finishes the run
     }
+
+    /// <summary>#1100: a test holds the reader back here, as a busy computer can.</summary>
+    internal Action? BeforeEachOutputReadForTests { get; set; }
 
     /// <summary>Makes the next run the current one and returns its number.</summary>
     private int BeginRunNumber()
@@ -462,8 +464,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// <summary>
     /// Finishes run <paramref name="runNumber"/> if it is still the current
     /// run, and does nothing if another has started since (#1016 review):
-    /// both the reader and the exit watcher post a finish, and the second
-    /// can arrive after a deploy leg has started on this runner. Without the
+    /// the reader's finish of a run already force-finished
+    /// (<see cref="WaitUntilFinishedOrKill"/>) can arrive after a deploy leg
+    /// has started on this runner. Without the
     /// check it finished the deploy with the build's exit code, disposed the
     /// deploy's process and let its leg report success.
     /// </summary>
@@ -715,8 +718,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     private void FinishRun(int runNumber, int exitCode)
     {
-        // Either the reader (EOF) or the exit watcher can get here first;
-        // only the first one finishes, and only while its run is current.
+        // The reader (end of stream) or a bounded wait's force-finish can get
+        // here first; only the first one finishes, and only while its run is current.
         if (runNumber == 0 || Interlocked.CompareExchange(ref _unfinishedRun, 0, runNumber) != runNumber) return;
         _promptCheck?.Cancel();
         if (IsAwaitingInput) { IsAwaitingInput = false; Notify(nameof(IsAwaitingInput)); }
