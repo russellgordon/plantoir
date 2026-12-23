@@ -8347,7 +8347,7 @@ assistant's window keeps its own list. Opening another folder in the window
 makes a new runner, and the old folder's undo list goes with it.
 
 **Class dates first.** Add Class…, Re-date Classes…, Roll Over…
- and Make Room for Classes… need them. With none on file the SECTION WINDOW shows its own class
+and Make Room for Classes… need them. With none on file the SECTION WINDOW shows its own class
 dates sheet with the reason line, and the item runs once they are written —
 never `SectionSchedulePrompt.shared`, whose offer only the assistant's window
 shows: an offer left there asked into nothing and then appeared, stale, the
@@ -22689,7 +22689,7 @@ op in the rollover's step (seam 2, an `external` op).
 
 ### U3b: the rollover as one step (#899, #959)
 
-Roll Over to a New Year (Section ▸ Roll Over…, the built-in
+Roll Over (Classes ▸ Roll Over…, the built-in
 window's rollover, an outside assistant's `re_date_classes` with
 `rollover`/`website`) is ONE step, key `rollOver`, made through the door
 that takes every kind (`JournaledWrite.perform(ops:)`, from

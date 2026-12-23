@@ -5233,9 +5233,25 @@ final class AssistToolRunner {
 
     /// The custom domains a rollover onto a new website asks about, with the
     /// answers the menu's sheet sent. An assistant has no way to ask yet, so
-    /// from there one with a domain is never settled.
+    /// from there one with a domain is never settled, whatever the website
+    /// rule offers the menu, and not before its first answer either: the
+    /// dates would move ahead of a choice it then refuses.
     private func domainsOfTheRollover(_ arguments: [String: Any], _ located: Located) -> DomainsOfARollover {
-        guard isARollover(arguments), websiteAnswer(arguments, located) == "new" else {
+        guard isARollover(arguments) else {
+            return .settled([])
+        }
+        let answer: String = websiteAnswer(arguments, located)
+        if surface != .menu {
+            let needsTheMenu: Bool = RollOverCustomDomain.anAssistantNeedsTheMenu(
+                website: RollOverFromTheMenu.website(forSection: located.sectionNumber, in: located.course, today: today),
+                answer: answer,
+                hasADomain: !RollOverCustomDomain.questions(
+                    forSection: located.sectionNumber, in: located.course.configuration
+                ).isEmpty
+            )
+            return needsTheMenu ? .needsTheMenu : .settled([])
+        }
+        guard answer == "new" else {
             return .settled([])
         }
         let asked: [RollOverCustomDomain.Question] = RollOverFromTheMenu.domainsAskedAbout(
@@ -5246,8 +5262,7 @@ final class AssistToolRunner {
         if asked.isEmpty {
             return .settled([])
         }
-        guard surface == .menu,
-              let sent = arguments[AssistToolRunner.menuCustomDomainsArgument] as? [String: Any],
+        guard let sent = arguments[AssistToolRunner.menuCustomDomainsArgument] as? [String: Any],
               let answered = RollOverCustomDomain.answered(asked, with: sent) else {
             return .needsTheMenu
         }

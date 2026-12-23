@@ -79,6 +79,7 @@ final class RollOverCustomDomainTests: XCTestCase {
         var sent: [String: [String: String]] = [:]
         if let answer {
             sent["netlify"] = answer
+            sent["netlify"]?["was"] = answer["was"] ?? "old.example-school.ca"
         }
         return await made.runner.run(call: SectionVerbs.rollOver(
             course: "ICS3U", section: 1, website: "new", domains: sent, planning: planning
@@ -154,6 +155,9 @@ final class RollOverCustomDomainTests: XCTestCase {
         XCTAssertFalse(question.isMarked(boxWasLeft: true), "an empty box is not wrong")
         question.typed = "ics3u 2027.school.ca"
         XCTAssertTrue(question.isMarked(boxWasLeft: false))
+        question.typed = "https://"
+        XCTAssertFalse(question.isMarked(boxWasLeft: false))
+        XCTAssertTrue(question.isMarked(boxWasLeft: true), "Continue is grey, so the box says why")
         question.typed = "ics3u"
         XCTAssertFalse(question.isMarked(boxWasLeft: false))
         XCTAssertTrue(question.isMarked(boxWasLeft: true))
@@ -255,7 +259,189 @@ final class RollOverCustomDomainTests: XCTestCase {
         }
     }
 
+    func testWhenAnAssistantNeedsTheMenuIsTheContracts() throws {
+        for contractCase in try cases("assistantsCases") {
+            XCTAssertEqual(
+                RollOverCustomDomain.anAssistantNeedsTheMenu(
+                    website: try XCTUnwrap(RollOverFromTheMenu.Website(rawValue: contractCase["website"] as? String ?? "")),
+                    answer: contractCase["answer"] as? String ?? "",
+                    hasADomain: try XCTUnwrap(contractCase["hasADomain"] as? Bool)
+                ),
+                contractCase["needsTheMenu"] as? Bool, "\(contractCase)"
+            )
+        }
+    }
+
+    /// Everything a rollover can change, as it is on the disk.
+    private func everything(_ made: AssistFixture.Made) throws -> [String] {
+        return [
+            String(decoding: try Data(contentsOf: made.course.configFileURL), as: UTF8.self),
+            rollovers.text(UndoRolloverStepTests.pagePath, in: made) ?? "none",
+            rollovers.text(UndoRolloverStepTests.markerPath, in: made) ?? "none",
+            rollovers.text(UndoRolloverStepTests.fragmentPath, in: made) ?? "none",
+            rollovers.text("courses/ICS3U/.cloudflare_sites/section1.json", in: made) ?? "none",
+        ]
+    }
+
+    /// A teacher says "roll this section over", then one of the sentences the
+    /// assistant offers: nothing is moved before the refusal, on any turn.
+    func testAnAssistantIsRefusedOnItsFirstTurnBeforeAnythingMoves() async throws {
+        for surface in [AssistToolRunner.Surface.local, AssistToolRunner.Surface.mcp] {
+            rollovers.freshList()
+            let made: AssistFixture.Made = try made(surface: surface)
+            let before: [String] = try everything(made)
+            for turn in [["rollover": "yes"], ["rollover": "yes", "website": "new"]] {
+                for tool in ["plan_re_date_classes", "re_date_classes"] {
+                    let said: AssistToolOutcome = await AssistFixture.run(tool, with: turn, on: made.runner)
+                    XCTAssertEqual(said.summary, AssistWording.rollOverDomainNeedsTheMenu(), "\(surface) \(tool) \(turn)")
+                    XCTAssertEqual(try everything(made), before, "\(surface) \(tool) \(turn)")
+                }
+            }
+            let kept: AssistToolOutcome = await AssistFixture.run(
+                "re_date_classes", with: ["rollover": "yes", "website": "same"], on: made.runner
+            )
+            XCTAssertTrue(kept.summary.contains(AssistWording.rolloverKeptTheSameWebsite), "the same address needs no answer")
+            XCTAssertEqual(try onDisk(made.course, 1), "old.example-school.ca")
+        }
+    }
+
+    /// Started in February, rolled over in September: the Cloudflare name is
+    /// from this calendar year.
+    func testAnAssistantIsRefusedWhenTheCloudflareNameIsFromThisYear() async throws {
+        let year: Int = CalendarDay.today().year
+        for surface in [AssistToolRunner.Surface.local, AssistToolRunner.Surface.mcp] {
+            for alone in [true, false] {
+                rollovers.freshList()
+                let made: AssistFixture.Made = try made(surface: surface)
+                var settings: [String: Any] = [
+                    "custom_domains": ["sections": ["section1": [
+                        "netlify": "old.example-school.ca", "cloudflare_pages": "cloud.example-school.ca",
+                    ]]],
+                ]
+                if alone {
+                    settings["deploy_target"] = "cloudflare_pages"
+                } else {
+                    settings["additional_deploy_targets"] = [["type": "cloudflare_pages"]]
+                }
+                try put(settings, into: made.course)
+                _ = try RollOverFromTheMenuTests.writeCloudflareMarker(
+                    named: "ics3u-s1-\(year)-lastname", file: "section1.json", in: made.course
+                )
+                XCTAssertEqual(
+                    RollOverFromTheMenu.website(forSection: 1, in: made.course, today: CalendarDay.today()),
+                    .aNewWebsiteWouldReuseItsAddress
+                )
+                let before: [String] = try everything(made)
+                for turn in [["rollover": "yes"], ["rollover": "yes", "website": "new"]] {
+                    for tool in ["plan_re_date_classes", "re_date_classes"] {
+                        let said: AssistToolOutcome = await AssistFixture.run(tool, with: turn, on: made.runner)
+                        XCTAssertEqual(said.summary, AssistWording.rollOverDomainNeedsTheMenu(), "\(surface) \(alone) \(tool) \(turn)")
+                        XCTAssertEqual(try everything(made), before, "\(surface) \(alone) \(tool) \(turn)")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - The settings changed under the sheet
+
+    func testAnAnswerAboutAnotherDomainIsNeverCarriedOut() async throws {
+        let made: AssistFixture.Made = try made()
+        let before: [String] = try everything(made)
+        _ = await rollOver(made, ["choice": "remove", "was": "earlier.example-school.ca"])
+        XCTAssertEqual(try everything(made), before)
+    }
+
+    func testADomainChangedUnderTheSheetIsAskedAboutAgain() {
+        let a: RollOverCustomDomain.Question = RollOverCustomDomain.Question(destination: "netlify", domain: "a.school.ca")
+        let b: RollOverCustomDomain.Question = RollOverCustomDomain.Question(destination: "cloudflare_pages", domain: "b.school.ca")
+        let newA: RollOverCustomDomain.Question = RollOverCustomDomain.Question(destination: "netlify", domain: "a2.school.ca")
+        var choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.Choice()
+        choice.answer = .startANewWebsite
+        choice.domains = [a, b]
+        choice.showTheNextDomain()
+        choice.showTheNextDomain()
+        choice.domains[1].choice = .keep
+        XCTAssertFalse(choice.mustLookAgain(atThePlan: true, now: [a, b]), "nothing changed")
+        var changed: RollOverFromTheMenu.Choice = choice
+        XCTAssertTrue(changed.mustLookAgain(atThePlan: true, now: [newA, b]))
+        XCTAssertEqual(changed.domainStep, 0)
+        XCTAssertEqual(changed.domains[0].domain, "a2.school.ca")
+        XCTAssertEqual(changed.domains[1].choice, .keep, "the other answer stays")
+        var gone: RollOverFromTheMenu.Choice = choice
+        XCTAssertTrue(gone.mustLookAgain(atThePlan: true, now: []), "the list says something untrue")
+        XCTAssertNil(gone.domainStep)
+        var passed: RollOverFromTheMenu.Choice = choice
+        XCTAssertTrue(passed.mustLookAgain(atThePlan: false, now: [newA, b]))
+        XCTAssertEqual(passed.domainStep, 0)
+        var ahead: RollOverFromTheMenu.Choice = choice
+        ahead.domainStep = nil
+        XCTAssertFalse(ahead.mustLookAgain(atThePlan: false, now: [newA, b]), "its step is still to come")
+        XCTAssertEqual(ahead.domains[0].domain, "a2.school.ca")
+        var same: RollOverFromTheMenu.Choice = choice
+        same.answer = .keepTheSameWebsite
+        XCTAssertFalse(same.mustLookAgain(atThePlan: true, now: [newA, b]), "no domain is asked about")
+    }
+
+    func testBackGoesOneDomainAtATimeWithEveryChoiceKept() {
+        var choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.Choice()
+        choice.answer = .startANewWebsite
+        choice.domains = [
+            RollOverCustomDomain.Question(destination: "netlify", domain: "a.school.ca"),
+            RollOverCustomDomain.Question(destination: "cloudflare_pages", domain: "b.school.ca"),
+        ]
+        choice.showTheNextDomain()
+        choice.domains[0].choice = .keep
+        choice.showTheNextDomain()
+        choice.domains[1].choice = .change
+        XCTAssertFalse(choice.anotherDomainFollows)
+        choice.goBack()
+        XCTAssertEqual(choice.domainStep, 0)
+        choice.goBack()
+        XCTAssertNil(choice.domainStep)
+        XCTAssertEqual(choice.domains[0].choice, .keep)
+        XCTAssertEqual(choice.domains[1].choice, .change)
+    }
+
+    func testSettingsThatCannotBeReadStopTheRollover() throws {
+        let made: AssistFixture.Made = try made()
+        let file: String = made.course.configFileURL.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file) }
+        let planned: AssistToolRunner.PlannedWebsite = made.runner.planTheWebsite(
+            ["rollover": "yes", "website": "new",
+             "custom_domains": ["netlify": ["choice": "remove", "was": "old.example-school.ca"]]],
+            course: made.course, sectionNumber: 1,
+            into: made.runner.rolloverStep(for: made.course, sectionNumber: 1)
+        )
+        XCTAssertNotNil(planned.refusedBeforeTheStep)
+    }
+
     // MARK: - Undo after a deploy
+
+    func testTheDomainAndTheRecordMoveTogetherAfterTheQuestion() async throws {
+        for deletes in [true, false] {
+            rollovers.freshList()
+            let made: AssistFixture.Made = try made()
+            _ = await rollOver(made, ["choice": "change", "domain": "new.example-school.ca"])
+            try deploySince(made)
+            let step: UndoStep = try XCTUnwrap(try rollovers.journal().read().records[1]?.step)
+            _ = rollovers.journal().undoNewest(resolveRoot: { _ in made.root })
+            _ = await UndoNewWebsiteAfterRollOver.afterTheUndo(
+                step: step, leftApart: [UndoRolloverStepTests.markerPath], root: made.root, course: "ICS3U", section: 1,
+                ask: { _, _ in return deletes }, tellNotDeleted: { _, _ in return false }, host: DeletingHost()
+            )
+            _ = rollovers.journal().redoNewest(resolveRoot: { _ in made.root })
+            XCTAssertEqual(try onDisk(made.course, 1), "new.example-school.ca", "Redo, deletes: \(deletes)")
+            XCTAssertEqual(
+                rollovers.text(UndoRolloverStepTests.markerPath, in: made), deletes ? nil : UndoRolloverStepTests.thisYear
+            )
+            _ = rollovers.journal().undoNewest(resolveRoot: { _ in made.root })
+            XCTAssertEqual(
+                try onDisk(made.course, 1), deletes ? "old.example-school.ca" : "new.example-school.ca", "Undo again"
+            )
+        }
+    }
 
     func testAfterADeployAnUndoLeavesTheDomainWithTheNewWebsite() async throws {
         for answer in [["choice": "remove"], ["choice": "change", "domain": "new.example-school.ca"]] {
@@ -304,6 +490,31 @@ final class RollOverCustomDomainTests: XCTestCase {
     // MARK: - Course Settings open meanwhile
 
     /// Another window's Course Settings, open on the same file.
+    func testThisSectionsOwnBoxHalfTypedNeverBringsTheOldDomainBack() async throws {
+        for row in [(typed: "half", after: ""), (typed: "ha lf.ca", after: ""), (typed: "own.example.ca", after: "own.example.ca")] {
+            rollovers.freshList()
+            let made: AssistFixture.Made = try made()
+            let other: Course = Course(
+                code: made.course.code, directoryURL: made.course.directoryURL,
+                configuration: try CourseConfiguration(contentsOf: made.course.configFileURL)
+            )
+            let model: WorkspaceModel = WorkspaceModel(defaults: try XCTUnwrap(UserDefaults(suiteName: "RollOverCustomDomainTests")))
+            model.courses = [other]
+            let autosave: SettingsAutosave = CourseSettingsSession().autosave(for: other)
+            let field: UUID = UUID()
+            autosave.editBegan(field: field, key: "custom_domains")
+            other.configuration.setCustomDomain(row.typed, forSection: 1, destinationType: "netlify")
+            autosave.valuesChanged()
+            _ = await rollOver(made, ["choice": "remove"])
+            WorkspaceModel.followTheFile(at: made.course.configFileURL, except: made.course.configuration, in: [model])
+            autosave.valuesChanged()
+            autosave.fieldWasLeft(field: field)
+            await autosave.untilEverythingIsWritten()
+            XCTAssertEqual(try onDisk(made.course, 1), row.after, row.typed)
+            XCTAssertEqual(other.configuration.customDomain(forSection: 1, destinationType: "netlify"), row.after, row.typed)
+        }
+    }
+
     private func settingsOpen(whileTyping typed: String?, focus: Bool) async throws {
         let made: AssistFixture.Made = try made()
         let other: Course = Course(

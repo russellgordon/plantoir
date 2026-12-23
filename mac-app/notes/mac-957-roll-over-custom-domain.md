@@ -39,9 +39,18 @@ CONTRACT COMMIT 540af5f09
 - Radio buttons: "Consider using radio buttons if you need to present a set of more than two mutually exclusive options."
 - Text fields: "The appropriate time to check the data depends on the context: when entering an email address, it's best to validate when people switch to another field". "it can also be useful to include a separate label describing the field".
 
+## After the review (2026-12-23-pm-review-957)
+
+- **M1**: an assistant hands every rollover onto a new address to the menu, also when the Cloudflare name is from this calendar year (`anAssistantNeedsTheMenu`, contract `assistantsCases`).
+- **M2**: it is refused on the first turn, before any date moves, so "Nothing was changed" is true and no new words are needed. "The same address" still goes through.
+- **LOW 1**: an answer names the domain it was about (`was` in the call). When the settings hold another by Continue or Roll Over, the sheet shows that domain's step again and says nothing (`mustLookAgain`, contract `changedUnderTheSheet`).
+- **LOW 4**: a box holding only "https://" is marked when it is left. **LOW 5**: documentation 09. **LOW 6**: the missing tests, except two services with one deployed, whose outcome is a question for Russell.
+- **LOW 2 and LOW 3 not built**: each needs words. A domain Delete Website could not put back is only on the trail; the change's name and the trail lines that say "last year" or "to a new year".
+- Windows copies the same: `assistantsCases`, `changedUnderTheSheet`, `was`.
+
 ## Tests
 
-- `RollOverCustomDomainTests` (12): green. Written beside the product code, so seen red afterwards: with the settings, undo and assistant fixes taken out, 5 of the 12 fail; with only the Delete Website fix taken out, its own test fails.
+- `RollOverCustomDomainTests` (21, 12 before the review): green. Written beside the product code, so seen red afterwards: with the settings, undo and assistant fixes taken out, 5 of the first 12 fail; with only the Delete Website fix taken out, its own test fails.
 - Also green: the Undo step, writer scan, sweep, Edit menu, contract, settings autosave, two-window, menu layout and voice, and other Roll Over classes; Help's own checks.
 - **Nobody has looked at the sheet on screen.** Measured in a view 520 points wide with the box and its red line showing: the step is 252 points tall, and each choice's grey line is whole (Keep it wraps to two).
 
@@ -53,7 +62,7 @@ Must-fail rows, one at a time against `RollOverCustomDomainTests`:
 | `WorkspaceModel.followTheFile`: `rebaseOnTheFile` | `testSettingsOpenWithADomainHalfTyped…` |
 | `UndoCheck.plan`: the `goesWithTheWebsiteRecords` skip | `testAfterADeployAnUndoLeavesTheDomainWithTheNewWebsite` |
 | `afterTheUndo`: `putTheDomainBack` | `testDeleteWebsitePutsTheDomainBackAndKeepWebsiteLeavesIt` (seen red alone) |
-| `domainsOfTheRollover`: `surface == .menu` | `testAnAssistantNeverGuessesAndNothingIsChanged` |
+| `domainsOfTheRollover`: the `surface != .menu` block | `testAnAssistantNeverGuessesAndNothingIsChanged` |
 
 The first three and the last were seen red together, not one by one.
 

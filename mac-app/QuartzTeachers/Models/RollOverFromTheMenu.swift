@@ -111,6 +111,45 @@ nonisolated enum RollOverFromTheMenu {
             domainStep = (domainStep ?? -1) + 1
         }
 
+        /// Whether the teacher must look at a domain's step again, because the
+        /// settings changed under the sheet: `now` is what they hold.
+        mutating func mustLookAgain(atThePlan: Bool, now: [RollOverCustomDomain.Question]) -> Bool {
+            let askedBefore: [RollOverCustomDomain.Question] = domainsAskedAbout
+            var asTheyAreNow: [RollOverCustomDomain.Question] = []
+            var firstNotAnswered: Int? = nil
+            for question in now {
+                var kept: RollOverCustomDomain.Question = question
+                var isNew: Bool = true
+                for earlier in domains where earlier.destination == question.destination && earlier.domain == question.domain {
+                    kept = earlier
+                    isNew = false
+                }
+                if isNew && firstNotAnswered == nil {
+                    firstNotAnswered = asTheyAreNow.count
+                }
+                asTheyAreNow.append(kept)
+            }
+            domains = asTheyAreNow
+            if domainsAskedAbout == askedBefore {
+                return false
+            }
+            if atThePlan {
+                domainStep = firstNotAnswered
+                return true
+            }
+            guard let showing = domainStep else {
+                return false
+            }
+            if let firstNotAnswered, firstNotAnswered <= showing {
+                domainStep = firstNotAnswered
+                return true
+            }
+            if showing >= domains.count {
+                domainStep = domains.isEmpty ? nil : domains.count - 1
+            }
+            return false
+        }
+
         /// Back: one step, every choice kept.
         mutating func goBack() {
             guard let showing = domainStep else {

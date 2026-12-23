@@ -77,9 +77,9 @@ nonisolated enum RollOverCustomDomain {
         /// The answer as the call carries it.
         @MainActor var sent: [String: String] {
             if choice == .change {
-                return ["choice": choice.rawValue, "domain": newDomain]
+                return ["choice": choice.rawValue, "was": domain, "domain": newDomain]
             }
-            return ["choice": choice.rawValue]
+            return ["choice": choice.rawValue, "was": domain]
         }
 
         // MARK: - Functions
@@ -109,7 +109,13 @@ nonisolated enum RollOverCustomDomain {
         /// Whether the box is marked: a space at once, anything else that
         /// cannot be a domain when the box is left.
         @MainActor func isMarked(boxWasLeft: Bool) -> Bool {
-            if newDomain.isEmpty || CourseConfiguration.canBeAnAddress(newDomain) {
+            if typed.trimmingCharacters(in: .whitespaces).isEmpty {
+                return false
+            }
+            if newDomain.isEmpty {
+                return boxWasLeft
+            }
+            if CourseConfiguration.canBeAnAddress(newDomain) {
                 return false
             }
             return boxWasLeft || newDomain.contains(" ")
@@ -137,13 +143,24 @@ nonisolated enum RollOverCustomDomain {
         return questions
     }
 
+    /// Whether an assistant hands this rollover to the menu, before anything
+    /// is written (the contract's `assistantsCases`).
+    static func anAssistantNeedsTheMenu(
+        website: RollOverFromTheMenu.Website, answer: String, hasADomain: Bool
+    ) -> Bool {
+        let isOnAWebsite: Bool = website == .asked || website == .aNewWebsiteWouldReuseItsAddress
+        return isOnAWebsite && hasADomain && answer != "same"
+    }
+
     /// The answers a call carries put into the questions, or nil when one is
-    /// missing or could not have been chosen in the sheet.
+    /// missing, is about another domain, or could not have been chosen in the
+    /// sheet.
     @MainActor
     static func answered(_ questions: [Question], with sent: [String: Any]) -> [Question]? {
         var answered: [Question] = []
         for question in questions {
             guard let answer = sent[question.destination] as? [String: Any],
+                  answer["was"] as? String == question.domain,
                   let choice = Choice(rawValue: answer["choice"] as? String ?? "") else {
                 return nil
             }

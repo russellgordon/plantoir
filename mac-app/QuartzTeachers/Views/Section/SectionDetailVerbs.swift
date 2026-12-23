@@ -397,6 +397,11 @@ extension SectionDetailView {
             planCall = SectionVerbs.reDateClasses(course: code, section: sectionNumber, planning: true)
             model.pendingCall = SectionVerbs.reDateClasses(course: code, section: sectionNumber, planning: false)
         case .rollOver:
+            if model.rollOver.mustLookAgain(
+                atThePlan: false, now: RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
+            ) {
+                return
+            }
             guard let website = model.rollOver.websiteSent else {
                 return
             }
@@ -479,6 +484,13 @@ extension SectionDetailView {
     func goAhead(_ model: SectionVerbSheetModel) {
         guard let verbs = workspace.sectionVerbs(), let call = model.pendingCall, let item = model.item else {
             verbSheet = nil
+            return
+        }
+        if model.kind == .rollOver && model.rollOver.mustLookAgain(
+            atThePlan: true, now: RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
+        ) {
+            // An answer is about one domain, and the settings hold another now.
+            model.stage = .choosing
             return
         }
         model.stage = .working
