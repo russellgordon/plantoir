@@ -979,10 +979,10 @@
   },
   "section-look-1": {
    "page": "section-look",
-   "shows": "A Section Settings part with the colour scheme and its sample",
+   "shows": "Section Settings, with a small preview of each section and the colour scheme",
    "labels": [
-    "Colour scheme",
-    "Preview:"
+    "Settings for",
+    "Colour scheme"
    ],
    "expectText": [],
    "awaiting_capture": true,
@@ -992,7 +992,7 @@
   },
   "section-look-2": {
    "page": "section-look",
-   "shows": "The fonts with their sample sentences",
+   "shows": "The fonts, with the code font's sample line",
    "labels": [
     "Header & body fonts",
     "Code font"

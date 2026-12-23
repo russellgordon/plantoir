@@ -67,6 +67,16 @@ enum CourseSettingsWording {
     nonisolated static let couldNotBeSavedMessage: String =
         "Make sure your working folder is available and has free space, then try again."
 
+    /// The sample words in every section's preview (#986), each line with the
+    /// part of it drawn as a link.
+    nonisolated static let sectionPreviewWelcome: String =
+        "Welcome! This is where to find today’s class and everything we have done so far."
+    nonisolated static let sectionPreviewWelcomeLink: String = "today’s class"
+    nonisolated static let sectionPreviewStart: String = "Start with Unit 2, Day 1."
+    nonisolated static let sectionPreviewStartLink: String = "Unit 2, Day 1"
+    nonisolated static let sectionPreviewSearch: String = "Search"
+    nonisolated static let sectionPreviewSidebar: [String] = ["All Classes", "Concepts", "Tasks"]
+
     // MARK: - Functions
 
     /// That alert's title; `course` is the code as the teacher sees it.

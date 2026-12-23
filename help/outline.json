@@ -1615,7 +1615,7 @@
      "about": "Course Settings' course-wide parts (Overall, Deploying, Footer, Printing, Content Structure, Marks, Sidebar Visibility), and that each change is saved as it is made.",
      "steps": [
       "Select the course row: its settings show (a Settings and Planning tab bar appears only when Claude Code, Codex or GitHub Copilot is installed)",
-      "The parts in order: Overall (Course name, Language and region, read times, the coverage map, the unit word), Deploying, Footer, Printing, Content Structure, Marks, Sidebar Visibility, then one part per section (link section-look)",
+      "The parts in order: Overall (Course name, Language and region, read times, the coverage map, the unit word), Deploying, Footer, Printing, Content Structure, Marks, Sidebar Visibility, then Section Settings (link section-look)",
       "Each change is saved as it is made; Edit > Undo takes it back",
       "A running preview keeps the settings it started with; after a change while previewing, a notice with a Preview button appears",
       "Renaming the unit word or a folder happens in its own sheet"
@@ -1677,23 +1677,23 @@
      "question": "Where do I change a section's colours, fonts or header emoji?",
      "about": "Each section's own look in Course Settings: header emoji, colour scheme, fonts, code font, site title markers.",
      "steps": [
-      "Select the course; in Course Settings find the part for that section (Section 1 Settings)",
-      "Header emoji, Colour scheme (with its sample), Header & body fonts, Code font",
+      "Select the course; in Course Settings, under Section Settings, choose the section with the Settings for button, or click its small preview",
+      "Header emoji, Colour scheme and Header & body fonts (the section's small preview shows them), Code font (with its sample)",
       "Show section marker in the site title; Show the grade in the site title",
       "New Course sets one choice for every section; each section can differ afterwards",
       "Preview again to see it"
      ],
      "pictures": [
       {
-       "shows": "A Section Settings part with the colour scheme and its sample",
+       "shows": "Section Settings, with a small preview of each section and the colour scheme",
        "labels": [
-        "Colour scheme",
-        "Preview:"
+        "Settings for",
+        "Colour scheme"
        ],
        "scene": "section-look-1"
       },
       {
-       "shows": "The fonts with their sample sentences",
+       "shows": "The fonts, with the code font's sample line",
        "labels": [
         "Header & body fonts",
         "Code font"

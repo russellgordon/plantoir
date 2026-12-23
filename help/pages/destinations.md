@@ -62,8 +62,8 @@ A deploy then sends the website to each place, one after another. If one of them
 
 A section's website can use an address on a domain that you or your school owns. An example is `ics3u.yourschool.ca`. Plantoir does not set the domain up. You set it up in Cloudflare or in Netlify first, so that the website already answers there. Then you tell Plantoir, so that it uses that address.
 
-1. Select the course, and scroll to the end of its settings. There is one part for each section, headed with the section's number.
-2. In that section's part, open {{control:sectionSettingsAdvanced}}.
+1. Select the course, and scroll to {{control:courseSettingsSectionSettingsPart}} at the end of its settings. Choose the section with the {{control:sectionSettingsFor}} button.
+2. Open {{control:sectionSettingsAdvanced}}.
 3. Type the domain in the {{control:sectionSettingsCustomDomain}} field. If you paste a whole address, Plantoir keeps only the domain.
 
 After the section's next deploy, the link to the live website uses your domain. Leave the field empty to use the address that Cloudflare or Netlify gives.

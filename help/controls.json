@@ -1250,6 +1250,20 @@
    },
    "windows": null
   },
+  "courseSettingsSectionSettingsPart": {
+   "label": "Section Settings",
+   "mac": {
+    "say": "shared-rules#courseSettingsWording.sectionSettingsHeader"
+   },
+   "windows": null
+  },
+  "sectionSettingsFor": {
+   "label": "Settings for",
+   "mac": {
+    "say": "shared-rules#courseSettingsWording.settingsForLabel"
+   },
+   "windows": null
+  },
   "sectionSettingsColourScheme": {
    "label": "Colour scheme",
    "mac": {

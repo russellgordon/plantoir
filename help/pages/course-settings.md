@@ -51,7 +51,7 @@ The parts come in this order.
 | {{control:courseSettingsContentStructurePart}} | The lists of folders and files that every section shares, and that each section has for itself. |
 | {{control:courseSettingsMarksPart}} | {{control:foldersWhoseWorkCountsForMarks}}, with a link under it to the list of folders Plantoir uses. |
 | {{control:courseSettingsSidebarVisibilityPart}} | A table with three columns: {{control:sidebarVisibilityHideColumn}}, {{control:sidebarVisibilityExpandableColumn}} and {{control:sidebarVisibilityFolderOrFileColumn}}. Each folder or file has a row, with a tick box in the first two columns. |
-| One part for each section | How that section's website looks, and its {{control:sectionSettingsAdvanced}} fold-down. |
+| {{control:courseSettingsSectionSettingsPart}} | How each section's website looks. The {{control:sectionSettingsFor}} button chooses the section. This part also has the {{control:sectionSettingsAdvanced}} fold-down. |
 
 A club has one more part, {{control:courseSettingsClassPagesPart}}, after the first. It shows the words chosen when the club was made, and they cannot be changed there. A club's first part also has a field for its short label.
 
