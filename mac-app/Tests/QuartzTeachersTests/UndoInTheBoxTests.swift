@@ -1,4 +1,6 @@
 import AppKit
+import ObjectiveC
+import Observation
 import SwiftUI
 import XCTest
 @testable import QuartzTeachers
@@ -38,6 +40,40 @@ final class UndoInTheBoxTests: XCTestCase {
 
         func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
             return undoManager
+        }
+    }
+
+    /// Whether the sidebar's rename field is open beside the form.
+    @Observable
+    final class Renaming {
+
+        // MARK: - Stored properties
+
+        var isOpen: Bool = false
+    }
+
+    /// The form with the sidebar's own rename field beside it.
+    struct FormBesideTheRenameField: View {
+
+        // MARK: - Stored properties
+
+        let course: Course
+
+        let session: CourseSettingsSession
+
+        let renaming: Renaming
+
+        // MARK: - Body
+
+        var body: some View {
+            HStack(alignment: .top) {
+                if renaming.isOpen {
+                    CourseCodeField(course: course)
+                        .frame(width: 200)
+                }
+                CourseSettingsView(course: course, session: session)
+                    .disclosureGroupStyle(OpenDisclosureGroupStyle())
+            }
         }
     }
 
@@ -541,6 +577,87 @@ final class UndoInTheBoxTests: XCTestCase {
         undoManager.undo()
         XCTAssertEqual(editor.string, UndoInTheBoxTests.footer.holds + "a", "and it is not the footer's typing")
         XCTAssertFalse(undoManager.canUndo)
+    }
+
+    // MARK: - The footer left by a control that moves the keyboard itself
+
+    /// The app's own main window, off every display in the tests, or a skip
+    /// when this session has none (#315), as `UnitTestHostWindowsTests` does.
+    func appWindow() throws -> NSWindow {
+        for window in NSApp.windows where window.frameAutosaveName.hasPrefix("main-AppWindow") {
+            return window
+        }
+        throw XCTSkip("No main window in this host (a hidden or locked session, #315).")
+    }
+
+    /// Types in the footer, leaves it by `leaveTheFooter`, which has SwiftUI
+    /// move the keyboard (`@FocusState`), and chooses Undo where it lands.
+    func checkUndoAfterSwiftUIMovesTheKeyboard(line: UInt = #line, by leaveTheFooter: (Renaming) throws -> Void) throws {
+        let window: NSWindow = try appWindow()
+        let content: NSView = try XCTUnwrap(window.contentView)
+        let course: Course = try makeClub()
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = root
+        let renaming: Renaming = Renaming()
+        let page: NSView = NSHostingView(
+            rootView: FormBesideTheRenameField(course: course, session: session, renaming: renaming).environment(workspace)
+        )
+        page.frame = NSRect(x: 0, y: 0, width: 1100, height: 5000)
+        content.addSubview(page)
+        defer {
+            window.makeFirstResponder(nil)
+            page.removeFromSuperview()
+        }
+        let footer: Box = UndoInTheBoxTests.footer
+        let courseName: Box = UndoInTheBoxTests.courseName
+        let footerView: NSView = try drawn(footer, in: window)
+        let courseNameView: NSView = try drawn(courseName, in: window)
+        let menu: EditUndoCommandsModel = editMenu(for: course, in: window)
+        try type("a", into: try startTyping(in: footer, of: course, in: window))
+        let typed: String = footer.holds + "a"
+        try wait("the form has the typing", until: { return value(of: footer, in: course.configuration) == typed })
+        XCTAssertEqual(menu.item(.backward).route, .typing, line: line)
+
+        try leaveTheFooter(renaming)
+        try wait("a field has the keyboard", until: {
+            return (window.firstResponder as? NSTextView)?.isFieldEditor == true
+        })
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        XCTAssertNotEqual(menu.item(.backward).route, .typing, "the footer's typing can still be undone", line: line)
+        choose("undo", in: editor)
+        try wait("the typing is written", until: { return try valueInTheFile(of: footer, for: course) == typed })
+        try waitForEveryWrite()
+        choose("undo", in: editor)
+        try checkTheFormAndTheFileHave(typed, in: footer, shownBy: footerView, of: course, "after Undo", line: line)
+        try checkTheFormAndTheFileHave(courseName.holds, in: courseName, shownBy: courseNameView, of: course, "after Undo", line: line)
+        XCTAssertEqual(try stepCount(), 1, line: line)
+    }
+
+    /// The smiley button beside Header emoji gives its field the keyboard.
+    func testUndoAfterLeavingTheFooterByTheEmojiButton() throws {
+        // The button also opens the system's emoji palette, which no test
+        // may leave on a screen.
+        let palette: Method = try XCTUnwrap(
+            class_getInstanceMethod(NSApplication.self, #selector(NSApplication.orderFrontCharacterPalette(_:)))
+        )
+        let opensNothing: @convention(block) (NSApplication, Any?) -> Void = { (_: NSApplication, _: Any?) in
+        }
+        let asBefore: IMP = method_setImplementation(palette, imp_implementationWithBlock(opensNothing))
+        defer {
+            // The button opens it a turn later; that turn has passed once
+            // the field has the keyboard and the writes have ended.
+            method_setImplementation(palette, asBefore)
+        }
+        try checkUndoAfterSwiftUIMovesTheKeyboard(by: { (_: Renaming) in
+            try wait("the emoji button is pressed", until: { return AccessibilityInspector.press(identifier: "emojiPaletteButton") })
+        })
+    }
+
+    /// The sidebar's rename field takes the keyboard as it appears.
+    func testUndoAfterLeavingTheFooterForTheRenameField() throws {
+        try checkUndoAfterSwiftUIMovesTheKeyboard(by: { (renaming: Renaming) in
+            renaming.isOpen = true
+        })
     }
 
     // MARK: - Undo, then leave the form
