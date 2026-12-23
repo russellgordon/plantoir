@@ -242,9 +242,9 @@ struct SuccessCriteriaHeadingBox: View {
         .onExitCommand {
             list.cancelEdit(in: course)
         }
-        .onAppear {
-            hasTheKeyboard = true
-        }
+        .background(WindowAccessor { (_: NSWindow) in
+            takeTheKeyboard()
+        })
         .onChange(of: hasTheKeyboard) { (hadIt: Bool, hasItNow: Bool) in
             if hadIt && !hasItNow {
                 endTheEditOnceTheClickIsOver()
@@ -255,6 +255,18 @@ struct SuccessCriteriaHeadingBox: View {
     }
 
     // MARK: - Functions
+
+    /// A box asked to take the keyboard as it appears is not in its window
+    /// yet, and does not (measured in the app: a new row was left without
+    /// it). So it is asked once it is there, when the table has finished
+    /// putting the row in.
+    func takeTheKeyboard() {
+        RunLoop.main.perform(inModes: [.default]) {
+            MainActor.assumeIsolated {
+                hasTheKeyboard = true
+            }
+        }
+    }
 
     /// If a click on another row took the keyboard, the table is still
     /// following it, by the place that was pressed: the rows may not change

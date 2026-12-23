@@ -103,18 +103,6 @@ final class TableHost {
 
     /// Clicks near the LEADING edge of a cell — where a checkbox sits.
     func clickCell(of table: NSTableView, column: Int, row: Int) {
-        click(table, column: column, row: row, clickCount: 1)
-        pump()
-    }
-
-    /// Clicks a cell twice, quickly, as a double-click is.
-    func doubleClickCell(of table: NSTableView, column: Int, row: Int) {
-        click(table, column: column, row: row, clickCount: 1)
-        click(table, column: column, row: row, clickCount: 2)
-        pump()
-    }
-
-    private func click(_ table: NSTableView, column: Int, row: Int, clickCount: Int) {
         let cell: NSRect = table.frameOfCell(atColumn: column, row: row)
         let inset: CGFloat = min(12, cell.width / 2)
         let point: NSPoint = table.convert(NSPoint(x: cell.minX + inset, y: cell.midY), to: nil)
@@ -123,11 +111,12 @@ final class TableHost {
                 with: type, location: point, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil,
-                eventNumber: 0, clickCount: clickCount, pressure: 1
+                eventNumber: 0, clickCount: 1, pressure: 1
             ) {
                 window.sendEvent(event)
             }
         }
+        pump()
     }
 
     /// Selects a row the way arrow keys would, and makes the table the

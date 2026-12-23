@@ -519,8 +519,7 @@ final class MyProgressSettingsTests: XCTestCase {
         try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
         try type("AA", into: try XCTUnwrap(box(in: host.window.contentView)))
         try await wait("the model has it", until: { return list.edit?.text == "AA" })
-        // The first row with a Remove to choose is B's: A is a box.
-        let menu: NSMenu = try XCTUnwrap(RemoveGroupTests.rowMenu(holding: "Remove", in: host.window))
+        let menu: NSMenu = try XCTUnwrap(rowMenu(ofRow: 1, in: try XCTUnwrap(host.tables().first)))
         menu.performActionForItem(at: menu.indexOfItem(withTitle: "Remove"))
         try await wait("the file has both", until: { return try onDisk(course)[key] as? [String] == ["AA", "C"] })
         await autosave.untilEverythingIsWritten()
@@ -535,7 +534,7 @@ final class MyProgressSettingsTests: XCTestCase {
         let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
         let host: TableHost = host(course, list: list)
         defer { host.close() }
-        let menu: NSMenu = try XCTUnwrap(RemoveGroupTests.rowMenu(holding: "Rename", in: host.window))
+        let menu: NSMenu = try XCTUnwrap(rowMenu(ofRow: 0, in: try XCTUnwrap(host.tables().first)))
         menu.performActionForItem(at: menu.indexOfItem(withTitle: "Rename"))
         try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
         XCTAssertEqual(list.edit?.original, "A")
@@ -582,8 +581,23 @@ final class MyProgressSettingsTests: XCTestCase {
         return Course(code: course.code, directoryURL: course.directoryURL, configuration: loaded)
     }
 
-    /// The whole Course Settings page, its first heading double-clicked and
-    /// `Zebra` typed over it, with the keyboard still in the row.
+    /// The menu a right-click on this row opens.
+    func rowMenu(ofRow row: Int, in table: NSTableView) -> NSMenu? {
+        let rowRect: NSRect = table.rect(ofRow: row)
+        let click: NSEvent? = NSEvent.mouseEvent(
+            with: .rightMouseDown, location: table.convert(NSPoint(x: rowRect.midX, y: rowRect.midY), to: nil),
+            modifierFlags: [], timestamp: 0, windowNumber: table.window?.windowNumber ?? 0, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 1
+        )
+        guard let click, let menu = table.menu(for: click) else {
+            return nil
+        }
+        menu.update()
+        return menu
+    }
+
+    /// The whole Course Settings page, its first heading renamed from its
+    /// menu and `Zebra` typed over it, with the keyboard still in the row.
     func pageWithZebraHalfTyped(_ shown: SettingsWhenLeavingTests.Shown) async throws -> TableHost {
         let course: Course = try XCTUnwrap(shown.course)
         let host: TableHost = TableHost(
@@ -596,7 +610,8 @@ final class MyProgressSettingsTests: XCTestCase {
             }
         }
         XCTAssertEqual(headingsTables.count, 1, "the premise: one list has this many rows")
-        host.doubleClickCell(of: try XCTUnwrap(headingsTables.first), column: 0, row: 0)
+        let menu: NSMenu = try XCTUnwrap(rowMenu(ofRow: 0, in: try XCTUnwrap(headingsTables.first)))
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: "Rename"))
         try await wait("the row has the keyboard", until: { return boxWithTheKeyboard(in: host) != nil })
         let field: NSTextField = try XCTUnwrap(boxWithTheKeyboard(in: host))
         XCTAssertEqual(field.stringValue, "Heading 01")
