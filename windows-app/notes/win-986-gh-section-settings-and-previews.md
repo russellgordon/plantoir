@@ -16,3 +16,9 @@ Started 02:50 on 2026-12-23; hard stop 04:40. Branch `issue/986-gh-section-setti
 ## For the merge with the Mac's h
 - `help/controls.json`: the two new controls (`courseSettingsSectionSettingsPart`, `sectionSettingsFor`) come with the Mac's branch, with `"windows": null`. Both are the contract's own words on Windows too.
 - `contracts/README.md` says "the Windows half is to come": the reader is `SectionPreviewLookTests`.
+
+## Proof (VM A, 2026-12-23)
+- Red at `f249d2e7d`: all 5 model tests and all 4 window tests failed, each by an assertion.
+- Pictures (fixture course, light and dark): `vm-tools/runs/986-gh-win/`, taken before the row was moved 5 to the left to line up with the heading.
+- Must-fail rows: `vm-tools/guest/win-986-gh-mustfail.json` (8; 5 to 8 need window tests). Not run.
+- That Narrator speaks "selected" was not listened to; what is proven is that each preview is a button and tells UI Automation whether it is the selected one.

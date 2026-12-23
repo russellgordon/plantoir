@@ -36,6 +36,8 @@ internal sealed class SectionPreviewRow
         _scroller = new ScrollViewer
         {
             Content = row,
+            // The likenesses, not the room for the frame round them, line up with the heading.
+            Margin = new Thickness(-5, 0, 0, 0),
             HorizontalScrollMode = ScrollMode.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollMode = ScrollMode.Disabled,
