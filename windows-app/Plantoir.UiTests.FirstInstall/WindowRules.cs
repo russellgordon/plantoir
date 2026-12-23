@@ -233,12 +233,16 @@ internal static class WindowRules
     public const string MainWindowMenuBarId = "appMenuBar";
 
     /// <summary>
-    /// Plantoir's main window, by its fixed title (MainWindow.xaml, Title="Plantoir").
-    /// Its other windows (Settings, the assistant's "Revise …") share the class
-    /// and are not part of a first install, so they are not let through by it.
+    /// Plantoir's main window, by its process, its class and its menu bar. Not
+    /// by its title, which names the section, the course or the working folder
+    /// (#996). Its other windows (Settings, the assistant's "Revise …") share
+    /// the class and have no menu bar; they are not part of a first install,
+    /// so they are not let through by it.
     /// </summary>
-    private static bool IsPlantoirMain(WindowFacts window) =>
-        Is(window.Process, "Plantoir") && window.Class == "WinUIDesktopWin32WindowClass" && window.Title == "Plantoir";
+    public static bool IsPlantoirMain(WindowFacts window) =>
+        Is(window.Process, "Plantoir") && window.Class == PlantoirWindowClass && window.ControlName(MainWindowMenuBarId) is not null;
+
+    private const string PlantoirWindowClass = "WinUIDesktopWin32WindowClass";
 
     /// <summary>
     /// The input site of the main window's WinUI content (class
@@ -494,9 +498,9 @@ internal static class WindowRules
         // Maximize | Close"). Judged again until it reads as what it is.
         if (stage is Stage.InstallFinished or Stage.OpenPlantoir or Stage.WorkingFolder or Stage.ExampleCourse or Stage.Preview or Stage.FinalWatch
             && Is(window.Process, "Plantoir")
-            && (window.Class.Length == 0 || window.Class == "WinUIDesktopWin32WindowClass" && window.Title.Length == 0))
+            && (window.Class.Length == 0 || window.Class == PlantoirWindowClass))
             return seenFor < SettlingLimit ? Judgement.Of(Verdict.Settling)
-                                           : Judgement.Of(Verdict.Unexpected, $"still without a readable class or title after {SettlingLimit.TotalSeconds:0} s");
+                                           : Judgement.Of(Verdict.Unexpected, $"still without a readable class or Plantoir's menu bar after {SettlingLimit.TotalSeconds:0} s");
 
         // A window with no title and nothing in it is a frame being drawn;
         // it is judged again when it has something to show, for at most

@@ -511,6 +511,9 @@ public sealed partial class SectionDetailView : UserControl
 
     // ---- The " — Edited" marker -------------------------------------------
 
+    /// <summary>What the last look at the files said; the window's title bar shows it (<c>MainWindow.ShowTitle</c>).</summary>
+    internal bool HasUnpublishedEdits { get; private set; }
+
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {
         if (args.WindowActivationState == WindowActivationState.Deactivated) return;
@@ -530,14 +533,12 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>
-    /// Recomputes whether this section has unpublished edits and, if so,
-    /// appends " — Edited" to the in-pane section header — the closest
-    /// Windows equivalent of the mac's per-section window title bar, since
-    /// this app shows one section at a time inside a single MainWindow
-    /// rather than one OS window per section. Never touches
-    /// <see cref="TitleText"/> itself: that bare name is used everywhere a
-    /// sentence NAMES the section (deploy progress, dialogs), and the marker
-    /// must never leak into one of those — a real report read "Deploying
+    /// Recomputes whether this section has unpublished edits and has the
+    /// window's title bar say so, " — Edited" after "ICS3U Section 1" (#996).
+    /// The title bar only, as on the mac: this page's heading and every
+    /// sentence that NAMES the section (deploy progress, dialogs) use the bare
+    /// <see cref="TitleText"/>, and the marker must never leak into one of
+    /// those — a real report read "Deploying
     /// ICS3U-S1 — Edited" as though "Edited" were being published.
     ///
     /// Runs the file walk off the UI thread so a course on a slow network
@@ -561,7 +562,8 @@ public sealed partial class SectionDetailView : UserControl
         catch { return; } // never let this stand in for a real failure elsewhere
 
         if (generation != _publishMarkerGeneration) return; // superseded by a newer refresh
-        SectionTitle.Text = SectionPublishState.WindowTitle(TitleText, edited);
+        HasUnpublishedEdits = edited;
+        _window.ShowTitle();
     }
 
     // ---- Chrome state ----------------------------------------------------

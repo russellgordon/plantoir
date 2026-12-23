@@ -11,6 +11,22 @@ public static class MainWindowTitle
     /// <summary>With no working folder open: the app's own name.</summary>
     public const string WithNoFolderOpen = "Plantoir";
 
+    /// <param name="folderShown">The working folder's name as File Explorer shows it; null with no folder open.</param>
+    /// <param name="hasUnpublishedEdits">Of the selected section; it says nothing about any other selection.</param>
     public static string For(string? folderShown, SidebarSelection? selection, IReadOnlyList<Course> courses,
-                             bool hasUnpublishedEdits) => WithNoFolderOpen;
+                             bool hasUnpublishedEdits)
+    {
+        if (folderShown is null) return WithNoFolderOpen;
+        return selection switch
+        {
+            SidebarSelection.SectionItem(var code, var number) when Named(code, courses) is { } course =>
+                SectionPublishState.WindowTitle($"{ReferenceCourse.ShownCode(course)} Section {number}", hasUnpublishedEdits),
+            SidebarSelection.CourseItem(var code) when Named(code, courses) is { } course => ReferenceCourse.ShownCode(course),
+            // Nothing, an archive, a backup, or a course that is gone.
+            _ => folderShown,
+        };
+    }
+
+    private static Course? Named(string code, IReadOnlyList<Course> courses) =>
+        courses.FirstOrDefault(course => course.Code == code);
 }

@@ -388,7 +388,7 @@ public sealed partial class MainWindow : Window
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
                 && _verbs is not null && !WorkingFolder.IsTheSame(_verbsFolder, Workspace.WorkspacePath)) DropVerbs();
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection)
-                or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ApplyMenuEnablement(); }
+                or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ShowTitle(); ApplyMenuEnablement(); }
             // #734: the folder's courses loaded (or changed): read their records.
             if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) ReadTheProblems(throttled: false);
             // The selection is part of the window's memory (row 99).
@@ -1429,6 +1429,7 @@ public sealed partial class MainWindow : Window
             Sidebar.Refresh();
             ShowDetailForSelection();
         }
+        ShowTitle();
         RefreshPathBar();
         RefreshReadiness();   // and with it the menu bar's enablement
         App.RememberOpenWindows();
