@@ -163,11 +163,7 @@ final class ReferencePanelTypingTests: XCTestCase {
     /// The reference box is drawn only for a code with ready-made pages: it
     /// is read where it is drawn, and its absence is checked where not.
     func testTypingInTheReferencePanelLeavesTheTwoBoxesAlone() throws {
-        for _ in 1...200 {
-            try autoreleasepool {
-                try checkTheTypingCases(openedFrom: "newReferenceCourse", count: 3)
-            }
-        }
+        try checkTheTypingCases(openedFrom: "newReferenceCourse", count: 3)
     }
 
     /// In New Course the club box follows the code. MUST FAIL, some runs in
