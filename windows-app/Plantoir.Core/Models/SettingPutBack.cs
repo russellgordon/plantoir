@@ -159,6 +159,22 @@ public static class SettingPutBack
                () => ReadAgain(course), door, HowITeachSettingsRow.WorkingFolderOf(course.DirectoryPath));
 
     /// <summary>
+    /// The answer for one finished change of Course Settings (#986): as
+    /// <see cref="AnswerForASave(SettingPutBackAnswer, SettingPutBackOffer, Course)"/>,
+    /// but only what <paramref name="stopped"/> held goes back. Anything else
+    /// typed or chosen meanwhile stays on screen, to be written next (the
+    /// mac's <c>putBackKeepingWhatIsTyped</c>).
+    /// </summary>
+    public static string? AnswerForAChange(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course, SettingsAutosave.Change stopped) =>
+        AnswerForAChange(answer, offer, course, stopped, null);
+
+    internal static string? AnswerForAChange(SettingPutBackAnswer answer, SettingPutBackOffer offer, Course course,
+                                             SettingsAutosave.Change stopped, UndoDoor? door)
+    {
+        return AnswerForASave(answer, offer, course, door);
+    }
+
+    /// <summary>
     /// A rename's answer: its line by "folder name" and the old name, under
     /// <c>folder renamed</c>; a failed Put It Back says <c>renameFolderStoppedPartWay</c>,
     /// naming no file.

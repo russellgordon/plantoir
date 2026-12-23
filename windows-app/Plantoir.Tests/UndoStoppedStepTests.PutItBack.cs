@@ -392,6 +392,36 @@ public sealed partial class UndoStoppedStepTests
         finally { PutTheTrailBack(); }
     }
 
+    /// <summary>#986: only what the stopped change held goes back; what was typed meanwhile in another field, or on in the same one, stays on screen.</summary>
+    [Theory]
+    [InlineData("Computer Studies", "Introduction to Computer Science")]
+    [InlineData("Computer Studies and more", "Computer Studies and more")]
+    public void PutItBackForOneChangeKeepsWhatWasTypedMeanwhile(string nameOnScreen, string nameAfter)
+    {
+        KeepTheTrail();
+        try
+        {
+            UndoForThisProcess list = List();
+            Course course = TheCourse();
+            course.Configuration.Values["course_name"] = "Computer Studies";
+            var stopped = new SettingsAutosave.Change();
+            stopped.Take("course_name", course.Configuration.Values);
+            var offer = Assert.IsType<SettingCouldNotFinishException>(
+                Save(course, list, Door(list, StopTheNameChange(StoppedWith.Unreadable)))).Offer;
+            LetGoOfTheFile();
+            course.Configuration.Values["course_name"] = nameOnScreen;
+            course.Configuration.Values["footer_html"] = "Typed meanwhile";
+
+            Assert.Null(SettingPutBack.AnswerForAChange(SettingPutBackAnswer.PutItBack, offer, course, stopped, Door(list)));
+
+            Assert.Equal("Introduction to Computer Science", CourseNameOnDisk());
+            Assert.Equal(nameAfter, course.Configuration.CourseName);
+            Assert.Equal("Typed meanwhile", (string?)course.Configuration.Values["footer_html"]);
+            Assert.Null(course.Configuration.LastReadOrWritten()!["footer_html"]);
+        }
+        finally { PutTheTrailBack(); }
+    }
+
     // ---- Rename folder's four outcomes (moves no folder, relinks no page) ------------------
 
     private UndoSeams StopTheRename(StoppedWith holding) =>

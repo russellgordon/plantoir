@@ -23,6 +23,10 @@ public sealed class SettingsAutosaveTests : IDisposable
     private readonly List<Exception> _alerts = new();
     private readonly List<CourseConfiguration.SaveReport> _reports = new();
     private readonly Queue<Exception> _failures = new();
+    /// <summary>What a write answers instead of being made, one each, first first.</summary>
+    private readonly Queue<Func<Task<SettingsAutosave.Attempt>>> _answers = new();
+    /// <summary>Every change handed to a write, in order.</summary>
+    private readonly List<SettingsAutosave.Change> _asked = new();
     private readonly UndoForThisProcess _list;
     private Course _course = null!;
     private SettingsAutosave _autosave = null!;
@@ -82,7 +86,9 @@ public sealed class SettingsAutosaveTests : IDisposable
 
     private async Task<SettingsAutosave.Attempt> Write(Course course, SettingsAutosave.Change change)
     {
+        _asked.Add(change);
         if (_beforeTheWrite is { } before) await before(change);
+        if (_answers.TryDequeue(out var answer)) return await answer();
         if (_failures.TryDequeue(out Exception? failure)) return new(SettingsAutosave.Outcome.Failed, failure);
         try
         {
@@ -348,6 +354,240 @@ public sealed class SettingsAutosaveTests : IDisposable
         var wording = ContractLoader.LoadJson("shared-rules.json")["courseSettingsWording"]!;
         Assert.Equal(wording["couldNotBeSavedTitle"]!.ToString(), CourseSettingsWording.CouldNotBeSavedTitleTemplate);
         Assert.Equal(wording["couldNotBeSavedMessage"]!.ToString(), CourseSettingsWording.CouldNotBeSavedMessage);
+    }
+
+    // ---- The same choice again, after a write that did not end well (the review's H1) -------
+
+    private static Func<Task<SettingsAutosave.Attempt>> Ends(SettingsAutosave.Outcome outcome) =>
+        () => Task.FromResult(new SettingsAutosave.Attempt(outcome, new IOException(outcome.ToString())));
+
+    [Theory]
+    [InlineData(SettingsAutosave.Outcome.Failed, 2, 1)]
+    [InlineData(SettingsAutosave.Outcome.Refused, 1, 0)]
+    public async Task AfterAFailedOrRefusedWriteTheSameChoiceMadeAgainIsWritten(SettingsAutosave.Outcome outcome, int times, int alerts)
+    {
+        for (int i = 0; i < times; i++) _answers.Enqueue(Ends(outcome));
+        await InTheWindow(() => Set("show_reading_time", true));
+        Assert.False((bool)OnDisk()["show_reading_time"]!);
+        Assert.Equal(times, _asked.Count);
+        Assert.Equal(alerts, _alerts.Count);
+
+        await InTheWindow(() => Set("show_reading_time", false));
+        await InTheWindow(() => Set("show_reading_time", true));
+
+        Assert.True((bool)OnDisk()["show_reading_time"]!);
+        Assert.Single(Steps());
+        Assert.Equal(alerts, _alerts.Count);
+    }
+
+    [Fact]
+    public async Task ARefusedChangeIsCarriedByTheNextWrite()
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Refused));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        await InTheWindow(() => Set("show_reading_time", true));
+        Assert.Equal("en-CA", (string?)OnDisk()["locale"]);
+        Assert.Single(Steps());
+    }
+
+    [Fact]
+    public async Task AfterPutItBackTheSameChoiceIsWrittenWhileThePageIsOpen()
+    {
+        _answers.Enqueue(() =>
+        {
+            Values["show_reading_time"] = false;   // Put It Back: the page reads the file again
+            return Task.FromResult(new SettingsAutosave.Attempt(SettingsAutosave.Outcome.StoppedPartWay));
+        });
+        await InTheWindow(() => Set("show_reading_time", true));
+        Assert.Empty(Steps());
+
+        await InTheWindow(() => Set("show_reading_time", true));
+
+        Assert.True((bool)OnDisk()["show_reading_time"]!);
+        Assert.Single(Steps());
+    }
+
+    [Fact]
+    public async Task AfterNotNowTheStoppedChoiceIsNotCarriedButIsWrittenWhenMadeAgain()
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.StoppedPartWay));
+        await InTheWindow(() => Set("show_reading_time", true));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        Assert.Equal("en-CA", (string?)OnDisk()["locale"]);
+        Assert.False((bool)OnDisk()["show_reading_time"]!);
+
+        await InTheWindow(() => Set("show_reading_time", false));
+        await InTheWindow(() => Set("show_reading_time", true));
+        Assert.True((bool)OnDisk()["show_reading_time"]!);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // all of it while the first write is still failing
+    public async Task AFailedAddFolderTriedAgainPlansTheFolderOnce(bool duringTheWrite)
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!duringTheWrite) held.SetResult();
+        for (int i = 0; i < 2; i++)
+            _answers.Enqueue(async () => { await held.Task; return new(SettingsAutosave.Outcome.Failed, new IOException()); });
+        void Add()
+        {
+            _autosave.AlsoMakes(new SettingsAutosave.FolderToMake("Labs", FolderScope.PerSection, "---\ntitle: T\n---\n"));
+            Set("per_section_folders", new JArray("All Classes", "Labs"));
+        }
+        void TakeAway() => Set("per_section_folders", new JArray("All Classes"));
+
+        if (duringTheWrite)
+        {
+            await InTheWindow(() => { Add(); TakeAway(); Add(); held.SetResult(); });
+            await InTheWindow(() => Set("locale", "en-CA"));
+        }
+        else
+        {
+            await InTheWindow(Add);
+            await InTheWindow(TakeAway);
+            await InTheWindow(Add);
+        }
+
+        Assert.Single(_asked[^1].Folders);
+        Assert.Equal("addFolder", (string?)Assert.Single(Steps())["action"]!["key"]);
+        Assert.True(File.Exists(Path.Combine(CourseFolder, "section1", "Labs", "index.md")));
+        Assert.Contains("Labs", OnDisk()["per_section_folders"]!.Values<string>());
+    }
+
+    [Fact]
+    public async Task AFolderTakenOffTheListAfterAFailedAddIsForgotten()
+    {
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        await InTheWindow(() =>
+        {
+            _autosave.AlsoMakes(new SettingsAutosave.FolderToMake("Labs", FolderScope.PerSection));
+            Set("per_section_folders", new JArray("All Classes", "Labs"));
+        });
+        await InTheWindow(() => Set("per_section_folders", new JArray("All Classes")));
+        await InTheWindow(() => Set("locale", "en-CA"));
+        Assert.Empty(_asked[^1].Folders);
+    }
+
+    [Fact]
+    public async Task AddingAFolderAlreadyOnDiskIsStillAnAddFolderStep()
+    {
+        string labs = Path.Combine(CourseFolder, "section1", "Labs");
+        Directory.CreateDirectory(labs);
+        await InTheWindow(() =>
+        {
+            _autosave.AlsoMakes(new SettingsAutosave.FolderToMake("Labs", FolderScope.PerSection));
+            Set("per_section_folders", new JArray("All Classes", "Labs"));
+        });
+        Assert.Equal("addFolder", (string?)Assert.Single(Steps())["action"]!["key"]);
+        Assert.Equal(UndoOutcomeKind.Undone, Door().Undo().Kind);
+        Assert.True(Directory.Exists(labs));
+    }
+
+    // ---- While the Put It Back question is up (the review's M1) --------------------------------
+
+    [Fact]
+    public async Task NothingIsWrittenBehindTheQuestionAndWhatWasTypedIsWrittenOnceItIsAnswered()
+    {
+        var asking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _answers.Enqueue(async () =>
+        {
+            asking.SetResult();
+            await answered.Task;
+            Values["show_reading_time"] = false;   // Put It Back
+            return new(SettingsAutosave.Outcome.StoppedPartWay);
+        });
+        await InTheWindow(async () =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Set("show_reading_time", true);
+            Set("course_name", "Typed meanwhile");
+            await asking.Task;
+            _autosave.FieldWasLeft("name");   // the alert took the keyboard
+            Assert.Single(_asked);
+            answered.SetResult();
+        });
+        Assert.Equal("Typed meanwhile", (string?)Values["course_name"]);
+        Assert.Equal("Typed meanwhile", (string?)OnDisk()["course_name"]);
+        Assert.False((bool)OnDisk()["show_reading_time"]!);
+        Assert.Equal(2, _asked.Count);
+    }
+
+    [Fact]
+    public void ThePageAsksBeforeTheWriteEndsAndPutsBackOnlyTheStoppedChange()
+    {
+        Assert.Contains("await OfferToPutItBack(couldNotFinish, change);", View);
+        Assert.DoesNotContain("_ = OfferToPutItBack(", View);
+        Assert.Contains("SettingPutBack.AnswerForAChange(answer, couldNotFinish.Offer, _course, change)", View);
+        // A question whose window closed never holds a quit.
+        Assert.Contains("_window.Closed += WindowGone;", View);
+    }
+
+    // ---- Two windows on one course (the review's M2) -------------------------------------------
+
+    [Fact]
+    public async Task AFieldNobodyTypedInWritesNothingWhenItIsLeftAfterAnotherWindowChangedTheSetting()
+    {
+        const string box = "Computer Science";   // what this window's field still shows
+        var field = new TypedText(box);
+        Assert.Equal(box, (string?)Values["course_name"]);
+        File.WriteAllText(ConfigPath, File.ReadAllText(ConfigPath).Replace(box, "Changed in the other window", StringComparison.Ordinal));
+        byte[] theirs = File.ReadAllBytes(ConfigPath);
+
+        await InTheWindow(() =>
+        {
+            _autosave.EditBegan("name", "course_name");
+            Assert.True(_course.Configuration.RereadIfNothingUnsaved(ConfigPath));
+            if (field.IsNewlyTyped(box, _course.Configuration.CourseName)) Set("course_name", box);
+            _autosave.FieldWasLeft("name");
+        });
+
+        Assert.Equal(theirs, File.ReadAllBytes(ConfigPath));
+        Assert.Empty(_asked);
+    }
+
+    [Fact]
+    public void OnlyWhatIsTypedSinceTheFormPutTextThereCounts()
+    {
+        var field = new TypedText("Old\nline");
+        Assert.False(field.IsNewlyTyped("Old\rline", "New"));
+        Assert.True(field.IsNewlyTyped("Older", "New"));
+        Assert.False(field.IsNewlyTyped("Older", "Newer"));    // taken once; the setting moved since
+        Assert.True(field.IsNewlyTyped("Old\nline", "Newer")); // typed back again
+        field.Put("Newer");
+        Assert.False(field.IsNewlyTyped("Newer", "Newest"));
+        Assert.False(field.IsNewlyTyped("Newest", "Newest"));  // what the setting holds already
+    }
+
+    [Fact]
+    public void EveryFieldOnTheFormIsAskedThatWay()
+    {
+        Assert.Contains("if (!shown.IsNewlyTyped(box.Text, get())) return false;", View);
+        Assert.Contains("field.Shown.Put(", View);
+        string emoji = AppSource("Views", "FormBuilders.cs");
+        Assert.Contains("shown.IsNewlyTyped(field.Text, get())", emoji);
+        Assert.Contains("foreach (var (box, settle) in _emojiFields)", View);
+    }
+
+    // ---- What ends the writing ----------------------------------------------------------------
+
+    [Fact]
+    public async Task AnAlertThatCannotBeShownDoesNotEndTheWritingOfWhatWaits()
+    {
+        Course course = _course;
+        _autosave = new SettingsAutosave(() => course.Configuration.Values, () => course.Configuration.LastReadOrWritten(),
+            change => Write(course, change), _ =>
+            {
+                Set("locale", "en-CA");
+                throw new InvalidOperationException("no alert");
+            });
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        _answers.Enqueue(Ends(SettingsAutosave.Outcome.Failed));
+        await InTheWindow(() => Set("show_reading_time", true));
+        Assert.Equal("en-CA", (string?)OnDisk()["locale"]);
+        Assert.False(SettingsAutosave.AnyIsWriting);
     }
 
     // ---- Another action, closing and quitting ------------------------------------------------
