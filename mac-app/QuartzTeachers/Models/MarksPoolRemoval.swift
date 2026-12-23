@@ -24,11 +24,10 @@ nonisolated enum MarksPoolRemoval {
     /// Marks checklist offers after the removal — or nil for a course that
     /// has never been asked, which stays unasked.
     ///
-    /// The name leaves the pool with its folder, so the confirmation's promise
-    /// ("Removing it will take it out of your course's marks pool") is kept
-    /// and `graded_folders` never names a folder the build has been told to
-    /// exclude — with two exceptions, both of which exist to stop a removal
-    /// quietly taking marks OFF the coverage map.
+    /// The name leaves the pool with its folder, so `graded_folders` never
+    /// names a folder the build has been told to exclude — with two exceptions,
+    /// both of which exist to stop a removal quietly taking marks OFF the
+    /// coverage map.
     ///
     /// Only the removed NAME is ever dropped. A pooled name found only INSIDE
     /// the removed folder (`Tasks`, found only at `Portfolios/Tasks`, when

@@ -141,6 +141,35 @@ final class RemovingAsksNothingTests: XCTestCase {
         XCTAssertEqual(configuration.excludedItems(forScope: FolderScope.shared.exclusionKey), ["Tests"])
     }
 
+    /// A curriculum folder, with the map off, goes the same way and comes back
+    /// the same way.
+    func testACurriculumFolderGoesAtOnceAndUndoBringsItBack() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.includesCurriculumCoverage = false
+        try course.configuration.write(to: course.configFileURL)
+        let host: TableHost = try shownForm(for: course)
+        defer { host.close() }
+        await session.autosave(for: course).untilEverythingIsWritten()
+        let stepsBefore: Int = try stepCount()
+
+        host.select(row: 1, in: try table(titled: sharedFoldersTitle, in: host))
+        press("removeFrom-" + sharedFoldersTitle, in: host)
+        XCTAssertNil(host.window.attachedSheet, "a question was asked")
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), stepsBefore + 1)
+        let afterRemoval: CourseConfiguration = try reloaded(course)
+        XCTAssertEqual(afterRemoval.sharedFolders, ["Concepts", "Tasks", "Tests"])
+        XCTAssertEqual(afterRemoval.excludedItems(forScope: FolderScope.shared.exclusionKey), ["Curriculum"])
+
+        guard case .undone = UndoJournal(folderURL: listFolder).undoNewest(resolveRoot: { _ in self.root }) else {
+            return XCTFail("not undone")
+        }
+        let afterUndo: CourseConfiguration = try reloaded(course)
+        XCTAssertEqual(afterUndo.sharedFolders, ["Concepts", "Curriculum", "Tasks", "Tests"])
+        XCTAssertEqual(afterUndo.excludedItems(forScope: FolderScope.shared.exclusionKey), [])
+        XCTAssertEqual(afterUndo.curriculumFolders, ["Curriculum"])
+    }
+
     // MARK: - What the course needs
 
     /// Each kind the course needs greys −, does nothing on Delete, and keeps
@@ -168,6 +197,47 @@ final class RemovingAsksNothingTests: XCTestCase {
         XCTAssertFalse(trailText().contains("could not remove"), "nothing was asked, so nothing was told")
 
         host.select(row: 0, in: try table(titled: sharedFoldersTitle, in: host))
+        XCTAssertEqual(enabled("removeFrom-" + sharedFoldersTitle, in: host), "1")
+    }
+
+    /// One of two curriculum folders with a map is not needed as a curriculum
+    /// folder, but it is still the last one that counts for marks: − is greyed
+    /// like its tick under Marks. The other curriculum folder may go.
+    func testACurriculumFolderThatIsTheLastMarksFolderGreysRemove() throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        let second: String = "College Board Curriculum"
+        for folder in ["Curriculum", second] {
+            let folderURL: URL = course.directoryURL.appendingPathComponent(folder)
+            try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+            try "Expectation".write(
+                to: folderURL.appendingPathComponent("A1.1.md"), atomically: true, encoding: .utf8
+            )
+        }
+        course.configuration.sharedFolders = ["Concepts", "Curriculum", "Tasks", "Tests", second]
+        course.configuration.curriculumFolders = ["Curriculum", second]
+        course.configuration.gradedFolders = [second]
+        XCTAssertEqual(CurriculumFolderRule.resolvedFolders(for: course), ["Curriculum", second])
+        let host: TableHost = try shownForm(for: course)
+        defer { host.close() }
+
+        host.select(row: 4, in: try table(titled: sharedFoldersTitle, in: host))
+        XCTAssertEqual(enabled("removeFrom-" + sharedFoldersTitle, in: host), "0")
+        XCTAssertEqual(enabled("whyBlocked-" + second, in: host), "1")
+        // Two tables tick this folder: Curriculum folders, where it may be
+        // unticked, and Marks, where it may not.
+        var tickStates: [String] = []
+        for tick in AccessibilityTree(ofWindowTitled: windowTitle(of: host)).elements(identifiedAs: "toggle-" + second) {
+            tickStates.append(tick.enabled ?? "")
+        }
+        XCTAssertEqual(tickStates.sorted(), ["0", "1"], "the tick under Marks is greyed too")
+        host.pressDelete()
+        XCTAssertEqual(course.configuration.sharedFolders, ["Concepts", "Curriculum", "Tasks", "Tests", second])
+        XCTAssertEqual(
+            CourseSettingsView(course: course, session: session).sharedFolderProtection(for: second),
+            .blocked(reason: SpecialNames.lastGradedFolderBlocked)
+        )
+
+        host.select(row: 1, in: try table(titled: sharedFoldersTitle, in: host))
         XCTAssertEqual(enabled("removeFrom-" + sharedFoldersTitle, in: host), "1")
     }
 

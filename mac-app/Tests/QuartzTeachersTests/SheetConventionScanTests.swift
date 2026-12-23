@@ -455,6 +455,24 @@ extension SheetConventionScanTests {
         XCTAssertEqual(removing.count, 7, "Context menus that remove: \(removing)")
     }
 
+    /// The row menu's Remove in a Course Settings list is greyed with −, for
+    /// what the course needs (#986).
+    func testTheRowMenusRemoveIsGreyedForWhatTheCourseNeeds() throws {
+        let fileURL: URL = TextFieldStyleScanTests.viewsURL()
+            .appendingPathComponent("CourseSettings/StringListEditorView.swift")
+        let text: String = try String(contentsOf: fileURL, encoding: .utf8)
+        let menus: [Block] = SheetConventionScanTests.blocks(
+            after: ".contextMenu(forSelectionType: String.self)", in: text, file: fileURL.lastPathComponent
+        )
+        XCTAssertEqual(menus.count, 1)
+        let code: String = TextFieldStyleScanTests.codeWithoutComments(try XCTUnwrap(menus.first).text)
+        let remove: Range<String.Index> = try XCTUnwrap(code.range(of: "Button(\"Remove\""))
+        XCTAssertTrue(
+            code[remove.lowerBound...].contains(".disabled(!canRemove(item, protections: protections))"),
+            "The row menu's Remove is not greyed for what the course needs"
+        )
+    }
+
     /// A `.contextMenu` body that calls `xxxMenu(…)` is read as that
     /// function's body, so `sectionRowMenu` and `courseRowMenu` are seen.
     static func resolvingMenuFunctions(_ body: String, in file: String) -> String {

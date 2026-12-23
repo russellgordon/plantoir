@@ -1693,8 +1693,9 @@ struct CourseSettingsView: View {
     func sharedFolderProtection(for folder: String, marks: MarksFloor.Snapshot) -> ItemProtection {
         // Every curriculum folder with a map, read from the disk (#128): only
         // the LAST one is refused while the map is on. See
-        // `CurriculumFolderProtection`, which the wizard asks too.
-        if let curriculum = CurriculumFolderProtection.decide(
+        // `CurriculumFolderProtection`, which the wizard asks too. One it does
+        // not block is still asked the marks floor, like any other folder.
+        let curriculum: ItemProtection? = CurriculumFolderProtection.decide(
             folder: folder,
             resolved: CurriculumFolderRule.resolvedFolders(for: course),
             coverageOn: course.configuration.includesCurriculumCoverage,
@@ -1702,7 +1703,8 @@ struct CourseSettingsView: View {
             declaredPayloadFolder: nil,
             surface: .settings,
             jurisdiction: ""
-        ) {
+        )
+        if let curriculum, curriculum != .ordinary {
             return curriculum
         }
         let outcome: MarksFloor.Outcome = MarksFloor.outcome(

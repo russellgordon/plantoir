@@ -1912,8 +1912,9 @@ struct NewCourseWizardView: View {
     }
 
     func wizardSharedFolderProtection(for folder: String) -> ItemProtection {
-        // One rule with Course Settings (#128): `CurriculumFolderProtection`.
-        if let curriculum = CurriculumFolderProtection.decide(
+        // One rule with Course Settings (#128): `CurriculumFolderProtection`,
+        // then the marks floor for a folder it does not block.
+        let curriculum: ItemProtection? = CurriculumFolderProtection.decide(
             folder: folder,
             resolved: wizardResolvedCurriculumFolders,
             coverageOn: effectiveCurriculumCoverageEnabled,
@@ -1921,7 +1922,8 @@ struct NewCourseWizardView: View {
             declaredPayloadFolder: wizardDeclaredPayloadFolder,
             surface: .wizard,
             jurisdiction: ExampleContentCatalog.jurisdictionName(forCode: courseCode)
-        ) {
+        )
+        if let curriculum, curriculum != .ordinary {
             return curriculum
         }
         if gradedFolders.contains(folder) {

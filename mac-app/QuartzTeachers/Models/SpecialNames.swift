@@ -532,7 +532,8 @@ enum CurriculumFolderRule {
 }
 
 /// What removing a curriculum folder does (#128): refused only when it would
-/// take the course's LAST map away, asked first otherwise.
+/// take the course's LAST map away. Otherwise the marks floor decides, as for
+/// any other folder.
 /// `contracts/shared-rules.json` → `specialNames.curriculumFolderProtection`.
 enum CurriculumFolderProtection {
 
@@ -547,7 +548,9 @@ enum CurriculumFolderProtection {
 
     /// The protection for `folder`, or nil when it is not one of the
     /// `resolved` curriculum folders and the other rules (the marks pool)
-    /// decide. `jurisdiction` words the wizard's pages sentence.
+    /// decide. `.ordinary` means only "not blocked as a curriculum folder": the
+    /// caller goes on to the marks floor. `jurisdiction` words the wizard's
+    /// pages sentence.
     nonisolated static func decide(
         folder: String,
         resolved: [String],

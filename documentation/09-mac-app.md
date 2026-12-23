@@ -4410,7 +4410,9 @@ the course's SHARED folders:
 
 - **Protection** (`CurriculumFolderProtection.decide`, asked by Course Settings
   and the wizard alike): only the LAST folder with a map is greyed while the
-  map is on; the others go at once, and Edit > Undo brings them back (#986).
+  map is on; the others go at once, and Edit > Undo brings them back (#986),
+  unless the marks floor needs one: a folder this rule does not block is asked
+  the floor like any other.
   The folders with a map are read
   from the disk (`CurriculumFolderRule.foldersWithPages`, recursive, the same
   code rule as the build); the wizard, with nothing on disk yet, counts the
