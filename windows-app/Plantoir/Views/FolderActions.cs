@@ -168,22 +168,8 @@ public static class FolderActions
     /// </summary>
     public static bool ObsidianIsRunning => ObsidianProcesses.IsRunning;
 
-    /// <summary>
-    /// Obsidian's registry as it is on disk now, or null. Read with
-    /// <c>FileShare.ReadWrite</c>: Obsidian rewrites it in place, and a read
-    /// that refuses to share would fail at exactly that moment (#581).
-    /// </summary>
-    public static string? ReadObsidianRegistry()
-    {
-        try
-        {
-            if (!File.Exists(ObsidianRegistryPath)) return null;
-            using var stream = new FileStream(ObsidianRegistryPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream);
-            return reader.ReadToEnd();
-        }
-        catch { return null; }
-    }
+    /// <summary>Obsidian's registry as it is on disk now, or null (<see cref="Plantoir.Core.Models.ObsidianVaultList.Read"/>).</summary>
+    public static string? ReadObsidianRegistry() => Plantoir.Core.Models.ObsidianVaultList.Read(ObsidianRegistryPath);
 
     /// <summary>Obsidian opens FILES, not folders: target the landing page.</summary>
     public static string ObsidianTarget(string folderPath, string vaultPath)
@@ -214,35 +200,13 @@ public static class FolderActions
         return false;
     }
 
-    /// <summary>Adds the vault, preserving every vault the teacher already has.</summary>
-    public static string RegistryJsonAfterRegistering(string? existingJson, string vaultPath,
-                                                     string identifier, long timestampMs)
-    {
-        JObject registry;
-        try { registry = existingJson is null ? new JObject() : (JObject)JToken.Parse(existingJson); }
-        catch { registry = new JObject(); }
-        if (registry["vaults"] is not JObject vaults) { vaults = new JObject(); registry["vaults"] = vaults; }
-        vaults[identifier] = new JObject { ["path"] = vaultPath, ["ts"] = timestampMs };
-        return registry.ToString(Newtonsoft.Json.Formatting.None);
-    }
-
-    public static void RegisterVault(string vaultPath)
-    {
-        try
-        {
-            string? existing = ReadObsidianRegistry();
-            // A registry that is there and could not be read is never replaced
-            // by one holding only this vault: that would lose every other one.
-            if (existing is null && File.Exists(ObsidianRegistryPath)) return;
-            string identifier = string.Concat(Enumerable.Range(0, 16)
-                .Select(_ => "0123456789abcdef"[Random.Shared.Next(16)]));
-            string updated = RegistryJsonAfterRegistering(existing, vaultPath, identifier,
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            Directory.CreateDirectory(Path.GetDirectoryName(ObsidianRegistryPath)!);
-            File.WriteAllText(ObsidianRegistryPath, updated);
-        }
-        catch { }
-    }
+    /// <summary>
+    /// Adds the course to Obsidian's list, unless it is in it
+    /// (<see cref="Plantoir.Core.Models.ObsidianVaultList.Add"/>). False when it
+    /// could not be: the list is as it was, and why is in startup.log.
+    /// </summary>
+    public static bool RegisterVault(string vaultPath) =>
+        Plantoir.Core.Models.ObsidianVaultList.Add(ObsidianRegistryPath, vaultPath, App.LogDiagnostic);
 
     /// <summary>
     /// Opens a folder's landing page, or <paramref name="page"/> when one is
