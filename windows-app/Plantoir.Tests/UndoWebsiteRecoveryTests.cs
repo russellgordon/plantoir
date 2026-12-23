@@ -302,7 +302,7 @@ public sealed class UndoWebsiteRecoveryTests : IDisposable
         Assert.NotEqual(UndoStepState.Undone, State());
         Assert.Empty(_host.RollBacks());
         // Netlify's draft is always named before its swap: its message is never asked.
-        Assert.DoesNotContain(_host.Calls(), call => call.StartsWith("onePageLive", StringComparison.Ordinal));
+        Assert.DoesNotContain(_host.Calls(), call => call.StartsWith("readBack", StringComparison.Ordinal));
     }
 
     // ---- #1071 D4c3: a cut-off Cloudflare Undo known by the one page's message ------
@@ -331,7 +331,20 @@ public sealed class UndoWebsiteRecoveryTests : IDisposable
         Assert.Equal(UndoStepState.Undone, State());
         Assert.Equal(1, _scribe.Offer().Redo.Seq);
         Assert.Empty(_host.RollBacks());
-        Assert.Contains("onePageLive cloudflare_pages p-1", _host.Calls());
+        Assert.Contains("readBack cloudflare_pages p-1", _host.Calls());
+    }
+
+    /// <summary>D4c3's LOW 1: a message read that fails is noted and is the only read, so the step waits its turn instead of being called changed by hand.</summary>
+    [Fact]
+    public async Task ACutOffCloudflareUndoWhoseReadBackFailsOnceIsLeftForTheNextTry()
+    {
+        CloudflareFirstDeployUndoCutOff("one-page-7");
+        _host.Mark("one-page-7");
+        _host.ReadBacksNotAnswered = 1;
+        await Settle();
+        Assert.True(_scribe.Fold().Steps[1].IsInFlight);
+        Assert.False(_scribe.Journal.Memory.RefusedSwapIsDue(UndoWebsiteRecovery.ScheduleKey(_scribe.Journal), _scribe.Journal.Now));
+        Assert.Equal(["readBack cloudflare_pages p-1"], _host.Calls());
     }
 
     [Fact]
