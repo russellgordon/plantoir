@@ -897,7 +897,11 @@ nonisolated struct ReferenceImportSource: Sendable {
         }
 
         // Cleaned as CourseConfiguration.courseName cleans it (#780).
-        let courseName: String = CourseName.cleaned(values["course_name"] as? String ?? "")
+        // A course with no name is listed by the name shown for it.
+        var courseName: String = CourseName.cleaned(values["course_name"] as? String ?? "")
+        if courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            courseName = CourseConfiguration.courseNameWhenEmpty(courseCode: courseCode)
+        }
 
         var sectionNumbers: [Int] = []
         if let recorded = values["section_numbers"] as? [Int] {

@@ -86,7 +86,9 @@ final class CourseNamePlaceholderTests: XCTestCase {
 
     /// Draws Course Settings for a course named "Mine", and gives back its
     /// window and its Course name field.
-    private func openSettings(for course: Course) throws -> (NSWindow, NSTextField) {
+    private func openSettings(
+        for course: Course, session: CourseSettingsSession = CourseSettingsSession()
+    ) throws -> (NSWindow, NSTextField) {
         course.configuration.courseName = "Mine"
         let window: NSWindow = NSWindow(
             contentRect: NSRect(x: -6000, y: -6000, width: 700, height: 800),
@@ -96,7 +98,7 @@ final class CourseNamePlaceholderTests: XCTestCase {
         )
         window.isReleasedWhenClosed = false
         let host: NSView = NSHostingView(
-            rootView: CourseDetailContent(course: course, session: CourseSettingsSession(), showsPlanning: false) {
+            rootView: CourseDetailContent(course: course, session: session, showsPlanning: false) {
                 Color.white
             }
         )
@@ -162,11 +164,16 @@ final class CourseNamePlaceholderTests: XCTestCase {
     /// still has the keyboard, and the name itself stays empty.
     func testClearingTheBoxShowsThePlaceholderAndLeavesTheNameEmpty() throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: rootURL)
-        let (window, field) = try openSettings(for: course)
+        let session: CourseSettingsSession = CourseSettingsSession()
+        let (window, field) = try openSettings(for: course, session: session)
         defer {
             window.close()
         }
         XCTAssertTrue(window.makeFirstResponder(field))
+        XCTAssertTrue(
+            runUntil(timeout: 5) { session.autosave(for: course).keysBeingTyped == ["course_name"] },
+            "the box never said it is being edited"
+        )
         let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView, "a field editor edits Course name")
         editor.selectAll(nil)
         editor.deleteBackward(nil)
@@ -175,7 +182,13 @@ final class CourseNamePlaceholderTests: XCTestCase {
         XCTAssertEqual(course.configuration.courseName, "", "the placeholder is shown, never written")
 
         // Leaving the box: it stays empty, and so does the file.
+        XCTAssertNotEqual(
+            try CourseConfiguration(contentsOf: course.configFileURL).courseName, "", "written while still being edited"
+        )
         XCTAssertTrue(window.makeFirstResponder(nil))
+        XCTAssertTrue(
+            runUntil(timeout: 5) { session.autosave(for: course).keysBeingTyped.isEmpty }, "the box never said it was left"
+        )
         XCTAssertTrue(runUntil(timeout: 10) {
             let saved: CourseConfiguration? = try? CourseConfiguration(contentsOf: course.configFileURL)
             return saved?.values["course_name"] as? String == "" && !course.configuration.hasUnsavedChanges
