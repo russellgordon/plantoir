@@ -22,6 +22,23 @@ final class UndoInTheBoxTests: XCTestCase {
         let holds: String
     }
 
+    /// The app's own window makes a field's Undo reach the window's undo
+    /// manager. A bare `NSWindow` does not, unless its delegate gives it one
+    /// (both measured on macOS 26.6): without this, Undo in a field could
+    /// never take back what was typed in the footer, as it can in the app.
+    final class UndoOfTheWindow: NSObject, NSWindowDelegate {
+
+        // MARK: - Stored properties
+
+        let undoManager: UndoManager = UndoManager()
+
+        // MARK: - Functions
+
+        func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+            return undoManager
+        }
+    }
+
     // MARK: - Stored properties
 
     static let courseName: Box = Box(key: "course_name", holds: "Robotics")
@@ -37,6 +54,8 @@ final class UndoInTheBoxTests: XCTestCase {
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
     var session: CourseSettingsSession = CourseSettingsSession()
+
+    let undoOfTheWindow: UndoOfTheWindow = UndoOfTheWindow()
 
     // MARK: - Setting up
 
@@ -87,6 +106,7 @@ final class UndoInTheBoxTests: XCTestCase {
             backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
+        window.delegate = undoOfTheWindow
         window.animationBehavior = .none
         window.contentView = NSHostingView(rootView: page)
         window.setFrameOrigin(TableHost.offScreenOrigin(for: size))
@@ -381,10 +401,10 @@ final class UndoInTheBoxTests: XCTestCase {
 
     // MARK: - Undo with the keyboard in another box
 
-    /// The boxes of one window share one undo manager, so Undo in a box may
-    /// take back what was typed in the box before it. Whatever it does, and
-    /// whatever Redo does after it, the form and the file have what both
-    /// boxes show.
+    /// What was typed in the footer stays in the window's undo manager, so
+    /// Undo in another box takes it back (a field's own typing goes as the
+    /// field is left). Whatever Undo does, and Redo after it, the form and
+    /// the file have what both boxes show.
     func checkUndoFromAnotherBox(typedIn first: Box, thenIn second: Box, line: UInt = #line) throws {
         let course: Course = try makeClub()
         let window: NSWindow = settingsForm(of: course)
@@ -399,19 +419,20 @@ final class UndoInTheBoxTests: XCTestCase {
         try wait("the form has the typing", until: {
             return value(of: first, in: course.configuration) == first.holds + "a"
         })
-        let firstManager: UndoManager = try XCTUnwrap(firstEditor.undoManager)
-        XCTAssertTrue(firstManager.canUndo, "the typing can be undone before the box is left", line: line)
+        XCTAssertTrue(try XCTUnwrap(firstEditor.undoManager).canUndo, "the typing can be undone before the box is left", line: line)
         // At once, before the form hears that the keyboard has moved.
         XCTAssertTrue(window.makeFirstResponder(secondView))
         let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
-        XCTAssertTrue(editor.undoManager === firstManager, "the two boxes share one undo manager", line: line)
+        XCTAssertEqual(
+            try XCTUnwrap(editor.undoManager).canUndo, first.key == UndoInTheBoxTests.footer.key,
+            "only what was typed in the footer can still be undone", line: line
+        )
         for action in ["undo", "redo"] {
-            let canDoIt: Bool = action == "undo" ? firstManager.canUndo : firstManager.canRedo
-            print("UNDO-FROM-ANOTHER-BOX \(first.key) \(second.key) \(action) possible=\(canDoIt)")
+            let undoManager: UndoManager = try XCTUnwrap(editor.undoManager)
+            let canDoIt: Bool = action == "undo" ? undoManager.canUndo : undoManager.canRedo
             if canDoIt {
                 choose(action, in: editor)
             }
-            print("UNDO-FROM-ANOTHER-BOX shows “\(text(of: firstView))” and “\(text(of: secondView))”")
             for (box, view) in [(first, firstView), (second, secondView)] {
                 XCTAssertEqual(
                     value(of: box, in: course.configuration), text(of: view), "\(box.key): the form after \(action)", line: line
