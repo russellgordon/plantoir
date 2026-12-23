@@ -991,8 +991,8 @@
       "action" : "removeReferenceGroup",
       "files" : [
         {
-          "after" : "{\n  \"groups\" : [],\n  \"placements\" : {\n    \n  },\n  \"version\" : 1\n}",
-          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n    \n  },\n  \"version\" : 1\n}",
+          "after" : "{\n  \"groups\" : [],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
+          "before" : "{\n  \"groups\" : [\n    {\n      \"id\" : \"g-0000c0de\",\n      \"name\" : \"From colleagues\"\n    }\n  ],\n  \"placements\" : {\n\n  },\n  \"version\" : 1\n}",
           "path" : "courses/.internal/reference-shelf.json"
         }
       ],

@@ -4561,8 +4561,8 @@
         {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
       ],
-      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "51663dc9c1b003ae5ba0c6fb49c7d77f66d63db2fa68d9eeb05eb487c12c237b"},
-      "final": {"courses/.internal/reference-shelf.json": "882ce27fd555b42d12d1931ce1040c222f089217b94bb2127923d43d29eafbb0"}
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "97c66042a5462863d705b930cca2358c970844e7e2e1f7cbde1f5ba18e9336e7"},
+      "final": {"courses/.internal/reference-shelf.json": "b6c3feb12771e26c66715e2d4cf1e3ed77252a4f4753b6c269f276da242c114b"}
     },
     {
       "name": "action-194",
@@ -4584,8 +4584,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "58ea5c7218564227d2c96adb98101524150882afbc5b2c8246e698b32025e873"},
-      "final": {"courses/.internal/reference-shelf.json": "58ea5c7218564227d2c96adb98101524150882afbc5b2c8246e698b32025e873"}
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "bd7a0369df80b22402fd2d6211480855aa5d18a8884a7d18c1791d3579ab2a74"},
+      "final": {"courses/.internal/reference-shelf.json": "bd7a0369df80b22402fd2d6211480855aa5d18a8884a7d18c1791d3579ab2a74"}
     },
     {
       "name": "action-195",
@@ -4622,8 +4622,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
         {"call": "redo", "expect": "changedSince", "path": "courses/.internal/reference-shelf.json", "others": 0, "droppedTheRedo": true, "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "077f36bd413b43142663b343ac66d6ea2148a94181802e8c4a3b6bb46f1b15c6"},
-      "final": {"courses/.internal/reference-shelf.json": "077f36bd413b43142663b343ac66d6ea2148a94181802e8c4a3b6bb46f1b15c6"}
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "0f862cac7a8ddd85e3b74ea656021403f0bb82d830a1fa7cee30dcf985bd87eb"},
+      "final": {"courses/.internal/reference-shelf.json": "0f862cac7a8ddd85e3b74ea656021403f0bb82d830a1fa7cee30dcf985bd87eb"}
     },
     {
       "name": "action-197",
@@ -4661,8 +4661,8 @@
         {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
         {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
       ],
-      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "9e6c4c6b3a8365e8a74ba72e7886432bab01edc99efc84a01d4ddc037e4f36eb"},
-      "final": {"courses/.internal/reference-shelf.json": "9e6c4c6b3a8365e8a74ba72e7886432bab01edc99efc84a01d4ddc037e4f36eb"}
+      "afterUndoingAll": {"courses/.internal/reference-shelf.json": "2f1832b14dd4a96f449f6ee9f08b54f2b73373031be6919af6002089011ca05b"},
+      "final": {"courses/.internal/reference-shelf.json": "2f1832b14dd4a96f449f6ee9f08b54f2b73373031be6919af6002089011ca05b"}
     },
     {
       "name": "action-199",
