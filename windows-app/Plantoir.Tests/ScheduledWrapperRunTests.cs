@@ -109,7 +109,8 @@ public class ScheduledWrapperRunTests : IDisposable
                                                      IReadOnlyDictionary<string, string>? environment = null,
                                                      string? destinationPath = null,
                                                      IReadOnlyList<string?>? keptPlaces = null,
-                                                     string? buildReportPath = null)
+                                                     string? buildReportPath = null,
+                                                     string? taskName = null)
     {
         // "work with spaces" by DEFAULT, deliberately. Every fixture here used
         // a space-free temp path at first, and that hid a real defect: the
@@ -122,7 +123,7 @@ public class ScheduledWrapperRunTests : IDisposable
         File.WriteAllText(Path.Combine(work, "preview.ps1"), launcherBody);
         File.WriteAllText(Path.Combine(work, "deploy.ps1"), deployBody);
 
-        _lastTaskName = $"Plantoir-wraprun-{Guid.NewGuid():N}";
+        _lastTaskName = taskName ?? $"Plantoir-wraprun-{Guid.NewGuid():N}";
         _lastLegsPath = Path.Combine(_root, _lastTaskName + ".legs");
         string? script = TaskScheduling.WriteWrapperScript(
             _lastTaskName, work, Path.Combine(work, "deploy.ps1"),
@@ -171,6 +172,39 @@ public class ScheduledWrapperRunTests : IDisposable
         process.WaitForExit(120_000);
         try { File.Delete(script!); } catch { }
         return (process.ExitCode, output);
+    }
+
+    /// <summary>
+    /// #860 (the #786 ruling: "The point of a log is to be able to see what
+    /// happened after something occurred"): what a scheduled deploy's build and
+    /// deploy printed, both streams, is kept in one log for the schedule, and
+    /// the next run is added after it. The text is the launchers' own bytes.
+    /// </summary>
+    [Fact]
+    public void WhatEachRunPrintedIsKeptInTheSchedulesLog()
+    {
+        if (!PowerShellIsAvailable) return;
+        string task = $"Plantoir-wraprun-{Guid.NewGuid():N}";
+        string log = Path.Combine(AppDataRoot.Current, "Logs", task + ".log");
+        try
+        {
+            var (first, output) = RunWrapper("Write-Host 'SITE BUILT'\nexit 0", taskName: task,
+                deployBody: "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\nWrite-Host ('CAF' + [char]0xE9 + ' WENT OUT')\nexit 0");
+            Assert.True(first == 0, output);
+            Assert.True(File.Exists(log), "no log was kept at " + log);
+            var (second, _) = RunWrapper(LauncherStub, taskName: task);
+            Assert.Equal(1, second);
+
+            string kept = File.ReadAllText(log, new System.Text.UTF8Encoding(false));
+            int built = kept.IndexOf("SITE BUILT", StringComparison.Ordinal);
+            int deployed = kept.IndexOf("CAF\u00e9 WENT OUT", StringComparison.Ordinal);
+            int stopped = kept.IndexOf("Nothing to publish.", StringComparison.Ordinal);
+            int complained = kept.IndexOf("npm noise on stderr", StringComparison.Ordinal);
+            Assert.True(built >= 0 && deployed > built && stopped > deployed && complained > stopped, kept);
+            Assert.Contains("ICS3U/1, build, exit 0 ====", kept);
+            Assert.Contains("ICS3U/1, build, exit 1 ====", kept);
+        }
+        finally { try { File.Delete(log); } catch { } }
     }
 
     [Fact]

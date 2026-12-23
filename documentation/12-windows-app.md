@@ -338,7 +338,7 @@ computing its own path (see "The flags the app answers"):
 | Folder | What |
 |---|---|
 | `builds\<folder id>\` | Built websites, OUTSIDE the working folder. `<CODE>\section<N>\public` is the built site; `work\<CODE>\section<N>` is the Quartz project a preview serves from. Each `builds\<id>\` also holds `working-folder.txt`, naming the working folder it belongs to; at launch the app deletes any builds folder whose named working folder is under the home folder and the system says is NOT THERE (error 2 or 3) — never one that is merely unreachable. |
-| `Logs\` | The activity trail — the breadcrumb file a problem report gathers. |
+| `Logs\` | The activity trail — the breadcrumb file a problem report gathers. Beside it, one `<task name>.log` per scheduled deploy (#860): everything each run's build and deploys printed, added to by every run and removed by nothing, as the Mac's is. Not part of a problem report. |
 | `scheduled\` | The wrapper script each scheduled deploy runs. |
 | `scheduled\pending\` | Sentinels a finished scheduled deploy leaves for the app to pick up next time it runs. |
 | `scheduled\unanswered\` | One note per section, left when a scheduled publish stopped because it needed an answer nobody was there to give. Its own folder, not `pending\`, because `ScheduledDeployCompletion.ConsumePendingFrom` deletes every file it touches, parsed or not. |
