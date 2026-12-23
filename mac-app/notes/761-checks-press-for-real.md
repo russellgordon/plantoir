@@ -21,11 +21,11 @@ outside the window or covered fails the check, naming what lies over it.
 | `print_handout` | Print, Landscape, Questions only | the same three, pressed |
 | `geogebra_applet` | Open on every sketch but the first, the quiz's choice, Check, Start again | pressed |
 | `sidebar_page_marker` | the folder's chevron (a made-up `MouseEvent`) | pressed |
+| `my_progress` | nothing scripted, but real presses with no hit test: task boxes, the unit, class and row markers, three links | hit-tested first |
 | `text_wrap` | the folded callout's title, the quiz's choice and Check (the copy button was done in #759) | pressed |
 
 Already real, left alone: `rendered_features` (Playwright's own click, which
-hit-tests) and `my_progress` (CDP mouse at the element's centre, and each
-result is read back). Nothing pressed in them: `graphs_draw`,
+hit-tests). Nothing pressed in them: `graphs_draw`,
 `heading_anchor`, `maths_offline`, `mermaid_draws`, `picture_heights`,
 `print_plain_page`, `video_players`, `wasi_run`.
 
@@ -51,9 +51,6 @@ each naming the control and what a pointer hits instead, and `task_boxes` and
 
 ## Not done here
 
-- `verify.sh` does not run `test_real_press.mjs` yet, and its "6o" stylesheet
-  pattern is still loose (the comment on the issue): that file was in review
-  on another branch.
 - Windows: the UI harness has its real click (`DrivenApp.ClickMiddleOf`);
   most window tests still use UI Automation's `Invoke`, which is the same
   shortcut. None were changed.

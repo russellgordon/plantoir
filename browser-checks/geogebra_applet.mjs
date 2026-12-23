@@ -641,7 +641,7 @@ async function connect(chunk) {
     return { changed: arrived, frame: await frameUnderHtml() }
   }
 
-  socket.onopen = async () => {
+  const everyStep = async () => {
     await send("Network.enable")
     await send("Page.enable")
     await send("Runtime.enable")
@@ -824,4 +824,6 @@ async function connect(chunk) {
     if (problems.length > 0) return finish(1, "FAIL: " + problems.join("\n"))
     finish(0, `OK: ${said.join("; ")}; the sketch is on the site once (${copies[0]})`)
   }
+  // A press no pointer could make, or any other error, ends in a FAIL line.
+  socket.onopen = () => everyStep().catch((error) => finish(1, "FAIL: " + (error?.stack ?? error)))
 }

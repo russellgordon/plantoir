@@ -342,7 +342,7 @@ async function connect(chunk) {
     writeFileSync(file, Buffer.from(pdf.data, "base64"))
   }
 
-  socket.onopen = async () => {
+  const everyStep = async () => {
     await send("Emulation.setEmulatedMedia", light)
     await send("Page.enable")
     await send("Page.addScriptToEvaluateOnNewDocument", { source: PROBE })
@@ -520,4 +520,6 @@ async function connect(chunk) {
     const good = problems.length === 0
     finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
   }
+  // A press no pointer could make, or any other error, ends in a FAIL line.
+  socket.onopen = () => everyStep().catch((error) => finish(1, "FAIL: " + (error?.stack ?? error)))
 }

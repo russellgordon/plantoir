@@ -6472,7 +6472,7 @@ if "@media screen{:root .plantoir-text-wrap pre:not(.plantoir-flowing)>code{whit
     problems.append("index.css lacks the screen-only pre-wrap rule")
 # #759: the copy button raised over the lines, inside an isolated block. How
 # a pointer reaches it is browser-checks/text_wrap.mjs step 8; this is the rule.
-if not re.search(r"@media screen\{[^@]*:root \.plantoir-text-wrap pre:not\(\.plantoir-flowing\)\{isolation:isolate\}:root \.plantoir-text-wrap pre:not\(\.plantoir-flowing\)>\.clipboard-button\{z-index:1\}", css):
+if not re.search(r"@media screen\{[^@]*:root \.plantoir-text-wrap pre:not\(\.plantoir-flowing\)\{isolation:isolate\}:root \.plantoir-text-wrap pre:not\(\.plantoir-flowing\)>\.clipboard-button\{z-index:1\}\}", css):
     problems.append("index.css lacks the screen-only rule that raises the copy button over a wrapped block's lines (#759)")
 for problem in problems:
     print("   " + problem)
@@ -6728,6 +6728,12 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   cp -Rc "$SITE_PUBLIC/." "$GEOGEBRA_SITE/" 2>/dev/null || cp -R "$SITE_PUBLIC/." "$GEOGEBRA_SITE/"
   rm -f "$GEOGEBRA_SITE/_headers"
   (cd scripts && python3 -c 'import sys; from pathlib import Path; import isolation_headers, netlify_badge; site = Path(sys.argv[1]); isolation_headers.publish_headers(site, "netlify", printer=lambda line: None); netlify_badge.write_netlify_headers_file(site)' "$GEOGEBRA_SITE") >/tmp/verify_geogebra_applet.log 2>&1 || true
+  if run_check node browser-checks/lib/test_real_press.mjs "$PRINT_CHROME" >/tmp/verify_real_press.log 2>&1; then
+    pass "the browser checks' press: a real pointer presses a control it can reach, and refuses one covered, greyed out, not drawn, off the window or missing, each of which a scripted click hides (browser-checks/lib/test_real_press.mjs, #761)"
+  else
+    fail "the browser checks' press reaches a control no pointer could, or misses one it can (browser-checks/lib/test_real_press.mjs, #761)"
+    cat /tmp/verify_real_press.log
+  fi
   if run_check node browser-checks/lib/test_refused_sketch.mjs >/tmp/verify_refused_sketch.log 2>&1; then
     pass "the GeoGebra check's refused-file wait: words said 25 s and 60 s after the press heard, a press that missed made once more and said, a page silent past its own limit told from a press that never landed (browser-checks/lib/test_refused_sketch.mjs, #819)"
   else

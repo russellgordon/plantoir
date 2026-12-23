@@ -24,6 +24,10 @@
 // `greyed: true` presses a control that is greyed out, for a check that
 // nothing comes of it; without it a greyed control is refused.
 //
+// `fromLeft: 4` presses that many pixels in from the control's left edge
+// instead of at its centre, for a row whose marker is not its link.
+// `modifiers` holds keys down, numbered as DevTools does (1 is Option).
+//
 // No packages; Node 22. Tested by test_real_press.mjs.
 
 // How many frames a control's box is given to stop moving (two alike end
@@ -32,7 +36,7 @@ const MOST_FRAMES = 120
 
 // Run in the page: brings the control into view and answers its centre, or
 // why it has none.
-const PLACE = (node, greyed) => `(async () => {
+const PLACE = (node, greyed, fromLeft) => `(async () => {
   const element = ${node}
   if (!element) return { problem: "is not on the page" }
   element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" })
@@ -45,7 +49,7 @@ const PLACE = (node, greyed) => `(async () => {
     if (now === last) {
       if (box.width === 0 || box.height === 0) return { problem: "is on the page but not drawn, so nobody can press it" }
       if (element.disabled && !${greyed}) return { problem: "is greyed out" }
-      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      return { x: box.left + Math.min(${fromLeft ?? Infinity}, box.width / 2), y: box.top + box.height / 2 }
     }
     last = now
   }
@@ -64,22 +68,22 @@ const HIT = (node, point) => `(() => {
 export function realPointer({ send, evaluate }) {
   // Where the control's centre is, with the pointer on it. Throws when a
   // pointer there would not reach the control.
-  const aim = async (node, what = node, { greyed = false } = {}) => {
-    const point = await evaluate(PLACE(node, greyed))
+  const aim = async (node, what = node, { greyed = false, fromLeft = null, modifiers = 0 } = {}) => {
+    const point = await evaluate(PLACE(node, greyed, fromLeft))
     // A check whose `evaluate` answers { thrown } rather than throwing
     // lands here too: no centre was read.
     if (typeof point?.x !== "number") throw new Error(`${what} ${point?.problem ?? `could not be found (${point?.thrown ?? "the page did not answer"})`}`)
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y })
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y, modifiers })
     // Asked after the move: what shows on hover may cover the control.
     const found = await evaluate(HIT(node, point))
-    if (!found?.inside) throw new Error(`a pointer at the centre of ${what} hits ${found?.hit}, not it, so a student cannot press it`)
+    if (!found?.inside) throw new Error(`a pointer ${fromLeft === null ? "at the centre" : "at the left end"} of ${what} hits ${found?.hit}, not it, so a student cannot press it`)
     return point
   }
-  const press = async (node, what = node, { onPress = null, greyed = false } = {}) => {
-    const point = await aim(node, what, { greyed })
+  const press = async (node, what = node, { onPress = null, greyed = false, fromLeft = null, modifiers = 0 } = {}) => {
+    const point = await aim(node, what, { greyed, fromLeft, modifiers })
     if (onPress !== null) await evaluate(`(() => { ${onPress}; return true })()`)
-    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: point.x, y: point.y, button: "left", buttons: 1, clickCount: 1 })
-    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: point.x, y: point.y, button: "left", buttons: 0, clickCount: 1 })
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: point.x, y: point.y, button: "left", buttons: 1, clickCount: 1, modifiers })
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: point.x, y: point.y, button: "left", buttons: 0, clickCount: 1, modifiers })
     return point
   }
   return { aim, press }

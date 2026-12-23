@@ -519,7 +519,7 @@ async function connect(chunk) {
     if (ratio.ratio < LEAST_CONTRAST) problems.push(`${mode}: the dot is ${ratio.ratio.toFixed(2)}:1 against the sidebar's ${ratio.ground}, under ${LEAST_CONTRAST}:1`)
   }
 
-  socket.onopen = async () => {
+  const everyStep = async () => {
     await send("Page.enable")
     await send("DOM.enable")
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] })
@@ -588,4 +588,6 @@ async function connect(chunk) {
     const summary = `light ${light ?? "-"}:1, dark ${dark ?? "-"}:1, forced colours ${forcedRatio ?? "-"}:1`
     finish(good ? 0 : 1, (good ? `OK: ${summary}\n` : "FAIL: " + problems.join("\n  ") + "\n") + JSON.stringify(report))
   }
+  // A press no pointer could make, or any other error, ends in a FAIL line.
+  socket.onopen = () => everyStep().catch((error) => finish(1, "FAIL: " + (error?.stack ?? error)))
 }

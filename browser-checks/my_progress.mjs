@@ -48,6 +48,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { extname, join, normalize } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, siteFolder] = process.argv.slice(2)
 if (!chromePath || !siteFolder) {
@@ -285,16 +286,10 @@ async function connect(chunk) {
     await evaluate(`window.spaNavigate(new URL(${JSON.stringify(url)}))`)
     await pause(700)
   }
+  // A real press, which a pointer there must be able to make (#761).
+  const pointer = realPointer({ send, evaluate })
   const clickBox = async (index) => {
-    const point = await evaluate(`(() => {
-      const box = document.querySelectorAll("input.plantoir-task")[${index}]
-      box.scrollIntoView({ block: "center", behavior: "instant" })
-      const area = box.getBoundingClientRect()
-      return { x: area.left + area.width / 2, y: area.top + area.height / 2 }
-    })()`)
-    for (const type of ["mousePressed", "mouseReleased"]) {
-      await send("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: "left", clickCount: 1 })
-    }
+    await pointer.press(`document.querySelectorAll("input.plantoir-task")[${index}]`, `task box ${index}`)
     await pause(150)
   }
   const problems = []
@@ -336,40 +331,38 @@ async function connect(chunk) {
   // #603: open the fixture's unit and its row with the mouse - on the row's
   // marker, beside its name, never on the link - and read its list.
   // `modifiers` 1 is Option (Alt), as Chrome's DevTools protocol numbers it.
-  const clickAt = async (point, modifiers = 0) => {
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y, modifiers })
-    for (const type of ["mousePressed", "mouseReleased"]) {
-      await send("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: "left", clickCount: 1, modifiers })
-    }
+  const click = async (node, what, options) => {
+    await pointer.press(node, what, options)
     await pause(200)
   }
-  const markerOf = (selector) => evaluate(`(() => {
+  const clickMarker = (summary, what, modifiers = 0) => click(summary, what, { fromLeft: 4, modifiers })
+  const levelOf = (selector) => evaluate(`(() => {
     const summary = ${selector}
     if (!summary) return null
-    summary.scrollIntoView({ block: "center", behavior: "instant" })
-    const area = summary.getBoundingClientRect()
-    return { x: area.left + 4, y: area.top + area.height / 2, open: summary.parentElement.open }
+    return { open: summary.parentElement.open }
   })()`)
   const FIXTURE_ROW_SUMMARY = `Array.from(document.querySelectorAll("[data-plantoir-progress] tr.plantoir-progress-page summary")).find((summary) => summary.querySelector("a")?.textContent === ${JSON.stringify(FIXTURE)})`
   const expandFixture = async (when, done) => {
-    const unitPoint = await markerOf(`document.querySelector("[data-plantoir-progress] tr.plantoir-progress-page summary")?.closest("details.plantoir-progress-unit") && ${FIXTURE_ROW_SUMMARY}?.closest("details.plantoir-progress-unit")?.querySelector(":scope > summary")`)
+    const unitSummary = `document.querySelector("[data-plantoir-progress] tr.plantoir-progress-page summary")?.closest("details.plantoir-progress-unit") && ${FIXTURE_ROW_SUMMARY}?.closest("details.plantoir-progress-unit")?.querySelector(":scope > summary")`
+    const unitPoint = await levelOf(unitSummary)
     if (unitPoint === null) {
       expect(`${when}: the fixture's unit table was found`, false)
       return null
     }
-    if (!unitPoint.open) await clickAt(unitPoint)
-    const dayPoint = await markerOf(`${FIXTURE_ROW_SUMMARY}?.closest("details.plantoir-progress-day")?.querySelector(":scope > summary")`)
+    if (!unitPoint.open) await clickMarker(unitSummary, "the marker of the fixture's unit")
+    const classSummary = `${FIXTURE_ROW_SUMMARY}?.closest("details.plantoir-progress-day")?.querySelector(":scope > summary")`
+    const dayPoint = await levelOf(classSummary)
     if (dayPoint === null) {
       expect(`${when}: the fixture's class was found`, false)
       return null
     }
-    if (!dayPoint.open) await clickAt(dayPoint)
-    const rowPoint = await markerOf(FIXTURE_ROW_SUMMARY)
+    if (!dayPoint.open) await clickMarker(classSummary, "the marker of the fixture's class")
+    const rowPoint = await levelOf(FIXTURE_ROW_SUMMARY)
     if (rowPoint === null) {
       expect(`${when}: the fixture's row was found`, false)
       return null
     }
-    if (!rowPoint.open) await clickAt(rowPoint)
+    if (!rowPoint.open) await clickMarker(FIXTURE_ROW_SUMMARY, "the marker of the fixture's row")
     const seen = await evaluate(READ)
     const row = seen.row
     expect(`${when}: the marker opened the fixture's row and did not follow its link`,
@@ -508,17 +501,17 @@ async function connect(chunk) {
         return { unit: unit.open, days: count("details.plantoir-progress-day"), rows: count("details.plantoir-progress-items"),
                  items: unit.querySelectorAll("li.plantoir-progress-item").length, shown }
       })()`
-      const unitPoint = await markerOf(UNIT_SUMMARY)
+      const unitPoint = await levelOf(UNIT_SUMMARY)
       if (unitPoint !== null) {
-        await clickAt(unitPoint)
+        await clickMarker(UNIT_SUMMARY, "the unit's marker")
         const plain = await evaluate(levelsInside)
         expect("a plain click opens the unit alone", plain.unit === true && plain.days[0] === 0 && plain.rows[0] === 0 && plain.days[1] > 0, plain)
-        await clickAt(unitPoint)
-        await clickAt(unitPoint, 1)
+        await clickMarker(UNIT_SUMMARY, "the unit's marker")
+        await clickMarker(UNIT_SUMMARY, "the unit's marker, with Option", 1)
         const all = await evaluate(levelsInside)
         expect("Option-click opens the unit, every class and every page beneath it, their items shown",
           all.unit === true && all.days[0] === all.days[1] && all.rows[0] === all.rows[1] && all.rows[1] > 0 && all.items > 0 && all.shown === all.items, all)
-        await clickAt(unitPoint, 1)
+        await clickMarker(UNIT_SUMMARY, "the unit's marker, with Option", 1)
         const none = await evaluate(levelsInside)
         expect("Option-click again closes them all", none.unit === false && none.days[0] === 0 && none.rows[0] === 0, none)
       } else {
@@ -540,32 +533,17 @@ async function connect(chunk) {
       const opened = await expandFixture("after two ticks", TEACHER_TICKED + 2)
       // A listed item is a link to the fixture at its heading.
       const target = opened?.row?.items?.[0]?.href ?? ""
-      const itemPoint = await evaluate(`(() => {
-        const link = ${FIXTURE_ROW_SUMMARY}?.closest("td")?.querySelector("li.plantoir-progress-item a")
-        if (!link) return null
-        link.scrollIntoView({ block: "center", behavior: "instant" })
-        const area = link.getBoundingClientRect()
-        return { x: area.left + Math.min(20, area.width / 2), y: area.top + area.height / 2 }
-      })()`)
-      if (itemPoint !== null) await clickAt(itemPoint)
+      const itemLink = `${FIXTURE_ROW_SUMMARY}?.closest("td")?.querySelector("li.plantoir-progress-item a")`
+      if (await evaluate(`!!${itemLink}`)) await click(itemLink, "a listed item's link", { fromLeft: 20 })
       await pause(700)
       const landed = await evaluate(`({ at: location.pathname + location.hash, heading: location.hash !== "" && document.getElementById(decodeURIComponent(location.hash.slice(1)))?.tagName })`)
       expect("a listed item's link lands on the fixture at its success-criteria heading",
         target !== "" && landed.at === target && /^H[1-6]$/.test(landed.heading ?? ""), { target, landed })
       // Back to My Progress by the site's own link (the sidebar's): the
       // unit, class and row the student opened are still open (#603).
-      const sidebarPoint = await evaluate(`(() => {
-        for (const item of document.querySelectorAll(".explorer .explorer-ul > li")) {
-          const link = item.querySelector(".folder-title, :scope > a")
-          if (link && link.textContent.trim() === ${JSON.stringify(WORDS.title)}) {
-            link.scrollIntoView({ block: "center", behavior: "instant" })
-            const area = link.getBoundingClientRect()
-            return { x: area.left + area.width / 2, y: area.top + area.height / 2 }
-          }
-        }
-        return null
-      })()`)
-      if (sidebarPoint !== null) await clickAt(sidebarPoint)
+      const sidebarLink = (words, links) => `Array.from(document.querySelectorAll(".explorer .explorer-ul > li")).map((item) => item.querySelector(${JSON.stringify(links)})).find((link) => link && link.textContent.trim() === ${JSON.stringify(words)})`
+      const progressLink = sidebarLink(WORDS.title, ".folder-title, :scope > a")
+      if (await evaluate(`!!${progressLink}`)) await click(progressLink, "My Progress in the sidebar")
       await pause(700)
       await checkPage("back by the sidebar's link", TEACHER_TICKED + 2, false)
       const cameBack = await fixtureLevels()
@@ -573,18 +551,8 @@ async function connect(chunk) {
       // #602 (Russell, build 2): away from My Progress by the sidebar, the
       // entry is back to All Classes' look - no current-page colour left on
       // it - with the mouse away from the sidebar.
-      const fixturePoint = await evaluate(`(() => {
-        for (const item of document.querySelectorAll(".explorer .explorer-ul > li")) {
-          const link = item.querySelector(":scope > a")
-          if (link && link.textContent.trim() === ${JSON.stringify(FIXTURE)}) {
-            link.scrollIntoView({ block: "center", behavior: "instant" })
-            const area = link.getBoundingClientRect()
-            return { x: area.left + Math.min(20, area.width / 2), y: area.top + area.height / 2 }
-          }
-        }
-        return null
-      })()`)
-      if (fixturePoint !== null) await clickAt(fixturePoint)
+      const fixtureLink = sidebarLink(FIXTURE, ":scope > a")
+      if (await evaluate(`!!${fixtureLink}`)) await click(fixtureLink, "the fixture in the sidebar", { fromLeft: 20 })
       await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1270, y: 890 })
       await pause(900)
       const away = await evaluate(`(() => {

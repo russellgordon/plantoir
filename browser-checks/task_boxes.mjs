@@ -173,11 +173,6 @@ window.__task = {
   stored: () => Object.keys(localStorage).filter((key) => key.startsWith("plantoir:task:")).sort()
     .map((key) => key + "=" + localStorage.getItem(key)),
   positions: (${POSITIONS}),
-  centre: (element) => {
-    element.scrollIntoView({ block: "center", behavior: "instant" })
-    const box = element.getBoundingClientRect()
-    return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-  },
 }
 true
 `

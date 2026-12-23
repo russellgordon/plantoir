@@ -26,6 +26,7 @@ const PAGE = `<!doctype html><style>
   #far { top: 4000px } #under { top: 200px } #over { top: 190px }
   #hovered { top: 400px } #hovered-cover { top: 390px; display: none }
   body:has(#hovered:hover) #hovered-cover, #hovered-cover:hover { display: block }
+  #half { top: 500px } #half-cover { top: 490px; left: 130px }
   #grey { top: 600px } #flat { top: 700px; display: none }
   #off { left: -500px; top: 800px }
   #slides { top: 900px; transition: left .4s linear } #slides.gone { left: 600px }
@@ -33,6 +34,7 @@ const PAGE = `<!doctype html><style>
 <button id="far"><span>far down</span></button>
 <button id="under">under</button><div id="over" class="cover"></div>
 <button id="hovered">hovered</button><div id="hovered-cover" class="cover"></div>
+<button id="half">half</button><div id="half-cover" class="cover"></div>
 <button id="grey" disabled>grey</button><button id="flat">flat</button>
 <button id="off">off</button><button id="slides">slides</button>
 <script>
@@ -110,6 +112,15 @@ try {
   await evaluate("window.pressed = []; true")
   await pointer.press(`document.getElementById("far")`, "the far button", { onPress: `window.pressed.push("stamped")` })
   if (JSON.stringify(await evaluate("window.pressed")) !== '["stamped","far, by a pointer"]') problems.push("onPress did not run once, just before the press")
+
+  // Near its left edge, with Option held: a button covered from its middle
+  // on is reached there, and refused at its centre.
+  await evaluate(`window.pressed = []; document.getElementById("half").addEventListener("click", (event) => window.pressed.push([event.altKey, event.offsetX < 10])); true`)
+  let halfSaid = null
+  try { await pointer.press(`document.getElementById("half")`, "the half button") } catch (error) { halfSaid = error.message }
+  if (!halfSaid?.includes("hits div.cover")) problems.push(`half: at its centre, said ${JSON.stringify(halfSaid)}`)
+  await pointer.press(`document.getElementById("half")`, "the half button", { fromLeft: 4, modifiers: 1 })
+  if (JSON.stringify(await evaluate("window.pressed")) !== '["half, by a pointer",[true,true]]') problems.push(`half: pressed ${JSON.stringify(await evaluate("window.pressed"))}, not once at its left end with Option`)
 
   // A greyed control, pressed on purpose: no refusal, and nothing comes of it.
   await evaluate("window.pressed = []; true")
