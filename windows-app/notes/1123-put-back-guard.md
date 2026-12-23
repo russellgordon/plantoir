@@ -17,4 +17,16 @@ Recovery puts back through the same swap; it needed no change of its own. Words:
 the ones already there (`undo.recoveryCases`, the `interrupted` line). No contract
 change.
 
-Not covered: a write in the instant between the look and the rename or delete.
+The aside name is the first free one (`-orig`, then `-2-orig` and on), as for a
+folder taken out; a folder already under one is never replaced or deleted.
+
+Not covered (set aside):
+
+- A write in the instant between the look and the rename or delete.
+- A folder whose put-back is stopped after the rename aside, when its place is
+  taken in that instant or a program holds a file in it: it stays under its
+  hidden `-orig` name until recovery puts it back or keeps it visibly.
+- A page that appears at a new page's place just before the rename (error 80 or
+  183) is refused as "in use", not "changed since". Nothing is replaced. Left as
+  it is: `changedSince` also clears the Undo list (`AnswerARefusal`), which "in
+  use" does not.

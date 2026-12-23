@@ -286,7 +286,9 @@ internal static class UndoSwap
         // looked at again there, as a folder taken out is. Aside it has the
         // kept (-orig) name, never the -new one: a folder left there, because
         // it differs and cannot go back or because the process died, is put
-        // back or kept visibly by recovery, never deleted. Nothing else of the
+        // back or kept visibly by recovery, never deleted. A kept name that is
+        // taken is never reused: the next is tried (-2-orig and on), as for a
+        // folder taken out below. Nothing else of the
         // step's is ever inside it (opKinds.wholeOps), so any
         // difference is another program's.
         bool TakeBackAFolderMade(UndoSwapTarget target, string onto, string listingSha)
@@ -294,8 +296,16 @@ internal static class UndoSwap
             UndoListingRule rule = UndoListingRules.ForPlace(target.RelativePath);
             bool IsAsTheSwapMadeIt(string folder) => string.Equals(UndoTreeReading.Read(folder, rule).ListingSha, listingSha, StringComparison.Ordinal);
             if (!IsAsTheSwapMadeIt(target.FullPath)) return false;
-            string aside = BesidePath(target.FullPath, label, "orig");
-            if (RenameWithRetries(target.FullPath, aside, replace: false, seams) != 0) return false;
+            string? aside = null;
+            for (int number = 1; number <= KeptNames && aside is null; number++)
+            {
+                string candidate = BesidePath(target.FullPath, label, number == 1 ? "orig" : number + "-orig");
+                if (UndoLinks.Look(candidate) != UndoLinks.What.Nothing) continue;
+                int failure = RenameWithRetries(target.FullPath, candidate, replace: false, seams);
+                if (failure == 0) aside = candidate;
+                else if (failure is not (80 or 183)) return false;
+            }
+            if (aside is null) return false;
             if (IsAsTheSwapMadeIt(aside) && RenameWithRetries(aside, onto, replace: false, seams) == 0) return true;
             _ = RenameWithRetries(aside, target.FullPath, replace: false, seams);
             return false;
