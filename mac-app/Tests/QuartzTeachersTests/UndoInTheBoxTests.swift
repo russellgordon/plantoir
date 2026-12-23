@@ -55,7 +55,8 @@ final class UndoInTheBoxTests: XCTestCase {
 
     var session: CourseSettingsSession = CourseSettingsSession()
 
-    let undoOfTheWindow: UndoOfTheWindow = UndoOfTheWindow()
+    /// Kept here, since a window holds its delegate weakly.
+    var undoOfTheWindow: UndoOfTheWindow? = nil
 
     // MARK: - Setting up
 
@@ -69,6 +70,7 @@ final class UndoInTheBoxTests: XCTestCase {
         UndoJournalLocation.folderOverride = listFolder
         ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
         session = CourseSettingsSession()
+        undoOfTheWindow = UndoOfTheWindow()
     }
 
     override func tearDown() async throws {
