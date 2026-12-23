@@ -125,7 +125,7 @@ final class UndoKeptPlaceSweepTests: XCTestCase {
         )
         let undo: [String: Any] = try XCTUnwrap(all["undo"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(undo["keptPlaceSweepCases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 13)
+        XCTAssertEqual(cases.count, 14)
         for (index, row) in cases.enumerated() {
             try tearDownWithError()
             try setUpWithError()
@@ -138,6 +138,7 @@ final class UndoKeptPlaceSweepTests: XCTestCase {
             let namedBy: String = try XCTUnwrap(given["namedBy"] as? String)
             let processState: String = try XCTUnwrap(given["process"] as? String)
             let alreadyRan: Bool = try XCTUnwrap(given["sweepAlreadyRanInThisProcess"] as? Bool)
+            let holdsAnUnreadableLine: Bool = given["listHoldsALineItCannotRead"] as? Bool ?? false
             let expectRemoved: Bool = try XCTUnwrap((row["expect"] as? [String: Any])?["removed"] as? Bool)
 
             switch namedBy {
@@ -149,6 +150,9 @@ final class UndoKeptPlaceSweepTests: XCTestCase {
                 try writeStep(namingKeptFolder: name, closedInFlight: true)
             default:
                 XCTFail("\(why): unknown namedBy \(namedBy)")
+            }
+            if holdsAnUnreadableLine {
+                try UndoContractReplay.appendRaw("{\"v\":2,\"seq\":2,\"event\":\"begin\",\"step\":{\"seq\":2,\"ops\":[]}}", to: journal)
             }
             var askedFor: [Int32] = []
             let isRunning: (Int32) -> Bool = { (pid: Int32) -> Bool in
@@ -171,6 +175,13 @@ final class UndoKeptPlaceSweepTests: XCTestCase {
             }
             try sweepNow(isRunning: isRunning)
             XCTAssertEqual(!exists(entryURL), expectRemoved, why)
+            if holdsAnUnreadableLine {
+                let listKey: String = journal.folderURL.standardizedFileURL.path
+                let markedAsRun: Bool = UndoKeptPlaceSweep.sweptLists.withLock { swept in
+                    return swept.contains(listKey)
+                }
+                XCTAssertFalse(markedAsRun, "\(why): the sweep still owes its run")
+            }
             if processState == "zero" || processState == "notDigits" || processState == "otherShape" || processState == "unreadable" {
                 XCTAssertEqual(askedFor, [], "\(why): no liveness asked")
             }
