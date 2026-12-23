@@ -100,4 +100,35 @@ public sealed class LeaseReleaseTests : IDisposable
         Assert.True(gone.Wait(TimeSpan.FromSeconds(10)), "the lease was left behind");
         Assert.False(File.Exists(file));
     }
+
+    /// <summary>
+    /// A lease taken again before the late tries at removing the earlier one:
+    /// the tries are called off, and the lease that is now held stays.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALateTryNeverRemovesALeaseTakenAgain(bool anImports)
+    {
+        using var ended = new ManualResetEventSlim(false);
+        LeaseFiles.OfATest.Value = new LeaseFiles.Seams { TriesEnded = ended.Set };
+        WorkLease.Held? held = null;
+        if (anImports) ReferenceStaging.TryClaim(Courses, Course, "in use");
+        else held = WorkLease.Take(_root, Course, WorkLease.Building);
+        string file = anImports ? ImportLease : WorkLeaseFile;
+
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (anImports) ReferenceStaging.GiveBack(Courses, Course);
+            else held!.Dispose();
+        }
+        if (anImports) ReferenceStaging.TryClaim(Courses, Course, "in use");
+        else held = WorkLease.Take(_root, Course, WorkLease.Building);
+
+        Assert.True(ended.Wait(TimeSpan.FromSeconds(30)));
+        Assert.True(File.Exists(file), "the lease that is held was removed");
+        if (anImports) ReferenceStaging.GiveBack(Courses, Course);
+        else held!.Dispose();
+        Assert.False(File.Exists(file));
+    }
 }

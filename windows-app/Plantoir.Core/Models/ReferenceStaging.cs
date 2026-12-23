@@ -275,14 +275,14 @@ public static class ReferenceStaging
             string path = Path.Combine(folder, LeaseName(folderName));
             string temporary = path + ".tmp";
             File.WriteAllText(temporary, WorkLease.LeaseBody(withStart: true));
-            File.Move(temporary, path, overwrite: true);   // a reader never meets half a lease
+            LeaseFiles.Write(path, () => File.Move(temporary, path, overwrite: true));   // a reader never meets half a lease
         }
         catch { /* an unwritable folder: the in-app set and the exclusive create still hold */ }
     }
 
     private static void ReleaseLease(string coursesDirectory, string folderName)
     {
-        try { File.Delete(Path.Combine(ActivityDirectory(coursesDirectory), LeaseName(folderName))); } catch { }
+        LeaseFiles.Remove(Path.Combine(ActivityDirectory(coursesDirectory), LeaseName(folderName)));
     }
 
     /// <summary>

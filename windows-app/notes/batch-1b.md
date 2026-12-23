@@ -27,3 +27,11 @@ the run's one file; each leg's report line goes to the run after the leg's own
 lines, and its dated and repaired lines join the section's record once each. An
 outside assistant's deploy and one typed at a prompt name no file and write as
 before.
+
+## Leases left behind (found by reading, proven by a test)
+
+A work lease or an import's lease that was given back while its file was open
+elsewhere stayed, naming a live process, so other programs saw the course as in
+use until that Plantoir closed. `LeaseFiles` reads both with delete shared, and
+tries a refused removal again on a thread of its own, never under the caller's
+lock; a lease taken again meanwhile calls those tries off.
