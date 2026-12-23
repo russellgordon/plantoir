@@ -97,6 +97,24 @@ public sealed class UndoHistory
             _owns = history is not null && history.Begin(description);
         }
 
+        /// <summary>
+        /// Name the operation once what it did is known (a re-date counts the
+        /// classes it wrote). A nested scope names nothing: the outermost
+        /// call's name stands.
+        /// </summary>
+        internal void Describe(string description)
+        {
+            if (_settled || !_owns) return;
+            _history!._description = description;
+        }
+
+        /// <summary>Leave these files out of the entry: today's undo neither puts them back nor removes them.</summary>
+        internal void LeaveOut(IReadOnlyCollection<string> paths)
+        {
+            if (_settled || !_owns) return;
+            foreach (string path in paths) _history!._open?.Remove(path);
+        }
+
         /// <summary>The operation finished. Commit what it touched.</summary>
         public void Done()
         {
@@ -106,8 +124,8 @@ public sealed class UndoHistory
         }
 
         /// <summary>
-        /// Finish as TWO entries, as the mac's dates-already-right rollover
-        /// records them (#949 S7b2 fix): the files in <paramref name="laterPaths"/>
+        /// Finish as TWO entries, as the mac's rollover onto a new website
+        /// from the window records them (#949 S7b2 fix): the files in <paramref name="laterPaths"/>
         /// become a later entry named <paramref name="laterDescription"/>, the
         /// rest stay in this one. An empty half is not remembered.
         /// </summary>

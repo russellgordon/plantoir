@@ -3650,7 +3650,9 @@ public sealed partial class AssistWorkspace
     /// no contract key holds them. An outside assistant's "undo that" says
     /// it back.
     /// </summary>
-    internal static string WhatAReDateDid(int classes) => "";
+    internal static string WhatAReDateDid(int classes) =>
+        classes == 0 ? "re-dated what the classes use"
+                     : $"re-dated {classes} {(classes == 1 ? "class" : "classes")} and what they use";
 
     /// <summary>Carry out a re-date the teacher has agreed to, after backing the course up.</summary>
     public AssistResult ApplyReDate(ReDatePlan plan, IProgress<string>? progress = null,
@@ -3674,12 +3676,15 @@ public sealed partial class AssistWorkspace
                 $"{course.Code} couldn’t be backed up, so no dates were changed: {error.Message}");
         }
 
-        using var recording = UndoHistory.Record(_undo,
-            $"re-dated {course.Code} Section {section} onto block {plan.Block}");
+        // Named again once the classes it wrote are counted.
+        using var recording = UndoHistory.Record(_undo, WhatAReDateDid(0));
         string tail = SiblingTimeAndOffset(course, section, ClassPages(course, section));
         var classPaths = new HashSet<string>(
             plan.Dates.Select(d => d.RelativePath), StringComparer.OrdinalIgnoreCase);
         int classes = 0, materials = 0;
+        // Classes whose DATE was written, never one only hidden: today's
+        // undo names these (the mac's classesReDated).
+        int classesGivenADate = 0;
         // Pages the writer declined (#308, the mac's #186), NAMED in the reply:
         // a date it could not set, and a hide it could not write.
         var undated = new List<string>();
@@ -3730,6 +3735,7 @@ public sealed partial class AssistWorkspace
                     if (!changed) continue;
                     step.Write(full, updated);
                     if (classPaths.Contains(date.RelativePath)) classes++; else materials++;
+                    if (dateEdit.Outcome == FrontmatterWriteOutcome.Written && classPaths.Contains(date.RelativePath)) classesGivenADate++;
                 }
                 // The leftovers before the timetable, so the step's files are
                 // in the contract's order with Windows' own timetable file last
@@ -3784,8 +3790,11 @@ public sealed partial class AssistWorkspace
         // TWO entries, in its order: the re-date's, then the website's own
         // holding the records and set-aside leftovers (AssistToolRunner
         // 5516-5521, finishTheWebsite); the run file's ruling. From the menu
-        // the mac keeps one (5488-5510), so it stays one here.
-        if (isARollover && newWebsite is not null && !SpeaksFromTheMenu)
+        // the mac keeps one, under the rollover's name (5488-5510).
+        recording.Describe(WhatAReDateDid(classesGivenADate));
+        if (isARollover && SpeaksFromTheMenu)
+            DoneAsTheMenusRollover(recording, step, released);
+        else if (isARollover && newWebsite is not null)
             recording.DoneInTwo(TheWebsitesEntry(released, section), TheRecordsMoved(step, released));
         else
             recording.Done();
