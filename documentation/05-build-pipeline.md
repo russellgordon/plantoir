@@ -3484,7 +3484,9 @@ net fires only when the site carries no Python engine at all (a carried
 engine wraps a block the build did not count as a WORKING block); for Swift
 it fires per block whose key is not in `plantoir-runners/swift.json` — which
 is why verify.sh's end-to-end fixture (Plain Code Fixture) is a Swift block
-after a list fence left open. **On Windows the call took 180-470 ms** over 16
+after a list fence left open, on a page where a tag alone on its line makes the
+build use its plain walk (without the tag, both sides have ended that fence
+with its list item since #937, and the block runs). **On Windows the call took 180-470 ms** over 16
 runs under load (i5-8365U), and the first check there found the finding's
 611-character machine line split in two by the pseudo console's then
 400-column screen, so no dialog and no trail line: the app's launcher runs
