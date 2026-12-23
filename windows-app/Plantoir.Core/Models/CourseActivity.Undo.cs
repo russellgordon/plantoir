@@ -41,7 +41,7 @@ public static partial class CourseActivity
     /// <c>beginUndoMove</c>): recorded here for this copy's own questions,
     /// and written as a build lease of the course for other programs (a
     /// Windows lease names no sections, #868). End it with
-    /// <see cref="EndUndoMove"/> on every exit.
+    /// <see cref="EndUndoMove"/> on every exit. One that throws holds nothing.
     /// </summary>
     internal static void BeginUndoMove(UndoStepLease lease)
     {
@@ -55,8 +55,18 @@ public static partial class CourseActivity
             // Another program is not told; this copy still holds it.
             file = null;
         }
-        lock (_gate) _undoMoves.Add(new UndoMoveRecord(lease, file));
-        UndoHoldsChanged?.Invoke();
+        var record = new UndoMoveRecord(lease, file);
+        lock (_gate) _undoMoves.Add(record);
+        try
+        {
+            UndoHoldsChanged?.Invoke();
+        }
+        catch
+        {
+            lock (_gate) _undoMoves.Remove(record);
+            file?.Dispose();
+            throw;
+        }
     }
 
     /// <summary>The Undo's lease let go (one record of it; a second end of one begin finds nothing).</summary>
@@ -138,11 +148,11 @@ public static partial class CourseActivity
     /// the lease it stands in the way of (the mac's <c>UndoHoldsInThisCopy.now</c>):
     /// a preview being built, a deploy, a whole-course restore, a copy into a
     /// backup, a Rename Course or Rename folder, a Rename Unit Word, and each
-    /// Undo or Redo (but <paramref name="excluding"/>, once). A preview only
+    /// Undo or Redo (but each of <paramref name="excluding"/>, once). A preview only
     /// up holds nothing (#899 M4, Round 26). The in-app assistant at work is
     /// <see cref="Assist.AssistActivity"/>'s, added by the caller.
     /// </summary>
-    internal static List<UndoStepLease> UndoHoldsNow(UndoStepLease? excluding)
+    internal static List<UndoStepLease> UndoHoldsNow(IReadOnlyList<UndoStepLease>? excluding)
     {
         var held = new List<UndoStepLease>();
         lock (_gate)
@@ -154,14 +164,11 @@ public static partial class CourseActivity
             // A Rename Course holds a claim under each code, old and new; a Rename folder one for its course.
             foreach (FolderRenameClaim rename in _folderRenames) held.Add(UndoStepLease.ForWork(rename.FolderPath, rename.CourseCode, 0));
             foreach (PublishRecord rename in _unitWordRenames) held.Add(UndoStepLease.ForWork(rename.FolderPath, rename.CourseCode, 0));
-            bool skipped = false;
+            var toLeaveOut = new List<UndoStepLease>();
+            if (excluding is not null) toLeaveOut.AddRange(excluding);
             foreach (UndoMoveRecord move in _undoMoves)
             {
-                if (!skipped && move.Lease == excluding)
-                {
-                    skipped = true;
-                    continue;
-                }
+                if (toLeaveOut.Remove(move.Lease)) continue;
                 held.Add(move.Lease);
             }
         }

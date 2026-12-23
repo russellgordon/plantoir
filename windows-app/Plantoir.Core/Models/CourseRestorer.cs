@@ -1787,7 +1787,7 @@ public static class CourseRestorer
     }
 
     /// <summary>The code a teacher reads, when the course at <paramref name="courseDir"/> is kept for reference; otherwise null.</summary>
-    private static string? ReadsAsKeptForReference(string courseDir)
+    internal static string? ReadsAsKeptForReference(string courseDir)
     {
         try
         {

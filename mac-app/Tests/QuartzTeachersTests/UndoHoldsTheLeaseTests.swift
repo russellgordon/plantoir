@@ -70,6 +70,19 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         let root: URL = made.root
         let journal: UndoJournal = UndoJournal(folderURL: made.journalFolder)
         let course: String? = shape["course"] as? String
+        if let removes = shape["removes"] as? [String] {
+            XCTAssertEqual(try UndoContractReplay.removeCourses(removes, root: root, in: journal), .applied(seq: 1))
+            return (journal, root)
+        }
+        if shape["shelf"] as? Bool ?? false {
+            // The working folder's own file, which belongs to no course.
+            let shelf: String = "courses/.internal/reference-shelf.json"
+            try UndoContractReplay.write("Line one: old.\n", to: shelf, in: root)
+            let edit: UndoOp = UndoOp.replaceText(path: shelf, before: "old", after: "new", contextBefore: "Line one: ", contextAfter: ".\n")
+            let shelfDraft: UndoOpsDraft = UndoContractReplay.draftWithNoCourse(ops: [edit], blobs: [], root: root)
+            XCTAssertEqual(JournaledWrite.perform(ops: shelfDraft, in: journal), .applied(seq: 1))
+            return (journal, root)
+        }
         if course == nil {
             let op: UndoOp = UndoOp.external(target: "preference:aPreference", before: .string("before"), after: .string("after"))
             let draft: UndoOpsDraft = UndoContractKinds.draft(ops: [op], blobs: [], root: nil, action: "setPreference")
@@ -98,7 +111,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
 
     /// A lease of `kind` on TST1O written as another live program writes it:
     /// the test runner's parent process, with its name and start time.
-    func writeLeaseOfAnotherProgram(kind: String, sections: [Int]?, root: URL) throws {
+    func writeLeaseOfAnotherProgram(kind: String, sections: [Int]?, course: String = "TST1O", root: URL) throws {
         let pid: Int32 = getppid()
         var name: String = "true"
         var started: String = "1.000000"
@@ -109,7 +122,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
         let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
         let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: courses)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url: URL = directory.appendingPathComponent(WorkLeaseFiles.fileName(courseCode: "TST1O", kind: kind, pid: pid))
+        let url: URL = directory.appendingPathComponent(WorkLeaseFiles.fileName(courseCode: course, kind: kind, pid: pid))
         let moment: String = ProcessLiveness.leaseMomentText(Date(timeIntervalSinceNow: -60))
         var body: String = "\(pid)\n\(name)\n\(moment)\n\(started)\n"
         if let sections {
@@ -126,31 +139,32 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
     func hold(_ holders: [[String: Any]], root: URL) throws {
         for holder in holders {
             let by: String = holder["by"] as? String ?? "?"
+            let course: String = holder["course"] as? String ?? "TST1O"
             if by == "anotherProgram" {
-                try writeLeaseOfAnotherProgram(kind: holder["kind"] as? String ?? "?", sections: holder["sections"] as? [Int], root: root)
+                try writeLeaseOfAnotherProgram(kind: holder["kind"] as? String ?? "?", sections: holder["sections"] as? [Int], course: course, root: root)
                 continue
             }
             let what: String = holder["what"] as? String ?? "?"
             let section: Int = holder["section"] as? Int ?? 0
             if what == "preview" {
-                previews.append(try PreviewLeases.lease(folderPath: root.path, courseCode: "TST1O", sectionNumber: section))
+                previews.append(try PreviewLeases.lease(folderPath: root.path, courseCode: course, sectionNumber: section))
             } else if what == "previewBuild" {
-                CourseActivity.beginPreviewBuild(folderPath: root.path, courseCode: "TST1O", sectionNumber: section)
+                CourseActivity.beginPreviewBuild(folderPath: root.path, courseCode: course, sectionNumber: section)
             } else if what == "deploy" {
-                CourseActivity.beginPublish(folderPath: root.path, courseCode: "TST1O", sectionNumber: section)
+                CourseActivity.beginPublish(folderPath: root.path, courseCode: course, sectionNumber: section)
             } else if what == "assistantWorking" {
-                AssistActivity.begin(folderPath: root.path, courseCode: "TST1O", sectionNumber: section)
-                AssistActivity.reportWork(folderPath: root.path, courseCode: "TST1O", sectionNumber: section) {
+                AssistActivity.begin(folderPath: root.path, courseCode: course, sectionNumber: section)
+                AssistActivity.reportWork(folderPath: root.path, courseCode: course, sectionNumber: section) {
                     return true
                 }
             } else if what == "renameCourse" {
-                XCTAssertNotNil(CourseActivity.beginCourseRename(folderPath: root.path, from: "TST1O", to: "TST2O"))
+                XCTAssertNotNil(CourseActivity.beginCourseRename(folderPath: root.path, from: course, to: "TST2O"))
             } else if what == "restoreCourse" {
-                CourseActivity.beginRestore(folderPath: root.path, courseCode: "TST1O")
+                CourseActivity.beginRestore(folderPath: root.path, courseCode: course)
             } else if what == "backup" {
-                CourseActivity.beginCopy(folderPath: root.path, courseCode: "TST1O")
+                CourseActivity.beginCopy(folderPath: root.path, courseCode: course)
             } else if what == "renameUnitWord" {
-                XCTAssertNotNil(CourseActivity.beginUnitWordRename(folderPath: root.path, courseCode: "TST1O"))
+                XCTAssertNotNil(CourseActivity.beginUnitWordRename(folderPath: root.path, courseCode: course))
             } else {
                 XCTFail("no holder '" + what + "'")
             }
@@ -172,9 +186,9 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
 
     /// Whether this process has a lease file of its own on TST1O, as another
     /// program reads the folder.
-    func thisProcessHoldsALease(root: URL) -> Bool {
+    func thisProcessHoldsALease(on course: String = "TST1O", root: URL) -> Bool {
         let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
-        let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(courseCode: "TST1O", coursesDirectory: courses, ownPID: 0)
+        let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(courseCode: course, coursesDirectory: courses, ownPID: 0)
         for holding in holdings where holding.pid == getpid() {
             return true
         }
@@ -214,8 +228,13 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let made = try makeStep(testCase["step"] as? [String: Any] ?? [:], named: "available" + String(number))
             try hold(testCase["held"] as? [[String: Any]] ?? [], root: made.root)
             let root: URL = made.root
+            var asked: UndoDirection = .backward
+            if testCase["asked"] as? String == "redo" {
+                asked = .forward
+                XCTAssertEqual(made.journal.undoNewest(resolveRoot: { _ in root }), .undone(seq: 1), name)
+            }
             let answer: UndoAvailability = made.journal.availability(
-                .backward, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root }
+                asked, inThisCopy: UndoHoldsInThisCopy.now(), resolveRoot: { _ in root }
             )
             let expected: Bool = testCase["available"] as? Bool ?? false
             if isAStep(answer) != expected {
@@ -230,7 +249,7 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             }
             letGo(root: root)
         }
-        XCTAssertGreaterThanOrEqual(number, 12)
+        XCTAssertGreaterThanOrEqual(number, 26)
         XCTAssertEqual(failures, [])
     }
 
@@ -244,11 +263,14 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let name: String = testCase["name"] as? String ?? "?"
             let made = try makeStep(testCase["step"] as? [String: Any] ?? [:], named: "move" + String(number))
             let root: URL = made.root
+            let removes: [String]? = (testCase["step"] as? [String: Any])?["removes"] as? [String]
+            let coursesHeld: [String] = removes ?? ["TST1O"]
             if testCase["move"] as? String == "redo" {
                 XCTAssertEqual(made.journal.undoNewest(resolveRoot: { _ in root }), .undone(seq: 1))
             }
             if testCase["changedByHand"] as? Bool ?? false {
-                try UndoContractReplay.write("Line one: changed by hand.\n", to: "courses/TST1O/notes.md", in: root)
+                let page: String = "courses/" + (coursesHeld.last ?? "TST1O") + (removes == nil ? "/notes.md" : "/section1/A.md")
+                try UndoContractReplay.write("Line one: changed by hand.\n", to: page, in: root)
             }
             let holders: [[String: Any]] = testCase["held"] as? [[String: Any]] ?? []
             if testCase["heldAfterTheJudging"] as? Bool ?? false {
@@ -267,12 +289,19 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             let courses: URL = root.appendingPathComponent("courses", isDirectory: true)
             UndoKillPoints.hook = { point in
                 if point == .afterTheCheck {
-                    let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(courseCode: "TST1O", coursesDirectory: courses, ownPID: 0)
-                    var mine: [WorkLeaseFiles.Holding] = []
-                    for holding in holdings where holding.pid == getpid() {
-                        mine.append(holding)
+                    // Every course the step holds, or it is not held.
+                    var everyOneIsHeld: Bool = true
+                    for course in coursesHeld {
+                        let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(courseCode: course, coursesDirectory: courses, ownPID: 0)
+                        var mine: [WorkLeaseFiles.Holding] = []
+                        for holding in holdings where holding.pid == getpid() {
+                            mine.append(holding)
+                        }
+                        if WorkLeaseFiles.blocking(among: mine, asker: .aBuild, claim: nil, section: 1) == nil {
+                            everyOneIsHeld = false
+                        }
                     }
-                    seen.record(WorkLeaseFiles.blocking(among: mine, asker: .aBuild, claim: nil, section: 1) != nil)
+                    seen.record(everyOneIsHeld)
                 }
                 return false
             }
@@ -290,12 +319,16 @@ final class UndoHoldsTheLeaseTests: XCTestCase {
             if heldLate && !seen.all.isEmpty {
                 failures.append("'" + name + "': the move ran")
             }
-            if thisProcessHoldsALease(root: root) || !UndoHoldsInThisCopy.now().held.isEmpty {
+            var stillHeld: Bool = !UndoHoldsInThisCopy.now().held.isEmpty
+            for course in coursesHeld where thisProcessHoldsALease(on: course, root: root) {
+                stillHeld = true
+            }
+            if stillHeld {
                 failures.append("'" + name + "': the lease is still held afterwards")
             }
             letGo(root: root)
         }
-        XCTAssertGreaterThanOrEqual(number, 4)
+        XCTAssertGreaterThanOrEqual(number, 9)
         XCTAssertEqual(failures, [])
     }
 

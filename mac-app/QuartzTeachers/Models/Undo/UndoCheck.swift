@@ -2693,7 +2693,8 @@ nonisolated extension UndoJournal {
     }
 
     /// What Undo or Redo would act on now: for the menu, which greys the
-    /// item for anything but a step. A step whose lease (`holds`) is held by
+    /// item for anything but a step. A step any of whose leases (`holds`, or
+    /// every course a step with no course removes, #1127) is held by
     /// this copy's own work (`inThisCopy`, read on the main actor) or by
     /// another program's lease is `heldElsewhere` (#899 u7-12).
     func availability(
@@ -2710,10 +2711,8 @@ nonisolated extension UndoJournal {
         guard case .step(let record) = answer else {
             return answer
         }
-        guard let lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot) else {
-            return answer
-        }
-        if UndoLeaseCheck.isHeld(lease, inThisCopy: inThisCopy, ownPID: ownPID) {
+        let leases: [UndoStepLease] = UndoStepLease.of(record.step, resolveRoot: resolveRoot)
+        if UndoLeaseCheck.isAnyHeld(leases, inThisCopy: inThisCopy, ownPID: ownPID) {
             return .heldElsewhere(record)
         }
         return answer

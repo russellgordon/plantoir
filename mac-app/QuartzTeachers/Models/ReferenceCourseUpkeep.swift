@@ -176,6 +176,46 @@ enum ReferenceCourseUpkeep {
         ReferenceCourseUpkeep.bringUpToDate([course], inWorkingFolder: workingFolderURL)
     }
 
+    /// After an Undo of a step with no course (#1127): every reference
+    /// course it brought back locked again, as `lockAfterAnUndoOrRedo` locks
+    /// the one course of any other step. The walk is off the main actor; its
+    /// caller still holds every one of these courses, so nothing else opens
+    /// one before it is locked.
+    static func lockCoursesBroughtBack(
+        byAnUndoOf step: UndoStep, resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) async {
+        for courseName in UndoStepLease.coursesRemoved(byAStepWithNoCourse: step) {
+            guard let folder = step.workingFolder,
+                  let locked = await lockIfKeptForReference(courseName, in: folder, resolveRoot: resolveRoot),
+                  !locked.outcome.isQuiet else {
+                continue
+            }
+            ActivityTrail.note(
+                .referenceCoursePagesLockedAgain,
+                ReferenceCourseUpkeep.trailLine(for: locked.outcome, course: locked.displayCode)
+            )
+        }
+    }
+
+    /// Locks the course folder of that name when its settings on the disk
+    /// say it is kept for reference: what the walk did and what the course
+    /// is called; nil for an ordinary course, or none there.
+    @concurrent
+    private nonisolated static func lockIfKeptForReference(
+        _ courseName: String, in folder: UndoWorkingFolder, resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) async -> (outcome: ReferenceLock.Outcome, displayCode: String)? {
+        guard let root = resolveRoot(folder) else {
+            return nil
+        }
+        let courseURL: URL = root
+            .appendingPathComponent("courses", isDirectory: true)
+            .appendingPathComponent(courseName, isDirectory: true)
+        guard let kept = ReferenceLock.frozenCourseOnDisk(at: courseURL) else {
+            return nil
+        }
+        return (outcome: ReferenceLock.lock(courseDirectory: courseURL), displayCode: kept.displayCode)
+    }
+
     /// Brings every reference course among these back to what it claims to
     /// be, and reports what it had to do.
     @discardableResult

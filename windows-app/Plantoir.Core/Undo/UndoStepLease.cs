@@ -5,24 +5,59 @@ namespace Plantoir.Core.Undo;
 
 /// <summary>
 /// #949 E2 (the mac's u7-12 <c>UndoStepLease</c>, <c>shared-rules.json</c> →
-/// <c>undo.holdCases</c>): the work lease an Undo or Redo of a step takes
+/// <c>undo.holdCases</c>): a work lease an Undo or Redo of a step takes
 /// while it runs, as its step's <c>holds</c> names it: <c>section</c>, that
 /// section of its course; <c>course</c> (or no section), the whole course;
-/// none for a step with no course or a folder that cannot be reached.
+/// for a step with no course, the whole of each course folder it removes
+/// (#1127); none for a folder that cannot be reached.
 /// </summary>
 internal sealed record UndoStepLease(string FolderPath, string CourseCode, long? Section)
 {
     // ---- Functions -------------------------------------------------------------------
 
-    /// <summary>The lease <paramref name="step"/> names, its folder <paramref name="root"/> (null: not reached).</summary>
-    internal static UndoStepLease? Of(UndoStep step, string? root)
+    /// <summary>
+    /// The leases <paramref name="step"/> names, taken all or none, its
+    /// folder <paramref name="root"/> (null: not reached): one for a step with
+    /// a course; for a step with no course, one for each course it removes, no doubles.
+    /// </summary>
+    internal static IReadOnlyList<UndoStepLease> Of(UndoStep step, string? root)
     {
-        if (step.Course is null || root is null) return null;
+        var leases = new List<UndoStepLease>();
+        if (root is null) return leases;
         string? folder = root.Length > 0 ? root : step.WorkingFolder?.PathAtTheTime;
-        if (string.IsNullOrEmpty(folder)) return null;
-        long? section = null;
-        if (step.Holds == "section" && step.Section is > 0) section = step.Section;
-        return new UndoStepLease(folder, step.Course.ToUpperInvariant(), section);
+        if (string.IsNullOrEmpty(folder)) return leases;
+        if (step.Course is { } course)
+        {
+            long? section = null;
+            if (step.Holds == "section" && step.Section is > 0) section = step.Section;
+            leases.Add(new UndoStepLease(folder, course.ToUpperInvariant(), section));
+            return leases;
+        }
+        foreach (string removed in CoursesRemoved(step))
+        {
+            var lease = new UndoStepLease(folder, removed.ToUpperInvariant(), null);
+            if (!leases.Contains(lease)) leases.Add(lease);
+        }
+        return leases;
+    }
+
+    /// <summary>
+    /// The course folders (<c>courses/&lt;name&gt;</c>) a step with no course
+    /// names in its <c>removeTree</c> ops, in the step's order: what its Redo
+    /// takes out and its Undo brings back (#1127). None for a step with a
+    /// course, whose own <c>holds</c> says what it takes.
+    /// </summary>
+    internal static IReadOnlyList<string> CoursesRemoved(UndoStep step)
+    {
+        var courses = new List<string>();
+        if (step.Course is not null) return courses;
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind != UndoOp.RemoveTree || op.Path is not { } path) continue;
+            string[] parts = path.Split('/');
+            if (parts.Length == 2 && parts[0] == "courses" && parts[1].Length > 0) courses.Add(parts[1]);
+        }
+        return courses;
     }
 
     /// <summary>One piece of this copy's work as the lease it stands in the way of: a section of 0 or less is the course.</summary>
@@ -57,10 +92,10 @@ internal sealed record UndoHoldsInThisCopy(IReadOnlyList<UndoStepLease> Held)
     /// backup, rename (Rename Course, Rename folder, Rename Unit Word),
     /// working in-app assistant and Undo or Redo of this copy, now. A
     /// preview only up is not among them (#899 M4, Round 26).
-    /// <paramref name="excluding"/> is the lease an Undo has just taken, left
-    /// out once, so its look after taking does not find itself.
+    /// <paramref name="excluding"/> is every lease an Undo has just taken,
+    /// each left out once, so its look after taking does not find itself.
     /// </summary>
-    internal static UndoHoldsInThisCopy Now(UndoStepLease? excluding = null)
+    internal static UndoHoldsInThisCopy Now(IReadOnlyList<UndoStepLease>? excluding = null)
     {
         List<UndoStepLease> held = CourseActivity.UndoHoldsNow(excluding);
         foreach (AssistActivity.Session session in AssistActivity.WorkingSessions())
@@ -73,6 +108,16 @@ internal sealed record UndoHoldsInThisCopy(IReadOnlyList<UndoStepLease> Held)
 internal static class UndoLeaseCheck
 {
     // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>True when any of <paramref name="leases"/> is held: a step takes all of its leases or none (#1127).</summary>
+    internal static bool IsAnyHeld(IReadOnlyList<UndoStepLease> leases, UndoHoldsInThisCopy inThisCopy)
+    {
+        foreach (UndoStepLease lease in leases)
+        {
+            if (IsHeld(lease, inThisCopy)) return true;
+        }
+        return false;
+    }
 
     /// <summary>
     /// True when <paramref name="lease"/> is held by this copy's own work, or
@@ -109,10 +154,65 @@ internal static class UndoLeaseCheck
 }
 
 /// <summary>
+/// Leases held together (#1127): taken in one fixed order, whatever order a
+/// step names them in, and each let go exactly once, whatever is thrown on
+/// the way. Taking never waits for anyone: who takes looks again after, and
+/// lets every one go when another holds any of them.
+/// </summary>
+internal sealed class UndoHeldLeases : IDisposable
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    private readonly List<UndoStepLease> _held = new();
+
+    // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>Every one of <paramref name="leases"/> held, or, when taking one throws, none.</summary>
+    internal static UndoHeldLeases Take(IReadOnlyList<UndoStepLease> leases)
+    {
+        var inOrder = new List<UndoStepLease>(leases);
+        inOrder.Sort(InTheFixedOrder);
+        var taken = new UndoHeldLeases();
+        try
+        {
+            foreach (UndoStepLease lease in inOrder)
+            {
+                CourseActivity.BeginUndoMove(lease);
+                taken._held.Add(lease);
+            }
+        }
+        catch
+        {
+            taken.Dispose();
+            throw;
+        }
+        return taken;
+    }
+
+    public void Dispose()
+    {
+        if (_held.Count == 0) return;
+        UndoStepLease last = _held[^1];
+        _held.RemoveAt(_held.Count - 1);
+        try { CourseActivity.EndUndoMove(last); }
+        finally { Dispose(); }
+    }
+
+    private static int InTheFixedOrder(UndoStepLease one, UndoStepLease other)
+    {
+        int byFolder = string.Compare(one.FolderPath, other.FolderPath, StringComparison.OrdinalIgnoreCase);
+        if (byFolder != 0) return byFolder;
+        int byCourse = string.CompareOrdinal(one.CourseCode, other.CourseCode);
+        if (byCourse != 0) return byCourse;
+        return (one.Section ?? 0).CompareTo(other.Section ?? 0);
+    }
+}
+
+/// <summary>
 /// #949 E2: an Undo or Redo as the app runs it (the mac's
 /// <c>UndoLeaseTaking.move</c>): recovery first, holding what it may move;
-/// then judged, the step's lease taken, looked at again, the named step
-/// moved, and the lease let go however it ends.
+/// then judged, the step's leases taken all or none (#1127), looked at
+/// again, the named step moved, and every lease let go however it ends.
 /// </summary>
 internal static class UndoLeaseTaking
 {
@@ -140,21 +240,19 @@ internal static class UndoLeaseTaking
         if (judged.Seq is { } seq && seq != namedSeq) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay) { NotTheNamedStep = true };
         // Taken between the menu and the choice: the backstop.
         if (judged.IsHeldElsewhere) return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
-        UndoStepLease? lease = judged.Seq == namedSeq ? judged.Lease : null;
-        if (lease is null) return backward ? door.Undo(namedSeq) : door.Redo(namedSeq);
-        // 2. Take, then look again; 3. move; the lease let go however it ends.
-        CourseActivity.BeginUndoMove(lease);
-        try
-        {
-            AfterTheTake?.Invoke();
-            if (UndoLeaseCheck.IsHeld(lease, UndoHoldsInThisCopy.Now(excluding: lease)))
-                return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
-            return backward ? door.Undo(namedSeq) : door.Redo(namedSeq);
-        }
-        finally
-        {
-            CourseActivity.EndUndoMove(lease);
-        }
+        IReadOnlyList<UndoStepLease> leases = judged.Seq == namedSeq ? judged.Leases : Array.Empty<UndoStepLease>();
+        if (leases.Count == 0) return backward ? door.Undo(namedSeq) : door.Redo(namedSeq);
+        // 2. Take, then look again; 3. move; every lease let go however it ends.
+        using UndoHeldLeases held = UndoHeldLeases.Take(leases);
+        AfterTheTake?.Invoke();
+        if (UndoLeaseCheck.IsAnyHeld(leases, UndoHoldsInThisCopy.Now(excluding: leases)))
+            return new UndoOutcome(UndoOutcomeKind.AnotherChangeIsUnderWay);
+        UndoOutcome outcome = backward ? door.Undo(namedSeq) : door.Redo(namedSeq);
+        // 4. A reference course brought back is locked while it is still
+        // held, before anything else can reach it (#1127).
+        if (outcome.Kind == UndoOutcomeKind.Undone)
+            ReferenceCourseUpkeep.LockCoursesBroughtBack(leases[0].FolderPath, judged.CoursesRemoved, list.Trail);
+        return outcome;
     }
 }
 
@@ -171,16 +269,8 @@ internal static class UndoRecoveryLeases
     /// <summary>The list's recovery, each step it may move held; every lease let go however it ends.</summary>
     internal static UndoRecoveryRun RecoverHolding(UndoForThisProcess list, IUndoExternalPlaces? places = null)
     {
-        List<UndoStepLease> leases = StepsRecoveryMayMove(list.Journal);
-        foreach (UndoStepLease lease in leases) CourseActivity.BeginUndoMove(lease);
-        try
-        {
-            return list.Door(places).Recover();
-        }
-        finally
-        {
-            foreach (UndoStepLease lease in leases) CourseActivity.EndUndoMove(lease);
-        }
+        using UndoHeldLeases held = UndoHeldLeases.Take(StepsRecoveryMayMove(list.Journal));
+        return list.Door(places).Recover();
     }
 
     /// <summary>
@@ -192,20 +282,12 @@ internal static class UndoRecoveryLeases
     internal static async Task<UndoRecoveryRun> RecoverHoldingAsync(UndoJournal journal, UndoMovePlaces places, IReadOnlyList<UndoStep> readFirst,
                                                                     Func<IUndoExternalPlaces, UndoDoor> doorWith)
     {
-        List<UndoStepLease> leases = StepsRecoveryMayMove(journal);
-        foreach (UndoStepLease lease in leases) CourseActivity.BeginUndoMove(lease);
-        try
-        {
-            foreach (UndoStep step in readFirst) await places.ReadAheadAsync(step).ConfigureAwait(false);
-            return doorWith(places).Recover();
-        }
-        finally
-        {
-            foreach (UndoStepLease lease in leases) CourseActivity.EndUndoMove(lease);
-        }
+        using UndoHeldLeases held = UndoHeldLeases.Take(StepsRecoveryMayMove(journal));
+        foreach (UndoStep step in readFirst) await places.ReadAheadAsync(step).ConfigureAwait(false);
+        return doorWith(places).Recover();
     }
 
-    /// <summary>The lease of each step recovery may move now: read without the list's lock; a list that cannot be read holds nothing.</summary>
+    /// <summary>Every lease of each step recovery may move now, no doubles: read without the list's lock; a list that cannot be read holds nothing.</summary>
     internal static List<UndoStepLease> StepsRecoveryMayMove(UndoJournal journal)
     {
         var leases = new List<UndoStepLease>();
@@ -219,7 +301,10 @@ internal static class UndoRecoveryLeases
         {
             if (!record.IsInFlight || !record.Readable) continue;
             if (!UndoRecovery.MaySettle(record, journal)) continue;
-            if (UndoStepLease.Of(record.Step, UndoRecovery.RootOf(record.Step, journal)) is { } lease) leases.Add(lease);
+            foreach (UndoStepLease lease in UndoStepLease.Of(record.Step, UndoRecovery.RootOf(record.Step, journal)))
+            {
+                if (!leases.Contains(lease)) leases.Add(lease);
+            }
         }
         return leases;
     }

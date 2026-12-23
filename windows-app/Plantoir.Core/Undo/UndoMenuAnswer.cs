@@ -30,8 +30,11 @@ internal sealed record UndoMenuJudged
 
     internal long? Section { get; init; }
 
-    /// <summary>The lease an Undo of the step takes (#949 E2); null: none (no course, no step).</summary>
-    internal UndoStepLease? Lease { get; init; }
+    /// <summary>Every lease an Undo or Redo of the step takes, all or none (#949 E2, #1127); empty: none.</summary>
+    internal IReadOnlyList<UndoStepLease> Leases { get; init; } = Array.Empty<UndoStepLease>();
+
+    /// <summary>The course folders a step with no course removes, by name, which its Undo brings back (#1127); empty for any other step.</summary>
+    internal IReadOnlyList<string> CoursesRemoved { get; init; } = Array.Empty<string>();
 
     /// <summary>Greyed because something else holds the step's lease (the mac's <c>heldElsewhere</c>): the title still names the step.</summary>
     internal bool IsHeldElsewhere { get; init; }
@@ -47,7 +50,8 @@ internal sealed record UndoMenuJudged
     /// <summary>The step named, enabled or greyed, the class word the course's own.</summary>
     internal static UndoMenuJudged Titled(bool backward, UndoStep step, bool isEnabled, ClassNoun noun, string? root = null) => new()
     {
-        Lease = UndoStepLease.Of(step, root),
+        Leases = UndoStepLease.Of(step, root),
+        CoursesRemoved = UndoStepLease.CoursesRemoved(step),
         Backward = backward,
         IsEnabled = isEnabled,
         Name = UndoMenuTitles.Name(step.ActionKey, noun),
@@ -239,17 +243,16 @@ internal static class UndoMenuReading
 
     /// <summary>
     /// #949 E2 (the mac's <c>heldElsewhere</c>): an enabled answer whose
-    /// step's lease something else holds is greyed, its title still naming
+    /// step's lease (any of them, #1127) something else holds is greyed, its title still naming
     /// the step; any other answer as judged. A deploy greyed with its reason
     /// (#1071 D5a) whose lease is held is greyed as held, with no line, as
     /// the mac's <c>heldElsewhere</c> comes before its deploy greying.
     /// </summary>
     internal static UndoMenuJudged WithHolds(UndoMenuJudged judged, UndoHoldsInThisCopy holds)
     {
-        if (judged.Reason is not null && judged.Lease is { } greyedLease)
-            return UndoLeaseCheck.IsHeld(greyedLease, holds) ? judged with { Reason = null, IsHeldElsewhere = true } : judged;
-        if (!judged.IsEnabled || judged.Lease is not { } lease) return judged;
-        if (!UndoLeaseCheck.IsHeld(lease, holds)) return judged;
+        if (judged.Reason is not null && judged.Leases.Count > 0)
+            return UndoLeaseCheck.IsAnyHeld(judged.Leases, holds) ? judged with { Reason = null, IsHeldElsewhere = true } : judged;
+        if (!judged.IsEnabled || !UndoLeaseCheck.IsAnyHeld(judged.Leases, holds)) return judged;
         return judged with { IsEnabled = false, IsHeldElsewhere = true };
     }
 

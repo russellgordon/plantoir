@@ -1,8 +1,9 @@
 import Foundation
 
-/// The work lease an Undo or Redo of a step takes while it runs (#899 u7-12,
+/// A work lease an Undo or Redo of a step takes while it runs (#899 u7-12,
 /// `shared-rules.json` → `undo.holdCases`): the step's `holds`
-/// (`undoJournal.stepKeys.holds`) names it.
+/// (`undoJournal.stepKeys.holds`) names it, or, for a step with no course,
+/// each course folder the step removes does (#1127).
 nonisolated struct UndoStepLease: Equatable, Sendable {
 
     // MARK: - Stored properties
@@ -17,18 +18,69 @@ nonisolated struct UndoStepLease: Equatable, Sendable {
 
     // MARK: - Functions
 
-    /// The lease `step` names: `section`, that section of its course;
-    /// `course` (or a section step with no section), the whole course; none
-    /// for a step with no course or a folder that cannot be reached.
-    static func of(_ step: UndoStep, resolveRoot: (UndoWorkingFolder) -> URL?) -> UndoStepLease? {
-        guard let course = step.course, let folder = step.workingFolder, let root = resolveRoot(folder) else {
-            return nil
+    /// The leases `step` names, taken all or none: `section`, that section
+    /// of its course; `course` (or a section step with no section), the
+    /// whole course; for a step with no course, the whole of every course
+    /// its `removeTree` ops take out (#1127). None for a folder that cannot
+    /// be reached.
+    static func of(_ step: UndoStep, resolveRoot: (UndoWorkingFolder) -> URL?) -> [UndoStepLease] {
+        guard let course = step.course else {
+            return ofEveryCourseRemoved(by: step, resolveRoot: resolveRoot)
+        }
+        guard let folder = step.workingFolder, let root = resolveRoot(folder) else {
+            return []
         }
         var section: Int? = nil
         if step.holds == "section", let stepSection = step.section, stepSection > 0 {
             section = stepSection
         }
-        return UndoStepLease(folderPath: FolderIdentity.canonicalPath(root.path), courseCode: course.uppercased(), section: section)
+        return [UndoStepLease(folderPath: FolderIdentity.canonicalPath(root.path), courseCode: course.uppercased(), section: section)]
+    }
+
+    /// The whole-course lease of each course a step with no course removes.
+    private static func ofEveryCourseRemoved(by step: UndoStep, resolveRoot: (UndoWorkingFolder) -> URL?) -> [UndoStepLease] {
+        let courses: [String] = coursesRemoved(byAStepWithNoCourse: step)
+        if courses.isEmpty {
+            return []
+        }
+        guard let folder = step.workingFolder, let root = resolveRoot(folder) else {
+            return []
+        }
+        let folderPath: String = FolderIdentity.canonicalPath(root.path)
+        var leases: [UndoStepLease] = []
+        for course in courses {
+            let lease: UndoStepLease = UndoStepLease(folderPath: folderPath, courseCode: course.uppercased(), section: nil)
+            if !leases.contains(lease) {
+                leases.append(lease)
+            }
+        }
+        return leases
+    }
+
+    /// The course folders (`courses/<name>`) a step with no course names in
+    /// its `removeTree` ops, in the step's order: what its Redo takes out and
+    /// its Undo brings back (#1127). None for a step with a course, whose own
+    /// `holds` says what it takes.
+    static func coursesRemoved(byAStepWithNoCourse step: UndoStep) -> [String] {
+        if step.course != nil {
+            return []
+        }
+        var courses: [String] = []
+        for op in step.ops where op.knownKind == .removeTree {
+            if let path = op.path, let course = UndoMenuJudgedAnswer.courseFolderName(path) {
+                courses.append(course)
+            }
+        }
+        return courses
+    }
+
+    /// `of(_:resolveRoot:)` off the main actor: finding the working folder
+    /// reads the disk.
+    @concurrent
+    static func readOffTheMainActor(
+        _ step: UndoStep, resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?
+    ) async -> [UndoStepLease] {
+        return of(step, resolveRoot: resolveRoot)
     }
 
     /// True when work on `courseCode` in `folderPath` (of `section`, or of
@@ -71,9 +123,9 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
     /// (#899 M4, Round 26): it serves pages already built and reads none of
     /// the course's files until the teacher asks for it again, so settings
     /// changed in one window can be undone from a second one previewing.
-    /// `excluding` is the lease an Undo has just taken, left out once, so
-    /// the look after taking does not find the Undo itself.
-    @MainActor static func now(excluding: UndoStepLease? = nil) -> UndoHoldsInThisCopy {
+    /// `excluding` is every lease an Undo has just taken, each left out
+    /// once, so the look after taking does not find the Undo itself.
+    @MainActor static func now(excluding: [UndoStepLease] = []) -> UndoHoldsInThisCopy {
         var found: UndoHoldsInThisCopy = UndoHoldsInThisCopy()
         for build in CourseActivity.activePreviewBuilds {
             found.add(build.folderPath, build.courseCode, build.sectionNumber)
@@ -104,10 +156,10 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
            AssistActivity.isWorking(folderPath: assistant.folderPath, courseCode: assistant.courseCode, sectionNumber: assistant.sectionNumber) {
             found.add(assistant.folderPath, assistant.courseCode, assistant.sectionNumber)
         }
-        var skipped: Bool = false
+        var toLeaveOut: [UndoStepLease] = excluding
         for move in CourseActivity.activeUndoMoves {
-            if !skipped && move == excluding {
-                skipped = true
+            if let place = toLeaveOut.firstIndex(of: move) {
+                toLeaveOut.remove(at: place)
                 continue
             }
             found.held.append(move)
@@ -129,6 +181,15 @@ nonisolated struct UndoHoldsInThisCopy: Equatable, Sendable {
 nonisolated enum UndoLeaseCheck {
 
     // MARK: - Functions
+
+    /// True when any of `leases` is held: a step takes all of its leases or
+    /// none, so one held course is enough (#1127).
+    static func isAnyHeld(_ leases: [UndoStepLease], inThisCopy: UndoHoldsInThisCopy, ownPID: Int32 = getpid()) -> Bool {
+        for lease in leases where isHeld(lease, inThisCopy: inThisCopy, ownPID: ownPID) {
+            return true
+        }
+        return false
+    }
 
     /// True when `lease` is held by this copy's own work (`inThisCopy`) or
     /// by another live program's lease file of any kind but a preview.
@@ -156,9 +217,9 @@ nonisolated enum UndoLeaseCheck {
     }
 }
 
-/// An Undo or Redo as the app runs it: the step's lease taken for as long as
-/// the move runs, through `CourseActivity` and so `WorkLeaseRegistry`, and
-/// let go however it ends.
+/// An Undo or Redo as the app runs it: every lease of the step taken for as
+/// long as the move runs, all or none, through `CourseActivity` and so
+/// `WorkLeaseRegistry`, and let go however it ends.
 @MainActor
 enum UndoLeaseTaking {
 
@@ -196,27 +257,32 @@ enum UndoLeaseTaking {
         if case .numbered(let namedSeq) = named, case .step(let record) = answer, record.step.seq != namedSeq {
             return .anotherChangeIsUnderWay
         }
-        var lease: UndoStepLease? = nil
+        var leases: [UndoStepLease] = []
         var judged: UndoJudgedStep = .noStep
         switch answer {
         case .heldElsewhere:
             // Taken between the menu and the choice: the backstop.
             return .anotherChangeIsUnderWay
         case .step(let record):
-            lease = UndoStepLease.of(record.step, resolveRoot: resolveRoot)
+            leases = await UndoStepLease.readOffTheMainActor(record.step, resolveRoot: resolveRoot)
             judged = .numbered(record.step.seq)
         default:
             // Nothing to take: the move gives its own answer, and finds
             // no step either, or answers that another change is under way.
-            lease = nil
+            leases = []
         }
         // 2. Take, then look again with nothing awaited between but the read.
-        if let lease {
-            CourseActivity.beginUndoMove(lease)
-            let others: UndoHoldsInThisCopy = UndoHoldsInThisCopy.now(excluding: lease)
-            let heldNow: Bool = await lookAgain(lease, inThisCopy: others, ownPID: ownPID)
+        // All or none: one held lets every one go (#1127).
+        if !leases.isEmpty {
+            for lease in leases {
+                CourseActivity.beginUndoMove(lease)
+            }
+            let others: UndoHoldsInThisCopy = UndoHoldsInThisCopy.now(excluding: leases)
+            let heldNow: Bool = await lookAgain(leases, inThisCopy: others, ownPID: ownPID)
             if heldNow {
-                CourseActivity.endUndoMove(lease)
+                for lease in leases {
+                    CourseActivity.endUndoMove(lease)
+                }
                 return .anotherChangeIsUnderWay
             }
         }
@@ -226,7 +292,7 @@ enum UndoLeaseTaking {
         if let moving = places as? UndoMovePlaces, case .step(let record) = answer {
             await moving.readAhead(record.step, standingIn: direction == .backward)
         }
-        // 3. The move of the step judged alone, and the lease let go
+        // 3. The move of the step judged alone, and every lease let go
         // however it ended.
         let outcome: UndoOutcome
         if direction == .backward {
@@ -234,7 +300,12 @@ enum UndoLeaseTaking {
         } else {
             outcome = await journal.redoNewestAndRederive(judged: judged, resolveRoot: resolveRoot, places: places)
         }
-        if let lease {
+        // 4. A reference course brought back is locked while it is still
+        // held, before anything else can reach it (#1127).
+        if case .undone = outcome, case .step(let record) = answer {
+            await ReferenceCourseUpkeep.lockCoursesBroughtBack(byAnUndoOf: record.step, resolveRoot: resolveRoot)
+        }
+        for lease in leases {
             CourseActivity.endUndoMove(lease)
         }
         return outcome
@@ -254,7 +325,7 @@ enum UndoLeaseTaking {
 
     /// The look after taking, off the main actor (it reads the lease files).
     @concurrent
-    nonisolated static func lookAgain(_ lease: UndoStepLease, inThisCopy: UndoHoldsInThisCopy, ownPID: Int32) async -> Bool {
-        return UndoLeaseCheck.isHeld(lease, inThisCopy: inThisCopy, ownPID: ownPID)
+    nonisolated static func lookAgain(_ leases: [UndoStepLease], inThisCopy: UndoHoldsInThisCopy, ownPID: Int32) async -> Bool {
+        return UndoLeaseCheck.isAnyHeld(leases, inThisCopy: inThisCopy, ownPID: ownPID)
     }
 }
