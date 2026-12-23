@@ -26,6 +26,7 @@ final class UndoInTheBoxTests: XCTestCase {
     /// manager. A bare `NSWindow` does not, unless its delegate gives it one
     /// (both measured on macOS 26.6): without this, Undo in a field could
     /// never take back what was typed in the footer, as it can in the app.
+    @MainActor
     final class UndoOfTheWindow: NSObject, NSWindowDelegate {
 
         // MARK: - Stored properties
