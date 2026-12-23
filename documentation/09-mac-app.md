@@ -19094,7 +19094,9 @@ Once that event has come it looks again at the files still open and at every
 setting: a setting's notice is delivered on the main queue, so one changed on
 another thread just before the end would otherwise have no line. AppKit's own
 keys (`PlantoirDefaults.appKitOwnedKeyPrefixes`) are written on every run and
-put back at once, so they get a line of their own kind (`appkit`).
+put back at once, so they get a line of their own kind (`appkit`). What another
+thread does between that last look and the process's end has no line; only the
+comparison can catch it.
 
 The verdict (`RealWriteRecord.verdict`; it lives in `Tests/Shared`, so the unit
 suite tests it): a real Plantoir file in the record fails the test whoever else
@@ -19115,10 +19117,21 @@ through the workspace), which is not a child and leaves no line at all. So it is
 said, never passed over. An open copy that writes nothing gives no skip. The
 skip's words claim nothing beyond the list.
 
-**A run beside an open Plantoir proves less than one alone.** A child's leak, a
-leaked setting and one of a program macOS started all fail the test alone, and
-only skip it beside another copy; and a `CFPreferences` change put back before
-the end is seen by neither. So before a release, run this test once with no
+**When macOS drops file events (`missed`), the test skips, alone or not**, in a
+sentence of its own. The comparison covers the trail, `runs`, `scheduled`,
+`assist`, `builds`, the agents and the settings; for `undo`, `tools`,
+`toolchain-index`, `set-up` and `models`, and for anything deeper than one level
+in the compared folders, the record is the only witness. It happens when a great
+deal is written in the home folder meanwhile, such as a build.
+
+**What no run sees.** In those same uncompared places, a write by a child, or by
+a program macOS started for the app, is in neither the record nor the
+comparison, and passes. This test always starts a child, so it cannot skip for
+that. A `CFPreferences` change put back before the end is seen by neither.
+
+**A run beside an open Plantoir proves less than one alone.** In the compared
+places, a child's leak, a leaked setting and a leak by a program macOS started
+fail the test alone, and only skip it beside another copy. So before a release, run this test once with no
 other Plantoir open.
 
 **AppKit's own bookkeeping is put back (#361, v1.4.1).** AppKit and SwiftUI

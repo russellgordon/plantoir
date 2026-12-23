@@ -73,7 +73,52 @@ final class RealWriteRecorderTests: XCTestCase {
         return false
     }
 
+    /// The lines of a product file, and whether each is compiled only when
+    /// `DEBUG` is defined.
+    private func productLines(_ relativePath: String) throws -> [(text: String, isDebugOnly: Bool)] {
+        let fileURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers").appendingPathComponent(relativePath)
+        var result: [(text: String, isDebugOnly: Bool)] = []
+        var conditions: [Bool] = []
+        for line in try String(contentsOf: fileURL, encoding: .utf8).components(separatedBy: "\n") {
+            let text: String = line.trimmingCharacters(in: .whitespaces)
+            if text.hasPrefix("#if") {
+                conditions.append(text == "#if DEBUG")
+            } else if text.hasPrefix("#else") {
+                conditions[conditions.count - 1] = false
+            } else if text == "#endif" {
+                conditions.removeLast()
+            } else if text.isEmpty == false && text.hasPrefix("//") == false {
+                result.append((text: text, isDebugOnly: conditions.contains(true)))
+            }
+        }
+        return result
+    }
+
     // MARK: - Tests
+
+    /// A release build holds none of the recorder: its whole file, its call
+    /// and the two doors made for it are inside `#if DEBUG`.
+    func testTheRecorderIsInADebugBuildOnly() throws {
+        for line in try productLines("Models/RealWriteRecorder.swift") {
+            XCTAssertTrue(line.isDebugOnly, "outside #if DEBUG: \(line.text)")
+        }
+        let places: [(file: String, code: String)] = [
+            (file: "Models/RealWriteRecorder.swift", code: "final class RealWriteRecorder {"),
+            (file: "Models/RealHome.swift", code: "static var realHomeForTheRecorder"),
+            (file: "Models/PlantoirDefaults.swift", code: "static func savedSettings("),
+            (file: "App/PlantoirMain.swift", code: "RealWriteRecorder.startIfAsked("),
+        ]
+        for place in places {
+            var found: Int = 0
+            for line in try productLines(place.file) where line.text.contains(place.code) {
+                found += 1
+                XCTAssertTrue(line.isDebugOnly, "\(place.file), outside #if DEBUG: \(line.text)")
+            }
+            XCTAssertEqual(found, 1, "\(place.code) in \(place.file)")
+        }
+    }
 
     func testItRecordsThisCopysOwnWritesAndNobodyElses() throws {
         let made = try makeRecorder()
@@ -143,6 +188,20 @@ final class RealWriteRecorderTests: XCTestCase {
         let recorded: [String] = try lines(of: made.recorder)
         XCTAssertTrue(recorded.contains("setting aSetting"), "\(recorded)")
         XCTAssertFalse(recorded.joined().contains("zq-the-value-985"), "\(recorded)")
+    }
+
+    /// A setting put back before the end differs in no last look: only the
+    /// notice of the change itself can name it.
+    func testASettingChangedAndPutBackIsRecorded() throws {
+        let domain: String = try makeDomain()
+        let store: UserDefaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        let made = try makeRecorder(domain: domain)
+        made.recorder.start()
+        store.set(true, forKey: "aSettingPutBack")
+        store.removeObject(forKey: "aSettingPutBack")
+        made.recorder.finish()
+        let recorded: [String] = try lines(of: made.recorder)
+        XCTAssertTrue(recorded.contains("setting aSettingPutBack"), "\(recorded)")
     }
 
     /// A setting whose notice never reached the recorder is still named: it

@@ -13,3 +13,10 @@ Reasons, measurements and what it can and cannot see: `documentation/09-mac-app.
 - **M2:** beside another Plantoir, a changed file the record does not name is never cleared; the skip says who may have written it. This test always starts a child, so such a file already gave a skip: no run that passed before skips now.
 - **L1** asserted. **L2** second look (`testAFileOpenedDuringTheLastWaitIsRecorded`); what a thread does after that look is after the end. **L3**, **L4** (the message), **L8** (the skill), **L9** (waits for the process's exit) done. **L5** the settings tests use a path under `/private/tmp`. **L6** `finish()` in a teardown block. **L7** `testOnlyTheRecorderAsksForTheRealHomeUnderARedirect`.
 - `RealWriteRecord.swift` moved to `Tests/Shared` and its tests to the unit suite, so they run without a screen. Still pinned by reading only: that `StateDirectoryUITests` asserts `leakedFiles`, `isWatching` and `isFinished`.
+
+## Fix round 2 (re-review of 45b0eefc7)
+
+- **R1:** a record with `missed` skips, never passes (`testARecordThatLostFileEventsIsNeverAPass`).
+- **R2:** `testASettingChangedAndPutBackIsRecorded` pins the notice itself.
+- **R3, R4, R5:** wording: what no run sees; a recorded setting "changed while the app under test ran"; what comes after the last look.
+- **R6:** `testTheRecorderIsInADebugBuildOnly`.

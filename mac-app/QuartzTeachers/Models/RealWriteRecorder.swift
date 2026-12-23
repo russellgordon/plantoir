@@ -36,7 +36,8 @@ import Foundation
 ///
 /// **And with no line at all:** what a program macOS starts for the app writes
 /// (a launch agent, a helper service, an app opened through the workspace),
-/// and a `CFPreferences` change put back before the end. So a file missing
+/// a `CFPreferences` change put back before the end, and what another thread
+/// does between the recorder's last look and the process's end. So a file missing
 /// from the record is never proof that another Plantoir changed it, and the
 /// test does not take it as that.
 @MainActor

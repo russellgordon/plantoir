@@ -32,7 +32,8 @@ import AppKit
 /// fails the test whoever else is running, and a file the teacher's copy
 /// changed meanwhile is not taken for a leak. It skips only when that copy was
 /// open AND something changed that the record cannot answer for, and it says
-/// what. It never quits the teacher's copy. A run beside an open Plantoir
+/// what; and, whoever is running, when macOS dropped file events, so that the
+/// record is not complete. It never quits the teacher's copy. A run beside an open Plantoir
 /// proves less than one alone: see "The recorder" in
 /// `documentation/09-mac-app.md`.
 final class StateDirectoryUITests: XCTestCase {
@@ -187,8 +188,8 @@ final class StateDirectoryUITests: XCTestCase {
         // A test that has already failed stays failed; one whose failures
         // cannot be read is skipped, never passed.
         let failuresSoFar: Int = testRun?.failureCount ?? 0
-        if cannotTell.isEmpty == false && failuresSoFar == 0 {
-            throw XCTSkip(RealWriteRecord.skipMessage(cannotTell: cannotTell))
+        if let message = record.skipMessage(cannotTell: cannotTell), failuresSoFar == 0 {
+            throw XCTSkip(message)
         }
     }
 

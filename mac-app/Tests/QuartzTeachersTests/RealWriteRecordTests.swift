@@ -144,12 +144,34 @@ final class RealWriteRecordTests: XCTestCase {
     }
 
     /// A skip names what it could not tell and never says the rest is right.
-    func testASkipClaimsNoMoreThanWasChecked() {
-        let words: String = RealWriteRecord.skipMessage(cannotTell: ["one thing", "another thing"])
+    func testASkipClaimsNoMoreThanWasChecked() throws {
+        let record: RealWriteRecord = RealWriteRecord(text: "watching\nfinished\n")
+        XCTAssertNil(record.skipMessage(cannotTell: []), "A run with nothing left to tell was skipped.")
+        let words: String = try XCTUnwrap(record.skipMessage(cannotTell: ["one thing", "another thing"]))
         XCTAssertTrue(words.contains("one thing"))
         XCTAssertTrue(words.contains("another thing"))
         XCTAssertTrue(words.contains("with no other Plantoir open"))
         XCTAssertFalse(words.contains("Everything else"))
         XCTAssertFalse(words.contains("is right"))
+        XCTAssertFalse(words.contains("dropped"))
+    }
+
+    /// A record that lost file events never passes, though nothing differs:
+    /// it is the only witness for the folders the comparison leaves out. It
+    /// says so in its own words, which hold with no other Plantoir open.
+    func testARecordThatLostFileEventsIsNeverAPass() throws {
+        let record: RealWriteRecord = RealWriteRecord(text: "watching\nmissed\nfinished\n")
+        for anotherWasOpen in [true, false] {
+            let verdict = record.verdict(on: [], anotherPlantoirWasOpen: anotherWasOpen)
+            XCTAssertEqual(verdict.leaks, [])
+            let words: String = try XCTUnwrap(record.skipMessage(cannotTell: verdict.cannotTell), "This would have passed.")
+            XCTAssertTrue(words.contains("macOS dropped some file events"), words)
+            for folder in ["undo", "tools", "toolchain-index", "set-up", "models"] {
+                XCTAssertTrue(words.contains(folder), words)
+            }
+            XCTAssertFalse(words.contains("Another Plantoir"), words)
+        }
+        let both: String = try XCTUnwrap(record.skipMessage(cannotTell: ["one thing"]))
+        XCTAssertTrue(both.contains("one thing") && both.contains("macOS dropped some file events"), both)
     }
 }

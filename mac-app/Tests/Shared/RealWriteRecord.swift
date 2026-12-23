@@ -26,7 +26,9 @@ struct RealWriteRecord {
     /// Files in the real home folder this copy changed, or held open to change.
     var files: [String] = []
 
-    /// Real settings of Plantoir's own that changed as this copy changed one.
+    /// Real settings of Plantoir's own that changed while this copy ran.
+    /// Nearly always its own doing, but another copy's change is named too
+    /// when it lands between two of the recorder's looks.
     /// Not AppKit's (`appkit` lines): those are written on every run and put
     /// back at once (#361), so only the comparison judges them.
     var settings: Set<String> = []
@@ -123,15 +125,15 @@ struct RealWriteRecord {
                 }
             case .setting(let key):
                 if settings.contains(key) {
-                    cannotTell.append(difference.sentence + " as this copy changed a setting")
+                    cannotTell.append(difference.sentence + ", as the record of the app under test says too")
                 } else {
                     cannotTell.append(difference.sentence)
                 }
             }
         }
         for key in settings.sorted() where settingsCompared.contains(key) == false {
-            let sentence: String = "real preference \(key) is in the record of what the app under test changed, "
-                + "though its saved file never showed it"
+            let sentence: String = "real preference \(key) changed while the app under test ran, as its record says, "
+                + "though the saved file never showed it"
             if anotherPlantoirWasOpen {
                 cannotTell.append(sentence)
             } else {
@@ -141,12 +143,34 @@ struct RealWriteRecord {
         return (leaks: leaks, cannotTell: cannotTell)
     }
 
-    /// What the test says when it cannot tell. It claims nothing beyond what
-    /// is listed: a setting can still be on its way to the disk.
-    static func skipMessage(cannotTell: [String]) -> String {
-        return "Another Plantoir was open, so this run cannot say whether the app under test changed these: "
-            + cannotTell.joined(separator: "; ")
-            + ". Nothing else was found against it. To check these too, run this test with no other Plantoir open."
+    /// What the test says when it cannot tell, or nil when it can. It claims
+    /// nothing beyond what is listed: a setting can still be on its way to
+    /// the disk.
+    ///
+    /// **A record that lost file events is never a pass**, with nothing
+    /// changed and no other Plantoir open: for the folders the comparison
+    /// leaves out, the record is the only witness.
+    func skipMessage(cannotTell: [String]) -> String? {
+        var sentences: [String] = []
+        if cannotTell.isEmpty == false {
+            sentences.append(
+                "Another Plantoir was open, so this run cannot say whether the app under test changed these: "
+                + cannotTell.joined(separator: "; ")
+                + ". Nothing else was found against it. To check these too, run this test with no other Plantoir open."
+            )
+        }
+        if missedEvents {
+            sentences.append(
+                "macOS dropped some file events while the app under test ran, so its record of its own writes is not "
+                + "complete. This run cannot say whether it wrote in the real folders that only the record covers: undo, "
+                + "tools, toolchain-index, set-up and models in Application Support/Plantoir, and anything deeper than one "
+                + "level in the folders that are compared. Run this test again while less is being written in the home folder."
+            )
+        }
+        if sentences.isEmpty {
+            return nil
+        }
+        return sentences.joined(separator: " ")
     }
 }
 
