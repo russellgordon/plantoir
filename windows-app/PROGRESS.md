@@ -18,7 +18,7 @@ The notes of every piece merged since 2026-12-17, folded. Details: documentation
 
 - **Windows #949 S4b to S5d:** Restore from Backup and Restore Section (menu and assistant window) are one step each. S5b's review found the links checklist wrongly in the outside list; a restore of an unchanged course or section is now a step too.
 - **Windows #949 S6 to S6c:** setting and cancelling a deploy for later are one step each.
-- **Windows #949 S7a to S7c:** Roll Over to a New Year is one step, with `moveApart` and `setAside`; after its Undo, Plantoir offers to delete the new website.
+- **Windows #949 S7a to S7c:** Roll Over to a New Year is one step, with `moveApart` and `setAside`; after its Undo, if a deploy since made a new website, Plantoir asks whether to delete it.
 - **Windows #949 E10:** the menus' own undo and Get Ready's own undo are gone; nine `startOfYear.wording` keys and `startOfYear.undo.app` left the contract.
 - **Windows #1071 D1a to D2c, D6a to D6b:** every deploy the app makes, scheduled ones included, is one step holding its websites, folders, records and what its build found. Owed to #1097 on both platforms: `deploy.py`'s own rebuild under a deploy's leg still writes outside the step.
 - **Windows #1071 D3a1 to D5b:** Undo Deploy and Redo Deploy put back a website, a folder and a first deploy (the one page), settle what was cut off, and are greyed with the reason on a line under the item.
