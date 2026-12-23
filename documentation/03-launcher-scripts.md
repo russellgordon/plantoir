@@ -745,6 +745,23 @@ command line. The bash launchers:
    `colima` command, and a restart is what cleared the wedged builder in
    GitHub #225.
 
+   **Two endings the app reads word for word (#969).** "The website builder
+   did not start." and "This Mac can't run the website builder." are the
+   first lines of the two ways this ends badly, and `BuilderTrouble.swift`
+   turns them into the panel a teacher sees, for a preview, a deploy, a new
+   course and the example course alike. The second is asked BEFORE anything is
+   downloaded or started, and after the check for a builder that already
+   answers: `sysctl -n kern.hv_support` is 0 inside most virtual machines,
+   where no builder can ever start (measured in a macOS 26.6.2 guest; until
+   #969 that took two and a half minutes to fail). No answer counts as yes.
+   And a refused start of a builder that already exists no longer ends the run:
+   under `set -e` it stopped `setup.sh` and `deploy.sh` on the spot, at
+   Colima's own `FATA` line, with neither the restart nor the sentence.
+   A course being made is never half there afterwards: setup works in a
+   staged folder that the app takes away, so the panel says it was not added,
+   and to add it again after the restart. The words are
+   `contracts/app-rules.json` → `builderTrouble`.
+
    Every line this step and steps 2–3 print — the whole block from its
    `# >>> FIRST-RUN BLOCK >>>` line to the bare `ensure_container_runtime`
    call, byte-identical in `setup.sh`, `preview.sh` and `deploy.sh` (it began

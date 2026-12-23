@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """
-The command-line set-up asks no question named for one school, and a course
-made with that question keeps everything it had (GitHub #891).
+The command-line set-up asks about Grove-specific terminology under a label
+that does not name the school, and a course that answered it keeps everything
+it had (GitHub #891).
 
-Until 2.0.0 `setup_course.py` asked whether to use one school's own folder
-and file names. Russell removed the question on 2026-11-13. What must hold,
-measured here by driving the REAL wizard (`setup_course.setup_course`) with
-Return at every prompt, in-process as test_graded_folders_rerun.py does:
+`setup_course.py` asks whether a new course starts with one school's own
+folder and file names. Russell removed the question on 2026-11-13 and kept it
+the next day under the label "Use Grove-specific terminology" (his ruling of
+2026-12-23). Measured here by driving the REAL wizard
+(`setup_course.setup_course`) in-process, as test_graded_folders_rerun.py does:
 
-- no prompt mentions terminology, on a new course or on a re-run;
-- a new course's file carries no `use_lcs_terminology`;
+- the question is asked once, in the words of `wizard.terminologySwitchLabel`;
+- Return leaves a new course school-neutral and records the answer;
+- yes gives a new course Grove's names, and records it;
 - a re-run over a course that has the key, that school's file names and the
-  colour scheme's old id keeps all three exactly: the lists, the key (read by
-  nothing, carried by the saved-keys loop) and the stored scheme id.
+  colour scheme's old id keeps all three exactly, whatever is offered.
 
-The old scheme id is read from support/colour_schemes.json, never typed here.
-Pure Python, so Windows' PythonToolchainTests runs it too.
+The setting keeps its older name, `use_lcs_terminology`. The old scheme id is
+read from support/colour_schemes.json, never typed here. Pure Python, so
+Windows' PythonToolchainTests runs it too.
 """
 import builtins
 import contextlib
@@ -56,7 +59,7 @@ def old_grove_id():
     raise AssertionError("the scheme list holds no unlisted twin of grove-colours")
 
 
-class SetupAsksNoSchoolQuestion(unittest.TestCase):
+class SetupAsksAboutGroveTerminology(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
@@ -65,8 +68,11 @@ class SetupAsksNoSchoolQuestion(unittest.TestCase):
             toolchain_paths.CONTRACTS_DIR = repo_contracts
         contracts.reset_cache()
 
-    def run_setup(self, saved):
-        """Run the wizard, Return at every prompt; return (file, prompts)."""
+    def run_setup(self, saved, terminology=""):
+        """Run the wizard: `terminology` at that question, no to ready-made
+        pages (they name their own files, so the question is not asked with
+        them), Return at every other prompt. Returns (file, prompts,
+        everything printed)."""
         temporary = Path(tempfile.mkdtemp(prefix="plantoir-terms-"))
         self.addCleanup(shutil.rmtree, temporary, True)
         courses = temporary / "courses"
@@ -88,6 +94,10 @@ class SetupAsksNoSchoolQuestion(unittest.TestCase):
                 raise RuntimeError("the wizard kept asking; it is looping")
             if len(prompts) == 1:
                 return COURSE_CODE
+            if "with example content" in str(prompt):
+                return "n"
+            if "terminology" in str(prompt).lower():
+                return terminology
             return ""
 
         def press_return():
@@ -108,15 +118,26 @@ class SetupAsksNoSchoolQuestion(unittest.TestCase):
             setup_course.getch = original_getch
         return json.loads(config_path.read_text(encoding="utf-8")), prompts, shown.getvalue()
 
-    def assert_no_terminology_question(self, prompts, shown):
-        for prompt in prompts:
-            self.assertNotIn("terminology", prompt.lower(), prompt)
-        self.assertNotIn("terminology", shown.lower())
+    def assert_asked_once_under_its_label(self, prompts, shown):
+        label = contracts.load("shared-rules.json")["wizard"]["terminologySwitchLabel"]
+        self.assertEqual(setup_course.TERMINOLOGY_QUESTION, label + "?")
+        asked = [prompt for prompt in prompts if "terminology" in prompt.lower()]
+        self.assertEqual(len(asked), 1, asked)
+        self.assertIn(setup_course.TERMINOLOGY_QUESTION, asked[0])
+        self.assertNotIn("LCS", asked[0] + shown)
 
-    def test_a_new_course_is_not_asked_and_does_not_record_the_key(self):
+    def test_a_new_course_is_neutral_unless_told_otherwise(self):
         written, prompts, shown = self.run_setup(None)
-        self.assert_no_terminology_question(prompts, shown)
-        self.assertNotIn(OLD_KEY, written)
+        self.assert_asked_once_under_its_label(prompts, shown)
+        self.assertIs(written[OLD_KEY], False)
+        self.assertNotIn("Grove Time.md", written["shared_files"])
+        self.assertNotIn("College Board Curriculum", written["shared_folders"])
+
+    def test_yes_gives_a_new_course_groves_names(self):
+        written, _, _ = self.run_setup(None, terminology="y")
+        self.assertIs(written[OLD_KEY], True)
+        self.assertIn("Grove Time.md", written["shared_files"])
+        self.assertIn("SIC Drop-In Sessions.md", written["shared_files"])
 
     def test_a_rerun_keeps_an_earlier_course_exactly(self):
         old_id = old_grove_id()
@@ -138,7 +159,7 @@ class SetupAsksNoSchoolQuestion(unittest.TestCase):
             "color_schemes": {"section1": old_id},
         }
         written, prompts, shown = self.run_setup(saved)
-        self.assert_no_terminology_question(prompts, shown)
+        self.assert_asked_once_under_its_label(prompts, shown)
         self.assertEqual(written["shared_folders"], EARLIER_SHARED_FOLDERS)
         self.assertEqual(written["shared_files"], EARLIER_SHARED_FILES)
         self.assertIs(written[OLD_KEY], True)

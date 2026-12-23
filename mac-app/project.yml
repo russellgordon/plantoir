@@ -2,7 +2,10 @@ name: Plantoir
 options:
   bundleIdPrefix: ca.russellgordon
   deploymentTarget:
-    macOS: "15.0"
+    # The oldest macOS Plantoir opens on and is tested on (#966). Xcode takes
+    # all three parts, so this one number reaches the program's own minimum,
+    # `LSMinimumSystemVersion` and the update feed's minimum.
+    macOS: "15.7.7"
   createIntermediateGroups: true
 
 settings:
@@ -18,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: C7DL9Y9A7R
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: NO
-    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.7.7"
 
 targets:
   QuartzTeachers:

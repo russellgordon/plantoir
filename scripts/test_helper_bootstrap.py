@@ -615,6 +615,74 @@ class HelperBootstrapTests(unittest.TestCase):
         self.assertEqual(self.tree_fingerprint(world["bundle"]), bundle_before, "the app's copy was changed")
         self.assertEqual(self.markers_in(output, "PLANTOIR_HELPERS_INSTALLED:"), [], output)
 
+    # ---- The website builder cannot start (#969) ----
+
+    CANNOT_RUN_HERE = ("❌ This Mac can't run the website builder.\n"
+                       "   Open your working folder in Plantoir on another Mac.\n")
+
+    def arrange_a_builder(self, vm_exists, virtualization):
+        """A Mac with every helper program in place; `virtualization` is what
+        `sysctl -n kern.hv_support` answers, None for a Mac that refuses."""
+        world = self.make_world()
+        for tool in ["colima", "limactl", "docker"]:
+            self.install_tool(world, tool, "old")
+        self.write_stamp(world, ["colima", "limactl", "docker"], self.pins["line"])
+        write_executable(world["home"] / ".docker" / "cli-plugins" / "docker-buildx", SIMPLE_STUB.format(origin="old", name="buildx"))
+        if vm_exists:
+            (world["home"] / ".colima" / "default").mkdir(parents=True)
+        answer = "exit 1" if virtualization is None else "echo " + virtualization + "; exit 0"
+        write_executable(world["stubs"] / "sysctl",
+                         '#!/bin/bash\nif [ "$2" = "kern.hv_support" ]; then ' + answer + '; fi\n'
+                         'exec /usr/sbin/sysctl "$@"\n')
+        return world
+
+    def test_a_mac_that_can_never_run_the_builder_is_told_at_once(self):
+        """`kern.hv_support` is 0 inside most virtual machines: nothing is
+        started, nothing is downloaded, and the words come first."""
+        for vm_exists in [False, True]:
+            for strict in [True, False]:
+                with self.subTest(vm_exists=vm_exists, strict=strict):
+                    world = self.arrange_a_builder(vm_exists, "0")
+                    result = self.run_block(world, strict, False, "", {})
+                    output = result.stdout + result.stderr
+                    self.assertEqual(result.returncode, 1, output)
+                    self.assertTrue(output.endswith(self.CANNOT_RUN_HERE), output)
+                    self.assertFalse((world["home"] / ".stub-log").exists(), "the builder was started anyway")
+                    self.assertFalse((world["home"] / ".stub-downloads").exists(), "something was downloaded")
+
+    def test_a_builder_already_answering_is_never_asked_whether_it_can_run(self):
+        world = self.arrange_a_builder(True, "0")
+        (world["home"] / ".stub-docker-answers").touch()
+        result = self.run_block(world, True, False, "", {})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_mac_that_does_not_answer_the_question_starts_the_builder(self):
+        for answer in ["1", None]:
+            with self.subTest(answer=answer):
+                world = self.arrange_a_builder(True, answer)
+                result = self.run_block(world, True, False, "", {})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue((world["home"] / ".stub-log").exists())
+
+    def test_a_builder_that_never_starts_ends_with_the_words_the_app_reads(self):
+        """Under `set -e` too: a refused start of a builder that is already
+        there ended the launcher on the spot, so the transcript stopped at
+        Colima's own FATA line and no sentence was ever printed (#969)."""
+        for vm_exists in [False, True]:
+            for strict in [True, False]:
+                with self.subTest(vm_exists=vm_exists, strict=strict):
+                    world = self.arrange_a_builder(vm_exists, "1")
+                    result = self.run_block(world, strict, False, "", {"STUB_FAILS": "99"})
+                    output = result.stdout + result.stderr
+                    self.assertEqual(result.returncode, 1, output)
+                    self.assertTrue(output.endswith("❌ The website builder did not start.\n"
+                                                    "   Restart this Mac, then try again.\n"), output)
+
+    def test_one_refused_start_is_retried(self):
+        world = self.arrange_a_builder(True, "1")
+        result = self.run_block(world, True, False, "", {"STUB_FAILS": "1"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

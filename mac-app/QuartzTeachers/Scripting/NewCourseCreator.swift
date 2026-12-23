@@ -85,6 +85,10 @@ class NewCourseCreator {
     /// has ended, in the sentence the teacher reads.
     var finishingProblem: String?
 
+    /// What is being made, for the sentence that says it was not when the
+    /// website builder cannot be used (#969).
+    var taskForBuilderTrouble: BuilderTrouble.Task = .other
+
     /// The course code being created, uppercased.
     private var courseCode: String = ""
 
@@ -141,6 +145,7 @@ class NewCourseCreator {
         // making ICS3U (#899 night-5). Setup is answered, and the course
         // lands, under it.
         courseCode = run.claimName
+        taskForBuilderTrouble = .newCourse(named: courseCode)
 
         // Read from the configuration the wizard has just written, so the
         // line says what was actually asked for; written only once the
@@ -223,6 +228,7 @@ class NewCourseCreator {
             return
         }
         courseCode = prepared.displayCode
+        taskForBuilderTrouble = .newCourse(named: nil)
 
         respondedLength = 0
         responsesSent = 0
@@ -299,6 +305,7 @@ class NewCourseCreator {
         respondedLength = 0
         responsesSent = 0
         isCreating = true
+        taskForBuilderTrouble = .exampleCourse
         runner.milestones = TaskMilestones.exampleCourse
         runner.run(
             scriptNamed: "setup.sh",

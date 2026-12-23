@@ -2255,7 +2255,8 @@ struct SectionDetailView: View {
                             },
                             openFolderInBrowser: { sectionFolder in
                                 openTheFolderADeployNamed(sectionFolder)
-                            }
+                            },
+                            taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber)
                         )
                     }
                 }
@@ -2266,7 +2267,8 @@ struct SectionDetailView: View {
                     takesTheCancelKeys: SectionDetailView.progressPanelTakesTheCancelKeys(previewIsShowing: previewURL != nil),
                     onCancel: {
                         cancelPreview()
-                    }
+                    },
+                    taskForBuilderTrouble: .preview(course: course.displayCode)
                 )
             }
             Spacer(minLength: 0)
