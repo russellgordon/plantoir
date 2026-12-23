@@ -87,6 +87,89 @@ final class ContractTextShapeTests: XCTestCase {
         XCTAssertEqual(written, expected)
     }
 
+    /// A run over the committed files as they are says what it wrote and
+    /// nothing more (#947): a line under "Wrote" means there is something
+    /// to look at.
+    func testARunThatChangesNothingSaysOnlyWhatItWrote() throws {
+        let folder: URL = try folderHoldingTheCommittedFiles()
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+
+        let lines: [String] = AssistContract.write(into: folder).components(separatedBy: "\n")
+
+        XCTAssertEqual(lines.count, 3, "\(lines)")
+        for line in lines {
+            XCTAssertTrue(line.hasPrefix("Wrote "), line)
+        }
+    }
+
+    /// A generated key whose committed text differs only in its spacing is
+    /// rewritten, and the run names the file and the key (#947).
+    func testAGeneratedKeyRewrittenOnlyInItsFormIsNamed() throws {
+        let folder: URL = try folderHoldingTheCommittedFiles()
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let committed: [(file: String, key: String)] = [
+            (file: AppRulesContract.fileName, key: "milestones"),
+            (file: AssistContract.casesFileName, key: "tools"),
+        ]
+        for (file, key) in committed {
+            let pristine: String = try text(of: file, in: folder)
+            let doctored: String = pristine.replacingOccurrences(of: "\n  \"\(key)\" : ", with: "\n  \"\(key)\": ")
+            XCTAssertNotEqual(doctored, pristine, "\(file) was not changed for the test")
+            try Data(doctored.utf8).write(to: folder.appendingPathComponent(file))
+
+            let remarks: [String] = remarksUnderWrote(file, in: AssistContract.write(into: folder))
+
+            XCTAssertEqual(remarks.count, 1, "\(remarks)")
+            XCTAssertTrue(remarks.first?.contains("\(file): rewrote \"\(key)\"") ?? false, "\(remarks)")
+            XCTAssertEqual(try text(of: file, in: folder), pristine)
+        }
+    }
+
+    /// Each shape the writer cannot keep the authors' order in is said, with
+    /// the reason, under the file's "Wrote" line (#947). What is written is
+    /// the same as before.
+    func testAFileThatLosesItsAuthorsOrderIsSaidWithTheReason() throws {
+        let laidOut: String = """
+        {
+          "linkRules" : {
+            "why" : "written first",
+            "answer" : "written second"
+          },
+          "note" : "A test file."
+        }
+
+        """
+        let onOneLine: String = "{\"linkRules\": {\"why\": \"first\", \"answer\": \"second\"}, \"note\": \"A test file.\"}\n"
+        let keyTwice: String = laidOut.replacingOccurrences(
+            of: "  \"note\" : \"A test file.\"", with: "  \"note\" : \"A test file.\",\n  \"note\" : \"A test file.\""
+        )
+        let nestedLineAtTheTop: String = laidOut.replacingOccurrences(of: "    \"answer\"", with: "  \"answer\"")
+        let notJSON: String = laidOut.replacingOccurrences(of: "\"why\" :", with: "\"why\"")
+        let cases: [(committed: String, says: String)] = [
+            (committed: onOneLine, says: "every key sorted"),
+            (committed: keyTwice, says: "\"note\" is in it twice"),
+            (committed: nestedLineAtTheTop, says: "sorted the keys inside \"linkRules\""),
+            (committed: notJSON, says: "could not be read as JSON"),
+        ]
+        for (committed, says) in cases {
+            let folder: URL = try emptyFolder()
+            defer {
+                try? FileManager.default.removeItem(at: folder)
+            }
+            try Data(committed.utf8).write(to: folder.appendingPathComponent(AppRulesContract.fileName))
+
+            let remarks: [String] = remarksUnderWrote(AppRulesContract.fileName, in: AppRulesContract.write(into: folder))
+
+            XCTAssertEqual(remarks.count, 1, "\(says): \(remarks)")
+            XCTAssertTrue(remarks.first?.contains(AppRulesContract.fileName) ?? false, "\(says): \(remarks)")
+            XCTAssertTrue(remarks.first?.contains(says) ?? false, "\(says): \(remarks)")
+        }
+    }
+
     /// No top-level key is both a readout the app writes and text a person
     /// wrote (#948). The writer keeps text one top-level key at a time, so a
     /// mixed key would be rewritten whole when its readout moved. Checked on
@@ -131,6 +214,44 @@ final class ContractTextShapeTests: XCTestCase {
     }
 
     // MARK: - Functions: helpers
+
+    private func emptyFolder() throws -> URL {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ContractTextShapeTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    /// A scratch copy of the three files the writer writes.
+    private func folderHoldingTheCommittedFiles() throws -> URL {
+        let folder: URL = try emptyFolder()
+        for name in [AssistContract.wordingFileName, AssistContract.casesFileName, AppRulesContract.fileName] {
+            try FileManager.default.copyItem(
+                at: AssistContractTests.contractsFolder().appendingPathComponent(name),
+                to: folder.appendingPathComponent(name)
+            )
+        }
+        return folder
+    }
+
+    private func text(of name: String, in folder: URL) throws -> String {
+        return try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+    }
+
+    /// The lines of `answer` between the "Wrote" line for `file` and the
+    /// next "Wrote" line.
+    private func remarksUnderWrote(_ file: String, in answer: String) -> [String] {
+        var remarks: [String] = []
+        var isUnderTheFile: Bool = false
+        for line in answer.components(separatedBy: "\n") {
+            if line.hasPrefix("Wrote ") {
+                isUnderTheFile = line.hasSuffix("/" + file)
+            } else if isUnderTheFile, !line.isEmpty {
+                remarks.append(line)
+            }
+        }
+        return remarks
+    }
 
     /// The `generated` entry of a committed contract file.
     private func generatedEntry(of file: String) throws -> (keys: [String], note: String) {
