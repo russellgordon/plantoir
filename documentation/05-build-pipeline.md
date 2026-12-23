@@ -4536,8 +4536,8 @@ Two more things happen here, fresh on every build:
 - **The social sharing card is drawn.** `social_card.py` (Pillow) renders
   a 1200×630 card — the section's colour-scheme light background, the
   course name large in the header font (scheme `secondary` colour,
-  auto-sized, at most two lines; for a course with no name, the landing
-  page's title without its `", Section N"`, from the same
+  auto-sized, at most two lines; it is the landing page's
+  title, grade included, without its `", Section N"`, from the same
   `computed_landing_title`, Russell 2026-12-23), and the course emoji beside the course
   code (plus the `S<N>` marker when enabled) in the body font — and writes
   it over the scaffold's `quartz/static/og-image.png`, which the site's

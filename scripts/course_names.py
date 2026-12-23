@@ -101,6 +101,17 @@ def short_title_for_code(code):
     return None
 
 
+def name_shown(name, code):
+    """What a course is called wherever its name is shown: its name, or while
+    it has none the short title looked up for a known code, else the code
+    (`contracts/course-management.json` -> `defaultCourseName.whenEmptied`)."""
+    kept = cleaned(str(name or "")).strip()
+    if kept:
+        return kept
+    code_alone = str(code or "").strip()
+    return short_title_for_code(code_alone) or code_alone
+
+
 GRADE_LABELS = {"1": "Grade 9", "2": "Grade 10", "3": "Grade 11", "4": "Grade 12"}
 
 
@@ -144,15 +155,10 @@ def computed_landing_title(cfg, section_number, show_marker):
     """
     # Cleaned before it is trimmed (#780): a NUL, a line break or a
     # right-to-left override in the name never reaches the site title, the
-    # front page heading or a printed page's footer. A name that is nothing
-    # but such characters, or only spaces, is the short title looked up for a
-    # known code, else the course code: what Course Settings makes of an
-    # emptied name and what its previews show (#986, Russell 2026-12-23).
-    # An unnamed course's sharing card has this same title (social_card.py).
-    name = cleaned(str(cfg.get("course_name") or "")).strip()
-    if not name:
-        code_alone = str(cfg.get("course_code") or "").strip()
-        name = short_title_for_code(code_alone) or code_alone
+    # front page heading or a printed page's footer. A course with no name
+    # has the name `name_shown` gives, as Course Settings and its previews
+    # show (#986). The sharing card has this same title (social_card.py).
+    name = name_shown(cfg.get("course_name"), cfg.get("course_code"))
     code = str(cfg.get("course_code") or "")
     # Deliberately literal: the switch alone decides. The app warns when
     # the name already carries the grade; what to do about it — edit the

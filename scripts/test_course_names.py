@@ -251,8 +251,16 @@ class TheReaders(unittest.TestCase):
             self.assertEqual(self.card_title(config), case["expect"], case)
 
     @unittest.skipUnless(HAS_PILLOW, "the sharing card needs Pillow")
-    def test_a_named_courses_card_shows_its_name_alone(self):
-        self.assertEqual(self.card_title({"course_code": "ICS3U", "course_name": "Computer Science"}), "Computer Science")
+    def test_a_named_courses_card_has_the_sites_own_title(self):
+        """Russell, 2026-12-23 (Round 43 ruling 85): "Yes, same as the site's
+        title". The grade is in it when the site's title has it."""
+        import build_site
+        named = {"course_code": "ICS3U", "course_name": "Computer Science"}
+        self.assertEqual(self.card_title(named), "Grade 11 Computer Science")
+        self.assertEqual(self.card_title(named), build_site.computed_landing_title(named, 1, False))
+        without_grade = dict(named, show_grade_in_title={"sections": {"section1": False}})
+        self.assertEqual(self.card_title(without_grade), "Computer Science")
+        self.assertEqual(self.card_title({"course_code": "CODING", "course_name": "Coding Club"}), "Coding Club")
 
     @unittest.skipUnless(HAS_PILLOW, "the sharing card needs Pillow")
     def test_a_card_with_no_name_and_no_code_still_has_a_title(self):
@@ -284,7 +292,68 @@ class TheReaders(unittest.TestCase):
         finally:
             social_card._title_layout = original
         self.assertEqual(len(seen), 1, "the card never laid out its title")
-        self.assertEqual(code_points(seen[0]), code_points(CLEAN_NAME))
+        self.assertEqual(code_points(seen[0]), code_points("Grade 11 " + CLEAN_NAME))
+
+    def test_setup_keeps_an_empty_saved_name_empty(self):
+        """Russell, 2026-12-23 (Round 43 ruling 84): a course made with the
+        name left empty has no name. The front page starts from the name
+        shown instead."""
+        for code, expected in (("ICS3U", "Grade 11 Intro to Comp Sci, Section 1"), ("ZZZ3U", "Grade 11 ZZZ3U, Section 1")):
+            for saved_name in ("", "  "):
+                written, _, front_page = self.setup_run_over("course_name", saved_name, code)
+                self.assertEqual(written["course_name"], "", (code, saved_name))
+                self.assertIn(f"title: {expected}\n", front_page, (code, saved_name))
+
+    def test_setup_still_names_a_course_whose_file_holds_no_name_at_all(self):
+        """No key is a course made at the command line, where Return takes
+        the name the prompt offers, as before."""
+        written, prompts, _ = self.setup_run_over("course_name", None, "ICS3U")
+        self.assertTrue(written["course_name"])
+        self.assertTrue(any(f"[Default: {written['course_name']}]" in prompt for prompt in prompts), prompts)
+
+    def setup_run_over(self, key: str, value: str | None, code: str) -> tuple:
+        """Runs setup with Return at every prompt over a saved file whose
+        `key` is `value` (None: absent); gives the file it writes, its
+        prompts and section 1's front page."""
+        import setup_course
+        temporary = Path(tempfile.mkdtemp(prefix="plantoir-empty-name-"))
+        self.addCleanup(shutil.rmtree, temporary, True)
+        course = temporary / "courses" / code
+        course.mkdir(parents=True)
+        saved = {
+            "course_code": code, "num_sections": 1, "section_numbers": [1],
+            "shared_folders": [], "per_section_folders": [], "shared_files": [],
+            "per_section_files": [], "hidden": [], "expandable": [],
+            "use_skeleton": False, "prepopulate_example_content": False,
+            "use_lcs_terminology": False, "include_curriculum_coverage": False,
+            "include_curriculum_pages": False, "include_coverage_notes": False,
+        }
+        if value is not None:
+            saved[key] = value
+        config_path = course / "course_config.json"
+        config_path.write_text(json.dumps(saved), encoding="utf-8")
+        prompts = []
+
+        def answer(prompt: str = "") -> str:
+            prompts.append(prompt)
+            if len(prompts) > 200:
+                raise RuntimeError("the wizard kept asking; it is looping")
+            if setup_course.COURSE_CODE_PROMPT in prompt:
+                return code
+            return ""
+
+        kept = (toolchain_paths.COURSES_DIR, toolchain_paths.QUARTZ_DIR, builtins.input, setup_course.getch)
+        toolchain_paths.COURSES_DIR = temporary / "courses"
+        toolchain_paths.QUARTZ_DIR = temporary / "no-quartz-here"
+        builtins.input = answer
+        setup_course.getch = lambda: "ENTER"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                setup_course.setup_course(no_backup=True)
+        finally:
+            toolchain_paths.COURSES_DIR, toolchain_paths.QUARTZ_DIR, builtins.input, setup_course.getch = kept
+        front_page = course / "section1" / "index.md"
+        return (json.loads(config_path.read_text(encoding="utf-8")), prompts, front_page.read_text(encoding="utf-8"))
 
     def test_setup_writes_the_saved_name_cleaned(self):
         import setup_course
