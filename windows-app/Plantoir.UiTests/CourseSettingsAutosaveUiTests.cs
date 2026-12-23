@@ -670,6 +670,14 @@ public class CourseSettingsAutosaveUiTests
         TakesBack(app, path, Footer, Footer.Stored + "a", Footer.Stored);
     }
 
+    private static void ClickInto(DrivenApp app, string field)
+    {
+        app.Find(field, field).Focus();   // brings it into view
+        Assert.True(Retry.WhileFalse(() => !app.Find(field, field).IsOffscreen, Patience).Result, $"{field} never came into view");
+        app.ClickMiddleOf(app.Find(field, field));
+        Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, $"{field} never took the keyboard");
+    }
+
     /// <summary>
     /// #1131: Ctrl+Z in a box nothing was typed in takes back nothing typed in
     /// the box left before it (each box has its own Undo here; on the mac they
@@ -681,10 +689,7 @@ public class CourseSettingsAutosaveUiTests
         string path = ConfigPath(app);
         ShowTheCourse(app);
         TypeAtTheEnd(app, typed.Box, "a");
-        app.Find(other.Box, other.Box).Focus();   // brings it into view
-        Assert.True(Retry.WhileFalse(() => !app.Find(other.Box, other.Box).IsOffscreen, Patience).Result, $"{other.Box} never came into view");
-        app.ClickMiddleOf(app.Find(other.Box, other.Box));
-        Assert.True(Retry.WhileFalse(() => app.Find(other.Box, other.Box).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, $"{other.Box} never took the keyboard");
+        ClickInto(app, other.Box);
         IsWritten(path, typed, typed.Stored + "a", "once it is left");
         Control(VirtualKeyShort.KEY_Z);
         Leave(app, other.Box);
@@ -705,4 +710,55 @@ public class CourseSettingsAutosaveUiTests
 
     [UiFact]
     public void AnUndoInTheFooterTakesBackNothingTypedInCourseName() => AnUndoInAnotherBoxChangesNothing(CourseName, Footer);
+
+    /// <summary>
+    /// #1131: a box that was left has given its typing to the working folder's
+    /// Undo, as one step. Back in it, Ctrl+Z takes nothing of that typing back
+    /// (as on the mac).
+    /// </summary>
+    private static void ABoxLeftHasNoTypingToTakeBack((string Box, string Stored, string[] InTheFile) typed)
+    {
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        ShowTheCourse(app);
+        TypeAtTheEnd(app, typed.Box, "ab");
+        Leave(app, typed.Box);
+        IsWritten(path, typed, typed.Stored + "ab", "once it is left");
+        string written = Bytes(path);
+        ClickInto(app, typed.Box);
+        Control(VirtualKeyShort.KEY_Z);
+        string shown = Shown(app, typed.Box);
+        Leave(app, typed.Box);
+        bool offered = Retry.WhileFalse(() => OffersAnUndo(app), Patience).Result;   // the menu opened: any write begun has been given its time
+        Assert.Equal($"after Ctrl+Z {typed.Box} shows \"{typed.Stored}ab\", left again \"{typed.Stored}ab\", the file holds \"{typed.Stored}ab\"; Edit > Undo is lit",
+                     $"after Ctrl+Z {typed.Box} shows \"{shown}\", left again \"{Shown(app, typed.Box)}\", the file holds \"{Written(path, typed.InTheFile)}\"; Edit > Undo is {(offered ? "lit" : "grey")}");
+        Assert.Equal(written, Bytes(path));
+        TakesBack(app, path, typed, typed.Stored);
+    }
+
+    [UiFact]
+    public void CourseNameOnceLeftHasNoTypingToTakeBack() => ABoxLeftHasNoTypingToTakeBack(CourseName);
+
+    [UiFact]
+    public void TheFooterOnceLeftHasNoTypingToTakeBack() => ABoxLeftHasNoTypingToTakeBack(Footer);
+
+    [UiFact]
+    public void AWebAddressOnceLeftHasNoTypingToTakeBack() => ABoxLeftHasNoTypingToTakeBack(TypedBoxes[2]);
+
+    /// <summary>#1131: the Edit menu opened over the box, and Plantoir left and come back to, are not the box left: its own Undo goes on.</summary>
+    [UiFact]
+    public void ABoxKeepsItsOwnUndoThroughTheEditMenuAndAnotherApp()
+    {
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        ShowTheCourse(app);
+        TypeInTwoSteps(app, CourseName.Box, "a", "b");
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Reads(app, CourseName.Box, CourseName.Stored + "a", "after Edit > Undo with the keyboard in the box");
+        Minimise(app);
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
+        app.BringToFront();
+        Assert.True(Retry.WhileFalse(() => app.Find(CourseName.Box, CourseName.Box).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the box lost the keyboard");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads(app, CourseName.Box, CourseName.Stored, "after Ctrl+Z, back in front");
+    }
 }
