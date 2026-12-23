@@ -198,7 +198,8 @@ internal static class UndoFolderDeploy
     /// left it, before as before it, else neither, each named by its full
     /// place in the deploy folder, so two folder ops of one step never share
     /// an entry. A file the same on both sides is not judged. A destination
-    /// not there, or a file held, cannot be told: one entry.
+    /// not there cannot be told: one entry. A file another program holds is in
+    /// use, named by its own place, the held copy's included.
     /// </summary>
     internal static List<(string Place, UndoOpState State)> StatesOfEachFile(UndoOp op, string root)
     {
@@ -213,7 +214,13 @@ internal static class UndoFolderDeploy
         {
             string atDestinationPath = Under(destination, path);
             (Holding atDestination, Holding atKept) = SettledHoldings(op, path, atDestinationPath, Under(kept, path));
-            if (atDestination is Holding.InUse or Holding.NotRead || atKept is Holding.InUse or Holding.NotRead)
+            if (atDestination is Holding.InUse || atKept is Holding.InUse)
+            {
+                // The file held is the one named: the alert says where it is, and asks which program has it.
+                states.Add((atDestination is Holding.InUse ? atDestinationPath : Under(kept, path), UndoOpState.InUse));
+                continue;
+            }
+            if (atDestination is Holding.NotRead || atKept is Holding.NotRead)
             {
                 states.Add((atDestinationPath, UndoOpState.CannotTell));
                 continue;
@@ -229,6 +236,18 @@ internal static class UndoFolderDeploy
             states.Add((atDestinationPath, state));
         }
         return states;
+    }
+
+    /// <summary>The deploy folder of the step's folder op that <paramref name="place"/> belongs to (a file of its website, a copy it keeps, or the op itself), or null.</summary>
+    internal static string? DeployFolderOf(UndoStep step, string place, string root)
+    {
+        foreach (UndoOp op in step.Ops)
+        {
+            if (op.Kind != UndoOp.FolderDeploy || op.Destination is not { } destination) continue;
+            if (string.Equals(place, op.PlaceName, StringComparison.Ordinal) || NamesThePlace(op, place, root)) return destination;
+            if (KeptPlace(op, root) is { } kept && place.StartsWith(kept + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return destination;
+        }
+        return null;
     }
 
     /// <summary>Whether <paramref name="place"/> is one of the places <see cref="StatesOfEachFile"/> names for the op.</summary>

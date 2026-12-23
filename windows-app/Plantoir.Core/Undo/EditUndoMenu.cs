@@ -433,11 +433,17 @@ internal sealed class EditUndoMenu(Func<string?> frontWorkingFolder, Func<string
                 // The app's menu passes the real host (#1071 D3a2), a new
                 // one for this move alone: its tokens are read once here and
                 // dropped with it.
-                var places = new UndoMovePlaces(null, WebsiteHost);
-                if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step, standingIn: backward).ConfigureAwait(false);
+                IUndoWebsiteHost host = WebsiteHost;
+                var places = new UndoMovePlaces(null, host);
                 // The move's own recovery, inside the lock, judges any other
-                // website step a stopped process left: read ahead as well.
-                foreach (UndoStep cutOff in UndoWebsiteRecovery.CutOffWebsiteSteps(list.Journal)) await places.ReadAheadAsync(cutOff).ConfigureAwait(false);
+                // website step a stopped process left: read ahead as the
+                // settling reads it, with the one page its lines name or its
+                // message tells. The named step last, so what is known of it stands.
+                List<UndoFoldedStep> cutOff = UndoWebsiteRecovery.CutOffWebsiteRecords(list.Journal);
+                foreach (UndoFoldedStep record in cutOff) places.NoteRecorded(record.StoodIn);
+                places.NoteRecorded(await UndoWebsiteRecovery.OnePagesLiveByTheirMessageAsync(cutOff, host, places).ConfigureAwait(false));
+                foreach (UndoFoldedStep record in cutOff) await places.ReadAheadAsync(record.Step).ConfigureAwait(false);
+                if (HeadStep(list, seq, backward) is { } step) await places.ReadAheadAsync(step, standingIn: backward).ConfigureAwait(false);
                 // #949 E6 (the mac's readBefore): the step's pages just before
                 // it moves, on every path here, inside Obsidian's close too.
                 UndoDeployOffer.Before? before = ReadBefore(list, folder, seq, backward);

@@ -195,7 +195,9 @@ internal static class EditUndoWording
 
     /// <summary>
     /// A folder deploy's move refused at a file (#1071 D4a1): shown in use,
-    /// Round 40 number 2 (the file not named); a full disk, its sentence; any
+    /// Round 40 number 2 (the file not named), or, when it is a copy Plantoir
+    /// keeps inside the working folder, the course's own sentences (Round 42
+    /// number 16); a full disk, its sentence; any
     /// other failure, Round 33 number 1's first sentence naming the deploy's
     /// folder (the mac's form).
     /// </summary>
@@ -204,6 +206,7 @@ internal static class EditUndoWording
         if (refusal.Kind == UndoRefusalKind.FileIsInUse && ShownInUse(outcome, holders))
         {
             string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;
+            if (UndoHeldByZip.IsAFileOfTheHeldPlace(refusal.Path!)) return OneOfTheCoursesFilesInUse(backward, action, program);
             if (!string.IsNullOrWhiteSpace(program))
                 return Parts(backward ? UndoDeployWebsiteFileInUseByAProgram : RedoDeployWebsiteFileInUseByAProgram, action, program: program);
             return Parts(backward ? UndoDeployWebsiteFileInUseByAnotherProgram : RedoDeployWebsiteFileInUseByAnotherProgram, action);
@@ -336,7 +339,13 @@ internal static class EditUndoWording
             if (named) return Parts(backward ? UndoPageInUseByAProgram : RedoPageInUseByAProgram, action, page: page, program: program);
             return Parts(backward ? UndoPageInUseByAnotherProgram : RedoPageInUseByAnotherProgram, action, page: page);
         }
-        if (named) return Parts(backward ? UndoInUseByAProgram : RedoInUseByAProgram, action, program: program);
+        return OneOfTheCoursesFilesInUse(backward, action, program);
+    }
+
+    /// <summary>"one of this course's files" in use (Round 38 number 1): by the program's name, or by "another program".</summary>
+    private static EditUndoSaid OneOfTheCoursesFilesInUse(bool backward, string action, string? program)
+    {
+        if (!string.IsNullOrWhiteSpace(program)) return Parts(backward ? UndoInUseByAProgram : RedoInUseByAProgram, action, program: program);
         return Parts(backward ? UndoInUseByAnotherProgram : RedoInUseByAnotherProgram, action);
     }
 
@@ -389,7 +398,7 @@ internal static class EditUndoWording
                     case UndoRefusalKind.ChangedSince:
                         if (refusal.Others > 0) return path + " changed since and " + refusal.Others + " more";
                         return path + " changed since";
-                    case UndoRefusalKind.FileIsInUse when refusal.DeployFolder is not null:
+                    case UndoRefusalKind.FileIsInUse when refusal.DeployFolder is not null && !UndoHeldByZip.IsAFileOfTheHeldPlace(path):
                         return path + " in a folder deploy's folder is in use by another program";
                     case UndoRefusalKind.CouldNotWrite when refusal.DeployFolder is not null:
                         return "could not write " + path + " in a folder deploy's folder";

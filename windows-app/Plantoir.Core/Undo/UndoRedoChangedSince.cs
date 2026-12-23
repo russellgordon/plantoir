@@ -159,8 +159,8 @@ internal sealed class UndoRedoHostAsking(Action<string>? diagnostic = null)
     /// <paramref name="now"/>'s own list is forgotten too, so one Redo a list
     /// is kept, not one for each state it was ever in. Only the Redo offered
     /// NOW decides what is earlier, never an answer landing: a late answer for
-    /// an earlier state must not forget the asking about this one, or every
-    /// judging asks the host again without end (#949, the D line's lows).
+    /// an earlier state must not forget the asking about this one, or it costs
+    /// the host another request (#949, the D line's lows).
     /// </summary>
     internal void RefreshKept(UndoRedoAsked? now)
     {

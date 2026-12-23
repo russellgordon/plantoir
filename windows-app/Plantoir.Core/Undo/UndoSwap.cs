@@ -808,7 +808,7 @@ internal static class UndoSwap
             case UndoFolderDeploy.VerdictKind.ChangedSince:
                 return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
             case UndoFolderDeploy.VerdictKind.CannotTell:
-                return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath);
+                return new UndoRefusal(UndoRefusalKind.CannotTellNow, target.RelativePath) { DeployFolder = target.RelativePath };
             case UndoFolderDeploy.VerdictKind.InUse:
                 return new UndoRefusal(UndoRefusalKind.FileIsInUse, verdict.File) { SharingViolation = true, DeployFolder = target.RelativePath };
         }

@@ -1280,7 +1280,7 @@ internal static class UndoRecovery
                 // D4a2 fix C); one with no error known: cannot tell now, as before.
                 if (notSettled.Error != 0 && op.Destination is { } deployFolder)
                     return SettleAnswer.AgainFor(UndoSwap.RefusalOfAFolderFailure(notSettled, deployFolder));
-                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, notSettled.File));
+                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, notSettled.File) { DeployFolder = op.Destination });
             }
         }
 
@@ -1346,9 +1346,13 @@ internal static class UndoRecovery
         foreach ((string path, UndoOpState state) in files)
         {
             if (state is UndoOpState.InUse)
-                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.FileIsInUse, path));
+            {
+                // A folder deploy's file carries its deploy folder, so the alert has its sentence.
+                string? deployFolder = UndoFolderDeploy.DeployFolderOf(step, path, root);
+                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.FileIsInUse, path) { DeployFolder = deployFolder, SharingViolation = deployFolder is not null });
+            }
             if (state is UndoOpState.CannotTell or UndoOpState.NotReadable)
-                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, path));
+                return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, path) { DeployFolder = UndoFolderDeploy.DeployFolderOf(step, path, root) });
         }
 
         int atStart = 0, atEnd = 0;
@@ -1408,7 +1412,7 @@ internal static class UndoRecovery
                         // Left part way, in flight: the next recovery judges it again.
                         if (failed.Error != 0 && op.Destination is { } deployFolder)
                             return SettleAnswer.AgainFor(UndoSwap.RefusalOfAFolderFailure(failed, deployFolder));
-                        return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, failed.File));
+                        return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, failed.File) { DeployFolder = op.Destination });
                     }
                 }
                 opsToPutBack = opsToPutBack.Where(op => op.Kind != UndoOp.FolderDeploy).ToList();
