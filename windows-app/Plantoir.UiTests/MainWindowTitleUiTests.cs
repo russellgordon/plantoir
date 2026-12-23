@@ -68,4 +68,15 @@ public class MainWindowTitleUiTests
         using var app = new DrivenApp(WriteCourses, opensAFolder: false);
         AssertTitleBar(app, "Plantoir");
     }
+
+    /// <summary>Downloads, picked by mistake: the page still asks for a working folder, so the title names none.</summary>
+    [UiFact]
+    public void AFolderThatIsNotAWorkingFolderIsNotNamedInTheTitleBar()
+    {
+        using var app = new DrivenApp(WriteCourses, isAWorkingFolder: false,
+            beforeLaunch: folder => File.WriteAllText(Path.Combine(folder, "a letter.txt"), "not a working folder"));
+        // The folder IS the window's: its path is along the bottom, over the page that asks for another.
+        app.Find("windowPathBar", "the chosen folder's path along the bottom of the window");
+        AssertTitleBar(app, "Plantoir");
+    }
 }

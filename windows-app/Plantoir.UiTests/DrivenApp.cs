@@ -243,8 +243,14 @@ public sealed class DrivenApp : IDisposable
     /// opens exactly one window, on the working folder it built.</param>
     /// <param name="extraArguments">Passed after <c>--state-dir</c> — the Debug
     /// build's update-feed seam (#632) is the one that needs it.</param>
+    /// <param name="opensAFolder">False: no folder is remembered, so the app
+    /// opens at "Choose Your Working Folder" (#996).</param>
+    /// <param name="isAWorkingFolder">False: the folder is remembered but never
+    /// set up, so it holds only what <paramref name="beforeLaunch"/> puts there
+    /// and the app opens over it at the same page (#996).</param>
     public DrivenApp(Action<string> buildCourses, Action<string>? beforeLaunch = null, bool waitUntilReady = true,
-                     bool restoreWindows = false, IEnumerable<string>? extraArguments = null, bool opensAFolder = true)
+                     bool restoreWindows = false, IEnumerable<string>? extraArguments = null, bool opensAFolder = true,
+                     bool isAWorkingFolder = true)
     {
         _test = HeldKeys.CallingTest();
         // A key left down by whatever ran before (a run that crashed, a
@@ -309,9 +315,12 @@ public sealed class DrivenApp : IDisposable
         // A folder is only a working folder once it carries the launchers —
         // Workspace.Classify looks for preview.ps1 — so a fixture of nothing
         // but courses/ shows the picker and no sidebar ever appears.
-        ToolchainMirror.InitializeWorkspace(
-            WorkspacePath, Path.Combine(Path.GetDirectoryName(ExecutablePath)!, "Toolchain"));
-        buildCourses(Path.Combine(WorkspacePath, "courses"));
+        if (isAWorkingFolder)
+        {
+            ToolchainMirror.InitializeWorkspace(
+                WorkspacePath, Path.Combine(Path.GetDirectoryName(ExecutablePath)!, "Toolchain"));
+            buildCourses(Path.Combine(WorkspacePath, "courses"));
+        }
         beforeLaunch?.Invoke(WorkspacePath);
 
         // Over whatever beforeLaunch put there (a setting a test seeds, #514):
@@ -385,15 +394,16 @@ public sealed class DrivenApp : IDisposable
             // the id we set never reaches the automation tree — measured, not
             // assumed. `addCourseButton` is our own, on a plain Button, and is
             // there only in the ready state.
-            _ = opensAFolder ? Find("addCourseButton", "the course list")
-                             : Find("chooseFolderButton", "the first screen, with no working folder open");
+            bool showsTheCourses = opensAFolder && isAWorkingFolder;
+            _ = showsTheCourses ? Find("addCourseButton", "the course list")
+                                : Find("chooseFolderButton", "the first screen, with no working folder open");
 
             // #473: the app copies what it needs into the folder in the
             // background after the window appears, and Preview, Deploy and
             // New Course stay disabled until it is done. On the fixture
             // InitializeWorkspace has already brought up to date, that is the
             // ordinary pass that only compares files — about half a second.
-            if (waitUntilReady && opensAFolder) WaitUntilReady(ReadyPatience);
+            if (waitUntilReady && showsTheCourses) WaitUntilReady(ReadyPatience);
         }
         catch
         {
