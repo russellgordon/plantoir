@@ -22,3 +22,10 @@ Started 03:04 on 2026-12-23; hard stop 04:54. Branch `issue/986-df-typed-values-
 ## Not here
 - Help's lines (`help/pages/destinations.md`, `help/pages/course-folders.md`) come with the Mac merge.
 - What deploys and links do with a stored domain that cannot be an address is parked.
+
+## Proof (VM B, 2026-12-23)
+- Red: d at `e42f18799`, 9 of 187 failed; f at `27e43f90b`, 9 of 189 failed, one of them a source check of my own making, not of f. The Undo of a removal was green already: the write was one step before this piece.
+- Green: `065d4f226`, 496 passed over the piece's own classes.
+- Window tests: six passed at `835ebd55d` (the domain and the list tables among them), and the other three at `065d4f226`. Only tests and documentation differ between the two.
+- The window tests were seen green only. The must-fail rows (`vm-tools/guest/win-986-df-mustfail.json`, 15) have not been run.
+- While the course name keeps the keyboard after Return, Edit > Undo is the field's own, as before; the window test leaves the field first.
