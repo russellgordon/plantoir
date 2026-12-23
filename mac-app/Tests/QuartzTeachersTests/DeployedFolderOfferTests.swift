@@ -302,7 +302,7 @@ final class DeployedFolderOfferTests: XCTestCase {
         let stopping: Task<Void, Never> = Task { @MainActor in
             await shows.stop(courseCode: "SCH3U", sectionNumber: 1, workingFolderPath: workingFolder)
         }
-        _ = await DeployedFolderOfferTests.whenAStopIsWaiting(shows).value
+        _ = try await DeployedFolderOfferTests.whenAStopIsWaiting(shows).value
         shows.stopEverything()
         let line: String = DeployedFolderShows.stoppedLine(.stopPressed, requests: 0, notFound: 0)
         let atTheQuit: Int = DeployedFolderOfferTests.trailText(in: made.trail).components(separatedBy: line).count - 1
@@ -349,11 +349,11 @@ final class DeployedFolderOfferTests: XCTestCase {
         // its own).
         deliveryQueue.suspend()
         queueIsHeld = true
-        let stopIsWaiting: Task<String, Never> = DeployedFolderOfferTests.whenAStopIsWaiting(shows)
+        let stopIsWaiting: Task<String, Error> = DeployedFolderOfferTests.whenAStopIsWaiting(shows)
         let stopping: Task<Void, Never> = Task { @MainActor in
             await shows.stop(courseCode: "SCH3U", sectionNumber: 1, workingFolderPath: workingFolder)
         }
-        let folder: String = await stopIsWaiting.value
+        let folder: String = try await stopIsWaiting.value
         let reopening: Task<Bool, Never> = Task { @MainActor in
             return await shows.open(
                 sectionFolder: section, courseCode: "SCH3U", sectionNumber: 1, workingFolderPath: workingFolder,
@@ -414,17 +414,22 @@ final class DeployedFolderOfferTests: XCTestCase {
     }
 
     /// A task that finishes, with the folder's path, when a Stop has asked
-    /// its listener to cancel and is waiting for it to let go.
-    static func whenAStopIsWaiting(_ shows: DeployedFolderShows) -> Task<String, Never> {
+    /// its listener to cancel and is waiting for it to let go. A Stop that
+    /// never does fails the test after ten seconds instead of hanging it.
+    static func whenAStopIsWaiting(_ shows: DeployedFolderShows) -> Task<String, Error> {
         return Task { @MainActor in
-            while true {
+            let deadline: ContinuousClock.Instant = ContinuousClock.now + .seconds(10)
+            while ContinuousClock.now < deadline {
                 if let folder = shows.stopsUnderWay.keys.first {
                     return folder
                 }
                 await Task.yield()
             }
+            throw NoStopWasWaiting()
         }
     }
+
+    struct NoStopWasWaiting: Error {}
 
     /// Stop on a section ends every show of it (the review's L5): one
     /// started before its deploy folder was changed included.
