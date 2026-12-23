@@ -5122,10 +5122,12 @@ the window opened (#322)".
 
 **A club's short label takes 12 characters** (ruling 74, 2026-12-23;
 `shared-rules.json` → `clubShortLabel`). `ClubShortLabelField` is the box in
-Course Settings and in the New Course window. SwiftUI does not draw a field
-again when its value is set to what it already was, so the field takes what does
-not fit out of the text being edited itself, in its own window's field editor,
-as an edit Undo can step past (`ClubShortLabelTests`).
+Course Settings and in the New Course window. While it has the keyboard its
+`NSTextField` carries `ClubShortLabelFormatter`, which AppKit asks before each
+edit, so what is refused is never in the box's Undo. An edit no formatter was
+asked about is cut in the field's own window's editor, because SwiftUI does not
+draw a field again when its value is set to what it already was
+(`ClubShortLabelTests`).
 
 **What a Save tells you** (`SettingsSaveNotice`). A preview and a publish read
 the settings once, when their build begins — measured: 20 s after a Save the

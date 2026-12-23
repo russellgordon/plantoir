@@ -22,8 +22,9 @@ nonisolated enum ClubShortLabel {
         if wantedLength <= limit {
             return wanted
         }
-        // A longer label from the course's file can still be shortened.
-        if wantedLength < length(of: earlier) {
+        // A longer label from the course's file can still be shortened, or
+        // have one letter typed over another.
+        if wantedLength <= length(of: earlier) {
             return wanted
         }
         var tail: String = endingInCommon(wanted, earlier)
@@ -32,6 +33,10 @@ nonisolated enum ClubShortLabel {
         }
         let head: Substring = wanted.dropLast(tail.count)
         let headBefore: Substring = earlier.dropLast(tail.count)
+        if length(of: tail) >= limit {
+            // Nothing fits before what follows the caret, so nothing goes.
+            return earlier
+        }
         let isFull: Bool = length(of: earlier) >= limit
         if isFull && head.hasPrefix(headBefore) {
             // Something added to a full box.
@@ -45,6 +50,12 @@ nonisolated enum ClubShortLabel {
             taken.append(character)
         }
         return taken + tail
+    }
+
+    /// Where the caret goes in `kept`: before what followed it.
+    static func caret(in kept: String, before afterTheCaret: String) -> NSRange {
+        let location: Int = (kept as NSString).length - (afterTheCaret as NSString).length
+        return NSRange(location: max(0, location), length: 0)
     }
 
     /// Counted as Python's `len` counts: code points.
