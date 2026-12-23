@@ -53,6 +53,10 @@ public static class FontCatalog
 
     /// <summary>Family display name → bundled file base name (strip spaces).</summary>
     public static string FileBaseName(string familyName) => familyName.Replace(" ", "");
+
+    /// <summary>The bundled file a font previews from, or null for the system font.</summary>
+    public static string? BundledFile(string? familyName) =>
+        familyName is null or "Helvetica, Arial" ? null : FileBaseName(familyName) + ".ttf";
 }
 
 /// <summary>The 27 Quartz locales in wizard order (nb-NO deliberately first).</summary>
