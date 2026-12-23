@@ -5188,6 +5188,13 @@ the file at once:
 - **A destination with something missing is written like any other choice**
   (#986, Round 42 items 29 and 42); Deploying says what is missing beside the
   control. Nothing is held back, so `settings save held back` is gone.
+- **Two typed values put themselves right as their edit ends** (#986, Round 42
+  items 38 and 42), before anything is written and with nothing said. An emptied
+  course name becomes the name its code gives, else the code
+  (`course-management.json` → `defaultCourseName.whenEmptied`). A custom domain
+  with a space or no dot goes back to the last good one, which writes nothing
+  (`savingSettings.customDomainAtTheEndOfAnEdit`). The rules are in
+  `CourseConfiguration.putRightAtTheEndOfAnEdit`, called by `SettingsAutosave`.
 
 **Pinned.** `SaveEnablesTests`: eight fresh-open shapes opened in the real
 window and left to settle, with the file compared before and after; one edit

@@ -67,18 +67,6 @@ struct SectionSettingsView: View {
         )
     }
 
-    /// A gentle warning when the entry does not read as a domain.
-    func customDomainProblem(forDestinationType destinationType: String) -> String? {
-        let domain: String = configuration.customDomain(forSection: sectionNumber, destinationType: destinationType)
-        if domain.isEmpty {
-            return nil
-        }
-        if domain.contains(" ") || !domain.contains(".") {
-            return "That doesn’t look like a domain — e.g. ics3u.yourschool.ca"
-        }
-        return nil
-    }
-
     var fontBinding: Binding<FontChoice> {
         return Binding(
             get: { configuration.fontChoice(forSection: sectionNumber) },
@@ -151,12 +139,7 @@ struct SectionSettingsView: View {
                             .autocorrectionDisabled()
                             .accessibilityIdentifier("customDomainField-section\(sectionNumber)-\(destination.type)")
                             .writtenWhenTheEditEnds("custom_domains")
-                            if let problem = customDomainProblem(forDestinationType: destination.type) {
-                                StatusColour.warning.sentence(problem)
-                                    .font(.caption)
-                            } else {
-                                ExampleCaption(SectionSettingsView.customDomainCaption(forDestinationType: destination.type))
-                            }
+                            ExampleCaption(SectionSettingsView.customDomainCaption(forDestinationType: destination.type))
                         }
                     }
                 }

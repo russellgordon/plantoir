@@ -1,0 +1,404 @@
+import SwiftUI
+import XCTest
+@testable import QuartzTeachers
+
+/// #986 d: when an edit ends, an emptied course name has become the name the
+/// course's code gives and a custom domain that cannot be an address has gone
+/// back to the last good one, with nothing said
+/// (`contracts/course-management.json` → `defaultCourseName.whenEmptied`;
+/// `contracts/shared-rules.json` → `savingSettings.customDomainAtTheEndOfAnEdit`).
+@MainActor
+final class TypedValuesResolveTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var listFolder: URL = FileManager.default.temporaryDirectory
+
+    var root: URL = FileManager.default.temporaryDirectory
+
+    var previousTrail: ProblemReportStore = ActivityTrail.store
+
+    var session: CourseSettingsSession = CourseSettingsSession()
+
+    // MARK: - Setting up
+
+    override func setUp() async throws {
+        previousTrail = ActivityTrail.store
+        startAfresh()
+    }
+
+    override func tearDown() async throws {
+        UndoJournalLocation.folderOverride = nil
+        ActivityTrail.store = previousTrail
+        try? FileManager.default.removeItem(at: listFolder)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    // MARK: - Helpers
+
+    /// A working folder, an Undo list and a page of their own, for each case.
+    func startAfresh() {
+        try? FileManager.default.removeItem(at: listFolder)
+        try? FileManager.default.removeItem(at: root)
+        let unique: String = UUID().uuidString
+        listFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("typed-list-\(unique)", isDirectory: true)
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("typed-\(unique)", isDirectory: true)
+        UndoJournalLocation.folderOverride = listFolder
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
+        session = CourseSettingsSession()
+    }
+
+    func contract(_ fileName: String) throws -> [String: Any] {
+        let url: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("contracts/" + fileName)
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    }
+
+    func domainRule() throws -> [String: Any] {
+        let saving: [String: Any] = try XCTUnwrap(try contract("shared-rules.json")["savingSettings"] as? [String: Any])
+        return try XCTUnwrap(saving["customDomainAtTheEndOfAnEdit"] as? [String: Any])
+    }
+
+    func journal() -> UndoJournal {
+        return UndoJournal(folderURL: listFolder)
+    }
+
+    func stepCount() throws -> Int {
+        return try journal().read().records.count
+    }
+
+    func onDisk(_ course: Course) throws -> [String: Any] {
+        let data: Data = try Data(contentsOf: course.configFileURL)
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    /// The course every case starts from, with these settings in its file
+    /// (nil: the key is absent).
+    func makeCourse(with settings: [String: Any?]) throws -> Course {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        var whole: [String: Any] = try onDisk(course)
+        for (key, value) in settings {
+            whole[key] = value
+        }
+        let data: Data = try JSONSerialization.data(withJSONObject: whole, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: course.configFileURL)
+        try course.configuration.reloadFromDisk(url: course.configFileURL)
+        return course
+    }
+
+    /// Runs the main run loop until `isTrue`, or fails after ten seconds.
+    func wait(_ what: String, until isTrue: () throws -> Bool) async throws {
+        let end: Date = Date().addingTimeInterval(10)
+        while Date() < end {
+            if try isTrue() {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTFail("never happened: " + what)
+    }
+
+    func textFields(in view: NSView?) -> [NSTextField] {
+        var found: [NSTextField] = []
+        for child in view?.subviews ?? [] {
+            if let field = child as? NSTextField, field.isEditable {
+                found.append(field)
+            }
+            found += textFields(in: child)
+        }
+        return found
+    }
+
+    func textField(holding text: String, in window: NSWindow) -> NSTextField? {
+        for field in textFields(in: window.contentView) {
+            if field.stringValue == text {
+                return field
+            }
+        }
+        return nil
+    }
+
+    func shown<Page: View>(_ page: Page) -> NSWindow {
+        let size: NSSize = NSSize(width: 900, height: 5000)
+        let window: NSWindow = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
+            backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.animationBehavior = .none
+        window.contentView = NSHostingView(rootView: page.disclosureGroupStyle(OpenDisclosureGroupStyle()))
+        window.setFrameOrigin(TableHost.offScreenOrigin(for: size))
+        window.orderFrontRegardless()
+        return window
+    }
+
+    /// Replaces what a real field holds, as typing does, and returns its
+    /// editor with the keyboard still in it.
+    func type(
+        _ text: String, over earlier: String, key: String, in window: NSWindow, autosave: SettingsAutosave
+    ) async throws -> NSTextView {
+        try await wait("the field is drawn", until: { return textField(holding: earlier, in: window) != nil })
+        let field: NSTextField = try XCTUnwrap(textField(holding: earlier, in: window))
+        XCTAssertTrue(window.makeFirstResponder(field))
+        try await wait("the field has the keyboard", until: { return autosave.keysBeingTyped == [key] })
+        let editor: NSTextView = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText(text, replacementRange: editor.selectedRange())
+        return editor
+    }
+
+    // MARK: - The contract's cases
+
+    func testAnEmptiedNameBecomesTheNameTheCodeGives() async throws {
+        let section: [String: Any] = try XCTUnwrap(try contract("course-management.json")["defaultCourseName"] as? [String: Any])
+        let rule: [String: Any] = try XCTUnwrap(section["whenEmptied"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            startAfresh()
+            let code: String = try XCTUnwrap(testCase["code"] as? String)
+            let before: String = try XCTUnwrap(testCase["before"] as? String)
+            let typed: String = try XCTUnwrap(testCase["typed"] as? String)
+            let expected: String = try XCTUnwrap(testCase["expect"] as? String)
+            let what: String = "\(code), “\(before)” to “\(typed)”"
+            let course: Course = try makeCourse(with: ["course_code": code, "course_name": before])
+            let autosave: SettingsAutosave = session.autosave(for: course)
+            let field: UUID = UUID()
+
+            autosave.editBegan(field: field, key: "course_name")
+            course.configuration.courseName = typed
+            autosave.valuesChanged()
+            await autosave.untilEverythingIsWritten()
+            XCTAssertEqual(course.configuration.courseName, typed, what + ": changed while being edited")
+            XCTAssertEqual(try stepCount(), 0, what)
+
+            autosave.fieldWasLeft(field: field)
+            autosave.valuesChanged()
+            await autosave.untilEverythingIsWritten()
+            XCTAssertEqual(course.configuration.courseName, expected, what)
+            XCTAssertEqual(try onDisk(course)["course_name"] as? String, expected, what)
+            XCTAssertEqual(try stepCount(), try XCTUnwrap(testCase["steps"] as? Int), what)
+            if try stepCount() == 1 {
+                XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1), what)
+                XCTAssertEqual(try onDisk(course)["course_name"] as? String, before, what + ": Undo")
+            }
+        }
+    }
+
+    func testWhatCanBeAnAddress() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try domainRule()["canBeAnAddress"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            let value: String = try XCTUnwrap(testCase["value"] as? String)
+            XCTAssertEqual(CourseConfiguration.canBeAnAddress(value), try XCTUnwrap(testCase["expect"] as? Bool), value)
+        }
+    }
+
+    /// Each case leaves the field, then presses Return in it instead.
+    func testAnImpossibleDomainGoesBackToTheLastGoodOne() async throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try domainRule()["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            for pressesReturn in [false, true] {
+                startAfresh()
+                let name: String = try XCTUnwrap(testCase["name"] as? String)
+                let destination: String = try XCTUnwrap(testCase["destination"] as? String)
+                let typed: String = try XCTUnwrap(testCase["typed"] as? String)
+                let before: Any? = testCase["before"] is NSNull ? nil : testCase["before"]
+                let after: Any? = testCase["after"] is NSNull ? nil : testCase["after"]
+                let course: Course = try makeCourse(with: [
+                    "deploy_target": "netlify",
+                    "additional_deploy_targets": [["type": "cloudflare_pages"]],
+                    "custom_domains": before,
+                ])
+                let bytesBefore: Data = try Data(contentsOf: course.configFileURL)
+                let form: SectionSettingsView = SectionSettingsView(configuration: course.configuration, sectionNumber: 1)
+                let autosave: SettingsAutosave = session.autosave(for: course)
+                let field: UUID = UUID()
+
+                autosave.editBegan(field: field, key: "custom_domains")
+                form.customDomainBinding(forDestinationType: destination).wrappedValue = typed
+                autosave.valuesChanged()
+                await autosave.untilEverythingIsWritten()
+                XCTAssertEqual(
+                    course.configuration.customDomain(forSection: 1, destinationType: destination),
+                    CourseConfiguration.normalizedCustomDomain(typed), name + ": changed while being edited"
+                )
+                XCTAssertEqual(try stepCount(), 0, name)
+
+                if pressesReturn {
+                    autosave.editEnded(field: field)
+                } else {
+                    autosave.fieldWasLeft(field: field)
+                }
+                autosave.valuesChanged()
+                await autosave.untilEverythingIsWritten()
+                XCTAssertTrue(CourseConfiguration.sameValue(course.configuration.values["custom_domains"], after), name)
+                XCTAssertTrue(CourseConfiguration.sameValue(try onDisk(course)["custom_domains"], after), name)
+                let steps: Int = try XCTUnwrap(testCase["steps"] as? Int)
+                XCTAssertEqual(try stepCount(), steps, name)
+                if steps == 0 {
+                    XCTAssertEqual(try Data(contentsOf: course.configFileURL), bytesBefore, name)
+                }
+            }
+        }
+    }
+
+    // MARK: - Beside other things
+
+    /// Try Again finishes the edit in the field that has the keyboard, as
+    /// Return does.
+    func testTryAgainNeverWritesAnEmptyName() async throws {
+        let course: Course = try makeCourse(with: ["course_name": "Computer Science"])
+        let form: CourseSettingsView = CourseSettingsView(course: course, session: session)
+        var failuresLeft: Int = 2
+        let autosave: SettingsAutosave = SettingsAutosave(
+            course: course,
+            write: { (change: SettingsAutosave.Change) in
+                if failuresLeft > 0 {
+                    failuresLeft -= 1
+                    return .failed(CocoaError(.fileWriteOutOfSpace))
+                }
+                return await form.writeAFinishedChange(change)
+            },
+            couldNotBeWritten: { (_: any Error) in }
+        )
+        let field: UUID = UUID()
+        autosave.editBegan(field: field, key: "course_name")
+        course.configuration.courseName = "Algorithms"
+        autosave.editEnded(field: field)
+        await autosave.untilEverythingIsWritten()
+        XCTAssertTrue(autosave.hasSomethingToTryAgain, "the premise: the write failed")
+
+        course.configuration.courseName = ""
+        autosave.writeWhatWasNotKept(evenWhileEdited: true)
+        await autosave.untilEverythingIsWritten()
+        XCTAssertEqual(try onDisk(course)["course_name"] as? String, "Intro to Comp Sci")
+    }
+
+    /// The same course in two windows: a domain that goes back in one writes
+    /// nothing, so the other window's new domain stays in the file.
+    func testGoingBackLeavesTheOtherWindowsDomainAlone() async throws {
+        let first: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "old.school.ca"]]],
+        ])
+        let second: Course = Course(
+            code: first.code,
+            directoryURL: first.directoryURL,
+            configuration: try CourseConfiguration(contentsOf: first.configFileURL)
+        )
+        let otherSession: CourseSettingsSession = CourseSettingsSession()
+        let firstAutosave: SettingsAutosave = session.autosave(for: first)
+        let secondAutosave: SettingsAutosave = otherSession.autosave(for: second)
+
+        let firstField: UUID = UUID()
+        firstAutosave.editBegan(field: firstField, key: "custom_domains")
+        first.configuration.setCustomDomain("new.school.ca", forSection: 1, destinationType: "netlify")
+        firstAutosave.fieldWasLeft(field: firstField)
+        await firstAutosave.untilEverythingIsWritten()
+
+        let secondField: UUID = UUID()
+        secondAutosave.editBegan(field: secondField, key: "custom_domains")
+        second.configuration.setCustomDomain("nonsense", forSection: 1, destinationType: "netlify")
+        secondAutosave.fieldWasLeft(field: secondField)
+        await secondAutosave.untilEverythingIsWritten()
+
+        XCTAssertEqual(second.configuration.customDomain(forSection: 1, destinationType: "netlify"), "old.school.ca")
+        let written: CourseConfiguration = try CourseConfiguration(contentsOf: first.configFileURL)
+        XCTAssertEqual(written.customDomain(forSection: 1, destinationType: "netlify"), "new.school.ca")
+        XCTAssertEqual(try stepCount(), 1)
+    }
+
+    // MARK: - In a window
+
+    /// The real name field, emptied: Return shows the code's name with the
+    /// keyboard still in it, one step. Undo reads the course again and the
+    /// field shows the earlier name; emptied again and left, it is put right
+    /// again.
+    func testTheRealNameFieldPutsItselfRightBeforeAndAfterAnUndo() async throws {
+        _ = try makeCourse(with: ["course_name": "Computer Science"])
+        try Data("#!/bin/bash\n".utf8).write(to: root.appendingPathComponent("preview.sh"))
+        let model: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        model.workspaceURL = root
+        model.reloadCourses()
+        let before: Course = try XCTUnwrap(model.courses.first)
+        let window: NSWindow = shown(PageOfTheFirstCourse(workspace: model, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let editor: NSTextView = try await type(
+            "", over: "Computer Science", key: "course_name", in: window, autosave: session.autosave(for: before)
+        )
+        try await wait("the form has it empty", until: { return before.configuration.courseName.isEmpty })
+        XCTAssertEqual(try stepCount(), 0)
+        editor.insertNewline(nil)
+        try await wait("the file has the code's name", until: {
+            return try onDisk(before)["course_name"] as? String == "Intro to Comp Sci"
+        })
+        try await wait("the field shows it", until: { return textField(holding: "Intro to Comp Sci", in: window) != nil })
+        await session.autosave(for: before).untilEverythingIsWritten()
+        XCTAssertEqual(try stepCount(), 1)
+
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }), .undone(seq: 1))
+        WorkspaceModel.showTheResult(
+            ofStepInFolderAt: UndoMenuFront.canonicalFolderPath(of: root), course: "ICS3U", chosenIn: model, in: [model]
+        )
+        let after: Course = try XCTUnwrap(model.courses.first)
+        XCTAssertFalse(after === before, "the premise: the course is read again")
+        try await wait("the form shows the new course", until: { return session.writesFor(after) })
+        window.makeFirstResponder(nil)
+        _ = try await type(
+            "  ", over: "Computer Science", key: "course_name", in: window, autosave: session.autosave(for: after)
+        )
+        try await wait("the form has only spaces", until: { return after.configuration.courseName == "  " })
+        window.makeFirstResponder(nil)
+        try await wait("the file has the code's name again", until: {
+            return try onDisk(after)["course_name"] as? String == "Intro to Comp Sci"
+        })
+        try await wait("the field shows it", until: { return textField(holding: "Intro to Comp Sci", in: window) != nil })
+    }
+
+    /// The real domain field: what cannot be an address stays while it is
+    /// typed, with nothing said, and the last good one is back on Return and
+    /// on leaving the field. Nothing is written.
+    func testTheRealDomainFieldGoesBackWithNothingSaid() async throws {
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "ics3u.school.ca"]]],
+        ])
+        let window: NSWindow = shown(CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        for pressesReturn in [true, false] {
+            let editor: NSTextView = try await type(
+                "ics3u", over: "ics3u.school.ca", key: "custom_domains", in: window, autosave: autosave
+            )
+            try await wait("the form has it", until: {
+                return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "ics3u"
+            })
+            let said: String = AccessibilityTree(ofWindowTitled: window.accessibilityTitle() ?? "").described()
+            XCTAssertTrue(said.contains("customDomainField-section1-netlify"), "the premise: the field is in what is read")
+            XCTAssertFalse(said.contains("look like a domain"), "nothing is said while typing")
+            if pressesReturn {
+                editor.insertNewline(nil)
+            } else {
+                window.makeFirstResponder(nil)
+            }
+            try await wait("the last good one is back", until: {
+                return textField(holding: "ics3u.school.ca", in: window) != nil
+                    && course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "ics3u.school.ca"
+            })
+            window.makeFirstResponder(nil)
+            await autosave.untilEverythingIsWritten()
+            XCTAssertEqual(try stepCount(), 0)
+        }
+    }
+}
