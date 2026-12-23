@@ -678,6 +678,7 @@ public class CourseSettingsAutosaveUiTests
         ShowTheCourse(app);
         TypeAtTheEnd(app, typed.Box, "a");
         app.Find(other.Box, other.Box).Focus();   // brings it into view
+        Assert.True(Retry.WhileFalse(() => !app.Find(other.Box, other.Box).IsOffscreen, Patience).Result, $"{other.Box} never came into view");
         app.ClickMiddleOf(app.Find(other.Box, other.Box));
         Assert.True(Retry.WhileFalse(() => app.Find(other.Box, other.Box).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, $"{other.Box} never took the keyboard");
         IsWritten(path, typed, typed.Stored + "a", "once it is left");
