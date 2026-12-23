@@ -1831,7 +1831,7 @@ enum CourseRestorer {
         while let entry = walker.nextObject() as? URL {
             let name: String = entry.lastPathComponent
             if namesASectionFolder(name) || CourseArchiver.excludedFromArchives.contains(name) {
-                walker.skipDescendants()
+                RestoreSwap.skipIfAFolder(walker, entry)
                 continue
             }
             if entry.pathExtension != "md" {

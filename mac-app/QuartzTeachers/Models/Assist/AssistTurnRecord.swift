@@ -71,7 +71,10 @@ nonisolated struct AssistTurnRecord {
         // One line whatever the model wrote (#780): the argument names come
         // from the model's own JSON, and this record is written with its line
         // breaks kept, so a name holding one would otherwise start a line.
-        return OneLineText.cleaned(moment + " · " + place + parts.joined(separator: " · "))
+        // Redacted before it is cleaned, as every trail line is (#1030).
+        return ProblemReportStore.safeTrailLine(
+            moment + " · " + place + parts.joined(separator: " · "), keepingLineBreaks: false
+        )
     }
 
     // MARK: - Functions
@@ -94,6 +97,10 @@ nonisolated struct AssistTurnRecord {
     /// breaks kept. A sentence on two lines used to put its second line on
     /// the trail with no marker in front of it, where leaving the prompts out
     /// of a report could not see it. `courseNameCharacters.trailLines`.
+    ///
+    /// Through `safeTrailLine`, which redacts the sentence as it was typed
+    /// before cleaning it (#1030): cleaned first, a control character inside
+    /// a token became a space and the rest of the token was written out.
     static func askedLines(
         prompt: String,
         courseCode: String,
@@ -104,7 +111,7 @@ nonisolated struct AssistTurnRecord {
         return AssistTurnRecord.formatter(timeZone: timeZone).string(from: moment)
             + " · " + ActivityTrail.place(course: courseCode, section: sectionNumber)
             + "asked the local AI assistant\n"
-            + AssistTurnRecord.promptMarker + OneLineText.cleaned(prompt)
+            + AssistTurnRecord.promptMarker + ProblemReportStore.safeTrailLine(prompt, keepingLineBreaks: false)
     }
 
     static func formatter(timeZone: TimeZone = TimeZone.current) -> DateFormatter {

@@ -404,7 +404,58 @@ final class CourseNameCharactersTests: XCTestCase {
         }
     }
 
+    /// #1030: every one-line case of the contract, sent as the teacher's
+    /// sentence, is written behind the marker exactly as the case says. A
+    /// sentence cleaned before it was redacted let the tail of a secret split
+    /// by a control character through.
+    func testTheTeachersSentenceIsRedactedBeforeItIsCleaned() throws {
+        let trail: [String: Any] = try XCTUnwrap(rule["trailLines"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(trail["cases"] as? [[String: Any]])
+        var tried: Int = 0
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            if try XCTUnwrap(testCase["keepsLineBreaks"] as? Bool, name) {
+                continue
+            }
+            tried += 1
+            let prompt: String = try XCTUnwrap(testCase["line"] as? String, name)
+            let written: [String] = try XCTUnwrap(testCase["written"] as? [String], name)
+            let expected: String = AssistTurnRecord.promptMarker + (try XCTUnwrap(written.first, name))
+            let record: String = AssistTurnRecord.askedLines(
+                prompt: prompt, courseCode: "ICS3U", sectionNumber: 1, at: Date(timeIntervalSince1970: 1_786_000_000)
+            )
+            let lines: [String] = try linesOnDisk(of: record)
+            XCTAssertEqual(lines.count, 3, name)
+            XCTAssertEqual(scalars(of: lines[1]), scalars(of: expected), "\(name): \(lines[1])")
+        }
+        XCTAssertGreaterThan(tried, 10)
+    }
+
+    /// The same for the record of what the model chose: its argument names
+    /// are the model's own text.
+    func testAModelsArgumentNameIsRedactedBeforeItIsCleaned() throws {
+        let record: AssistTurnRecord = AssistTurnRecord(
+            at: Date(timeIntervalSince1970: 1_786_000_000), courseCode: "ICS3U", sectionNumber: 1,
+            toolName: "publish_pages", argumentNames: ["Bearer abc123\u{0}SECRETTAIL"],
+            seconds: 1.0, completionTokens: nil, stoppedAtGate: false
+        )
+        let lines: [String] = try linesOnDisk(of: record.lines)
+        XCTAssertTrue(lines[0].contains("Bearer [removed: token]"), lines[0])
+        XCTAssertFalse(lines[0].contains("SECRETTAIL"), lines[0])
+    }
+
     // MARK: - Functions
+
+    /// What the trail file holds, line by line, once `record` is written as
+    /// the assistant's records are.
+    private func linesOnDisk(of record: String) throws -> [String] {
+        let folder: URL = scratchFolderURL.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        ProblemReportStore(folderURL: folder).appendActivityLine(record, keepingLineBreaks: true)
+        let onDisk: String = try String(
+            contentsOf: folder.appendingPathComponent(ProblemReportStore.activityFileName), encoding: .utf8
+        )
+        return onDisk.components(separatedBy: "\n")
+    }
 
     nonisolated private static func repositoryRoot() -> URL {
         return URL(fileURLWithPath: #filePath)

@@ -15137,6 +15137,9 @@ file that puts 66f645649's behaviour back (`909/round4/mustfail/`).
   `removeUnlocking`, `WholeCourseRestore.sizeOfWhatAnArchiveHolds` and
   `BackupSizes.logicalSize(ofFolder:)` (removed in 785b-7 with every backup
   size).
+  APFS does it too (measured 2026-12-23: a `.DS_Store` file, and the folder
+  listed after it went unread), so every walk that passes over an entry by
+  its name asks through `skipIfAFolder` (#1044).
 - **Kept folders** are named once in the restore's alert and counted nowhere,
   never listed or pruned (they were counted in a size beside Backups until
   785b-7 removed every backup size).

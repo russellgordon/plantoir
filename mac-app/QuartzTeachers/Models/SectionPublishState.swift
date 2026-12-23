@@ -238,7 +238,7 @@ nonisolated enum SectionPublishState {
                 continue
             }
             if isExcluded(relativePath: relativePath, by: excludingRelativePaths) {
-                enumerator.skipDescendants()
+                RestoreSwap.skipIfAFolder(enumerator, fileURL)
                 continue
             }
             let values = try? fileURL.resourceValues(forKeys: SectionPublishState.wantedKeys)
@@ -269,7 +269,7 @@ nonisolated enum SectionPublishState {
                 // this is what keeps the walk off `.merged_output`-sized
                 // trees and off eleven other sections' pages.
                 if !folderCountsTowardFingerprint(relativePath: relativePath, sectionNumber: sectionNumber) {
-                    enumerator.skipDescendants()
+                    RestoreSwap.skipIfAFolder(enumerator, fileURL)
                 }
                 continue
             }
@@ -487,7 +487,7 @@ nonisolated enum SectionPublishState {
             let innerValues = try? innerURL.resourceValues(forKeys: wantedKeys)
             if innerValues?.isRegularFile != true {
                 if !folderCountsTowardFingerprint(relativePath: innerRelative, sectionNumber: sectionNumber) {
-                    inner.skipDescendants()
+                    RestoreSwap.skipIfAFolder(inner, innerURL)
                 }
                 continue
             }

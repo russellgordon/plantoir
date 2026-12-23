@@ -28,6 +28,7 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
     override func tearDownWithError() throws {
         UndoKillPoints.fileInUseAtSwap = nil
         UndoKillPoints.hook = nil
+        UndoKillPoints.beforeTheRename = nil
         try? FileManager.default.removeItem(at: parent)
     }
 
@@ -111,7 +112,217 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
         XCTAssertEqual(found.lines, [day(3) + " -> " + section + "Unit 1, Day 3 (kept by Undo 2).md"])
     }
 
+    // MARK: - An edited page and a new page (#1049)
+
+    /// The step edits Day 3 and another program then writes Day 3 itself
+    /// before the step's last swap is refused: the page as it was is never
+    /// put back over that change; it stays kept beside it.
+    func testAnEditIsNotPutBackOverAnotherProgramsChange() throws {
+        let laid: LaidStep = try layAnEdit(named: "edit")
+        let result: UndoSwapResult = try refuseTheLastSwap(of: laid, writingFirst: "Someone else's.\n", at: day(3))
+        guard case .notPutBack(_, let kept) = result else {
+            return XCTFail("the swap came to \(result), not notPutBack")
+        }
+        XCTAssertEqual(kept.count, 1)
+        XCTAssertEqual(try text(at: day(3), in: laid.root), "Someone else's.\n")
+        XCTAssertTrue(try holdsSomewhere("Three.\n", root: laid.root), "the page as it was is kept")
+    }
+
+    /// The step writes a new page at Day 4 and another program then changes
+    /// it before the step's last swap is refused: it is not removed.
+    func testANewPageAnotherProgramChangedIsNotRemoved() throws {
+        let laid: LaidStep = try layAPlainStep(named: "new-page")
+        let result: UndoSwapResult = try refuseTheLastSwap(of: laid, writingFirst: "Someone else's.\n", at: day(4))
+        guard case .notPutBack = result else {
+            return XCTFail("the swap came to \(result), not notPutBack")
+        }
+        XCTAssertEqual(try text(at: day(4), in: laid.root), "Someone else's.\n")
+        XCTAssertEqual(try text(at: day(3), in: laid.root), "Three.\n")
+    }
+
+    /// Nothing changed by anyone else: the edit is put back, the new page
+    /// goes, and nothing is left beside them.
+    func testAnUndisturbedStepIsStillPutBackWhole() throws {
+        let laid: LaidStep = try layAnEdit(named: "undisturbed")
+        let result: UndoSwapResult = try refuseTheLastSwap(of: laid, writingFirst: nil, at: day(3))
+        guard case .refused = result else {
+            return XCTFail("the swap came to \(result), not refused")
+        }
+        XCTAssertEqual(try text(at: day(3), in: laid.root), "Three.\n")
+        XCTAssertEqual(UndoItem.read(at: laid.root.appendingPathComponent(day(4))), .absent)
+        XCTAssertEqual(stagedLeft(under: laid.root), [])
+    }
+
+    /// The first of these through the door by a process that dies, then
+    /// recovered by another: the other program's page stays, and the page as
+    /// it was stays under its kept name beside it, as for any page changed
+    /// since (`undo.recoveryCases`, the kept original no longer matching).
+    func testRecoverySettlesAnEditThatWasNotPutBack() throws {
+        let found: KeptPageProbe = try probeAKeptPage(visibleNameTaken: false, of: try layAnEdit(named: "edit-recovered"))
+        XCTAssertEqual(try text(at: day(3), in: found.root), "Someone else's.\n")
+        let left: [String] = stagedLeft(under: found.root)
+        XCTAssertEqual(left.count, 1, "\(left)")
+        XCTAssertEqual(try text(at: try XCTUnwrap(left.first), in: found.root), "Three.\n")
+        XCTAssertEqual(found.phase, "interrupted", "the step is \(found.phase)")
+    }
+
+    /// A page another program writes at a new page's place in the instant
+    /// before the new page goes in: it is never replaced, and the step is
+    /// refused as a change since.
+    func testANewPageNeverReplacesAPageThatJustAppeared() throws {
+        let laid: LaidStep = try layAPlainNewPageStep(named: "appeared")
+        let targets: [UndoSwapTarget] = try readyTargets(UndoCheck.plan(laid.ops, direction: .forward, root: laid.root, journal: laid.journal))
+        UndoKillPoints.beforeTheRename = { index, url in
+            if index == 1 {
+                try? Data("Someone else's.\n".utf8).write(to: url)
+            }
+        }
+        let result: UndoSwapResult = UndoSwap.swap(targets, label: "1-apply", root: laid.root)
+        XCTAssertEqual(result, .refused(.changedSince(firstPath: day(3), others: 0)))
+        XCTAssertEqual(try text(at: day(3), in: laid.root), "Someone else's.\n")
+        XCTAssertEqual(UndoItem.read(at: laid.root.appendingPathComponent(day(5))), .absent)
+        XCTAssertEqual(stagedLeft(under: laid.root), [])
+    }
+
+    // MARK: - A new folder (#1049)
+
+    /// The step makes two folders and another program writes a file in the
+    /// first before the second is refused: the folder stays at its place
+    /// with that file in it.
+    func testANewFolderAnotherProgramWroteInIsNotRemoved() throws {
+        let laid: LaidStep = try layTwoNewFolders(named: "folders")
+        let result: UndoSwapResult = try refuseTheLastSwap(of: laid, writingFirst: "Someone else's.\n", at: fileInUnit2)
+        guard case .notPutBack = result else {
+            return XCTFail("the swap came to \(result), not notPutBack")
+        }
+        XCTAssertEqual(try text(at: fileInUnit2, in: laid.root), "Someone else's.\n")
+        XCTAssertEqual(try text(at: section + "Unit 2/index.md", in: laid.root), "# Unit 2\n")
+    }
+
+    /// Nothing written by anyone else: both folders go, nothing is left.
+    func testTwoUndisturbedNewFoldersAreTakenBackWhole() throws {
+        let laid: LaidStep = try layTwoNewFolders(named: "folders-undisturbed")
+        let result: UndoSwapResult = try refuseTheLastSwap(of: laid, writingFirst: nil, at: fileInUnit2)
+        guard case .refused = result else {
+            return XCTFail("the swap came to \(result), not refused")
+        }
+        XCTAssertEqual(UndoTreeReading.read(at: laid.root.appendingPathComponent(section + "Unit 2"), rule: .everyItem), .absent)
+        XCTAssertEqual(stagedLeft(under: laid.root), [])
+    }
+
+    /// The same made by a process that dies, the list read again from the
+    /// disk and recovered by another: the folder and the file stay.
+    func testRecoveryKeepsANewFolderAnotherProgramWroteIn() throws {
+        let laid: LaidStep = try layTwoNewFolders(named: "folders-recovered")
+        let found: KeptPageProbe = try probeAKeptPage(visibleNameTaken: false, of: laid, writingAt: fileInUnit2)
+        XCTAssertEqual(try text(at: fileInUnit2, in: found.root), "Someone else's.\n")
+        XCTAssertEqual(try text(at: section + "Unit 2/index.md", in: found.root), "# Unit 2\n")
+        XCTAssertEqual(stagedLeft(under: found.root), [])
+        XCTAssertEqual(found.phase, "interrupted", "the step is \(found.phase)")
+    }
+
+    /// A folder already built and taken in whole, another program writing a
+    /// file in it before the step's last swap is refused: it stays at its
+    /// place, never back in the staging folder its caller removes.
+    func testAFolderTakenInThatAnotherProgramWroteInStaysAtItsPlace() throws {
+        let built: BuiltFolder = try buildAFolder(named: "taken-in")
+        let written: URL = built.place.appendingPathComponent("theirs.md")
+        UndoKillPoints.fileInUseAtSwap = { index in
+            if index != 1 {
+                return false
+            }
+            try? Data("Someone else's.\n".utf8).write(to: written)
+            return true
+        }
+        let result: UndoSwapResult = UndoSwap.swap([built.takenIn, built.lastPage], label: "1-apply", root: built.root)
+        guard case .notPutBack = result else {
+            return XCTFail("the swap came to \(result), not notPutBack")
+        }
+        XCTAssertEqual(try? String(contentsOf: written, encoding: .utf8), "Someone else's.\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: built.staged.path), "it went back to the staging folder")
+    }
+
+    /// A folder this swap made empty inside the new folder, for something it
+    /// took in there, is its own and not another program's change.
+    func testAFolderTheSwapItselfMadeInsideIsNotAnothersChange() throws {
+        let built: BuiltFolder = try buildAFolder(named: "own-folder")
+        let outer: URL = built.root.appendingPathComponent(section + "Outer", isDirectory: true)
+        let outerListing: UndoTreeListing = UndoTreeListing(folders: [], files: [], links: [])
+        let listingSha: String = try XCTUnwrap(UndoTreeReading.read(at: built.staged, rule: .everyItem).listingSha)
+        let targets: [UndoSwapTarget] = [
+            UndoSwapTarget(url: outer, relativePath: section + "Outer", change: .makeTree(outerListing, contents: [:])),
+            UndoSwapTarget(
+                url: outer.appendingPathComponent("Between/Unit 2"), relativePath: section + "Outer/Between/Unit 2",
+                change: .takeInTree(from: built.staged, listingSha: listingSha, rule: .everyItem)
+            ),
+            built.lastPage,
+        ]
+        UndoKillPoints.fileInUseAtSwap = { index in
+            return index == 2
+        }
+        let result: UndoSwapResult = UndoSwap.swap(targets, label: "1-apply", root: built.root)
+        guard case .refused = result else {
+            return XCTFail("the swap came to \(result), not refused")
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outer.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: built.staged.path))
+    }
+
     // MARK: - Laying a step
+
+    struct BuiltFolder {
+        let root: URL
+        let staged: URL
+        let place: URL
+        let takenIn: UndoSwapTarget
+        let lastPage: UndoSwapTarget
+    }
+
+    /// A folder built in a staging folder, the change that takes it in at
+    /// Unit 2, and a new page at Day 5 to come after it.
+    func buildAFolder(named name: String) throws -> BuiltFolder {
+        let root: URL = try UndoContractReplay.scratch(under: parent, named: name).root
+        let staged: URL = root.appendingPathComponent("staging/Unit 2", isDirectory: true)
+        try UndoContractReplay.write("# Unit 2\n", to: "staging/Unit 2/index.md", in: root)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(section), withIntermediateDirectories: true)
+        let place: URL = root.appendingPathComponent(section + "Unit 2", isDirectory: true)
+        let listingSha: String = try XCTUnwrap(UndoTreeReading.read(at: staged, rule: .everyItem).listingSha)
+        return BuiltFolder(
+            root: root, staged: staged, place: place,
+            takenIn: UndoSwapTarget(
+                url: place, relativePath: section + "Unit 2",
+                change: .takeInTree(from: staged, listingSha: listingSha, rule: .everyItem)
+            ),
+            lastPage: UndoSwapTarget(
+                url: root.appendingPathComponent(day(5)), relativePath: day(5), expected: nil, replacement: Data("Five.\n".utf8)
+            )
+        )
+    }
+
+    var fileInUnit2: String {
+        return section + "Unit 2/theirs.md"
+    }
+
+    /// Two new folders, Unit 2 and Unit 3, each with its index page.
+    func layTwoNewFolders(named name: String) throws -> LaidStep {
+        let place: (root: URL, journalFolder: URL) = try UndoContractReplay.scratch(under: parent, named: name)
+        let journal: UndoJournal = UndoJournal(folderURL: place.journalFolder)
+        try FileManager.default.createDirectory(at: place.root.appendingPathComponent(section), withIntermediateDirectories: true)
+        var ops: [UndoOp] = []
+        var blobs: [Data] = []
+        for unit in ["Unit 2", "Unit 3"] {
+            let page: String = "# " + unit + "\n"
+            let file: UndoTreeListing.File = UndoTreeListing.File(path: "index.md", sha: try store(page, in: journal))
+            let listing: UndoTreeListing = UndoTreeListing(folders: [], files: [file], links: [])
+            _ = try journal.withLock { writer in
+                try writer.writeBlob(listing.data)
+            }
+            ops.append(UndoOp.tree(.createTree, path: section + unit, listing: listing))
+            blobs.append(Data(page.utf8))
+            blobs.append(listing.data)
+        }
+        return LaidStep(root: place.root, journal: journal, ops: ops, blobs: blobs)
+    }
 
     struct LaidStep {
 
@@ -122,6 +333,7 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
         let journal: UndoJournal
 
         let ops: [UndoOp]
+        var blobs: [Data] = []
     }
 
     struct KeptPageProbe {
@@ -170,6 +382,46 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
         return LaidStep(root: root, journal: journal, ops: ops)
     }
 
+    /// Day 3's page edited, then new pages written at Day 4 and Day 5.
+    func layAnEdit(named name: String) throws -> LaidStep {
+        let place: (root: URL, journalFolder: URL) = try UndoContractReplay.scratch(under: parent, named: name)
+        let journal: UndoJournal = UndoJournal(folderURL: place.journalFolder)
+        try UndoContractReplay.write("Three.\n", to: day(3), in: place.root)
+        let ops: [UndoOp] = [
+            UndoOp.writeFile(
+                path: day(3), beforeSha: try store("Three.\n", in: journal), afterSha: try store("Three, edited.\n", in: journal)
+            ),
+            UndoOp.writeFile(path: day(4), beforeSha: nil, afterSha: try store("Four.\n", in: journal)),
+            UndoOp.writeFile(path: day(5), beforeSha: nil, afterSha: try store("Five.\n", in: journal)),
+        ]
+        return LaidStep(root: place.root, journal: journal, ops: ops)
+    }
+
+    /// The step's swap with its last file refused, another program writing
+    /// `text` (when given) at `place` just before that.
+    func refuseTheLastSwap(of laid: LaidStep, writingFirst text: String?, at place: String) throws -> UndoSwapResult {
+        let targets: [UndoSwapTarget] = try readyTargets(UndoCheck.plan(laid.ops, direction: .forward, root: laid.root, journal: laid.journal))
+        let written: URL = laid.root.appendingPathComponent(place)
+        let lastSwap: Int = targets.count - 1
+        UndoKillPoints.fileInUseAtSwap = { index in
+            if index != lastSwap {
+                return false
+            }
+            if let text {
+                try? Data(text.utf8).write(to: written)
+            }
+            return true
+        }
+        defer {
+            UndoKillPoints.fileInUseAtSwap = nil
+        }
+        return UndoSwap.swap(targets, label: "1-apply", root: laid.root)
+    }
+
+    func text(at place: String, in root: URL) throws -> String {
+        return try String(contentsOf: root.appendingPathComponent(place), encoding: .utf8)
+    }
+
     func makeItForward(_ laid: LaidStep) throws {
         let targets: [UndoSwapTarget] = try readyTargets(UndoCheck.plan(laid.ops, direction: .forward, root: laid.root, journal: laid.journal))
         XCTAssertEqual(UndoSwap.swap(targets, label: "1-apply", root: laid.root), .swapped)
@@ -181,15 +433,22 @@ final class UndoKeptPageUnderAVisibleNameTests: XCTestCase {
     /// recovered by another process; the root, every 'undo kept a page
     /// under a visible name' line as "place -> visible name", and the
     /// step's phase.
-    func probeAKeptPage(visibleNameTaken: Bool) throws -> KeptPageProbe {
-        let laid: LaidStep = try layAPlainStep(named: "probe")
+    func probeAKeptPage(visibleNameTaken: Bool, of given: LaidStep? = nil, writingAt place: String? = nil) throws -> KeptPageProbe {
+        let laid: LaidStep
+        if let given {
+            laid = given
+        } else {
+            laid = try layAPlainStep(named: "probe")
+        }
         let dying: UndoJournal = UndoJournal(
             folderURL: laid.journal.folderURL, process: UndoContractReplay.goneProcess,
             processIsAlive: { process in process.pid != UndoContractReplay.goneProcess.pid }
         )
-        let blobs: [Data] = [Data("Three.\n".utf8), Data("Five.\n".utf8)]
+        let blobs: [Data] = [
+            Data("Three.\n".utf8), Data("Three, edited.\n".utf8), Data("Four.\n".utf8), Data("Five.\n".utf8),
+        ] + laid.blobs
         let draft: UndoOpsDraft = UndoContractKinds.draft(ops: laid.ops, blobs: blobs, root: laid.root, action: "insertClass")
-        let intruder: URL = laid.root.appendingPathComponent(day(3))
+        let intruder: URL = laid.root.appendingPathComponent(place ?? day(3))
         UndoKillPoints.fileInUseAtSwap = { index in
             if index == laid.ops.count - 1 {
                 try? Data("Someone else's.\n".utf8).write(to: intruder)

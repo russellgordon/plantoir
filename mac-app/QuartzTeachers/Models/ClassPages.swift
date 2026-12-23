@@ -262,11 +262,11 @@ enum ClassPages {
         while let entry = enumerator.nextObject() as? URL {
             let name: String = entry.lastPathComponent
             if name == ".merged_output" || name == "node_modules" || name == ".internal" {
-                enumerator.skipDescendants()
+                RestoreSwap.skipIfAFolder(enumerator, entry)
                 continue
             }
             if name.hasPrefix("section"), name != ownFolderName, Int(name.dropFirst("section".count)) != nil {
-                enumerator.skipDescendants()
+                RestoreSwap.skipIfAFolder(enumerator, entry)
                 continue
             }
             if entry.pathExtension.lowercased() == "md" {
