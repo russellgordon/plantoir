@@ -39,9 +39,6 @@ menus: Plantoir · File · Edit · View · Course · Section · Classes · Windo
   Add Section…  [⌥⌘N]
   Copy a Page from This Course…  [⇧⌘K]
   ----
-  Save Course Settings  [⌘S]
-  Revert Course Settings
-  ----
   Rename
   Set School Year…
   Move to Group

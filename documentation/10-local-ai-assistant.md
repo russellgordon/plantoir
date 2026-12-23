@@ -6975,9 +6975,8 @@ additional destination's refusal.
   while the card named the saved destination; the schedule sheet had the same
   shape. Resolved by
   [issue #335](https://github.com/russellgordon/plantoir/issues/335): the
-  window's deploy and the sheet read the saved file at the act too, refuse when
-  it cannot be read, and the reply carries `specialNames.deployUsesSavedSettings`
-  when a window holds unsaved edits (docs 07, "The window's acts read the saved
+  window's deploy and the sheet read the saved file at the act too, and refuse
+  when it cannot be read (docs 07, "The window's acts read the saved
   settings too").
 - **A config mid-write or malformed at the call** drops that course for that
   call ("no such course") — fail-closed, and what `reloadCourses` and Windows

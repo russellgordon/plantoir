@@ -138,7 +138,6 @@ final class AccessibilityNamesTests: XCTestCase {
     func testInformationIconsBesideASentenceAreHidden() throws {
         let files: [String] = [
             "Views/Section/ScheduleDeploySheet.swift",
-            "Views/Section/UnsavedSettingsNoticeView.swift",
             "Views/CourseSettings/CourseSettingsView.swift",
             "Views/CourseSettings/PublishingChoiceView.swift",
             "Views/AgentGuidanceSheet.swift",

@@ -314,7 +314,7 @@ final class SectionRunsTests: XCTestCase {
                 XCTAssertFalse(body.contains("startDeploy("), "\(opening) must never start a deploy")
                 // The assistant's registration names `deployAndWait` as a
                 // closure it may CALL later; calling it is what is forbidden.
-                XCTAssertFalse(body.contains("await deployAndWait(pressedByTheAssistant: false)"), "\(opening) must never deploy")
+                XCTAssertFalse(body.contains("await deployAndWait()"), "\(opening) must never deploy")
                 remaining = remaining[range.upperBound...]
             }
         }

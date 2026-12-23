@@ -14,14 +14,9 @@ final class SheetConventionScanTests: XCTestCase {
     // MARK: - Stored properties
 
     /// Buttons allowed to write the default look beside `.disabled(`, by
-    /// accessibility identifier, with the reason.
-    ///
-    /// - `saveButton`: Course Settings' Save swaps `.borderedProminent` for
-    ///   `.bordered` on the SAME predicate that enables it (#364); the scan
-    ///   sees the prominent branch of an if/else and cannot tell.
-    static let disabledDefaultLookAllowed: [String] = [
-        "saveButton",
-    ]
+    /// accessibility identifier, with the reason. None: Course Settings' Save
+    /// was the one, and it is gone (#986).
+    static let disabledDefaultLookAllowed: [String] = []
 
     // MARK: - Escape (C1)
 

@@ -56,7 +56,6 @@ Every printed page carries the school's name, blanks for students to fill in, an
 2. Find the part named {{control:printingPart}}.
 3. Type the {{control:printingSchoolName}}, and choose the {{control:printingBlanks}}: Name, Date and Class #.
 4. Under {{control:printingSchoolNamePrints}} and {{control:printingCourseCodePrints}}, choose Top left, Bottom left or Not printed.
-5. Press {{control:saveCourseSettings}}.
 
 {{picture:printing-1}}
 alt: The Printing part of a course's settings, with the school name, the blanks to fill in, and a sketch of what prints in each corner.

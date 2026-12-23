@@ -8,10 +8,6 @@ struct CourseSettingsView: View {
 
     // MARK: - Stored properties
 
-    /// What the form says after a Save, for three seconds; the Planning tab
-    /// says the same after ⌘S there (#708).
-    static let savedConfirmation: String = "Saved ✓"
-
     let course: Course
 
     /// What the form says and remembers beyond the settings themselves (its
@@ -47,7 +43,7 @@ struct CourseSettingsView: View {
 
     /// The window's model: How I Teach opens through its Obsidian route
     /// (#995). Optional because the form is also built outside any window
-    /// (`CourseDetailView.planningCommands`, and tests), where a required
+    /// (a page's last edit is written after it has gone, and tests), where a required
     /// environment object stops the process; in a window there always is one.
     @Environment(WorkspaceModel.self) var workspace: WorkspaceModel?
 
@@ -122,7 +118,7 @@ struct CourseSettingsView: View {
                     // NOT a field saved with the form. Changing the word
                     // renames every class page in the course, so it goes
                     // through a sheet that shows the plan and commits straight
-                    // away — Save and Revert never touch `unit_word`.
+                    // away — no other change here touches `unit_word`.
                     LabeledContent(UnitWordRenameWording.fieldLabel) {
                         HStack {
                             Text(configuration.unitWord)
@@ -429,71 +425,22 @@ struct CourseSettingsView: View {
                 .accessibilityIdentifier("settingsSaveNotice")
             }
 
-            HStack {
-                // "Revert", not "Cancel": this is a settings form, not a
-                // dialog — the button puts the values back the way the last
-                // save left them. The FILE's values, not this copy's memory
-                // of them: another window may have saved since (issue #265).
-                Button("Revert") {
-                    revertToFile()
-                }
-                .disabled(!revertIsEnabled)
-                .accessibilityIdentifier("revertButton")
-
-                Spacer()
-
-                // The press-time problem wins when both exist; otherwise,
-                // when there is something to save and a destination problem
-                // holds it back, the reason is said HERE, beside the button
-                // it explains (#373). It used to be said only under
-                // Deploying, screens away from a section's settings.
-                if let saveProblem {
+            // What kept a change from being written, with Try Again when
+            // another change was under way.
+            if let saveProblem {
+                HStack {
                     StatusColour.blocking.sentence(saveProblem)
                         .font(.callout)
+                    Spacer()
                     if settingsSession.canTryAgain {
                         Button(RestoreWholeCourseWording.tryAgainButton) {
                             tryARefusedChangeAgain()
                         }
                         .accessibilityIdentifier("settingsTryAgainButton")
                     }
-                } else if course.isRenamingAFolder && course.configuration.hasUnsavedChanges {
-                    // Save is disabled while a Rename folder of this course
-                    // runs, in any window (#899 U4b): said beside it, as a
-                    // destination problem is, in the menus' words (pm-5).
-                    Text(CourseSettingsView.whySaveWaitsForTheRename(folderPath: course.workingFolderPath, courseCode: course.code))
-                        .foregroundStyle(.secondary)
-                        .font(.callout)
-                        .accessibilityIdentifier("saveWaitsForTheRename")
-                } else if course.isBeingRestored && course.configuration.hasUnsavedChanges {
-                    // And while the course is being restored (#899 u7-23).
-                    Text(CourseActivity.availableOnceTheCourseIsRestored)
-                        .foregroundStyle(.secondary)
-                        .font(.callout)
-                        .accessibilityIdentifier("saveWaitsForTheRestore")
-                } else if course.isRenamingItsUnitWord && course.configuration.hasUnsavedChanges {
-                    // And while its Unit word is being renamed (#899 u7-19c).
-                    Text(CourseActivity.availableOnceTheUnitWordIsRenamed)
-                        .foregroundStyle(.secondary)
-                        .font(.callout)
-                        .accessibilityIdentifier("saveWaitsForTheUnitWordRename")
-                } else if saveIsHeldBack, let holdingProblem {
-                    // It stops Save, so the stopping red and its symbol (#994).
-                    StatusColour.blocking.sentence(CourseSettingsWording.saveHeldBack(reason: holdingProblem.sentence))
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("saveHeldBackReason")
                 }
-                if didJustSave {
-                    Text(CourseSettingsView.savedConfirmation)
-                        .foregroundStyle(.secondary)
-                        .font(.callout)
-                        .accessibilityIdentifier("savedConfirmation")
-                }
-
-                saveButton
-                    .greyedWithASpinner(whileWaiting: saveWait.isWaiting)
+                .padding(12)
             }
-            .padding(12)
         }
         .environment(\.settingsAutosave, settingsSession.autosave(for: course))
         // The ONE place a change is noticed (#986): every control's binding
@@ -528,15 +475,6 @@ struct CourseSettingsView: View {
             }
         }
         .navigationTitle(course.displayCode)
-        // Course ▸ Save Course Settings ⌘S and Revert Course Settings (#457).
-        // ⌘S lived on the Save button until then — a shortcut hung on a
-        // button is one nobody discovers, and the menu item is where macOS
-        // advertises it. Same predicates as the buttons, same actions.
-        .focusedSceneValue(\.courseSettingsMenu, CourseSettingsCommands(
-            maySave: saveIsEnabled,
-            mayRevert: revertIsEnabled,
-            perform: performSettingsMenuItem
-        ))
         // Open in Obsidian is in the course page's toolbar
         // (`CourseDetailView`), so it is there on both tabs (#708).
         .navigationSubtitle(course.configuration.courseName)
@@ -563,9 +501,6 @@ struct CourseSettingsView: View {
             if newState == .key {
                 marksWalkGeneration += 1
             }
-        }
-        .onChange(of: saveIsHeldBack) { wasHeldBack, isHeldBack in
-            noteHeldBackIfNew(wasHeldBack: wasHeldBack, isHeldBack: isHeldBack)
         }
     }
 
@@ -595,12 +530,7 @@ struct CourseSettingsView: View {
         nonmutating set { settingsSession.howITeachProblem = newValue }
     }
 
-    var didJustSave: Bool {
-        get { return settingsSession.didJustSave }
-        nonmutating set { settingsSession.didJustSave = newValue }
-    }
-
-    /// What the last Save could not reach (issue #265); see the session.
+    /// What the last change written could not reach (issue #265); see the session.
     var saveNotice: SettingsSaveNotice? {
         get { return settingsSession.saveNotice }
         nonmutating set { settingsSession.saveNotice = newValue }
@@ -610,13 +540,6 @@ struct CourseSettingsView: View {
     var putBackOffer: SettingPutBackOffer? {
         get { return settingsSession.putBackOffer }
         nonmutating set { settingsSession.putBackOffer = newValue }
-    }
-
-    /// Whether `settings save held back` has been written on this visit to
-    /// the course; see the session.
-    var heldBackWasNoted: Bool {
-        get { return settingsSession.heldBackWasNoted }
-        nonmutating set { settingsSession.heldBackWasNoted = newValue }
     }
 
     /// The course's How I Teach page, in Obsidian (#329): "Open" when the
@@ -652,86 +575,6 @@ struct CourseSettingsView: View {
                     .accessibilityIdentifier("howITeachProblem")
             }
         }
-    }
-
-    /// Save, wearing the accent colour ONLY when it can be pressed (#364).
-    /// v1.4.0's dark marketing picture showed a disabled accent Save —
-    /// (17,70,126) against Revert's disabled (38,38,38) — and it read as
-    /// enabled to everyone who looked. Otherwise it is a plain bordered
-    /// button: Revert's own look, the system's disabled button in both
-    /// appearances. ONE predicate decides both the look and the state, so
-    /// they cannot disagree.
-    @ViewBuilder
-    var saveButton: some View {
-        // Off the accent while a Save waits for the Undo list (#899
-        // u7-11b-2): greyed, it must look greyed (#364).
-        if !saveWait.isWaiting && SaveEnablement.saveWearsTheAccent(
-            hasUnsavedChanges: course.configuration.hasUnsavedChanges, holdingProblem: holdingProblem
-        ) {
-            Button("Save") {
-                save()
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!saveIsEnabled)
-            .accessibilityIdentifier("saveButton")
-        } else {
-            Button("Save") {
-                save()
-            }
-            .buttonStyle(.bordered)
-            .disabled(!saveIsEnabled)
-            .accessibilityIdentifier("saveButton")
-        }
-    }
-
-    /// Nothing holds a change back any more (#986): a destination with
-    /// something missing is written like any other choice, and Deploying says
-    /// what is missing beside the control.
-    var holdingProblem: SaveEnablement.DestinationProblem? {
-        return nil
-    }
-
-    var saveIsEnabled: Bool {
-        // Not while a Rename folder is under way (#899 U4b): the rename's
-        // step changes the settings file, and a Save between its plan and
-        // its swap would be refused or would race it. Nor while the course
-        // is being restored (#899 u7-23), which replaces that file.
-        if course.isRenamingAFolder || course.isBeingRestored {
-            return false
-        }
-        // Nor while its Unit word is being renamed (#899 u7-19c), whose
-        // step rewrites that file too.
-        if course.isRenamingItsUnitWord {
-            return false
-        }
-        // Nor for the moment an Undo is moving the course (#899 u7-12b).
-        if course.isBeingUndone {
-            return false
-        }
-        // Nor while this Save waits for the Undo list (#899 u7-11b-2): a
-        // second press, or ⌘S, does nothing.
-        if saveWait.isWaiting {
-            return false
-        }
-        return SaveEnablement.saveIsEnabled(
-            hasUnsavedChanges: course.configuration.hasUnsavedChanges, holdingProblem: holdingProblem
-        )
-    }
-
-    /// Revert, greyed too while a Save waits for the Undo list (#899
-    /// u7-11b-2): as when the window waited, nothing can be put back
-    /// between the press and the save, which then reads the file again.
-    var revertIsEnabled: Bool {
-        if saveWait.isWaiting {
-            return false
-        }
-        return SaveEnablement.revertIsEnabled(hasUnsavedChanges: course.configuration.hasUnsavedChanges)
-    }
-
-    var saveIsHeldBack: Bool {
-        return SaveEnablement.saveIsHeldBack(
-            hasUnsavedChanges: course.configuration.hasUnsavedChanges, holdingProblem: holdingProblem
-        )
     }
 
     /// Every folder that could hold work counting for marks.
@@ -874,63 +717,6 @@ struct CourseSettingsView: View {
         return RemovalTrail.inCourseSettings(courseCode: course.code, list: list)
     }
 
-    /// Writes `settings save held back` on the change into the held-back
-    /// state, once per visit (#373): the one state in which the form
-    /// changes and no act follows, so without it a "Save would not light
-    /// up" report finds nothing on the trail.
-    func noteHeldBackIfNew(wasHeldBack: Bool, isHeldBack: Bool) {
-        guard SaveEnablement.shouldNoteHeldBack(
-            wasHeldBack: wasHeldBack, isHeldBack: isHeldBack, alreadyNoted: heldBackWasNoted
-        ) else {
-            return
-        }
-        guard let holdingProblem else {
-            return
-        }
-        heldBackWasNoted = true
-        ActivityTrail.note(
-            .settingsSaveHeldBack,
-            SaveEnablement.heldBackTrailLine(courseCode: course.code, check: holdingProblem.check)
-        )
-    }
-
-    /// Save, greyed with a spinner beside it, from the press until the
-    /// settings are saved (#899 u7-11b-2, Round 19 number 2): the page's
-    /// own, shared with the Planning tab's Save.
-    var saveWait: ButtonWaitsForTheList {
-        return settingsSession.saveWait
-    }
-
-    /// Save's press: the save runs while Save is greyed with a spinner
-    /// beside it, its step made off the main actor (#899 u7-11b-2); a press
-    /// while one waits does nothing.
-    /// `afterwards` runs once the Save has ended, saved or not.
-    func save(afterwards: @escaping @MainActor () -> Void = {}) {
-        saveWait.start {
-            await settingsSession.autosave(for: course).untilEverythingIsWritten()
-            await saveNow()
-            afterwards()
-        }
-    }
-
-    func saveNow() async {
-        if course.isRenamingAFolder {
-            // Every control that saves is disabled meanwhile, in every
-            // window; this is the same rule for any path that reaches here
-            // anyway, said beside Save.
-            saveProblem = CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
-            return
-        }
-        if case .failed(let error) = await writeSettings(only: nil) {
-            if case .refused? = error as? JournaledStepError {
-                saveProblem = "Could not save: " + JournaledStepError.notMade.localizedDescription
-            } else {
-                saveProblem = "Could not save: \(error.localizedDescription)"
-            }
-            ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — " + error.localizedDescription)
-        }
-    }
-
     /// Try Again, beside the sentence for a change refused because another
     /// was under way.
     func tryARefusedChangeAgain() {
@@ -957,17 +743,17 @@ struct CourseSettingsView: View {
         return outcome
     }
 
-    /// Writes this copy's settings, or only one change to them, as ONE step,
-    /// with the notice and the trail line for what was written. What it
-    /// could not do and has not said itself is `.failed`.
-    func writeSettings(only change: SettingsAutosave.Change?) async -> SettingsAutosave.Outcome {
+    /// Writes one change to the settings as ONE step, with the notice and the
+    /// trail line for what was written. What it could not do and has not said
+    /// itself is `.failed`.
+    func writeSettings(only change: SettingsAutosave.Change) async -> SettingsAutosave.Outcome {
         saveProblem = nil
         settingsSession.canTryAgain = false
-        // The file's bytes before this Save: which settings a Save that
+        // The file's bytes before this write: which settings a write that
         // cannot finish would put back, and what they held (#899).
         let bytesBefore: Data? = try? Data(contentsOf: course.configFileURL)
         do {
-            // What the file hid BEFORE this Save, for the trail — read from
+            // What the file hid BEFORE this write, for the trail — read from
             // the file, not this copy, because the file is what the site was
             // built from.
             var hiddenBefore: [String] = []
@@ -976,8 +762,8 @@ struct CourseSettingsView: View {
                 hiddenBefore = onDisk.hiddenItems
             }
             // ONE step on the list, whatever it changes: one `editJSON` per
-            // setting it changes (#899 U4a). Revert writes nothing.
-            // What the Save reports is read while the copy is the file as
+            // setting it changes (#899 U4a).
+            // What the write reports is read while the copy is the file as
             // saved (#899 u7-11b-3): an edit typed while it waited is kept
             // in the form, unsaved, and never called saved.
             var hiddenAfter: [String] = []
@@ -985,7 +771,7 @@ struct CourseSettingsView: View {
             var scheduledDeploysAtSave: [SettingsSaveNotice.ScheduledDeployAtSave] = []
             // A folder added is made in the same step as its name reaches
             // the list, and the step is Add Folder's (#986).
-            let addedFolders: [SettingsAutosave.AddedFolder] = change?.folders ?? []
+            let addedFolders: [SettingsAutosave.AddedFolder] = change.folders
             var foldersMade: [FolderScaffold.Outcome] = []
             let result: CourseConfiguration.WriteResult = try await course.configuration.writeAsOneStepOffTheMainActor(
                 to: course.configFileURL,
@@ -1016,7 +802,7 @@ struct CourseSettingsView: View {
                 folder.made = foldersMade[index]
                 noteFoldersMade(folder.name, scope: folder.scope, outcome: foldersMade[index])
             }
-            if change != nil && result.settingsWritten.isEmpty {
+            if result.settingsWritten.isEmpty {
                 return .done
             }
             let notice: SettingsSaveNotice? = SettingsSaveNotice.afterSave(
@@ -1046,13 +832,6 @@ struct CourseSettingsView: View {
                 printingBefore: printingBefore,
                 printingAfter: printingAfter
             ))
-            if change == nil {
-                didJustSave = true
-                Task {
-                    try? await Task.sleep(for: .seconds(3))
-                    didJustSave = false
-                }
-            }
             return .done
         } catch JournaledStepError.couldNotFinish(let seq, _) {
             // Stopped part way and could not be finished at once: offered
@@ -1061,7 +840,7 @@ struct CourseSettingsView: View {
             // its turn, is no part of the offer (#986).
             putBackOffer = CourseSettingsView.putBackOffer(
                 seq: seq, before: bytesBefore ?? Data(),
-                wanted: change?.applied(to: course.configuration.savedValues) ?? course.configuration.values
+                wanted: change.applied(to: course.configuration.savedValues)
             )
             ActivityTrail.note(.settingsCouldNotBeSaved, "could not save the settings for " + course.code + " — stopped part way, offered to put back")
             return .stoppedPartWay
@@ -1089,7 +868,7 @@ struct CourseSettingsView: View {
     /// the restore's; the other controls' words.
     static func whyTheUnitWordRenameWaits(course: Course) -> String? {
         if course.isRenamingAFolder {
-            return whySaveWaitsForTheRename(folderPath: course.workingFolderPath, courseCode: course.code)
+            return whyAControlWaitsForTheRename(folderPath: course.workingFolderPath, courseCode: course.code)
         }
         if course.isBeingRestored {
             return CourseActivity.availableOnceTheCourseIsRestored
@@ -1102,11 +881,11 @@ struct CourseSettingsView: View {
         return CourseSettingsView.whyTheUnitWordRenameWaits(course: course)
     }
 
-    /// The line beside the greyed Save while a rename holds the course: the
+    /// The line beside a greyed control while a rename holds the course: the
     /// course's own line while the course itself is being renamed, the
     /// folder's otherwise, by the rule the menus use (#899 pm-5;
     /// Russell, 2026-12-12, round 6 Q4: "the same words everywhere").
-    static func whySaveWaitsForTheRename(folderPath: String, courseCode: String) -> String {
+    static func whyAControlWaitsForTheRename(folderPath: String, courseCode: String) -> String {
         let renamingTheCourse: Bool = CourseActivity.courseRenameTarget(folderPath: folderPath, courseCode: courseCode) != nil
         return SidebarView.renameMenuReason(renamingTheCourse: renamingTheCourse)
     }
@@ -1306,13 +1085,12 @@ struct CourseSettingsView: View {
     /// test can run exactly what the list runs — the goldens for issue #266
     /// drive these, and a closure in `body` cannot be reached from a test.
     ///
-    /// **The trail line is written HERE, on the click, saved or not** —
+    /// **The trail line is written HERE, on the click, written or not** —
     /// Russell's decision of 2026-09-06
     /// (overnight/issues/09-item-excluded-trail-on-click.md), confirmed for
     /// issue #152 after a first build recorded at the write instead. The
-    /// attempt must leave a trace even if the teacher crashes before saving;
-    /// a Revert that takes it back writes `exclusions reverted`
-    /// (`revertToFile()`). `contracts/shared-rules.json` →
+    /// attempt must leave a trace even if the change is never written.
+    /// `contracts/shared-rules.json` →
     /// `excludedItems.recordedOnClick`.
     func folderWasRemoved(_ name: String, scope: FolderScope) {
         course.configuration.exclude(name, inScope: scope.exclusionKey)
@@ -1350,75 +1128,6 @@ struct CourseSettingsView: View {
         case .perSection:
             return "per-section"
         }
-    }
-
-    /// Course ▸ Save Course Settings and Revert Course Settings, each asking
-    /// its button's own predicate again at the click.
-    func performSettingsMenuItem(_ item: SubjectMenuRules.Item) {
-        switch item {
-        case .saveCourseSettings:
-            if saveIsEnabled {
-                save()
-            }
-        case .revertCourseSettings:
-            if revertIsEnabled {
-                revertToFile()
-            }
-        default:
-            break
-        }
-    }
-
-    /// What the Revert button does: puts the form back to the FILE (issue
-    /// #265), and — when that took back exclusion changes whose click lines
-    /// are already on the trail — says so, with how many (issue #152).
-    ///
-    /// Counted against what THIS copy last read or wrote, never against the
-    /// file: a Revert discards exactly this copy's unsaved changes, and an
-    /// exclusion another window saved meanwhile is not one of them. Counting
-    /// against the file reported "reverted 1 unsaved exclusion change" for
-    /// a removal this window never made (#152's implementation review, M1).
-    func revertToFile() {
-        let sharedUnsaved: Int = CourseSettingsView.namesThatDiffer(
-            course.configuration.excludedItems(forScope: FolderScope.shared.exclusionKey),
-            course.configuration.savedExcludedItems(forScope: FolderScope.shared.exclusionKey)
-        )
-        let perSectionUnsaved: Int = CourseSettingsView.namesThatDiffer(
-            course.configuration.excludedItems(forScope: FolderScope.perSection.exclusionKey),
-            course.configuration.savedExcludedItems(forScope: FolderScope.perSection.exclusionKey)
-        )
-        do {
-            try course.configuration.revertToFile(at: course.configFileURL)
-        } catch {
-            return
-        }
-        let takenBack: Int = sharedUnsaved + perSectionUnsaved
-        if takenBack > 0 {
-            var noun: String = " unsaved exclusion changes"
-            if takenBack == 1 {
-                noun = " unsaved exclusion change"
-            }
-            ActivityTrail.note(
-                .exclusionsReverted,
-                "reverted " + String(takenBack) + noun + " in " + course.code
-            )
-        }
-    }
-
-    /// How many names are in one list and not the other, either way round.
-    static func namesThatDiffer(_ first: [String], _ second: [String]) -> Int {
-        var count: Int = 0
-        for name in first {
-            if !second.contains(name) {
-                count += 1
-            }
-        }
-        for name in second {
-            if !first.contains(name) {
-                count += 1
-            }
-        }
-        return count
     }
 
     // MARK: - Renaming a folder

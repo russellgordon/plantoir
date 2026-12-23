@@ -2343,7 +2343,7 @@ struct SidebarView: View {
                 openTheLinksChecklist(course: course, sectionNumber: sectionNumber)
             }
         case .openWorkingFolder, .openRecent, .newCourse, .importCoursesForReference, .restoreFromArchive, .reloadCourses,
-             .saveCourseSettings, .revertCourseSettings, .courseReviseWithLocalAssistant,
+             .courseReviseWithLocalAssistant,
              .preview, .deploy, .openInBrowser, .stopShowingDeployedFolder, .back, .forward, .reloadPage,
              .publishPages, .hidePages, .publishClassForADate, .rebuildPreview,
              .addClass,

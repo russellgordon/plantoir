@@ -1439,8 +1439,7 @@ unasked. A mac reader who tries the stated mutation and sees the suite stay
 green must not conclude the guard is dead.
 
 Nothing new is written to the activity trail for any of this. The removal
-already leaves its own line (`item excluded`, written on the click, saved or
-not, with `exclusions reverted` beside it if a Revert takes it back —
+already leaves its own line (`item excluded`, written on the click —
 `excludedItems.recordedOnClick`), and what changed is only which
 folders are OFFERED — which is not something a teacher DOES, and a trail line
 for it would record a redraw.

@@ -27,7 +27,7 @@ struct ViewCommands: Commands {
 
     var enabled: Set<SubjectMenuRules.Item> {
         return SubjectMenuRules.enabledItems(MenuSituation.assemble(
-            workspace: workspace, sidebar: nil, site: nil, settings: nil, previewController: previewController
+            workspace: workspace, sidebar: nil, site: nil, previewController: previewController
         ))
     }
 

@@ -20,13 +20,6 @@ final class UserFacingLabelWordsTests: XCTestCase {
         XCTAssertEqual(CourseSettingsWording.localeLabel, block["localeLabel"] as? String)
         XCTAssertEqual(CourseSettingsWording.localeCaption, block["localeCaption"] as? String)
         XCTAssertEqual(CourseSettingsWording.colourSchemeNoneChosen, block["colourSchemeNoneChosen"] as? String)
-        let template: String = try XCTUnwrap(block["saveHeldBack"] as? String)
-        XCTAssertTrue(template.contains("{reason}"), "saveHeldBack must be a {reason} template")
-        let reason: String = "That folder doesn’t exist."
-        XCTAssertEqual(
-            CourseSettingsWording.saveHeldBack(reason: reason),
-            template.replacingOccurrences(of: "{reason}", with: reason)
-        )
     }
 
     /// Course Settings' Printing section (#454): every word is the contract's.
@@ -69,7 +62,6 @@ final class UserFacingLabelWordsTests: XCTestCase {
             CourseSettingsWording.localeLabel,
             CourseSettingsWording.localeCaption,
             CourseSettingsWording.colourSchemeNoneChosen,
-            CourseSettingsWording.saveHeldBack(reason: ""),
         ]
         for sentence in sentences {
             let hits: [String] = UserFacingLabelWordsTests.forbiddenWords(in: sentence, from: forbidden)

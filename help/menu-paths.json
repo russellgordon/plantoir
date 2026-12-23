@@ -114,14 +114,6 @@
    "mac": "Course \u25b8 Add Section\u2026",
    "windows": null
   },
-  "saveCourseSettings": {
-   "mac": "Course \u25b8 Save Course Settings",
-   "windows": null
-  },
-  "revertCourseSettings": {
-   "mac": "Course \u25b8 Revert Course Settings",
-   "windows": null
-  },
   "courseRename": {
    "mac": "Course \u25b8 Rename",
    "windows": null

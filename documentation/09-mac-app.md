@@ -24,8 +24,7 @@ interfaces automatically.
 
 | App action | Toolchain mechanism used |
 |---|---|
-| Save | Writes `course_config.json`; [`build_site.py`](05-build-pipeline.md) applies it on the next build |
-| Revert | Puts the form's values back to the last-saved file contents. When that takes back unsaved exclusion changes, writes `exclusions reverted` with how many — the click lines stay (`excludedItems.recordedOnClick`, #152) |
+| A finished change in Course Settings | Writes `course_config.json` at once, as one step (#986); [`build_site.py`](05-build-pipeline.md) applies it on the next build |
 | Preview | Runs [`preview.sh`](03-launcher-scripts.md) `--port N` (serve mode) and embeds the announced address in a web view once it responds — up to four sections per folder at once |
 | Deploy | Runs [`deploy.sh`](07-deployment.md) with output streamed into the app (prompts answered inline); if a preview is running or building, stops it and awaits container cleanup first; the finished live-site link wears the section's custom domain when one is set |
 | New Course | Writes the collected answers as `course_config.json`, then runs the real `./setup.sh`, accepting each prompt's default — the wizard re-reads the file as its saved answers, so scaffolding/backups/Quartz patches are all the wizard's own work |
@@ -151,17 +150,17 @@ sentence needs about one line per character.
 
 **A fifth was caught before it reached a teacher**, 2026-09-26: the line that
 says Course Settings has unsaved changes, so the preview uses the saved ones
-(`SpecialNames.previewUsesSavedSettings`, #265), sat in the detail column
+(#265), sat in the detail column
 above the site's stack with `.fixedSize(horizontal: false, vertical: true)` on
 its sentence. Squeezed it claimed **1,337** points; in a real
 `NavigationSplitView` window at the 900 × 600 minimum (a standalone replica,
 not Plantoir itself) the area under it where the site sits was laid out
 **1,305** points tall inside a 600-point window, against 525 without the
-modifier. Found by the #213 planner, fixed in the same piece: the notice is its
-own view, `UnsavedSettingsNoticeView`, with no `fixedSize`, and
-`UnsavedSettingsNoticeLayoutTests` pins the squeeze, the wrapping and — read
-from the source, since `SectionDetailView` cannot be mounted in a unit test —
-that nothing in `SectionDetailView.swift` is `.fixedSize(` at all.
+modifier. Found by the #213 planner, fixed in the same piece by drawing it with
+no `fixedSize`. The line itself went with #986, and its view and test with it;
+**the lesson stays for every band in that column: no `fixedSize` on its
+sentence** (`DeployedFolderNoticeView` says so where the next one would be
+copied from).
 
 **A sixth and a seventh shipped to `dev` in v2.0.0, and were caught in the
 real window before the cut** (#831, #832, 2026-11-13). On a section whose last
@@ -5017,29 +5016,13 @@ Course Settings also re-reads the file each time it is opened
 relaunch. The rule and its cases: `contracts/shared-rules.json` →
 `savingSettings`, run against `CourseConfiguration.merged`.
 
-**Revert reads the FILE** (`revertToFile(at:)`, the fix round's M1). A copy
-with unsaved edits is deliberately skipped by `followWrite`, so the bytes it
-last read can be older than the file. Reverting to those — what the button did
-first — measured badly in the review: window B with an unsaved edit, A saves
-three hides, B presses Revert and shows the OLD ten with "nothing unsaved", and
-B's next hide is then a change B "made" to a ten-item list, so its Save wrote
-eleven hides and took A's "All Classes" away. Reverting to the file is what
-"put it back the way it was saved" means when somebody else saved last. An
-unreadable file falls back to the old behaviour. Must-fail:
-`TwoWindowSettingsTests.testRevertShowsTheFileAndTheNextSaveDoesNotPutTheOldListBack`.
-
-**A Revert that takes back an exclusion says so** (issue
-[#152](https://github.com/russellgordon/plantoir/issues/152), from #85's third
-item). `item excluded` and `item re-included` are written on the CLICK, saved
-or not, so a folder removed and then Reverted used to leave a trail saying it
-had been excluded and nothing more. The Revert button now goes through
-`CourseSettingsView.revertToFile()`, which counts the names whose exclusion the
-Revert took back (both scopes, either direction), measured against what this
-copy last read or wrote (`savedExcludedItems`), never the file — another
-window's saved exclusion is not this Revert's (review M1,
-`testARevertCountsOnlyThisWindowsUnsavedExclusions`) and writes ONE `exclusions
-reverted` line with the count — never the names, which the click lines beside it
-already carry — and nothing when it took back none.
+**There is no Save and no Revert** (#986): no button, no Course menu item, no
+Command-S and no "Saved" word. A finished change is written as it is made and
+Edit > Undo takes it back. HIG, File management: "In general, avoid making
+people take an explicit action to save their work." `item excluded` and `item
+re-included` are written on the CLICK (issue
+[#152](https://github.com/russellgordon/plantoir/issues/152)); the `exclusions
+reverted` line went with Revert.
 
 **Why on the click, and not at the write: Russell's decision of 2026-09-06**
 (`overnight/issues/09-item-excluded-trail-on-click.md`). The trail exists so a
@@ -5144,24 +5127,13 @@ served sidebar filter was unchanged. So:
   `ScheduledPublishOutcomeTests.testTheOvernightRunBuildsWhenSettingsWereSavedDuringTheLastBuild`
   (runs the generated shell), `scripts/test_build_started_marker.py`. Contract:
   `app-rules.json` → `buildFreshness` (the rule and `buildStartedMarker`).
-- The notice does not fade (unlike "Saved ✓"); it stays until the next Save,
-  Preview Again (which takes away only the preview sentence and its button — a
-  sentence about the Save itself stays), or leaving the course.
-- **A preview STARTS while Course Settings holds unsaved changes** — in ANY
-  window on the folder (`WorkspaceModel.anyCopyHasUnsavedChanges`, the review's
-  L1; the unsaved switches can be in the other window) →
-  `previewUsesSavedSettings` above the preview. Unsaved edits live in the
-  course's shared configuration and survive leaving the form, so the switches
-  and the page could disagree with nothing said. Rejected: saving automatically
-  (a half-typed setting would be written) and refusing (previewing the saved
-  settings may be the point). **Since #335 the same holds for a deploy and
-  for the schedule sheet**: both read the SAVED file at the act
-  (`Course.asSavedNow()`), and say `deployUsesSavedSettings` (in the same
-  banner, identifier `deployUsesSavedSettingsNotice`, owned by the deploy so a
-  preview's end — which clears only a preview's sentence — cannot take it away) or
-  `schedulingUsesSavedSettings` (above the sheet's plan); a file that cannot be
-  read refuses with `settingsCouldNotBeReadToDeploy` — docs 07, "The window's
-  acts read the saved settings too (#335)".
+- The strip does not fade; it stays until it is no longer true, Preview is
+  pressed (which takes away only the preview sentence and its button), or the
+  teacher leaves the course.
+- **Nothing is said about unsaved settings** (#986), at a preview, a deploy or
+  in the schedule sheet. The acts read the FILE (`Course.asSavedNow()`), and a
+  file that cannot be read refuses with `settingsCouldNotBeReadToDeploy` —
+  docs 07, "The window's acts read the saved settings too (#335)".
 - *Rejected: rebuilding the preview automatically on every Save* — it kills a
   page the teacher may be reading, for a Save that may have changed only the
   footer, and the preview belongs to another window's runner.
@@ -5170,12 +5142,10 @@ served sidebar filter was unchanged. So:
 only, compared with the file before the Save), which settings it kept or
 replaced from elsewhere (and, for the sidebar list, that the teacher was told),
 and whether a preview or a publish was running — the
-line that would have settled #265 in one read. New: `preview started with
-unsaved settings` and `preview again after settings saved`; and, since #335,
-`deploy used the saved settings` (which act, the saved destination's kind and
-whether the unsaved edits named a different kind — never a path).
+line that would have settled #265 in one read. Beside it: `preview again after
+settings saved`.
 
-**What the view must not do.** The notice is decided once, in `save()`, from
+**What the view must not do.** The notice is decided once, in `writeSettings(only:)`, from
 `PreviewLeases.active` and `CourseActivity.activePublishes`; no cell of the
 sidebar table asks the course anything while drawn (the #266 rule above).
 
@@ -5195,82 +5165,33 @@ saved` line carries the same facts from `SettingsSaveNotice.scheduledDeploys`.
 Contract: `savingSettings.scheduledDeploys`; the whole story is docs 07, "Where
 it deploys is read when it runs (#323)".
 
-### What enables Save, and why the dark picture looked enabled (#364, #373)
+### Opening Course Settings writes nothing (#364, #373, #986)
 
-**The rule** (`contracts/shared-rules.json` → `savingSettings.whatEnablesSave`,
-decided in `SaveEnablement`): Save is enabled exactly when this window's copy
-differs from what it last read or wrote — `CourseConfiguration.hasUnsavedChanges`
-compares the WHOLE `values` dictionary, course-wide and per-section keys alike —
-and nothing holds it back. Revert is enabled exactly when the copy differs.
+Until #986 this section was about what enabled Save. Save is gone, and what the
+work found still holds, more so now that a value written on draw would reach
+the file at once:
 
-**Measured, not assumed.** #364 (Save apparently enabled on a freshly opened
-course, dark picture only) and #373 (Russell, 2026-09-27: a change made only on
-a section's page did not enable Save) were filed as one comparison wrong in both
-directions. On dev fb191f7c, with the course in #364's picture, in the real
-window, light and dark, Debug and Release, pressing the real per-section
-toggle through accessibility: the comparison is right both ways. #364's own
-frame proves it — Revert is disabled there, (38,38,38), and Save cannot be
-enabled while Revert is not. Save was a DISABLED `.borderedProminent`: its
-fill (17,70,126) in dark and (146,198,255) in light is the accent at about 40%,
-its label dimmed to (155,177,201). On a dark window that reads as enabled.
-#373 did not reproduce on any path; it stays open for Russell to try the new
-build.
-
-**What changed.**
-- **Save wears the accent only when it can be pressed.** `saveButton` draws
-  `.borderedProminent` when `SaveEnablement.saveWearsTheAccent` and
-  `.bordered` otherwise — Revert's own disabled look in both appearances. ONE
-  predicate decides the look and the state. `SaveEnablesTests` scans the view
-  for any other `.borderedProminent`. This is mac-visual, so it is not in the
-  contract; the Windows issue asks them to check a disabled accent button in
-  their dark theme.
-- **A destination problem holds Save back only when the edit moves the
-  destination** (director's ruling on the plan review, folded in). The one
-  path that kept Save grey after a per-section change was `savingProblem`: a
-  `local_folder` course whose folder is missing on THIS Mac (a folder from
-  another Mac or account), or a Cloudflare course with no Account ID on this
-  Mac, blocked every Save, and nothing near the button said why. A destination
-  already on disk is not made worse by saving a colour scheme, so the block now
-  needs `CourseConfiguration.deployDestinationsDifferFromSaved` (the primary
-  destination, its folder or any additional destination, against what this
-  copy last read or wrote). The problem is still said under Deploying, as
-  before. This is the likeliest real #373.
-- **When Save IS held back, the reason is said beside it**:
-  `CourseSettingsWording.saveHeldBack(reason:)` with the destination's own
-  sentence, identifier `saveHeldBackReason`; the press-time `saveProblem` wins
-  when both exist. And the trail says `settings save held back` once per visit
-  to the course (`heldBackWasNoted`, reset by `.id(code)`), with WHICH check
-  (deploy folder, cloudflare account id, additional destination) and never the
-  path or the ID — the held-back state is the one place where the form changes
-  and no act follows, so a "Save would not light up" report found nothing.
 - **Two ways a form could change on its own, closed.** A stored emoji holding
-  two ("📚🔬", a hand edit) reached the emoji field, which always settles on
-  one and wrote it back the moment the form appeared, so a course nobody had
-  touched read as changed: `emoji(forSection:)` now reads it as one emoji
-  (`CourseConfiguration.oneEmoji`), and the file keeps what it has. And the
-  legacy course-wide `show_grade_in_title` Bool was replaced by an EMPTY
-  per-section map the first time a section was toggled, so on a course that
-  stored `false`, toggling section 2 turned section 1's grade back on: the map
-  is now seeded with the legacy value for every section first.
-- `color_schemes` is in `file-formats.json` → `courseConfigKeys` at last; the
-  key count could not see it because it was read by subscript, not `forKey:`.
+  two (a hand edit) reached the emoji field, which always settles on one and
+  wrote it back the moment the form appeared: `emoji(forSection:)` reads it as
+  one emoji (`CourseConfiguration.oneEmoji`), and the file keeps what it has.
+  And the legacy course-wide `show_grade_in_title` Bool was replaced by an
+  EMPTY per-section map the first time a section was toggled, so toggling
+  section 2 turned section 1's grade back on: the map is seeded with the legacy
+  value for every section first.
+- **A destination with something missing is written like any other choice**
+  (#986, Round 42 items 29 and 42); Deploying says what is missing beside the
+  control. Nothing is held back, so `settings save held back` is gone.
 
-**Pinned.** `SaveEnablesTests` runs the contract: eight fresh-open shapes
-(the #364 course with its destination moved to Netlify so no case depends on a
-folder on one Mac, plus the legacy and absent-key shapes) opened in the real
-window and left to settle, then Save and Revert read through accessibility; one
-edit per per-section key made through the section's own binding, then saved and
-read back; the held-back cases; the toggle pressed through accessibility; and
-the held-back sentence and trail line. Every real-window test has a model half
-that never skips. Must-fails are in the #373 comment and `GUI-IMPROVEMENTS.md`.
+**Pinned.** `SaveEnablesTests`: eight fresh-open shapes opened in the real
+window and left to settle, with the file compared before and after; one edit
+per per-section key, written and read back; the toggle pressed through
+accessibility. The shapes are in `mac-app/Tests/Goldens/course-settings-shapes.json`.
 
-**REJECTED.** Rewriting the comparison per key, or normalising on load (it is
-not wrong, and normalising on load would itself dirty a fresh form or write
-changes nobody asked for); `.tint(.gray)` on a disabled accent Save (how a
-tinted disabled prominent button renders was not measured, and Revert's own
-look needs no measuring); `.keyboardShortcut(.defaultAction)` for Save (Return
-in any field would save); reading #364 as an ordering bug between two launches
-(the same frame shows Revert disabled).
+**A disabled `.borderedProminent` button reads as enabled on a dark window**
+(measured on Save, #364: its fill is the accent at about 40%). A button that
+can be disabled wears the accent only while it can be pressed.
+
 ## Every text field is bordered, and says nothing about the machinery (#374, #369)
 
 **One modifier.** Russell, 2026-09-27 (#374): every text field wears the
@@ -6499,42 +6420,8 @@ REJECTED: an undo scope per tab (SwiftUI offers no per-view undo manager on
 macOS, and a second manager would still have to drop the gone field's
 actions).
 
-**Course ▸ Save on Planning saves the settings as the teacher left them**
-(`CourseDetailTabs.planningCommands`): the form's own Save, run with the
-page's session. Only edits made on Settings can be in it, since nothing on
-Planning edits a setting. **It is never silent** (708 fix review 2, L3;
-`unitPlanning.tab.saveOnPlanning`): it is offered whenever there is something
-unsaved, held back or not; a Save that worked shows the form's own "Saved ✓"
-on the Planning tab for as long as the form would; one refused (a held-back
-Save, with the form's reason), failed (a write error) or saved with a notice
-to read takes the teacher to Settings, where the form shows its sentence
-beside the field (`CourseDetailTabs.afterASave`). Revert is dimmed on
-Planning: it would discard edits the teacher cannot see. **Where the teacher
-learns why** (#990 review): until #990 `words.revertOnPlanning` was a grey
-line under the item in the Course menu; Russell's ruling Q14 took the grey
-rows out of the menus, and the same sentence is now the Revert item's help
-tag while Planning is in front (`CourseSettingsCommands.revertHelp`, empty on
-Settings). HIG, Offering help: "Consider offering context-sensitive tooltips.
-For example, you could provide different text for a control's different
-states." Help's course-settings page says it too, and that is where a
-VoiceOver user learns it. Measured on 2026-11-19 (macOS 26.7.3, the debug
-build under `--state-dir`, a fixture course, Claude Code, Codex and Copilot
-installed so the Planning tab shows): with Planning in front and the pointer
-held on the dimmed item, the tag "Revert works on the Settings tab, where the
-changes are shown." appears beside it (screenshot); System Events read the
-open item as `enabled false` and found NO `AXHelp` attribute on it, with and
-without an `.accessibilityHint` added to the item (a menu item exposes title,
-key and enabled state only, as Finder's do), so neither a tooltip nor a hint
-reaches VoiceOver from a menu item and the hint was not kept. Rejected: an
-accessibility hint (measured not to reach VoiceOver), a text row (the
-ruling), and a hidden explanatory control (no invisible controls).
-`CourseDetailStructureTests` draws the real form in a window never put on
-screen and checks the tree with Planning showing (no editable field, box or
-table), the footer case, Undo, that a draft typed on Settings survives the
-switch and Save on Planning writes it and says Saved, that a Save that fails
-there goes to Settings (the course folder made read-only), and every
-`saveOnPlanning` case. None waits on a clock: "Saved ✓" is read straight
-after the Save, before its fade could run.
+**Planning has no Save and no Revert** (#986). What was typed on Settings is
+written as the form leaves the window, and Edit > Undo is what takes it back.
 
 The tab chosen is the view's `@State`, because
 nothing outside the page selects Planning; `.id(code)` makes it Settings
@@ -8038,11 +7925,10 @@ checks each against the contract.
 The window publishes values through `focusedSceneValue`, the App's `.commands`
 reads them with `@FocusedValue`, and every value is Equatable on what the menu
 SHOWS so a republish that changes nothing does not rebuild the menu bar
-(`App/MenuCommandValues.swift`). The Course and Section menus need state three
-views own: the SIDEBAR (the selection, and every sheet a row's menu opens),
-the SECTION WINDOW (its preview and deploy runners), and COURSE SETTINGS (Save
-and Revert). Each publishes its own value — `SidebarMenuCommands`,
-`SectionSiteCommands`, `CourseSettingsCommands` — and `MenuSituation` puts
+(`App/MenuCommandValues.swift`). The Course and Section menus need state two
+views own: the SIDEBAR (the selection, and every sheet a row's menu opens) and
+the SECTION WINDOW (its preview and deploy runners). Each publishes its own
+value — `SidebarMenuCommands`, `SectionSiteCommands` — and `MenuSituation` puts
 them together. Each carries a `perform(item)` closure that reads the
 selection when it RUNS: equality ignores the closure, so an "equal" republish
 keeps the old one, and a closure that had captured its row would act on a row
@@ -8066,8 +7952,7 @@ Mac lacks.
 
 **No grey text rows** (#990, Russell's ruling Q14, 2026-11-18). Until then
 the Course and Section menus drew a dimmed line of explanation under some
-items: why Rename and Add Section wait, why Revert is dimmed on the Planning
-tab (`revertOnPlanning`), why Open in Browser is greyed, "Available once
+items: why Rename and Add Section wait, why Open in Browser is greyed, "Available once
 deploy completed" under the start-of-year group, and why a Revise item is
 greyed. They were drawn exactly like dimmed commands (the inventory's capture
 of the Course menu), and the HIG describes menus as commands only, so they
@@ -8081,8 +7966,7 @@ context menus call (`addSection(to:)`, `reviseWithLocalAssistant`, …);
 Section ▸ Preview calls the toolbar's own `previewButtonPressed()` — so the
 question about today's class (#397) is asked from the menu too, and
 `class-planning.json` → `askedFrom` now names both; Deploy… calls
-`startDeploy()` on the button's own predicate (`deployButtonIsEnabled`);
-Save Course Settings calls `save()` on `saveIsEnabled`. Each perform asks its
+`startDeploy()` on the button's own predicate (`deployButtonIsEnabled`). Each perform asks its
 predicate again at the click.
 
 ### A sheet greys everything, and the action asks again
@@ -8108,8 +7992,7 @@ nothing, measured.
 
 On menu items, never on a view's button — `KeyEquivalentPlacementScanTests`
 fails on any character shortcut under `Views/`; Return and Escape for a
-dialog's buttons are the exceptions. ⌘S moved off Course Settings' Save button
-onto Course ▸ Save Course Settings.
+dialog's buttons are the exceptions. Nothing carries ⌘S (#986).
 
 | Key | Item |
 |---|---|
@@ -8120,7 +8003,6 @@ onto Course ▸ Save Course Settings.
 | ⌘[ ⌘] ⌘R | View ▸ Back, Forward, Reload Page (on menu items because a focused web view swallows keys before toolbar shortcuts see them) |
 | ⌥⌘N | Course ▸ Add Section… |
 | ⇧⌘K | Course ▸ Copy a Page from This Course… (#990; it was ⇧⌘C, the system's Show Colors and Shift added to ⌘C Copy, both against the HIG's Keyboards page) |
-| ⌘S | Course ▸ Save Course Settings |
 | ⇧⌘O | Open in Obsidian — Course's, or Section's when a section is selected |
 | ⌘Y | Section ▸ Preview / Stop Preview — titled "Preview" or "Preview at Last Viewed" by Settings ▸ Preview (#504). ⌘Y since #990 (Russell, 2026-11-18): it was ⇧⌘P, the HIG's Page Setup; ⌘Y is Finder's Quick Look, the same idea |
 | ⌥⌘Y | Section ▸ Preview's Option alternate: the other start page (#504; a native `NSMenuItem.isAlternate`, so it is not a second item and `testEachKeyEquivalentMeansOneThing` skips it) |
@@ -22994,7 +22876,7 @@ Three actions, each ONE step through the door, made as ops
 (`JournaledStep.makeAsOps`). Nothing a teacher sees changes, and the switch
 stays off.
 
-- **Save Course Settings** (`CourseSettingsView.save`, key
+- **A Course Settings change** (`CourseSettingsView.writeSettings(only:)`, key
   `saveCourseSettings`, made by `sheet`): one step whatever it changes, one
   `editJSON` per TOP-LEVEL setting whose value the Save changes, in key
   order. The unit is #265's merge (per top-level key), and it is the unit
@@ -23020,7 +22902,7 @@ stays off.
   ITS members was changed between the plan and the make (a build's
   preflight) is planned again from the file then, up to three times, as the
   loop always did. `WriteResult` is unchanged, so the notice and the trail
-  line are too. Revert writes nothing and makes no step; a Save that
+  line are too. A write that
   changes no value writes nothing and makes no step (it used to rewrite the
   same values pretty-printed).
 - **What changes on disk.** Only the changed members' bytes: each new value

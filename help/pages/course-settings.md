@@ -23,7 +23,7 @@ keywords:
 - save
 - revert
 - saved
-description: Where a course's settings are, what each part of the form holds, and how Save and Revert work.
+description: Where a course's settings are, what each part of the form holds, and how a change is saved.
 ---
 A course's settings are one long form. This page says how to open it, what each part holds, and when a change takes effect.
 
@@ -32,7 +32,7 @@ A course's settings are one long form. This page says how to open it, what each 
 1. In the sidebar, select the course itself, not one of its sections. Its settings show in the window.
 
 {{picture:course-settings-1}}
-alt: A course's settings at the top of the form, with the Course name field, and the Save button at the bottom of the form.
+alt: A course's settings at the top of the form, with the Course name field.
 
 {{assistant}}
 A bar with two tabs shows above the form when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}. The tabs are {{control:courseDetailSettingsTab}} and {{control:courseDetailPlanningTab}}. The settings are on the first.
@@ -83,29 +83,22 @@ The two tick boxes in the {{control:courseSettingsSidebarVisibilityPart}} table 
 
 ## Change the course's name
 
-Type the new name in the {{control:courseSettingsCourseName}} field and save. The name is not the code. To change the code, see [Rename or remove a course](page:rename-remove).
+Type the new name in the {{control:courseSettingsCourseName}} field. The name is not the code. To change the code, see [Rename or remove a course](page:rename-remove).
 
-## Save or revert
+## How changes are saved
 
-1. Make your changes in the form.
-2. Press {{control:courseSettingsSaveButton}} at the bottom of the form, or choose {{menu:saveCourseSettings}} ({{key:saveCourseSettings}}). The words {{control:courseSettingsSavedConfirmation}} show.
+Each change is saved as you make it. What you type in a field is saved when you leave the field. To take a change back, choose {{menu:editUndo}}.
 
-To drop changes you have not saved, press {{control:courseSettingsRevertButton}}, or choose {{menu:revertCourseSettings}}. The form goes back to what was last saved.
+A change reaches students at each section's next deploy.
 
-On the {{control:courseDetailPlanningTab}} tab, {{menu:revertCourseSettings}} is dimmed, because the changes it would drop are not on screen. Click {{control:courseDetailSettingsTab}} first. Hold the pointer over the dimmed item to read the same reason.
-
-A saved change reaches students at each section's next deploy.
-
-## Changes that do not wait for Save
-
-Renaming a folder and renaming the unit word both happen at once, when you press the button in their own sheet. {{control:courseSettingsRevertButton}} does not undo them.
+Renaming a folder and renaming the unit word each happen when you press the button in their own sheet.
 
 ## If it does not work
 
-- **A preview does not show a change you made.** A preview uses the settings as they were last saved. Save first. If a preview of the course is open when you save, a notice appears with a {{control:courseSettingsPreviewAgain}} button:
+- **A preview does not show a change you made.** A preview keeps the settings it started with. If a preview of the course is open when you change a setting, a notice appears with a {{control:courseSettingsPreviewAgain}} button:
   {{say:shared-rules#specialNames.settingsSavedWhilePreviewing.message}}
-- **A deploy went out without a change you made.** A deploy, and a scheduled deploy, also use the settings as last saved, and a notice says so when there are unsaved changes.
-- **You saved while the course was being deployed.** That deploy uses the settings from before the save:
+- **A deploy went out without a change you made.** A deploy uses the settings as they are when it starts. Deploy the section again.
+- **You changed a setting while the course was being deployed.** That deploy uses the settings from before the change:
   {{say:shared-rules#specialNames.settingsSavedWhilePublishing.message}}
-- **An alert says a setting could not be changed.** A Save, or a rename of a folder no section has yet, stopped part way and Plantoir could not finish it. Choose Put It Back to return to what the alert names. Not Now leaves it, and Plantoir settles it the next time it opens.
+- **An alert says a setting could not be changed.** A change, or a rename of a folder no section has yet, stopped part way and Plantoir could not finish it. Choose Put It Back to return to what the alert names. Not Now leaves it, and Plantoir settles it the next time it opens.
 - **A folder you removed here, and made again in Obsidian, is not on the site.** Anything removed in these settings stays off the site until you add it back here. Other new folders and files made in Obsidian are added to the site at the next preview.

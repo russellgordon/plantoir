@@ -142,7 +142,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         course.configuration.gradedFolders = ["Tests"]
         course.configuration.hiddenItems = ["Media"]
 
-        await view.saveNow()
+        await view.writeWhatChanged()
 
         XCTAssertEqual(try stepCount(), 1)
         let ops: [UndoOp] = try newestOps()
@@ -181,7 +181,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
 
-        await view.saveNow()
+        await view.writeWhatChanged()
 
         let after: String = try String(contentsOf: course.configFileURL, encoding: .utf8)
         let hiddenBefore: String = "\"hidden\" : [\n    \"Media\",\n    \"Tasks\"\n  ]"
@@ -199,7 +199,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let other: CourseConfiguration = try CourseConfiguration(contentsOf: course.configFileURL)
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
-        await view.saveNow()
+        await view.writeWhatChanged()
 
         other.expandableItems = ["Concepts", "Tests"]
         try other.write(to: course.configFileURL)
@@ -217,7 +217,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let course: Course = try course()
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.showReadingTime = true
-        await view.saveNow()
+        await view.writeWhatChanged()
 
         try UndoCourseSettingsStepTests.changeOnDisk("shared_folders", to: ["Concepts", "Curriculum", "Tasks", "Tests", "Portfolios"], at: course.configFileURL)
 
@@ -234,7 +234,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let course: Course = try course()
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
-        await view.saveNow()
+        await view.writeWhatChanged()
         try UndoCourseSettingsStepTests.changeOnDisk("hidden", to: ["Concepts"], at: course.configFileURL)
         let changed: Data = try Data(contentsOf: course.configFileURL)
 
@@ -330,12 +330,12 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         var view: CourseSettingsView = CourseSettingsView(course: course)
         view.session = session
 
-        await view.saveNow()
+        await view.writeWhatChanged()
 
         UndoKillPoints.hook = nil
-        XCTAssertEqual(races.value, 4, "tried four times in all")
-        XCTAssertEqual(session.saveProblem, "Could not save: The file couldn’t be saved.", "names no file (the sweep, LOW A2)")
-        XCTAssertEqual(try settings(of: course)["hidden"] as? [String], ["Race 4"], "only the other program's write is on disk")
+        XCTAssertEqual(races.value, 8, "four times, and a change that failed is tried once more")
+        XCTAssertTrue(session.couldNotBeSaved, "its alert is raised")
+        XCTAssertEqual(try settings(of: course)["hidden"] as? [String], ["Race 8"], "only the other program's write is on disk")
         XCTAssertTrue(course.configuration.hasUnsavedChanges)
         XCTAssertEqual(course.configuration.hiddenItems, ["Media"])
         var applied: Int = 0
@@ -349,7 +349,7 @@ final class UndoCourseSettingsStepTests: XCTestCase {
     func testASaveThatChangesNothingMakesNoStep() async throws {
         let course: Course = try course()
         let before: Data = try Data(contentsOf: course.configFileURL)
-        await CourseSettingsView(course: course).saveNow()
+        await CourseSettingsView(course: course).writeWhatChanged()
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), before)
         XCTAssertEqual(try stepCount(), 0)
     }
@@ -514,9 +514,9 @@ final class UndoCourseSettingsStepTests: XCTestCase {
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.hiddenItems = ["Media"]
 
-        await view.saveNow()
+        await view.writeWhatChanged()
 
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), before, "the settings changed with no step")
-        XCTAssertEqual(view.saveProblem, "Could not save: The file couldn’t be saved.", "Save said nothing about the refusal")
+        XCTAssertTrue(view.settingsSession.couldNotBeSaved, "nothing was said about the refusal")
     }
 }

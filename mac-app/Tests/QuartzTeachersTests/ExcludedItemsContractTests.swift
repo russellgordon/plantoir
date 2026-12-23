@@ -59,14 +59,14 @@ final class ExcludedItemsContractTests: XCTestCase {
 
     /// `excludedItems.recordedOnClick`, every case played through Course
     /// Settings itself: each list's own editor (`CourseSettingsGestureScript`),
-    /// the Revert button's `revertToFile()`, `save()`, and `SectionAdder` for
+    /// the write that follows a change, and `SectionAdder` for
     /// a section added from the sidebar. The trail is read back and every
     /// exclusion line turned into the contract's event, scope, kind, name or
     /// count — the words are this app's own (Russell's decision of 2026-09-06,
     /// overnight/issues/09-item-excluded-trail-on-click.md; #152).
     func testWhenAnExclusionIsWrittenOnTheTrailMatchesTheContract() async throws {
         let cases: [[String: Any]] = try XCTUnwrap(try ExcludedItemsContractTests.rule("recordedOnClick")["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 9, "the contract lost recorded-on-click cases")
+        XCTAssertGreaterThanOrEqual(cases.count, 6, "the contract lost recorded-on-click cases")
 
         var index: Int = 0
         for testCase in cases {
@@ -95,10 +95,8 @@ final class ExcludedItemsContractTests: XCTestCase {
                         for: try ExcludedItemsContractTests.gestureList(addition["list"]), of: view
                     )
                     editor.add(typedName: try XCTUnwrap(addition["name"], caseName))
-                } else if step["revert"] != nil {
-                    view.revertToFile()
                 } else if step["save"] != nil {
-                    await view.saveNow()
+                    await view.writeWhatChanged()
                 } else if let section = step["addSection"] as? Int {
                     try SectionAdder.addSection(section, to: course)
                 } else {
@@ -109,60 +107,6 @@ final class ExcludedItemsContractTests: XCTestCase {
             let expected: [[String: AnyHashable]] = try XCTUnwrap(testCase["expect"] as? [[String: AnyHashable]], caseName)
             XCTAssertEqual(ExcludedItemsContractTests.exclusionEventsOnTheTrail(), expected, caseName)
         }
-    }
-
-    /// Two windows on one working folder (#265's shape): window B saves an
-    /// exclusion of `Labs` while window A holds an unrelated unsaved edit, so
-    /// A's copy is not brought up to date. A's Revert takes back only A's
-    /// own unsaved changes — none of them exclusions — so it must write no
-    /// `exclusions reverted` line; with one removal of its own, the count is
-    /// 1, not 2. Counting against the file said otherwise (review M1).
-    func testARevertCountsOnlyThisWindowsUnsavedExclusions() async throws {
-        let root: URL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("revert-two-windows-\(UUID().uuidString)")
-        let previousStore: ProblemReportStore = ActivityTrail.store
-        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent(".trail"))
-        defer {
-            ActivityTrail.store = previousStore
-            try? FileManager.default.removeItem(at: root)
-        }
-        let layout: [String: Any] = [
-            "sharedFolders": ["Concepts", "Tests"], "perSectionFolders": ["All Classes", "Labs"],
-            "sharedFiles": [String](), "perSectionFiles": ["index.md"],
-        ]
-        let windowA: Course = try ExcludedItemsContractTests.makeCourse(in: root, from: layout)
-        let windowB: Course = Course(
-            code: "ICS3U", directoryURL: windowA.directoryURL,
-            configuration: try CourseConfiguration(contentsOf: windowA.configFileURL)
-        )
-        let viewA: CourseSettingsView = CourseSettingsView(course: windowA)
-        let viewB: CourseSettingsView = CourseSettingsView(course: windowB)
-
-        windowA.configuration.courseName = "An unrelated unsaved edit in A"
-        CourseSettingsGestureScript.editor(for: .perSectionFolders, of: viewB).takeOutOfTheList(named: "Labs")
-        await viewB.saveNow()
-
-        viewA.revertToFile()
-        var reverted: [[String: AnyHashable]] = []
-        for event in ExcludedItemsContractTests.exclusionEventsOnTheTrail() {
-            if event["event"] == AnyHashable("exclusions reverted") {
-                reverted.append(event)
-            }
-        }
-        XCTAssertEqual(reverted, [], "A never excluded anything")
-        XCTAssertEqual(windowA.configuration.excludedItems(forScope: "per_section"), ["Labs"], "A now shows B's save")
-
-        CourseSettingsGestureScript.editor(for: .sharedFolders, of: viewA).takeOutOfTheList(named: "Tests")
-        CourseSettingsGestureScript.editor(for: .sharedFolders, of: viewB).takeOutOfTheList(named: "Concepts")
-        await viewB.saveNow()
-        viewA.revertToFile()
-        reverted = []
-        for event in ExcludedItemsContractTests.exclusionEventsOnTheTrail() {
-            if event["event"] == AnyHashable("exclusions reverted") {
-                reverted.append(event)
-            }
-        }
-        XCTAssertEqual(reverted, [["event": "exclusions reverted", "count": 1]], "only A's own removal of Tests")
     }
 
     // MARK: - Helpers
@@ -226,10 +170,6 @@ final class ExcludedItemsContractTests: XCTestCase {
             }
             let text: String = String(line[separator.upperBound...])
             let words: [String] = text.components(separatedBy: " ")
-            if text.hasPrefix("reverted ") && text.contains("unsaved exclusion change") && words.count > 1 {
-                events.append(["event": "exclusions reverted", "count": Int(words[1]) ?? -1])
-                continue
-            }
             var event: String = ""
             if text.hasPrefix("excluded ") {
                 event = "item excluded"

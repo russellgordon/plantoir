@@ -1612,20 +1612,19 @@
      "anchor": "course-settings",
      "title": "Change a course's settings",
      "question": "Where do I change a course's name, footer, printing, folders or sidebar?",
-     "about": "Course Settings' course-wide parts (Overall, Deploying, Footer, Printing, Content Structure, Marks, Sidebar Visibility), Save and Revert.",
+     "about": "Course Settings' course-wide parts (Overall, Deploying, Footer, Printing, Content Structure, Marks, Sidebar Visibility), and that each change is saved as it is made.",
      "steps": [
       "Select the course row: its settings show (a Settings and Planning tab bar appears only when Claude Code, Codex or GitHub Copilot is installed)",
       "The parts in order: Overall (Course name, Language and region, read times, the coverage map, the unit word), Deploying, Footer, Printing, Content Structure, Marks, Sidebar Visibility, then one part per section (link section-look)",
-      "Press Save (⌘S, also Course > Save Course Settings) or Revert",
-      "A preview or deploy started with unsaved changes uses the settings as last saved; after a save while previewing, Preview Again appears",
-      "Renaming the unit word or a folder happens at once, not at Save"
+      "Each change is saved as it is made; Edit > Undo takes it back",
+      "A running preview keeps the settings it started with; after a change while previewing, a notice with a Preview button appears",
+      "Renaming the unit word or a folder happens in its own sheet"
      ],
      "pictures": [
       {
        "shows": "Course Settings, top of the form",
        "labels": [
-        "Course name",
-        "Save"
+        "Course name"
        ],
        "scene": "course-settings-1"
       },
@@ -1653,7 +1652,7 @@
      "section": "Courses and sections",
      "status": "amended",
      "amendment": "#566: a typed-in font is downloaded at build (ruled 2026-11-13); the fact sheet reads the merged wording.",
-     "v4": "Colour and fonts are per section, so they move to the new page section-look; the tab bar is conditional; Save and Revert are the form's buttons (FS-5 corrections 2, 4, 5). Picture 2 now shows Content Structure. Written now; #566 changes only the fonts, which are on section-look.",
+     "v4": "Colour and fonts are per section, so they move to the new page section-look; the tab bar is conditional (FS-5 corrections 2, 4, 5). Picture 2 now shows Content Structure. Written now; #566 changes only the fonts, which are on section-look.",
      "factSheets": [
       "FS-5-courses-and-sections.md"
      ],
@@ -1682,7 +1681,7 @@
       "Header emoji, Colour scheme (with its sample), Header & body fonts, Code font",
       "Show section marker in the site title; Show the grade in the site title",
       "New Course sets one choice for every section; each section can differ afterwards",
-      "Save, then Preview Again to see it"
+      "Preview again to see it"
      ],
      "pictures": [
       {
@@ -1733,7 +1732,7 @@
      "about": "The four folder and file lists (Course Settings Content Structure, and New Course's Structure part): add, rename, remove, what cannot be removed.",
      "steps": [
       "The four lists: Shared folders, Shared files, Per-section folders, Per-section files (in Course Settings' Content Structure, and in New Course's Structure part)",
-      "Add: the + button; a folder not on the Mac is made for you; saved with Save",
+      "Add: the + button; a folder not on the Mac is made for you",
       "Rename (folders only): the rename sheet renames it on the Mac in every section and points links at the new name, at once",
       "Remove: takes it off the site only; the folder stays on the Mac",
       "What cannot be removed, and why (the info button)"
@@ -1982,7 +1981,7 @@
       "Choose Cloudflare Pages (a new course's default), Netlify or A folder on this Mac in Deploy to",
       "Optionally choose Also deploy to",
       "A section's own address on a domain you own: the custom-domain field in that section's Advanced part (facts from FS-12)",
-      "Save; the next deploy uses it"
+      "The next deploy uses it"
      ],
      "pictures": [
       {

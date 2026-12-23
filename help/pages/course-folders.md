@@ -41,9 +41,8 @@ You do not have to use these lists to add things. A folder or file you make in O
 
 1. Press the + button under the list. A small field opens.
 2. Type the name and press {{control:folderListAddButton}}.
-3. Press {{control:courseSettingsSaveButton}} at the bottom of the form.
 
-If the folder is not on this {{machine}} yet, Plantoir makes it at once, before you save, and tells you so. Open it in Obsidian to put pages in it.
+If the folder is not on this {{machine}} yet, Plantoir makes it at once, and tells you so. Open it in Obsidian to put pages in it.
 
 ## Rename a folder
 
@@ -64,7 +63,6 @@ Afterwards Plantoir says how many pages had links that it changed. The folder's 
 
 1. Select its row and press the Delete key, or press the − button under the list. You can also right-click the row and choose {{control:folderListRemove}}.
 2. If Plantoir asks first, read the question and press {{control:folderListRemove}}. It asks about a folder whose work counts for marks. It also asks about a folder that holds curriculum expectations.
-3. Press {{control:courseSettingsSaveButton}}.
 
 Removing takes the folder or file off the website and nothing more. It stays on this {{machine}} with everything in it. It also stays off the website, even if you make it again in Obsidian, until you add it back to the list.
 

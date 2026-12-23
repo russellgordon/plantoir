@@ -57,8 +57,6 @@ nonisolated enum SubjectMenuRules {
         // Course
         case addSection
         case copyAPage
-        case saveCourseSettings
-        case revertCourseSettings
         case rename
         case setSchoolYear
         /// Move to Group ▸ (#572, third piece): a submenu, live where Set
@@ -175,10 +173,6 @@ nonisolated enum SubjectMenuRules {
         /// Revise items greyed for a reason (#458).
         var reviseBlocked: Set<ReviseTarget> = []
         var obsidianInstalled: Bool = false
-
-        /// Course Settings is showing and Save / Revert would do something.
-        var settingsMaySave: Bool = false
-        var settingsMayRevert: Bool = false
 
         /// The section window's own buttons, read off the same predicates
         /// the toolbar uses so the menu and the button cannot disagree.
@@ -317,12 +311,6 @@ nonisolated enum SubjectMenuRules {
             if !situation.copying {
                 enabled.insert(.backUpNow)
             }
-        }
-        if situation.settingsMaySave {
-            enabled.insert(.saveCourseSettings)
-        }
-        if situation.settingsMayRevert {
-            enabled.insert(.revertCourseSettings)
         }
         if situation.row == .backup && !situation.copying && !situation.structuralHold {
             enabled.insert(.restoreFromBackup)

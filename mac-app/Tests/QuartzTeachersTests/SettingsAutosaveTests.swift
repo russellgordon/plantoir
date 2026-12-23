@@ -764,7 +764,6 @@ final class SettingsAutosaveTests: XCTestCase {
         try await wait("the file has it", until: { return try onDisk(course)["hidden"] as? [String] == ["Media"] })
         await session.autosave(for: course).untilEverythingIsWritten()
         XCTAssertEqual(try stepCount(), 1)
-        XCTAssertFalse(session.didJustSave, "nothing says Saved")
     }
 
     /// The real course name field: a keystroke is not written, leaving the

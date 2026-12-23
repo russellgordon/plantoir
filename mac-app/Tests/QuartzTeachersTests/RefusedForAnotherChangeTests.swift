@@ -613,7 +613,7 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         let descriptor: Int32 = try holdTheListsLock()
         defer { close(descriptor) }
 
-        await view.saveNow()
+        await view.writeWhatChanged()
 
         XCTAssertEqual(
             session.saveProblem,

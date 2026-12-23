@@ -33,8 +33,7 @@ struct PublishingChoiceView: View {
     /// True in the new-course window only: there a missing Account ID is a
     /// warning rather than a refusal (#668), so the orange sentence gets
     /// `PublishingDestinations.accountIDCanWait` under it. Course Settings
-    /// leaves it false, because saving a changed destination there still
-    /// needs the ID (`SaveEnablement`).
+    /// leaves it false: its Deploying section says what is missing.
     var accountIDMayWait: Bool = false
 
     // MARK: - Computed properties

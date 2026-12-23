@@ -94,7 +94,7 @@ final class SubjectMenusHIGTests: XCTestCase {
     }
 
     /// Ruling Q14: the Course and Section menus hold commands only — no
-    /// `Text` row under Rename, Revert, Open in Browser, the start-of-year
+    /// `Text` row under Rename, Open in Browser, the start-of-year
     /// group or inside Revise With. MUST FAIL on `dev` before #990, which
     /// drew five.
     func testTheSubjectMenusHoldNoTextRows() throws {
@@ -112,27 +112,24 @@ final class SubjectMenusHIGTests: XCTestCase {
         XCTAssertEqual(rows, [], "a Text in a menu is a grey text row")
     }
 
-    /// #990 review (MEDIUM): with the grey row gone, Revert dimmed on the
-    /// Planning tab still says why — as the item's help tag (HIG, Offering
-    /// help: "Consider offering context-sensitive tooltips … different text
-    /// for a control's different states"); Help's course-settings page says
-    /// it for VoiceOver, which a menu item's tag does not reach (measured:
-    /// no AXHelp on the item). The words come from the page in front
-    /// (`CourseSettingsCommands.revertHelp`: `PlanningWording.revertOnPlanning`
-    /// on Planning, nothing on Settings). The focused value cannot be set up
-    /// in a hosted test, so the source is read; the running app was measured
-    /// (documentation/09 → "No grey text rows"). MUST FAIL on 23b554773,
-    /// where nothing said why.
-    func testRevertSaysWhyItIsDimmedOnPlanning() throws {
-        let source: String = try String(contentsOf: SubjectMenusHIGTests.subjectMenusURL(), encoding: .utf8)
-        XCTAssertTrue(source.contains(
-            "item(\"Revert Course Settings\", .revertCourseSettings, enabled)\n                .help(settings?.revertHelp ?? \"\")"
-        ), "Revert carries the page's reason as its help tag")
-    }
-
     static func subjectMenusURL() -> URL {
         return URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("QuartzTeachers/App/SubjectMenus.swift")
     }
+    /// The Course menu offers no Save and no Revert, and no menu item of
+    /// Plantoir's carries Command-S (#986, ruling 9).
+    func testNothingInTheMenusSavesOrRevertsCourseSettings() throws {
+        let source: String = try String(contentsOf: SubjectMenusHIGTests.subjectMenusURL(), encoding: .utf8)
+        XCTAssertFalse(source.contains("item(\"Save"), "a Save item is back")
+        XCTAssertFalse(source.contains("item(\"Revert"), "a Revert item is back")
+        for fileURL in ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL()) {
+            let text: String = try String(contentsOf: fileURL, encoding: .utf8)
+            XCTAssertFalse(
+                text.contains("keyboardShortcut(\"s\", modifiers: [.command])") || text.contains("keyboardShortcut(\"s\")"),
+                fileURL.lastPathComponent + " gives something Command-S"
+            )
+        }
+    }
+
 }

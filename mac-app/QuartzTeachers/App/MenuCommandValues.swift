@@ -11,10 +11,10 @@ import SwiftUI
 /// republish that changes nothing does not rebuild the menu bar.
 ///
 /// **One value per OWNER of the state, not one per menu.** The Course and
-/// Section menus need things three different views own: the sidebar (the
-/// selection and every sheet a row's menu opens), the section window (its
-/// preview and deploy runners), and Course Settings (Save and Revert). One
-/// value per menu would have had to merge the three; moving all of that
+/// Section menus need things two different views own: the sidebar (the
+/// selection and every sheet a row's menu opens) and the section window (its
+/// preview and deploy runners). One value per menu would have had to merge
+/// them; moving all of that
 /// state into the window's model was a refactor a teacher would never see.
 /// So each owner publishes its own, and `MenuSituation` assembles them.
 ///
@@ -99,37 +99,6 @@ struct SectionSiteCommands: Equatable {
     }
 }
 
-/// Course Settings' Save and Revert, for Course ▸ Save Course Settings (⌘S —
-/// on the menu item since #457, no longer on the button) and Revert.
-struct CourseSettingsCommands: Equatable {
-
-    // MARK: - Stored properties
-
-    var maySave: Bool
-    var mayRevert: Bool
-
-    var perform: (SubjectMenuRules.Item) -> Void
-
-    /// Why Revert is dimmed, as the menu item's help tag, or nothing when
-    /// the page in front has no reason to give. Revert is dimmed on the
-    /// Planning tab; until #990 a grey line under it in the Course menu said
-    /// why (#708's `PlanningWording.revertOnPlanning`). Russell's ruling Q14
-    /// took the grey rows out of the menus, and the same sentence became
-    /// this help tag (HIG, Offering help: "Consider offering
-    /// context-sensitive tooltips"). Measured: the tag shows on the dimmed
-    /// item, but a menu item's tag is not exposed to accessibility (no
-    /// AXHelp, an accessibility hint included), so a VoiceOver user has the
-    /// same sentence from Help's course-settings page.
-    var revertHelp: String = ""
-
-    // MARK: - Functions
-
-    static func == (left: CourseSettingsCommands, right: CourseSettingsCommands) -> Bool {
-        return left.maySave == right.maySave && left.mayRevert == right.mayRevert
-            && left.revertHelp == right.revertHelp
-    }
-}
-
 extension FocusedValues {
 
     /// The sidebar of the window in front.
@@ -137,9 +106,6 @@ extension FocusedValues {
 
     /// The section window in front, when a section is showing.
     @Entry var sectionSiteMenu: SectionSiteCommands?
-
-    /// Course Settings, when a course is showing.
-    @Entry var courseSettingsMenu: CourseSettingsCommands?
 }
 
 /// The whole situation, assembled from what the window in front publishes.
@@ -151,7 +117,6 @@ enum MenuSituation {
         workspace: WorkspaceModel?,
         sidebar: SidebarMenuCommands?,
         site: SectionSiteCommands?,
-        settings: CourseSettingsCommands?,
         previewController: WebPreviewController?
     ) -> SubjectMenuRules.Situation {
         guard let workspace else {
@@ -161,10 +126,6 @@ enum MenuSituation {
         situation.hasFolder = workspace.workspaceURL != nil && !workspace.isShowingPicker
         situation.folderGettingReady = workspace.folderIsGettingReady
         situation.sheetIsUp = workspace.sheetIsUp
-        if let settings {
-            situation.settingsMaySave = settings.maySave
-            situation.settingsMayRevert = settings.mayRevert
-        }
         if let site {
             situation.previewButtonEnabled = site.previewButtonEnabled
             situation.deployButtonEnabled = site.deployButtonEnabled

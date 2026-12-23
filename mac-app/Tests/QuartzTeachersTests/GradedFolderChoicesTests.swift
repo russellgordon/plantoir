@@ -74,7 +74,7 @@ final class GradedFolderChoicesTests: XCTestCase {
     ///
     /// `writesTheFile` puts a real `course_config.json` in the course folder
     /// and reads the configuration back from it, for the tests that Save,
-    /// Revert or add a section — each of which reads the file. A file is not
+    /// add a section — each of which reads the file. A file is not
     /// a folder, so the walk does not offer it.
     @discardableResult
     private func makeCourse(
@@ -447,9 +447,6 @@ final class GradedFolderChoicesTests: XCTestCase {
             "return sharedFolderProtection(for: folder, marks: marksSnapshot())",
             "return perSectionFolderProtection(for: folder, marks: marksSnapshot())",
             "return gradedFolderProtection(for: folder, marks: marksSnapshot())",
-            // The Revert button goes through the method that writes
-            // `exclusions reverted` (excludedItems.recordedOnClick).
-            "Button(\"Revert\") {\n                    revertToFile()",
         ]
         for expected in mustAppear {
             XCTAssertTrue(source.contains(expected), "CourseSettingsView no longer says: " + expected)
@@ -462,8 +459,8 @@ final class GradedFolderChoicesTests: XCTestCase {
 
     // MARK: - The trail
 
-    /// When `item excluded`, `item re-included` and `exclusions reverted` are
-    /// written — on the click, and at a Revert — is
+    /// When `item excluded`, `item re-included` are
+    /// written, on the click, is
     /// `contracts/shared-rules.json` → `excludedItems.recordedOnClick`, played
     /// through this same page by `ExcludedItemsContractTests`.
 

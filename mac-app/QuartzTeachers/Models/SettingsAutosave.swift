@@ -150,7 +150,7 @@ final class SettingsAutosave {
     private var addedFolders: [AddedFolder] = []
 
     /// The setting each field with the keyboard is typing into.
-    private var fieldsBeingEdited: [UUID: String] = [:]
+    private(set) var fieldsBeingEdited: [UUID: String] = [:]
 
     /// The writing under way, if any.
     private var writing: Task<Void, Never>? = nil

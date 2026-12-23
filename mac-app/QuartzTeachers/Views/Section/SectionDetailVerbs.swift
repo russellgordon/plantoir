@@ -578,13 +578,10 @@ extension SectionDetailView {
         if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspaceURL.path, courseCode: course.code) {
             return true
         }
-        let anyWindowHasUnsavedSettings: Bool = course.configuration.hasUnsavedChanges
-            || WorkspaceModel.anyCopyHasUnsavedChanges(configFileURL: course.configFileURL)
         let uses: (
-            course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?, notice: String?
+            course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?
         ) = SectionDetailView.whatADeployUses(
             windowCourse: course,
-            anyCopyUnsaved: anyWindowHasUnsavedSettings,
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID
         )
         if uses.course == nil || uses.refusal != nil {

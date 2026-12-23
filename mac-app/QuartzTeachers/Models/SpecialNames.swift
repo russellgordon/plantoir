@@ -166,30 +166,6 @@ enum SpecialNames {
     nonisolated static let settingsPreviewAgainNothingOpen: String =
         "That preview has stopped since, so there is nothing to preview again. Open the section and press Preview to see what you saved."
 
-    /// Where a preview's progress appears, when it starts while Course
-    /// Settings holds changes nobody saved — in ANY window on the folder, not
-    /// only this one (the review's L1). A preview reads the saved file,
-    /// so the switches on screen and the preview can disagree with nothing
-    /// said. Not auto-saved (a half-typed setting would be written) and not
-    /// blocked (previewing the saved settings may be the point).
-    /// `specialNames.previewUsesSavedSettings`.
-    nonisolated static let previewUsesSavedSettings: String =
-        "Course Settings has changes you have not saved, so this preview uses the settings as they were last saved."
-
-    /// The same, for a deploy (#335): the Deploy button, and the local
-    /// assistant pressing it or deploying with no window open. A deploy reads
-    /// the saved file for where it goes and for everything it builds.
-    /// `specialNames.deployUsesSavedSettings`.
-    nonisolated static let deployUsesSavedSettings: String =
-        "Course Settings has changes you have not saved, so this deploy uses the settings as they were last saved."
-
-    /// The same, in the schedule sheet (#335). The second sentence is true
-    /// since #323 — the run reads the file when it fires — and is the whole
-    /// of "save first" without a second Save button.
-    /// `specialNames.schedulingUsesSavedSettings`.
-    nonisolated static let schedulingUsesSavedSettings: String =
-        "Course Settings has changes you have not saved, so what is shown here is worked out from the settings as they were last saved. A deploy set now uses whatever is saved when it runs."
-
     // MARK: - Functions
 
     /// Why a deploy, or setting one, was refused (#335): the settings file

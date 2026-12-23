@@ -84,14 +84,4 @@ enum CourseSettingsWording {
         }
         return printingBlankClassNumber
     }
-
-    /// Beside Save, when this window's changes cannot be saved because they
-    /// changed where the course publishes and that destination has a
-    /// problem (#373). `reason` is the destination's own sentence
-    /// (`CourseConfiguration.deployFolderProblem` /
-    /// `cloudflareAccountProblem`), already a contract sentence. Without
-    /// this, Save simply stayed grey and nothing near it said why.
-    nonisolated static func saveHeldBack(reason: String) -> String {
-        return "Save is held back until Deploying is fixed: " + reason
-    }
 }

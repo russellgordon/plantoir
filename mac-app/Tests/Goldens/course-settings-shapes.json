@@ -1,0 +1,433 @@
+{
+  "perSectionKeys": [
+    "emojis.sections.section<N>",
+    "color_schemes.section<N>",
+    "fonts.sections.section<N>",
+    "show_section_marker.sections.section<N>",
+    "show_grade_in_title.sections.section<N>",
+    "custom_domains.sections.section<N>"
+  ],
+  "baseShape": {
+    "class_folder": "All Classes",
+    "color_schemes": {
+      "section1": "quartz-standard",
+      "section2": "quartz-standard"
+    },
+    "course_code": "ICS3U",
+    "course_name": "Intro to Comp Sci",
+    "curriculum_folder": "Curriculum",
+    "curriculum_folders": [
+      "Curriculum",
+      "College Board Curriculum"
+    ],
+    "custom_short_name": "",
+    "deploy_target": "netlify",
+    "emojis": {
+      "sections": {
+        "section1": "📚",
+        "section2": "📚"
+      }
+    },
+    "expandable": [
+      "Concepts",
+      "Warm-Ups",
+      "Explorations",
+      "Exercises",
+      "Programs",
+      "Discussions",
+      "Portfolios",
+      "Tutorials",
+      "Setup",
+      "Style",
+      "Tasks",
+      "College Board Curriculum"
+    ],
+    "expandOnFolderClick": false,
+    "fonts": {
+      "default": {
+        "body": "Helvetica, Arial",
+        "code": "IBM Plex Mono",
+        "header": "Helvetica, Arial"
+      },
+      "sections": {
+        "section1": {
+          "body": "Helvetica, Arial",
+          "code": "IBM Plex Mono",
+          "header": "Helvetica, Arial"
+        },
+        "section2": {
+          "body": "Helvetica, Arial",
+          "code": "IBM Plex Mono",
+          "header": "Helvetica, Arial"
+        }
+      }
+    },
+    "footer_html": "",
+    "graded_folders": [
+      "Tasks"
+    ],
+    "hidden": [
+      "Curriculum",
+      "Learning Goals.md",
+      "Help Sessions.md",
+      "Key Links.md",
+      "Private Notes.md",
+      "Scratch Page.md",
+      "Media",
+      "College Board Curriculum"
+    ],
+    "include_coverage_notes": true,
+    "include_curriculum_coverage": true,
+    "include_curriculum_pages": true,
+    "locale": "en-US",
+    "num_sections": 2,
+    "per_section_files": [
+      "Key Links.md",
+      "Private Notes.md",
+      "Scratch Page.md"
+    ],
+    "per_section_folders": [
+      "All Classes"
+    ],
+    "prepopulate_example_content": true,
+    "section_numbers": [
+      1,
+      2
+    ],
+    "shared_files": [
+      "Learning Goals.md",
+      "Help Sessions.md"
+    ],
+    "shared_folders": [
+      "Concepts",
+      "Warm-Ups",
+      "Explorations",
+      "Exercises",
+      "Programs",
+      "Discussions",
+      "Portfolios",
+      "Tutorials",
+      "Setup",
+      "Style",
+      "Tasks",
+      "Curriculum",
+      "College Board Curriculum"
+    ],
+    "show_grade_in_title": {
+      "sections": {
+        "section1": true,
+        "section2": true
+      }
+    },
+    "show_reading_time": false,
+    "show_section_marker": {
+      "sections": {
+        "section1": true,
+        "section2": true
+      }
+    },
+    "unit_word": "Unit",
+    "use_lcs_terminology": false,
+    "use_skeleton": false
+  },
+  "freshOpenCases": [
+    {
+      "name": "the course in #364's picture",
+      "set": {},
+      "remove": []
+    },
+    {
+      "name": "curriculum_folder only, no list (a course from before #128)",
+      "set": {},
+      "remove": [
+        "curriculum_folders"
+      ]
+    },
+    {
+      "name": "graded_folders absent (never asked)",
+      "set": {},
+      "remove": [
+        "graded_folders"
+      ]
+    },
+    {
+      "name": "a custom domain in the OLD bare-string shape",
+      "set": {
+        "custom_domains": {
+          "sections": {
+            "section1": "ics3u.school.ca"
+          }
+        }
+      },
+      "remove": []
+    },
+    {
+      "name": "emojis, color_schemes, fonts and footer_html absent",
+      "set": {},
+      "remove": [
+        "emojis",
+        "color_schemes",
+        "fonts",
+        "footer_html"
+      ]
+    },
+    {
+      "name": "a club, with the three words it recorded",
+      "set": {
+        "unit_word": "Meeting",
+        "class_page_scheme": "numbered",
+        "front_page_heading": "Most Recent Meeting",
+        "class_noun": "meeting",
+        "custom_short_name": "Robots"
+      },
+      "remove": []
+    },
+    {
+      "name": "show_grade_in_title as the legacy course-wide Bool",
+      "set": {
+        "show_grade_in_title": false
+      },
+      "remove": []
+    },
+    {
+      "name": "a stored emoji holding two (a hand edit)",
+      "set": {
+        "emojis": {
+          "sections": {
+            "section1": "📚🔬",
+            "section2": "📚"
+          }
+        }
+      },
+      "remove": [],
+      "why": "The emoji field always settles on one emoji and used to write the one it kept the moment the form appeared, so this course read as changed on open (plan review, finding 11). The stored value is now read as one emoji; the file keeps what it has until the teacher chooses."
+    },
+    {
+      "name": "printing settings, with an unknown blank and an unknown place (#454)",
+      "set": {
+        "print_school_name": "Juniper Hollow Collegiate",
+        "print_blanks": [
+          "class_number",
+          "seat"
+        ],
+        "print_school_name_at": "top",
+        "print_course_code_at": "none"
+      },
+      "remove": [],
+      "why": "The Printing section reads an unknown blank as nothing and an unknown place as the default place (printablePages.corners), and must do so WITHOUT writing its reading back: a course a newer app or a hand edit gave a value this app does not know opens clean, and keeps that value until the teacher changes the setting."
+    },
+    {
+      "name": "a print_blanks of null opens clean (#537)",
+      "set": {
+        "print_blanks": null
+      },
+      "remove": [],
+      "why": "Proposed from the mac with #537 (2026-10-16). A null list reads as Name and Date, the build's reading (printablePages.corners → \"blanks of null are the default\"), and the reading is never written back: the null stays in the file until the teacher changes the setting, so a course holding it opens clean. Windows' getter already reads null as absent; what goes red there is CourseSettingsSaveTests' count of the cases (9, now 10) — see the mac issue #537's windows note."
+    }
+  ],
+  "perSectionEditCases": [
+    {
+      "name": "a section's header emoji",
+      "set": {},
+      "change": {
+        "section": 1,
+        "key": "emojis.sections.section<N>",
+        "value": "🔬"
+      },
+      "written": [
+        {
+          "path": [
+            "emojis",
+            "sections",
+            "section1"
+          ],
+          "value": "🔬"
+        }
+      ],
+      "unchanged": [
+        {
+          "path": [
+            "emojis",
+            "sections",
+            "section2"
+          ],
+          "value": "📚"
+        }
+      ]
+    },
+    {
+      "name": "a section's colour scheme — #373's example",
+      "set": {},
+      "change": {
+        "section": 2,
+        "key": "color_schemes.section<N>",
+        "value": "coastal-breeze"
+      },
+      "written": [
+        {
+          "path": [
+            "color_schemes",
+            "section2"
+          ],
+          "value": "coastal-breeze"
+        }
+      ],
+      "unchanged": [
+        {
+          "path": [
+            "color_schemes",
+            "section1"
+          ],
+          "value": "quartz-standard"
+        }
+      ]
+    },
+    {
+      "name": "a section's code font",
+      "set": {},
+      "change": {
+        "section": 1,
+        "key": "fonts.sections.section<N>",
+        "value": {
+          "header": "Helvetica, Arial",
+          "body": "Helvetica, Arial",
+          "code": "Fira Code"
+        }
+      },
+      "written": [
+        {
+          "path": [
+            "fonts",
+            "sections",
+            "section1",
+            "code"
+          ],
+          "value": "Fira Code"
+        }
+      ],
+      "unchanged": [
+        {
+          "path": [
+            "fonts",
+            "sections",
+            "section2",
+            "code"
+          ],
+          "value": "IBM Plex Mono"
+        }
+      ]
+    },
+    {
+      "name": "a section's marker",
+      "set": {},
+      "change": {
+        "section": 2,
+        "key": "show_section_marker.sections.section<N>",
+        "value": false
+      },
+      "written": [
+        {
+          "path": [
+            "show_section_marker",
+            "sections",
+            "section2"
+          ],
+          "value": false
+        }
+      ],
+      "unchanged": [
+        {
+          "path": [
+            "show_section_marker",
+            "sections",
+            "section1"
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "a section's grade in its title",
+      "set": {},
+      "change": {
+        "section": 2,
+        "key": "show_grade_in_title.sections.section<N>",
+        "value": false
+      },
+      "written": [
+        {
+          "path": [
+            "show_grade_in_title",
+            "sections",
+            "section2"
+          ],
+          "value": false
+        }
+      ],
+      "unchanged": [
+        {
+          "path": [
+            "show_grade_in_title",
+            "sections",
+            "section1"
+          ],
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "a section's custom domain",
+      "set": {},
+      "change": {
+        "section": 1,
+        "key": "custom_domains.sections.section<N>",
+        "destinationType": "netlify",
+        "value": "ics3u.school.ca"
+      },
+      "written": [
+        {
+          "path": [
+            "custom_domains",
+            "sections",
+            "section1",
+            "netlify"
+          ],
+          "value": "ics3u.school.ca"
+        }
+      ],
+      "unchanged": []
+    },
+    {
+      "name": "a section's grade, on a course with the legacy course-wide false",
+      "set": {
+        "show_grade_in_title": false
+      },
+      "change": {
+        "section": 2,
+        "key": "show_grade_in_title.sections.section<N>",
+        "value": true
+      },
+      "written": [
+        {
+          "path": [
+            "show_grade_in_title",
+            "sections",
+            "section2"
+          ],
+          "value": true
+        }
+      ],
+      "unchanged": [
+        {
+          "path": [
+            "show_grade_in_title",
+            "sections",
+            "section1"
+          ],
+          "value": false
+        }
+      ],
+      "why": "The legacy Bool is replaced by the per-section map the first time a section is set. It used to be replaced by an EMPTY map, so section 1 silently read the default, true: a change to one section turned another's grade back on (plan review, finding 10). Every section is now seeded with the legacy value first. KNOWN GAP (#373 review, N6): a section ADDED after that seeding has no entry and reads the default, on, where the untouched legacy Bool would have given it off. Closing it needs a course-wide default inside the map that build_site.py and Windows read too, so it is not done here; only a course with the pre-per-section Bool that has already been toggled can meet it."
+    }
+  ]
+}

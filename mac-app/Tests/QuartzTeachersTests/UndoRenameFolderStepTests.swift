@@ -440,7 +440,7 @@ final class UndoRenameFolderStepTests: XCTestCase {
         let pagesBefore: [String: Data] = pages(of: course)
         let view: CourseSettingsView = CourseSettingsView(course: course)
         course.configuration.expandableItems = ["Tasks"]
-        await view.saveNow()
+        await view.writeWhatChanged()
         _ = await view.renameFolder("Tasks", to: "Assessments", scope: .perSection)
         XCTAssertEqual(try settings(of: course)["expandable"] as? [String], ["Assessments"])
 
@@ -633,7 +633,6 @@ final class UndoRenameFolderStepTests: XCTestCase {
         let course: Course = try course()
         course.configuration.courseName = "Computer Science"
         let view: CourseSettingsView = CourseSettingsView(course: course)
-        XCTAssertTrue(view.saveIsEnabled, "an unsaved edit makes Save enabled before the rename")
         let reached: XCTestExpectation = XCTestExpectation(description: "the swap reached its first page")
         let gate: RenameHold = RenameHold(reached: reached)
         UndoKillPoints.beforeTheRename = { @Sendable (index: Int, place: URL) in
@@ -646,7 +645,6 @@ final class UndoRenameFolderStepTests: XCTestCase {
 
         XCTAssertEqual(gate.wasOnTheMainThread, false, "the swap ran on the main thread")
         XCTAssertTrue(course.isRenamingAFolder)
-        XCTAssertFalse(view.saveIsEnabled, "Save is disabled while the rename is under way")
         let second: RenameResult = await view.renameFolder("Concepts", to: "Ideas", scope: .shared)
         XCTAssertNotNil(failed(second), "\(second)")
         XCTAssertEqual(listed(course.directoryURL).contains("Concepts"), true, "the second rename changed nothing")
@@ -655,7 +653,6 @@ final class UndoRenameFolderStepTests: XCTestCase {
 
         XCTAssertNotNil(renamed(result), "\(result)")
         XCTAssertFalse(course.isRenamingAFolder)
-        XCTAssertTrue(view.saveIsEnabled)
         XCTAssertEqual(try journal().read().records.count, 1, "one step: the second rename never began")
     }
 
@@ -844,7 +841,6 @@ final class UndoRenameFolderStepTests: XCTestCase {
         let other: Course = try anotherWindowsCopy(of: course)
         other.configuration.courseName = "Computer Science"
         let otherView: CourseSettingsView = CourseSettingsView(course: other)
-        XCTAssertTrue(otherView.saveIsEnabled)
         let reached: XCTestExpectation = XCTestExpectation(description: "the swap reached its first page")
         let gate: RenameHold = RenameHold(reached: reached)
         UndoKillPoints.beforeTheRename = { @Sendable (index: Int, place: URL) in
@@ -861,7 +857,6 @@ final class UndoRenameFolderStepTests: XCTestCase {
 
         XCTAssertTrue(other.isRenamingAFolder, "the other window's copy does not know")
         XCTAssertTrue(CourseActivity.folderRenameIsSwapping(folderPath: root.path, courseCode: "ICS3U"))
-        XCTAssertFalse(otherView.saveIsEnabled, "the other window's Save is enabled")
         let sentence: String = CourseActivity.folderRenameIsUnderWay(course: "ICS3U")
         XCTAssertEqual(otherView.folderRenameProblem("Concepts", to: "Ideas", scope: .shared), sentence)
         let second: RenameResult = await otherView.renameFolder("Concepts", to: "Ideas", scope: .shared)
@@ -1479,7 +1474,6 @@ final class UndoRenameFolderStepTests: XCTestCase {
         XCTAssertFalse(run.isRenaming)
         XCTAssertFalse(told, "a halted rename told its sheet")
         XCTAssertFalse(course.isRenamingAFolder, "the course is still held after Cancel")
-        XCTAssertTrue(view.saveIsEnabled, "Save is not enabled after Cancel")
         XCTAssertEqual(pages(of: course), before)
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), settingsBefore)
         XCTAssertEqual(try journal().read().records.count, 0)
@@ -1547,7 +1541,6 @@ final class UndoRenameFolderStepTests: XCTestCase {
         }
         await fulfillment(of: [reached])
         XCTAssertTrue(course.isRenamingAFolder, "the claim is held while the plan walks")
-        XCTAssertFalse(view.saveIsEnabled)
 
         halted.cancel()
         // The event is the rename returning; the bound only turns a rename
@@ -1571,7 +1564,6 @@ final class UndoRenameFolderStepTests: XCTestCase {
         XCTAssertNotNil(failed(result), "\(result)")
         XCTAssertFalse(course.isRenamingAFolder, "the course is still held after Cancel")
         XCTAssertTrue(CourseActivity.store.activeFolderRenames.isEmpty, "the cancelled plan's claim is still held")
-        XCTAssertTrue(view.saveIsEnabled, "Save is not enabled after Cancel")
         XCTAssertNil(view.folderRenameProblem("Concepts", to: "Ideas", scope: .shared))
         XCTAssertEqual(pages(of: course), before)
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), settingsBefore)

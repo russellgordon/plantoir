@@ -23,7 +23,6 @@ struct CourseMenu: Commands {
 
     @FocusedValue(\.workspace) var workspace: WorkspaceModel?
     @FocusedValue(\.sidebarMenu) var sidebar: SidebarMenuCommands?
-    @FocusedValue(\.courseSettingsMenu) var settings: CourseSettingsCommands?
 
     var presence: OutsideAssistantPresence = OutsideAssistantPresence.shared
 
@@ -31,7 +30,7 @@ struct CourseMenu: Commands {
 
     var situation: SubjectMenuRules.Situation {
         return MenuSituation.assemble(
-            workspace: workspace, sidebar: sidebar, site: nil, settings: settings, previewController: nil
+            workspace: workspace, sidebar: sidebar, site: nil, previewController: nil
         )
     }
 
@@ -51,16 +50,6 @@ struct CourseMenu: Commands {
             // a stock Mac (checked 2026-11-19, macOS 26.7.3).
             item(CopyPageWording.menuItem, .copyAPage, enabled)
                 .keyboardShortcut("k", modifiers: [.command, .shift])
-
-            Divider()
-
-            item("Save Course Settings", .saveCourseSettings, enabled)
-                .keyboardShortcut("s", modifiers: [.command])
-            // Dimmed on the Planning tab, whose help tag says why
-            // (`CourseSettingsCommands.revertHelp`, #990 review): no grey
-            // text row under it, ruling Q14.
-            item("Revert Course Settings", .revertCourseSettings, enabled)
-                .help(settings?.revertHelp ?? "")
 
             Divider()
 
@@ -164,12 +153,7 @@ struct CourseMenu: Commands {
 
     func run(_ item: SubjectMenuRules.Item) {
         MenuRoute.run(item, in: workspace?.window) {
-            switch item {
-            case .saveCourseSettings, .revertCourseSettings:
-                settings?.perform(item)
-            default:
-                sidebar?.perform(item)
-            }
+            sidebar?.perform(item)
         }
     }
 }
@@ -200,7 +184,7 @@ struct SectionMenu: Commands {
 
     var situation: SubjectMenuRules.Situation {
         return MenuSituation.assemble(
-            workspace: workspace, sidebar: sidebar, site: site, settings: nil, previewController: nil
+            workspace: workspace, sidebar: sidebar, site: site, previewController: nil
         )
     }
 
@@ -345,7 +329,7 @@ struct SectionMenu: Commands {
             // Drawn inside Revise With ▸ by `ReviseWithMenu`, which titles them.
             return nil
         case .openWorkingFolder, .openRecent, .newCourse, .importCoursesForReference, .restoreFromArchive,
-             .reloadCourses, .addSection, .copyAPage, .saveCourseSettings, .revertCourseSettings, .rename,
+             .reloadCourses, .addSection, .copyAPage, .rename,
              .setSchoolYear, .moveToGroup, .keepACopyForReference, .backUpNow, .restoreFromBackup,
              .courseReviseWithClaude, .courseReviseWithCodex, .courseReviseWithCopilot,
              .courseReviseWithLocalAssistant, .courseOpenInObsidian, .courseShowInFinder,
