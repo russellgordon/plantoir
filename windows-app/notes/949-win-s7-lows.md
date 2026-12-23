@@ -9,8 +9,10 @@ Started 22:18; hard stop 00:18 (120 minutes). Base 14e36f706.
 5. Sweep of tree 48 (the trail when the question could not be shown): PARKED, nothing built. The Mac has no line for it: `showTheNewWebsiteQuestion` (`EditUndoCommands.swift`) is an app-wide `NSAlert.runModal()`, which answers Delete or Keep, and its trail has four words only (`UndoNewWebsiteAfterRollOver.Answer`). Windows still writes "offered, kept", beside its diagnostic line when `ShowAsync` throws; a closed window or no XamlRoot leaves no other line.
 
 Review follow-up (started 22:37):
-- LOW 1: DONE. `ApplyReDate`'s reply counts only pages whose date was written, classes and the pages they use alike; the `reportedCounts` cases are run through the tool, all but "classes already on their days, a page one brings moves" (next line).
-- FOUND, not changed: that case expects the page to move to its class's day; Windows leaves it, since `ShiftMaterials` moves a page by its class's own shift (0 days here), where the Mac dates it to the class (`SectionReDatePlanner.swift` 200-236). No Windows test ran the case before.
+- LOW 1: DONE. `ApplyReDate`'s reply counts only pages whose date was written, classes and the pages they use alike; two `reportedCounts` cases are run through the tool ("every class moves", "only hidden").
+- FOUND by running the other three, not changed (the plan, not the count; Windows' tests only ever fed these cases' counts to the sentence):
+  - Order. Windows takes the classes in order of their PRESENT dates (`ClassPages`, `AssistWorkspace.cs` 343-349, used by `PlanReDate`); the Mac by unit and day (`numberedClasses`). In "some classes already on their days" (Day 1 on 2026-09-08, Days 2 and 3 still on last year's dates) Windows gives Day 1 the LAST meeting, 2026-09-14, and re-dates all three; the contract expects Day 1 to stay. "the reported failure's shape" fails the same way.
+  - Pages a class brings. Windows moves one by its class's own shift (`ShiftMaterials`), the Mac to its class's day (`SectionReDatePlanner.swift` 200-236). In "classes already on their days, a page one brings moves" Windows moves nothing.
 - LOW 2: DONE. A re-date's line in `list_recent_changes` ends " in ICS3U Section 1"; "undo that" keeps the bare clause.
 - Seen, not changed: when every date was DECLINED, Windows says "Every page ... is already on the day it should be." before the declined sentence; the contract (`reportedCounts`, last case's why) and the Mac (`sayingWhatWasReDated`, `anyDeclined`) say the declined sentence alone.
 
