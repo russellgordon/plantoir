@@ -374,9 +374,9 @@ Ordinary rebuilding does not clear these. Clear them yourself and say so.
   "Root elements for target … should be equal". If agents are running builds,
   wait for them. Run UI tests alone:
   `-only-testing:QuartzTeachersUITests`.
-- **Quit Plantoir before the UI target** — `StateDirectoryUITests` skips
-  while any copy is running, because that copy's writes to the real trail
-  cannot be told from a leak. Every UI test now launches through
+- **The UI target runs with Plantoir open** — `StateDirectoryUITests` reads
+  the test copy's own record of what it wrote (#985), and skips only when
+  something changed that the record cannot answer for. Every UI test launches through
   `IsolatedLaunch` with `--state-dir` (#154), so it no longer writes the real
   trail or preferences — except the marketing captures, which drive the real
   toolchain on purpose.

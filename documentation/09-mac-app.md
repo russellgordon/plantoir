@@ -18847,14 +18847,9 @@ longer the same process: either the launch ended a Plantoir the run did
 not start, or whoever opened it quit it at that moment (the message says
 both, #985). It never skips, quits or relaunches that copy; a copy at another
 path otherwise does not touch these tests (element queries go to the
-launched bundle), so they run beside it. **One skip is left as it was, for
-Russell to rule on:** `StateDirectoryUITests.testALaunchKeepsItsStateInItsOwnFolder`
-skips while any Plantoir of this account is open, because it asserts that
-the teacher's REAL trail, preferences and Application Support did not
-change during the launch, and another copy's own writes to them cannot be
-told apart from a leak without a design change (attributing each write to
-a process). Before #978c the way to run the target was to quit the
-teacher's Plantoir first; an agent must not do that. *Rejected: giving the
+launched bundle), so they run beside it. `StateDirectoryUITests` skipped
+while one was open until #985 (Russell, 2026-12-23: "a recorder in the test
+copy"); see "The recorder" below. *Rejected: giving the
 test build its own bundle identifier*: a project change to every Debug
 build, which is also the build the Dock opens. The marketing captures make
 their own `XCUIApplication`, are opt-in and drive the real toolchain, and
@@ -19070,8 +19065,41 @@ at stake), selects a section and quits with ⌘Q so the quit path runs. Then the
 POSITIVE controls: the redirected trail has lines, the redirected preferences
 (found through the note) hold `assistantAsksBeforeChanging` (polled 10 s: `cfprefsd` flushes lazily).
 Then the negative half: every real item unchanged, polled the same 10 s. It
-skips when another Plantoir is running — that copy's writes could not be told
-apart from a leak — and never quits the teacher's copy to make room.
+never quits the teacher's copy, and runs whether or not it is open.
+
+**The recorder (#985).** `RealWriteRecorder` (`Models/RealWriteRecorder.swift`,
+Debug builds only) starts first thing in `PlantoirMain`, and only when a launch
+gives both `--state-dir` and `--ui-test-record-real-writes <file>`; any other
+launch makes none of it. It writes one line per thing this copy changes in the
+real home outside its state folder. macOS's file events mark a change made by
+the listening process (`kFSEventStreamCreateFlagMarkSelf`). Measured
+2026-12-23, macOS 26.6:
+
+| Write | Seen as this copy's own? |
+|---|---|
+| Append, atomic write, rename, `setAttributes`, delete, `mmap` | Yes, whichever call makes it. |
+| A child process's write, or another program's | No: reported unmarked. |
+| Both to one file, either order, with 0 s and 1 s of coalescing; one own write among 3,000 of another's | Yes: the two are never merged into one event. |
+| A file held open | Only when it closes, so files still open for writing at the end are listed (`held`). |
+| A setting through `UserDefaults` | Not as a file (the preferences daemon writes it). `didChangeNotification` is posted for this process's changes only, so the keys that differ then are listed by name (`setting`). |
+| A setting through `CFPreferences` | **Not seen**: no notice. |
+| Whether a child was started | Yes, from the kernel (`NOTE_FORK`): `child`. What it wrote is **not seen**. |
+
+The end is certain, not timed: the recorder finishes from `atexit`, after the
+whole quit path, by making an empty file in the state folder and waiting for
+that file's own event, which comes after every earlier one. Then it writes
+`finished`; without that line the test fails.
+
+The verdict (`RealWriteRecord.verdict`): a real Plantoir file in the record
+fails the test whoever else is running. With no other Plantoir open, any
+difference fails it, as before. With one open, a changed file the record does
+not name is that copy's. **What is still skipped, by name, and only when such a
+thing did change with another Plantoir open:** a real setting, since the
+preferences daemon writes everybody's; the main window's saved frame, for the
+same reason; and a file, when the copy under test had started another process
+or macOS dropped events. It is a skip after every other check has passed, never
+a pass. A program macOS starts itself, rather than the app, is not a child and
+is not recorded.
 
 **AppKit's own bookkeeping is put back (#361, v1.4.1).** AppKit and SwiftUI
 write their window frames, split-view positions and open/save panel folders
