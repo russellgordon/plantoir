@@ -242,18 +242,40 @@ def school_year(course_dir):
     return stored
 
 
+def _copy_number(stored):
+    """
+    The number of a second copy ("ICS3U 2", #1002), or None for the first.
+
+    A whole number of 2 or more and nothing else: `bool` is an `int` in
+    Python, so `true` is turned away by name.
+    """
+    if isinstance(stored, bool) or not isinstance(stored, (int, float)):
+        return None
+    if stored != stored // 1 or stored < 2:
+        return None
+    return int(stored)
+
+
 def display_code(course_dir) -> str:
     """
-    The code a TEACHER reads — `ICS3U`, not the folder name `ICS3U-2025`.
+    The name a TEACHER reads — `ICS3U`, not the folder name `ICS3U-2025`, and
+    `ICS3U 2` for a second copy in one group.
+
+    For a sentence only. The site's title and a printed page's corner keep the
+    real code (`build_site.displayed_course_code`).
 
     The folder and `course_code` disagree on purpose for a reference course and
     nowhere else. Falls back to the folder name when the config says nothing,
     because a sentence naming nothing at all is worse than one naming a folder.
     """
-    recorded = _config(course_dir).get("course_code")
-    if isinstance(recorded, str) and recorded.strip():
+    config = _config(course_dir)
+    recorded = config.get("course_code")
+    if not isinstance(recorded, str) or not recorded.strip():
+        return Path(course_dir).name
+    number = _copy_number(config.get("reference_copy_number"))
+    if number is None or not is_reference(course_dir):
         return recorded.strip()
-    return Path(course_dir).name
+    return f"{recorded.strip()} {number}"
 
 
 def why_cannot_tell(course_dir) -> str:

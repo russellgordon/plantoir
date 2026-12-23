@@ -1176,7 +1176,7 @@ final class AppRulesContractTests: XCTestCase {
         let section: [String: Any] = try XCTUnwrap(rules["outsideAgents"] as? [String: Any])
         let block: [String: Any] = try XCTUnwrap(section["greetingReferenceCourses"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["listCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 10)
+        XCTAssertGreaterThanOrEqual(cases.count, 11)
         let root: URL = URL(fileURLWithPath: "/pretend/courses", isDirectory: true)
 
         for testCase in cases {
@@ -1613,6 +1613,9 @@ final class AppRulesContractTests: XCTestCase {
         }
         if let year = entry["referenceSchoolYear"] as? Int {
             values["reference_school_year"] = year
+        }
+        if let copyNumber = entry["copyNumber"] as? Int {
+            values["reference_copy_number"] = copyNumber
         }
         return Course(
             code: folder,

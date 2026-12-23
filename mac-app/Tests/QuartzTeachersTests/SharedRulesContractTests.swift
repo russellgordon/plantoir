@@ -432,10 +432,17 @@ final class SharedRulesContractTests: XCTestCase {
                 to: root.appendingPathComponent(launcher), atomically: true, encoding: .utf8
             )
         }
-        for entry in try XCTUnwrap(section["courses"] as? [[String: String]]) {
-            try makeCourseFolder(
-                code: try XCTUnwrap(entry["code"]), name: try XCTUnwrap(entry["name"]), in: root
-            )
+        for entry in try XCTUnwrap(section["courses"] as? [[String: Any]]) {
+            let folder: String = try XCTUnwrap(entry["code"] as? String)
+            try makeCourseFolder(code: folder, name: try XCTUnwrap(entry["name"] as? String), in: root)
+            if entry["keptForReference"] as? Bool == true {
+                let settingsURL: URL = root.appendingPathComponent("courses/\(folder)/course_config.json")
+                let configuration: CourseConfiguration = try CourseConfiguration(contentsOf: settingsURL)
+                configuration.values["course_code"] = try XCTUnwrap(entry["courseCode"] as? String)
+                configuration.keptForReference = true
+                configuration.referenceCopyNumber = entry["copyNumber"] as? Int
+                try configuration.write(to: settingsURL)
+            }
         }
         workspace.chooseWorkspace(at: root)
 

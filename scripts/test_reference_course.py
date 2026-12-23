@@ -192,6 +192,20 @@ class TheMarker(unittest.TestCase):
             "ADA1O-REF"
         )
 
+    def test_a_second_copy_is_named_with_its_number(self):
+        # #1002: the refusal is a sentence a teacher reads, so it says the
+        # name on the sidebar's row. Every row of the contract's shownCases.
+        cases = _rules()["copyNumber"]["shownCases"]
+        self.assertEqual(len(cases), 9)
+        for index, case in enumerate(cases):
+            values = {"course_code": case["code"], "kept_for_reference": case["keptForReference"]}
+            if "stored" in case:
+                values["reference_copy_number"] = case["stored"]
+            self.assertEqual(
+                reference_course.display_code(self._course(values, "CASE%d" % index)),
+                case["expect"], case["name"]
+            )
+
 
 @unittest.skipUnless(HAS_BASH, "needs a bash that can reach a scratch folder")
 class ThreeReadersAgree(unittest.TestCase):

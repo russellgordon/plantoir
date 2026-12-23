@@ -125,7 +125,7 @@ final class ReferenceCopyNumberTests: XCTestCase {
 
     func testEveryGivenCaseHolds() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try rules()["givenCases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 7, "a case was added or lost; the README census counts them")
+        XCTAssertEqual(cases.count, 8, "a case was added or lost; the README census counts them")
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             var shelved: [ReferenceCourseRule.Shelved] = []
