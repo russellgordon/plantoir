@@ -27,6 +27,7 @@ Stdlib only. The compile cases skip, saying so, without tectonic or
 Poppler; Windows' PythonToolchainTests discovers this file.
 """
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -59,9 +60,14 @@ def starter_preamble():
     return text[text.index("\\documentclass"):text.index("\n\\begin{document}") + 1]
 
 
+def run_text(command, **options):
+    """A tool's output as text. Every tool here writes UTF-8, whatever this
+    computer's own encoding is (cp1252 on Windows, #910)."""
+    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", **options)
+
+
 def run_checker(*arguments):
-    return subprocess.run([sys.executable, "-B", str(CHECKER)] + [str(argument) for argument in arguments],
-                          capture_output=True, text=True, timeout=120)
+    return run_text([sys.executable, "-B", str(CHECKER)] + [str(argument) for argument in arguments], timeout=120)
 
 
 def fill_in(text):
@@ -72,13 +78,17 @@ def fill_in(text):
 
 
 def compile_tex(folder, name):
-    result = subprocess.run(["tectonic", name], cwd=folder, capture_output=True, text=True, timeout=600)
+    result = run_text(["tectonic", name], cwd=folder, timeout=600)
     return result.returncode, result.stdout + result.stderr
 
 
 def pdf_text(path):
-    return subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True,
-                          timeout=60).stdout
+    """The words on a PDF. Raises when they could not be read, so two copies
+    that both failed are never found equal (#910)."""
+    result = run_text(["pdftotext", "-layout", str(path), "-"], timeout=60)
+    if result.returncode != 0 or not result.stdout:
+        raise AssertionError("pdftotext read nothing from " + str(path) + ": " + str(result.stderr))
+    return result.stdout
 
 
 class TheContractNamesWhatShips(unittest.TestCase):
@@ -130,6 +140,15 @@ class TheContractNamesWhatShips(unittest.TestCase):
 
 class TheCheckerChecksItself(unittest.TestCase):
 
+    def test_the_checker_names_a_file_in_any_language(self):
+        """On Windows a pipe is cp1252 unless the checker says otherwise: a name
+        outside it stopped the checker with an error (#910)."""
+        environment = dict(os.environ, PYTHONUTF8="0", PYTHONIOENCODING="cp1252")
+        result = subprocess.run([sys.executable, "-B", str(CHECKER), "Équations 数学.tex"],
+                                capture_output=True, env=environment, timeout=120)
+        self.assertIn("check_handout: no file Équations 数学.tex", result.stdout.decode("utf-8"),
+                      result.stderr.decode("utf-8", "replace"))
+
     def test_self_test(self):
         result = run_checker("--self-test")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -166,11 +185,22 @@ class EveryStarterAndPatternCompilesAndPasses(unittest.TestCase):
         for name in self.outputs:
             self.assertTrue((self.folder / (name[:-4] + ".pdf")).exists(), name)
 
+    def test_words_that_could_not_be_read_are_a_failure(self):
+        with self.assertRaises(AssertionError):
+            pdf_text(self.folder / "Not There.pdf")
+
+    def test_the_checker_never_reads_a_tool_in_the_computers_own_encoding(self):
+        """`-X warn_default_encoding` warns on any computer where Windows would
+        read a tool's UTF-8 as cp1252 (#910); here the warning is an error."""
+        result = run_text([sys.executable, "-B", "-X", "warn_default_encoding", "-W", "error::EncodingWarning",
+                           str(CHECKER), str(self.folder / "Handout.tex")], timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_letter_paper_in_latin_modern(self):
         for pdf in sorted(self.folder.glob("*.pdf")):
-            info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout
+            info = run_text(["pdfinfo", str(pdf)]).stdout
             self.assertRegex(info, r"Page size:\s+612 x 792", pdf.name)
-            fonts = subprocess.run(["pdffonts", str(pdf)], capture_output=True, text=True).stdout
+            fonts = run_text(["pdffonts", str(pdf)]).stdout
             self.assertIn("LMRoman", fonts, pdf.name)
 
     def test_the_student_copy_holds_no_answer_and_the_key_holds_them(self):
