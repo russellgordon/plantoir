@@ -328,6 +328,31 @@ public class ReDateTests : IDisposable
         Assert.Empty(next.Changing);
     }
 
+    /// <summary>A sheet that lists a day twice, or out of order, gives its
+    /// distinct days in date order, as the mac's list of dates does, and as they
+    /// are written down: so the next re-date moves nothing. MUST FAIL with the
+    /// sheet's rows taken as they come (#1118 re-review, R1).</summary>
+    [Fact]
+    public void ADayListedTwiceIsOneClassDay()
+    {
+        Class("Unit 1, Day 1", "2025-09-08");
+        Class("Unit 1, Day 2", "2025-09-09");
+        Class("Unit 1, Day 3", "2025-09-10");
+        var workspace = Open();
+        var sheet = Timetable.FromDates(new DateOnly[] { new(2026, 10, 20), new(2026, 10, 13), new(2026, 10, 13) }, "a sheet");
+
+        var plan = workspace.PlanReDate("ICS3U", 1, sheet, Array.Empty<string>(), Array.Empty<int>());
+
+        Assert.Equal(new DateOnly[] { new(2026, 10, 13), new(2026, 10, 20), new(2026, 10, 20) }, plan.Dates.Select(d => d.New));
+        Assert.Equal(1, plan.Overflowing);
+        Assert.Equal(0, plan.SpareDates);
+        Assert.Equal("Unit 1, Day 3", Assert.Single(plan.Dates, d => d.Unpublishes).Title);
+        workspace.ApplyReDate(plan);
+        var onFile = TimetableMemory.Read(_folder, "ICS3U", 1)!;
+        Assert.Empty(workspace.PlanReDate("ICS3U", 1, Timetable.FromDates(onFile.Dates, onFile.Source),
+            Array.Empty<string>(), Array.Empty<int>()).Changing);
+    }
+
     /// <summary>Re-dating one class leaves a page an earlier class uses first on
     /// its day, and the year-round pages on the first day of class: the classes
     /// not in the call still count, at the dates they have. A page only the moved
@@ -590,6 +615,25 @@ public class ReDateTests : IDisposable
         Assert.Contains("created: 2026-10-13", Read("section1/index.md"));
         Assert.Contains("# Most Recent Class", Read("section1/index.md"));   // body untouched
         await Task.CompletedTask;
+    }
+
+    /// <summary>A folder's landing page that Key Links points at is left alone, as
+    /// on the mac, though the link leads to it. MUST FAIL with landing pages taken
+    /// for year-round pages (#1118 re-review, R3).</summary>
+    [Fact]
+    public void AFoldersLandingPageKeyLinksPointsAtIsLeftAlone()
+    {
+        Class("Unit 1, Day 1", "2026-09-08");
+        Write("section1/Key Links.md", "publish: true\ncreated: 2025-08-01T07:00:00.000-0400", "- [[Setup/index]]");
+        Material("Setup/index.md", "2025-08-01");
+        string course = Path.Combine(_folder, "courses", "ICS3U");
+        var leadsTo = Assert.Single(WikiLinks.Resolve(WikiLinks.PageLinks("- [[Setup/index]]"), course, 1,
+            Path.Combine(course, "section1", "Key Links.md")));
+        Assert.Equal(LinkOutcome.Resolved, leadsTo.Outcome);
+
+        var plan = Open().PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 1" }, new[] { 1 });
+
+        Assert.Equal("Key Links", Assert.Single(plan.Reference).Title);
     }
 
     /// <summary>With no class published the front page's rule has nothing to
