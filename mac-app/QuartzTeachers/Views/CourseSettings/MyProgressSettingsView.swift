@@ -43,6 +43,11 @@ struct SuccessCriteriaHeadingsTable: View {
     /// `Table` still takes keys.
     @Environment(\.isEnabled) var isEnabled: Bool
 
+    /// Holds the headings back while a row is typed in. Told here, by the
+    /// row's edit beginning and ending, and not from the box in the cell
+    /// (`writtenWhenTheEditEnds`): from there a keystroke was written.
+    @Environment(\.settingsAutosave) var autosave: SettingsAutosave?
+
     // MARK: - Computed properties
 
     var title: String {
@@ -90,6 +95,21 @@ struct SuccessCriteriaHeadingsTable: View {
         .onChange(of: editWithTheKeyboard) { (before: UUID?, now: UUID?) in
             if let before, before != now {
                 list.endEdit(before)
+            }
+        }
+        .onChange(of: list.edit?.id) { (before: UUID?, now: UUID?) in
+            // The new row first, so that one is always held while typed in.
+            if let now {
+                autosave?.editBegan(field: now, key: SuccessCriteriaHeadingsList.key)
+            }
+            if let before {
+                autosave?.fieldWasLeft(field: before)
+            }
+        }
+        .onDisappear {
+            if let edit = list.edit {
+                list.endEdit(edit.id)
+                autosave?.fieldWasLeft(field: edit.id)
             }
         }
         .onChange(of: configuration.successCriteriaHeadings) { (before: [String], after: [String]) in
@@ -160,7 +180,6 @@ struct SuccessCriteriaHeadingsTable: View {
         .labelsHidden()
         .borderedTextField()
         .focused($editWithTheKeyboard, equals: edit.id)
-        .writtenWhenTheEditEnds(SuccessCriteriaHeadingsList.key)
         .onSubmit {
             list.endEdit(edit.id)
         }
