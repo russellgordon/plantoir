@@ -4357,16 +4357,20 @@ playground += "\n```swift run\n" + (gate / "13-prompt.swift").read_text(encoding
     "```swift run\nprint(\"hidden swift\")\n```\n", encoding="utf-8")
 # #567: Plain Code Fixture - named without "Runner", which the runner check
 # below refuses on any plantoir: error: line - holds a fence left open in a
-# list item and then a runnable Swift block. The build's fence reader reads
-# the Swift block as part of the open fence, so it is never compiled; the
-# site's parser closes that fence at the end of its list item and finds the
-# block, whose key is not in the build's list: plain code, a plantoir: error:
-# line, and ONE runnableCodeShownAsPlainCode folder problem from the site's
-# build (siteHealth.checks). Swift because this site carries Python's engine,
-# which would run a Python block there anyway.
+# list item and then a runnable Swift block. The </kbd> alone on its line, with
+# no empty line before the list, is what makes the build and the site differ:
+# the site's parser is irregular after such a tag, so the build reads the page
+# with its plain walk (markdown_code.fenced_blocks_the_site_shows, #937), which
+# takes the Swift block as part of the open fence, and it is never compiled.
+# Without the tag the build ends that fence with its list item, as the site
+# does, and the block simply runs. The site finds the block, whose key is not
+# in the build's list: plain code, a plantoir: error: line, and ONE
+# runnableCodeShownAsPlainCode folder problem from the site's build
+# (siteHealth.checks). Swift because this site carries Python's engine, which
+# would run a Python block there anyway.
 (course / "Plain Code Fixture.md").write_text(
     "---\ntitle: Plain Code Fixture\ncodeRunner: true\n---\nA fence left open (plantoir-plain-code-567).\n\n"
-    "- step one\n  ```python\n  print(1)\n- step two\n\n"
+    "Press <kbd>Tab\n</kbd>\n- step one\n  ```python\n  print(1)\n- step two\n\n"
     "```swift run\nprint(\"plain code 567\")\n```\n", encoding="utf-8")
 # #583: live input. Live Plain Link: a plain page linking to the Runner
 # Playground (the site's own link across the isolation line, one way); Live
