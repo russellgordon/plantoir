@@ -307,7 +307,7 @@ final class RemoveGroupTests: XCTestCase {
         try await removeTheGroup(in: workspace)
         // Past the greyed item, the removal's own look.
         let result: ScheduledDeployCleanup.GroupRemovalResult = await ScheduledDeployCleanup.removeGroup(
-            withID: RemoveGroupTests.groupID, courses: courses, coursesDirectoryURL: coursesURL, runner: FakeLaunchControl()
+            withID: RemoveGroupTests.groupID, named: RemoveGroupTests.groupName, courses: courses, coursesDirectoryURL: coursesURL, runner: FakeLaunchControl()
         )
 
         XCTAssertFalse(result.didRemove, "a course was removed from under an Undo")
@@ -321,9 +321,10 @@ final class RemoveGroupTests: XCTestCase {
     }
 
     /// Another program building or deploying a course: found after the
-    /// taking, so every lease is let go again. An outside assistant's session
+    /// taking, so it is said, with the group's name (ruling 57), and every
+    /// lease is let go again. An outside assistant's session
     /// holds back no removal (#458).
-    func testAnotherProgramsBuildLeavesTheGroupAloneAndAnAssistantDoesNot() async throws {
+    func testAnotherProgramsBuildIsSaidWithTheGroupsNameAndAnAssistantHoldsNothingBack() async throws {
         let workspace: WorkspaceModel = freshWorkspace()
         let leases: UndoHoldsTheLeaseTests = UndoHoldsTheLeaseTests()
         try leases.writeLeaseOfAnotherProgram(
@@ -333,7 +334,12 @@ final class RemoveGroupTests: XCTestCase {
         try await removeTheGroup(in: workspace)
 
         XCTAssertEqual(courseCodes(in: freshWorkspace()).count, 3, "removed from under another program's build")
-        XCTAssertNil(workspace.referenceGroupProblem)
+        XCTAssertEqual(
+            workspace.referenceGroupProblem?.sentence,
+            "From colleagues could not be removed because another change to From colleagues is still being made.\n\n"
+                + "Wait a moment for it to finish, then try again."
+        )
+        workspace.referenceGroupProblem = nil
         XCTAssertEqual(UndoHoldsInThisCopy.now().held, [])
 
         let leaseURL: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesURL).appendingPathComponent(
@@ -345,6 +351,31 @@ final class RemoveGroupTests: XCTestCase {
         )
         try await removeTheGroup(in: workspace)
         XCTAssertEqual(courseCodes(in: freshWorkspace()), [RemoveGroupTests.keptFolder])
+    }
+
+    /// The Undo list held by another change: the sentence names the group,
+    /// never its first course (ruling 57).
+    func testABusyListIsSaidWithTheGroupsName() async throws {
+        let before: [String: Data] = try snapshot()
+        let workspace: WorkspaceModel = freshWorkspace()
+        try FileManager.default.createDirectory(
+            at: listFolder.appendingPathComponent("list"), withIntermediateDirectories: true
+        )
+        let descriptor: Int32 = open(journal().lockFileURL.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+        defer {
+            close(descriptor)
+        }
+        XCTAssertEqual(flock(descriptor, LOCK_EX | LOCK_NB), 0, "the test holds the list's lock")
+
+        try await removeTheGroup(in: workspace)
+
+        XCTAssertEqual(
+            workspace.referenceGroupProblem?.sentence,
+            "From colleagues could not be removed because another change is still being made.\n\n"
+                + "Wait a moment for it to finish, then try again."
+        )
+        assertSame(try snapshot(), before)
+        assertNothingIsHeld("after the refusal")
     }
 
     // MARK: - Functions: tests, the removal

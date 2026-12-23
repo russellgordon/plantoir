@@ -228,7 +228,7 @@ extension WorkspaceModel {
         }
         let leaving: [Course] = referenceCourses(in: group)
         let result: ScheduledDeployCleanup.GroupRemovalResult = await ScheduledDeployCleanup.removeGroup(
-            withID: id, courses: leaving, coursesDirectoryURL: coursesDirectoryURL, runner: runner
+            withID: id, named: group.title, courses: leaving, coursesDirectoryURL: coursesDirectoryURL, runner: runner
         )
         if result.wasHeld {
             return
@@ -279,8 +279,8 @@ extension WorkspaceModel {
 
 /// Remove Group, and Redo Remove Group, while a course of the group is open
 /// in Obsidian: greyed, in both directions, by this one rule (#1002, H11).
-/// A stopgap until Russell rules whether to ask instead, as Remove Course
-/// does; a ruling changes this and nothing else.
+/// Both stay greyed until Obsidian closes the course, and nothing is asked
+/// (Russell's ruling 50, 2026-12-23).
 nonisolated enum ReferenceGroupObsidianHold {
 
     // MARK: - Functions

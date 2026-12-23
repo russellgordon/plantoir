@@ -422,6 +422,7 @@ enum ScheduledDeployCleanup {
     /// result are the courses a deploy set for later was turned off for.
     static func removeGroup(
         withID groupID: String,
+        named groupName: String,
         courses: [Course],
         coursesDirectoryURL: URL,
         runner: LaunchControlRunning = LaunchControl()
@@ -464,8 +465,11 @@ enum ScheduledDeployCleanup {
                 CourseActivity.endUndoMove(lease)
             }
         }
+        // Known only now, so no menu item could be greyed by it: it is said.
         if await isAnyBuiltElsewhere(leases) {
-            return GroupRemovalResult(wasHeld: true)
+            return GroupRemovalResult(problem: RefusedForAnotherChange.said(
+                RefusedForAnotherChange.removeGroup(group: groupName, listIsBusy: false)
+            ))
         }
         do {
             try await CourseArchiver.archiveAndRemoveGroup(
@@ -482,9 +486,9 @@ enum ScheduledDeployCleanup {
             if let refusal = error as? ReferenceShelfRefusal {
                 return GroupRemovalResult(problem: refusal.sentence)
             }
-            if RefusedForAnotherChange.isAnotherChangeUnderWay(error), let first = courses.first {
-                return GroupRemovalResult(problem: RefusedForAnotherChange.said(RefusedForAnotherChange.removeCourse(
-                    course: first.displayCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                return GroupRemovalResult(problem: RefusedForAnotherChange.said(RefusedForAnotherChange.removeGroup(
+                    group: groupName, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
                 )))
             }
             guard let first = plannedByCourse.first else {
@@ -572,8 +576,8 @@ enum ScheduledDeployCleanup {
         /// Why nothing was removed, in words for the teacher.
         var problem: String?
 
-        /// True when a course of the group was held by other work, so nothing
-        /// was removed and nothing is said: Remove Group is greyed meanwhile.
+        /// True when this copy of Plantoir held a course of the group for
+        /// other work, so nothing was removed and nothing is said: Remove Group is greyed meanwhile.
         var wasHeld: Bool = false
     }
 

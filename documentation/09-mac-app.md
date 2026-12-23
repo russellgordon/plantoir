@@ -13040,10 +13040,12 @@ failure before the step takes the new archives away again.
 Every course of the group is held whole, all or none, from the first look until
 the removal ends (`ScheduledDeployCleanup.removeGroup`, the lease its Undo takes,
 #1127): while one course is zipped, Preview, Back Up Now and Remove Course are
-greyed on the others too, and other programs see the lease. If one is held
-already, nothing is removed and nothing is said; Remove Group is greyed by the
-same look. The one hold the menu cannot show is another program's build or
-deploy, whose lease is read from disk after the press.
+greyed on the others too, and other programs see the lease. If this
+copy of Plantoir holds one already, nothing is removed and nothing is said;
+Remove Group is greyed by the same look. Another program's build or deploy is
+known only after the press, when its lease is read from disk, so it is said:
+`RefusedForAnotherChange.removeGroup`, Remove Course's sentence with the
+group's name (ruling 57), which a busy Undo list says too.
 
 `archivedGroups` in `reference-shelf.json` says which group each archive's
 course was in, for Archived to draw (1002-c). Restore takes its entry out in
@@ -13053,8 +13055,8 @@ of a missing folder is, so Undo Delete Archive finds it still there.
 
 Remove Group is greyed while a course of the group is busy or open in
 Obsidian, and Redo Remove Group while one is open in Obsidian: both by
-`ReferenceGroupObsidianHold.greys`, a stopgap (H11) until Russell rules whether
-to ask instead. What is open is read again whenever Plantoir comes to the
+`ReferenceGroupObsidianHold.greys`, until Obsidian closes the course, with
+nothing asked (Russell's ruling 50). What is open is read again whenever Plantoir comes to the
 front, and once more at the press.
 
 **Where it is stored, and why there.** `courses/.internal/reference-shelf.json`
