@@ -851,6 +851,15 @@
         "why" : "A teacher pastes the address bar. Everything from the first slash is a path, not a host."
       },
       {
+        "expectNormalized" : "notes.example.ca",
+        "input" : "HTTPS://notes.example.ca/",
+        "why" : "A scheme means the same in capitals (#986)."
+      },
+      {
+        "expectNormalized" : "notes.example.ca",
+        "input" : "Http://notes.example.ca"
+      },
+      {
         "expectNormalized" : "",
         "input" : ""
       }
