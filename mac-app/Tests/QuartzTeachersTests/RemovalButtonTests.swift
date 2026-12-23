@@ -3,76 +3,99 @@ import XCTest
 @testable import QuartzTeachers
 
 /// The sidebar's − button, driven end to end in the real window: select a
-/// course, press the button through the accessibility tree, and require
-/// the confirmation alert to actually appear. Guards against presentation
-/// regressions — the alert logic can be perfect while the alert itself
-/// never shows.
+/// course, press the button through the accessibility tree, and the course goes
+/// to Archived at once, with nothing asked (#1002, Round 42 number 3; Edit >
+/// Undo takes it back). Until #1002 the same press had to show a question, and
+/// this test guards the same thing it did then: a − that does nothing.
+///
+/// The one removal still asked about, a course open in Obsidian, is in
+/// `RemoveAndRestoreAskNothingTests` and `RemoveCourseAsksAboutObsidianTests`.
+@MainActor
 final class RemovalButtonTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    /// The Undo list, builds and deploys set for later, all of the test's own.
+    private var ownFolder: URL = FileManager.default.temporaryDirectory
 
     // MARK: - Functions
 
-    @MainActor
-    func settle(seconds: Double = 0.8) async {
-        try? await Task.sleep(for: .seconds(seconds))
+    override func setUp() async throws {
+        ownFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("removal-button-\(UUID().uuidString)", isDirectory: true)
+        for name in ["LaunchAgents", "scheduled"] {
+            try FileManager.default.createDirectory(
+                at: ownFolder.appendingPathComponent(name), withIntermediateDirectories: true
+            )
+        }
+        UndoJournalLocation.folderOverride = ownFolder.appendingPathComponent("list", isDirectory: true)
+        BuildOutputLocation.buildsRootOverride = ownFolder.appendingPathComponent("builds")
+        ScheduledDeploy.launchAgentsDirectoryOverride = ownFolder.appendingPathComponent("LaunchAgents")
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = ownFolder.appendingPathComponent("scheduled")
     }
 
-    @MainActor
-    func testMinusButtonAsksBeforeRemoving() async throws {
+    override func tearDown() async throws {
+        UndoJournalLocation.folderOverride = nil
+        BuildOutputLocation.buildsRootOverride = nil
+        ScheduledDeploy.launchAgentsDirectoryOverride = nil
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
+        try? FileManager.default.removeItem(at: ownFolder)
+    }
+
+    /// Waits until `condition` holds, or five seconds have passed.
+    private func wait(until condition: () -> Bool) async throws -> Bool {
+        let end: Date = Date(timeIntervalSinceNow: 5)
+        while Date() < end {
+            if condition() {
+                return true
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return condition()
+    }
+
+    private func courseCodes(in workspace: WorkspaceModel) -> [String] {
+        var codes: [String] = []
+        for course in workspace.courses {
+            codes.append(course.code)
+        }
+        return codes
+    }
+
+    // MARK: - Tests
+
+    func testMinusButtonRemovesTheCourseAtOnceAndAsksNothing() async throws {
         let fixtureURL: URL = try FixtureWorkspace.materialize()
         removeWhenTestEndsAfterTheWindowLetsGo(fixtureURL)
-        guard let workspace = WorkspaceModel.windowModels.first else {
-            XCTFail("No window model registered; the interface is not on screen")
-            return
-        }
-
+        let workspace: WorkspaceModel = try XCTUnwrap(
+            WorkspaceModel.windowModels.first, "No window model registered; the interface is not on screen"
+        )
         workspace.chooseWorkspace(at: fixtureURL)
-        await settle()
-        XCTAssertFalse(workspace.courses.isEmpty, "Fixture should contain a course")
+        let code: String = try XCTUnwrap(workspace.teachingCourses.first, "Fixture should contain a course").code
+        let archivedBefore: Int = workspace.archivedItems.count
 
         // Select the course, as clicking its sidebar row would.
-        let courseCode: String = workspace.courses[0].code
-        workspace.selection = SidebarSelection.course(courseCode)
-        await settle()
-
+        workspace.selection = SidebarSelection.course(code)
+        defer {
+            workspace.selection = nil
+        }
         try AccessibilityInspector.skipUnlessTheWindowCanBeRead(workspace.window)
-        XCTAssertTrue(AccessibilityInspector.press(identifier: "removeSelectedButton"),
-                      "The − button should be present and enabled with a course selected")
-        await settle()
+        let pressed: Bool = try await wait {
+            return AccessibilityInspector.press(identifier: "removeSelectedButton")
+        }
+        XCTAssertTrue(pressed, "The − button should be present and enabled with a course selected")
 
-        // The desktop can change after the press. If it has, the alert may
-        // already be up, so close it before skipping — the next test must
-        // not find it covering the window.
-        do {
-            try AccessibilityInspector.skipUnlessTheWindowCanBeRead(workspace.window)
-        } catch {
-            await closeTheAlert(in: workspace)
-            throw error
+        let removed: Bool = try await wait {
+            return !courseCodes(in: workspace).contains(code)
         }
-        let labels: [String] = AccessibilityInspector.collectAllLabels()
-        var alertAppeared: Bool = false
-        for label in labels {
-            if label.contains("Remove \(courseCode)?") {
-                alertAppeared = true
-            }
+        XCTAssertTrue(removed, "Pressing − must remove \(code) at once")
+        XCTAssertNil(workspace.removalRequest, "a question is waiting")
+        XCTAssertNil(workspace.window?.attachedSheet, "an alert is on the window")
+        for label in AccessibilityInspector.collectAllLabels() {
+            XCTAssertFalse(label.contains("Remove \(code)?"), "the old question is on screen: \(label)")
         }
-        XCTAssertTrue(alertAppeared,
-                      "Pressing − must show the confirmation alert; labels seen: \(labels.suffix(25))")
-
-        await closeTheAlert(in: workspace)
-    }
-
-    /// Closes the alert so later tests find the window as they left it.
-    @MainActor
-    func closeTheAlert(in workspace: WorkspaceModel) async {
-        _ = AccessibilityInspector.press(identifier: "Cancel")
-        for label in ["Cancel"] where AccessibilityInspector.press(identifier: label) {
-            break
-        }
-        await settle(seconds: 0.3)
-        for window in NSApp.windows where window.isSheet {
-            window.close()
-        }
-        workspace.selection = nil
-        await settle(seconds: 0.3)
+        XCTAssertEqual(workspace.archivedItems.count, archivedBefore + 1, "it is in Archived")
+        let journal: UndoJournal = UndoJournal(folderURL: ownFolder.appendingPathComponent("list", isDirectory: true))
+        XCTAssertEqual(try journal.read().records.count, 1, "Edit > Undo has one step to take it back")
     }
 }
