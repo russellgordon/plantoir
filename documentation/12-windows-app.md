@@ -10532,8 +10532,8 @@ deploy, Remove a downloaded assistant, the synced folder) opened on its
 go-ahead. The same run: Escape while a course was being made closed the
 wizard and stopped the making; Enter on a complete form made nothing.
 
-**The rule** (`DialogButtons.AskWithNoDefault`): a question where a teacher
-could lose work has no default button, and when it opens the focus moves to
+**The rule** (`DialogButtons.AskWithNoDefault`, shown by `DialogButtons.ShowAsync`): a question where a teacher
+could lose work has no default button, and it opens with the focus on
 its Close button, the cancelling one, which Escape already presses
 (`ContentDialog::ExecuteCloseAction` is a click of that button, so
 `CloseButtonClick` runs for Escape too). Enter and Space then press the
@@ -10612,13 +10612,21 @@ made with no window).
 
 **The go-ahead never holds the first focus** (#979's review, put right in
 #1002 f). WinUI gives the first focus to the first focusable button in the
-row, a go-ahead. The helper now sends that first focus to Close as it is given
-(`FocusManager.GettingFocus`, once per dialog, let go when the dialog closes),
-and focuses Close again in `Opened`. No timed wait, no key caught. **Measured
-in the Windows VM, 2026-12-23, why both:** `Opened` alone was not enough. In
-some openings it came before the dialog had loaded, so there was no Close to
-focus, and WinUI's own first focus came after it and stayed on Remove or
-Restore: four runs of five. The earlier answer, a Primary style with
+row, a go-ahead. `DialogButtons.ShowAsync` shows every question marked by
+`AskWithNoDefault` and, on `FocusManager.GettingFocus`, sends each focus that
+comes into the dialog from outside to Close before it lands; one that cannot be
+sent there is cancelled. **What ends it:** the focus having landed in the
+dialog, which it does on Close (`FocusManager.GotFocus`, or a move that already
+starts inside), the person's own click in it, or the dialog's end. The order of `Opened`, `Loaded` and WinUI's first focus does
+not matter, and nothing is focused on `Opened`: such a call could itself be
+taken for the first focus. The event is the app's, so it is joined only while
+the dialog is shown and left in a `finally` (a question that could not be
+shown, because another dialog was up, would otherwise have opened the next
+Rename on Cancel), and only a focus inside that very dialog is moved, as in
+Class Dates. No timed wait, no key caught. **Measured
+in the Windows VM, 2026-12-23:** moving the focus in `Opened` alone was not
+enough. In some openings `Opened` came before the dialog had loaded, and WinUI's
+own first focus stayed on Remove or Restore: four runs of five. The earlier answer, a Primary style with
 `IsTabStop` false until `Opened`, did not hold WinUI off either (the button was
 a tab stop when `Opened` came, and had the focus), and putting a null style
 back lost the button's rounded corners; it is gone.
@@ -10636,7 +10644,8 @@ nothing and only ended the undo.
 **Tests.** `QuestionDialogScanTests` (unit): no Cancel is the default; no
 `ContentDialogButton.None` outside the helper, except the two dialogs that
 open with the cursor in a field of their own (the wizard, Class Dates'
-typed route); the questions asked with no default counted per file; the
+typed route); the questions asked with no default counted per file, each
+shown through the helper, which listens only while it shows one; the
 wizard's two rules; since the review, that the wizard holds Escape back by
 refusing the close and catches no key, that the update offer catches no
 key, that Undo is greyed when nothing would go back, and that the scan sees

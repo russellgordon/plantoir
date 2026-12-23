@@ -693,7 +693,7 @@ public sealed partial class MainWindow : Window
                         // No default, and the focus starts on Cancel, so Enter never quits (#979).
                         DialogButtons.AskWithNoDefault(dialog);
                         AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
-                        quit = await dialog.ShowAsync() == ContentDialogResult.Primary;
+                        quit = await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
                     }
                     finally { _quitQuestionUp = false; }
                     ActivityTrail.Note(ActivityTrail.Event.QuitAskedAboutWorkUnderWay, QuitConfirmation.TrailLine(underWay, quit));
@@ -1898,7 +1898,7 @@ public sealed partial class MainWindow : Window
         DialogButtons.AskWithNoDefault(dialog);
         AutomationProperties.SetAutomationId(dialog, "syncedFolderChoice");
         ContentDialogResult answer;
-        try { answer = await dialog.ShowAsync(); }
+        try { answer = await DialogButtons.ShowAsync(dialog); }
         catch (Exception ex)
         {
             // A dialog that could not be shown (another dialog holds the one

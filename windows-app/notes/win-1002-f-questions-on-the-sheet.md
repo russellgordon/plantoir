@@ -16,9 +16,9 @@ So the order is unchanged: Restore Section N, Restore Whole Course, Cancel. Russ
 ## Choices
 - The title stays the dialog's own plain title (`DialogTitleScanTests`), so it is not the Mac's 17 points and the icon sits beside the sentence under it.
 - Values are not selectable: a selectable text takes the dialog's first focus from Cancel.
-- Found on the way: `AskWithNoDefault` left the focus on the go-ahead in some openings (four runs of five under load), because `Opened` can come before the dialog has loaded. Fixed in the helper, so for every question with no default; the account is in documentation 12, "The go-ahead never holds the first focus".
+- Found on the way: `AskWithNoDefault` left the focus on the go-ahead in some openings (four runs of five under load), because `Opened` can come before the dialog has loaded. Fixed in the helper, so for every question with no default (and again after the review: `DialogButtons.ShowAsync`, no focus call in `Opened`, joined only while shown); the account is in documentation 12, "The go-ahead never holds the first focus".
 - One width, 560: at 540 "Restore Whole Course" was cut short.
-- Pictures: `PLANTOIR_UI_CAPTURE_DIR` and `WindowPicture`, one window, only when asked.
+- Pictures: `PLANTOIR_UI_CAPTURE_DIR` and `WindowPicture`, one window drawn by itself (`PrintWindow`), only when asked.
 
 ## Seen red
 See the hand-back; rows in `vm-tools/guest/win-3b-1-mustfail.json`.

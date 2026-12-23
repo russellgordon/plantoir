@@ -51,9 +51,9 @@ public class QuestionDialogKeysUiTests
     }
 
     /// <summary>
-    /// The go-ahead is held out of the tab order only until the question is
-    /// open (<c>DialogButtons.AskWithNoDefault</c>); after that Tab, pressed
-    /// for real, reaches it. Leaves the focus there, so press no Enter next.
+    /// Only the first focus is kept off the go-ahead
+    /// (<c>DialogButtons.ShowAsync</c>); after that Tab, pressed for real,
+    /// reaches it. Leaves the focus there, so press no Enter next.
     /// </summary>
     internal static void AssertTabReachesTheGoAhead(AutomationElement dialog, string question)
     {

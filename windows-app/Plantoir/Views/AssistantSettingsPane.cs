@@ -472,8 +472,8 @@ public sealed class AssistantSettingsPane
     /// <c>assistantModelChoice.removal.words</c>). Apple's HIG, Alerts: "when
     /// people take an uncommon destructive action that they can't undo, it's
     /// important to display an alert in case they initiated the action
-    /// accidentally." Cancel answers Escape, and no button is the default, so
-    /// Enter does nothing. <see cref="AssistModelStore.Remove"/> is gated
+    /// accidentally." Cancel answers Escape, and no button is the default; the
+    /// focus starts on Cancel, so Enter is Cancel too. <see cref="AssistModelStore.Remove"/> is gated
     /// itself, so an assistant window opened while the question was up still
     /// refuses.
     /// </summary>
@@ -485,7 +485,7 @@ public sealed class AssistantSettingsPane
         dialog.XamlRoot = root;
         try
         {
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await DialogButtons.ShowAsync(dialog) != ContentDialogResult.Primary) return;
         }
         catch (Exception ex)
         {

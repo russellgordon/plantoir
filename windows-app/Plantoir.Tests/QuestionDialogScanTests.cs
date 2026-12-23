@@ -160,19 +160,88 @@ public class QuestionDialogScanTests
         Assert.DoesNotContain("DefaultButton", dialog);
     }
 
-    /// <summary>The helper sets no default AND moves the first focus to the Close button, the one Escape presses.</summary>
-    [Fact]
-    public void TheHelperPutsTheFocusOnCancel()
+    private static string Helper() => File.ReadAllText(Path.Combine(AppFolder, "Views", "DialogButtons.cs")).Replace("\r\n", "\n");
+
+    private static string Method(string source, string signature)
     {
-        string helper = File.ReadAllText(Path.Combine(AppFolder, "Views", "DialogButtons.cs"));
-        Assert.Contains("dialog.DefaultButton = ContentDialogButton.None;", helper);
-        Assert.Contains("FocusTheCloseButton(sender);", helper);
-        // WinUI's own first focus is sent to Close as it is given, so neither go-ahead button
-        // (R43-83: there may be two) holds it and a queued Enter cannot press one (#1002 f).
-        Assert.Contains("FocusManager.GettingFocus += SendTheFirstFocusToClose;", helper);
-        Assert.Contains("args.TrySetNewFocusedElement(close);", helper);
-        Assert.Contains("dialog.Closed += (_, _) => FocusManager.GettingFocus -= SendTheFirstFocusToClose;", helper);
-        Assert.Contains("TemplatePart(dialog, \"CloseButton\") is Control close", helper);
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"not found: {signature}");
+        return source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+    }
+
+    /// <summary>
+    /// A question with no default has its first focus sent to Close as it is
+    /// given, never moved afterwards: a focus call of the helper's own in
+    /// Opened could be taken for the first focus and leave WinUI's to land on
+    /// a go-ahead (#1002 f; R43-83: there may be two).
+    /// </summary>
+    [Fact]
+    public void TheFirstFocusIsSentToCancelBeforeItLands()
+    {
+        string helper = Helper();
+        Assert.Contains("dialog.DefaultButton = ContentDialogButton.None;", Method(helper, "public static void AskWithNoDefault("));
+        Assert.DoesNotContain(".Opened +=", helper);
+        Assert.DoesNotContain(".Focus(", helper);
+        string show = Method(helper, "public static async Task<ContentDialogResult> ShowAsync(");
+        Assert.Contains("comesFromInsideTheDialog: IsInside(dialog, args.OldFocusedElement)", show);
+        Assert.Contains("madeByThePersonsPointer: args.FocusState == FocusState.Pointer", show);
+        Assert.Contains("Named(dialog, \"CloseButton\")", show);
+        // A move WinUI will not redirect is stopped, not let through.
+        Assert.Contains("if (close is null || !args.TrySetNewFocusedElement(close)) args.TryCancel();", show);
+        // Three things end the watch: the rule's no, a focus that has landed in this dialog, the end of the show.
+        Assert.Equal(3, Regex.Matches(show, @"(?<!void )StopListening\(\);").Count);
+        Assert.Matches(@"if \(!DialogFirstFocus\.GoesToTheCancellingButton\([^;]*\)\)\s*\{\s*StopListening\(\);\s*return;", show);
+        Assert.Contains("if (IsInside(dialog, args.NewFocusedElement)) StopListening();", show);
+    }
+
+    /// <summary>
+    /// The event is the app's: joined only for the length of one show and left
+    /// in its finally, so a question that could not be shown (another dialog
+    /// up) leaves nothing that would move the focus in the next dialog; and
+    /// only a focus inside this very dialog is moved, so Rename still opens in
+    /// its name box.
+    /// </summary>
+    [Fact]
+    public void TheHelperListensToTheAppWideFocusEventOnlyWhileItsDialogIsShown()
+    {
+        string helper = Helper();
+        Assert.Equal(2, Regex.Matches(helper, @"FocusManager\.\w+ \+=").Count);
+        Assert.DoesNotContain("FocusManager", Method(helper, "public static void AskWithNoDefault("));
+        string show = Method(helper, "public static async Task<ContentDialogResult> ShowAsync(");
+        Assert.Matches(@"FocusManager\.GettingFocus \+= SendTheFirstFocusToClose;\s*FocusManager\.GotFocus \+= TheFocusHasLanded;\s*try\s*\{\s*return await dialog\.ShowAsync\(\);\s*\}\s*" +
+                       @"finally\s*\{\s*StopListening\(\);\s*\}", show);
+        Assert.Matches(@"void StopListening\(\)\s*\{\s*FocusManager\.GettingFocus -= SendTheFirstFocusToClose;\s*FocusManager\.GotFocus -= TheFocusHasLanded;\s*\}", show);
+        Assert.Contains("if (!IsInside(dialog, args.NewFocusedElement)) return;", show);
+        Assert.Contains("ReferenceEquals(step, dialog)", Method(helper, "private static bool IsInside("));
+    }
+
+    /// <summary>
+    /// Marking a question does nothing until it is shown through the helper:
+    /// the first show after each one is <c>DialogButtons.ShowAsync</c>, or the
+    /// sidebar's own helper, which is that.
+    /// </summary>
+    [Fact]
+    public void EveryQuestionWithNoDefaultIsShownThroughTheHelper()
+    {
+        const string Asked = @"DialogButtons\.AskWithNoDefault\(|FactsQuestionDialog\.Make\(";
+        const string Shown = @"DialogButtons\.ShowAsync\(|\bShowDialogSafelyAsync\(|\bshow\(dialog\)|\w+\.ShowAsync\(";
+        int questions = 0;
+        foreach (string file in Sources())
+        {
+            if (Relative(file) is "Views/DialogButtons.cs" or "Views/FactsQuestionDialog.cs") continue;
+            string text = File.ReadAllText(file);
+            foreach (Match asked in Regex.Matches(text, Asked))
+            {
+                questions++;
+                var shown = new Regex(Shown).Match(text, asked.Index);
+                Assert.True(shown.Success && !(shown.Value.EndsWith(".ShowAsync(") && shown.Value != "DialogButtons.ShowAsync("),
+                    $"{Relative(file)}: a question with no default is shown by \"{shown.Value}\", so its go-ahead takes the first focus");
+            }
+        }
+        Assert.Equal(AskedWithNoDefault.Values.Sum() - 1 + AskedWithFacts.Values.Sum(), questions);   // -1: FactsQuestionDialog's own
+        string sidebar = File.ReadAllText(Path.Combine(AppFolder, "Views", "SidebarPane.xaml.cs")).Replace("\r\n", "\n");
+        Assert.Contains("return await DialogButtons.ShowAsync(dialog);", Method(sidebar, "private async Task<ContentDialogResult?> ShowDialogSafelyAsync("));
+        Assert.Contains("StartOfYearDialog.OfferAsync(folder, course, section, ShowDialogSafelyAsync,", sidebar);
     }
 
     // ---- The New Course wizard (the mac's NewCourseWizardView rules) ----

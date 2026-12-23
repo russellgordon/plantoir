@@ -454,7 +454,7 @@ public sealed partial class MainWindow
             AutomationProperties.SetAutomationId(dialog, "undoRollOverNewWebsite");
             try
             {
-                return await dialog.ShowAsync() == ContentDialogResult.Primary;
+                return await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
             }
             catch (Exception ex)
             {

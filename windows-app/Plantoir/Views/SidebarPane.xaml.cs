@@ -2509,7 +2509,7 @@ public sealed partial class SidebarPane : UserControl
             dialog.XamlRoot = root;
             try
             {
-                return await dialog.ShowAsync();   // folder-check: not needed — this IS the helper every confirmation is shown through; its callers hold the check.
+                return await DialogButtons.ShowAsync(dialog);   // folder-check: not needed — this IS the helper every confirmation is shown through; its callers hold the check.
             }
             catch (Exception ex)
             {
