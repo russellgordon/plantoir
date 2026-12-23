@@ -22,10 +22,11 @@ final class UndoInTheBoxTests: XCTestCase {
         let holds: String
     }
 
-    /// The app's own window makes a field's Undo reach the window's undo
-    /// manager. A bare `NSWindow` does not, unless its delegate gives it one
-    /// (both measured on macOS 26.6): without this, Undo in a field could
-    /// never take back what was typed in the footer, as it can in the app.
+    /// In the app's own window, Undo in a field reaches the window's undo
+    /// manager. A bare `NSWindow` does so only with a delegate that gives it
+    /// one, set once the form is in it (measured on macOS 26.6 against the
+    /// app's window): without this, the tests of Undo from another box would
+    /// pass with the footer's typing left behind.
     @MainActor
     final class UndoOfTheWindow: NSObject, NSWindowDelegate {
 
