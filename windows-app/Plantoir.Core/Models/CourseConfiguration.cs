@@ -2204,9 +2204,17 @@ public sealed class CourseConfiguration
     {
         if (key == "custom_domains") return PutCustomDomainsRight(new CourseConfiguration(lastGood, []));
         if (key != "course_name" || !string.IsNullOrWhiteSpace(CourseName)) return false;
-        CourseName = titleForCode(CourseCode) ?? CourseCode;
+        CourseName = NameShown(CourseName, CourseCode, titleForCode);
         return true;
     }
+
+    /// <summary>
+    /// The course's name, or while it is empty the name a new course with the
+    /// code starts with, else the code itself (<c>course-management.json</c> →
+    /// <c>defaultCourseName.whenEmptied</c>). The section previews use it too.
+    /// </summary>
+    public static string NameShown(string courseName, string courseCode, Func<string, string?> titleForCode) =>
+        string.IsNullOrWhiteSpace(courseName) ? titleForCode(courseCode) ?? courseCode : courseName;
 
     /// <summary>
     /// Every custom domain that cannot be an address goes back to the last

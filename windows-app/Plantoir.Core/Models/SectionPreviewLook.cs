@@ -33,15 +33,11 @@ public sealed record SectionPreviewLook(string SiteTitle, string PageTitle,
         FontChoice fonts = config.Font(section);
         return new SectionPreviewLook(
             siteTitle,
-            CourseConfiguration.ComputedSiteTitle(NameShown(config.CourseName, config.CourseCode, names), config.CourseCode,
+            CourseConfiguration.ComputedSiteTitle(CourseConfiguration.NameShown(config.CourseName, config.CourseCode, names.DefaultName), config.CourseCode,
                                                   section, config.ShowsGradeInTitle(section), marker),
             Colour("light", "#faf8f8"), Colour("dark", "#2b2b2b"), Colour("secondary", "#284b63"),
             fonts.Header, fonts.Body);
     }
-
-    /// <summary>The course's name, or while it is empty the short title looked up for a known code, else the code itself.</summary>
-    private static string NameShown(string courseName, string courseCode, CourseNameCatalog names) =>
-        string.IsNullOrWhiteSpace(courseName) ? names.DefaultName(courseCode) ?? courseCode : courseName;
 
     /// <summary>
     /// The words beside the emoji, as <c>build_site.resolve_header_label</c>
