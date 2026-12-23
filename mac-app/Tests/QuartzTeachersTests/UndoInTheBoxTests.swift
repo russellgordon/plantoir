@@ -113,14 +113,14 @@ final class UndoInTheBoxTests: XCTestCase {
     }
 
     /// A club with every box of Course Settings filled in, as its file has it.
-    func makeClub() throws -> Course {
+    func makeClub(shortLabel: String = UndoInTheBoxTests.shortLabel.holds) throws -> Course {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
         let data: Data = try Data(contentsOf: course.configFileURL)
         var whole: [String: Any] = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         whole["course_code"] = "ROBOT"
         whole["deploy_target"] = "netlify"
         whole[UndoInTheBoxTests.courseName.key] = UndoInTheBoxTests.courseName.holds
-        whole[UndoInTheBoxTests.shortLabel.key] = UndoInTheBoxTests.shortLabel.holds
+        whole[UndoInTheBoxTests.shortLabel.key] = shortLabel
         whole[UndoInTheBoxTests.schoolName.key] = UndoInTheBoxTests.schoolName.holds
         whole[UndoInTheBoxTests.footer.key] = UndoInTheBoxTests.footer.holds
         whole[UndoInTheBoxTests.webAddress.key] = ["sections": ["section1": ["netlify": UndoInTheBoxTests.webAddress.holds]]]
@@ -170,11 +170,15 @@ final class UndoInTheBoxTests: XCTestCase {
     /// Types `typed` as one thing Undo takes back. The group is closed here:
     /// AppKit closes it at the end of a key event, and a test has none.
     func type(_ typed: String, into editor: NSTextView) throws {
-        let undoManager: UndoManager = try XCTUnwrap(editor.undoManager)
         editor.breakUndoCoalescing()
         for character in typed {
             editor.insertText(String(character), replacementRange: editor.selectedRange())
         }
+        try closeTheUndoGroup(of: editor)
+    }
+
+    func closeTheUndoGroup(of editor: NSTextView) throws {
+        let undoManager: UndoManager = try XCTUnwrap(editor.undoManager)
         editor.breakUndoCoalescing()
         while undoManager.groupingLevel > 0 {
             undoManager.endUndoGrouping()
@@ -303,6 +307,43 @@ final class UndoInTheBoxTests: XCTestCase {
 
     func testRedoInASectionsWebAddressBox() async throws {
         try await checkRedoThenLeave(UndoInTheBoxTests.webAddress)
+    }
+
+    // MARK: - A short label longer than the box takes
+
+    /// An older label may be longer than 12. Undo gives back a letter, or
+    /// everything, deleted from it; Redo takes it away again.
+    func testUndoGivesBackWhatWasDeletedFromALongShortLabel() async throws {
+        let long: String = "Robotics and Coding"
+        let box: Box = Box(key: UndoInTheBoxTests.shortLabel.key, holds: long)
+        let course: Course = try makeClub(shortLabel: long)
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let before: Data = try Data(contentsOf: course.configFileURL)
+        let editor: NSTextView = try await startTyping(in: box, of: course, in: window)
+        for left in ["Robotics and Codin", ""] {
+            if left.isEmpty {
+                editor.selectAll(nil)
+            }
+            editor.deleteBackward(nil)
+            try closeTheUndoGroup(of: editor)
+            try await wait("“\(left)” is in the form", until: { return value(of: box, in: course.configuration) == left })
+            choose("undo", in: editor)
+            XCTAssertEqual(editor.string, long, "the box after Undo of “\(left)”")
+            XCTAssertEqual(value(of: box, in: course.configuration), long, "the form after Undo of “\(left)”")
+            choose("redo", in: editor)
+            XCTAssertEqual(editor.string, left, "the box after Redo")
+            XCTAssertEqual(value(of: box, in: course.configuration), left, "the form after Redo")
+            choose("undo", in: editor)
+            XCTAssertEqual(editor.string, long, "the box after the second Undo of “\(left)”")
+        }
+        try await leave(box, of: course, in: window)
+        XCTAssertEqual(value(of: box, in: course.configuration), long)
+        XCTAssertEqual(try Data(contentsOf: course.configFileURL), before)
+        XCTAssertEqual(try stepCount(), 0)
     }
 
     // MARK: - Undo back to what is stored
