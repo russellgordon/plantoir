@@ -295,10 +295,11 @@ public sealed partial class CourseSettingsView : UserControl
     /// front. The write goes on after this returns
     /// (<see cref="SettingsAutosave.WhenEveryWriteEnds"/>).
     /// </summary>
-    internal void WriteWhatIsBeingTyped()
+    /// <param name="afterTheWait">The close comes back after waiting for the writes: see <see cref="SettingsAutosave.EveryEditEnded"/>.</param>
+    internal void WriteWhatIsBeingTyped(bool afterTheWait = false)
     {
         TakeWhatTheEditedFieldHolds();
-        _autosave.EveryEditEnded();
+        _autosave.EveryEditEnded(afterTheWait);
     }
 
     private void TheFieldsAreGone()
@@ -321,8 +322,22 @@ public sealed partial class CourseSettingsView : UserControl
 
     private void WindowActivated(object sender, WindowActivatedEventArgs args)
     {
-        if (args.WindowActivationState == WindowActivationState.Deactivated) WriteWhatIsBeingTyped();
+        if (args.WindowActivationState != WindowActivationState.Deactivated) return;
+        _isLeavingTheFront = true;
+        try { WriteWhatIsBeingTyped(); }
+        finally { _isLeavingTheFront = false; }
     }
+
+    /// <summary>True only while the window leaving the front ends the edit under way.</summary>
+    private bool _isLeavingTheFront;
+
+    /// <summary>
+    /// A web address that could not be kept as the window left the front, and
+    /// its field: nothing of it is written, and it stays there half typed for
+    /// the teacher to come back to (#986 c, the mac's). Enter or leaving the
+    /// field shows the good one.
+    /// </summary>
+    private (string Field, string Text)? _staysHalfTyped;
 
     /// <summary>
     /// An edit has ended: an emptied course name and a custom domain that
@@ -332,9 +347,12 @@ public sealed partial class CourseSettingsView : UserControl
     private void PutRight(string key, JObject lastGood)
     {
         if (!Config.PutRightAtTheEndOfAnEdit(key, lastGood, CourseNameCatalogs.Shared.DefaultName)) return;
-        foreach (TypedField field in _typedFields.Values.ToList())
+        foreach (var (name, field) in _typedFields.ToList())
         {
-            if (field.Key == key) ShowWhatIsKept(field);
+            if (field.Key != key) continue;
+            if (_isLeavingTheFront && key == "custom_domains" && field.Box.FocusState != FocusState.Unfocused)
+                _staysHalfTyped = (name, field.Box.Text);
+            else ShowWhatIsKept(field);
         }
         HeaderName.Text = Config.CourseName;
         ShowThePreviews();
@@ -364,18 +382,25 @@ public sealed partial class CourseSettingsView : UserControl
     {
         TakeWhatTheEditedFieldHolds();
         string? edited = null;
+        string? halfTyped = null;
         int caret = 0;
         foreach (var (name, field) in _typedFields)
         {
             if (field.Box.FocusState == FocusState.Unfocused) continue;
             edited = name;
+            if (_staysHalfTyped == (name, field.Box.Text)) halfTyped = field.Box.Text;
             caret = field.Box.SelectionStart;
             break;
         }
         BuildForm();
         if (edited is null) return;
         FormScroll.UpdateLayout();
-        if (_typedFields.TryGetValue(edited, out TypedField? drawn) && drawn.Box.Focus(FocusState.Programmatic))
+        if (_typedFields.TryGetValue(edited, out TypedField? drawn) && halfTyped is not null)
+        {
+            drawn.Shown.Put(halfTyped);
+            drawn.Box.Text = halfTyped;
+        }
+        if (drawn is not null && drawn.Box.Focus(FocusState.Programmatic))
             drawn.Box.SelectionStart = Math.Min(caret, drawn.Box.Text.Length);
         else _autosave.FieldWasLeft(edited);
     }

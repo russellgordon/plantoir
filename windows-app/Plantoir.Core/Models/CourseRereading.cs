@@ -16,7 +16,9 @@ public static class CourseRereading
         foreach (Course course in reread)
         {
             Course? unsaved = before.FirstOrDefault(earlier =>
-                string.Equals(earlier.Code, course.Code, StringComparison.Ordinal) && earlier.Configuration.HasUnsavedChanges);
+                string.Equals(earlier.Code, course.Code, StringComparison.Ordinal) && earlier.Configuration.HasUnsavedChanges
+                // Never another working folder's course of the same code (#986 c).
+                && string.Equals(Path.GetFullPath(earlier.ConfigFilePath), Path.GetFullPath(course.ConfigFilePath), StringComparison.OrdinalIgnoreCase));
             // The mac's rebaseOnTheFile (M4's review, MEDIUM 1): the kept
             // copy takes the file's every key but the ones typed here, the
             // section list among them (#949 E4).

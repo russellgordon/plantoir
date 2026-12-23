@@ -200,9 +200,14 @@ public sealed class SettingsAutosave
     }
 
     /// <summary>Every edit under way has ended, each field keeping the keyboard: the window closes, leaves the front, or Plantoir quits.</summary>
+    /// <param name="afterTheWait">The close comes back once the writes it waited for have ended: one that failed is not begun again, or it would never end.</param>
     public void EveryEditEnded(bool afterTheWait = false)
     {
-        foreach (string field in _fieldsBeingEdited.Keys.ToList()) EditEnded(field);
+        foreach (string field in _fieldsBeingEdited.Keys.ToList())
+        {
+            StopThePause(field);
+            TakeWhatChanged(_fieldsBeingEdited[field], triesAgain: !afterTheWait);
+        }
     }
 
     /// <summary>The page went away, its fields with it.</summary>
@@ -355,9 +360,10 @@ public sealed class SettingsAutosave
     /// Lines up what differs from the file as ONE change, leaving out every
     /// setting still being typed except <paramref name="finished"/>. A change
     /// a write could not keep goes along with a later one, and is tried again
-    /// by itself only when its own field is finished again.
+    /// by itself only when its own field is finished again and
+    /// <paramref name="triesAgain"/>.
     /// </summary>
-    private void TakeWhatChanged(string? finished)
+    private void TakeWhatChanged(string? finished, bool triesAgain = true)
     {
         if (finished is not null) PutRight(finished);
         JObject current = _current();
@@ -375,7 +381,7 @@ public sealed class SettingsAutosave
             if (held.Contains(key) || JToken.DeepEquals(current[key], written[key])) continue;
             if (IsAsItWas(_leftToTheTeacher, key, current)) continue;
             change.Take(key, current);
-            if (key == finished || !IsAsItWas(_notKept, key, current)) somethingNew = true;
+            if ((key == finished && triesAgain) || !IsAsItWas(_notKept, key, current)) somethingNew = true;
         }
         if (change.Keys.Count == 0 || !somethingNew)
         {
@@ -564,8 +570,11 @@ public sealed class SettingsAutosave
         {
             foreach (string key in change.Keys)
             {
-                // Typed into again: written when that edit ends.
-                if (!_fieldsBeingEdited.ContainsValue(key)) together.Take(key, current);
+                // Typed into since: written when that edit ends. One only
+                // still with the keyboard is written now: after a close or a
+                // quit no later end comes (#986 c).
+                bool isTypedSince = !change.HoldsAsItIsIn(current, key);
+                if (!_fieldsBeingEdited.ContainsValue(key) || !isTypedSince) together.Take(key, current);
             }
             together.AlsoMakes(change.Folders);
         }

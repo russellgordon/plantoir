@@ -126,6 +126,9 @@ public sealed class UpdatePrompts : IUpdatePrompts
                 held = true;
                 await ToolchainReadiness.WhenWritingCopiesFinish();
             }
+            // The same for Course Settings (#986 c), and before the installer
+            // starts: it meets a Plantoir with nothing left to write.
+            await App.FinishWhatIsTypedInEveryWindow();
             Process.Start(new ProcessStartInfo(installerPath, arguments) { UseShellExecute = false });
             App.QuitForUpdate();
         }
