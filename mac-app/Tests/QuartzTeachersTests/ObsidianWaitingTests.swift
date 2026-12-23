@@ -288,12 +288,16 @@ final class ObsidianWaitingTests: XCTestCase {
 
     /// A dropped wait stops listening: cancelling it ends it, with no quit.
     func testCancellingTheWaitEndsIt() async {
+        var ended: Bool = false
         let wait: Task<Void, Never> = Task { @MainActor in
             await FolderActions.waitUntilClosed(notices: NotificationCenter(), running: { return [1] })
+            ended = true
         }
         await settle()
+        XCTAssertFalse(ended, "ended with Obsidian running")
         wait.cancel()
-        await wait.value
+        await settle()
+        XCTAssertTrue(ended, "still waiting after it was cancelled")
     }
 
     /// Nothing running: no wait at all.

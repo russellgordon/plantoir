@@ -88,7 +88,7 @@ The app, Change Deploy Time (#525):
 9. The item in the Section menu, live only with a deploy set and not on a course
    kept for reference; the row's command loses its time. `SubjectMenuLayout.cs`,
    `SubjectMenuRules.cs`, `MainWindow.Menus.cs`, and `SidebarPane.xaml.cs` near
-   line 1276. Build it in the same tree or hold it in `NamedGapLedger`. Its row
+   line 1276, whose comment there becomes false: change it too. Build it in the same tree or hold it in `NamedGapLedger`. Its row
    icons are already apart.
 10. The Undo name: `UndoMenuAnswer.cs` gains `changeDeployTime`, "Change Deploy
     Time"; `TaskScheduling.Step.cs` writes the key "scheduleDeploy" itself, so it
