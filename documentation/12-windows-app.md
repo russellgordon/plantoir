@@ -10480,7 +10480,7 @@ visible, focused Cancel; Escape is Cancel; nothing is hidden and no key is
 caught. Asked this way: the quit question, the synced folder, Remove (course
 or section), Delete a backup, an archive, or the backups ticked, Remove the
 scheduled deploy, Remove a downloaded assistant (D22), the assistant's
-put-back (D1), a Course Settings list entry's Remove, and Get Ready's
+put-back (D1), a Course Settings list entry's Remove (asks nothing since #986), and Get Ready's
 go-ahead (D39, Russell's ruling Q-B). Of these, the six deletes and removals,
 the put-back and Get Ready had **Cancel as the default** until #979, which
 the HIG's Alerts page advises against ("Note that you don't want to make a
