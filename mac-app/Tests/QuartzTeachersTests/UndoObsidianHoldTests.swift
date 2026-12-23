@@ -171,6 +171,7 @@ final class UndoObsidianHoldTests: XCTestCase {
             (action: "installExampleCourse", question: .undoInstallExampleCourse),
             (action: "importForReference", question: .undoImportForReference),
             (action: "keepACopyForReference", question: .undoKeepACopyForReference),
+            (action: "restoreFromArchive", question: .undoRestoreFromArchive),
         ]
         let place: String = root.appendingPathComponent("courses/HIST1O").path
         for kind in kinds {
@@ -241,6 +242,7 @@ final class UndoObsidianHoldTests: XCTestCase {
             (key: "undoInstallExampleCourseObsidianQuestion", question: .undoInstallExampleCourse),
             (key: "undoImportForReferenceObsidianQuestion", question: .undoImportForReference),
             (key: "undoKeepACopyForReferenceObsidianQuestion", question: .undoKeepACopyForReference),
+            (key: "undoRestoreFromArchiveObsidianQuestion", question: .undoRestoreFromArchive),
         ]
         for entry in keys {
             let sentence: String = try XCTUnwrap(wording[entry.key] as? String, entry.key)
