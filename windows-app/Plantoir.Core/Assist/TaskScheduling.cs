@@ -650,6 +650,7 @@ public static partial class TaskScheduling
                 "# so (BuildBeforeDeployingQuestion.TrailWriterLines).",
             };
             lines.AddRange(BuildBeforeDeployingQuestion.TrailWriterLines);
+            lines.AddRange(RunLogLines(taskName));
             lines.AddRange(new[]
             {
                 "",
@@ -861,6 +862,7 @@ public static partial class TaskScheduling
                 $"    $reportLines = @(Select-String -LiteralPath $reportScanned -SimpleMatch {PsQuote(PreviewReportStep.MarkerPrefix)} -Encoding UTF8 | ForEach-Object {{ $_.Line }})",
                 $"    if ($reportLines.Count -gt 0) {{ Add-Content -LiteralPath {legs} -Value (\"{ScheduledRunLegs.ReportKey}`t\" + $reportLines[-1]) -Encoding utf8 }}",
                 "  } catch { }",
+                $"  Add-RunLog ({PsQuote($"{courseCode}/{section}, build, exit ")} + $buildExit) @($buildLog, $buildErrLog)",
                 "  Remove-Item -LiteralPath $buildLog -Force -ErrorAction SilentlyContinue",
                 "  if ($buildErrLog) { Remove-Item -LiteralPath $buildErrLog -Force -ErrorAction SilentlyContinue }",
                 "}",
@@ -970,6 +972,7 @@ public static partial class TaskScheduling
                     lines.Add("  } catch { }");
                 }
                 lines.Add($"  try {{ $replaced = @(Select-String -LiteralPath @($deployLog, ($deployLog + '.err')) -SimpleMatch {PsQuote(UndoDeployRecord.MarkerPrefix)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }}) }} catch {{ }}");
+                lines.Add($"  Add-RunLog ({PsQuote($"{courseCode}/{section}, deploy to {DeployCommand.DestinationDescription(destination)}, exit ")} + $legExit) @($deployLog, ($deployLog + '.err'))");
                 lines.Add("  Remove-Item -LiteralPath $deployLog, ($deployLog + '.err') -Force -ErrorAction SilentlyContinue");
                 lines.Add("} else {");
                 lines.Add($"  & {PsQuote(launcherPath)} {quotedArgs}");
@@ -1046,6 +1049,40 @@ public static partial class TaskScheduling
             return null;
         }
     }
+
+    /// <summary>
+    /// The wrapper's own <c>Add-RunLog</c> (#860, the #786 ruling: "The point
+    /// of a log is to be able to see what happened after something occurred"):
+    /// what each run's build and deploys printed, both streams, added to one
+    /// log for the schedule, <c>Logs\&lt;task name&gt;.log</c>, which nothing
+    /// removes. Until #860 the capture files were read for their marker lines
+    /// and deleted, so nothing a run printed outlived it. The launchers' bytes
+    /// are copied as they are (they write UTF-8), never read as text here, and
+    /// a log that cannot be written never stops the deploy.
+    /// </summary>
+    private static IReadOnlyList<string> RunLogLines(string taskName) => new[]
+    {
+        "",
+        "# ---- What each run printed is kept, one log per schedule (#860) ----------",
+        "function Add-RunLog([string]$heading, [string[]]$captured) {",
+        "  try {",
+        $"    $runLog = {StateDirExpression(Path.Combine("Logs", SafeName(taskName) + ".log"))}",
+        "    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($runLog)) | Out-Null",
+        "    $at = [DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)",
+        "    $kept = [IO.FileStream]::new($runLog, [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)",
+        "    try {",
+        "      $bytes = [Text.Encoding]::UTF8.GetBytes(\"`r`n==== $at $heading ====`r`n\")",
+        "      $kept.Write($bytes, 0, $bytes.Length)",
+        "      foreach ($file in $captured) {",
+        "        if ($file -and (Test-Path -LiteralPath $file)) {",
+        "          $bytes = [IO.File]::ReadAllBytes($file)",
+        "          $kept.Write($bytes, 0, $bytes.Length)",
+        "        }",
+        "      }",
+        "    } finally { $kept.Dispose() }",
+        "  } catch { }",
+        "}",
+    };
 
     /// <summary>
     /// The arguments <see cref="ScheduledRun"/> hands <c>powershell.exe</c> to

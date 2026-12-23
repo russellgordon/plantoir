@@ -1351,6 +1351,172 @@ final class ScheduledDeployCleanupTests: XCTestCase {
         )
     }
 
+    // MARK: - A reference course's deploy that will not turn off (#890)
+
+    /// The contract's `oncePerLaunch` cases, through the reading of a folder.
+    func testARefusedTurnOffIsSaidOncePerLaunchWhenAFolderIsRead() throws {
+        try runOncePerLaunchCases { course, folderURL, runner in
+            ReferenceCourseUpkeep.bringUpToDateInBackground(
+                [course], inWorkingFolder: folderURL, runner: runner
+            )
+        }
+    }
+
+    /// The same cases through the upkeep the copier and an Undo use.
+    func testARefusedTurnOffIsSaidOncePerLaunchByTheUpkeepThatWaits() throws {
+        try runOncePerLaunchCases { course, folderURL, runner in
+            ReferenceCourseUpkeep.bringUpToDate(
+                [course], inWorkingFolder: folderURL, runner: runner
+            )
+        }
+    }
+
+    /// One section can hold two jobs, one set before #237 beside one set
+    /// after. Both refusing is still one line.
+    func testASectionWithTwoRefusedJobsIsSaidOnce() throws {
+        try prepare()
+        startANewLaunch()
+        let course: Course = try makeReferenceCourseWithNoPages(code: "ICS3U")
+        try writeAgent(sectionNumber: 1)
+        try writeAgent(sectionNumber: 1, labelled: .beforeFolderScoping)
+        try setAgentsImmutable(true, courseCode: "ICS3U", sections: [1], workingFolder: workingFolderURL)
+
+        ReferenceCourseUpkeep.bringUpToDate(
+            [course], inWorkingFolder: workingFolderURL, runner: launchControl
+        )
+        XCTAssertEqual(refusedTurnOffLines().count, 1)
+    }
+
+    /// Plays every `oncePerLaunch` case, reading the folder with `read`.
+    private func runOncePerLaunchCases(
+        _ read: (Course, URL, LaunchControlRunning) -> Void
+    ) throws {
+        let trail: [String: Any] = try Self.section("activityTrail")
+        let events: [[String: Any]] = try XCTUnwrap(trail["mustRecord"] as? [[String: Any]])
+        var oncePerLaunch: [String: Any]?
+        for event in events where event["event"] as? String == "scheduled deploy could not be turned off" {
+            oncePerLaunch = event["oncePerLaunch"] as? [String: Any]
+        }
+        let cases: [[String: Any]] = try XCTUnwrap(oncePerLaunch?["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 9, "The case list has lost cases.")
+
+        for oneCase in cases {
+            let name: String = try XCTUnwrap(oneCase["name"] as? String)
+            let readings: [[String: Any]] = try XCTUnwrap(oneCase["readings"] as? [[String: Any]])
+            try prepare()
+            startANewLaunch()
+
+            for (index, reading) in readings.enumerated() {
+                let folderName: String = try XCTUnwrap(reading["folder"] as? String)
+                let code: String = try XCTUnwrap(reading["course"] as? String)
+                let setSections: [Int] = try XCTUnwrap(reading["set"] as? [Int])
+                let refusedSections: [Int] = try XCTUnwrap(reading["refused"] as? [Int])
+                let saidSections: [Int] = try XCTUnwrap(reading["said"] as? [Int])
+                if reading["afterRelaunch"] as? Bool == true {
+                    startANewLaunch()
+                }
+
+                let folderURL: URL = workingFolderURL.appendingPathComponent(folderName)
+                try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+                let course: Course = try makeReferenceCourseWithNoPages(code: code)
+                try setAgentsImmutable(false, courseCode: code, sections: [1, 2], workingFolder: folderURL)
+                for sectionNumber in [1, 2] {
+                    let plistURL: URL = agentURL(
+                        courseCode: code, sectionNumber: sectionNumber, workingFolder: folderURL, labelled: .current
+                    )
+                    if FileManager.default.fileExists(atPath: plistURL.path) {
+                        try FileManager.default.removeItem(at: plistURL)
+                    }
+                }
+                for sectionNumber in setSections {
+                    try writeAgent(courseCode: code, sectionNumber: sectionNumber, workingFolder: folderURL)
+                }
+                try setAgentsImmutable(true, courseCode: code, sections: refusedSections, workingFolder: folderURL)
+
+                let linesBefore: Int = refusedTurnOffLines().count
+                read(course, folderURL, launchControl)
+
+                let newLines: [String] = Array(refusedTurnOffLines().dropFirst(linesBefore))
+                let place: String = "\(name), reading \(index + 1)"
+                XCTAssertEqual(newLines.count, saidSections.count, place)
+                for sectionNumber in saidSections {
+                    var isSaid: Bool = false
+                    for line in newLines where line.contains(" \(code)/\(sectionNumber) ") {
+                        isSaid = true
+                    }
+                    XCTAssertTrue(isSaid, "\(place): section \(sectionNumber) is not said")
+                }
+                for sectionNumber in refusedSections {
+                    XCTAssertTrue(
+                        agentExists(courseCode: code, sectionNumber: sectionNumber, workingFolder: folderURL),
+                        "\(place): the refusal the case is about did not happen"
+                    )
+                }
+            }
+        }
+    }
+
+    /// Nothing remembered, as when the app has just been opened.
+    private func startANewLaunch() {
+        ReferenceCourseUpkeep.refusedTurnOffsSaid = ReferenceCourseUpkeep.RefusedTurnOffsSaid()
+    }
+
+    /// A course kept for reference whose folder is gone from disk, so the
+    /// lock walk has nothing to lock and no task outlives the test with work
+    /// to do.
+    private func makeReferenceCourseWithNoPages(code: String) throws -> Course {
+        let course: Course = try makeCourse(code: code)
+        course.configuration.keptForReference = true
+        try FileManager.default.removeItem(at: course.directoryURL)
+        return course
+    }
+
+    private func agentURL(
+        courseCode: String, sectionNumber: Int, workingFolder: URL, labelled: Labelled
+    ) -> URL {
+        let label: String = labelFor(
+            courseCode: courseCode, sectionNumber: sectionNumber,
+            workingFolder: workingFolder, labelled: labelled
+        )
+        return agentsDirectory.appendingPathComponent("\(label).plist")
+    }
+
+    /// Makes these sections' plists impossible to delete, which is how a
+    /// turn-off is refused, or possible again. Always undone at the end.
+    private func setAgentsImmutable(
+        _ isImmutable: Bool, courseCode: String, sections: [Int], workingFolder: URL
+    ) throws {
+        for sectionNumber in sections {
+            for labelled in [Labelled.current, Labelled.beforeFolderScoping] {
+                let plistURL: URL = agentURL(
+                    courseCode: courseCode, sectionNumber: sectionNumber,
+                    workingFolder: workingFolder, labelled: labelled
+                )
+                if !FileManager.default.fileExists(atPath: plistURL.path) {
+                    continue
+                }
+                try FileManager.default.setAttributes([.immutable: isImmutable], ofItemAtPath: plistURL.path)
+                if isImmutable {
+                    // Runs before `prepare`'s own block, which removes the folder.
+                    addTeardownBlock {
+                        try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: plistURL.path)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The trail's lines about a turn-off that was refused.
+    private func refusedTurnOffLines() -> [String] {
+        var lines: [String] = []
+        for line in trailText().components(separatedBy: "\n") {
+            if line.contains("could not turn off a scheduled deploy because the course is kept for reference") {
+                lines.append(line)
+            }
+        }
+        return lines
+    }
+
     // MARK: - Reading the contract
 
     private static func section(_ name: String) throws -> [String: Any] {

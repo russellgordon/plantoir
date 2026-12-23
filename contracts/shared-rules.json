@@ -505,6 +505,59 @@
         "why": "A deploy the teacher set to happen on its own was turned off by something other than them asking for it: the course was removed, the section was removed, the day it was set for had gone by, or - since issue #195 - a new deploy for the same section was set in its place and macOS then refused it - or, since #156, another program was still building the course after a publish set for later had waited ten minutes for it (the old one is booted out and its plist overwritten before macOS is asked, so that refusal leaves neither, and the refusal the teacher reads speaks only of the new one). A failed WRITE is NOT one of these: the old plist is still on disk, it is handed back to macOS, and 'scheduled deploy could not be set' says it still stands. Without this line a teacher whose site stopped updating has nothing anywhere explaining it - the alarm simply is not there any more, which reads exactly like one that was never set, and that is the same silence 'scheduled publish needed an answer' exists to break, one step further back. ONE event with several reasons rather than one event each (three when it was written; a fourth since a course could be kept for reference; a fifth since issue #195, a replacement macOS refused): somebody reading the trail wants to know their overnight deploy was turned off and by what, and the difference between two ways of removing something means nothing to them. It says DEPLOY where its three neighbours say publish, because a site is deployed and a page is published (Russell, 2026-09-20); the shipped names are left alone rather than renamed here, since a NEW name carrying the old vocabulary is the expensive mistake - this list pins it on both platforms. NOT written by the teacher's own Cancel item, nor by the assistant's cancel_scheduled_deploy: those are the teacher asking, and the trail already carries what they asked for. No appliesOn, deliberately - Windows cancels on removing a SECTION and not on removing a COURSE (Plantoir.Core/Models/CourseArchiver.cs), so two of the three reasons are theirs whatever they decide about the third."
       },
       {
+        "carries": "the course, the section, and WHY it was to be turned off, in the words 'scheduled deploy turned off' gives that reason; one line for each section whose deploy is still set. Written once per launch for each working folder, course and section, however often the folder is read; forgotten once that section is no longer set, so a later refusal is said again (`oncePerLaunch`). Never a page",
+        "event": "scheduled deploy could not be turned off",
+        "why": "GitHub #890. Reading a working folder turns off any deploy still set for a course kept for reference (scheduledDeployCancellation.cases, 'a course kept for reference is met when the working folder is read'), and until this line nothing was recorded when the scheduler would not let it go. No deploy can go out of it (the run refuses itself, and the next reading tries again), so the teacher is told nothing; a report still has to show that the turn-off was tried and failed, or a deploy set for a course that is never deployed has no explanation anywhere. NOT written when a removal or a rename is refused for the same reason: those say so on screen. Once per launch, because a folder is read again after most acts in the sidebar, in every window, and a deploy that would not go once goes on refusing: the same line at every reading says nothing new and buries the rest of the trail.",
+        "oncePerLaunch": {
+          "note": "Each case starts with nothing remembered. Its `readings` happen in order: `folder` and `course` say what is read (a course kept for reference), `set` the sections with a deploy set as the reading begins, `refused` those the scheduler will not let go, and `said` the sections the reading writes this line for. `afterRelaunch`: the app was closed and opened before that reading. The memory is one for the whole app, not one for each window.",
+          "cases": [
+            { "name": "two readings of a deploy that goes on refusing", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": []}
+            ] },
+            { "name": "each section is said once", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1, 2], "refused": [1, 2], "said": [1, 2]},
+              {"folder": "A", "course": "ICS3U", "set": [1, 2], "refused": [1, 2], "said": []}
+            ] },
+            { "name": "a section that turned off is not said", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1, 2], "refused": [2], "said": [2]},
+              {"folder": "A", "course": "ICS3U", "set": [2], "refused": [2], "said": []}
+            ] },
+            { "name": "turned off, set again and refused again", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [], "said": []},
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]}
+            ] },
+            { "name": "gone by the next reading, set again and refused again", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "A", "course": "ICS3U", "set": [], "refused": [], "said": []},
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]}
+            ] },
+            { "name": "one section forgotten, the other still remembered", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1, 2], "refused": [1, 2], "said": [1, 2]},
+              {"folder": "A", "course": "ICS3U", "set": [1, 2], "refused": [2], "said": []},
+              {"folder": "A", "course": "ICS3U", "set": [1, 2], "refused": [1, 2], "said": [1]}
+            ] },
+            { "name": "another course is said on its own", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "A", "course": "ICS4U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "A", "course": "ICS4U", "set": [], "refused": [], "said": []},
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": []}
+            ] },
+            { "name": "another working folder is said on its own", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "B", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
+              {"folder": "B", "course": "ICS3U", "set": [], "refused": [], "said": []},
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": []}
+            ] },
+            { "name": "a new launch says it again", "readings": [
+              {"folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]},
+              {"afterRelaunch": true, "folder": "A", "course": "ICS3U", "set": [1], "refused": [1], "said": [1]}
+            ] }
+          ]
+        }
+      },
+      {
         "carries": "the course code, the section number, when the deploy that was replaced had been set for, and when the new one is set for",
         "event": "scheduled deploy replaced",
         "why": "Scheduling a section that already has a scheduled deploy removes the old one - deliberately, since a section has one per working folder (one per Mac until #237) - and until issue #195 (2026-09-23) nothing said so, before or after. The old job leaves nothing behind once it is replaced, so a teacher who set Friday and then Saturday and asks why it went on Saturday has no answer anywhere unless this line exists. The approval card and the schedule sheet now say it BEFORE anything is written (wording.scheduleReplaces); this is the record AFTERWARDS. Written where the replacement happens, in the one function every way of scheduling reaches, so it cannot be missing from one of them. Not written when the old deploy was set for the same minute, or had already gone by: neither is a promise being broken. Since #237 the old deploy is always THIS working folder's - another folder's deploy of the same section is a different alarm, left standing and not named - and that includes one this folder set before #237 under the old name, which scheduling again retires."
@@ -44113,7 +44166,7 @@
     "noTrimming": "A control at the end becomes a trailing space and the space is kept. The mac's Course Settings field reads and writes the name through this rule on every keystroke, so a rule that trimmed would eat the space a teacher types before \"11\" one keystroke at a time. A reader that wants the ends trimmed trims AFTER cleaning: `build_site.computed_landing_title` does, and the New Course window does before it decides whether the name is empty.",
     "whereItIsApplied": {
       "mac": "`CourseConfiguration.courseName`, getter AND setter, and `CourseConfiguration.write(to:)`, so every Save writes the name cleaned (every other reader of the name goes through it: the sidebar's search, the window's subtitle, Course Settings, the reference course summary, the section settings' sample headline, the outside doors' greetings from Revise, Fix and Plan a Unit, the assistant's `list_courses` reply and a repaired front page's title); `ReferenceImportSource`, the one direct read of the key; the New Course window, before it trims; and the two older-layout importers (`OlderCourseLayout`, `QuartzCheckoutLayout`) where they write the key. The rule is `OneLineText.cleaned`, called through `CourseName.cleaned` at every course-name site. `UnitPlans.oneLine` (#707) runs it before collapsing white space, so a plan's name and a course's name meet in one rule. Since #822 (Russell, 2026-11-13: 'fix both labels') the same rule cleans the two other teacher-typed labels where the app reads them: `CourseConfiguration.customShortName` (a club's short label, getter AND setter) and `emoji(forSection:)` / `setEmoji(_:forSection:)` (each section's label beside the title, cleaned before it is read as one emoji), `CourseConfiguration.write(to:)` through `cleanLabels(in:)`, so every Save writes both cleaned, and the New Course window's short label and section labels before it writes them.",
-      "windows": "`CourseConfiguration.CourseName`, getter and setter, every Save of the settings, and the New Course window's typed name. Owed: the `windows` issue for #780. Owed for #822: `CourseConfiguration.CustomShortName` and the section labels, where Windows reads and writes them, planned by Windows under #822 itself.",
+      "windows": "`CourseConfiguration.CourseName`, getter and setter, every Save of the settings, and the New Course window's typed name. Owed: the `windows` issue for #780. Since #880, the Windows half of #822, the two labels as well: `CourseConfiguration.CustomShortName` (getter and setter), `Emoji` and `SetEmoji` (the label read is also trimmed after cleaning, with the book when nothing is left, as `labelCases` says the build shows it), every Save (`CleanLabels`), and what the New Course window writes (`NewCourseShortLabel`, cleaned before it is trimmed, and `NewCourseSectionLabel`).",
       "sharedPython": "`scripts/course_names.py` -> `cleaned`, called by `build_site.computed_landing_title` (the front page heading, the page title and so a printed page's footer), `social_card.generate_card` (the sharing card's title), both falling back to the course code when the cleaned name is empty, and `setup_course.setup_course` (the saved or looked-up name before the prompt shows it, and the answer, before it is written into `course_config.json`, the page templates and each section's front page title; `prompt_with_default` and `prompt_select_multiple` also SHOW every default and listed folder cleaned). These reach Windows with no Windows change. `deploy.py`'s site names are made from the course CODE and do not read the name, and no launcher reads it. Since #822, also `build_site.resolve_header_label` (the short label, then trimmed, falling back to the code when nothing is left) and `build_site.resolve_section_emoji` (each section's label and the legacy course-wide `emojis.default`, then trimmed, falling back to the book emoji), both written into the `pageTitle` line of `quartz.config.ts` where a line feed breaks the line; `social_card.generate_card` (the section's label on the card); and `setup_course.setup_course` and `select_header_emojis_for_sections` (the saved short label and section labels before they are offered again, and a typed short label before it is written). Cases: `labelCases`.",
       "notHere": "Windows' `OutsideDoor.Clean` (#736) stays as it is: it also cleans the page names and the working folder an outside door carries, which are not course names, and it is the last layer before `cmd`. The file is not rewritten when a bad name is read: the next Save of ANY setting writes the cleaned name (the mac's `CourseConfiguration.write(to:)` cleans the key whatever was edited; a per-key merge would otherwise keep the raw name from the file)."
     },

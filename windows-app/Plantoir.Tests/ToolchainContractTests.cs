@@ -387,7 +387,7 @@ public class ToolchainContractTests
     /// <summary>
     /// #687: the first binary in any payload. <c>Plantoir.csproj</c> takes all
     /// of <c>support\**</c> as content; this proves the .ggb is INCLUDED -
-    /// nothing excludes it, it is the bytes the payload holds, and git treats
+    /// nothing but compiled Python is excluded, it is the bytes the payload holds, and git treats
     /// it as binary so no line-ending rule can touch it. (It reads the
     /// project as text, as the other bundle tests do: the test project does
     /// not reference the app, so the installer's output is not in reach.)
@@ -399,7 +399,8 @@ public class ToolchainContractTests
         var support = System.Text.RegularExpressions.Regex.Match(project,
             @"<Content Include=""\.\.\\\.\.\\support\\\*\*""([^>]*)/>");
         Assert.True(support.Success, "Plantoir.csproj no longer takes support\\** as content.");
-        Assert.DoesNotContain("Exclude", support.Groups[1].Value);
+        // Compiled Python is all that is left out (#808).
+        Assert.Contains(@"Exclude=""..\..\support\**\__pycache__\**;..\..\support\**\*.pyc;..\..\support\**\*.pyo""", support.Groups[1].Value);
         Assert.Contains(@"Link=""Toolchain\support\%(RecursiveDir)%(Filename)%(Extension)""", support.Groups[1].Value);
         // Nor does a later item take it back out: no Remove= names support or a .ggb.
         foreach (System.Text.RegularExpressions.Match remove in System.Text.RegularExpressions.Regex.Matches(project, @"Remove=""([^""]*)"""))

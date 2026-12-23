@@ -1645,9 +1645,9 @@ public sealed class NewCourseDialog : ContentDialog
         {
             ["course_code"] = code,
             ["course_name"] = name,
-            ["custom_short_name"] = IsClubCode(code) ? _shortBox.Text.Trim() : "",
+            ["custom_short_name"] = CourseConfiguration.NewCourseShortLabel(_shortBox.Text, IsClubCode(code)),
             ["locale"] = locale,
-            ["emojis"] = PerSection(_ => _emoji),
+            ["emojis"] = PerSection(_ => CourseConfiguration.NewCourseSectionLabel(_emoji)),
             ["num_sections"] = sections.Count,
             ["section_numbers"] = new JArray(sections),
             ["shared_folders"] = answers.Keys["shared_folders"],

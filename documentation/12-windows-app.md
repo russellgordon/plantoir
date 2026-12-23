@@ -362,7 +362,7 @@ computing its own path (see "The flags the app answers"):
 | Folder | What |
 |---|---|
 | `builds\<folder id>\` | Built websites, OUTSIDE the working folder. `<CODE>\section<N>\public` is the built site; `work\<CODE>\section<N>` is the Quartz project a preview serves from. Each `builds\<id>\` also holds `working-folder.txt`, naming the working folder it belongs to; at launch the app deletes any builds folder whose named working folder is under the home folder and the system says is NOT THERE (error 2 or 3) — never one that is merely unreachable. |
-| `Logs\` | The activity trail — the breadcrumb file a problem report gathers. |
+| `Logs\` | The activity trail — the breadcrumb file a problem report gathers. Beside it, one `<task name>.log` per scheduled deploy (#860): everything each run's build and deploys printed, added to by every run and removed by nothing, as the Mac's is. Not part of a problem report. |
 | `scheduled\` | The wrapper script each scheduled deploy runs. |
 | `scheduled\pending\` | Sentinels a finished scheduled deploy leaves for the app to pick up next time it runs. |
 | `scheduled\unanswered\` | One note per section, left when a scheduled publish stopped because it needed an answer nobody was there to give. Its own folder, not `pending\`, because `ScheduledDeployCompletion.ConsumePendingFrom` deletes every file it touches, parsed or not. |
@@ -1738,9 +1738,10 @@ destination (#668)", and the rules are `contracts/app-rules.json` →
   documentation/09-mac-app.md, the problem report's redaction). On the window's side the console is the teacher's own; what
   it writes to disk already went through `LogRedactor` (the run transcripts,
   `ProblemReportStore.SaveRunTranscript`, and the trail), so the new rule
-  covers them too. A scheduled Cloudflare leg's output goes to a temporary
-  file in `scheduledolder-problems` that the wrapper deletes after reading
-  one marker from it; it is not redacted, and does not outlive the run.
+  covers them too. A scheduled run's output is captured in a
+  temporary file in `scheduled\folder-problems`, added to the schedule's own
+  log, `Logs\<task name>.log`, and then deleted. That log is kept and is not
+  redacted (Russell's ruling on #786); it is not part of a problem report.
   **Two more rules since step 0 of v2.0.0** (2026-11-13, the mac's #709,
   owed under #824 item 4 and taken early because the difference was live):
   `urlUserinfo`, before `emailAddress`, which until then took the password

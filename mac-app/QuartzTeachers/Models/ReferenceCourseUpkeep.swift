@@ -28,6 +28,72 @@ import Foundation
 @MainActor
 enum ReferenceCourseUpkeep {
 
+    // MARK: - Types
+
+    /// Which refused turn-offs the trail already carries, so a deploy that
+    /// goes on refusing is said once per launch and not at every reading of
+    /// the folder (`contracts/shared-rules.json` → `activityTrail.mustRecord`,
+    /// "scheduled deploy could not be turned off", `oncePerLaunch`).
+    struct RefusedTurnOffsSaid {
+
+        /// One section of one course in one working folder.
+        private struct Place: Hashable {
+
+            // MARK: - Stored properties
+
+            let workingFolderPath: String
+            let courseCode: String
+            let sectionNumber: Int
+        }
+
+        // MARK: - Stored properties
+
+        private var places: Set<Place> = []
+
+        // MARK: - Functions
+
+        /// The sections to say now, each once, remembering them. Every other
+        /// section of the course is forgotten: its deploy is no longer set,
+        /// so a later refusal is news again.
+        mutating func sectionsToSay(
+            stillSet sections: [Int], courseCode: String, workingFolderURL: URL
+        ) -> [Int] {
+            let workingFolderPath: String = FolderIdentity.canonicalPath(workingFolderURL.path)
+            var placesToKeep: Set<Place> = []
+            for place in places {
+                let isThisCourse: Bool = place.workingFolderPath == workingFolderPath
+                    && place.courseCode == courseCode
+                if !isThisCourse || sections.contains(place.sectionNumber) {
+                    placesToKeep.insert(place)
+                }
+            }
+            places = placesToKeep
+
+            var sectionsToSay: [Int] = []
+            for sectionNumber in sections {
+                let place: Place = Place(
+                    workingFolderPath: workingFolderPath,
+                    courseCode: courseCode,
+                    sectionNumber: sectionNumber
+                )
+                // `sections` can name one twice: a job set before #237 beside
+                // one set after.
+                if places.contains(place) {
+                    continue
+                }
+                places.insert(place)
+                sectionsToSay.append(sectionNumber)
+            }
+            return sectionsToSay
+        }
+    }
+
+    // MARK: - Stored properties
+
+    /// One for the whole app, because two windows can read one folder. A test
+    /// replaces it to stand for a new launch.
+    static var refusedTurnOffsSaid: RefusedTurnOffsSaid = RefusedTurnOffsSaid()
+
     // MARK: - Functions
 
     /// The whole upkeep, with the LOCK WALK off the main actor.
@@ -50,14 +116,45 @@ enum ReferenceCourseUpkeep {
             guard let workingFolderURL else {
                 continue
             }
-            let agents: [ScheduledDeploy.Agent] = ScheduledDeployCleanup.agentsOwnedBy(
-                courseCode: course.code, sectionNumber: nil, inWorkingFolder: workingFolderURL
+            ReferenceCourseUpkeep.turnOffItsScheduledDeploys(
+                of: course, inWorkingFolder: workingFolderURL, runner: runner
             )
-            if agents.isEmpty {
-                continue
-            }
-            ScheduledDeployCleanup.cancel(
-                agents: agents, because: .theCourseIsKeptForReference, runner: runner
+        }
+    }
+
+    /// Turns off every deploy a reference course still has set. A section
+    /// whose deploy would not go is said on the trail (#890) and nowhere
+    /// else: nothing can go out of it, because the run refuses itself, and
+    /// the next reading of the folder tries again.
+    ///
+    /// The line is written here and not in `ScheduledDeployCleanup.cancel`,
+    /// because a refused removal says so on screen and writes no such line.
+    private static func turnOffItsScheduledDeploys(
+        of course: Course,
+        inWorkingFolder workingFolderURL: URL,
+        runner: LaunchControlRunning
+    ) {
+        // Asked of the AGENTS rather than of the course, for the reason
+        // `agentsOwnedBy` gives: a section removed on an earlier build can
+        // have left one behind that the settings no longer mention.
+        let agents: [ScheduledDeploy.Agent] = ScheduledDeployCleanup.agentsOwnedBy(
+            courseCode: course.code, sectionNumber: nil, inWorkingFolder: workingFolderURL
+        )
+        let reason: ScheduledDeployCleanup.Reason = .theCourseIsKeptForReference
+        let outcome: ScheduledDeployCleanup.Outcome = ScheduledDeployCleanup.cancel(
+            agents: agents, because: reason, runner: runner
+        )
+        // Asked even when no deploy was set: that is how a section turned off
+        // some other way is forgotten.
+        let sectionsToSay: [Int] = refusedTurnOffsSaid.sectionsToSay(
+            stillSet: outcome.unstopped, courseCode: course.code, workingFolderURL: workingFolderURL
+        )
+        for sectionNumber in sectionsToSay {
+            ActivityTrail.note(
+                .scheduledDeployCouldNotBeTurnedOff,
+                "could not turn off a scheduled deploy " + reason.trailPhrase,
+                course: course.code,
+                section: sectionNumber
             )
         }
     }
@@ -108,19 +205,8 @@ enum ReferenceCourseUpkeep {
             guard let workingFolderURL else {
                 continue
             }
-            // Asked of the AGENTS rather than of the course, for the reason
-            // `agentsOwnedBy` gives: a section removed on an earlier build can
-            // have left one behind that the settings no longer mention.
-            let agents: [ScheduledDeploy.Agent] = ScheduledDeployCleanup.agentsOwnedBy(
-                courseCode: course.code,
-                sectionNumber: nil,
-                inWorkingFolder: workingFolderURL
-            )
-            if agents.isEmpty {
-                continue
-            }
-            ScheduledDeployCleanup.cancel(
-                agents: agents, because: .theCourseIsKeptForReference, runner: runner
+            ReferenceCourseUpkeep.turnOffItsScheduledDeploys(
+                of: course, inWorkingFolder: workingFolderURL, runner: runner
             )
         }
 
