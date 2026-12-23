@@ -335,7 +335,7 @@ internal sealed class UndoMovePlaces : IUndoExternalPlaces
     {
         UndoWebsiteReadBack read = _website.ReadBack(destination, firstDeploy.Site);
         if (read.OnePage is { } onePage && onePage != firstDeploy.Version) return onePage;
-        UndoWebsiteLive live = _website.Live(destination, firstDeploy.Site);
+        UndoWebsiteLive live = read.Live;
         if (live is UndoWebsiteLive.NotAnswered || (live is UndoWebsiteLive.Version shown && shown.Id == firstDeploy.Version)) return null;
         _readings.Note(destination, firstDeploy.Site, live);
         return null;

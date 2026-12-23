@@ -132,6 +132,7 @@ internal static class UndoWebsiteRecovery
                 if (known.ContainsKey(target) || UndoDeployStep.DestinationOf(target) is not { } destination || destination == "netlify") continue;
                 if (UndoWebsitePlace.PartsOf(op.ValueAfter, destination) is not { } named) continue;
                 UndoWebsiteReadBack read = await host.ReadBackAsync(destination, named.Site).ConfigureAwait(false);
+                places.NoteTheReadBack(destination, named.Site, read.Live);
                 if (read.OnePage is { } version)
                     found[target] = UndoWebsitePlace.VersionOf(version, named.Site, destination);
             }
@@ -230,6 +231,7 @@ internal sealed class UndoWebsiteAnswerWatcher(IUndoWebsiteHost host) : IUndoWeb
 
     private UndoWebsiteReadBack Noted(UndoWebsiteReadBack read)
     {
+        Noted(read.Live);
         return read;
     }
 
