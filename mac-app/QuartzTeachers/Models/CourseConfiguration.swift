@@ -2067,7 +2067,9 @@ class CourseConfiguration {
     /// (#899 M4, Round 26: an Undo chosen in another window): each key the
     /// teacher changed here stays hers, every other key (the section list
     /// among them) takes the file, by the per-key rule a Save writes with
-    /// (#265). The file then counts as what this copy last read.
+    /// (#265). The custom domains are one key for every section, so only the
+    /// addresses changed here stay (#986). The file then counts as what this
+    /// copy last read.
     func rebaseOnTheFile(url: URL) throws {
         let data: Data = try Data(contentsOf: url)
         if data == lastSavedData {
@@ -2081,10 +2083,18 @@ class CourseConfiguration {
             values = onDisk
             return
         }
+        let mine: [String: Any] = values
         var result: WriteResult = WriteResult()
-        let rebased: [String: Any] = CourseConfiguration.merged(mine: values, base: base, onDisk: onDisk, result: &result)
+        var rebased: [String: Any] = CourseConfiguration.merged(mine: mine, base: base, onDisk: onDisk, result: &result)
+        let domainsChangedInBoth: Bool = result.replacedChangesFromElsewhere.contains("custom_domains")
+        if domainsChangedInBoth {
+            rebased["custom_domains"] = onDisk["custom_domains"]
+        }
         lastSavedData = data
         values = rebased
+        if domainsChangedInBoth {
+            takeWhatWasTyped("custom_domains", from: mine, before: base)
+        }
     }
 
     /// Replaces this copy with what is in the file now even when the file's

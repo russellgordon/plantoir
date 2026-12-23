@@ -603,6 +603,25 @@ final class SettingsWhenLeavingTests: XCTestCase {
         XCTAssertEqual(try stepCount(), 1)
     }
 
+    /// The same for a copy kept with its typing after an Undo in another
+    /// window: the address that Undo put back is not replaced by the old one.
+    func testAKeptCopyCarriesOnlyTheAddressTypedIn() throws {
+        let before: [String: Any] = ["sections": [
+            "section1": ["netlify": "one.school.ca"], "section2": ["netlify": "two.school.ca"],
+        ]]
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify", "section_numbers": [1, 2], "custom_domains": before,
+        ])
+        course.configuration.setCustomDomain("new.school.ca", forSection: 2, destinationType: "netlify")
+        let elsewhere: CourseConfiguration = try onDisk(course)
+        elsewhere.setCustomDomain("changed.school.ca", forSection: 1, destinationType: "netlify")
+        let data: Data = try JSONSerialization.data(withJSONObject: elsewhere.values, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: course.configFileURL)
+        try course.configuration.rebaseOnTheFile(url: course.configFileURL)
+        XCTAssertEqual(course.configuration.customDomain(forSection: 2, destinationType: "netlify"), "new.school.ca")
+        XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "changed.school.ca")
+    }
+
     /// Any reading of the courses gives the page a new `Course`: what was
     /// half typed is put into it, on screen and in the file, as one step.
     func testTheCoursesReadAgainKeepWhatIsTyped() async throws {
