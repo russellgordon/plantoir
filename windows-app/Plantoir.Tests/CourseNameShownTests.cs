@@ -92,6 +92,7 @@ public sealed class CourseNameShownTests : IDisposable
     {
         Make("ICS3U", "");
         Make("CODING", "");
+        File.WriteAllText(Path.Combine(_folder, Workspace.MarkerLauncher), "");
         Make("ICS4U-2025", "", ", \"kept_for_reference\": true, \"reference_school_year\": 2025");
         string said = new PlantoirTools(new AssistWorkspace(_folder, new FakeLauncher())).ListCourses();
         Assert.Contains("ICS3U — Intro to Comp Sci", said);
