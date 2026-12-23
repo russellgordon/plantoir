@@ -287,7 +287,8 @@ public sealed partial class SettingsAutosaveTests
     public void ThePageShowsWhatWasPutRightAndSaysNothing()
     {
         Assert.Contains("putRight: PutRight", View);
-        Assert.Contains("PlaceholderText = NameWhileThereIsNone()", View);
+        // The box as it is made: ShowTheName sets the placeholder too, but the page first runs it before there is a box.
+        Assert.Contains("var nameBox = new TextBox { Text = NameInItsBox(), PlaceholderText = NameWhileThereIsNone() };", View);
         Assert.DoesNotContain("look like a domain", View);
         Assert.DoesNotContain("domainWarning", View);
     }
