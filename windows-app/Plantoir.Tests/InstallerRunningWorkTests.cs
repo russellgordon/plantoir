@@ -203,6 +203,27 @@ public sealed class InstallerRunningWorkTests
         Assert.Matches(new Regex(@"#define RunningWorkWaitSeconds 600\b"), File.ReadAllText(Path.Combine(WindowsApp, "installer-running-work.iss")));
     }
 
+    /// <summary>
+    /// #779: a launcher typed by hand is only a PowerShell outside {app} for
+    /// its first seconds. It is looked for by its command line, and only one
+    /// of a working folder counts; what the code then does is the harness's.
+    /// </summary>
+    [Fact]
+    public void ALauncherOfAWorkingFolderIsLookedForToo()
+    {
+        Assert.Contains("Found := RwIsLauncher(Path, RwCommandLineOf(Handle));", Body(Include, "function RwLookUnder(const AppDir: String): Boolean;"));
+        string rule = Body(Include, "function RwIsLauncher(const Path, CommandLine: String): Boolean;");
+        Assert.Contains("DirExists(Folder + '\\courses')", rule);
+        // The command line the rule reads is the one the batch files write.
+        foreach (string launcher in new[] { "preview", "deploy" })
+        {
+            Assert.Contains($"'{launcher}.ps1'", rule);
+            string batch = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, launcher + ".bat"));
+            Assert.Contains("powershell -NoProfile -ExecutionPolicy Bypass -File \"%_PS1%\" %*", batch);
+            Assert.Contains($"set \"_PS1=%_SCRIPT_DIR%{launcher}.ps1\"", batch);
+        }
+    }
+
     [Fact]
     public void TheReopenedAppIsToldWhyInWordsItKnows()
     {
@@ -521,5 +542,46 @@ public sealed class InstallerRunningWorkTests
         Assert.Matches(new Regex(@"if \(\$sha -ne \$ArchiveSha256\) \{\s*throw "), fetch);
         // Checked BEFORE the zip is unpacked.
         Assert.True(fetch.IndexOf("if ($sha -ne $ArchiveSha256)", StringComparison.Ordinal) < fetch.IndexOf("Expand-Archive", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// #779: a copy of llama.cpp already in place is compared with the pinned
+    /// archive's contents, file by file, by the fetch and by publish.ps1. Run
+    /// for real on a folder of stand-ins: every pinned file missing or
+    /// different is named, and so is one the archive does not have.
+    /// </summary>
+    [Fact]
+    public void AnEngineAlreadyInPlaceIsCheckedAgainstThePinnedContents()
+    {
+        string vendor = Path.Combine(WindowsApp, "Vendor");
+        string fetch = PowerShellWithoutComments(File.ReadAllText(Path.Combine(vendor, "fetch-llama.ps1")));
+        Assert.True(fetch.IndexOf("Get-AssistantEngineDifferences $Destination", StringComparison.Ordinal)
+                    < fetch.IndexOf("exit 0", StringComparison.Ordinal), "a copy in place is accepted before it is checked");
+        string publish = PowerShellWithoutComments(File.ReadAllText(Path.Combine(WindowsApp, "publish.ps1")));
+        Assert.Contains("$differentVendor = Get-AssistantEngineDifferences (Join-Path $PSScriptRoot 'Vendor\\llama')", publish);
+        Assert.Contains("$differentPublished = Get-AssistantEngineDifferences (Join-Path $publishDir 'llama')", publish);
+
+        if (!OperatingSystem.IsWindows()) return;
+        string folder = RunOwnedTempFolders.Create("plantoir-779-engine-");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "llama-server.exe"), "not the pinned one");
+            File.WriteAllText(Path.Combine(folder, "stray.dll"), "stray");
+            string command = $". '{Path.Combine(vendor, "llama-files.ps1")}'; "
+                + "$AssistantEngineContents.Keys | ForEach-Object { if ($AssistantEngineContents[$_] -cnotmatch '^[0-9a-f]{64}$') { \"bad $_\" } }; "
+                + $"$found = Get-AssistantEngineDifferences '{folder}'; \"count $($AssistantEngineContents.Count) $($found.Count)\"; $found";
+            var start = new System.Diagnostics.ProcessStartInfo("powershell.exe") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+            foreach (string argument in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command }) start.ArgumentList.Add(argument);
+            using var process = System.Diagnostics.Process.Start(start)!;
+            string said = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+
+            Assert.DoesNotContain("bad ", said);
+            Assert.Contains("count 52 53", said);
+            Assert.Contains("llama-server.exe is not the pinned one", said);
+            Assert.Contains("ggml-vulkan.dll is missing", said);
+            Assert.Contains("stray.dll is not in the pinned archive", said);
+        }
+        finally { try { Directory.Delete(folder, recursive: true); } catch { } }
     }
 }

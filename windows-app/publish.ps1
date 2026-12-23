@@ -189,6 +189,12 @@ if (-not $WithoutAssistantEngine) {
     if ($missingVendor.Count -gt 0) {
         throw "windows-app\Vendor\llama is missing $($missingVendor -join ', '). Run windows-app\Vendor\fetch-llama.ps1 first (or pass -WithoutAssistantEngine for a developer's build that is never released)."
     }
+    # What they are, not only that they are there (#779).
+    . (Join-Path $PSScriptRoot 'Vendor\llama-files.ps1')
+    $differentVendor = Get-AssistantEngineDifferences (Join-Path $PSScriptRoot 'Vendor\llama')
+    if ($differentVendor.Count -gt 0) {
+        throw "windows-app\Vendor\llama is not the pinned llama.cpp: $($differentVendor -join '; '). Run windows-app\Vendor\fetch-llama.ps1, which fetches it again."
+    }
 }
 
 # ---- Signing preflight: fail in seconds, not after a minutes-long build ----
@@ -253,6 +259,10 @@ if (-not $WithoutAssistantEngine) {
     $missingPublished = Get-MissingAssistantEngineFiles (Join-Path $publishDir 'llama')
     if ($missingPublished.Count -gt 0) {
         throw "The published folder's llama\ is missing $($missingPublished -join ', '), so the installer would have no assistant engine. Run windows-app\Vendor\fetch-llama.ps1 and publish again."
+    }
+    $differentPublished = Get-AssistantEngineDifferences (Join-Path $publishDir 'llama')
+    if ($differentPublished.Count -gt 0) {
+        throw "The published folder's llama\ is not the pinned llama.cpp: $($differentPublished -join '; '). Delete $publishDir and publish again."
     }
     Write-Host "The assistant's engine is in the published folder (llama\, $($AssistantEngineFiles.Count) files checked)." -ForegroundColor Green
 }

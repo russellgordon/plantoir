@@ -15253,6 +15253,7 @@ the harness's logs show the order). Then:
 | `plantoir-mcp.exe` | **refused at once**, as `InitializeSetup` already refuses (one may be publishing in a folder the app never opened, and it serves for days) | left to the `taskkill` at `ssInstall`, as before |
 | `Plantoir.exe` | waited for when there at the first look (the app still quitting) or a scheduled run; **one opened after the first look refuses at once** | waited for only with `--run-scheduled-deploy`; a window is Restart Manager's to close, as before |
 | anything else (a build's `python.exe` or `node.exe`, a deploy's `python.exe`, wrangler's `node.exe`) | **waited for, never ended** | the same |
+| a launcher (#779): `powershell.exe` outside `{app}`, started `-File` on the `preview.ps1` or `deploy.ps1` of a folder that holds both and `courses\` | **waited for, never ended** | the same |
 
 A silent install waits up to **ten minutes** (`RunningWorkWaitSeconds`, 600)
 and then REFUSES: `PrepareToInstall` returns its sentence, setup ends with
@@ -15285,6 +15286,18 @@ path under `/VERYSILENT /SUPPRESSMSGBOXES` with one `#define`
 (`RunningWorkSilent=False`, never set by `installer.iss`), so the box answers
 its default, Cancel, unseen and unheard, and a box that would have been shown
 is a refusal in its log.
+
+**A launcher is seen before it builds (#779).** For its first seconds, and
+between two of its steps, a launcher is only a PowerShell outside `{app}`, so
+the look also reads the command line of each `powershell.exe`. `preview.bat`,
+`deploy.bat` and Plantoir itself all start it `-File` on the launcher's full
+path. A preview's launcher ends by itself once its server is ended. Not seen:
+one typed at a PowerShell prompt (`.\deploy.ps1`), which runs inside that
+prompt; and a `deploy.ps1` in a folder without `courses\` and both launchers is
+somebody else's and does not hold an update. Rejected: a lease file the launcher
+writes (it is not written in the first moments either, and one left by a launcher
+that was killed would hold every update); two quiet looks a few seconds apart
+(a guessed time). Harness: `typed-launcher`, `another-programs-deploy`.
 
 **The rule that tells a preview from a build.** `--serve` as a whole token,
 the separator `preview.ps1` (`Test-IsServing`) and `scripts/stop_preview.py`
