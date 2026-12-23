@@ -3750,7 +3750,7 @@
       }
     ],
     "longValueCases": {
-      "rule": "A credential the rules would take out of a short text goes from a text that also holds a very long value. Each `input` is a template: `{long}` is `repeated.text` written `repeated.times` times, filled by the test before redacting. The redacted text holds none of the strings in `gone` and every string in `stays`; where `longValueGoes` is true it does not hold `repeated.text` written twenty times in a row either. The whole redacted text is not compared: a rule that finishes takes only the value and keeps its label, and a rule whose matcher gives up on a line may replace that whole line with the token placeholder, so two platforms may differ in what else they lose.",
+      "rule": "A credential the rules would take out of a short text goes from a text that also holds a very long value. Each `input` is a template: `{long}` is `repeated.text` written `repeated.times` times, filled by the test before redacting; a case with `blanks` also has `{blanks}`, that many spaces. The redacted text holds none of the strings in `gone` and every string in `stays`; where `longValueGoes` is true it does not hold `repeated.text` written twenty times in a row either. The whole redacted text is not compared: a rule that finishes takes only the value and keeps its label, and a rule whose matcher gives up on a line may replace that whole line with the token placeholder, so two platforms may differ in what else they lose. Redacting the redacted text once more changes nothing, in every case.",
       "why": "#1141, measured on the mac: its pattern matcher gives up on a value that runs unbroken for a few hundred thousand characters, says nothing unless asked, and leaves every match after that point in the text, so a real token further down was written out. Nine of the rules can do it, the home-folder and account rules among them, and `labelledSecret` does it on a long run with no label at all. A run is stored as a count because the text is hundreds of thousands of characters long.",
       "cases": [
         {
@@ -3878,6 +3878,36 @@
           ],
           "stays": [
             "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The label at the end of the long line is stretched by more than a thousand spaces, so a rule that reads only the line's last characters has to shorten the blanks first.",
+          "input": "{long} Authorization:{blanks}Basic\nexample-below\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "blanks": 1200,
+          "longValueGoes": false,
+          "gone": [
+            "example-below"
+          ],
+          "stays": [
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The label stands on the line above the long value. Redacted once more, the label must not take the placeholder for a value.",
+          "input": "password:\n{long}\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [],
+          "stays": [
+            "password:\n",
+            "[removed: token]\nBuilt 12 pages"
           ]
         },
         {
