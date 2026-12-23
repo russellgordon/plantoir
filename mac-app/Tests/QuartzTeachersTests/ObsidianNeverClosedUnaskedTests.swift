@@ -408,17 +408,17 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
         }
         opening.open = { folder, _ in
             if !log.openHandsOver {
-                return false
+                return .mustCloseFirst
             }
             log.opened.append(folder.path)
-            return true
+            return .handedOver
         }
         opening.openPage = { page, _ in
             if !log.openHandsOver {
-                return false
+                return .mustCloseFirst
             }
             log.openedPages.append(page.path)
-            return true
+            return .handedOver
         }
         opening.quitAndWait = {
             log.closes.append("quit")

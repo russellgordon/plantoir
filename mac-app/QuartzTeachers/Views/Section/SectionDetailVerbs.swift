@@ -471,13 +471,7 @@ extension SectionDetailView {
     func cancelVerbSheet(_ model: SectionVerbSheetModel) {
         if model.kind == .laterClassesAtDeploy {
             if model.answerAtDeploy != nil {
-                ActivityTrail.note(
-                    .laterClassesAsked,
-                    ClassesDatedLater.askedLine(
-                        route: model.route, flagged: model.laterClasses.count, hidden: 0, kept: 0, cancelled: true
-                    ),
-                    course: course.code, section: sectionNumber
-                )
+                noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
             }
             model.answerAtDeploy?(.cancelled)
         } else if model.stage == .planned, let item = model.item {
@@ -668,25 +662,20 @@ extension SectionDetailView {
     /// (`unpublish_pages` on this window's runner: a copy of the course
     /// first, and Undo Last Change takes it back), without a preview first —
     /// the deploy builds the site itself straight after. If an unticked class
-    /// is still visible afterwards, nothing is deployed and the sheet says why.
+    /// is still visible afterwards, nothing is deployed and the sheet says why,
+    /// and the trail says cancelled, as Windows' does (#533).
     func answerAtDeploy(_ model: SectionVerbSheetModel) {
         let hidden: [ClassesDatedLater.Flagged] = model.laterHidden
         let kept: [ClassesDatedLater.Flagged] = model.laterKept
         ClassesDatedLater.keep(kept, forSection: sectionNumber, in: course)
-        ActivityTrail.note(
-            .laterClassesAsked,
-            ClassesDatedLater.askedLine(
-                route: model.route, flagged: model.laterClasses.count,
-                hidden: hidden.count, kept: kept.count, cancelled: false
-            ),
-            course: course.code, section: sectionNumber
-        )
         if hidden.isEmpty {
+            noteLaterClassesAnswer(model, hidden: 0, kept: kept.count, cancelled: false)
             model.answerAtDeploy?(.goAhead)
             verbSheet = nil
             return
         }
         guard let verbs = workspace.sectionVerbs() else {
+            noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
             model.answerAtDeploy?(.cancelled)
             verbSheet = nil
             return
@@ -713,13 +702,29 @@ extension SectionDetailView {
                 stillShowing = true
             }
             if stillShowing {
+                noteLaterClassesAnswer(model, hidden: 0, kept: 0, cancelled: true)
                 model.body = outcome.summary
                 model.stage = .finished
                 model.answerAtDeploy?(.cancelled)
                 return
             }
+            noteLaterClassesAnswer(model, hidden: hidden.count, kept: kept.count, cancelled: false)
             model.answerAtDeploy?(.goAhead)
             verbSheet = nil
         }
+    }
+
+    /// The trail's line for the question at Deploy, answered: the one place
+    /// that writes it. Called once the hide's outcome is known (#533), so it
+    /// never says a class was hidden that is still visible.
+    func noteLaterClassesAnswer(_ model: SectionVerbSheetModel, hidden: Int, kept: Int, cancelled: Bool) {
+        ActivityTrail.note(
+            .laterClassesAsked,
+            ClassesDatedLater.askedLine(
+                route: model.route, flagged: model.laterClasses.count,
+                hidden: hidden, kept: kept, cancelled: cancelled
+            ),
+            course: course.code, section: sectionNumber
+        )
     }
 }

@@ -151,6 +151,8 @@ final class ObsidianOpensThePreviewedPageTests: XCTestCase {
     final class Log {
         var openedFolders: [String] = []
         var openedPages: [String] = []
+        /// What the Mac answers when Obsidian is handed something (#721).
+        var answers: ObsidianHandOver = .handedOver
         var addressAsked: Int = 0
     }
 
@@ -198,11 +200,11 @@ final class ObsidianOpensThePreviewedPageTests: XCTestCase {
         opening.registryData = { return nil }
         opening.open = { folder, _ in
             log.openedFolders.append(folder.path)
-            return true
+            return log.answers
         }
         opening.openPage = { page, _ in
             log.openedPages.append(page.path)
-            return true
+            return log.answers
         }
         opening.quitAndWait = {}
         opening.reopen = { _ in }
@@ -288,6 +290,29 @@ final class ObsidianOpensThePreviewedPageTests: XCTestCase {
         XCTAssertEqual(made.log.openedPages, [made.course.directoryURL.appendingPathComponent("Unit 1/Lesson 3.md").path])
         XCTAssertTrue(trail().contains("\(made.course.code)/1 · " + PreviewedPageSource.trailWords(
             .page(URL(fileURLWithPath: "/"), place: "Unit 1/Lesson 3", hidden: true))), trail())
+    }
+
+    /// #721: a press the Mac refused to open is `didNotOpen`, never
+    /// "Opened", whether Obsidian is handed the page at once or after the
+    /// add-ons scan. MUST FAIL when the answer is thrown away.
+    func testAPressTheMacRefusedIsNotReportedAsOpened() async throws {
+        let atOnce: Driven = try drive(address: "Unit-1/Lesson-3")
+        atOnce.log.answers = .refused
+        let first: OpenInObsidianPress = await atOnce.workspace.openInObsidianAndWait(
+            course: atOnce.course, sectionNumber: 1
+        ) { _ in }
+        XCTAssertEqual(first, .didNotOpen)
+        XCTAssertEqual(atOnce.log.openedPages.count, 1, "it was tried")
+        XCTAssertNil(atOnce.workspace.obsidianClosingRequest, "a refusal asks nothing: the button stays quiet")
+
+        let afterTheScan: Driven = try drive(address: nil, answer: .notAsked)
+        afterTheScan.log.answers = .refused
+        let second: OpenInObsidianPress = await afterTheScan.workspace.openInObsidianAndWait(
+            course: afterTheScan.course, sectionNumber: 1
+        ) { _ in }
+        XCTAssertEqual(second, .didNotOpen)
+        XCTAssertEqual(afterTheScan.log.openedFolders.count, 1, "the scan found nothing to ask about")
+        XCTAssertNil(afterTheScan.workspace.obsidianClosingRequest)
     }
 
     /// A second press while the add-ons scan of the first is still running

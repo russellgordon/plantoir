@@ -9471,8 +9471,8 @@ that Obsidian is open and closes; `.closed` adds neither.
   missing registry while the real Obsidian ran read as open, said as a fact.
   The #742 plan review measured it by compiling `RealHome.swift` on its own
   with `--state-dir`: the registry read was nil and the old `courseIsOpen`
-  answered true. That a redirected app drives the real Obsidian at all is a
-  separate issue.
+  answered true. Since #817 a redirected app leaves the real Obsidian alone
+  (see "Refused under the flag").
 - **No list at all is closed.** Russell's ruling on #742 (2026-11-12):
   Obsidian writes its list of vaults when a vault opens, so with no list none
   is open. `ObsidianOpening.readRegistry` keeps the two cases apart: nil only
@@ -10184,11 +10184,10 @@ second look at the web view —
 `.waitingForAnAnswer` when a question is up, `.alreadyOpening` for a second
 press during a scan (no trail line, as today), `.noWindow`, the default of
 a window that registers nothing, and — since #698 — `.didNotOpen`, for a press
-that went ahead but handed Obsidian nothing. The route does not return
-`.didNotOpen` yet: the scan does not throw and `FolderActions` ignores
-`NSWorkspace.open`'s answer, so on the mac a failed open still reads as
-`.opened`; the case exists so the assistant's sentence for it is the contract's
-(Windows' `DidNotOpen`), and making the route report it is a follow-up. The trail line is the route's, written once
+that went ahead but handed Obsidian nothing. Since #721 the route returns it when
+`NSWorkspace.open` refuses the link: `FolderActions` answers an
+`ObsidianHandOver` (`handedOver`, `mustCloseFirst`, `refused`), at once or
+after the add-ons scan, and the button itself stays quiet. The trail line is the route's, written once
 per press (`testTheAssistantsPressLeavesOneTrailLine`); the assistant adds
 only its usual turn line. With no section window on screen the runner brings
 one up with `revealSectionOnScreen`, as a rebuild or a deploy does; a freshly
@@ -18968,7 +18967,12 @@ Mac-wide setting per bundle identifier); the quit-time container stop
 test now — the quit script has a `colima stop` branch, CLAUDE.md rule 7); and
 the updater (`AppUpdates.shouldStart` — Sparkle opens the host bundle's
 defaults itself, past `PlantoirDefaults`, and could replace the app a test
-drives). **A malformed flag ends the launch**: a missing value, a relative
+drives); and Obsidian (`FolderActions.obsidianIsOutOfReach`, #817 — the app
+reads the state folder's own copy of Obsidian's list, which the real Obsidian
+never sees, so a press could close the teacher's Obsidian and hand it a course
+it had no vault for. Such a run treats Obsidian as not installed and not
+running, so Open in Obsidian is greyed; add `--reach-obsidian` to use the real
+one). **A malformed flag ends the launch**: a missing value, a relative
 path, `~/…` (not expanded, deliberately) or the flag twice prints to stderr
 and exits 64 in `QuartzTeachersApp.init`, before the server, the scheduled run
 or `--write-contracts` — a redirect that silently did not happen is a test

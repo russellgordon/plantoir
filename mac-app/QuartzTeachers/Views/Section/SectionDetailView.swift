@@ -1039,7 +1039,7 @@ struct SectionDetailView: View {
                         // #475: the in-app assistant's deploy asks HERE, before
                         // it stops anything, as the Deploy button does.
                         askAboutClassesDatedLater: {
-                            await askAboutClassesDatedLater(route: "the assistant's deploy", askedByTheAssistant: true)
+                            await askAboutClassesDatedLater(route: "the in-app assistant's deploy", askedByTheAssistant: true)
                         },
                         // #518: what Open in Obsidian opens for this section.
                         previewedPage: { previewedPagePath() },

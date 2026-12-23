@@ -76,4 +76,37 @@ final class ObsidianFolderTests: XCTestCase {
         XCTAssertEqual(request.course.code, course.code)
         XCTAssertEqual(request.folder, course.sectionDirectoryURL(forSection: 2), "the section's own folder, as the toolbar reveals")
     }
+
+    // MARK: - A run that keeps its own state (#817)
+
+    /// A run with its own state folder leaves Obsidian alone unless it says
+    /// otherwise; the teacher's own run is never held back.
+    func testARunWithItsOwnStateLeavesObsidianAlone() {
+        XCTAssertFalse(FolderActions.obsidianIsOutOfReach(isRedirected: false, arguments: ["Plantoir"]))
+        XCTAssertTrue(FolderActions.obsidianIsOutOfReach(isRedirected: true, arguments: ["Plantoir", "--state-dir", "/tmp/a"]))
+        XCTAssertFalse(FolderActions.obsidianIsOutOfReach(
+            isRedirected: true, arguments: ["Plantoir", "--state-dir", "/tmp/a", FolderActions.reachObsidianFlag]
+        ))
+        // The suite is such a run, whatever is on this Mac.
+        XCTAssertFalse(FolderActions.obsidianIsInstalled)
+        XCTAssertFalse(FolderActions.obsidianIsRunning)
+    }
+
+    /// Each door that opens or closes Obsidian asks first. Read from the
+    /// source: a test that pressed them would reach the teacher's Obsidian
+    /// the day a guard went missing.
+    func testEveryDoorToObsidianAsksWhetherItIsInReach() throws {
+        let sourceURL: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views/Helpers/FolderActions.swift")
+        let source: String = try String(contentsOf: sourceURL, encoding: .utf8)
+        let doors: [String] = [
+            "    private static func open(target: URL, vaultURL: URL) -> ObsidianHandOver {",
+            "    static func quitObsidianAndWait() async {",
+            "    static func reopenVaults(_ vaultPaths: [String]) {",
+        ]
+        for door in doors {
+            XCTAssertTrue(source.contains(door + "\n        if obsidianIsOutOfReach {\n"), door)
+        }
+    }
 }

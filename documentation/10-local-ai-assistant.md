@@ -8231,12 +8231,10 @@ sixth outcome, `.didNotOpen`, answered with `openInObsidianDidNotOpen` and
 refused: the press went ahead but Obsidian was handed nothing (the add-ons
 scan, the add-ons pass or the open itself failed) — Windows' `DidNotOpen`
 from #690, which until then answered with `openInObsidianIsInTheSectionWindow`,
-a sentence written for an assistant in another app. **Nothing on the mac's
-press path produces it yet**: the scan does not throw, and `FolderActions`
-ignores the answer `NSWorkspace.open` gives, so a failed open reads as one
-that opened. The case, the sentence and the scenario exist so both apps
-answer a failed press from one key; the route reporting it is a follow-up
-issue. The trail line is #518's
+a sentence written for an assistant in another app. The mac's press
+path produces it since #721, when `NSWorkspace.open` refuses Obsidian's link
+(`ObsidianHandOver.refused`); the mac's add-ons scan and pass do not throw, so
+the open is its one source. The trail line is #518's
 "page opened in Obsidian", written once by the route; there is no new event
 (`shared-rules.json` → `activityTrail.mustRecord` and
 `obsidianOpensThePreviewedPage.rule` name the assistant as a door).
