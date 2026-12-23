@@ -52,16 +52,9 @@ struct SuccessCriteriaHeadingsTable: View {
 
     // MARK: - Stored properties
 
-    /// The bordered box is as tall as a row. The space a row keeps above and
-    /// below its text is given back, so the box fits and no row moves.
-    static let spaceAroundARowsText: CGFloat = 4
-
     let course: Course
 
     let list: SuccessCriteriaHeadingsList
-
-    /// The row that has the keyboard, by its edit.
-    @FocusState var editWithTheKeyboard: UUID?
 
     /// Read so the keyboard obeys a disabled list: a disabled SwiftUI
     /// `Table` still takes keys.
@@ -127,11 +120,6 @@ struct SuccessCriteriaHeadingsTable: View {
             }
         }
         .padding(.vertical, 4)
-        .onChange(of: editWithTheKeyboard) { (before: UUID?, now: UUID?) in
-            if let before, before != now {
-                list.endEdit(before)
-            }
-        }
         .onChange(of: list.edit?.id) { (before: UUID?, now: UUID?) in
             // The new row first, so that one is always held while typed in.
             if let now {
@@ -165,7 +153,8 @@ struct SuccessCriteriaHeadingsTable: View {
         return Table(rows, selection: selection) {
             TableColumn(title) { (row: ListTableRow) in
                 if let edit, edit.rowID == row.id {
-                    field(for: edit)
+                    SuccessCriteriaHeadingBox(title: title, course: course, list: list, edit: edit)
+                        .id(edit.id)
                 } else {
                     Text(row.name)
                         .foregroundStyle(textColour)
@@ -208,9 +197,35 @@ struct SuccessCriteriaHeadingsTable: View {
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier("table-\(title)")
     }
+}
 
-    func field(for edit: SuccessCriteriaHeadingsList.Edit) -> some View {
-        return TextField(
+/// The box a heading is typed in, inside its row.
+///
+/// Whether it has the keyboard is its own business, never the table's: a
+/// table drawn again while it follows a click puts its highlight back where
+/// it was, and the row clicked is not selected (measured).
+struct SuccessCriteriaHeadingBox: View {
+
+    // MARK: - Stored properties
+
+    /// The bordered box is as tall as a row. The space a row keeps above and
+    /// below its text is given back, so the box fits and no row moves.
+    static let spaceAroundARowsText: CGFloat = 4
+
+    let title: String
+
+    let course: Course
+
+    let list: SuccessCriteriaHeadingsList
+
+    let edit: SuccessCriteriaHeadingsList.Edit
+
+    @FocusState var hasTheKeyboard: Bool
+
+    // MARK: - Body
+
+    var body: some View {
+        TextField(
             title,
             text: Binding(
                 get: { return list.edit?.text ?? edit.text },
@@ -219,8 +234,8 @@ struct SuccessCriteriaHeadingsTable: View {
         )
         .labelsHidden()
         .borderedTextField()
-        .padding(.vertical, -SuccessCriteriaHeadingsTable.spaceAroundARowsText)
-        .focused($editWithTheKeyboard, equals: edit.id)
+        .padding(.vertical, -SuccessCriteriaHeadingBox.spaceAroundARowsText)
+        .focused($hasTheKeyboard)
         .onSubmit {
             list.endEdit(edit.id)
         }
@@ -228,10 +243,31 @@ struct SuccessCriteriaHeadingsTable: View {
             list.cancelEdit(in: course)
         }
         .onAppear {
-            editWithTheKeyboard = edit.id
+            hasTheKeyboard = true
         }
-        .id(edit.id)
+        .onChange(of: hasTheKeyboard) { (hadIt: Bool, hasItNow: Bool) in
+            if hadIt && !hasItNow {
+                endTheEditOnceTheClickIsOver()
+            }
+        }
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier("editing-\(title)")
+    }
+
+    // MARK: - Functions
+
+    /// If a click on another row took the keyboard, the table is still
+    /// following it, by the place that was pressed: the rows may not change
+    /// places until it has said which row that was (`list.select`, which ends
+    /// the edit itself). The table follows a click in a run loop mode of its
+    /// own, so this waits for the ordinary one; with no click that is at once.
+    func endTheEditOnceTheClickIsOver() {
+        let list: SuccessCriteriaHeadingsList = list
+        let endedEdit: UUID = edit.id
+        RunLoop.main.perform(inModes: [.default]) {
+            MainActor.assumeIsolated {
+                list.endEdit(endedEdit)
+            }
+        }
     }
 }

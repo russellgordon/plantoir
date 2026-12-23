@@ -463,7 +463,10 @@ final class MyProgressSettingsTests: XCTestCase {
     }
 
     /// The row clicked is the one selected, so − removes what is highlighted;
-    /// the name being typed is kept.
+    /// the name being typed is kept. Its new name moves it down the list, so
+    /// the row clicked is no longer in the place that was clicked. (The table
+    /// is given the keyboard and the row, as a click gives them: a real one,
+    /// held down, needs a window in front of every other app's.)
     func testClickingAnotherRowWhileTypingSelectsThatRow() async throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
         course.configuration.successCriteriaHeadings = ["A", "B", "C"]
@@ -472,16 +475,16 @@ final class MyProgressSettingsTests: XCTestCase {
         defer { host.close() }
         list.rename("A", in: course)
         try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
-        try type("AA", into: try XCTUnwrap(box(in: host.window.contentView)))
-        try await wait("the model has it", until: { return list.edit?.text == "AA" })
-        host.clickCell(of: try XCTUnwrap(host.tables().first), column: 0, row: 2)
+        try type("Z", into: try XCTUnwrap(box(in: host.window.contentView)))
+        try await wait("the model has it", until: { return list.edit?.text == "Z" })
+        host.select(row: 1, in: try XCTUnwrap(host.tables().first))
         try await wait("the edit has ended", until: { return list.edit == nil })
         host.pump()
-        XCTAssertEqual(list.selected, ["C"])
-        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(integer: 2))
-        try await wait("the file has the name", until: { return try onDisk(course)[key] as? [String] == ["AA", "B", "C"] })
+        XCTAssertEqual(list.selected, ["B"])
+        XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(integer: 0))
+        try await wait("the file has the name", until: { return try onDisk(course)[key] as? [String] == ["B", "C", "Z"] })
         list.removeSelected(from: course)
-        try await wait("C is removed", until: { return try onDisk(course)[key] as? [String] == ["AA", "B"] })
+        try await wait("B is removed", until: { return try onDisk(course)[key] as? [String] == ["C", "Z"] })
     }
 
     /// + while a row is selected: the table moving its highlight to the new
@@ -492,7 +495,7 @@ final class MyProgressSettingsTests: XCTestCase {
         let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
         let host: TableHost = host(course, list: list)
         defer { host.close() }
-        host.clickCell(of: try XCTUnwrap(host.tables().first), column: 0, row: 1)
+        host.select(row: 1, in: try XCTUnwrap(host.tables().first))
         XCTAssertEqual(list.selected, ["B"])
         list.add(to: course)
         try await wait("the new row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })

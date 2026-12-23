@@ -163,7 +163,10 @@ final class SuccessCriteriaHeadingsList {
 
     /// The row's text as it stands after a keystroke.
     func type(_ text: String, in course: Course) {
-        guard var edit = self.edit(in: course) else {
+        // A box says its text again as it takes and loses the keyboard. That
+        // changes nothing, and must not draw the table while it follows a
+        // click (`SuccessCriteriaHeadingBox`).
+        guard var edit = self.edit(in: course), edit.text != text else {
             return
         }
         edit.text = text
