@@ -44341,8 +44341,8 @@
         "rule": "Printed by share_plan.py for the app to read and keep out of the console (app-rules.json -> markerOrigins, origin shared-python). <CODE+> is the course with its one permitted space written +, as every other marker writes it."
       },
       "wordsProposed": {
-        "note": "Words not yet ruled by Russell, 2026-12-23 (#1087). Each is built and waits for his yes.",
-        "keys": ["stopNotCheckedMessage", "stillOpenAdviceEarlierYear"]
+        "note": "Words not yet ruled by Russell, 2026-12-23 (#1087). Each is built and waits for his yes. stopNotCheckedMessage is ruled, word for word (ruling 156, 2026-12-23).",
+        "keys": ["stillOpenAdviceEarlierYear"]
       },
       "words": {
         "sharedThroughCloudflare": "Unit plans are shared as a small website of their own on Cloudflare Pages, one for each school year.",

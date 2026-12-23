@@ -757,7 +757,7 @@ nonisolated enum PlanSharingWording {
     static let stoppingMessage: String = "Waiting for the address to close."
     static let stopUnconfirmedTitle: String = "These plans may still be open."
     static let stopUnconfirmedMessage: String = "Plantoir asked Cloudflare to stop sharing them, but the address still opens. Cloudflare may be slow right now."
-    /// Proposed, not yet ruled (unitPlanning.share.wordsProposed).
+    /// Ruling 156: said when no address was seen open, so Plantoir does not know.
     static let stopNotCheckedMessage: String = "Plantoir asked Cloudflare to stop sharing them, but could not check that the address has closed."
     static let stopUnconfirmedAdvice: String = "Wait a few minutes, then choose Try Again."
     static let stillOpenTitle: String = "These plans still open without the password."
