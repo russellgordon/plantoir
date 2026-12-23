@@ -13,7 +13,16 @@ Started 22:18; hard stop 00:48. VM A.
 - D3b LOW 3 (one click refused while a settling holds its leases): NOT DONE. It needs a choice about whose leases count, or the settling started after the move; not a small change.
 - D3b LOW 5: the third-deploy and site-gone rows DONE (they pass on the code as it was). NOT DONE: a test of the `Begin` trigger, and moving the other deploy classes into `SharedActivityState`.
 - D4a1 L2: DONE. A held-place file in use is "in use", and a file that cannot be read is "cannot tell" (new `Holding.NotRead`), in the move's judging and in recovery's file by file; neither clears the list.
-- D4a1 L3 (a file in the held place described as "one of the website's files"): NOT BUILT, it is a question of words; parked.
+- D4a1 L3 (a file in the held place described as "one of the website's files"): ruled the same evening, built in the follow-up below.
 - Row 2 of `vm-tools/guest/949-e3g2-mustfail.json`: rewritten as briefed.
 - Must-fail rows: `vm-tools/guest/949-wdlows5-mustfail.json`, not run by this writer.
 - One VM test run stuck at "Determining projects to restore" (22:28, no test had started); ended by process id and run again. Cause not looked for.
+
+## Follow-up after the review (started 22:52; hard stop 00:07)
+
+- Review LOW 1: DONE, row 4's test counts the askings straight after the third refresh. LOW 2: DONE, `TheWatcherNotesAFailedReadBack`; row 6 points at it. LOW 7: DONE, the comment in `RefreshKept`.
+- e3g2 row 2 renamed (it turns off both halves); row 4 added for the on-the-list half alone, with `AHeldArchiveAStepOnTheListNamesIsNotPutBack`.
+- Review LOW 3 and 4: DONE. The menu's move reads the cut-off website steps first, with the one page their lines name or their message tells (as the settling does), and the named step last.
+- Review LOW 5: DONE. Recovery says a folder deploy's locked file is in use, names that file (the kept copy's own path too) and carries the deploy folder. LOW 6: DONE. A refusal that cannot tell about a folder deploy carries the deploy folder, so "could not be changed" always has a name to say. Both use sentences already ruled.
+- Round 42 number 16: DONE. `DeployFolderWords` uses the course's in-use sentences when the file held is in the working folder's held place (`UndoHeldByZip.IsAFileOfTheHeldPlace`); a file in the website's folder keeps its own. The trail line no longer says a kept copy is in the deploy's folder.
+- The Mac does not have this fault: it has no in-use case and never names a program (`UndoSweepFindingsTests.swift`, `saidOnlyOnWindows`); its folder move's failed write is worded as "could not be changed".
