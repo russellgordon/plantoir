@@ -1680,7 +1680,7 @@ nonisolated enum ActivityTrail {
         /// Pages…, Publish Class for a Date…, Rebuild Preview, Undo Last
         /// Change, Add Class… (#897, which replaced Add Next Class; the
         /// counts say which way), Re-date Classes…, Make Room for Classes…,
-        /// Class Dates…, Roll Over to a New Year… (#897 piece B; the counts
+        /// Class Dates…, Roll Over… (#897 piece B; the counts
         /// say which way the website went) — and Help ▸ Publishing and
         /// Deploying…. Carries where
         /// it is in the menus, how it ended (carried out, changed nothing,

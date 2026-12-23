@@ -667,8 +667,8 @@ extension AssistToolRunner {
                    + "Links points at move to the first day of class. Curriculum pages are left alone, "
                    + "because Plantoir dates those itself on every build. Set `website` when the "
                    + "teacher is rolling a section over to a NEW YEAR and has said which website "
-                   + "they want: \"new\" starts a fresh one, so deploying no longer replaces last "
-                   + "year's site, and \"same\" keeps last year's address. Ask them first — never "
+                   + "they want: \"new\" starts a fresh one, so deploying no longer replaces the "
+                   + "old site, and \"same\" keeps the old address. Ask them first — never "
                    + "choose for them, and leave it out for an ordinary re-dating.",
         parameters: [
             "course": courseHelp,

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Classes ▸ Roll Over to a New Year… (#897 piece B): the one rule that
+/// Classes ▸ Roll Over… (#897 piece B): the one rule that
 /// decides what its sheet asks about the website, and what its call sends.
 ///
 /// The built-in assistant asks the website question in words, and its
@@ -62,15 +62,76 @@ nonisolated enum RollOverFromTheMenu {
         var datesLine: String = ""
         var datesAreOld: Bool = false
 
+        /// The section's custom domains, one step each (#957).
+        var domains: [RollOverCustomDomain.Question] = []
+
+        /// Which domain's step is showing; nil is the first step.
+        var domainStep: Int? = nil
+
         // MARK: - Computed properties
+
+        /// The domains this rollover asks about: none unless the question was
+        /// asked and answered with a new address.
+        var domainsAskedAbout: [RollOverCustomDomain.Question] {
+            return RollOverFromTheMenu.domainsAskedAbout(website, answer: answer, domains: domains)
+        }
+
+        /// Whether another domain's step follows the one showing.
+        var anotherDomainFollows: Bool {
+            let next: Int = (domainStep ?? -1) + 1
+            return next < domainsAskedAbout.count
+        }
+
+        /// Whether Continue can be pressed on the step showing.
+        @MainActor var goesOn: Bool {
+            if let domainStep {
+                return domains[domainStep].goesOn
+            }
+            return websiteSent != nil
+        }
+
+        /// The answers, as the call carries them.
+        @MainActor var domainsSent: [String: [String: String]] {
+            var sent: [String: [String: String]] = [:]
+            for question in domainsAskedAbout {
+                sent[question.destination] = question.sent
+            }
+            return sent
+        }
 
         /// What the call carries, or nil while it cannot be sent.
         var websiteSent: String? {
             return RollOverFromTheMenu.websiteSent(website, answer: answer)
         }
+
+        // MARK: - Functions
+
+        /// Continue, while another domain's step follows.
+        mutating func showTheNextDomain() {
+            domainStep = (domainStep ?? -1) + 1
+        }
+
+        /// Back: one step, every choice kept.
+        mutating func goBack() {
+            guard let showing = domainStep else {
+                return
+            }
+            domainStep = showing == 0 ? nil : showing - 1
+        }
     }
 
     // MARK: - Functions
+
+    /// The domains asked about: those the course's hosts hold, when the
+    /// question was asked and the answer is a new address.
+    static func domainsAskedAbout(
+        _ website: Website, answer: Answer?, domains: [RollOverCustomDomain.Question]
+    ) -> [RollOverCustomDomain.Question] {
+        if website == .asked && answer == .startANewWebsite {
+            return domains
+        }
+        return []
+    }
 
     /// The rule, over its three facts. A website that a new one would
     /// replace comes first: no answer to the question would be true then.
@@ -225,6 +286,7 @@ nonisolated enum RollOverFromTheMenu {
     static func choice(forSection sectionNumber: Int, in course: Course, today: CalendarDay) -> Choice {
         var choice: Choice = Choice()
         choice.website = website(forSection: sectionNumber, in: course, today: today)
+        choice.domains = RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
         let timetable: SectionTimetable? = try? SectionTimetableStore.read(forSection: sectionNumber, in: course, today: today)
         var dates: [CalendarDay] = timetable?.dates ?? []
         dates.sort()

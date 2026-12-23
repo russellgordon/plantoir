@@ -2216,7 +2216,7 @@ class CourseConfiguration {
     // MARK: - Private helpers
 
     /// The JSON object in `data`, when it is a dictionary.
-    private static func decodedDictionary(_ data: Data) -> [String: Any]? {
+    static func decodedDictionary(_ data: Data) -> [String: Any]? {
         guard let decoded = try? JSONSerialization.jsonObject(with: data) else {
             return nil
         }

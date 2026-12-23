@@ -223,7 +223,7 @@ extension SectionDetailView {
         }
     }
 
-    /// Add Class…, Re-date Classes…, Roll Over to a New Year… and Make Room for Classes… need the
+    /// Add Class…, Re-date Classes…, Roll Over… and Make Room for Classes… need the
     /// section's class dates. With none on file, THIS window asks for them
     /// first — its own Class Dates sheet, never the assistant's prompt, which
     /// only the assistant's window shows (#457's plan review, blocker 1) —
@@ -400,8 +400,18 @@ extension SectionDetailView {
             guard let website = model.rollOver.websiteSent else {
                 return
             }
-            planCall = SectionVerbs.rollOver(course: code, section: sectionNumber, website: website, planning: true)
-            model.pendingCall = SectionVerbs.rollOver(course: code, section: sectionNumber, website: website, planning: false)
+            // The custom domain's step comes first, one for each (#957).
+            if model.rollOver.anotherDomainFollows {
+                model.rollOver.showTheNextDomain()
+                return
+            }
+            let domains: [String: [String: String]] = model.rollOver.domainsSent
+            planCall = SectionVerbs.rollOver(
+                course: code, section: sectionNumber, website: website, domains: domains, planning: true
+            )
+            model.pendingCall = SectionVerbs.rollOver(
+                course: code, section: sectionNumber, website: website, domains: domains, planning: false
+            )
         case .makeRoom:
             var unit: Int = 1
             var atDay: Int = 1

@@ -563,7 +563,7 @@ enum DeployCommand {
     }
 
     /// Whether the section is on a website the rollover's release would
-    /// move it off: the ONE test Classes ▸ Roll Over to a New Year…'s sheet
+    /// move it off: the ONE test Classes ▸ Roll Over…'s sheet
     /// asks before offering the website question, asking what the release
     /// asks (`planSiteRelease`), so the sheet and the release cannot
     /// disagree about whether there is a website to keep or leave (#897

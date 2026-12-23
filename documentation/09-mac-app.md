@@ -7917,7 +7917,7 @@ Course · **Section** · **Classes** · Window · Help.
 
 ```text wrap
 Section: Preview ⌘Y (⌥⌘Y alternate), Rebuild Preview ⇧⌘Y, Open in Browser, Stop Showing Deployed Folder | Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To…, Undo Last Change, Undo Getting Ready for the Start of the Year… | Deploy… ⇧⌘D, Schedule Deploy…, Remove Scheduled Deploy | Revise With ▸ | Open in Obsidian, Show in Finder, New Terminal at Folder | Remove Section
-Classes: Add Class… | Class Dates…, Re-date Classes…, Make Room for Classes… | Roll Over to a New Year…, Get Ready for the Start of the Year…
+Classes: Add Class… | Class Dates…, Re-date Classes…, Make Room for Classes… | Roll Over…, Get Ready for the Start of the Year…
 ```
 
 **Why.** HIG, Menus (read 2026-11-20): "If a menu is too long, consider
@@ -8301,7 +8301,7 @@ all. They are Section menu items now, in two groups after Open in Browser:
 | Re-date Classes… | the plan | `plan_re_date_classes`, then `re_date_classes` (never a `website` key: that makes it a rollover) |
 | Make Room for Classes… | the class a new one goes in front of, how many (1–10), then the plan | `plan_make_room_for_classes`, then `make_room_for_classes` |
 | Class Dates… | the class dates sheet (`SectionScheduleSheet`) | — |
-| Roll Over to a New Year… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, then the plan (the section "Roll Over to a New Year…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
+| Roll Over… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, then the plan (the section "Roll Over…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
 
 Help ▸ Publishing and Deploying… says what the two words mean, in an alert of
 its own, with or without a window (`publishingAndDeployingExplained` — said
@@ -8346,8 +8346,8 @@ change made from the menu in THIS window (Russell's decision 4); the
 assistant's window keeps its own list. Opening another folder in the window
 makes a new runner, and the old folder's undo list goes with it.
 
-**Class dates first.** Add Class…, Re-date Classes…, Roll Over to a New
-Year… and Make Room for Classes… need them. With none on file the SECTION WINDOW shows its own class
+**Class dates first.** Add Class…, Re-date Classes…, Roll Over…
+ and Make Room for Classes… need them. With none on file the SECTION WINDOW shows its own class
 dates sheet with the reason line, and the item runs once they are written —
 never `SectionSchedulePrompt.shared`, whose offer only the assistant's window
 shows: an offer left there asked into nothing and then appeared, stale, the
@@ -8510,7 +8510,7 @@ behaviour is frozen); offering other sections' or course-level pages (ruled
 out); numbered sources only (the plan review's amendment 8: numbering was
 needed only for the insertion the ruling rejected).
 
-### Roll Over to a New Year…: the rollover's website question in a sheet (#897 piece B)
+### Roll Over…: the rollover's website question in a sheet (#897 piece B)
 
 The built-in assistant's window rolls a section over in words: it re-dates,
 then asks "Should this be a new website, or the same one students used last
@@ -8693,7 +8693,7 @@ sheet says it was turned off and to set it again. Re-registering it is an
 operation #899's journal does not have yet (amendment 15), so it is listed for
 #899 rather than built here.
 
-The trail line is `ran from a menu` with "Classes ▸ Roll Over to a New Year…" (Section ▸ until #990)
+The trail line is `ran from a menu` with "Classes ▸ Roll Over…" (Section ▸ until #990)
 and the website in its counts ("website: new", "website: kept", "website: not
 deployed yet", "website: deploys to a folder", "website: kept, a new one would
 have the same address"), read from what the call sent, so an unanswered
@@ -8717,6 +8717,15 @@ up at a time, and Cancel there would lose the answer, amendment 16); the Course
 menu, rolling every section at once (Russell); folding the window's two
 entries into one too (the window's behaviour is frozen); a default answer (the
 2026-09-08 decision: neither is guessed).
+
+**The custom domain is a step of its own (#957).** After "A new address", the
+sheet asks once for each host in use that holds a domain for the section
+(`RollOverCustomDomain.questions`), before the plan. The teacher's choice is
+the only thing that changes `custom_domains`: an `editJSON` in the rollover's
+one step. It goes with the website records: an Undo after a deploy leaves the
+records and the domain apart together (`UndoOp.goesWithTheWebsiteRecords`), and
+Delete Website puts both back. An assistant is refused rather than guessing.
+The contract is `subjectMenus.rollOverSheet.customDomain`.
 
 ### The plan as a table (#524)
 
@@ -22680,7 +22689,7 @@ op in the rollover's step (seam 2, an `external` op).
 
 ### U3b: the rollover as one step (#899, #959)
 
-Roll Over to a New Year (Section ▸ Roll Over to a New Year…, the built-in
+Roll Over to a New Year (Section ▸ Roll Over…, the built-in
 window's rollover, an outside assistant's `re_date_classes` with
 `rollover`/`website`) is ONE step, key `rollOver`, made through the door
 that takes every kind (`JournaledWrite.perform(ops:)`, from

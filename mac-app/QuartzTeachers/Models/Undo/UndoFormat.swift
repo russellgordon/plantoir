@@ -1048,6 +1048,15 @@ nonisolated struct UndoOp: Codable, Equatable, Sendable {
         return false
     }
 
+    /// Whether this is a rollover's change to a course's custom domains,
+    /// which goes with the step's website records (#957): an undo or a redo
+    /// that leaves those where they are leaves this too, so a domain never
+    /// goes back while the section still uses the new website. The contract:
+    /// `subjectMenus.rollOverSheet.customDomain.oneStep`.
+    var goesWithTheWebsiteRecords: Bool {
+        return knownKind == .editJSON && keyPath?.first == RollOverCustomDomain.settingKey
+    }
+
     // MARK: - Functions
 
     static func writeFile(path: String, beforeSha: String?, afterSha: String?, permissions: String? = nil) -> UndoOp {

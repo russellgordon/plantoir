@@ -1177,7 +1177,7 @@ final class UndoRolloverStepTests: XCTestCase {
                 if before.site == nil {
                     XCTAssertTrue(said.summary.contains(AssistWording.menuRollOverNotDeployedYet), "\(name): \(said.summary)")
                     XCTAssertFalse(said.summary.contains("kept at"), "\(name): \(said.summary)")
-                    XCTAssertFalse(said.summary.contains("last year's website"), "\(name): \(said.summary)")
+                    XCTAssertFalse(said.summary.contains("the old website"), "\(name): \(said.summary)")
                 } else {
                     XCTAssertFalse(said.summary.contains(AssistWording.menuRollOverNotDeployedYet), "\(name): \(said.summary)")
                     let keptName: String? = UndoRolloverStepTests.keptNameSaid(in: said.summary)

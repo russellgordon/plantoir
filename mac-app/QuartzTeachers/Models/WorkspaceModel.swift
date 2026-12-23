@@ -199,15 +199,26 @@ class WorkspaceModel {
     /// Each window keeps its own copy of every course's settings, and "the
     /// same folder in a second window" is supported, so without this a window
     /// that had not seen a Save went on showing — and could save back — the
-    /// settings as they were before it. A copy with unsaved changes is left
-    /// alone rather than reloaded over them; when it saves, `write(to:)` keeps
-    /// the file's value for every setting it did not change.
+    /// settings as they were before it. A copy with unsaved changes keeps
+    /// them and takes the file for every setting, and every custom domain,
+    /// not changed in it (`rebaseOnTheFile`; #957): left alone, it wrote the
+    /// custom domains a rollover had just changed back over the file.
     ///
     /// Returns how many copies were reloaded, for the tests.
     @discardableResult
     static func followWrite(
         of writer: CourseConfiguration,
         at url: URL,
+        in models: [WorkspaceModel] = windowModels
+    ) -> Int {
+        return followTheFile(at: url, except: writer, in: models)
+    }
+
+    /// The same, for a write no open copy of the settings made.
+    @discardableResult
+    static func followTheFile(
+        at url: URL,
+        except writer: CourseConfiguration? = nil,
         in models: [WorkspaceModel] = windowModels
     ) -> Int {
         let writtenPath: String = FolderIdentity.canonicalPath(url.standardizedFileURL.path)
@@ -221,10 +232,11 @@ class WorkspaceModel {
                 if coursePath != writtenPath {
                     continue
                 }
-                if course.configuration.hasUnsavedChanges {
-                    continue
-                }
                 do {
+                    if course.configuration.hasUnsavedChanges {
+                        try course.configuration.rebaseOnTheFile(url: course.configFileURL)
+                        continue
+                    }
                     try course.configuration.reloadFromDisk(url: course.configFileURL)
                     reloadedCount += 1
                 } catch {
