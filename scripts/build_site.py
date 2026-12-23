@@ -7401,12 +7401,12 @@ def ensure_quartz_layout_anchor(quartz_layout_path: Path) -> bool:
     if "CQ4T-OMIT-ANCHOR" in txt:
         print("⚠️ The Explorer's hide filter marker is present in quartz.layout.ts")
         print("   but is no longer attached to a live omit Set — repairing it")
-        print("   before building, since pages you have hidden would otherwise")
-        print("   go unrecognized by the filter.")
+        print("   before building, since without it pages you have hidden would")
+        print("   appear in your site's sidebar.")
     else:
         print("⚠️ The Explorer's hide filter is missing from quartz.layout.ts.")
         print("   Repairing it before building — without it, pages you have")
-        print("   hidden would still appear on your class website.")
+        print("   hidden would appear in your site's sidebar.")
 
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -7514,6 +7514,30 @@ def ensure_sidebar_hide_rule_current(quartz_layout_path: Path) -> bool:
     quartz_layout_path.write_text(repaired, encoding="utf-8")
     print("✅ Brought the sidebar's hide rule up to date (hidden items are now matched by file name, top level only).")
     return True
+
+
+def stop_unless_the_sidebar_hides(quartz_layout_path: Path) -> None:
+    """End the build when the site's sidebar would show what the teacher hid."""
+    # HARDENING: the hide filter must exist. A build that cannot guarantee it
+    # is a build that would publish pages the teacher hid, so it stops here
+    # rather than producing a site that looks finished and is not.
+    if not ensure_quartz_layout_anchor(quartz_layout_path):
+        print()
+        print("❌ Refusing to build: the Explorer's hide filter could not be")
+        print("   established, so anything you have hidden would appear in")
+        print("   your site's sidebar. Run setup.sh for this course to restore it.")
+        sys.exit(1)
+    # And it must be the CURRENT rule. This file is a copy made when the
+    # section was first built, so a changed rule reaches an existing section
+    # only through this repair (ALWAYS section, idempotent).
+    if not ensure_sidebar_hide_rule_current(quartz_layout_path):
+        print()
+        print("❌ Refusing to build: the sidebar's hide rule could not be")
+        print("   brought up to date, so what you have hidden would appear")
+        print("   in your site's sidebar. Run setup.sh for this course to restore it.")
+        sys.exit(1)
+
+
 # -----------------------------------------------------------------------------
 
 # --- NEW ADD: Patch Explorer.tsx to wire expand-on-navigate flag -------------
@@ -12064,24 +12088,7 @@ def build_section_site(
     # Update Quartz layout & footer
     quartz_layout_ts = output_dir / "quartz.layout.ts"
     quartz_footer_tsx = output_dir / "quartz/components/Footer.tsx"
-    # HARDENING: the hide filter must exist. A build that cannot guarantee it
-    # is a build that would publish pages the teacher hid, so it stops here
-    # rather than producing a site that looks finished and is not.
-    if not ensure_quartz_layout_anchor(quartz_layout_ts):
-        print()
-        print("❌ Refusing to build: the Explorer's hide filter could not be")
-        print("   established, so anything you have hidden would appear on")
-        print("   your site. Run setup.sh for this course to restore it.")
-        sys.exit(1)
-    # And it must be the CURRENT rule. This file is a copy made when the
-    # section was first built, so a changed rule reaches an existing section
-    # only through this repair (ALWAYS section, idempotent).
-    if not ensure_sidebar_hide_rule_current(quartz_layout_ts):
-        print()
-        print("❌ Refusing to build: the sidebar's hide rule could not be")
-        print("   brought up to date, so what you have hidden might show.")
-        print("   Run setup.sh for this course to restore it.")
-        sys.exit(1)
+    stop_unless_the_sidebar_hides(quartz_layout_ts)
 
     update_quartz_layout(quartz_layout_ts, names_the_sidebar_hides(
         hidden_list, [item["title"] for item in maps_written]))  # ensure omit is present and updated

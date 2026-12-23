@@ -217,6 +217,40 @@ class TheSidebarMatchesStoredTopLevelNames(unittest.TestCase):
         self.assertFalse(repaired)
         self.assertIn("Could not bring the sidebar's hide rule up to date", output)
 
+    # ---- What the build's output says of hidden pages (Round 43 ruling 68) ----
+
+    WORDS = "would appear in your site's sidebar."
+
+    def _sentence(self, output):
+        """The output on one line, as a reader takes it in."""
+        return " ".join(output.split())
+
+    def test_a_missing_filter_says_hidden_pages_would_be_in_the_sidebar(self):
+        self.layout.write_text("export const layout = {}\n", encoding="utf-8")
+        _, output = self._quietly(build_site.ensure_quartz_layout_anchor, self.layout)
+        self.assertIn("without it, pages you have hidden " + self.WORDS, self._sentence(output))
+
+    def test_a_detached_filter_says_hidden_pages_would_be_in_the_sidebar(self):
+        self.layout.write_text("// CQ4T-OMIT-ANCHOR\n", encoding="utf-8")
+        _, output = self._quietly(build_site.ensure_quartz_layout_anchor, self.layout)
+        self.assertIn("since without it pages you have hidden " + self.WORDS,
+                      self._sentence(output))
+
+    def _refusal(self, anchor_is_there, rule_is_current):
+        with patch.object(build_site, "ensure_quartz_layout_anchor", return_value=anchor_is_there), \
+                patch.object(build_site, "ensure_sidebar_hide_rule_current", return_value=rule_is_current):
+            printed = io.StringIO()
+            with patch("sys.stdout", printed), self.assertRaises(SystemExit) as stopped:
+                build_site.stop_unless_the_sidebar_hides(self.layout)
+        self.assertEqual(stopped.exception.code, 1)
+        return self._sentence(printed.getvalue())
+
+    def test_a_build_stopped_without_the_filter_says_the_same(self):
+        self.assertIn("so anything you have hidden " + self.WORDS, self._refusal(False, True))
+
+    def test_a_build_stopped_with_an_old_rule_says_the_same(self):
+        self.assertIn("so what you have hidden " + self.WORDS, self._refusal(True, False))
+
 
 if __name__ == "__main__":
     unittest.main()
