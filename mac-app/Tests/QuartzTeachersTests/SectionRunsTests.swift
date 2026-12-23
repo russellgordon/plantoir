@@ -58,7 +58,7 @@ final class SectionRunsTests: XCTestCase {
         XCTAssertFalse(
             SectionDetailView.deployIsAvailable(
                 run: returning, folderPath: spelledWithoutPrivate.path, courseCode: "EXC2O", sectionNumber: 1,
-                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false
+                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true
             ),
             "Deploy must be unavailable while the section's deploy runs"
         )
@@ -82,14 +82,14 @@ final class SectionRunsTests: XCTestCase {
         XCTAssertFalse(
             SectionDetailView.deployIsAvailable(
                 run: sectionOne, folderPath: folder.path, courseCode: "EXC2O", sectionNumber: 1,
-                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false
+                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true
             ),
             "A deploy of this section anywhere in this app makes Deploy unavailable"
         )
         XCTAssertTrue(
             SectionDetailView.deployIsAvailable(
                 run: sectionTwo, folderPath: folder.path, courseCode: "EXC2O", sectionNumber: 2,
-                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false
+                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true
             ),
             "Another section's Deploy is left as it was"
         )
@@ -98,7 +98,7 @@ final class SectionRunsTests: XCTestCase {
         XCTAssertTrue(
             SectionDetailView.deployIsAvailable(
                 run: sectionOne, folderPath: folder.path, courseCode: "EXC2O", sectionNumber: 1,
-                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false
+                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true
             ),
             "Once it has ended, Deploy is available again"
         )
@@ -124,7 +124,7 @@ final class SectionRunsTests: XCTestCase {
         XCTAssertTrue(
             SectionDetailView.deployIsAvailable(
                 run: returning, folderPath: folder.path, courseCode: "EXC2O", sectionNumber: 1,
-                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false
+                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true
             ),
             "a finished deploy leaves Deploy available"
         )
@@ -268,7 +268,7 @@ final class SectionRunsTests: XCTestCase {
             let returning: SectionDeployRun = SectionRuns.shared.deploy(folder: folder, courseCode: "EXC2O", sectionNumber: 1)
             let available: Bool = SectionDetailView.deployIsAvailable(
                 run: returning, folderPath: folder.path, courseCode: "EXC2O", sectionNumber: 1,
-                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false
+                isBeingCopied: false, folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true
             )
             let underWay: Bool = SectionDetailView.deployIsUnderWay(
                 run: returning, folderPath: folder.path, courseCode: "EXC2O", sectionNumber: 1

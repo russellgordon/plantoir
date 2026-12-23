@@ -893,7 +893,6 @@ final class SettingsAutosaveTests: XCTestCase {
             (key: "course_name", holds: "Robotics"),
             (key: "custom_short_name", holds: "Robo"),
             (key: "print_school_name", holds: "Our School"),
-            (key: "deploy_folder_path", holds: "/Sites/Robots"),
             (key: "custom_domains", holds: "robots.example.com"),
             (key: "footer_html", holds: "Our footer"),
         ]

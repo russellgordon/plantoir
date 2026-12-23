@@ -118,12 +118,9 @@ final class PlaceholderFieldNamesTests: XCTestCase {
 
     // MARK: - Course Settings
 
-    /// Course Settings' folder path, for a course published to a folder, is
-    /// named "Folder": not placeholder-only after all. Inside the `Form` the
-    /// title is drawn as the row's label and linked to the field as its title
-    /// element (measured 2026-11-20), so it passed before #1012 and is pinned
-    /// here so it stays named.
-    func testThePublishingFolderPathIsNamed() throws {
+    /// Course Settings' deploy folder has no field since #986: it is chosen,
+    /// never typed. What is there instead is named.
+    func testThePublishingFolderIsChosenAndItsControlsAreNamed() throws {
         let choice: PublishingChoiceView = PublishingChoiceView(
             deployTarget: .constant("local_folder"),
             deployFolderPath: .constant(""),
@@ -131,7 +128,6 @@ final class PlaceholderFieldNamesTests: XCTestCase {
             additionalDeployTargets: .constant([])
         )
         let read: AccessibilityTree = try tree(of: Form { choice })
-        assertField("deployFolderField", in: read, isNamed: "Folder")
         assertEveryControlIsNamedOnce(in: read)
     }
 

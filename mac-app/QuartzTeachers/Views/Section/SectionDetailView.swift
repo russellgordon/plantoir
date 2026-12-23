@@ -39,6 +39,9 @@ struct SectionDetailView: View {
     /// Option title (#504).
     @Environment(\.controlActiveState) var controlActiveState
 
+    /// Whether the folders this course deploys to can be used (#986).
+    @State var deployFolderWatch: DeployFolderWatch = DeployFolderWatch()
+
     /// The ROOT of the site this run serves, set beside `previewURL` when the
     /// server first answers and cleared wherever it is (#504). Kept apart
     /// because `previewURL` may now be the page last viewed rather than the
@@ -412,7 +415,8 @@ struct SectionDetailView: View {
             isBeingCopied: workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code)
                 || workspace.isBeingUndone(course.code, section: sectionNumber),
             folderIsGettingReady: workspace.folderIsGettingReady,
-            heldElsewhere: courseIsHeldElsewhere
+            heldElsewhere: courseIsHeldElsewhere,
+            deployFoldersAreUsable: deployFolderWatch.foldersAreUsable
         )
     }
 
@@ -487,7 +491,8 @@ struct SectionDetailView: View {
         folderReadinessReason: String?,
         heldElsewhere: Bool,
         courseCode: String,
-        heldSection: Int? = nil
+        heldSection: Int? = nil,
+        deployFoldersAreUsable: Bool = true
     ) -> String {
         if let folderReadinessReason {
             return folderReadinessReason
@@ -497,6 +502,9 @@ struct SectionDetailView: View {
                 return SectionDetailView.deployIsHeldElsewhere(course: courseCode, section: heldSection)
             }
             return SectionDetailView.deployIsHeldElsewhere(course: courseCode)
+        }
+        if !deployFoldersAreUsable {
+            return CourseSettingsWording.deployFolderGone
         }
         return SectionDetailView.deployOrdinaryHelp
     }
@@ -575,6 +583,7 @@ struct SectionDetailView: View {
     /// program holds the course in a way that would refuse the press
     /// (`heldElsewhere`, #729: `LeaseWatcher`): on the sections its lease
     /// names, or on every section of the course when it names none (#835).
+    /// Not while a folder the course deploys to cannot be used (#986).
     static func deployIsAvailable(
         run: SectionDeployRun,
         folderPath: String?,
@@ -582,12 +591,13 @@ struct SectionDetailView: View {
         sectionNumber: Int,
         isBeingCopied: Bool,
         folderIsGettingReady: Bool,
-        heldElsewhere: Bool
+        heldElsewhere: Bool,
+        deployFoldersAreUsable: Bool
     ) -> Bool {
         if deployIsUnderWay(run: run, folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber) {
             return false
         }
-        if heldElsewhere {
+        if heldElsewhere || !deployFoldersAreUsable {
             return false
         }
         return !(isBeingCopied || folderIsGettingReady)
@@ -777,6 +787,14 @@ struct SectionDetailView: View {
             .background(WindowAccessor { window in
                 ownWindowID = ObjectIdentifier(window)
             })
+            // The SAVED destinations: what a deploy pressed now would use
+            // (#335).
+            .onChange(of: course.configuration.lastSavedData, initial: true) { _, _ in
+                deployFolderWatch.look(at: course.configuration.savedDeployDestinations ?? [])
+            }
+            .modifier(LooksAgainAtDeployFolders {
+                deployFolderWatch.look(at: course.configuration.savedDeployDestinations ?? [])
+            })
             // A scheduled run is a separate process, so the FILE it writes is the
             // only event there is. Reading the watcher's counter here is what
             // registers this view as an observer of it; when it moves — a record
@@ -895,7 +913,8 @@ struct SectionDetailView: View {
                         folderReadinessReason: greyedReason,
                         heldElsewhere: courseIsHeldElsewhere,
                         courseCode: course.code,
-                        heldSection: sectionHeldElsewhere
+                        heldSection: sectionHeldElsewhere,
+                        deployFoldersAreUsable: deployFolderWatch.foldersAreUsable
                     ))
                     // The same sentence for VoiceOver while another program
                     // holds the course or this section (#729, #835);

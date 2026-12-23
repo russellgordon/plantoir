@@ -28,6 +28,11 @@ enum CourseSettingsWording {
     /// found by the label scan).
     nonisolated static let colourSchemeNoneChosen: String = "Standard colours (none chosen)"
 
+    /// Under the deploy folder's trail when the folder is missing, is a file
+    /// or cannot be written to, and the help of a Deploy greyed for it (#986).
+    nonisolated static let deployFolderGone: String =
+        "Select a new folder to make it possible to deploy your site."
+
     // MARK: Printing (#454) - Course Settings' Printing section
 
     nonisolated static let printingHeader: String = "Printing"

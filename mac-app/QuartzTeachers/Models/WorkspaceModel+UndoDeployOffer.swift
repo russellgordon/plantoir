@@ -47,7 +47,8 @@ extension WorkspaceModel {
     /// Whether the section's Deploy is greyed now, by the button's own rule
     /// (`SectionDetailView.deployIsAvailable`): its deploy running in any
     /// window, another program holding it, a copy, rename, restore or Undo
-    /// of the course under way, the folder getting ready, or the course
+    /// of the course under way, the folder getting ready, a deploy folder
+    /// that cannot be used (#986), or the course
     /// kept for reference (no Deploy at all). With no folder (a model a
     /// test made alone) nothing greys it.
     func sectionDeployIsGreyed(courseCode: String, section: Int) -> Bool {
@@ -59,6 +60,12 @@ extension WorkspaceModel {
         }
         let run: SectionDeployRun = SectionRuns.shared.deploy(folder: folder, courseCode: courseCode, sectionNumber: section)
         let heldElsewhere: Bool = LeaseWatchers.shared.watcher(forFolder: folder)?.holding(forCourse: courseCode, section: section) != nil
+        var foldersAreUsable: Bool = true
+        for course in courses where course.code.lowercased() == courseCode.lowercased() {
+            foldersAreUsable = DeployFolderLooks.shared.everyFolderIsUsable(
+                in: course.configuration.savedDeployDestinations ?? []
+            )
+        }
         let available: Bool = SectionDetailView.deployIsAvailable(
             run: run,
             folderPath: folder.path,
@@ -67,7 +74,8 @@ extension WorkspaceModel {
             isBeingCopied: isBeingCopied(courseCode) || longChangeIsUnderWay(courseCode)
                 || isBeingUndone(courseCode, section: section),
             folderIsGettingReady: folderIsGettingReady,
-            heldElsewhere: heldElsewhere
+            heldElsewhere: heldElsewhere,
+            deployFoldersAreUsable: foldersAreUsable
         )
         return !available
     }
