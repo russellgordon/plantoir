@@ -61,8 +61,7 @@ Afterwards Plantoir says how many pages had links that it changed. The folder's 
 
 ## Remove a folder or a file
 
-1. Select its row and press the Delete key, or press the − button under the list. You can also right-click the row and choose {{control:folderListRemove}}.
-2. If Plantoir asks first, read the question and press {{control:folderListRemove}}. It asks about a folder whose work counts for marks. It also asks about a folder that holds curriculum expectations.
+Select its row and press the Delete key, or press the − button under the list. You can also right-click the row and choose {{control:folderListRemove}}. To bring it back, choose {{menu:editUndo}}.
 
 Removing takes the folder or file off the website and nothing more. It stays on this {{machine}} with everything in it. It also stays off the website, even if you make it again in Obsidian, until you add it back to the list.
 

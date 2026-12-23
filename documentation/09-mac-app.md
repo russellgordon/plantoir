@@ -4438,10 +4438,11 @@ curriculum coverage maps"). Three places in the app follow it, all through
 the course's SHARED folders:
 
 - **Protection** (`CurriculumFolderProtection.decide`, asked by Course Settings
-  and the wizard alike): only the LAST folder with a map is refused while the
-  map is on; the others ask first with
-  `SpecialNames.removeCurriculumFolderWithItsMapMessage`, which deliberately
-  does not promise that another map stays. The folders with a map are read
+  and the wizard alike): only the LAST folder with a map is greyed while the
+  map is on; the others go at once, and Edit > Undo brings them back (#986),
+  unless the marks floor needs one: a folder this rule does not block is asked
+  the floor like any other.
+  The folders with a map are read
   from the disk (`CurriculumFolderRule.foldersWithPages`, recursive, the same
   code rule as the build); the wizard, with nothing on disk yet, counts the
   payload's folder when its pages are being installed. Course Settings asks
@@ -4865,9 +4866,12 @@ sidebar's own glyph and target sizes so the app has one +/− look).
 a list, and every checkbox in all three tables goes through it. Every removal —
 the − button, the Delete key, the row menu's Remove — goes through
 `StringListEditorView.requestRemoval(of:)`, which asks the list's protection
-first: ordinary removes; consequential asks (the existing confirmation);
-blocked removes nothing, shows the SAME named reason from the − button and
-notes `removalBlocked` with the SAME trail line the row's info button writes.
+again: ordinary removes at once and asks nothing, since Edit > Undo takes it
+back (#986, `specialNames.neededItemsAreGreyed`). What the course needs is
+greyed from the protection as drawn: −, the row's Remove, and the tick; Delete
+does nothing there. Its ⓘ gives the reason and notes `removalBlocked`. A row
+that became needed since the drawing (a folder deleted in the Finder) stays,
+nothing is said, and `neededSinceDrawn` has the page draw its lists again.
 Nothing new is recorded on the trail — what is written did not change, only
 which control triggers it. **What that line SAYS changed with #171**
 (2026-09-26): it names the course and the screen, in Windows' words —

@@ -93,7 +93,7 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         XCTAssertEqual(protection, .blocked(reason: SpecialNames.curriculumFolderBlockedByCoverageSetting))
     }
 
-    func testCourseSettingsCurriculumFolderConsequentialWhenCoverageOff() throws {
+    func testCourseSettingsCurriculumFolderMayGoWhenCoverageOff() throws {
         let root: URL = FileManager.default.temporaryDirectory
             .appendingPathComponent("test-prot-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -104,10 +104,7 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         let protection: ItemProtection = view.sharedFolderProtection(for: "Curriculum")
         XCTAssertEqual(
             protection,
-            .consequential(
-                title: SpecialNames.removeCurriculumFolderTitle(for: "Curriculum"),
-                message: SpecialNames.removeCurriculumFolderMessage
-            )
+            .ordinary
         )
     }
 
@@ -131,7 +128,7 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         XCTAssertEqual(marksProtection, .blocked(reason: SpecialNames.lastGradedFolderBlocked))
     }
 
-    func testCourseSettingsGradedFolderConsequentialWhenMultipleGradedFoldersExist() throws {
+    func testCourseSettingsGradedFolderMayGoWhenMultipleGradedFoldersExist() throws {
         let root: URL = FileManager.default.temporaryDirectory
             .appendingPathComponent("test-prot-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -147,10 +144,7 @@ final class SpecialFoldersProtectionTests: XCTestCase {
         let protection: ItemProtection = view.sharedFolderProtection(for: "Tasks")
         XCTAssertEqual(
             protection,
-            .consequential(
-                title: SpecialNames.removeGradedFolderTitle(for: "Tasks"),
-                message: SpecialNames.removeGradedFolderMessage
-            )
+            .ordinary
         )
 
         let marksProtection: ItemProtection = view.gradedFolderProtection(for: "Tasks")
@@ -233,8 +227,7 @@ final class SpecialFoldersProtectionTests: XCTestCase {
     /// expectations written for ICS3U and a coverage map built over them.
     ///
     /// This asserted the OPPOSITE until that landed: the Curriculum folder
-    /// was merely `.consequential` ("you can take it out, here is what you
-    /// lose") because a skeleton course's curriculum folder held two
+    /// could be taken out, after a question, because a skeleton course's curriculum folder held two
     /// placeholder pages worth nothing. The same sentences that protect it
     /// for a teacher taking the payload now protect it here, because the
     /// same pages are in it. The marks pool moves with it for the same
@@ -294,17 +287,11 @@ final class SpecialFoldersProtectionTests: XCTestCase {
 
         XCTAssertEqual(
             wizard.wizardSharedFolderProtection(for: "Curriculum"),
-            .consequential(
-                title: SpecialNames.removeCurriculumFolderTitle(for: "Curriculum"),
-                message: SpecialNames.removeCurriculumFolderMessage
-            )
+            .ordinary
         )
         XCTAssertEqual(
             wizard.wizardSharedFolderProtection(for: "Tasks"),
-            .consequential(
-                title: SpecialNames.removeGradedFolderTitle(for: "Tasks"),
-                message: SpecialNames.removeGradedFolderMessage
-            )
+            .ordinary
         )
     }
 

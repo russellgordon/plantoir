@@ -327,14 +327,12 @@ final class GradedFolderChoicesTests: XCTestCase {
             let view: CourseSettingsView = CourseSettingsView(course: course)
 
             let gesture: [String: Any] = try XCTUnwrap(testCase["gesture"] as? [String: Any], caseName)
-            let folder: String
             let answer: ItemProtection
             if let unticked = gesture["untick"] as? String {
-                folder = unticked
                 answer = view.gradedFolderProtection(for: unticked)
             } else {
                 let removal: [String: Any] = try XCTUnwrap(gesture["remove"] as? [String: Any], caseName)
-                folder = try XCTUnwrap(removal["name"] as? String, caseName)
+                let folder: String = try XCTUnwrap(removal["name"] as? String, caseName)
                 if (removal["scope"] as? String) == "per_section" {
                     answer = view.perSectionFolderProtection(for: folder)
                 } else {
@@ -347,11 +345,6 @@ final class GradedFolderChoicesTests: XCTestCase {
             switch expect {
             case "refused":
                 expected = .blocked(reason: SpecialNames.lastGradedFolderBlocked)
-            case "confirmed":
-                expected = .consequential(
-                    title: SpecialNames.removeGradedFolderTitle(for: folder),
-                    message: SpecialNames.removeGradedFolderMessage
-                )
             default:
                 XCTAssertEqual(expect, "ordinary", "\(caseName): an unknown outcome")
                 expected = .ordinary
@@ -416,7 +409,7 @@ final class GradedFolderChoicesTests: XCTestCase {
             },
             protectionWhenActedOn: view.sharedFolderProtection
         )
-        XCTAssertNil(sharedList.requestRemoval(of: "Tasks"), "refused, not asked about")
+        sharedList.requestRemoval(of: "Tasks")
         XCTAssertEqual(course.configuration.sharedFolders, ["Concepts", "Tasks", "Tests"])
     }
 

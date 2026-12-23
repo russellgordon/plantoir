@@ -38,6 +38,10 @@ struct MembershipToggleListView: View {
     /// count as gone (issue #152, `gradedFolders.floor`).
     var protectionWhenActedOn: ((String) -> ItemProtection)? = nil
 
+    /// Draws the list again, when an untick found its row needed though it
+    /// was drawn as one that may be unticked.
+    var neededSinceDrawn: (() -> Void)? = nil
+
     @State var activeExplanation: ActiveExplanation? = nil
     @State var selectedRowID: String? = nil
 
@@ -110,12 +114,14 @@ struct MembershipToggleListView: View {
         HStack {
             Toggle(displayName, isOn: membershipBinding(for: item, protection: itemProtection))
                 .toggleStyle(.checkbox)
+                // Greyed, not refused (#986): the ⓘ beside it says why.
+                .disabled(itemProtection != .ordinary)
                 .accessibilityIdentifier("toggle-\(item)")
                 .accessibilityHint(title)
             Spacer()
             if case .blocked(let reason) = itemProtection {
                 Button("Why \(displayName) can’t be unticked", systemImage: "info.circle") {
-                    activeExplanation = ActiveExplanation(item: item, reason: reason)
+                    explainWhyBlocked(item, reason: reason)
                 }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.secondary)
@@ -154,7 +160,7 @@ struct MembershipToggleListView: View {
     }
 
     /// The protection a row is drawn and ticked with: only a MEMBER can be
-    /// protected, because only unticking can be refused.
+    /// protected, because only unticking can take something needed away.
     func protectionAsDrawn(for item: String) -> ItemProtection {
         if members.contains(item) {
             return protection?(item) ?? .ordinary
@@ -211,9 +217,10 @@ struct MembershipToggleListView: View {
                     if members.contains(item) {
                         return
                     }
-                } else if case .blocked(let reason) = protectionWhenActing(on: item, drawn: protection) {
-                    activeExplanation = ActiveExplanation(item: item, reason: reason)
-                    ActivityTrail.note(.removalBlocked, removalTrail.line(item: item, reason: reason))
+                } else if case .blocked = protectionWhenActing(on: item, drawn: protection) {
+                    // Its box is greyed, so this is a row that has become
+                    // needed since it was drawn: it stays, and is drawn again.
+                    neededSinceDrawn?()
                     return
                 }
                 members = MembershipToggleListView.updatedMembers(members, item: item, isMember: isMember)
@@ -221,9 +228,16 @@ struct MembershipToggleListView: View {
         )
     }
 
+    /// What a greyed row's info button does: shows the reason, and leaves the
+    /// trail line that says the teacher was told (#171).
+    func explainWhyBlocked(_ item: String, reason: String) {
+        activeExplanation = ActiveExplanation(item: item, reason: reason)
+        ActivityTrail.note(.removalBlocked, removalTrail.line(item: item, reason: reason))
+    }
+
     /// What Space does to the selected row: exactly what a click on its box
     /// does, through the same binding and with the protection worked out the
-    /// same way — so a blocked untick by keyboard explains itself too.
+    /// same way — so Space does nothing on a greyed box.
     func toggleMembership(of item: String) {
         let binding: Binding<Bool> = membershipBinding(for: item, protection: protectionAsDrawn(for: item))
         binding.wrappedValue = !binding.wrappedValue

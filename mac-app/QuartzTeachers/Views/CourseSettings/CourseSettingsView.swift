@@ -228,6 +228,7 @@ struct CourseSettingsView: View {
                             return sharedFolderProtection(for: folder, marks: marks)
                         },
                         protectionWhenActedOn: sharedFolderProtection,
+                        neededSinceDrawn: drawTheListsAgain,
                         renameProblem: { oldName, newName, finishing in
                             return folderRenameProblem(
                                 oldName, to: newName, scope: .shared, finishing: finishing
@@ -295,6 +296,7 @@ struct CourseSettingsView: View {
                             return perSectionFolderProtection(for: folder, marks: marks)
                         },
                         protectionWhenActedOn: perSectionFolderProtection,
+                        neededSinceDrawn: drawTheListsAgain,
                         renameProblem: { oldName, newName, finishing in
                             return folderRenameProblem(
                                 oldName, to: newName, scope: .perSection, finishing: finishing
@@ -349,7 +351,8 @@ struct CourseSettingsView: View {
                         protection: { folder in
                             return gradedFolderProtection(for: folder, marks: marks)
                         },
-                        protectionWhenActedOn: gradedFolderProtection
+                        protectionWhenActedOn: gradedFolderProtection,
+                        neededSinceDrawn: drawTheListsAgain
                     )
                     Text(GradedFolderWording.caption)
                         .font(.callout)
@@ -1637,6 +1640,12 @@ struct CourseSettingsView: View {
 
     // MARK: - What a removal or an untick may do
 
+    /// Walks the course folder again and draws the lists from it: a folder
+    /// deleted in the Finder since they were drawn has made a row needed.
+    func drawTheListsAgain() {
+        marksWalkGeneration += 1
+    }
+
     /// One walk of the course folder, and what the Marks checklist offers
     /// from it — what the page's marks questions are answered from
     /// (`MarksFloor`, issue #152). The body takes one per drawing; every
@@ -1662,16 +1671,11 @@ struct CourseSettingsView: View {
         )
     }
 
-    /// How the floor's answer about removing `folder` is shown.
-    func removalProtection(for folder: String, outcome: MarksFloor.Outcome) -> ItemProtection {
+    /// How the floor's answer about a removal is shown.
+    func removalProtection(outcome: MarksFloor.Outcome) -> ItemProtection {
         switch outcome {
         case .refused:
             return .blocked(reason: SpecialNames.lastGradedFolderBlocked)
-        case .confirmed:
-            return .consequential(
-                title: SpecialNames.removeGradedFolderTitle(for: folder),
-                message: SpecialNames.removeGradedFolderMessage
-            )
         case .ordinary:
             return .ordinary
         }
@@ -1689,8 +1693,9 @@ struct CourseSettingsView: View {
     func sharedFolderProtection(for folder: String, marks: MarksFloor.Snapshot) -> ItemProtection {
         // Every curriculum folder with a map, read from the disk (#128): only
         // the LAST one is refused while the map is on. See
-        // `CurriculumFolderProtection`, which the wizard asks too.
-        if let curriculum = CurriculumFolderProtection.decide(
+        // `CurriculumFolderProtection`, which the wizard asks too. One it does
+        // not block is still asked the marks floor, like any other folder.
+        let curriculum: ItemProtection? = CurriculumFolderProtection.decide(
             folder: folder,
             resolved: CurriculumFolderRule.resolvedFolders(for: course),
             coverageOn: course.configuration.includesCurriculumCoverage,
@@ -1698,13 +1703,14 @@ struct CourseSettingsView: View {
             declaredPayloadFolder: nil,
             surface: .settings,
             jurisdiction: ""
-        ) {
+        )
+        if let curriculum, curriculum != .ordinary {
             return curriculum
         }
         let outcome: MarksFloor.Outcome = MarksFloor.outcome(
             of: .remove(folder, .shared), settings: marksSettings, snapshot: marks
         )
-        return removalProtection(for: folder, outcome: outcome)
+        return removalProtection(outcome: outcome)
     }
 
     /// Asked with a fresh walk — see `sharedFolderProtection(for:)`.
@@ -1724,12 +1730,11 @@ struct CourseSettingsView: View {
         }
         // "All Classes" — exactly that folder — is never removable (Russell,
         // 2026-08-24): the next-class button and the schedule write pages
-        // into it, so a confirmation would be asking the teacher to break
-        // both. Every other per-section folder can be added or removed.
+        // into it. Every other per-section folder can be added or removed.
         if ClassFolder.isTheAllClassesFolder(folder, configured: course.configuration.classFolder) {
             return .blocked(reason: SpecialNames.classFolderBlocked)
         }
-        return removalProtection(for: folder, outcome: outcome)
+        return removalProtection(outcome: outcome)
     }
 
     func perSectionFileProtection(for file: String) -> ItemProtection {

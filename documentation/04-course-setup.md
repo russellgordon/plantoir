@@ -1241,7 +1241,7 @@ taking marks OFF the map:
 - **A name that still counts somewhere else keeps its place.** The pool is a
   list of NAMES, so when `Portfolios/Tasks` survives a top-level `Tasks`, the
   checklist still offers `Tasks` and it still names published work. This is in
-  slight tension with the confirmation's literal words — the FOLDER left the
+  slight tension with the literal words of the question asked until #986 — the FOLDER left the
   course, a folder of that name did not — and the trade is deliberate: a pool
   entry naming published work is worth more than a sentence read to the letter.
 

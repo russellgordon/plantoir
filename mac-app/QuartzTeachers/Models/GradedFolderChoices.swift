@@ -225,9 +225,8 @@ enum GradedFolderChoices {
     ///   - excludedShared: `excluded_items.shared`, and `excludedPerSection` is
     ///     `excluded_items.per_section`. A name the teacher has REMOVED from
     ///     the course is not offered back, and is not walked into. Without this
-    ///     the removal confirmation's own promise — "Removing it will take it
-    ///     out of your course's marks pool" — is broken on the very next
-    ///     redraw, because the folder is still sitting on disk. Matched
+    ///     a removed folder would be back in the Marks checklist on the very
+    ///     next redraw, because it is still sitting on disk. Matched
     ///     exactly, case included, the same way `isExcluded(_:inScope:)` and
     ///     the build's preflight scan match.
     nonisolated static func nestedFolderNames(

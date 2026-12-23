@@ -1940,8 +1940,7 @@ Manifests keep their singular key: 89 of 89 declare exactly one folder.
 **The apps** protect and name from the same rule, reading the course's
 SHARED folders on disk for expectation pages
 (`CurriculumFolderRule.foldersWithPages`): while the map is on only the LAST
-folder with a map is refused, the others ask first
-(`removeCurriculumFolderWithItsMapConfirmation`), and a folder with no pages is
+folder with a map is refused (greyed), the others go at once, and a folder with no pages is
 an ordinary folder — on a two-curricula course, Ontario (which holds the map) is the
 one refused, where the by-name rule used to protect the empty College Board.
 While no folder holds a page they fall back to the single by-name folder, so

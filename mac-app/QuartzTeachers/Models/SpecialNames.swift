@@ -1,15 +1,15 @@
 import Foundation
 
 /// The protection state for a folder or file row in list editors:
-/// ordinary (can remove immediately), consequential (confirm before removing),
-/// or blocked (removal forbidden; shows info button explaining why and what switch to change).
+/// ordinary (goes at once, and Edit > Undo takes it back), or blocked (the
+/// course needs it: − and the tick are greyed, and an info button says why
+/// and what switch to change).
 enum ItemProtection: Equatable {
     case ordinary
-    case consequential(title: String, message: String)
     case blocked(reason: String)
 }
 
-/// User-facing sentences, confirmation dialog texts, and explanations for special folders
+/// User-facing sentences and explanations for special folders
 /// and protected items. Authored in `contracts/shared-rules.json` → `specialNames`.
 enum SpecialNames {
 
@@ -44,19 +44,6 @@ enum SpecialNames {
 
     nonisolated static let sectionIndexFileBlocked: String =
         "Every section needs an index.md page for its home page. Without it, the section cannot be deployed."
-
-    nonisolated static let removeGradedFolderMessage: String =
-        "This folder holds work that counts for marks. Removing it will take it out of your course’s marks pool."
-
-    nonisolated static let removeCurriculumFolderMessage: String =
-        "This folder holds your curriculum expectations. Removing it means expectations will not be available if you later enable curriculum coverage."
-
-    /// Asked, rather than refused, when the map is on and the course has
-    /// another curriculum folder with a map (#128). It does not promise that
-    /// another map stays: on a course whose second folder is still empty, it
-    /// would not.
-    nonisolated static let removeCurriculumFolderWithItsMapMessage: String =
-        "This folder holds curriculum expectations with a coverage map of their own. Removing it takes that map off your website."
 
     nonisolated static let renameFolderExplanation: String =
         "This renames the folder on your Mac — in every section that has one — and points your pages’ links at the new name. It happens straight away."
@@ -178,14 +165,6 @@ enum SpecialNames {
 
     nonisolated static func curriculumFolderBlockedByCurriculumPages(jurisdiction: String) -> String {
         return "This folder holds your curriculum expectations. To remove it, turn off “Include \(jurisdiction) curriculum pages” first."
-    }
-
-    nonisolated static func removeGradedFolderTitle(for name: String) -> String {
-        return "Remove “\(name)”?"
-    }
-
-    nonisolated static func removeCurriculumFolderTitle(for name: String) -> String {
-        return "Remove “\(name)”?"
     }
 
     nonisolated static func renameFolderTitle(for name: String) -> String {
@@ -553,7 +532,8 @@ enum CurriculumFolderRule {
 }
 
 /// What removing a curriculum folder does (#128): refused only when it would
-/// take the course's LAST map away, asked first otherwise.
+/// take the course's LAST map away. Otherwise the marks floor decides, as for
+/// any other folder.
 /// `contracts/shared-rules.json` → `specialNames.curriculumFolderProtection`.
 enum CurriculumFolderProtection {
 
@@ -568,7 +548,9 @@ enum CurriculumFolderProtection {
 
     /// The protection for `folder`, or nil when it is not one of the
     /// `resolved` curriculum folders and the other rules (the marks pool)
-    /// decide. `jurisdiction` words the wizard's pages sentence.
+    /// decide. `.ordinary` means only "not blocked as a curriculum folder": the
+    /// caller goes on to the marks floor. `jurisdiction` words the wizard's
+    /// pages sentence.
     nonisolated static func decide(
         folder: String,
         resolved: [String],
@@ -592,16 +574,7 @@ enum CurriculumFolderProtection {
         if surface == .wizard && pagesOn && folder == declaredPayloadFolder {
             return .blocked(reason: SpecialNames.curriculumFolderBlockedByCurriculumPages(jurisdiction: jurisdiction))
         }
-        if coverageOn {
-            return .consequential(
-                title: SpecialNames.removeCurriculumFolderTitle(for: folder),
-                message: SpecialNames.removeCurriculumFolderWithItsMapMessage
-            )
-        }
-        return .consequential(
-            title: SpecialNames.removeCurriculumFolderTitle(for: folder),
-            message: SpecialNames.removeCurriculumFolderMessage
-        )
+        return .ordinary
     }
 }
 

@@ -135,7 +135,7 @@ student-facing site.
 merged into `dev` on 2026-08-25: `excluded_items` made removal authoritative at
 build time, and the protection model gave every row in the list editors one of
 three states — blocked with an ⓘ naming the switch to turn off, consequential
-with a confirmation, or ordinary. `GUI-IMPROVEMENTS.md` rows 375–380.
+with a confirmation (gone since #986: Undo takes a removal back), or ordinary. `GUI-IMPROVEMENTS.md` rows 375–380.
 
 ## What has happened since, and where the work stands
 

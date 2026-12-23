@@ -107,7 +107,7 @@ final class NameTableTests: XCTestCase {
             directRemovals = directRemovals + 1
             searchRange = found.upperBound..<source.endIndex
         }
-        // requestRemoval's ordinary case and the alert's Remove, and nothing else.
-        XCTAssertEqual(directRemovals, 2, "Something removes an entry without asking its protection")
+        // requestRemoval's ordinary case, and nothing else.
+        XCTAssertEqual(directRemovals, 1, "Something removes an entry without asking its protection")
     }
 }
