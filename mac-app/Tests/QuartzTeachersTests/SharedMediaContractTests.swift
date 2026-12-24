@@ -614,8 +614,8 @@ final class SharedMediaContractTests: XCTestCase {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let shownAs: String = try XCTUnwrap(testCase["shownAs"] as? String)
             XCTAssertEqual(BackupItem.nameAsShown(name), shownAs, name)
-            let sentence: String = StartOfYearWording.writeFailed(backup: name)
-            XCTAssertEqual(sentence, StartOfYearWording.writeFailed(backup: shownAs), name)
+            let sentence: String = try XCTUnwrap(AssistSectionRestore.Problem.unreadableBackup(name).errorDescription)
+            XCTAssertEqual(sentence, AssistSectionRestore.Problem.unreadableBackup(shownAs).errorDescription, name)
             XCTAssertTrue(sentence.contains(shownAs), "\(name): \(sentence)")
             XCTAssertFalse(sentence.contains(SharedMediaStore.smallBackupEnding), "\(name): \(sentence)")
         }
@@ -737,7 +737,6 @@ final class SharedMediaContractTests: XCTestCase {
     /// The sentences that still name the file: ruling 211.23 does not list
     /// them.
     static let buildersThatNameTheFile: [String] = [
-        "StartOfYearWording.writeFailed",
     ]
 
     /// Every sentence a teacher (or an assistant speaking for one) reads
@@ -748,10 +747,6 @@ final class SharedMediaContractTests: XCTestCase {
         var sentences: [(builder: String, sentence: String)] = []
         sentences.append((builder: "StartOfYearWording.takeThisBack",
                           sentence: StartOfYearWording.takeThisBack(backup: fileName)))
-        sentences.append((builder: "StartOfYearWording.writeFailed",
-                          sentence: StartOfYearWording.writeFailed(backup: fileName)))
-        sentences.append((builder: "StartOfYearWording.restoreOffer",
-                          sentence: StartOfYearWording.restoreOffer(course: "ICS3U", backup: fileName)))
         sentences.append((builder: "CopyPageWording.theBackupTaken",
                           sentence: CopyPageWording.theBackupTaken(course: "ICS3U", named: fileName)))
         sentences.append((builder: "AssistWording.thePlaceForTheCopyIsStillTaken",

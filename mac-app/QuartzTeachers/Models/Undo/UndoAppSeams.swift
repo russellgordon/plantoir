@@ -217,11 +217,12 @@ nonisolated enum UndoTrail {
                     course: course, section: 0
                 )
             }
-            UndoTrailHook.setAsideByARestoreLine = { course, section, phase, files, stillJudged, closed in
+            UndoTrailHook.setAsideByARestoreLine = { course, section, phase, files, stillJudged, closed, reason in
                 ActivityTrail.note(
                     .undoSetAsideByARestore,
                     UndoTrail.setAsideByARestoreLine(
-                        course: course, section: section, phase: phase, files: files, stillJudged: stillJudged, closed: closed
+                        course: course, section: section, phase: phase, files: files, stillJudged: stillJudged, closed: closed,
+                        isALaterChange: reason == UndoLaterChange.reason
                     )
                 )
             }
@@ -554,7 +555,10 @@ nonisolated enum UndoTrail {
     /// as before`; or, when the list could not be reached, `ICS3U · the
     /// undo list could not be reached when a restore replaced files of the
     /// course, so any change left part way in it is still open`.
-    static func setAsideByARestoreLine(course: String, section: Int?, phase: UndoPhase, files: Int, stillJudged: Int, closed: Bool) -> String {
+    /// A later change of the same pages (#1068) is said in a restore's place.
+    static func setAsideByARestoreLine(
+        course: String, section: Int?, phase: UndoPhase, files: Int, stillJudged: Int, closed: Bool, isALaterChange: Bool = false
+    ) -> String {
         var line: String = course
         if let section {
             line += "/\(section)"
@@ -565,7 +569,11 @@ nonisolated enum UndoTrail {
         let counted: String = files == 1 ? "1 file" : "\(files) files"
         if stillJudged > 0 {
             let rest: String = stillJudged == 1 ? "1 other file" : "\(stillJudged) other files"
-            return line + " · the undo list set aside \(counted) of \(what(phase)) that stopped part way, because a restore replaced them; \(rest) of it will be settled as before"
+            let why: String = isALaterChange ? "a later change wrote them" : "a restore replaced them"
+            return line + " · the undo list set aside \(counted) of \(what(phase)) that stopped part way, because \(why); \(rest) of it will be settled as before"
+        }
+        if isALaterChange {
+            return line + " · the undo list set aside \(what(phase)) that stopped part way (\(counted)), because a later change took its place; it is not judged again"
         }
         return line + " · the undo list set aside \(what(phase)) that stopped part way (\(counted)), because a restore replaced its files; it is not judged again"
     }

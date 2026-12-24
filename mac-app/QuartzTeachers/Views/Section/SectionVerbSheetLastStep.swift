@@ -86,8 +86,36 @@ extension SectionVerbSheetModel {
             stage = stageLastRead
             return
         }
+        if let left = outcome.leftPartWay {
+            stoppedChange = StoppedChange(left)
+            stage = stageLastRead
+            return
+        }
         body = outcome.summary
         stage = .finished
+    }
+
+    /// Put Everything Back or Finish, in the alert: the wheel while it works.
+    /// True once it has worked; otherwise the same is said again, as it
+    /// stands now.
+    func settle(_ left: ChangeLeftPartWay, _ wish: UndoSettleWish) async -> Bool {
+        letGoOfTheStop()
+        stage = .working
+        let stillLeft: ChangeLeftPartWay?
+        if wish == .everythingMade {
+            stillLeft = await ChangesLeftPartWay.shared.finish(left)
+        } else {
+            stillLeft = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        }
+        guard let stillLeft else {
+            return true
+        }
+        stoppedChange = StoppedChange(stillLeft)
+        if stillLeft.wasPutBackElsewhere {
+            saveStopped = stillLeft.notMade
+        }
+        stage = stageLastRead
+        return false
     }
 
     /// Nothing is stopped: a change is tried again, or something else is

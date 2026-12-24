@@ -101,18 +101,27 @@ final class AlertIconShownTests: XCTestCase {
         return try alert(on: made.window, "the question about a backup")
     }
 
-    /// A restore held back, over the real Get Ready for the Year sheet.
+    /// A change that could not be saved, over the real sheet of the Section
+    /// menu.
     func alertOverASheet() throws -> NSWindow {
         let made: AssistFixture.Made = try AssistFixture.makeRunner()
         folders.append(made.root)
-        let model: StartOfYearSheetModel = StartOfYearSheetModel(
-            course: made.course, sectionNumber: 1, workspaceURL: made.root,
-            scheduledDeploy: { (_: Course, _: Int, _: URL) in return nil }
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .publishPages, course: made.course, sectionNumber: 1,
+            title: AssistWording.menuPublishPagesTitle(course: "ICS3U", section: "1"), item: .publishPages
         )
-        let host: SheetHost = SheetHost(StartOfYearSheet(model: model))
+        let host: SheetHost = SheetHost(SectionVerbSheet(
+            model: model,
+            pressDefault: {
+            },
+            cancel: {
+            }
+        ))
         sheetHosts.append(host)
         let sheet: NSWindow = try XCTUnwrap(host.sheet, "the sheet did not open")
-        model.restoreHeldBack = "ICS3U is being deployed. Try again when that has finished."
+        model.show(finished: StoppedChangeAlertTests.stopped(outcome: SaveThatStopped(
+            title: SaveThatStopped.Wording.published("Unit 3", several: false), row: nil
+        )))
         return try alert(on: sheet, "the alert over the sheet")
     }
 

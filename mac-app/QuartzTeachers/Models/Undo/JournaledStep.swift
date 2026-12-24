@@ -955,6 +955,27 @@ nonisolated final class JournaledStep: Sendable {
         }
     }
 
+    /// A page the action was asked for that is as it asked already, so
+    /// nothing is planned for it: once the step is made, or
+    /// `setAsideWhatIsRightAlready()` is called for want of one, an earlier
+    /// change left part way no longer takes it back (`UndoLaterChange`).
+    func isRightAlready(_ url: URL) {
+        planned.withLock { (plan: inout Planned) -> Void in
+            plan.foundRight.append(url)
+        }
+    }
+
+    /// For an action that had nothing to change, and so makes no step. An
+    /// outside assistant's has no place on the list, and does nothing.
+    @concurrent
+    func setAsideWhatIsRightAlready() async {
+        let plan: Planned = copyOfThePlan()
+        guard !maker.appendsNothing, let root = workingFolderURL else {
+            return
+        }
+        UndoLaterChange.setAsideWhatIsRightAlready(plan.foundRightPaths(under: root), workingFolder: root)
+    }
+
     // MARK: - Functions: reading through the plan
 
     /// The file's bytes as the step will leave them: planned, or on the disk.
@@ -1173,7 +1194,8 @@ nonisolated final class JournaledStep: Sendable {
             actionClass: "A",
             holds: holds,
             changes: changes,
-            recomputes: recomputes
+            recomputes: recomputes,
+            foundRight: plan.foundRightPaths(under: root)
         )
         // The step's own working folder's list (#899 M1), or, for a change
         // that appends nothing, a list of its own that is gone once it is
@@ -1206,6 +1228,15 @@ nonisolated final class JournaledStep: Sendable {
         case .refused(let refusal):
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         case .leftPartWay(let refusal, let keptOriginals):
+            let left: UndoLeftPartWay? = UndoLeftPartWay(
+                in: journal, root: root, course: courseCode, section: section,
+                changes: changes, keptOriginals: keptOriginals, isOnAListOfItsOwn: maker.appendsNothing
+            )
+            if maker.appendsNothing, let left, left.mayBePutBackSilently, left.settle(.everythingBack) {
+                // Its list goes with this call, so now is the only time.
+                throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+            }
+            left?.remember()
             throw JournaledStepError.leftPartWay(
                 refusal, fileName: JournaledStep.fileName(in: refusal), keptOriginals: keptOriginals
             )
@@ -1409,6 +1440,9 @@ nonisolated final class JournaledStep: Sendable {
             opsAlreadyMade: plan.alreadyMade
         )
         draft.scheduledDeployThatRan = plan.scheduledDeployThatRan
+        if let root {
+            draft.foundRight = plan.foundRightPaths(under: root)
+        }
         // The step's own working folder's list, or the no-folder list for a
         // step with none (#899 M1).
         // A change that appends nothing: a list of its own (#899 M7).
@@ -1593,6 +1627,10 @@ extension JournaledStep {
         /// Files kept true by a rule, re-derived after the step
         /// (`undoJournal.opKinds.recompute`).
         var recomputeURLs: [(url: URL, maintainer: String, section: Int?)] = []
+
+        /// Pages asked for and right already (`isRightAlready`): no part of
+        /// the change, so they never make a plan one that holds something.
+        var foundRight: [URL] = []
 
         /// Each file planned to be MOVED (U3b: the rollover's record fragments
         /// and markers), in the order planned: where it is, where it goes, the
@@ -1787,6 +1825,17 @@ extension JournaledStep {
                 return url
             }
             return CourseConfiguration.fileALinkLeadsTo(url)
+        }
+
+        /// The pages right already, each named as its op would name it.
+        func foundRightPaths(under root: URL) -> [String] {
+            var paths: [String] = []
+            for url in foundRight {
+                if let path = namedPath(of: placeALinkLeadsTo(url), under: root), !paths.contains(path) {
+                    paths.append(path)
+                }
+            }
+            return paths
         }
 
         /// The key a read finds a planned file by: `url`'s own when it is

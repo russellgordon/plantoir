@@ -371,6 +371,7 @@ enum LinksChecklistPublisher {
         var classChanges: [AssistPublishChange] = []
         var classMoves: [AssistPublishDateMove] = []
         var classNoRoom: [AssistSectionPage] = []
+        var classFoundRight: [AssistSectionPage] = []
         // By FILE (#425's review, stack 1 item 1), as `classBrings` does.
         if !classFiles.isEmpty {
             let classPlan: AssistPublishPlan = AssistPublishPlanner.planPublishing(
@@ -380,6 +381,7 @@ enum LinksChecklistPublisher {
             classChanges = classPlan.changes
             classMoves = classPlan.dateMoves
             classNoRoom = classPlan.noRoomForAKey
+            classFoundRight = classPlan.pagesFoundRight
             for change in classPlan.changes {
                 if change.becauseLinked {
                     outcome.broughtByClasses += 1
@@ -453,7 +455,7 @@ enum LinksChecklistPublisher {
             outcome.declined.append(page.displayTitle)
         }
 
-        let merged: AssistPublishPlan = AssistPublishPlan(
+        var merged: AssistPublishPlan = AssistPublishPlan(
             courseCode: course.code,
             sectionNumber: sectionNumber,
             publishes: true,
@@ -466,6 +468,7 @@ enum LinksChecklistPublisher {
             linkedClassesLeftAlone: [],
             dateMoves: moves
         )
+        merged.pagesFoundRight = rowPlan.pagesFoundRight + classFoundRight
         return (plan: merged, outcome: outcome)
     }
 
