@@ -12232,6 +12232,26 @@ with nothing behind it on the trail. Each early `continue` in
 Pinned by `testAShelfRefusalLeavesALineOnTheTrail` and
 `testAFolderAlreadyThereLeavesALineOnTheTrail`.
 
+**When the disk fills, the reason says so and what to do** (#595, ruling
+217.4; `referenceCourses.importing.whenTheDiskFills`, `ReferenceImportDiskFullTests`
+on both apps): "ICS3U was not imported. The disk is full. Make some room and
+import the course again." The error is asked, never its words (`FullDisk` here,
+`ReferenceImport.TheDiskIsFull` on Windows), and three places used to lose the
+system's number before the importer could ask: the copier's own error, the claim
+of the hidden folder, and the Undo list, which answered only "could not record
+the step". The last matters most where a disk cannot share a file's space (NTFS,
+Mac OS Extended): the list keeps every file of a course it takes in, so an
+import needs room for the course TWICE, and the disk is as likely to fill then
+as during the copy. A step made of ops (`JournaledWrite.beginOps`, the import's
+own way in) whose begin fails, at its content or at its own line, now deletes
+what it stored in the same hold (`deleteUnneededContent`); the plain
+`JournaledWrite.begin`, for steps given as files, does not, and leaves it to the
+next prune. Windows has one `Begin` for both, which deletes. Before, the content
+stayed until the next step was made, holding the room the teacher had just been
+told to make.
+Rejected: saying a refused begin as `refused(couldNotWrite, diskIsFull)`, which
+would have changed what every other action says.
+
 **Keep a Copy for Reference… has its own failure line**, "course could not be
 kept for reference": which course it was copied from, the folder it was to be
 given, and the sentence the sheet showed. Before #287 no failure of Keep a Copy

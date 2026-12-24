@@ -212,6 +212,10 @@ nonisolated enum ReferenceImportWording {
     static let leftoverInTheWay: String =
         "Something left behind by an earlier attempt that did not finish could not be cleared away."
 
+    /// The `{reason}` in `couldNotImport` when the disk filled part of the
+    /// way through (ruling 217.4, #595): what went wrong, and what to do.
+    static let diskIsFull: String = "The disk is full. Make some room and import the course again."
+
     /// What "no year" is called in a summary line.
     static let noSchoolYear: String = "no school year"
 

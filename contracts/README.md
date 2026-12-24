@@ -2110,6 +2110,8 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Added 2026-12-24 for #1068 (ruling 218.4)** on `issue/1068-218-b`: one list more, AUTHORED, `publishedFreshness.filesCountedUnderRule3.cases` (12); `publishedFreshness.stampRuleCases.cases` 6 → 18. The walker reads **770** here.
 
+**Re-taken 2026-12-24 for #595's full disk** (ruling 217.4) with the walker below, on `int/74-fifteenth-window` with the pieces merged there so far: **776**, one more than that tree: `referenceCourses.importing.whenTheDiskFills.cases` (11), AUTHORED, run on the mac by `ReferenceImportDiskFullTests` and on Windows by `ReferenceImportDiskFullTests`.
+
 **Re-take it rather than trusting this paragraph** — a census nobody can repeat
 is a number that rots. A case list is *an array of objects reached through
 objects only*: an array inside a case is a FIELD of that case (each

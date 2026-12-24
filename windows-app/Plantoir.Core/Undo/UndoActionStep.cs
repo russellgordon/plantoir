@@ -39,6 +39,9 @@ internal sealed record UndoMemberChange(IReadOnlyList<string> KeyPath, UndoJson?
 internal class UndoStepRefusedException(UndoRefusal refusal, string message) : IOException(message)
 {
     internal UndoRefusal Refusal { get; } = refusal;
+
+    /// <summary>The list could not take the step because the disk is full: it keeps every file of a folder a step takes in (#595; the mac's <c>theListHadNoRoom</c>).</summary>
+    internal bool TheListHadNoRoom { get; init; }
 }
 
 /// <summary>
@@ -1051,7 +1054,7 @@ internal sealed class UndoActionStep
         // The door refuses a step the list cannot take, before anything
         // changes (the mac's makeAsOps).
         if (outcome.Kind == UndoOutcomeKind.CouldNotRecordTheStep)
-            throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written");
+            throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written") { TheListHadNoRoom = outcome.NoRoomInTheList };
         Answer(outcome, keptBefore);
     }
 

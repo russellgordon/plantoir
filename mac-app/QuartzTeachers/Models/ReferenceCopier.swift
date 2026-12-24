@@ -188,7 +188,7 @@ enum ReferenceCopier {
                 // Another replace of the same course is under way, and will
                 // leave the new copy in place: nothing more to do here.
                 throw Problem.alreadyBeingReplaced(folderName)
-            case .couldNotStart(let reason):
+            case .couldNotStart(let reason, _):
                 throw Problem.couldNotCopy(reason)
             }
             defer {

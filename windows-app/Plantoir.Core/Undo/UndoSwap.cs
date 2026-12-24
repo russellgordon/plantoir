@@ -148,6 +148,12 @@ internal sealed class UndoSeams
     /// <summary>Called by <c>Perform(UndoOpsDraft)</c> once its ops are vetted and before its begin hold (a test prunes a blob there: W2b's review, LOW 5).</summary>
     internal Action? BeforeTheBegin { get; init; }
 
+    /// <summary>Called inside the begin's hold once the step's content is kept and before its line is written: a test throws there what a full disk would (#595).</summary>
+    internal Action? OnceTheContentIsKept { get; init; }
+
+    /// <summary>Called as a step's begin line is about to be written, its number taken: a test throws there what a disk full at that line would (#595).</summary>
+    internal Action? AsTheBeginIsWritten { get; init; }
+
     /// <summary>Called with each folder a move's last look left out, just before the tidy after every swap removes it if empty (U4b2-10; #899 W8-4): a test sees that a refused swap tidies none.</summary>
     internal Action<string>? RemovingAFolderLeftOut { get; init; }
 

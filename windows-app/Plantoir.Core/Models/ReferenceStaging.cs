@@ -28,10 +28,14 @@ public static class ReferenceStaging
     public enum Outcome { Claimed, Refused, CouldNotStart }
 
     /// <summary>What a claim came to. <c>Reason</c> is the sentence for a teacher, or null when claimed.</summary>
-    public sealed record Claim(Outcome Outcome, string? Reason);
+    public sealed record Claim(Outcome Outcome, string? Reason)
+    {
+        /// <summary>It could not start because the disk is full, which an import says in its own words (<c>importing.whenTheDiskFills</c>, #595).</summary>
+        public bool DiskIsFull { get; init; }
+    }
 
-    /// <summary>What making the folder answered.</summary>
-    public enum CreateAnswer { Made, AlreadyThere, Failed }
+    /// <summary>What making the folder answered; <c>NoRoom</c> is a failure because the disk is full.</summary>
+    public enum CreateAnswer { Made, AlreadyThere, Failed, NoRoom }
 
     private static readonly HashSet<string> Claimed = new(StringComparer.Ordinal);
     private static readonly object Gate = new();
@@ -98,7 +102,7 @@ public static class ReferenceStaging
                     return new Claim(Outcome.Refused, refusalSentence);
                 default:
                     ReleaseLease(coursesDirectory, folderName);
-                    return new Claim(Outcome.CouldNotStart, reason ?? "");
+                    return new Claim(Outcome.CouldNotStart, reason ?? "") { DiskIsFull = answer == CreateAnswer.NoRoom };
             }
         }
     }
@@ -332,7 +336,7 @@ public static class ReferenceStaging
         if (CreateDirectoryNative(staging, IntPtr.Zero)) return (CreateAnswer.Made, null);
         int error = Marshal.GetLastWin32Error();
         if (error == ErrorAlreadyExists) return (CreateAnswer.AlreadyThere, null);
-        return (CreateAnswer.Failed, new Win32Exception(error).Message);
+        return (ReferenceImport.IsAFullDisk(error) ? CreateAnswer.NoRoom : CreateAnswer.Failed, new Win32Exception(error).Message);
     }
 
     /// <summary>For tests: forget every in-app claim.</summary>

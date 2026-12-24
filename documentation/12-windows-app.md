@@ -18220,12 +18220,15 @@ door's hook points for it are marked in `UndoDoor`).
   clearing at the flip. The test seams (`UndoSeams`: stop at a kill point, a
   staging write that fails at an index, a hook before each swap) are an
   object a caller makes, never a static.
-- **A step's blobs and its begin are one hold, and that hold never prunes**
-  (W2a's review, LOW 2). `WriteBlob` uses a blob already on the disk as it
+- **A step's blobs and its begin are one hold, and nothing is deleted in it
+  before the begin is on the list** (W2a's review, LOW 2). `WriteBlob` uses a blob already on the disk as it
   is, and a blob nothing on the list names is deletable; a pruning between
   storing (or finding) it and the begin that names it would delete it. The
   door stores blobs only inside its begin hold and prunes only in the
-  closing hold, after the begin keeps them. `AStepsBlobsAndItsBeginAreOneHoldSoNoPruningCanTakeABlobItReuses`
+  closing hold, after the begin keeps them. A begin that FAILS deletes the
+  content no step needs, in the same hold (#595): no begin follows that could
+  name it, and on a full disk it is the room the teacher was told to make.
+  `AStepsBlobsAndItsBeginAreOneHoldSoNoPruningCanTakeABlobItReuses`
   goes red with a pruning put into the begin hold.
 - **Pruning's staged-file tidy.** When pruning closes a dead process's step
   `interrupted` (reason `unsettled`) and the journal is live and the step's
