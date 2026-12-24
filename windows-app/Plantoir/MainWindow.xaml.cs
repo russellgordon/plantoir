@@ -2416,7 +2416,7 @@ public sealed partial class MainWindow : Window
             var errDialog = new ContentDialog
             {
                 Title = "The report could not be saved",
-                Content = "Plantoir could not gather the report files to save.",
+                Content = "Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice.",
                 CloseButtonText = "OK",
                 XamlRoot = Content.XamlRoot,
             };

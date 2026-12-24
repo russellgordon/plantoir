@@ -14,6 +14,7 @@ Branch `issue/1172-win-words-and-late-deploy`, from `origin/int/74-fifteenth-win
 | New Course, a club | Short label beside emoji (≤ 12 characters) | Short label | `Views/NewCourseDialog.cs` |
 | The map's second switch | Include explanations on Curriculum Coverage page | Explain the map on the page | `Views/CourseSettingsView.xaml.cs`, `Views/NewCourseDialog.cs` |
 | Report not saved, title | Could not save report | The report could not be saved | `MainWindow.xaml.cs` |
+| Report not saved, its sentence | Plantoir could not gather the report files to save. | Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice. | `MainWindow.xaml.cs` |
 | All Backups, one chosen | Delete 1 Backup | no change: it was the contract's already | |
 | Set School Year's button | Save | **owed, below** | `Views/SidebarPane.Reference.cs` |
 
@@ -24,12 +25,26 @@ Branch `issue/1172-win-words-and-late-deploy`, from `origin/int/74-fifteenth-win
 
 ### Owed: Set School Year (`SidebarPane.Reference.cs` was not this piece's to edit)
 
-All three in ONE commit, or the Help build fails:
+All four in ONE commit, or the Help build fails:
 
 1. `windows-app/Plantoir/Views/SidebarPane.Reference.cs`, in `SetSchoolYear`: `PrimaryButtonText = "Save",` becomes `PrimaryButtonText = "Set School Year",`
 2. `help/controls.json`, `setSchoolYearSheetSetSchoolYearButton`, `windows`: `"label": "Save"` becomes `"label": "Set School Year"`.
 3. `SameWordsAsTheMacTests`, one more row:
    `[InlineData("setSchoolYearSheetSetSchoolYearButton", "Views/SidebarPane.Reference.cs", @"PrimaryButtonText = ""WORDS"",\s+CloseButtonText = ""Cancel"",")]`
+4. The same method in `SidebarPane.Reference.cs`: `Title = $"File {shown} under a school year",` becomes `Title = $"Which school year was {shown} taught in?",` and `SameWordsAsTheMacTests` gains:
+
+```csharp
+    /// <summary>The Set School Year sheet's title, the course's code filled in on each.</summary>
+    [Fact]
+    public void TheSetSchoolYearSheetAsksTheMacsQuestion()
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "Views", "Wizard", "SetSchoolYearSheet.swift"));
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.Reference.cs"));
+        Match asked = Regex.Match(mac, @"\.sheetTitle\(""([^""]*)""\)");
+        Assert.True(asked.Success, "the Mac's title is not where it was");
+        Assert.Contains("Title = $\"" + asked.Groups[1].Value.Replace(@"\(course.displayCode)", "{shown}") + "\",", windows);
+    }
+```
 
 ## Piece 2: how late a scheduled deploy may still run
 
@@ -43,10 +58,5 @@ All three in ONE commit, or the Help build fails:
 
 1. Build the app project.
 2. `SameWordsAsTheMacTests`, `ScheduledDeployLatenessSettingTests`, `ScheduledRunTests`, `ScheduledDeployTests`, `CourseSettingsShapesTests`, `SettingsAutosaveTests`, `ClubShortLabelTests`, `FileFormatContractTests`, `HelpMenuWordsTests`, and the class that runs Help's own tests.
-3. Must-fail rows: `vm-tools/guest/1172-win-mustfail.json`, 15.
+3. Must-fail rows: `vm-tools/guest/1172-win-mustfail.json`, 16.
 4. Window tests: `ScheduledDeployLatenessUiTests` (never run), `SidebarNamesUiTests`, `CourseSettingsAutosaveUiTests`.
-
-## Seen and left alone
-
-- The report alert's second sentence differs: Windows "Plantoir could not gather the report files to save.", the Mac "Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice."
-- The Set School Year sheet's title differs: Windows "File ICS3U under a school year", the Mac "Which school year was ICS3U taught in?"

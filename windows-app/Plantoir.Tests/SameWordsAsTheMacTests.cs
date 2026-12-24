@@ -39,6 +39,18 @@ public class SameWordsAsTheMacTests
         Assert.True(Regex.IsMatch(source, drawnBy.Replace("WORDS", Regex.Escape(macs))), $"{file} does not draw {id} as \"{macs}\"");
     }
 
+    /// <summary>The report alert's sentence is in neither shared table: held to the Mac's own source.</summary>
+    [Fact]
+    public void TheReportThatCouldNotBeSavedSaysTheMacsSentence()
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "App", "ProblemReportCommands.swift"));
+        Match said = Regex.Match(mac, @"""The report could not be saved""\s+alert\.informativeText = """"""\s+(.*?)\s+""""""", RegexOptions.Singleline);
+        Assert.True(said.Success, "the Mac's alert is not where it was");
+        string sentence = Regex.Replace(said.Groups[1].Value, @"\\\r?\n\s*", "");
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
+        Assert.Matches(@"Title = ""The report could not be saved"",\s+Content = """ + Regex.Escape(sentence) + @""",", windows);
+    }
+
     /// <summary>All Backups with one backup chosen: the contract's words, on both.</summary>
     [Fact]
     public void AllBackupsWithOneChosenSaysTheContractsWords()
