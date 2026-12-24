@@ -31,6 +31,8 @@ description: Share a course's unit plans with colleagues as a small website of t
 ---
 You can share a course's unit plans with a colleague. Plantoir puts them on a small website of their own and gives you its address to send. This page says how to share the plans, how to protect them with a password, and how to stop.
 
+Unit plans are made with an outside assistant, which Plantoir does not need. See [About the assistants (optional)](page:assistants).
+
 ## Before you start
 
 - **The Planning tab.** The share bar is at the foot of a course's {{control:courseDetailPlanningTab}} tab. The tab shows only when Claude Code, Codex or GitHub Copilot is installed on this {{machine}}, and never for a course kept for reference. See [Plan a unit](page:plan-a-unit).
@@ -55,7 +57,7 @@ alt: The share bar at the foot of the Planning tab before the plans are shared, 
 5. Move any document that is in the wrong table. Select it, then press {{control:sharePlanDontShare}} or {{control:sharePlanMoveToShared}}, or drag it to the other table.
 6. Press {{control:sharePlanListsShareButton}}. Pressing Return chooses Cancel, not this button.
 7. For a share with no password, read the warning that follows, titled {{control:sharePlanWarningTitle}}. Press {{control:sharePlanShareWithoutPassword}} to go on, or Cancel to go back to the tables.
-8. Wait while a sheet titled {{control:sharePlanConsoleTitle}} shows the progress. When it is done, the share bar shows the address.
+8. Wait while a sheet titled {{control:sharePlanConsoleTitle}} shows the progress, one step after another. When it is done, the share bar shows the address.
 9. Press {{control:sharePlanCopyLink}} and send the address to your colleague. For protected plans, send the username and the password as well.
 
 > [!note]
@@ -83,8 +85,22 @@ A share with no password can be opened by anyone who has the address. The warnin
 The share bar says how the plans are shared: with a username and password, or open to anyone with the address. It also says when they were last shared. Its buttons are:
 
 - {{control:sharePlanShareAgain}}, which shares the plans again.
-- {{control:sharePlanChangePassword}}, {{control:sharePlanAddPassword}} or {{control:sharePlanRemovePassword}}, as fits how the plans are shared now. A new password is in use once the plans are shared again. Until then, people who open the address are asked for the old one.
+- {{control:sharePlanChangePassword}}, {{control:sharePlanAddPassword}} or {{control:sharePlanRemovePassword}}, as fits how the plans are shared now.
+- {{control:sharePlanCopyLink}}, which copies the address.
 - {{control:sharePlanStopSharing}}.
+
+## Change the password
+
+1. Press {{control:sharePlanChangePassword}} and type the new username and password when asked. Plantoir saves them.
+2. Answer the question that follows:
+   {{say:shared-rules#unitPlanning.share.words.newPasswordSavedTitle}}
+3. Press {{control:sharePlanShareAgain}} to send the plans with the new password now. You see the two tables first, as before every share. Or press the other button to leave it for later.
+
+Until the plans are shared again, the share bar says:
+
+{{say:shared-rules#unitPlanning.share.words.newPasswordNotInUse}}
+
+If you press {{control:cancel}} while Plantoir is still saving the change, nothing changes. The address and the old password stay as they were.
 
 There is one such website for each school year. The school year changes on 1 August and is written like 2026-27. An earlier year's plans keep the password they were shared with.
 
@@ -102,7 +118,32 @@ To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in
 
 ## Stop sharing
 
-Press {{control:sharePlanStopSharing}}. Plantoir asks first, and names the school year. The address usually stops working within a minute, and anyone you gave it to can no longer open the plans. The plans themselves are still on this {{machine}}.
+1. Press {{control:sharePlanStopSharing}}. Plantoir asks first. The question names the school year, and gives the address when it is known.
+2. Press {{control:sharePlanStopSharing}} in the question, or {{control:cancel}} to go on sharing. The Return key presses neither.
+3. Wait while the share bar says:
+   {{say:shared-rules#unitPlanning.share.words.stoppingMessage}}
+
+The address usually stops working within a minute, and anyone you gave it to can no longer open the plans. The plans themselves are still on this {{machine}}.
+
+Plantoir says that sharing has stopped only once it has seen the address closed. Early on, {{control:cancel}} in the sheet leaves everything as it was: the address, the password and the plans. Once the website is being taken away, {{control:cancel}} is grey and the stop finishes.
+
+## If the plans may still be open
+
+Sometimes Plantoir cannot confirm that an address has closed, or that a new password is in use. It then says so on the share bar, and does not say that the plans are closed or protected.
+
+- **After Stop Sharing**, the share bar may say:
+
+{{say:shared-rules#unitPlanning.share.words.stopUnconfirmedTitle}}
+
+{{say:shared-rules#unitPlanning.share.words.stopUnconfirmedAdvice}}
+
+- **After a password was added or changed**, the share bar may say:
+
+{{say:shared-rules#unitPlanning.share.words.stillOpenTitle}}
+
+{{say:shared-rules#unitPlanning.share.words.stillOpenAdvice}}
+
+While either notice shows, the course's row in the sidebar carries a warning symbol. Hold the pointer over it to read why. The notice and the symbol go once Plantoir has seen the address closed.
 
 ## If it does not work
 
