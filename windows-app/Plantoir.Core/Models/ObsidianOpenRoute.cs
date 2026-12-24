@@ -155,6 +155,9 @@ public sealed class ObsidianOpenRoute
     /// <summary>The window's one wait for Obsidian to close (#1008): a window keeps one route, so a later press finds the earlier one's wait and takes its place.</summary>
     private ObsidianWait? _wait;
 
+    /// <summary>The course <see cref="_wait"/> is to open, for its trail line.</summary>
+    private string _waitingToOpen = "";
+
     /// <summary>What still goes on behind a cancelled wait, for at most a minute.</summary>
     internal Task WorkAfterCancel { get; private set; } = Task.CompletedTask;
 
@@ -353,6 +356,7 @@ public sealed class ObsidianOpenRoute
         // One wait in a window: a later press takes the earlier one's place
         // and opens what was asked for last.
         _wait?.End();
+        _waitingToOpen = code;
         _wait = wait;
         press.LetTheCourseGo();
         // Listening before asking, so an Obsidian that goes at once is seen to go.
@@ -411,7 +415,23 @@ public sealed class ObsidianOpenRoute
             }
         }
         catch (OperationCanceledException) { return; }
-        ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.DidNotClose, request.Course.Code);
+        CancelTheWait(wait, request.Course.Code);
+    }
+
+    /// <summary>
+    /// The window is closing, and with it any way to cancel its wait: the wait
+    /// ends as Cancel does, so an Obsidian closed within the minute still opens
+    /// again and one closed later is left alone. Called by the window, since
+    /// nothing says a dialog up in a closing window ever answers.
+    /// </summary>
+    public void CancelTheWaitAsTheWindowCloses()
+    {
+        if (_wait is { Now: ObsidianWait.State.Waiting } wait) CancelTheWait(wait, _waitingToOpen);
+    }
+
+    private static void CancelTheWait(ObsidianWait wait, string code)
+    {
+        ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.DidNotClose, code);
         wait.Cancel();
     }
 

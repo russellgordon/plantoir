@@ -1228,6 +1228,54 @@ public sealed class ObsidianOpenRouteTests : IDisposable
         Assert.Equal(new[] { "ask closing", "ask to quit" }, world.Asked);
     }
 
+    /// <summary>
+    /// The window closes with a dialog up that never answers (its own waiting
+    /// dialog, or another in its way): the wait ends as Cancel does.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 300)]
+    [InlineData(true, 300)]
+    [InlineData(false, 30)]
+    public async Task AWindowThatClosesEndsItsWaitAsCancelDoes(bool anotherDialogIsUp, double closesAfter)
+    {
+        var (world, course, route) = MakeUnseen();
+        world.StaysRunningAfterQuit = true;
+        world.TheSheetIsDue = true;
+        world.ClosesAfterCancel = closesAfter;
+        if (anotherDialogIsUp) world.OtherDialog = FakeWorld.ADialog();
+        Task pressed = route.OpenAsync(course, course.DirectoryPath);
+        if (anotherDialogIsUp) await Reaches(world.WaitingForThePlace, pressed);
+        else await world.SheetShown;
+        Assert.False(pressed.IsCompleted);
+
+        route.CancelTheWaitAsTheWindowCloses();
+        await Task.WhenAny(pressed, Task.Delay(TimeSpan.FromSeconds(20)));
+        Assert.True(pressed.IsCompleted, "the wait outlives its window");
+        await route.WorkAfterCancel;
+        if (closesAfter > 60) world.ObsidianCloses();   // hours later, by the teacher
+        // Closed again, or with nothing waiting: nothing more is said or done.
+        route.CancelTheWaitAsTheWindowCloses();
+
+        Assert.Equal(new[] { 60.0 }, world.LimitsAsked);
+        Assert.Equal(closesAfter < 60 ? 1 : 0, world.Asked.Count(asked => asked == "reopen ICS3U"));
+        Assert.DoesNotContain("open MPM2D", world.Asked);
+        string line = ObsidianClosingTrail.Line(ObsidianClosingTrail.Outcome.DidNotClose, "MPM2D");
+        Assert.Equal(2, TrailText.Split(line).Length);
+    }
+
+    /// <summary>The window's Closed handler is what calls it (source text: a window cannot be made here).</summary>
+    [Fact]
+    public void TheWindowsClosedHandlerEndsTheWait()
+    {
+        string app = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir");
+        string window = File.ReadAllText(Path.Combine(app, "MainWindow.xaml.cs"));
+        int handler = window.IndexOf("Closed += (_, _) =>", StringComparison.Ordinal);
+        int call = window.IndexOf("try { Sidebar.CancelTheObsidianWaitAsTheWindowCloses(); }", StringComparison.Ordinal);
+        int end = window.IndexOf("\n        };", handler, StringComparison.Ordinal);
+        Assert.True(handler > 0 && call > handler && call < end, $"handler {handler}, call {call}, end {end}");
+        Assert.Contains("_obsidianRoute?.CancelTheWaitAsTheWindowCloses();", File.ReadAllText(Path.Combine(app, "Views", "SidebarPane.Menus.cs")));
+    }
+
     /// <summary>After Cancel the course can be pressed again at once, and another close agreed to opens again what is open for itself.</summary>
     [Fact]
     public async Task ACancelledWaitHoldsNothingAndIsForgottenByTheNextClose()

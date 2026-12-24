@@ -305,6 +305,9 @@ public sealed partial class SidebarPane
 
     private ObsidianOpenRoute? _obsidianRoute;
 
+    /// <summary>The window's wait for Obsidian to close ends as Cancel does (#1008).</summary>
+    internal void CancelTheObsidianWaitAsTheWindowCloses() => _obsidianRoute?.CancelTheWaitAsTheWindowCloses();
+
     /// <summary>
     /// Course Settings' How I Teach row (#360): the PAGE, through the closing
     /// question like every other open (#1003, the mac's

@@ -31,3 +31,6 @@ Fix round 1 (the review of 0bc00c259):
 - A temporary file left beside Obsidian's list by a Plantoir ended part way is
   removed before the next write, by its exact name only.
 - The write beside and swap has its own test, from the source text.
+
+Last low (the review's Confirmation, LOW A): a window that closes ends its wait
+for Obsidian as Cancel does. Written, not built.
