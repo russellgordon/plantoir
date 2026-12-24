@@ -319,6 +319,109 @@ final class RollOverLastStepTests: XCTestCase {
         }
     }
 
+    /// Every Mac case of `aPageLockedOrReadOnly` (ruling 216), on a real
+    /// page: the sheet says which it is and how to put it right, never that
+    /// another program may be using it, and with that done the same call
+    /// goes through. MUST FAIL with the cause not told.
+    func testAPageLockedOrReadOnlySaysWhichAndHowToPutItRight() async throws {
+        let rule: [String: Any] = try XCTUnwrap(try block("whenItCannotFinish")["aPageLockedOrReadOnly"] as? [String: Any])
+        let sentences: [String: [String: String]] = try XCTUnwrap(rule["sentences"] as? [String: [String: String]])
+        var casesRun: Int = 0
+        for contractCase in try XCTUnwrap(rule["cases"] as? [[String: Any]]) {
+            guard contractCase["platform"] as? String == "mac" else {
+                continue
+            }
+            casesRun += 1
+            let how: String = try XCTUnwrap(contractCase["page"] as? String)
+            rollovers.freshList()
+            let made: AssistFixture.Made = try rollovers.section(surface: .menu)
+            let place: URL = made.root.appendingPathComponent(UndoRolloverStepTests.pagePath)
+            defer {
+                try? putRight(place)
+                try? FileManager.default.removeItem(at: made.root)
+            }
+            let page: String? = rollovers.text(UndoRolloverStepTests.pagePath, in: made)
+            switch how {
+            case "locked":
+                try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: place.path)
+            case "deniedByItsAccessList":
+                try denyWriting(place)
+            case "readOnlyPermissions":
+                try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: place.path)
+            default:
+                XCTFail("a case this test cannot make: \(how)")
+            }
+            let call: AssistToolCall = SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
+            let said: AssistToolOutcome = await made.runner.run(call: call)
+            guard let cause = contractCase["cause"] as? String else {
+                XCTAssertNil(said.rollOverStoppedAt, "\(how): \(said.summary)")
+                XCTAssertNotEqual(rollovers.text(UndoRolloverStepTests.pagePath, in: made), page, "\(how): \(said.summary)")
+                continue
+            }
+            let stop: RollOverLastStep.Stop = try XCTUnwrap(said.rollOverStoppedAt, "\(how): \(said.summary)")
+            XCTAssertEqual(stop.record, .aPage, how)
+            XCTAssertEqual(stop.problem?.rawValue, cause, how)
+            let key: String = try XCTUnwrap(sentences[cause]?["mac"], cause)
+            let expected: String = try sentence(key).replacingOccurrences(of: "{page}", with: "Unit 1, Day 1")
+            XCTAssertEqual(stop.paragraphs(noun: .class), [expected], how)
+            XCTAssertEqual(rollovers.text(UndoRolloverStepTests.pagePath, in: made), page, how)
+
+            try putRight(place)
+            let second: AssistToolOutcome = await made.runner.run(call: call)
+            XCTAssertNil(second.rollOverStoppedAt, "\(how): \(second.summary)")
+            XCTAssertNotEqual(rollovers.text(UndoRolloverStepTests.pagePath, in: made), page, "\(how): \(second.summary)")
+        }
+        XCTAssertEqual(casesRun, 3)
+    }
+
+    /// The words about another program stay when the page itself is neither
+    /// locked nor read-only, whatever the system refused. MUST FAIL with the
+    /// refusal alone deciding.
+    func testAPageThatIsNeitherKeepsTheWordsAboutAnotherProgram() throws {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("neither-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let page: URL = folder.appendingPathComponent("Unit 1, Day 3.md")
+        try "Body.\n".write(to: page, atomically: true, encoding: .utf8)
+        defer {
+            try? putRight(page)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        for problem in [UndoWriteProblem.locked, .readOnly, .notTold] {
+            let error: JournaledStepError = .refused(.couldNotWrite(path: "a.md", problem: problem), fileName: "a page")
+            XCTAssertNil(RollOverLastStep.problem(of: page, error: error), "\(problem)")
+        }
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: page.path)
+        let inUse: JournaledStepError = .refused(.fileIsInUse(path: "a.md"), fileName: "a page")
+        XCTAssertNil(RollOverLastStep.problem(of: page, error: inUse))
+        let stop: RollOverLastStep.Stop = RollOverLastStep.Stop(record: .aPage, page: "Unit 1, Day 3")
+        XCTAssertEqual(stop.paragraphs(noun: .class), [
+            try sentence("rollOverStoppedAtAPage").replacingOccurrences(of: "{page}", with: "Unit 1, Day 3")
+                + " " + (try sentence("rollOverMayBeUsingIt")),
+            try sentence("rollOverWaitAndTryAgain"),
+        ])
+    }
+
+    /// An access list that denies everyone writing, replacing or deleting `file`.
+    private func denyWriting(_ file: URL) throws {
+        let words: String = "!#acl 1\ngroup:ABCDEFAB-CDEF-ABCD-EFAB-CDEF0000000C:everyone:12:deny:write,delete\n"
+        let list: acl_t = try XCTUnwrap(acl_from_text(words), "the access list could not be made")
+        defer {
+            acl_free(UnsafeMutableRawPointer(list))
+        }
+        XCTAssertEqual(acl_set_file(file.path, ACL_TYPE_EXTENDED, list), 0, "errno \(errno)")
+    }
+
+    /// Unlocked, with no access list and the plain permissions.
+    private func putRight(_ file: URL) throws {
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+        if let empty = acl_init(1) {
+            acl_set_file(file.path, ACL_TYPE_EXTENDED, empty)
+            acl_free(UnsafeMutableRawPointer(empty))
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+    }
+
     /// Another section's record, and a step left part way, are not this sheet.
     /// A page is named only when the rollover would give it a new date, and
     /// never for a full disk.

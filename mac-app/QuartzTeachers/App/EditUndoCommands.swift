@@ -1299,7 +1299,8 @@ nonisolated enum EditUndoWording {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
             title: "Plantoir could not \(verb(direction)) \(action), because one of this course's files is locked.",
-            message: "Unlock it in the Finder, then choose Edit > \(item) again."
+            message: "To unlock it, select it in the Finder, choose File > Get Info, and clear the Locked checkbox. "
+                + "Then choose Edit > \(item) again."
         )
     }
 
@@ -1314,7 +1315,9 @@ nonisolated enum EditUndoWording {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
             title: "Plantoir could not \(verb(direction)) \(action), because one of this course's files is read-only.",
-            message: "Change its permissions in the Finder, then choose Edit > \(item) again."
+            message: "To change that, select it in the Finder, choose File > Get Info, "
+                + "and under Sharing & Permissions set your own name to Read & Write. "
+                + "Then choose Edit > \(item) again."
         )
     }
 
