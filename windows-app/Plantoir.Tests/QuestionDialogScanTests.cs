@@ -452,7 +452,8 @@ public class QuestionDialogScanTests
     [Fact]
     public void EverySignInADialogIsCounted()
     {
-        var drawn = new Regex(@"\bnew\s+(FontIcon|SymbolIcon|ImageIcon|BitmapIcon|PathIcon|IconSourceElement|InfoBar|Image)\b");
+        // RefusedEntry.Mark makes the red mark, so a dialog that calls it draws a sign too.
+        var drawn = new Regex(@"\bnew\s+(FontIcon|SymbolIcon|ImageIcon|BitmapIcon|PathIcon|IconSourceElement|InfoBar|Image)\b|\bRefusedEntry\.Mark\(");
         var found = Sources()
             .Where(file => Path.GetFileName(file).EndsWith("Dialog.cs", StringComparison.Ordinal))
             .Select(file => (File: Relative(file), Count: drawn.Matches(File.ReadAllText(file)).Count))

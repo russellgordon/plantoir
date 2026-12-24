@@ -281,7 +281,7 @@ public sealed class DuplicateClassTests : IDisposable
         // Day 3, and the old text comparison read the lesson as "not the same
         // page". (Before #899 W7b2-2 a FOLDER at Day 5 skipped the rename, the
         // mac's construction with an unreadable page; a page that cannot be
-        // read or written now refuses the whole step, changing nothing.)
+        // written refuses the whole step, changing nothing.)
         var dates = new[] { "2026-09-08", "2026-09-10", "2026-09-12", "2026-09-14", "2026-09-18" };
         int[] days = [1, 2, 3, 4, 6];
         for (int index = 0; index < days.Length; index++)
@@ -298,6 +298,42 @@ public sealed class DuplicateClassTests : IDisposable
         Assert.Contains("The real Day 3.", standing);
         Assert.Contains("[[Unit 1, Day 7]]", standing);
         Assert.True(File.Exists(ClassPath("Unit 1, Day 7")), "the room alone is made");
+    }
+
+    /// <summary>
+    /// The class standing where the copy is to go cannot be read, so it cannot
+    /// be renamed: it is kept, the room alone is made, and the refusal says it
+    /// is still there, as on the mac (Make Room's own rule, shared).
+    /// </summary>
+    [Fact]
+    public void AClassThatCannotBeReadWhereTheCopyIsToGoIsKept()
+    {
+        var dates = new[] { "2026-09-08", "2026-09-10", "2026-09-12", "2026-09-14" };
+        for (int index = 0; index < dates.Length; index++)
+            Lesson($"Unit 1, Day {index + 1}", dates[index], $"Body of day {index + 1}.\n");
+        var workspace = Open();
+        var plan = workspace.PlanDuplicateClass("ICS3U", 1, "Unit 1, Day 2");
+        string words = File.ReadAllText(ClassPath("Unit 1, Day 3"));
+
+        FileStream? hold = null;
+        AssistRefusal refusal;
+        try
+        {
+            // Held once the backup is made, which reads every file.
+            refusal = Assert.Throws<AssistRefusal>(() => workspace.ApplyDuplicateClass(plan, new AtTheRenames(
+                () => hold = new FileStream(ClassPath("Unit 1, Day 3"), FileMode.Open, FileAccess.Read, FileShare.None))));
+        }
+        finally { hold?.Dispose(); }
+
+        Assert.NotNull(hold);
+        Assert.StartsWith("“Unit 1, Day 3” is still there", refusal.Message);
+        Assert.Equal(words, File.ReadAllText(ClassPath("Unit 1, Day 3")));
+        Assert.True(File.Exists(ClassPath("Unit 1, Day 5")), "the room alone is made");
+    }
+
+    private sealed class AtTheRenames(Action then) : IProgress<string>
+    {
+        public void Report(string value) { if (value.StartsWith("Renaming the classes", StringComparison.Ordinal)) then(); }
     }
 
     // ---- Undo, and when it is deliberately not offered ---------------------

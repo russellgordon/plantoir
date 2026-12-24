@@ -263,6 +263,71 @@ public sealed class UndoMakeRoomStepTests : IDisposable
     }
 
     /// <summary>
+    /// Makes room at Unit 1, Day 2 while another program holds one page so
+    /// that it cannot be read: held once the backup is made, which reads
+    /// every file.
+    /// </summary>
+    private AssistResult MakeRoomWhileHeld(string held)
+    {
+        var workspace = Workspace();
+        var plan = workspace.PlanInsertClasses("ICS3U", 1, unit: 1, atDay: 2, count: 1);
+        FileStream? hold = null;
+        try
+        {
+            var result = workspace.ApplyInsertClasses(plan, new AtTheStage("Renaming the classes",
+                () => hold = new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None)));
+            Assert.NotNull(hold);
+            return result;
+        }
+        finally { hold?.Dispose(); }
+    }
+
+    /// <summary>
+    /// A class to be renamed that cannot be read keeps its name and its day,
+    /// and is named; the rest is made, in ONE step, as on the mac
+    /// (<c>ClassInsertionPlanner.apply</c>, <c>notRenamed</c>).
+    /// </summary>
+    [Fact]
+    public void AClassToBeRenamedThatCannotBeReadIsNamedAndTheRestMade()
+    {
+        WindowsActionsOnTheMacFixture.Lay(Folder, Recorded);
+        string held = Page("Unit 1, Day 2");
+        string words = File.ReadAllText(held);
+
+        var result = MakeRoomWhileHeld(held);
+
+        // The new page's place is still that class's, so none is made and it is named once.
+        Assert.StartsWith("Renamed 1, moved 2 onto later class days, and updated 0 links.", result.Message, StringComparison.Ordinal);
+        Assert.Contains(AssistWording.PagesAChangeCouldNotFinish(new[] { "Unit 1, Day 2" }), result.Message, StringComparison.Ordinal);
+        Assert.Equal(words, File.ReadAllText(held));
+        Assert.True(File.Exists(Page("Unit 1, Day 4")), "the class after it was not renamed");
+        Assert.False(File.Exists(Page("Unit 1, Day 3")), "a class was left under its old name as well");
+        JsonObject begin = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+        Assert.Equal(new[] { "Unit 1, Day 4", "Unit 1, Day 3", "Unit 2, Day 1" }.Select(title => $"courses/ICS3U/section1/All Classes/{title}.md"), OpPaths(begin));
+    }
+
+    /// <summary>
+    /// A class only to be given another day that cannot be read keeps its day:
+    /// it is not counted and, as on the mac, not named; the rest is made, in
+    /// ONE step.
+    /// </summary>
+    [Fact]
+    public void AClassOnlyToBeReDatedThatCannotBeReadIsPassedOverAndTheRestMade()
+    {
+        WindowsActionsOnTheMacFixture.Lay(Folder, Recorded);
+        string held = Page("Unit 2, Day 1");
+        string words = File.ReadAllText(held);
+
+        var result = MakeRoomWhileHeld(held);
+
+        Assert.Contains("Renamed 2, moved 2 onto later class days, and updated 0 links.", result.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Unit 2, Day 1", result.Message, StringComparison.Ordinal);
+        Assert.Equal(words, File.ReadAllText(held));
+        JsonObject begin = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+        Assert.Equal(RecordedPaths().Where(path => !path.EndsWith("/Unit 2, Day 1.md", StringComparison.Ordinal)), OpPaths(begin));
+    }
+
+    /// <summary>
     /// Every before is read at plan time: another program edits the later
     /// class (its link already planned) while the new page is being planned,
     /// and the step is refused rather than written over it. The edit is kept,

@@ -212,6 +212,18 @@ public static class SectionScheduleSource
 
     public static string CouldNotFetch(string reason) =>
         $"The Google Sheet could not be fetched: {reason}. Nothing was read.";
+
+    /// <summary>The reason given when the sheet does not answer in time, as macOS words it.</summary>
+    public const string FetchTimedOut = "The request timed out";
+
+    /// <summary>
+    /// The sentence for a fetch that stopped. Nothing cancels one but its own
+    /// time limit, and .NET's words for that name HttpClient's setting; any
+    /// other reason is what the system said.
+    /// </summary>
+    public static string CouldNotFetch(Exception stopped) =>
+        CouldNotFetch(stopped is OperationCanceledException ? FetchTimedOut : stopped.Message.TrimEnd('.'));
+
     public static string CouldNotReadFile(string name, string reason) => $"“{name}” could not be opened: {reason}";
     public static string UnsupportedFile(string name) =>
         $"Plantoir cannot read “{name}”. It reads a .csv file with one column of dates, or a .ics calendar export.";

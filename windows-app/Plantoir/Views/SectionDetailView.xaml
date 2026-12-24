@@ -110,13 +110,16 @@
                     </StackPanel>
                 </Button>
             </Border>
-            <Button x:Name="BrowserButton" Grid.Column="8" IsEnabled="False" Click="OpenInBrowser_Click"
-                    Background="Transparent" BorderThickness="0" MinWidth="34" MinHeight="30"
-                    ToolTipService.ToolTip="Open this preview in your web browser"
-                    AutomationProperties.Name="Open this preview in your web browser"
-                    AutomationProperties.AutomationId="openInBrowserButton">
-                <FontIcon Glyph="&#xE774;" FontSize="14" />
-            </Button>
+            <!-- The tooltip is the frame's, set in code, as Deploy's is: a greyed
+                 Open in Browser has to say why (deployedFolderInBrowser). -->
+            <Border x:Name="BrowserFrame" Grid.Column="8" Background="Transparent" VerticalAlignment="Center">
+                <Button x:Name="BrowserButton" IsEnabled="False" Click="OpenInBrowser_Click"
+                        Background="Transparent" BorderThickness="0" MinWidth="34" MinHeight="30"
+                        AutomationProperties.Name="Open this preview in your web browser"
+                        AutomationProperties.AutomationId="openInBrowserButton">
+                    <FontIcon Glyph="&#xE774;" FontSize="14" />
+                </Button>
+            </Border>
         </Grid>
 
         <!-- How last night's scheduled deploy turned out. An InfoBar rather
