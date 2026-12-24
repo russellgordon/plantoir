@@ -20646,7 +20646,7 @@ this is the app's half.
   `stopping` as a banner, each with Stop Sharing
   (`PlanSharing.barStatus`, `barCases`).
 - **The banner (#1087)**: `PlanSharing.notice` gives `PlanShareNoticeView` its
-  words: Stopping sharing… while a Stop Sharing runs, then, after a minute,
+  words: Stopping sharing… while a Stop Sharing runs, then, after 90 seconds,
   that the plans may still be open (saying the address still opens only when
   one was seen open; Try Again stops again, without a second question) or that they still open without the password (Try Again is Share
   Again, for this school year only, because it sends what is in the plans now;
