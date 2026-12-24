@@ -9432,7 +9432,8 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   (ruling 213.10, #1164): one the Filter box shows, under headings that are all
   open (`WorkspaceModel.selectedRowIsInTheList`). A selected course outside it
   stays open and the menus still act on it, but − is grey and Delete does
-  nothing, with Edit ▸ Delete dimmed. The − button removes a selected group as
+  nothing, with Edit ▸ Delete dimmed. Course ▸ Rename there clears the Filter
+  box, since the field is in the course's row (`beginRenamingSelectedCourse`). The − button removes a selected group as
   the menu does (213.9), and Return on one opens Rename Group… (213.8,
   `SubjectMenuRules.returnKeyItem`). The contract is `sidebarDeleteKey`
   (`minusButton`, `renameKey`, `rowInTheList`).

@@ -15,6 +15,8 @@ Contract: `shared-rules.json` → `sidebarDeleteKey`: `minusButton` (7 cases), `
 ## Readings
 
 - Return is the list's key on the Mac, so on a course the filter hides it does nothing: a course is renamed in its row. F2 on Windows is the menu item's own key, so it acts wherever that item acts, a hidden course included.
+- **Rename on a course the filter hides** (review M1). On the Mac, Course ▸ Rename set the edit going in a row that was not there. It now clears the Filter box first (`WorkspaceModel.beginRenamingSelectedCourse`), and the row comes back with its field. Windows opened its dialog and worked, but left the course hidden; `OpenRenameCourseDialog` now clears the box too. The owner has not been told: 213.10 does not name it.
+- Windows: a fold asks for one ruling of the menus (`_foldRuling`, a `RedrawOnce`), however many rows opened.
 - A row under a folded heading, group or course is not in the list either, backups and archives included.
 
 ## The Human Interface Guidelines, read live 2026-12-24
@@ -30,14 +32,18 @@ Unit classes: SidebarDeleteKeyContractTests SidebarRowInTheListTests ReferenceGr
 
 Window classes: ReferenceGroupsUiTests SidebarDeleteKeyUiTests SidebarNamesUiTests AcceleratorUnderDialogUiTests MenuBarReachUiTests ReferenceCourseUiTests
 
-Watch for: F2 shown beside Rename Group… with a group selected and beside Rename otherwise, never on both; folding a course over its selected section greys − once the fold is done.
+Watch for: the filter clearing behind the rename dialog, with the dialog's box keeping the keyboard; F2 shown beside Rename Group… with a group selected and beside Rename otherwise, never on both; folding a course over its selected section greys − once the fold is done.
 
-Must-fail rows: `vm-tools/guest/213-ab-mustfail.json` (Mac, 6) and `vm-tools/guest/213-ab-win-mustfail.json` (Windows, 8).
+Must-fail rows: `vm-tools/guest/213-ab-mustfail.json` (Mac, 8) and `vm-tools/guest/213-ab-win-mustfail.json` (Windows, 9).
 
 ## Help
 
-Nothing in the pages changed. The Help writer owes `reference-groups` one line each for 213.8 and 213.9 (packet 213-I).
+`reference-groups` says 213.8 and 213.9 in the review's words; their two lines in `help/MOVING.md` are gone.
 
 ## Proof
 
 On this Mac, 2026-12-24, one held run: the six Mac rows put in together turned every new test red; the code put back, ten classes (54 tests) passed, the real window's Return and − among them. The whole suite and `verify.sh` were not run. No Windows code has met a compiler.
+
+The review's fixes, same day: with all eight Mac rows in, the rename, − and contract tests went red. The first rename test, which renamed twice in one test, failed 2 of 8 repeats: its second field, opened the moment the first went, did not take the keyboard. It is two tests now, each on a fresh folder.
+
+`testTheRealDeleteKeyWaitsForTheRow` presses the real key and pins what the teacher sees, but it stays green with our guard taken out: with no row highlighted, the list sends no Delete at all. The guard, and the nil that dims Edit ▸ Delete, are pinned by source in `SidebarDeleteKeyTests.testTheSidebarRunsTheMenuItem`.

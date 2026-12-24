@@ -168,6 +168,12 @@ public sealed class SidebarRowInTheListTests
         Assert.Contains("if (highlighted is null) return;", Between(Source("Views", "SidebarPane.Menus.cs"), "private void Tree_SelectionChanged(", "/// <summary>"));
     }
 
+    /// <summary>Rename on a course the Filter box hides clears the box, before the dialog, so the course's row is in the list again.</summary>
+    [Fact]
+    public void RenamingACourseTheFilterHidesBringsItsRowBack() =>
+        Assert.Contains("if (!Workspace.FilteredCourses.Any(shown => shown.Code == course.Code)) FilterBox.Text = \"\";",
+                        Between(Source("Views", "SidebarPane.xaml.cs"), "public async Task OpenRenameCourseDialog(", "var codeBox = new TextBox"));
+
     /// <summary>Ruling 213.8: F2 is drawn beside the one item it runs, so the menu shows the key a selected group answers.</summary>
     [Fact]
     public void F2MovesToRenameGroupWhileAGroupIsSelected()

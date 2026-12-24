@@ -56,7 +56,12 @@ final class SidebarDeleteKeyTests: XCTestCase {
             contentsOf: TextFieldStyleScanTests.viewsURL().appendingPathComponent("SidebarView.swift"), encoding: .utf8
         )
         XCTAssertTrue(sidebar.contains(".onDeleteCommand(perform: deleteCommand)"))
-        XCTAssertTrue(sidebar.contains("return deleteKeyPressed"))
+        XCTAssertTrue(
+            FolderRenameGreysRowMenuTests.withSpacesCollapsed(sidebar).contains(
+                "var deleteCommand: (() -> Void)? { if !workspace.selectedRowIsInTheList { return nil } return deleteKeyPressed }"
+            ),
+            "nil while the row is not in the list, which dims Edit ▸ Delete (#1164)"
+        )
         let body: String = SheetConventionScanTests.functionBody(named: "deleteKeyPressed", in: sidebar)
         XCTAssertTrue(body.contains("if !workspace.selectedRowIsInTheList {"), "never on a row that is not in the list (#1164)")
         XCTAssertTrue(body.contains("SubjectMenuRules.deleteKeyItem(for: menuCommands.situation.row)"))

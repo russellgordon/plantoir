@@ -137,6 +137,99 @@ final class SidebarRowInTheListTests: XCTestCase {
         XCTAssertEqual(workspace.selection, .course("ICS3U"))
     }
 
+    /// The real window: Course ▸ Rename on a course the filter hides clears
+    /// the filter, so the course's row is back with its field, holding the
+    /// code and taking the keyboard. A filter that shows the course stays.
+    func testRenamingACourseTheFilterHidesBringsItsRowBack() async throws {
+        try await renameWhileTheFilterHides(.course("ICS3U"))
+    }
+
+    /// The same with one of the course's sections selected.
+    func testRenamingFromASectionTheFilterHidesBringsTheCoursesRowBack() async throws {
+        try await renameWhileTheFilterHides(.section("ICS3U", 1))
+    }
+
+    private func renameWhileTheFilterHides(_ selected: SidebarSelection) async throws {
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "the interface is not on screen")
+        workspace.chooseWorkspace(at: root)
+        removeWhenTestEndsAfterTheWindowLetsGo(root)
+        defer {
+            workspace.renamingCourseCode = nil
+            workspace.filterText = ""
+            workspace.selection = nil
+        }
+        let window: NSWindow = try XCTUnwrap(workspace.window)
+        // A field holds the keyboard only while its app is active.
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        try await until("the window is the key window of the active app") {
+            return NSApp.isActive && window.isKeyWindow
+        }
+        workspace.expandedCourseCodes.insert("ICS3U")
+        workspace.selection = selected
+        try await until("the selected row is highlighted") {
+            return (ReferenceGroupRowTests.sidebar(in: window)?.selectedRow ?? -1) >= 0
+        }
+        workspace.filterText = "MPM"
+        try await until("the filter has taken the course's row away") {
+            return ReferenceGroupRowTests.sidebar(in: window)?.selectedRow == -1
+        }
+        workspace.beginRenamingSelectedCourse()
+        XCTAssertEqual(workspace.filterText, "", "the filter still hides the course")
+        XCTAssertTrue(workspace.courseRowIsInTheList("ICS3U"))
+        XCTAssertEqual(workspace.renamingCourseCode, "ICS3U")
+        XCTAssertEqual(workspace.selection, selected)
+        try await until("the course's field has the keyboard, from \(selected)") {
+            guard let editor = window.firstResponder as? NSTextView else {
+                return false
+            }
+            return editor.isFieldEditor && editor.string == "ICS3U"
+        }
+        workspace.renamingCourseCode = nil
+
+        workspace.filterText = "ICS"
+        workspace.beginRenamingSelectedCourse()
+        XCTAssertEqual(workspace.renamingCourseCode, "ICS3U")
+        XCTAssertEqual(workspace.filterText, "ICS", "a filter that shows the course is left alone")
+    }
+
+    /// The real window: Delete does nothing while the filter hides the
+    /// selected course, and removes a course whose row is shown.
+    func testTheRealDeleteKeyWaitsForTheRow() async throws {
+        let workspace: WorkspaceModel = try XCTUnwrap(WorkspaceModel.windowModels.first, "the interface is not on screen")
+        workspace.chooseWorkspace(at: root)
+        removeWhenTestEndsAfterTheWindowLetsGo(root)
+        defer {
+            workspace.filterText = ""
+            workspace.selection = nil
+        }
+        let window: NSWindow = try XCTUnwrap(workspace.window)
+        let course: URL = root.appendingPathComponent("courses/ICS3U")
+        workspace.selection = .course("ICS3U")
+        try await until("the selected row is highlighted") {
+            return (ReferenceGroupRowTests.sidebar(in: window)?.selectedRow ?? -1) >= 0
+        }
+        workspace.filterText = "MPM"
+        try await until("the filter has taken the course's row away") {
+            return ReferenceGroupRowTests.sidebar(in: window)?.selectedRow == -1
+        }
+        let list: NSTableView = try XCTUnwrap(ReferenceGroupRowTests.sidebar(in: window))
+        try pressDelete(on: list, in: window)
+
+        // The key works on the course the filter does show. Its removal comes
+        // after anything the first press began, so ICS3U would be gone by then.
+        let shownCourse: URL = root.appendingPathComponent("courses/MPM2D")
+        workspace.selection = .course("MPM2D")
+        try await until("the shown course's row is highlighted") {
+            return list.selectedRow >= 0
+        }
+        try pressDelete(on: list, in: window)
+        try await until("the shown course is in Archived") {
+            return workspace.selection == nil && !FileManager.default.fileExists(atPath: shownCourse.path)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: course.path), "Delete removed a course the filter hides")
+    }
+
     /// The real window: Return on a selected group opens Rename Group, holding
     /// its name; on a school year's own group it does nothing; and − removes
     /// the group (rulings 213.8 and 213.9).
@@ -252,13 +345,21 @@ final class SidebarRowInTheListTests: XCTestCase {
         try ReferenceShelf.encoded(filed).write(to: shelf)
     }
 
-    /// Return as the keyboard sends it, with the sidebar's list in focus.
     private func pressReturn(on list: NSTableView, in window: NSWindow) throws {
+        try press("\r", keyCode: 36, on: list, in: window)
+    }
+
+    private func pressDelete(on list: NSTableView, in window: NSWindow) throws {
+        try press("\u{7f}", keyCode: 51, on: list, in: window)
+    }
+
+    /// A key as the keyboard sends it, with the sidebar's list in focus.
+    private func press(_ characters: String, keyCode: UInt16, on list: NSTableView, in window: NSWindow) throws {
         XCTAssertTrue(window.makeFirstResponder(list), "the sidebar's list did not take the keyboard")
         NSApp.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, characters: "\r",
-            charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36
+            windowNumber: window.windowNumber, context: nil, characters: characters,
+            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
         )))
     }
 

@@ -69,10 +69,26 @@ public class SidebarDeleteKeyUiTests
         Assert.True(MinusBecomes(false), "− still acts on a course the filter hides");
         Assert.NotNull(app.FindOrNull("courseSettingsForm", TimeSpan.FromSeconds(2)));   // the page is still open
 
+        // Delete, with the keyboard in the list, does nothing to the hidden course.
+        app.Find("coursesSidebar", "the sidebar's list").Focus();
+        PressDelete(app);
+
         filter.Patterns.Value.Pattern.SetValue("");
-        Assert.True(MinusBecomes(true), "− did not come back with the course's row");
+        Assert.True(MinusBecomes(true), "− did not come back with the course's row: Delete acted on a course the filter hides");
         Assert.True(Retry.WhileFalse(() => app.Find("sidebar-ICS3U", "the course's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault,
                                      TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "the course's row came back without its highlight");
+
+        // Rename clears the filter, so the course's row is in the list behind the dialog.
+        filter.Patterns.Value.Pattern.SetValue("2025");
+        Assert.True(MinusBecomes(false), "− still acts on a course the filter hides");
+        EndToEnd.PressMenuBarItem(app, "Course", "courseRename");
+        Assert.Equal("ICS3U", app.Find("renameField", "the course code field").Patterns.Value.Pattern.Value.Value);
+        Assert.True(Retry.WhileFalse(() => filter.Patterns.Value.Pattern.Value.Value == "",
+                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result, "Rename left the filter hiding the course");
+        CopyAPageEscapeUiTests.Front(app);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result,
+                    "Escape left the rename dialog open");
 
         // The menu acts on the open course whether its row is in the list or not.
         filter.Patterns.Value.Pattern.SetValue("2025");

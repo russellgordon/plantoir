@@ -10794,7 +10794,8 @@ removed too (ruling 213.9).
 Filter box shows, under headings that are all open (`RowInTheList`, over
 `SidebarTreePath.InTheList`). A selected course outside it stays selected with
 its page open, and the menus still act on it. − is asked again after each letter
-in the filter and each fold.
+in the filter and after a fold (`_foldRuling`, one ruling for many rows). Rename
+on a course the filter hides clears the filter, as on the mac.
 
 **On a reference section it used to remove the WHOLE COURSE** (before #491):
 `ConfirmRemove` turned a reference section's removal into the

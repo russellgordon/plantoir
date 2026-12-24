@@ -239,6 +239,9 @@ public class ReferenceGroupsUiTests
         bool MinusIs(bool enabled) => Becomes(() => app.Find("removeSelectedButton", "the − button").IsEnabled == enabled);
 
         app.ClickMiddleOf(app.Find("referenceYear-2025", "the school year's row"));
+        // The click has landed first: − may be grey already.
+        Assert.True(Becomes(() => app.Find("referenceYear-2025", "the school year's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault),
+                    "the school year's row was not selected");
         Assert.True(MinusIs(false), "− is offered on a school year's own group");
         Keyboard.Type(VirtualKeyShort.F2);
 

@@ -414,9 +414,14 @@ public sealed partial class SidebarPane : UserControl
     private WorkspaceViewModel Workspace => _window.Workspace;
     private DateTime _lastTreeInteraction = DateTime.MinValue;
 
+    /// <summary>The menus and − ruled again after a fold: one ruling for the many rows a cleared filter opens (#1164).</summary>
+    private readonly RedrawOnce _foldRuling;
+
     public SidebarPane()
     {
         InitializeComponent();
+        _foldRuling = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
+                                     () => { if (!_window.IsClosed) _window.ApplyMenuEnablement(); });
         // Note the moments the teacher actually touches the tree (chevron
         // clicks arrive with the event already handled, so listen to handled
         // events too). Collapsed uses this to tell a real fold from a glitch.
@@ -482,7 +487,7 @@ public sealed partial class SidebarPane : UserControl
         row.IsExpanded = true;
         RecordExpansion(row, expanded: true);
         RefreshSectionsWork(row);
-        _window.ApplyMenuEnablement();   // the selected row may be in the list again
+        _foldRuling.Ask();   // the selected row may be in the list again
         // The selected row may be one just uncovered; it has a place once this expanding is done.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => HighlightTheSelection());
     }
@@ -544,7 +549,7 @@ public sealed partial class SidebarPane : UserControl
                 RecordExpansion(row, expanded: false);
                 RefreshSectionsWork(row);
                 // A row folded away is no longer what − acts on, nor a group what the menus act on.
-                _window.ApplyMenuEnablement();
+                _foldRuling.Ask();
                 return;
             }
             if (!row.IsExpanded) return;
@@ -3063,6 +3068,10 @@ public sealed partial class SidebarPane : UserControl
             await ShowError("Course is busy", held);
             return;
         }
+
+        // A course the Filter box hides comes back into the list, as on the mac,
+        // whose rename field is in the course's row (ruling 213.10, #1164).
+        if (!Workspace.FilteredCourses.Any(shown => shown.Code == course.Code)) FilterBox.Text = "";
 
         var codeBox = new TextBox
         {

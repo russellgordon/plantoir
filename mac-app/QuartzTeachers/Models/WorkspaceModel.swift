@@ -3154,12 +3154,19 @@ class WorkspaceModel {
     /// Silent when there is no course selected or it is busy: the menu item
     /// is disabled in both cases, and a Return key that did something
     /// half-way would be worse than one that does nothing.
+    ///
+    /// A course the Filter box hides has no row to hold the field, and the
+    /// menu still acts on it (ruling 213.10, #1164): the box is cleared, so
+    /// the row comes back with its field.
     func beginRenamingSelectedCourse() {
         guard let course = courseThatCanBeRenamed else {
             return
         }
         if renameIsUnavailableReason != nil {
             return
+        }
+        if !courseRowIsInTheList(course.code) {
+            filterText = ""
         }
         renamingCourseCode = course.code
     }

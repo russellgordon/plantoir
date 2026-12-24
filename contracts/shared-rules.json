@@ -32405,7 +32405,7 @@
       ]
     },
     "renameKey": {
-      "rule": "Ruling 213.8 (#1014): the key that renames a course opens Rename Group… on a selected group, under that item's own enablement. On the mac it is Return, answered only while the sidebar's list has the keyboard, and only for a row in the list, since a course is renamed in its row. On Windows it is F2, the menu item's own shown key: it is drawn beside Rename, or beside Rename Group… while a group is selected, and acts wherever that item acts. item is what the key does when nothing holds the item back; null is nothing at all.",
+      "rule": "Ruling 213.8 (#1014): the key that renames a course opens Rename Group… on a selected group, under that item's own enablement. On the mac it is Return, answered only while the sidebar's list has the keyboard, and only for a row in the list, since a course is renamed in its row. On Windows it is F2, the menu item's own shown key: it is drawn beside Rename, or beside Rename Group… while a group is selected, and acts wherever that item acts. Rename on a course the Filter box hides, from the menu on either platform or by F2, clears the Filter box first, so the course's row is in the list again; a filter that shows the course is left alone. item is what the key does when nothing holds the item back; null is nothing at all.",
       "keys": { "mac": "Return", "windows": "F2" },
       "cases": [
         { "why": "A course is renamed.", "row": "course", "item": "rename" },

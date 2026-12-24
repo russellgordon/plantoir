@@ -157,8 +157,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | Page | Heading | The paragraph opens | Note | Batch |
 |---|---|---|---|---|
 | `right-click-menus` | A course you teach | The menu also holds {{menu:courseReviseWith}}, |  | 2 |
-| `reference-groups` | Rename a group | (not written yet) | ruling 213.8: Return on a selected group opens Rename Group (F2 on Windows); write it when the code merges | 211 |
-| `reference-groups` | Remove a group | (not written yet) | ruling 213.9: the − button removes the selected group, as the menu does; write it when the code merges | 211 |
 
 ## #1060
 
