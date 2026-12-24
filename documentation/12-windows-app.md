@@ -7439,6 +7439,13 @@ selected included. `PreviewKeyDown` and not `KeyDown`, because Microsoft's
 "Keyboard accelerators" page puts it before any accelerator. The + flyout is
 drawn outside the panel and spends F2 itself. The row's menu shows the key as
 text (`KeyboardAcceleratorTextOverride`), never as a second accelerator.
+A row's open menu, and the note behind its info button, are outside the panel
+too: `HearKeysIn` gives each the key when it opens, on its presenter and on its
+popup (a note has nothing to press, so the keyboard is on the popup). In a
+folder's menu F2 closes the menu and renames the folder the menu is for; in a
+file's menu and in a note it does nothing. The tick lists (Marks, the curriculum
+folders, Sidebar Visibility and its rows' menus) have no row to rename: F2 does
+nothing there.
 Everywhere else F2 is as ruling 213.8 left it. Pinned by `ListTablesSourceTests`;
 in the window by `FolderListF2UiTests`.
 

@@ -1,9 +1,11 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
+using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
 
@@ -39,6 +41,9 @@ public class FolderListF2UiTests
             ["per_section_files"] = new JsonArray(),
             ["num_sections"] = 1,
             ["section_numbers"] = new JsonArray(1),
+            // Tasks is needed, so its rows have a note.
+            ["graded_folders"] = new JsonArray("Tasks"),
+            ["include_curriculum_coverage"] = new JsonObject { ["sections"] = new JsonObject { ["section1"] = true } },
         };
         File.WriteAllText(Path.Combine(dir, "course_config.json"), config.ToJsonString(), utf8);
     }
@@ -77,6 +82,13 @@ public class FolderListF2UiTests
         app.AssertAbsent("renameField", $"a Rename dialog after F2 {where}");
     }
 
+    /// <summary>Closes the open menu, note or flyout that shows <paramref name="id"/>.</summary>
+    private static void CloseWithEscape(DrivenApp app, string id)
+    {
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull(id, TimeSpan.Zero) is null, TimeSpan.FromSeconds(10)).Result, $"{id} stayed open after Escape");
+    }
+
     [UiFact]
     public void F2RenamesTheSelectedFolderAndNeverTheCourse()
     {
@@ -102,9 +114,33 @@ public class FolderListF2UiTests
         Keyboard.Type("Labs");
         F2DoesNothing(app, "while a name is typed");
         Assert.Equal("Labs", app.Find("addField:" + Folders, "the new folder's name").AsTextBox().Text);
+        CloseWithEscape(app, "addField:" + Folders);
+
+        // With a row's own menu open: the folder the menu is for, though another is selected.
+        app.RightClickMiddleOf(app.ShowInCourseSettings($"row:{Folders}:Tasks", "Tasks"));
+        app.Find($"rowMenuRename:{Folders}:Tasks", "Rename… in the menu of Tasks");
+        Assert.Equal("Tasks", WhatF2Renames(app));
+        // A file's menu has no Rename.
+        app.RightClickMiddleOf(app.ShowInCourseSettings($"row:{Files}:Notes", "Notes"));
+        app.Find($"rowMenuRemove:{Files}:Notes", "Remove in the menu of Notes");
+        F2DoesNothing(app, "in a file's menu");
+        CloseWithEscape(app, $"rowMenuRemove:{Files}:Notes");
+
+        // The tick lists: no row can be renamed, nor with a row's menu or a row's note open.
+        GiveTheKeyboardTo(app, $"member:{GradedFolderRule.ListTitle}:Concepts", "a tick in Marks");
+        F2DoesNothing(app, "in Marks");
+        app.ShowInCourseSettings("blockedReason:Tasks", "the note's button beside Tasks").AsButton().Invoke();
+        app.Find("blockedReasonText", "the note");
+        F2DoesNothing(app, "with a note open");
+        CloseWithEscape(app, "blockedReasonText");
+        GiveTheKeyboardTo(app, "hide:Tasks", "a tick in Sidebar Visibility");
+        F2DoesNothing(app, "in Sidebar Visibility");
+        app.RightClickMiddleOf(app.ShowInCourseSettings("hide:Tasks", "a tick in Sidebar Visibility"));
+        AutomationElement? Hide() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Hide in the Sidebar").And(cf.ByControlType(ControlType.MenuItem)));
+        Assert.True(Retry.WhileNull(Hide, TimeSpan.FromSeconds(10)).Result is not null, "the row of Sidebar Visibility opened no menu");
+        F2DoesNothing(app, "in the menu of a row of Sidebar Visibility");
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Assert.True(Retry.WhileFalse(() => app.FindOrNull("addField:" + Folders, TimeSpan.Zero) is null, TimeSpan.FromSeconds(10)).Result,
-                    "the + flyout stayed open");
+        Assert.True(Retry.WhileFalse(() => Hide() is null, TimeSpan.FromSeconds(10)).Result, "the menu stayed open");
 
         // Everywhere else F2 stays the course's (ruling 213.8).
         app.SelectCourse(Code);

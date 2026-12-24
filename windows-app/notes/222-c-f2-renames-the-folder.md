@@ -17,15 +17,21 @@ Microsoft, "Keyboard accelerators", read live on 2026-12-24: "The preview input 
 - `Views/FormBuilders.cs` only: F2 on the panel (list, + and −), F2 on the + flyout, "F2" in the row's menu. `MainWindow.Menus.cs`, `SidebarPane.xaml.cs` and the contract are not touched.
 - The New Course wizard uses the same builder with no rename: F2 does nothing there, as before.
 
+## After the review
+
+- **C1, an open menu or note.** In a folder's menu F2 closes it and renames the folder the menu is for; in a file's menu and in a note it does nothing. The review's place for it, the presenter alone, would have missed the note: Microsoft's `FlyoutPresenter` is no tab stop, so `FlyoutBase::OnPresenterLoaded` gives the keyboard to the POPUP. `HearKeysIn` listens on both.
+- **C2, the tick lists.** `MembershipToggleList` and `SidebarVisibilityTable` spend F2.
+- `KeyboardAcceleratorTextOverride` has a line of its own now: inside the braces it turned `SameWordsAsTheMacTests` red.
+
 ## For the clerk
 
 - Build the app, Plantoir.Tests and Plantoir.UiTests.
 - `ListTablesSourceTests`, `SidebarRowInTheListTests`, `AcceleratorDialogGateTests`, `HarnessSourceRuleTests`.
 - In the window, once `issue/1139-real-presses` is in: `FolderListF2UiTests`, `MarksPoolRemovalUiTests`, `ListTablesUiTests`. It uses only helpers both trees have, so it builds on either.
-- Must-fail rows: `vm-tools/guest/222-c-mustfail.json` (6).
+- Also `SameWordsAsTheMacTests` (it reads the menu's "Rename…" line).
+- Must-fail rows: `vm-tools/guest/222-c-mustfail.json`.
 
 ## Set aside
 
-- F2 while a row's own menu, or the note behind its info button, is open: both are drawn outside the panel, so the Course menu's F2 may still answer.
-- F2 in the tick lists of Course Settings (Marks, Sidebar Visibility): not lists of this builder, left as they are.
+- The success criteria headings: their rows can be renamed too, and F2 there still renames the course. A question with the owner (the review's first).
 - Help's `course-folders.md` ("Rename a folder") does not mention F2: a line for the Help writer, its words for the owner.

@@ -74,12 +74,47 @@ public class ListTablesSourceTests
                         + "            if (args.Key == Windows.System.VirtualKey.F2) args.Handled = true;\n        };", source);
     }
 
+    /// <summary>
+    /// Ruling 222.10: with a row's menu open F2 renames the folder the menu is
+    /// for, and with a note open it does nothing. Both are drawn outside the
+    /// list, so each hears the key itself, or the Course menu's F2 answers.
+    /// </summary>
+    [Fact]
+    public void F2InAnOpenMenuOrNoteNeverRenamesTheCourse()
+    {
+        string source = FormBuilders().Replace("\r\n", "\n");
+        Assert.Contains("                if (args.Key != Windows.System.VirtualKey.F2) return;\n"
+                        + "                args.Handled = true;\n"
+                        + "                if (onRenameRequested is null || args.KeyStatus.WasKeyDown) return;\n"
+                        + "                menu.Hide();\n"
+                        + "                onRenameRequested(item);\n", source);
+        Assert.Contains("menu.Opened += (_, _) => HearKeysIn(menu.Items[0], heard);", source);
+        Assert.Contains("menu.Opened += (_, _) => HearKeysIn(hideItem, SpendF2);", source);
+        Assert.Contains("flyout.Opened += (_, _) => HearKeysIn(text, SpendF2);", source);
+        // The note leaves the keyboard on its popup, not on its presenter.
+        Assert.Contains("if (popup.Child == presenter) Hear(popup);", source);
+        Assert.Contains("    private static void SpendF2(object sender, KeyRoutedEventArgs args)\n    {\n"
+                        + "        if (args.Key == Windows.System.VirtualKey.F2) args.Handled = true;\n", source);
+    }
+
+    /// <summary>Ruling 222.10: no row of a tick list can be renamed, so F2 does nothing in Marks, the curriculum folders and Sidebar Visibility.</summary>
+    [Theory]
+    [InlineData("public static StackPanel MembershipToggleList(")]
+    [InlineData("public static StackPanel SidebarVisibilityTable(")]
+    public void F2DoesNothingInATickList(string builder)
+    {
+        string source = FormBuilders();
+        int start = source.IndexOf(builder, StringComparison.Ordinal);
+        Assert.True(start >= 0, builder + " is gone");
+        Assert.Contains("panel.PreviewKeyDown += SpendF2;", source[start..source.IndexOf("return panel;", start, StringComparison.Ordinal)]);
+    }
+
     /// <summary>The folder's menu shows F2, as text only: a real accelerator there would be a second F2 in the window. Elsewhere F2 stays the Course menu's.</summary>
     [Fact]
     public void TheFoldersMenuShowsF2AndTheCourseMenuKeepsIt()
     {
         string source = FormBuilders();
-        Assert.Contains("new MenuFlyoutItem { Text = \"Rename…\", KeyboardAcceleratorTextOverride = \"F2\" };", source);
+        Assert.Contains("rename.KeyboardAcceleratorTextOverride = \"F2\";", source);
         Assert.DoesNotContain("KeyboardAccelerators.Add(", source);
         string menus = File.ReadAllText(Path.Combine(
             ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.Menus.cs"));
