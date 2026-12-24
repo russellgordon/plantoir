@@ -371,7 +371,8 @@ public class RolloverWebsiteTests : IDisposable
     {
         string said = await ReDate(rollover: "yes", website: "new");
         Assert.Contains(AssistWording.RolloverIsOnANewWebsite, said);
-        Assert.Contains(".previous-", said);
+        Assert.Contains("Plantoir keeps the old website's details, so you can go back to it.", said);
+        Assert.DoesNotContain(".netlify_sites", said);
         Assert.False(
             File.Exists(Path.Combine(_folder, "courses", "ICS3U", ".netlify_sites", "section1.json")));
     }

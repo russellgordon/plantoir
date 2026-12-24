@@ -182,15 +182,11 @@ enum AssistContract {
             "rolloverWebsiteQuestion": AssistWording.rolloverWebsiteQuestion,
             "rolloverSayToStartANewWebsite": AssistCardCommand.rollOverOntoANewWebsite,
             "rolloverSayToKeepTheSameWebsite": AssistCardCommand.rollOverKeepingTheSameWebsite,
-            "rolloverCouldNotStartANewWebsite": AssistWording.rolloverCouldNotStartANewWebsite(
-                stillPinned: ".netlify_sites/section1.json"
-            ),
+            "rolloverCouldNotStartANewWebsite": AssistWording.rolloverCouldNotStartANewWebsite,
             "rolloverCouldNotTell": AssistWording.rolloverCouldNotTell,
             "rolloverCouldNotTurnOffTheScheduledPublish":
                 AssistWording.rolloverCouldNotTurnOffTheScheduledPublish,
-            "rolloverStartedANewWebsite": AssistWording.rolloverStartedANewWebsite(
-                keptAs: ".netlify_sites/section1.previous-2026-09-08_071500.json"
-            ),
+            "rolloverStartedANewWebsite": AssistWording.rolloverStartedANewWebsite,
             "rolloverIsOnANewWebsite": AssistWording.rolloverIsOnANewWebsite,
             "rolloverHadNoWebsiteYet": AssistWording.rolloverHadNoWebsiteYet,
             "rolloverKeptTheSameWebsite": AssistWording.rolloverKeptTheSameWebsite,
@@ -965,18 +961,14 @@ enum AssistContract {
             "menuRollOverButton": AssistWording.menuRollOverButton,
             "menuRollOverPlanKeepsTheWebsite": AssistWording.menuRollOverPlanKeepsTheWebsite,
             "menuRollOverPlanSetsTheRecordAside": AssistWording.menuRollOverPlanSetsTheRecordAside,
-            "rolloverCouldNotStartANewWebsiteFromTheMenu": AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(
-                stillPinned: ".netlify_sites/section1.json"
-            ),
+            "rolloverCouldNotStartANewWebsiteFromTheMenu": AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu,
             "rolloverCouldNotTellFromTheMenu": AssistWording.rolloverCouldNotTellFromTheMenu,
             "rolloverCouldNotUpdateThePublishedPagesRecord": AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord,
             "rolloverDeploysToAFolderFromTheMenu": AssistWording.rolloverDeploysToAFolderFromTheMenu,
-            "rolloverStartedANewWebsiteFromTheMenu": AssistWording.rolloverStartedANewWebsiteFromTheMenu(
-                keptAs: ".netlify_sites/section1.previous-2026-09-08_071500.json"
-            ),
+            "rolloverStartedANewWebsiteFromTheMenu": AssistWording.rolloverStartedANewWebsiteFromTheMenu(),
             "rolloverANewWebsiteIsMadeAtTheNextDeploy": AssistWording.rolloverANewWebsiteIsMadeAtTheNextDeploy,
             "rolloverStartedANewWebsiteFromTheMenuDeployingToAFolder": AssistWording.rolloverStartedANewWebsiteFromTheMenu(
-                keptAs: ".netlify_sites/section1.previous-2026-09-08_071500.json", deploysToAFolder: true
+                deploysToAFolder: true
             ),
             "publishingAndDeployingTitle": AssistWording.publishingAndDeployingTitle,
             "publishingAndDeployingExplained": AssistWording.publishingAndDeployingExplained,

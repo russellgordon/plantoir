@@ -145,7 +145,7 @@ internal static class UndoMenuTitles
         ["duplicateClass"] = "Add Class",
         ["reDateClasses"] = "Re-date Classes",
         ["makeRoomForClasses"] = "Make Room for Classes",
-        ["rollOver"] = "Roll Over to a New Year",
+        ["rollOver"] = "Roll Over",
         ["getReadyForTheStartOfTheYear"] = "Get Ready",
         ["scheduleDeploy"] = "Schedule Deploy",
         ["cancelScheduledDeploy"] = "Remove Scheduled Deploy",

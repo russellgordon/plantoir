@@ -465,7 +465,7 @@ final class RollOverFromTheMenuTests: XCTestCase {
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
         )
         XCTAssertTrue(outcome.summary.contains(AssistWording.rolloverCouldNotTellFromTheMenu), outcome.summary)
-        XCTAssertFalse(outcome.summary.contains("moved off"), outcome.summary)
+        XCTAssertFalse(outcome.summary.contains(AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu), outcome.summary)
         XCTAssertFalse(outcome.summary.contains(AssistWording.rolloverCouldNotTell), outcome.summary)
         XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(outcome.summary), outcome.summary)
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "The record must stay where it is.")
@@ -481,11 +481,11 @@ final class RollOverFromTheMenuTests: XCTestCase {
         )
         XCTAssertEqual(
             AssistToolRunner.whatTheUnreleasedRecordsSay(movedNot, fromTheMenu: true),
-            AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: ".netlify_sites/section1.json")
+            AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu
         )
         XCTAssertEqual(
             AssistToolRunner.whatTheUnreleasedRecordsSay(movedNot, fromTheMenu: false),
-            AssistWording.rolloverCouldNotStartANewWebsite(stillPinned: ".netlify_sites/section1.json")
+            AssistWording.rolloverCouldNotStartANewWebsite
         )
     }
 

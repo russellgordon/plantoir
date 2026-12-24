@@ -346,11 +346,11 @@ final class UndoNewWebsiteAfterRollOverTests: XCTestCase {
     func testNotDeletedSaysWhy() {
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.trailLine(.notDeleted, why: "no token"),
-            "Undo Roll Over to a New Year: the new website offered, not deleted (no token)"
+            "Undo Roll Over: the new website offered, not deleted (no token)"
         )
         XCTAssertEqual(
             UndoNewWebsiteAfterRollOver.trailLine(.kept, why: nil),
-            "Undo Roll Over to a New Year: the new website offered, kept"
+            "Undo Roll Over: the new website offered, kept"
         )
         XCTAssertEqual(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: false, hasAddress: true, status: nil), "no token")
         XCTAssertEqual(UndoWebsiteHostOverHTTPS.whyNotDeleted(hasToken: true, hasAddress: false, status: nil), "no account")

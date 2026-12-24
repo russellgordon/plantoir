@@ -6231,12 +6231,9 @@ final class AssistToolRunner {
 
         // From the menu the last sentence is true on Cloudflare too, which
         // asks for no name (the Fable sweep's T1); the window's is as it was.
-        var said: String = AssistWording.rolloverStartedANewWebsite(
-            keptAs: release.keptFiles.joined(separator: ", ")
-        )
+        var said: String = AssistWording.rolloverStartedANewWebsite
         if fromTheMenu {
             said = AssistWording.rolloverStartedANewWebsiteFromTheMenu(
-                keptAs: release.keptFiles.joined(separator: ", "),
                 deploysToAFolder: RollOverFromTheMenu.deploysOnlyToAFolder(course)
             )
         }
@@ -6326,7 +6323,8 @@ final class AssistToolRunner {
     /// What a rollover says about the records it could not release (#899
     /// night-2): a record that exists but could not be read says it could
     /// not tell (`rolloverCouldNotTell`, Russell's words of 2026-12-12); a
-    /// record that was read and could not be moved says today's sentence.
+    /// record that was read and could not be moved says a new website could
+    /// not be started (`rolloverCouldNotStartANewWebsite`).
     /// When there are both, both are said, the unread one first.
     static func whatTheUnreleasedRecordsSay(_ release: DeployCommand.SiteRelease, fromTheMenu: Bool) -> String {
         var paragraphs: [String] = []
@@ -6338,11 +6336,10 @@ final class AssistToolRunner {
             }
         }
         if release.somethingIsStillPinned {
-            let stillPinned: String = release.stillPinned.joined(separator: ", ")
             if fromTheMenu {
-                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: stillPinned))
+                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu)
             } else {
-                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsite(stillPinned: stillPinned))
+                paragraphs.append(AssistWording.rolloverCouldNotStartANewWebsite)
             }
         }
         return paragraphs.joined(separator: "\n\n")

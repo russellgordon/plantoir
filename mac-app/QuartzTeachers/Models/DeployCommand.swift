@@ -211,7 +211,7 @@ enum DeployCommand {
         /// that were read and could not be moved: the teacher is told two
         /// different things (`AssistWording.rolloverCouldNotTell` and
         /// `rolloverCouldNotStartANewWebsite`), and calling an unread record
-        /// "could not be moved off" says something nobody knows.
+        /// one that could not be moved says something nobody knows.
         let couldNotRead: [String]
 
         // MARK: - Computed properties

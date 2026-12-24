@@ -273,7 +273,7 @@ nonisolated enum UndoNewWebsiteAfterRollOver {
     /// The trail line, with why in brackets after "not deleted" (#899
     /// u7-11b-3): "offered, not deleted (no token)".
     static func trailLine(_ answer: Answer, why: String?) -> String {
-        var line: String = "Undo Roll Over to a New Year: the new website " + answer.rawValue
+        var line: String = "Undo Roll Over: the new website " + answer.rawValue
         if let why {
             line += " (" + why + ")"
         }

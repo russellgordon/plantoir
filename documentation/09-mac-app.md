@@ -8517,8 +8517,8 @@ then asks "Should this be a new website, or the same one students used last
 year?" and acts on one of two sentences the teacher says (the section of 10
 on `rollover`). Before #897 piece B that was the ONLY way to roll a section
 over with the website settled, so a teacher who declined the assistant could
-re-date but never cut a section loose from last year's site. **Section ▸ Roll
-Over to a New Year…** (Russell's ruling, 2026-11-13: the Section menu, above
+re-date but never cut a section loose from the old site. **Classes ▸ Roll
+Over…** (Russell's ruling, 2026-11-13: the Section menu, above
 Get Ready for the Start of the Year…, rolling the one section) runs the same
 call, `re_date_classes` with `rollover: "yes"` and `website`, after its plan
 twin. It is greyed exactly where Re-date Classes… is, with no situation key of
@@ -8610,7 +8610,7 @@ send a deploy to last year's website, unasked, once a teacher adds that host
 back. One that cannot be read, brought in or moved stays where it is, is not
 mentioned and never stops the rollover. The assistant's window and an outside
 assistant follow the same rule: with no website to keep they do not ask, and
-say the menu's sentences rather than "the same website as last year"
+say the menu's sentences rather than "This section still deploys to the old website"
 (`AssistToolRunner.noWebsiteToKeep`). Cases: `rollOverSheet.recordsThatCount`
 and `theAssistantsWindow`; tests: `RollOverRecordsTests`.
 
@@ -8679,10 +8679,12 @@ above, and
   the section is still tied to last year's website cannot be told) and
   `stillPinned` (read, and the move failed). The first says Russell's words of
   2026-12-12 (`rolloverCouldNotTellFromTheMenu`, and the assistant's
-  `rolloverCouldNotTell`), with no file's name; the second still says
-  `rolloverCouldNotStartANewWebsite(FromTheMenu)`. With both, both are said,
-  "could not tell" first. Rejected: one sentence for both, which told a
-  teacher a record "could not be moved off" when nothing had been read.
+  `rolloverCouldNotTell`); the second says
+  `rolloverCouldNotStartANewWebsite(FromTheMenu)`. Neither names a file, nor
+  does the finished line for a new website (ruling 189, 2026-12-23: "Plantoir
+  keeps the old website's details"); the trail line still names the kept one.
+  With both, both are said, "could not tell" first. Rejected: one sentence for both, which told a
+  teacher a record could not be moved when nothing had been read.
 - **The days are written as the re-date's plan writes them**,
   "2026-09-08 (Tuesday)", so the dates line and the card after it read alike
   (the review's M3).
@@ -22782,8 +22784,8 @@ changed). Two exceptions are deliberate, each true:
   site (`null`, `{}`, `[]`, a string, an empty `id`) is not a website: a
   deploy starts a new one from it, so a rollover moves nothing of it and
   says the section was on no website (`menuRollOverNotDeployedYet`,
-  `rolloverHadNoWebsiteYet`), never "last year's details are kept at…" or
-  "deploying it will still replace last year's website" (round four,
+  `rolloverHadNoWebsiteYet`), never "Plantoir keeps the old website's details" or
+  "deploying it will still replace the old website" (round four,
   LOWs 2 and 3: a record that is not UTF-8 had been said to be still
   pinned, and `{}` to be last year's website). A record whose bytes cannot
   be read at all is still pinned: what it names cannot be told now.
