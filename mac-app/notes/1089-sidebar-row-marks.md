@@ -28,12 +28,18 @@ Started 05:50 on 2026-12-24, hard stop 07:45. Base `origin/int/69-tenth-window` 
 5. `SidebarPane.xaml`: ONE mark in place of today's separate badge, warning and ring columns on a section row, in a place of one size that is always kept, 20 by 20 for the ring. Fluent glyphs for glasses and a checkmark, chosen by Microsoft's guidance.
 6. A folded course's row: the ring while any of its sections is busy. A section of a course kept for reference shows the ring and the glasses too, since it can be previewed.
 
-**Windows tests red until then:** none known. No existing Windows test reads `sidebarRowMarks`, and the only other contract change is prose (`sectionProblems.sectionMarker.rule`). The Windows writer adds the tests above. `SidebarPane` still shows the warning and the clock together until then.
+**Windows tests red until then:** none known, but see "Changed after review". No existing Windows test reads `sidebarRowMarks`, and the only other contract change is prose (`sectionProblems.sectionMarker.rule`). The Windows writer adds the tests above. `SidebarPane` still shows the warning and the clock together until then.
+
+## Changed after review: Windows must match
+
+- A course kept for reference never wears the checkmark: the stamp in its folder is the original's, copied with it. The rule takes a new fact, `keptForReference`; with it, `deployedAt` is not read. Its previews still show. One new row in `sidebarRowMarks.cases` ("a course kept for reference, copied with the original's deploy stamp"): Windows' case reader must read `keptForReference`, and is red until it does.
+- `file-formats.json` `workLease` (lines 4 and 6, three case names) and `shared-rules.json` `declining.sections` (how to run a case, one case name) now say that Windows writes and reads the sixth line and still declines by the whole course until #868. Words only; no expectation changed.
+- Mac only: a preview given up on after ten minutes hands its lease back when its run ends. Windows: check that the same path does.
 
 ## Set aside (not built)
 
 - An Undo running in another copy of Plantoir holds a `build` lease naming the section for a moment, so its row would say "Building the preview" meanwhile.
-- A deploy typed in Terminal writes no lease that names the section and no stamp: no mark.
+- A deploy typed in Terminal shows the spinner (its lease names the section) and no checkmark after, because it writes no stamp.
 - A working folder moved in the Finder loses its seen times: deploys since the feature arrived show their checkmarks once more.
 
 ## Proof
