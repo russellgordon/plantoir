@@ -32,6 +32,8 @@ The offer appears when you open in Obsidian a course that has such diagrams or g
 
 If Obsidian is open at that moment, the offer says so. Its first button then reads {{control:addOnsCloseObsidianAndAddThem}}. The offer lists what adding them does under {{control:addOnsCloses}}, {{control:addOnsOpensAgain}} and {{control:addOnsKept}}. Obsidian closes, with every course that is open in it. It opens again with this course and everything else it had open. Everything you have written is kept.
 
+To take the add-ons out of the course again, choose {{menu:editUndo}}.
+
 ## Change your answer in Settings
 
 1. Choose {{menu:settings}} and open the {{control:obsidianPane}} pane.
