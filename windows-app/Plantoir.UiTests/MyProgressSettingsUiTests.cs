@@ -57,6 +57,14 @@ public class MyProgressSettingsUiTests
                + $"Plantoir is {(app.IsInFront ? "" : "NOT ")}in front";
     }
 
+    /// <summary>For a failure only: what tells a second step still to come from one that was refused, or never made.</summary>
+    private static string WhatWasWritten(DrivenApp app)
+    {
+        string trail = string.Join(" / ", MenuBar.Trail(app).TrimEnd().Split('\n').TakeLast(8));
+        return $"it is {DateTime.Now:HH:mm:ss}; the trail ends {trail}; a dialog is open: {app.OpenDialog() is not null}; "
+               + $"the marked row's box is there: {app.FindOrNull(Field, TimeSpan.Zero) is not null}; {WhereTheListStands(app)}";
+    }
+
     private static AutomationElement Row(DrivenApp app, string heading) => app.Find("successCriteriaHeading:" + heading, heading);
 
     /// <summary>The group is far down a long form: a click is made only once what it is on has been scrolled to.</summary>
@@ -111,7 +119,11 @@ public class MyProgressSettingsUiTests
                     $"the row clicked is not selected; {WhereTheListStands(app)}");
         Assert.Equal("learning goals", app.Find(Field, Field).AsTextBox().Text);
         Click(app, "removeSuccessCriteriaHeading");
-        FileHolds(app, """["learning goals"]""", "once nothing repeats");
+        // Two steps, written one after the other: each is waited for by itself.
+        Assert.True(Retry.WhileFalse(() => InTheFile(app) is """["I can"]""" or """["learning goals"]""", Patience).Result,
+                    $"the row was not removed: the file holds {InTheFile(app)}; {WhatWasWritten(app)}");
+        Assert.True(Retry.WhileFalse(() => InTheFile(app) == """["learning goals"]""", Patience).Result,
+                    $"once nothing repeats, the file holds {InTheFile(app)}, not the marked row's heading; {WhatWasWritten(app)}");
         SentenceIs(app, null, "once it is saved");
         Assert.Null(app.FindOrNull(Field, TimeSpan.Zero));
         Assert.Null(app.OpenDialog());
