@@ -74,22 +74,14 @@ public sealed class DoorCourseHoldTests : IDisposable
                         c["name"]!.ToString());
     }
 
-    /// <summary>The trail's line is the contract's, word for word, with the course only.</summary>
+    /// <summary>The trail's line is the contract's, word for word, with the course and the assistant only.</summary>
     [Fact]
     public void TheTrailLineIsTheContracts()
     {
         var entry = ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray()
             .Single(e => e!["event"]!.ToString() == "outside session held a course")!;
         Assert.Null(entry["appliesOn"]);
-        // Since the mac's #783 the line carries {assistant}; held here as
-        // written in the older words until #884 item 7 (NamedGapLedger), and
-        // then it must still differ.
-        NamedGapLedger.StillNamed(NamedGapLedger.TrailLineSaidDifferently,
-            ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray().Select(e => e!["event"]!.ToString()));
-        if (NamedGapLedger.Holding(NamedGapLedger.TrailLineSaidDifferently, "outside session held a course") is { } owed)
-            Assert.False(entry["line"]!.ToString() == AssistWorkspace.HoldingTrailLine("{course}"), NamedGapLedger.ClosedMessage(owed));
-        else
-            Assert.Equal(entry["line"]!.ToString(), AssistWorkspace.HoldingTrailLine("{course}"));
+        Assert.Equal(entry["line"]!.ToString(), AssistWorkspace.HoldingTrailLine("{course}", "{assistant}"));
         Assert.Equal("outside session held a course",
                      Plantoir.Core.Scripting.ActivityTrail.KeyFor(Plantoir.Core.Scripting.ActivityTrail.Event.OutsideSessionHeldACourse));
     }
@@ -97,7 +89,7 @@ public sealed class DoorCourseHoldTests : IDisposable
     /// <summary>
     /// The line is written for a DOOR's server only (review L1): this app's own
     /// window's server holds its locked course too, and must never be written
-    /// up as "a Claude or Codex session"; a server holding nothing writes nothing.
+    /// up as an outside session; a server holding nothing writes nothing.
     /// </summary>
     [Fact]
     public void OnlyADoorsServerWritesTheHoldingLine()
@@ -106,6 +98,107 @@ public sealed class DoorCourseHoldTests : IDisposable
         Assert.False(AssistWorkspace.NotesAnOutsideHold("ICS3U", servesTheLocalWindow: true));
         Assert.False(AssistWorkspace.NotesAnOutsideHold(null, servesTheLocalWindow: false));
         Assert.False(AssistWorkspace.NotesAnOutsideHold(null, servesTheLocalWindow: true));
+    }
+
+    // ---- Which assistant a hold names (#884, the mac's #783) --------------
+
+    /// <summary>Every <c>naming.cases</c> case, and the names themselves, in the menus' order.</summary>
+    [Fact]
+    public void TheNamingCasesAreTheContracts()
+    {
+        var naming = Contract()["naming"]!;
+        Assert.Equal(naming["names"]!.AsObject().Select(pair => (pair.Key, pair.Value!.ToString())),
+                     OutsideAssistantNaming.Names.Select(door => (door.Key, door.Name)));
+        Assert.Equal(naming["anyAssistant"]!.ToString(), OutsideAssistantNaming.AnyAssistant);
+        var cases = naming["cases"]!.AsArray();
+        Assert.Equal(16, cases.Count);
+        foreach (var c in cases)
+        {
+            var keys = c!["keys"]!.AsArray().Select(key => key?.ToString()).ToList();
+            string named = OutsideAssistantNaming.Named(keys);
+            Assert.True(c["expect"]!.ToString() == named, $"{c["name"]}: {named}");
+        }
+    }
+
+    /// <summary>
+    /// Every <c>naming.leaseCases</c> case through the lease as it is written:
+    /// the key is the FIFTH line and the owner's start is still the fourth, so
+    /// the hold never reads as gone.
+    /// </summary>
+    [Fact]
+    public void TheLeaseCasesAreTheContracts_AndLineFourIsAlwaysWritten()
+    {
+        var cases = Contract()["naming"]!["leaseCases"]!.AsArray();
+        Assert.Equal(3, cases.Count);
+        foreach (var c in cases)
+        {
+            string name = c!["name"]!.ToString(), kind = c["kind"]!.ToString();
+            using var lease = WorkLease.Take(_folder, "ICS3U", kind, assistant: c["assistant"]?.ToString());
+            string body = File.ReadAllText(LeasePath("ICS3U", kind, Environment.ProcessId));
+            string[] lines = body.Split('\n');
+            Assert.Matches(@"^\d+\.\d{6}$", lines[3]);
+            Assert.True((c["fifthLine"]?.ToString() ?? "") == lines[4], $"{name}: \"{lines[4]}\"");
+            Assert.True(lines[3] == WorkLease.ReadBody(body).Start, name);
+            Assert.True(c["fifthLine"]?.ToString() == WorkLease.ReadAssistant(body), name);
+        }
+    }
+
+    /// <summary>
+    /// A door's server takes its hold with the door's key on it, however the
+    /// key is spelt; a key no door has writes no fifth line; and
+    /// <c>plantoir-mcp</c> passes both variables, read once at its start.
+    /// </summary>
+    [Fact]
+    public void ADoorsServerWritesItsKeyOnItsHold()
+    {
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher());
+        string path = LeasePath("ICS3U", WorkLease.Assisting, Environment.ProcessId);
+        using (workspace.HoldForTheConversation(" ics3u ", " Copilot "))
+            Assert.Equal("copilot", File.ReadAllText(path).Split('\n')[4]);
+        Assert.False(File.Exists(path));
+        using (workspace.HoldForTheConversation("ICS3U", "gemini"))
+            Assert.Null(WorkLease.ReadAssistant(File.ReadAllText(path)));
+        Assert.Null(workspace.HoldForTheConversation(null, "copilot"));
+
+        string program = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Mcp", "Program.cs")).Replace("\r", "");
+        Assert.Contains("""
+            workspace.HoldForTheConversation(
+                Environment.GetEnvironmentVariable(AssistWorkspace.DoorCourseVariable),
+                Environment.GetEnvironmentVariable(AssistWorkspace.DoorAssistantVariable));
+            """.Replace("\r", ""), program);
+    }
+
+    /// <summary>
+    /// A GitHub Copilot session is named, in every sentence the hold gives; a
+    /// second one from another door is named beside it; and one that names no
+    /// door makes it all three.
+    /// </summary>
+    [Fact]
+    public void TheBusySentencesNameTheAssistantAtWork()
+    {
+        var copilot = LongRunningChild();
+        WriteLease("ICS3U", WorkLease.Assisting, copilot, "copilot");
+        Assert.Equal("Available once you finish revising with GitHub Copilot", CourseActivity.BusyReason(_folder, "ICS3U"));
+        Assert.Equal("A GitHub Copilot session is working on ICS3U right now. Finish that session, then rename.",
+                     CourseActivity.AssistHoldRefusal(_folder, "ICS3U", CourseActivity.StructuralWork.Rename));
+        Assert.Equal(AssistWording.ClaudeIsRevisingTheCourseRestore("ICS3U", "GitHub Copilot"),
+                     CourseActivity.AssistHoldRefusal(_folder, "ICS3U", CourseActivity.StructuralWork.Restore));
+        Assert.Equal(AssistWording.ClaudeIsRevisingTheCourseAddSection("ICS3U", "GitHub Copilot"),
+                     CourseActivity.AssistHoldRefusal(_folder, "ICS3U", CourseActivity.StructuralWork.AddSection));
+        Assert.Equal(AssistWording.FinishTheClaudeSessionFirst("GitHub Copilot"),
+                     OutsideDoorWording.RefusedWhileRevised(_folder, "ICS3U")!.Value.Message);
+
+        var claude = LongRunningChild();
+        WriteLease("ICS3U", WorkLease.Assisting, claude, "claude");
+        Assert.Equal("Claude or GitHub Copilot", CourseActivity.RevisingAssistant(_folder, "ICS3U"));
+
+        // This app's own window is never one of them.
+        var window = LongRunningChild();
+        WriteLease("ICS3U", WorkLease.Assisting, window);
+        using (WindowServers.Register(window.Id, "ICS3U", 1))
+            Assert.Equal("Claude or GitHub Copilot", CourseActivity.RevisingAssistant(_folder, "ICS3U"));
+        Assert.Equal(OutsideAssistantNaming.AnyAssistant, CourseActivity.RevisingAssistant(_folder, "ICS3U"));
+        Assert.Null(CourseActivity.RevisingAssistant(_folder, "MPM2D"));
     }
 
     // ---- What a hold greys, and what it says ------------------------------
@@ -142,7 +235,7 @@ public sealed class DoorCourseHoldTests : IDisposable
                 Assert.False(string.IsNullOrWhiteSpace(note), $"{name} says nothing of Windows");
                 // A case about the window open on THIS course (ICS3U) must say
                 // what Windows says there since #468 — the window's own words —
-                // not leave it to Windows or name the Claude-or-Codex sentence.
+                // not leave it to Windows or name an outside session's sentence.
                 if (c["active"]?["course"]?.ToString() == "ICS3U" && heldDoors.Contains(c["item"]!.ToString()))
                 {
                     // A door held open by name: its note
@@ -168,12 +261,12 @@ public sealed class DoorCourseHoldTests : IDisposable
                 "local" => CourseActivity.ReviseItem.Local,
                 var other => throw new InvalidOperationException($"an item this app does not know: {other}"),
             };
-            string? said = CourseActivity.ReviseUnavailableReason(item, c["revisedElsewhere"]!.GetValue<bool>());
+            string? said = CourseActivity.ReviseUnavailableReason(item, c["revisedElsewhere"]!.GetValue<bool>()
+                ? OutsideAssistantNaming.Named(new[] { c["revisingAssistant"]?.ToString() }) : null);
             if (c["expect"]?.ToString() is { } key)
             {
-                // A sentence held as said in older words (#884) must still differ.
-                Assert.True(said is not null, name);
-                ContractTests.SaidAsTheContract(wording.AsObject(), key, said!);
+                string named = OutsideAssistantNaming.Named(new[] { c["revisingAssistant"]?.ToString() });
+                Assert.True(wording[key]!.ToString().Replace("{assistant}", named) == said, $"{name}: {said}");
             }
             else
                 Assert.True(said is null, name);
@@ -187,7 +280,7 @@ public sealed class DoorCourseHoldTests : IDisposable
     /// <summary>
     /// A live outside session's lease (a process that is NOT one of this app's
     /// window servers) holds the course, greys it, and is said in the
-    /// contract's "Claude or Codex" words — for the Revise items, Rename,
+    /// contract's words — for the Revise items, Rename,
     /// restore and Add Section — and nothing on the other course.
     /// </summary>
     [Fact]
@@ -199,13 +292,14 @@ public sealed class DoorCourseHoldTests : IDisposable
         Assert.True(CourseActivity.IsAssisting(_folder, "ICS3U"));
         Assert.True(CourseActivity.IsRevisedElsewhere(_folder, "ICS3U"));
         Assert.Null(CourseActivity.WindowRevising(_folder, "ICS3U"));
-        Assert.Equal(AssistWording.AvailableOnceYouFinishRevisingWithClaude, CourseActivity.BusyReason(_folder, "ICS3U"));
-        Assert.Equal(AssistWording.AvailableOnceYouFinishRevisingWithClaude, CourseActivity.ReviseHoldReason(_folder, "ICS3U"));
-        Assert.Equal(AssistWording.ClaudeIsRevisingTheCourseRename("ICS3U"),
+        const string any = OutsideAssistantNaming.AnyAssistant;   // its lease names no door
+        Assert.Equal(AssistWording.AvailableOnceYouFinishRevisingWithClaude(any), CourseActivity.BusyReason(_folder, "ICS3U"));
+        Assert.Equal(AssistWording.AvailableOnceYouFinishRevisingWithClaude(any), CourseActivity.ReviseHoldReason(_folder, "ICS3U"));
+        Assert.Equal(AssistWording.ClaudeIsRevisingTheCourseRename("ICS3U", any),
                      CourseActivity.AssistHoldRefusal(_folder, "ICS3U", CourseActivity.StructuralWork.Rename));
-        Assert.Equal(AssistWording.ClaudeIsRevisingTheCourseRestore("ICS3U"),
+        Assert.Equal(AssistWording.ClaudeIsRevisingTheCourseRestore("ICS3U", any),
                      CourseActivity.AssistHoldRefusal(_folder, "ICS3U", CourseActivity.StructuralWork.Restore));
-        Assert.Equal(AssistWording.ClaudeIsRevisingTheCourseAddSection("ICS3U"),
+        Assert.Equal(AssistWording.ClaudeIsRevisingTheCourseAddSection("ICS3U", any),
                      CourseActivity.AssistHoldRefusal(_folder, "ICS3U", CourseActivity.StructuralWork.AddSection));
         Assert.False(CourseActivity.IsPreviewingOrPublishing(_folder, "ICS3U"));
 
@@ -217,7 +311,7 @@ public sealed class DoorCourseHoldTests : IDisposable
     /// <summary>
     /// This app's OWN window's server holds the course too, and keeps EVERY
     /// hold it had (stack-2 ruling F, review H1) — only its words differ: the
-    /// window, never "a Claude or Codex session". Once it is forgotten (its
+    /// window, never an outside session. Once it is forgotten (its
     /// server gone from the registry), the same lease reads as an outside one.
     /// </summary>
     [Fact]
@@ -246,7 +340,7 @@ public sealed class DoorCourseHoldTests : IDisposable
         var session = LongRunningChild();
         WriteLease("ICS3U", WorkLease.Assisting, session);
         Assert.True(CourseActivity.IsRevisedElsewhere(_folder, "ICS3U"));
-        Assert.Equal(AssistWording.AvailableOnceYouFinishRevisingWithClaude, CourseActivity.ReviseHoldReason(_folder, "ICS3U"));
+        Assert.Equal(AssistWording.AvailableOnceYouFinishRevisingWithClaude(OutsideAssistantNaming.AnyAssistant), CourseActivity.ReviseHoldReason(_folder, "ICS3U"));
         File.Delete(LeasePath("ICS3U", WorkLease.Assisting, session.Id));
 
         registered.Dispose();
@@ -300,7 +394,7 @@ public sealed class DoorCourseHoldTests : IDisposable
     }
 
     /// <summary>
-    /// The backups a Claude or Codex session holds are told apart from the
+    /// The backups an outside session holds are told apart from the
     /// window's (#468): a record by this app's own window server, and a zip
     /// this app's window holds, are held, but never "made by a session".
     /// </summary>
@@ -309,7 +403,7 @@ public sealed class DoorCourseHoldTests : IDisposable
     {
         var session = LongRunningChild();
         var windowServer = LongRunningChild();
-        WriteLease("ICS3U", WorkLease.Assisting, session);
+        WriteLease("ICS3U", WorkLease.Assisting, session, "copilot");
         WriteLease("MPM2D", WorkLease.Assisting, windowServer);
         using var registered = WindowServers.Register(windowServer.Id, "MPM2D", 1);
         string backups = Path.Combine(_folder, "courses", "_backups");
@@ -335,7 +429,8 @@ public sealed class DoorCourseHoldTests : IDisposable
         Assert.True(BackupDeleter.WritesATrailLine(outcome));
         string line = BackupDeleter.TrailLine(outcome, bySessions);
         Assert.Contains("; kept because an open assistant conversation can restore from it: " + Path.GetFileName(windows), line);
-        Assert.Contains("; kept " + Path.GetFileName(sessions) + ", which a Claude or Codex session still open made", line);
+        Assert.Contains("; kept " + Path.GetFileName(sessions) + ", which a GitHub Copilot session still open made", line);
+        Assert.Equal("GitHub Copilot", bySessions.AssistantNamed(new[] { a }));
     }
 
     // ---- Helpers ------------------------------------------------------------
@@ -344,10 +439,11 @@ public sealed class DoorCourseHoldTests : IDisposable
 
     private string LeasePath(string course, string kind, int pid) => Path.Combine(Activity, $"{course}.{kind}.{pid}.lease");
 
-    private void WriteLease(string course, string kind, Process owner)
+    /// <summary>Another program's lease: three lines, or with a door's key five, the fourth empty (<c>workLease.bodyCases</c>).</summary>
+    private void WriteLease(string course, string kind, Process owner, string? assistant = null)
     {
         Directory.CreateDirectory(Activity);
-        File.WriteAllText(LeasePath(course, kind, owner.Id), $"{owner.Id}\n{OwnerName(owner)}\n2026-10-07T00:00:00Z\n");
+        File.WriteAllText(LeasePath(course, kind, owner.Id), $"{owner.Id}\n{OwnerName(owner)}\n2026-10-07T00:00:00Z\n" + (assistant is null ? "" : $"\n{assistant}\n"));
     }
 
     private void Record(string course, int pid, string zip)

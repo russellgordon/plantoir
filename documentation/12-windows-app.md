@@ -1568,13 +1568,22 @@ GitHub Copilot (#783)", and the data in `app-rules.json` →
   PowerShell 5.1 otherwise, by its own text (1.0.129). A signed-in handout made
   by Copilot is still to be seen on the PC.
 
-**Still owed under #884: naming the assistant at work.** Every door writes
-`PLANTOIR_DOOR_ASSISTANT` with its own key, but `plantoir-mcp` does not read it
-yet. It owes the key as its `assist` lease's fifth line (`file-formats.json` →
-`workLease.lines`), after line 4 (`workLease.bodyCases`), and the nine hold
-sentences and the trail line then fill `{assistant}` by `doorCourseHold.naming`.
-Until then they say "Claude or Codex", which is wrong for a GitHub Copilot
-session (`NamedGapLedger`, `Reason884Naming`).
+**Naming the assistant at work.** Line 4 of a lease is written before line 5,
+always: a key on line 4 is read as the owner's start, which no live process has,
+so the hold would read as gone and two assistants could change one course at
+once. `plantoir-mcp` reads `PLANTOIR_DOOR_COURSE` and `PLANTOIR_DOOR_ASSISTANT`
+once, at its start, and `AssistWorkspace.HoldForTheConversation` takes the
+`assist` lease with the door's key; `WorkLease` writes the key only on an
+`assist` lease, after `FirstFourLines`, and only when a door has it.
+`WorkLease.ReadAssistant` reads the fifth line by its index, and
+`OutsideAssistantNaming.Named` turns the keys of the live holds into the name in
+the nine sentences and the trail line (`doorCourseHold.naming`): one name,
+several joined with "or", or all three when any hold names none, which is what
+an older Plantoir's hold gives. `CourseActivity.RevisingAssistant` leaves out
+this app's own window servers, which keep the window's words. A kept backup is
+named by the session that made it (`BackupsOfSessions.AssistantNamed`).
+`OutsideAssistantNaming` is a class of its own because every member of
+`AssistWording` must be a contract key.
 
 ---
 
@@ -2767,6 +2776,7 @@ lease's fifth line carries, and Windows writes four (#884 item 7, with
 hold names none, and the contract's `anyAssistant` for that is "Claude, Codex
 or GitHub Copilot": a sentence naming a door a Windows teacher cannot open.
 The older "Claude or Codex" is the true sentence on Windows until #884 lands.
+(All ten closed on 2026-12-24, #884 piece 3f-2: see "A third door, GitHub Copilot".)
 
 **Four new areas** in `NamedGapLedger.cs`, each in an existing shape:
 

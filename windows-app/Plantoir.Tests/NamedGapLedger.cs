@@ -592,9 +592,6 @@ internal static class NamedGapLedger
     // ledger fails, naming the entry, the moment a held thing exists here.
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
 
-    // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
-    private const string Reason884Naming = "naming the assistant at work through {assistant} needs plantoir-mcp to write the door's key as the assist lease's fifth line (#884 item 7, with WorkLease); until then every Windows hold names none, and the 'Claude or Codex' words stay, and are wrong for a GitHub Copilot session, whose door is here since #884's first piece: the naming piece follows it before the release";
-
     // #868's held-by-name piece (2026-11-13): the mac's #835 part 3 and #855 merged into dev.
     private const string Reason868Sections = "a build, preview or deploy holding only its own section (a work lease's sixth line, the mac's #835 part 3) is #868's piece of v2.0.0; until it lands every Windows lease holds the whole course and a lease's sixth line is read as course-wide, so no hold here is ever on one section and the course-wide sentence is the true one";
     private const string Reason903 = "setting up Claude Code, Codex or GitHub Copilot from Settings (the mac's #855) is #903's piece of v2.0.0; Windows has no set-up yet, so none can be under way, recorded or quit through";
@@ -662,17 +659,6 @@ internal static class NamedGapLedger
         // #1002 f: the facts of a question this app has no screen for yet.
         Owed(QuestionRowLists, 903, V200, Reason903, "app-rules.json:outsideAgents.setUp.removeQuestionRows"),
 
-        // ---- #884's first part (2026-11-13): what the mac's #783 (GitHub
-        // Copilot, and the busy sentences naming the assistant) and #850
-        // (Open in Browser for a deployed folder) brought. The two doors'
-        // PLANTOIR_DOOR_ASSISTANT was built at once, not held.
-        // The door itself (its menu items and buttons) left with #884's first piece.
-        Owed(AssistWordingSaidDifferently, 884, V200, Reason884Naming,
-             "availableOnceYouFinishRevisingWithClaude", "finishTheClaudeSessionFirst",
-             "claudeIsRevisingTheCourseRename", "claudeIsRevisingTheCourseRestore", "claudeIsRevisingTheCourseAddSection",
-             "backupKeptForAClaudeSession", "backupsKeptForAClaudeSession",
-             "finishTheClaudeSessionToDeleteItsBackup", "finishTheClaudeSessionToDeleteItsBackups"),
-        Owed(TrailLineSaidDifferently, 884, V200, Reason884Naming, "outside session held a course"),
         // UndoWordingAheadOfTheContract's eight keys left with the mac's half
         // (#899 Mac A): TheWordsDroppedOn1217Tests compares them now.
         // E3d's three rows (the later classes notes, Make Room's four

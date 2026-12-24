@@ -94,16 +94,16 @@ public static class OutsideDoorWording
     /// The click-time refusal both Revise With ▸ and Fix with… make (#468;
     /// <c>fixWith.atTheClick</c>): while any assistant holds the course — a
     /// session can start between the menu or the tab drawing and the click —
-    /// each cause in its own words: a Claude or Codex session
-    /// (<c>finishTheClaudeSessionFirst</c>), or this app's own window. Null
+    /// each cause in its own words: an outside session, by its
+    /// assistant's name (<c>finishTheClaudeSessionFirst</c>), or this app's own window. Null
     /// when nothing holds it.
     /// </summary>
     public static (string Title, string Message)? RefusedWhileRevised(string folder, string courseCode)
     {
         if (!Plantoir.Core.Models.CourseActivity.IsAssisting(folder, courseCode)) return null;
         return (AssistWording.CourseIsAlreadyBeingRevised(courseCode),
-                Plantoir.Core.Models.CourseActivity.IsRevisedElsewhere(folder, courseCode)
-                    ? AssistWording.FinishTheClaudeSessionFirst
+                Plantoir.Core.Models.CourseActivity.RevisingAssistant(folder, courseCode) is { } assistant
+                    ? AssistWording.FinishTheClaudeSessionFirst(assistant)
                     : WindowHoldWording.FinishInThatWindowFirst);
     }
 }

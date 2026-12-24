@@ -378,7 +378,8 @@ public static class BackupDeleter
     /// (a course code, a moment and who made it — never anything on a page),
     /// and what was kept or could not be deleted. What was kept is told by
     /// SOURCE since #468 (mac #458): the window's clause as it always read,
-    /// and, separately, the ones a Claude or Codex session still open made —
+    /// and, separately, the ones an outside session still open made, by its
+    /// assistant's name (<see cref="BackupsOfSessions.AssistantNamed"/>) —
     /// <paramref name="madeByOtherSessions"/>, from
     /// <see cref="HeldBackups.ByOtherSessions"/>.
     /// </summary>
@@ -453,12 +454,39 @@ public static class BackupDeleter
                     string.Join(", ", byWindow.Select(b => Path.GetFileName(b.FilePath)));
         if (bySession.Count > 0)
             line += "; kept " + string.Join(", ", bySession.Select(b => Path.GetFileName(b.FilePath))) +
-                    ", which a Claude or Codex session still open made";
+                    ", which a " + ((madeByOtherSessions as BackupsOfSessions)?.AssistantNamed(bySession)
+                                    ?? OutsideAssistantNaming.AnyAssistant) + " session still open made";
         if (outcome.Failed.Count > 0)
             line += $"; {outcome.Failed.Count} could not be deleted: " +
                     string.Join(", ", outcome.Failed.Select(f => Path.GetFileName(f.Item.FilePath)));
         return line;
     }
+}
+
+/// <summary>
+/// The backups outside sessions made and still hold, by full path
+/// (<see cref="HeldBackups.ByOtherSessions"/>), and which door each session
+/// came from, so what is said of the ones kept names the assistant
+/// (<c>doorCourseHold.naming</c>: the keys of the sessions that made the
+/// backups the sentence counts).
+/// </summary>
+public sealed class BackupsOfSessions : HashSet<string>
+{
+    private readonly Dictionary<string, List<string?>> _keys = new(StringComparer.OrdinalIgnoreCase);
+
+    internal BackupsOfSessions() : base(StringComparer.OrdinalIgnoreCase) { }
+
+    internal void Add(string path, IEnumerable<string?> assistantKeys)
+    {
+        Add(path);
+        if (!_keys.TryGetValue(path, out var keys)) _keys[path] = keys = new List<string?>();
+        keys.AddRange(assistantKeys);
+    }
+
+    /// <summary>The assistant's name for a sentence about these backups; all three when a session named none.</summary>
+    public string AssistantNamed(IEnumerable<BackupItem> kept) =>
+        OutsideAssistantNaming.Named(kept.SelectMany(item =>
+            _keys.TryGetValue(Path.GetFullPath(item.FilePath), out var keys) ? keys : new List<string?> { null }));
 }
 
 /// <summary>
@@ -572,18 +600,22 @@ public static class HeldBackups
     }
 
     /// <summary>
-    /// The backups a CLAUDE OR CODEX session holds (#468): each zip recorded by
+    /// The backups an OUTSIDE session holds (#468): each zip recorded by
     /// another program with a live assist lease that is NOT one of this app's
     /// own window servers (<see cref="WindowServers"/>). The window's own
     /// server writes records too, for the zip its window already holds; those
     /// keep the window's sentences. The mac's <c>backupsHeldByOtherSessions</c>.
     /// </summary>
-    public static IReadOnlySet<string> ByOtherSessions(string workspacePath,
-                                                       Func<string, IEnumerable<int>>? livingAssistantPids = null)
+    public static BackupsOfSessions ByOtherSessions(string workspacePath,
+                                                    Func<string, IEnumerable<int>>? livingAssistantPids = null)
     {
-        var held = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var living = (livingAssistantPids ?? AssistantPids)(workspacePath)
-            .Where(pid => WindowServers.Find(pid) is null).ToHashSet();
+        var held = new BackupsOfSessions();
+        // Each session's key beside its process; a caller that gives only processes names none.
+        var living = (livingAssistantPids is null
+                ? AssistantSessions(workspacePath).Select(lease => (lease.Pid, lease.Assistant))
+                : livingAssistantPids(workspacePath).Select(pid => (Pid: pid, Assistant: (string?)null)))
+            .Where(session => WindowServers.Find(session.Pid) is null)
+            .ToLookup(session => session.Pid, session => session.Assistant);
         string dir = Path.Combine(Workspace.CoursesDirectory(workspacePath), ".internal", "activity");
         IEnumerable<string> records;
         try { records = Directory.EnumerateFiles(dir, "*.held-backup.*").ToList(); }
@@ -591,7 +623,7 @@ public static class HeldBackups
         foreach (string record in records)
         {
             if (PidOfRecord(Path.GetFileName(record)) is not { } pid || !living.Contains(pid)) continue;
-            try { held.Add(Path.GetFullPath(File.ReadAllText(record).Trim())); } catch (Exception) { }
+            try { held.Add(Path.GetFullPath(File.ReadAllText(record).Trim()), living[pid]); } catch (Exception) { }
         }
         held.ExceptWith(InThisApp());
         return held;
@@ -616,5 +648,8 @@ public static class HeldBackups
     }
 
     private static IEnumerable<int> AssistantPids(string workspacePath) =>
-        WorkLease.LiveLeasesOfOthers(workspacePath).Where(l => l.Kind == WorkLease.Assisting).Select(l => l.Pid);
+        AssistantSessions(workspacePath).Select(l => l.Pid);
+
+    private static IEnumerable<WorkLease.Other> AssistantSessions(string workspacePath) =>
+        WorkLease.LiveLeasesOfOthers(workspacePath).Where(l => l.Kind == WorkLease.Assisting);
 }

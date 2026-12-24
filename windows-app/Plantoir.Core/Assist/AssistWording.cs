@@ -317,57 +317,51 @@ public static partial class AssistWording
 
     // ---- Both doors hold the course (#468, mac #458) ----------------------
     //
-    // Every sentence names BOTH doors, because plantoir-mcp cannot tell which
-    // one started it: the Claude door and the Codex door pass the same
-    // variable (AssistWorkspace.DoorCourseVariable). The in-app window's own
-    // server holds the course too, and its cause gets the window's own words
-    // (WindowHoldWording, beside WindowServers), never these.
-    //
-    // Since the mac's #783 the contract says these nine with an {assistant}
-    // slot (doorCourseHold.naming). Both doors here pass their key as
-    // PLANTOIR_DOOR_ASSISTANT since #884's first part, but plantoir-mcp does
-    // not record it yet, so every hold here would name none, and the
-    // contract's anyAssistant for that names GitHub Copilot, which Windows
-    // cannot open yet. They stay in these words, held by name in
-    // NamedGapLedger, until #884 item 7 (the lease's fifth line) lands.
+    // Each names the assistant that is working on the course through one slot,
+    // filled by OutsideAssistantNaming.Named from the holds' own fifth lines
+    // (doorCourseHold.naming, the mac's #783). The in-app window's own server
+    // holds the course too, and its cause gets the window's own words
+    // (WindowHoldWording, beside WindowServers), never these. The keys keep
+    // "Claude" in their names, as the contract's do.
 
     /// <summary>Under a greyed Revise item while an outside session holds the course.</summary>
-    public const string AvailableOnceYouFinishRevisingWithClaude = "Available once you finish revising with Claude or Codex";
+    public static string AvailableOnceYouFinishRevisingWithClaude(string assistant) =>
+        $"Available once you finish revising with {assistant}";
 
     /// <summary>The title of the refusal a door gives at click time while the course is held.</summary>
     public static string CourseIsAlreadyBeingRevised(string course) => $"{course} is already being revised";
 
     /// <summary>The message under <see cref="CourseIsAlreadyBeingRevised"/> when an outside session holds it.</summary>
-    public const string FinishTheClaudeSessionFirst =
-        "A Claude or Codex session is working on this course already. Finish that session, then start again here.";
+    public static string FinishTheClaudeSessionFirst(string assistant) =>
+        $"A {assistant} session is working on this course already. Finish that session, then start again here.";
 
     /// <summary>Rename Course, refused while an outside session holds the course.</summary>
-    public static string ClaudeIsRevisingTheCourseRename(string course) =>
-        $"A Claude or Codex session is working on {course} right now. Finish that session, then rename.";
+    public static string ClaudeIsRevisingTheCourseRename(string course, string assistant) =>
+        $"A {assistant} session is working on {course} right now. Finish that session, then rename.";
 
     /// <summary>Restoring a backup, refused while an outside session holds the course.</summary>
-    public static string ClaudeIsRevisingTheCourseRestore(string course) =>
-        $"A Claude or Codex session is working on {course} right now. Finish that session, then restore.";
+    public static string ClaudeIsRevisingTheCourseRestore(string course, string assistant) =>
+        $"A {assistant} session is working on {course} right now. Finish that session, then restore.";
 
     /// <summary>Add Section, refused while an outside session holds the course.</summary>
-    public static string ClaudeIsRevisingTheCourseAddSection(string course) =>
-        $"A Claude or Codex session is working on {course} right now. Finish that session, then add the section.";
+    public static string ClaudeIsRevisingTheCourseAddSection(string course, string assistant) =>
+        $"A {assistant} session is working on {course} right now. Finish that session, then add the section.";
 
     /// <summary>One backup kept among several because an outside session made it (the contract's words; not shown on Windows since Delete Backup asks nothing).</summary>
-    public static string BackupKeptForAClaudeSession(string course) =>
-        $"One of these is kept: a Claude or Codex session still open on {course} made it.";
+    public static string BackupKeptForAClaudeSession(string course, string assistant) =>
+        $"One of these is kept: a {assistant} session still open on {course} made it.";
 
     /// <summary>Several kept because an outside session made them (the contract's words; not shown on Windows since Delete Backup asks nothing).</summary>
-    public static string BackupsKeptForAClaudeSession(string course, int count) =>
-        $"{count} of these are kept: a Claude or Codex session still open on {course} made them.";
+    public static string BackupsKeptForAClaudeSession(string course, int count, string assistant) =>
+        $"{count} of these are kept: a {assistant} session still open on {course} made them.";
 
     /// <summary>After a delete (or a single Delete Backup) that kept one backup an outside session made.</summary>
-    public static string FinishTheClaudeSessionToDeleteItsBackup(string course) =>
-        $"Finish the Claude or Codex session working on {course} first. It made this backup, so it was kept.";
+    public static string FinishTheClaudeSessionToDeleteItsBackup(string course, string assistant = OutsideAssistantNaming.AnyAssistant) =>
+        $"Finish the {assistant} session working on {course} first. It made this backup, so it was kept.";
 
     /// <summary>After a delete that kept several backups an outside session made.</summary>
-    public static string FinishTheClaudeSessionToDeleteItsBackups(string course) =>
-        $"Finish the Claude or Codex session working on {course} first. It made these backups, so they were kept.";
+    public static string FinishTheClaudeSessionToDeleteItsBackups(string course, string assistant = OutsideAssistantNaming.AnyAssistant) =>
+        $"Finish the {assistant} session working on {course} first. It made these backups, so they were kept.";
 
     // ---- A publish that stops part way (#436 item 2, mac #412) ------------
 

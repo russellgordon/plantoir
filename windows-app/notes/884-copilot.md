@@ -5,7 +5,7 @@ Branch `issue/884-copilot-win` from `origin/int/73-fourteenth-window` (a3d8ac20e
 ## What is here
 - `Core/Assist/CopilotLauncher.cs`, `CopilotIdentity.cs` (new); `OutsideDoor.StartAndTell` and `Opening`; the third flag in `OutsideAssistantPresence`; the third button in Fix with… and Plan a Unit; `Item.CourseReviseWithCopilot` and `SectionReviseWithCopilot` in the menu bar; `Views/SidebarPane.Copilot.cs` (a new file, so nothing of the pane's held files is touched).
 - Contract, two commits of `contracts/` alone: `identity.onWindows` is Windows' check (it was a sentence saying Windows owes one), and the window note of the Copilot `reviseCases` case quotes its sentence as the two before it do. By reading: the Mac's `AppRulesContractTests` reads `identity`'s other keys one by one, and its `DoorCourseHoldTests` asks only that the note is there. Nothing for the Mac to copy.
-- Ledger: `Reason884` and `Reason884Door` are gone with their entries. `Reason884Naming` stays.
+- Ledger: `Reason884` and `Reason884Door` are gone with their entries. `Reason884Naming` left with 3f-2, below.
 
 ## Left for whoever holds `SidebarPane.xaml.cs`: the row menu
 In `ReviseItems`, after the Codex item:
@@ -19,7 +19,6 @@ In `ReviseItems`, after the Codex item:
 `CopilotIsInstalled` and not `CopilotLauncher.IsAvailable`: the launcher reads a signature, which a menu being built must not wait for. `ReviseWithPresenceTests.TheMenuBarDrawsEveryDoor_AndTheContextMenuStillAsks` gains `Assert.Contains("if (OutsideAssistantPresence.CopilotIsInstalled)", items);`. Until this is in, a right-click offers Claude and Codex only.
 
 ## Pieces left
-- 3f-2, naming (`WorkLease.cs`, `plantoir-mcp`): must land before the release. Until it does, a course held by a Copilot session is said to be held by "Claude or Codex".
 - 3f-3, the set-up engine; 3f-4, its pane and menu item (#903).
 
 ## What the brief says that the code no longer does
@@ -39,3 +38,31 @@ App build first (`Plantoir.csproj`, x64), then:
 - A `copilot.cmd` made by another tool than npm (pnpm, Volta) may name no package, and is then not offered.
 - At the largest text sizes in the narrowest window, three Fix with… buttons in one line may be cut; not looked at.
 - A course whose code ends in `-copilot` would share its Claude file's name with another course's Copilot file.
+
+# 3f-2, the naming
+
+**Line 4 is written before line 5, always. An assist lease with a key on line 4 reads as gone, and then two assistants can change one course at once.**
+
+Written, not built, on the same branch.
+
+## What is here
+- `Core/Assist/OutsideAssistantNaming.cs` (new): the names, the reading of a key, and `Named`. `WorkLease`: `Take(…, assistant:)`, `HeldFile.Body`, `ReadAssistant`, `Other.Assistant`. `AssistWorkspace.HoldForTheConversation`: what `plantoir-mcp`'s `Program.cs` did by itself, now with the key. `CourseActivity.RevisingAssistant`; `BackupsOfSessions` in `BackupDeleter.cs`; the nine sentences in `AssistWording` take the name.
+- Contract, one commit: two sentences that said Windows writes no fifth line yet. No rule or case changed; nothing for the Mac to copy.
+- Ledger: `Reason884Naming` and its ten entries are gone.
+
+## Left for whoever holds `SidebarPane.xaml.cs`: two kept-backup sentences
+Until this is in, the two alerts after a delete that kept a session's backup name all three assistants, which is true but does not say which. Everything else, that delete's trail line included, names the one at work.
+- `FinishBackupDeletion`: `.Concat(SessionKeptLines(keptBySession, madeBySessions))`.
+- `SessionKeptLines(IReadOnlyList<BackupItem> kept, BackupsOfSessions sessions)`: the first `Select` gains `Assistant: sessions.AssistantNamed(group)`, and both `AssistWording` calls gain `, entry.Assistant`.
+- `KeptSentence`: `var sessions = HeldBackups.ByOtherSessions(folder);`, then `sessions.Contains(full) ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(item.CourseCode, sessions.AssistantNamed(new[] { item }))`.
+- Then take the default value off the `assistant` parameter of the two `FinishTheClaudeSessionToDeleteItsBackup(s)` in `AssistWording.cs`, so no caller can leave the name out.
+
+## For the clerk
+- Build the solution (the app, `Plantoir.Mcp` and both test projects: `AssistWording` signatures changed).
+- Unit, added to the list above: `WorkLeaseContractTests`, `AssistTests`, `BackupsContractTests`, `LauncherLeaseTests`, `MachineWorkTests`, `CourseRestoreGreysTests`, `WholeCourseRestoreInTheBackgroundTests`, `SectionRowMarkTests`, `StateDirHandOnTests`, `ReferenceRefusalTests`, `MissingSectionTests`, `UndoActionStepTests`, `DeployWhileItsSectionDeploysTests`. `DoorCourseHoldTests` holds the new tests.
+- Window: `RestoreSectionDialogUiTests`. No new window test: the sentences stand where they stood.
+- Must-fail: rows 13 to 18 of `884-win-mustfail.json`.
+
+## Set aside
+- A second hold on one course by the same server process keeps the first one's key.
+- A session that ends between the look for a hold and the look for its name is refused in the assistant window's words, as before this piece.
