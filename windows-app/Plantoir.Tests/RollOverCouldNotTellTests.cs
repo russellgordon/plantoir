@@ -103,7 +103,7 @@ public sealed class RollOverCouldNotTellTests : IDisposable
 
         Assert.Contains(Contract("rolloverCouldNotTell"), said);
         Assert.DoesNotContain(Contract("rolloverCouldNotTellFromTheMenu"), said);
-        Assert.DoesNotContain("move this section off", said);
+        Assert.DoesNotContain(Contract("rolloverCouldNotStartANewWebsite"), said);
         Assert.True(Directory.Exists(record), "The record must stay where it is.");
     }
 
