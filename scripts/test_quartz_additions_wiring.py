@@ -361,7 +361,8 @@ class WiringTests(unittest.TestCase):
         self.assertIn('import pictureEnlargerScript from "./scripts/pictureEnlarger.inline"', component)
         script = (components / "scripts" / "pictureEnlarger.inline.ts").read_text(encoding="utf-8")
         self.assertIn("view.showModal()", script)
-        self.assertIn('close.textContent = "Close"', script)
+        self.assertIn("close.textContent = words.close", script)
+        self.assertIn('import read from "../../plantoir_picture_enlarger.json"', script)
 
     def test_the_videos_transformer_goes_straight_before_obsidian_flavored_markdown(self):
         # #692: OFM's own YouTube step replaces a picture's properties, so the

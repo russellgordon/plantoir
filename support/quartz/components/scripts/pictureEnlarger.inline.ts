@@ -15,6 +15,7 @@
 // made wider, a folded callout opened). A picture that has a press of its own
 // already (a link, a button, a box's label, a callout's folding title) keeps
 // it, and a diagram, graph, GeoGebra sketch or simulation is not a picture.
+// Asked each time, because the router can keep a picture for the next page.
 // Pictures a popup or a search result shows are not looked at: they are put on
 // the page after `nav`.
 //
@@ -22,35 +23,56 @@
 // it always was. A picture that opens is marked `data-pl-enlarges`
 // (pictureEnlarger.scss gives it the magnifying-glass pointer).
 
+// @ts-ignore
+import read from "../../plantoir_picture_enlarger.json"
+
 const HAS_ITS_OWN_PRESS = "a, button, summary, label, .callout.is-collapsible > .callout-title"
 const NOT_A_PICTURE = ".pl-figure"
 
 let watcher: ResizeObserver | null = null
 let openView: HTMLDialogElement | null = null
+// The picture Space went down on, until it is let go.
+let heldBySpace: HTMLImageElement | null = null
 
-// What a screen reader calls the picture: its own description, or the file's
-// name when the teacher gave it none.
+// The words, from the contract (shared-rules.json, pictureEnlarger.words). The
+// build writes them beside Quartz's own files on every build
+// (page_features.write_picture_enlarger_words). Without them no picture is
+// offered, rather than a button with no name.
+const words = read.words as Record<string, string>
+const hasItsWords = Boolean(words.close) && Boolean(words.noDescription)
+
+// Whether a picture is worth a press. Each one offered is a stop for the Tab
+// key, so there must be something to gain: at least a fifth larger, or the eye
+// sees no difference; and not an icon, which is how a page of software steps
+// shows a toolbar's buttons, twenty to a page. An icon is under 48 px BOTH ways
+// (about two lines of text), so a long, thin strip of a window still opens.
+const WORTH_ENLARGING = 1.2
+const ICON_SIZE = 48
+
+// What a screen reader calls the picture: its own description, or a plain
+// fixed word when the teacher typed the short form, which carries none. Never
+// the file's name, which describes nothing (WCAG failure F30).
 function describe(picture: HTMLImageElement): string {
-  const description = picture.alt.trim()
-  if (description !== "") {
-    return description
-  }
-  const file = picture.src.split(/[?#]/)[0].split("/").pop() ?? ""
-  try {
-    return decodeURIComponent(file)
-  } catch {
-    return file
-  }
+  return picture.alt.trim() || words.noDescription
 }
 
-function isShownSmaller(picture: HTMLImageElement): boolean {
-  const isShown = picture.width > 0 && picture.height > 0
-  // A pixel's grace: the shown size is a rounded number.
-  return isShown && (picture.naturalWidth > picture.width + 1 || picture.naturalHeight > picture.height + 1)
+function isWorthEnlarging(picture: HTMLImageElement): boolean {
+  if (picture.closest(HAS_ITS_OWN_PRESS) !== null || picture.closest(NOT_A_PICTURE) !== null) {
+    return false
+  }
+  // Not shown at all, or not arrived.
+  if (picture.width === 0 || picture.height === 0 || picture.naturalWidth === 0) {
+    return false
+  }
+  if (picture.width < ICON_SIZE && picture.height < ICON_SIZE) {
+    return false
+  }
+  return picture.naturalWidth >= picture.width * WORTH_ENLARGING
+    || picture.naturalHeight >= picture.height * WORTH_ENLARGING
 }
 
 function mark(picture: HTMLImageElement) {
-  const opens = isShownSmaller(picture)
+  const opens = isWorthEnlarging(picture)
   if (opens === picture.hasAttribute("data-pl-enlarges")) {
     return
   }
@@ -80,7 +102,7 @@ function enlarge(picture: HTMLImageElement) {
   const close = document.createElement("button")
   close.type = "button"
   close.className = "plantoir-picture-view-close"
-  close.textContent = "Close"
+  close.textContent = words.close
   const larger = document.createElement("img")
   larger.src = picture.currentSrc || picture.src
   larger.alt = picture.alt
@@ -142,9 +164,28 @@ document.addEventListener("keydown", (event) => {
   }
   // Space would scroll the page.
   event.preventDefault()
-  if (!event.repeat) {
+  if (event.repeat) {
+    return
+  }
+  // As a button of the browser's own does: Return presses as it goes down,
+  // Space as it is let go. Opened as it went down, Space let go would press
+  // Close.
+  if (event.key === "Enter") {
+    enlarge(picture)
+  } else {
+    heldBySpace = picture
+  }
+})
+
+document.addEventListener("keyup", (event) => {
+  if (event.key !== " ") {
+    return
+  }
+  const picture = pictureThatOpens(event.target)
+  if (picture !== null && picture === heldBySpace) {
     enlarge(picture)
   }
+  heldBySpace = null
 })
 
 // The browser's Back button while a picture is open: the view goes before the
@@ -155,6 +196,9 @@ document.addEventListener("prenav", () => {
 
 document.addEventListener("nav", () => {
   watcher?.disconnect()
+  if (!hasItsWords) {
+    return
+  }
   const sizes = new ResizeObserver((entries) => {
     for (const entry of entries) {
       mark(entry.target as HTMLImageElement)
@@ -162,9 +206,6 @@ document.addEventListener("nav", () => {
   })
   watcher = sizes
   for (const picture of document.querySelectorAll<HTMLImageElement>("article img")) {
-    if (picture.closest(HAS_ITS_OWN_PRESS) !== null || picture.closest(NOT_A_PICTURE) !== null) {
-      continue
-    }
     picture.addEventListener("load", () => mark(picture))
     sizes.observe(picture)
   }

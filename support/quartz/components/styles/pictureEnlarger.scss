@@ -10,6 +10,13 @@
     cursor: zoom-in;
   }
 
+  // Nobody can see a picture in a folded box, so the Tab key passes it by.
+  // Quartz folds a box in 0.3 s; the picture goes at the end of that.
+  html body .callout.is-collapsed > .callout-content img[data-pl-enlarges] {
+    visibility: hidden;
+    transition: visibility 0.3s;
+  }
+
   // The page behind stays where it is. Nothing on it moves when a scroll bar
   // goes: Quartz lays `html` out at 100vw, scroll bar or none.
   html:has(> body > dialog.plantoir-picture-view[open]) {

@@ -5754,13 +5754,21 @@ Escape or a click puts it away.
   depends on the window. `pictureEnlarger.inline.ts` looks at each `article
   img` on `nav`, and again whenever its bytes arrive or its size on the page
   changes. No page's HTML changes, so with scripts off nothing does.
+- **Worth a press:** at least a fifth larger than shown, and not an icon (under
+  48 px both ways), because each picture offered is a stop for the Tab key. Both
+  numbers and their reasons are constants in the script.
 - **Left alone:** a picture inside a link, a button, a label or a folding
   callout's title (it has a press already), and everything under `.pl-figure`
-  (diagrams, graphs, GeoGebra, PhET).
+  (diagrams, graphs, GeoGebra, PhET). So a picture in a task box's line or used
+  as a quiz's choice never opens: pressing it ticks the box or picks the
+  answer. One in a folded box is not a Tab stop until the box is unfolded.
 - **The view is a real `<dialog>` opened with `showModal`**, made at the press
   and taken away on closing. The browser keeps the keyboard inside it, puts it
   on Close, and puts it back on the picture without scrolling the page. Its
-  name is the picture's description, or the file's name when there is none.
+  name is the picture's description, or a fixed word when there is none, never
+  the file's name (WCAG failure F30). The words are the contract's
+  (`shared-rules.json` → `pictureEnlarger.words`), written by
+  `page_features.write_picture_enlarger_words` on every build.
 - **While it is open no key reaches the page behind.** Quartz's search and
   graph take Escape on the document and `preventDefault` it, which stops the
   browser closing the dialog (measured in both engines). The listener is on the
@@ -5769,8 +5777,9 @@ Escape or a click puts it away.
 - **The page behind is held** by `overflow: hidden` on `html` while a view is
   open. Nothing shifts when a scroll bar goes, because Quartz lays `html` out
   at `100vw`; the check runs Chrome with its scroll bars showing.
-- **A double-click opens it and leaves it open**, and Return held down does
-  not close what it opened.
+- **A double-click opens it and leaves it open.** Return opens it as it goes
+  down and Space as it is let go, as a button's do, so neither held down closes
+  what it opened.
 - **Paper:** every rule is under `@media screen`, and an open view is not
   printed.
 

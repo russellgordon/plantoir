@@ -23,6 +23,8 @@ PICTURES = {
     "plantoir-enlarger-large.png": (2800, 1800),
     "plantoir-enlarger-middling.png": (900, 400),
     "plantoir-enlarger-small.png": (200, 100),
+    "plantoir-enlarger-icon.png": (128, 128),
+    "plantoir-enlarger-nearly.png": (410, 200),
 }
 
 
@@ -60,6 +62,8 @@ def page() -> str:
         + paragraphs(17, 4)
         + "![A small picture](Media/plantoir-enlarger-small.png)\n\n"
         + "[![A picture that is a link|300](Media/plantoir-enlarger-large.png)](Picture%20Enlarger%20Target.md)\n\n"
+        + "Press the button that looks like ![An icon|24](Media/plantoir-enlarger-icon.png) in the toolbar.\n\n"
+        + "![Nearly its own size|400](Media/plantoir-enlarger-nearly.png)\n\n"
         + "> [!note]- A folded box\n> ![A picture in a folded box|300](Media/plantoir-enlarger-large.png)\n\n"
         + paragraphs(21, 12))
 

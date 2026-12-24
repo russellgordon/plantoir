@@ -8,17 +8,18 @@
 //
 //  * a picture shown smaller than it is has the magnifying-glass pointer and
 //    a name; the width typed for it is still its width on the page; a small
-//    picture, and a picture that is a link, are left as they were (the link
-//    is followed);
+//    picture, an icon in a sentence, one shown nearly at its own size, and a
+//    picture that is a link, are left as they were (the link is followed);
 //  * a click opens it at its own size in a modal dialog named by its
-//    description (the file's name when it has none), the keyboard on Close;
+//    description (a plain fixed word when it has none), the keyboard on Close;
 //    a double-click opens it too, and leaves it open;
 //  * the page behind does not move: not as it opens (with a scroll bar that
 //    takes room, too), not under the wheel, not as it closes;
 //  * Escape, Close, a click on the picture and a click outside it each put it
 //    away, and the keyboard is on the page's picture again;
-//  * by keyboard alone: Tab reaches it, Return and Space open it, the arrow
-//    keys scroll it, Return on Close closes it;
+//  * by keyboard alone: Tab reaches it, Return and Space open it, once
+//    however long they are held, the arrow keys scroll it, Return on Close
+//    closes it; a picture in a folded box is not a stop until it is unfolded;
 //  * going to another page while it is open leaves nothing behind;
 //  * a picture with a clear background keeps the page's own colour behind it,
 //    light and dark; on paper nothing of it shows, and the page's pictures are
@@ -50,6 +51,9 @@ const PAGE = "/Picture-Enlarger-Fixture"
 const TARGET = "/Picture-Enlarger-Target"
 const LARGE = "The whole window"
 const MIDDLING = "plantoir-enlarger-middling.png"
+// The words, from where the site takes them.
+const WORDS = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8")).pictureEnlarger?.words
+  ?? { close: "Close", noDescription: "Picture" }
 const QUICKLY = { timeout: 5000 }
 
 // { chromium, webkit }: each { type, launch } or null, with why one is missing.
@@ -157,7 +161,8 @@ async function runEngine(name, engine, base) {
     check(await button.count() === 1, "a screen reader is not told that the picture opens, by its own description")
     check((await large.boundingBox()).width === 600, `the picture typed 600 wide is ${(await large.boundingBox()).width} on the page`)
     check((await middling.boundingBox()).width === 400, `the picture typed 400 wide is ${(await middling.boundingBox()).width} on the page`)
-    for (const [which, picture] of [["a small picture shown whole", small], ["a picture that is a link", linked]]) {
+    for (const [which, picture] of [["a small picture shown whole", small], ["a picture that is a link", linked],
+      ["an icon in a sentence", pictureNamed(page, "plantoir-enlarger-icon.png")], ["a picture shown at nearly its own size", pictureNamed(page, "plantoir-enlarger-nearly.png")]]) {
       const marks = await picture.evaluate((image) => [image.getAttribute("role"), image.getAttribute("tabindex"), getComputedStyle(image).cursor])
       check(marks[0] === null && marks[1] === null && marks[2] !== "zoom-in", `${which} is offered to be enlarged`)
     }
@@ -167,7 +172,7 @@ async function runEngine(name, engine, base) {
       if (state.open !== 1) { problems.push(`${how} did not open the picture`); return null }
       check(state.modal, `${how}: the view is not modal`)
       check(state.label === label, `${how}: the view is named "${state.label}", not "${label}"`)
-      check(state.focus === "Close", `${how}: the keyboard is on "${state.focus}", not on Close`)
+      check(state.focus === WORDS.close, `${how}: the keyboard is on "${state.focus}", not on Close`)
       check(state.natural === width && state.width === width, `${how}: the picture is ${state.width} wide in the view, not its own ${width}`)
       return state
     }
@@ -193,11 +198,11 @@ async function runEngine(name, engine, base) {
         .catch(() => problems.push("the wheel does not scroll a picture larger than the window"))
       await page.mouse.wheel(0, 4000)
       await page.mouse.wheel(0, 4000)
-      const closeBox = await page.getByRole("button", { name: "Close", exact: true }).boundingBox()
+      const closeBox = await page.getByRole("button", { name: WORDS.close, exact: true }).boundingBox()
       check(closeBox.x >= 0 && closeBox.y >= 0 && closeBox.x + closeBox.width <= 1300 && closeBox.y + closeBox.height <= 900,
         "Close is not in the window once the picture is scrolled")
       check(await pageAt(page) === before, "the page behind moved under the wheel")
-      await page.getByRole("button", { name: "Close", exact: true }).click(QUICKLY)
+      await page.getByRole("button", { name: WORDS.close, exact: true }).click(QUICKLY)
       await isPutAway("Close", large, before)
     }
     await press(large)
@@ -209,7 +214,7 @@ async function runEngine(name, engine, base) {
     await atRest(page)
     before = await pageAt(page)
     await press(middling)
-    if (await isOpen("a click on a picture with no description", MIDDLING, 900) !== null) {
+    if (await isOpen("a click on a picture with no description", WORDS.noDescription, 900) !== null) {
       await page.mouse.move(600, 500)
       await page.mouse.wheel(0, 600)
       await page.mouse.wheel(0, -1200)
@@ -223,7 +228,7 @@ async function runEngine(name, engine, base) {
     await page.mouse.click(650, 450)
     await isPutAway("a click on the larger picture", middling, before)
     await middling.dblclick(QUICKLY)
-    await isOpen("a double-click", MIDDLING, 900)
+    await isOpen("a double-click", WORDS.noDescription, 900)
     await page.keyboard.press("Escape")
     await isPutAway("Escape after a double-click", middling, before)
 
@@ -257,13 +262,24 @@ async function runEngine(name, engine, base) {
       await isOpen("Return held down", LARGE, 2800)
       await page.keyboard.press("Escape")
       await isPutAway("Escape after Return held down", large, before)
-      await page.keyboard.press("Space")
-      await isOpen("Space", LARGE, 2800)
+      // Space held down opens it on release, once, as a button does.
+      for (let times = 0; times < 3; times += 1) await page.keyboard.down("Space")
+      check((await viewState(page)).open === 0, "Space opens the picture before it is let go")
+      await page.keyboard.up("Space")
+      await isOpen("Space held down", LARGE, 2800)
       await page.keyboard.press("Space")
       await isPutAway("Space on Close", large, before)
     }
 
     // A picture in a folded box, once it is unfolded.
+    const folded = pictureNamed(page, "plantoir-enlarger-large.png", 2)
+    const takesTheKeyboard = () => folded.evaluate((image) => {
+      image.focus({ preventScroll: true })
+      const takes = document.activeElement === image
+      image.blur()
+      return takes
+    })
+    check(!(await takesTheKeyboard()), "a picture in a folded box is a Tab stop though nobody can see it")
     await page.locator("article .callout.is-collapsible .callout-title").click(QUICKLY)
     await page.getByRole("button", { name: "A picture in a folded box", exact: true }).click(QUICKLY)
       .then(() => isOpen("a click in an unfolded box", "A picture in a folded box", 2800), () => problems.push("a picture in an unfolded box does not open"))
@@ -296,7 +312,7 @@ async function runEngine(name, engine, base) {
     await page.goBack()
     await page.waitForURL("**" + PAGE, QUICKLY)
     await press(middling)
-    await isOpen("a click after coming back", MIDDLING, 900)
+    await isOpen("a click after coming back", WORDS.noDescription, 900)
     await page.goForward()
     await page.waitForURL("**" + TARGET, QUICKLY)
     check(await page.waitForFunction(() => document.querySelector("dialog") === null
@@ -305,7 +321,19 @@ async function runEngine(name, engine, base) {
     await page.goBack()
     await page.waitForURL("**" + PAGE, QUICKLY)
     await press(middling)
-    await isOpen("a click after leaving with a picture open", MIDDLING, 900)
+    await isOpen("a click after leaving with a picture open", WORDS.noDescription, 900)
+    await page.keyboard.press("Escape")
+
+    // The router may keep a picture and put it somewhere that has a press of
+    // its own; the picture is looked at again as it loads there.
+    await large.evaluate((image) => new Promise((done) => {
+      const label = document.createElement("label")
+      image.replaceWith(label)
+      label.append(image)
+      image.addEventListener("load", () => done(), { once: true })
+      image.src = image.src + "?again"
+    }))
+    check(await page.locator("article label img[data-pl-enlarges]").count() === 0, "a picture moved into a label is still offered to be enlarged")
 
     // With scripts off: no picture is a button, and paper is as it was.
     const plain = await browser.newContext({ viewport: { width: 1300, height: 900 }, javaScriptEnabled: false })
@@ -316,7 +344,7 @@ async function runEngine(name, engine, base) {
     const plainWidths = []
     for (const image of await plainPage.locator("article img").all()) plainWidths.push((await image.boundingBox())?.width ?? 0)
     // The folded box was unfolded above, so its picture (the last) is left out.
-    check(printed.split(",").slice(0, 4).join() === plainWidths.slice(0, 4).join(),
+    check(printed.split(",").slice(0, -1).join() === plainWidths.slice(0, -1).join(),
       `on paper the pictures are ${printed} wide, ${plainWidths.join()} with scripts off`)
     return { name, problems }
   } catch (error) {
