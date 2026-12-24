@@ -83,7 +83,7 @@ public class CoursePageTabsTests
         Assert.Contains("        _autosave.SettingsWereReadAgain();\n        LookAtThePlansAgain();\n", Page);
         Assert.Contains("        TakeOverThePlanningTab(earlier);\n", Page);
         Assert.Contains("tab.TakeOverFrom(before, goesOn);", Tabs);
-        Assert.Contains("        _chosen = earlier._chosen;\n        _goOnWith = earlier._pageOnScreen;\n        _goesOn = goesOn;\n", Planning);
+        Assert.Contains("        _chosen = earlier._chosen;\n        _goOnWith = earlier._pageOnScreen ?? earlier._goOnWith;\n        _goesOn = goesOn;\n", Planning);
     }
 
     /// <summary>The list is Core's, off the window's thread; its words and the empty tab's are the contract's.</summary>
@@ -143,7 +143,7 @@ public class CoursePageTabsTests
         Assert.Contains("MinWidth = 34, MinHeight = 30, IsEnabled = false,", Planning);
         Assert.Contains("_back.IsEnabled = core?.CanGoBack == true;", Planning);
         Assert.Contains("_forward.IsEnabled = core?.CanGoForward == true;", Planning);
-        Assert.Contains("_reload.Click += (_, _) => LookAgain();", Planning);
+        Assert.Contains("_reload.Click += (_, _) => LookAgain(pressed: true);", Planning);
         Assert.Contains("ToolTipService.SetToolTip(button, name);", Planning);
     }
 
@@ -155,6 +155,87 @@ public class CoursePageTabsTests
         Assert.Contains("        if (!_appearanceToTell) return;\n        _appearanceToTell = false;\n", Planning);
         Assert.Equal(2, Planning.Split("_appearanceToTell = ").Length - 1);
         Assert.Contains("PlanningTab.AppearanceTrailText(_course.Code, _look.Choices, couldShow: !_couldNotShow)", Planning);
+    }
+
+    /// <summary>A page put in its place by an Undo has one tab marked, never two, and a bar with none chosen for a moment shows nothing else.</summary>
+    [Fact]
+    public void AnUndoLeavesOneTabMarked()
+    {
+        Assert.Contains("        SettingsTabItem.IsSelected = false;\n        PlanningTabItem.IsSelected = true;\n", Tabs);
+        Assert.Contains("if (sender.SelectedItem is { } chosen) ShowTheTab(planning: ReferenceEquals(chosen, PlanningTabItem));", Tabs);
+    }
+
+    /// <summary>A look that ends while a page is on its way leaves it alone; a press of Reload does not. The open list is redrawn only when it says something else.</summary>
+    [Fact]
+    public void ALookLeavesAPageOnItsWayAlone()
+    {
+        Assert.Contains("        if (showing.Page is null && isOnItsWay && !_reloadPressed) return;\n", Planning);
+        Assert.Contains("else if (isOnItsWay && page is not null) AskFor(page, site);", Planning);
+        Assert.Contains("        _askedForAPage = true;\n        _pageOnScreen = page;\n", Planning);
+        Assert.Contains("core.NavigationStarting += (_, e) => ANavigationBegins(web, e);", Planning);
+        Assert.Contains("if (_navigation == e.NavigationId) _navigation = null;", Planning);
+        Assert.Contains("        if (says.ToString() == _drawn) return;\n", Planning);
+        // The guard decides first: what it refuses is not a page on its way.
+        Assert.True(Planning.IndexOf("GuardedSite.Attach(core", StringComparison.Ordinal)
+                    < Planning.IndexOf("core.NavigationStarting +=", StringComparison.Ordinal));
+    }
+
+    /// <summary>Reload, Back and Forward each bring the page back when its browser has stopped, trying once.</summary>
+    [Fact]
+    public void AStoppedBrowserIsMadeAgain()
+    {
+        Assert.Contains("        if (!answered && !cameBack)\n        {\n            _goOnWith = page;\n            LookAgain(cameBack: true);\n", Planning);
+        Assert.Contains("        _goOnWith = page;\n        LookAgain(cameBack: true);\n    }\n", Planning);
+        Assert.Contains("            LocalPagesEnvironment.ItsBrowserHasStopped();\n            CloseTheView();\n", Planning);
+        Assert.Contains("ItsBrowserHasStopped() => _creating = null;", Source("LocalPagesEnvironment.cs"));
+    }
+
+    /// <summary>
+    /// Open in Browser (#820): greyed with its reason where the pointer finds
+    /// it, the rule asked again at the press with the address the view is on
+    /// then, and nothing but <c>PlanInTheBrowser.Press</c> hands a page on.
+    /// </summary>
+    [Fact]
+    public void OpenInBrowserFollowsThePageOnScreen()
+    {
+        Assert.Contains("PlanningTabWording.OpenInBrowser, \"planningOpenInBrowser\")", Planning);
+        Assert.Contains("PlanInTheBrowser.PageToOpen(AddressOnScreen(), ChosenAddress, _guard);", Planning);
+        Assert.Contains("_browser.IsEnabled = answer.Refusal is null;", Planning);
+        Assert.Contains("ToolTipService.SetToolTip(_browserFrame, help);", Planning);
+        Assert.Contains("AutomationProperties.SetHelpText(_browser, help);", Planning);
+        Assert.Contains("PlanInTheBrowser.Press(AddressOnScreen(), ChosenAddress, _guard, WindowsDefaultBrowser.Instance, _course.Code);", Planning);
+        Assert.Contains("if (pressed.Alert is { } sentence) await Say(PlanningTabWording.OpenInBrowserCouldNotOpenTitle, sentence);", Planning);
+        Assert.DoesNotContain("Process.Start", Planning);
+    }
+
+    /// <summary>
+    /// The empty tab's doors (<c>planAUnit.shownWhen</c>, <c>atTheClick</c>):
+    /// Claude's first, each hidden without its assistant and asked again when
+    /// that changes; the refusal first; the line only once the door has opened.
+    /// </summary>
+    [Fact]
+    public void TheEmptyTabOffersADoorForEachAssistantInstalled()
+    {
+        Assert.Contains("        doors.Children.Add(_planWithClaude);\n        doors.Children.Add(_planWithCodex);\n        _empty.Children.Add(doors);\n", Planning);
+        Assert.Contains("_planWithClaude.Visibility = OutsideAssistantPresence.ClaudeIsInstalled ?", Planning);
+        Assert.Contains("_planWithCodex.Visibility = OutsideAssistantPresence.CodexIsInstalled ?", Planning);
+        Assert.Contains("        _planning?.ShowTheDoors();\n", Tabs);
+        int refusal = Planning.IndexOf("OutsideDoorWording.RefusedWhileRevised(_workingFolder, _course.Code)", StringComparison.Ordinal);
+        int door = Planning.IndexOf("ClaudeCodeLauncher.Open(_workingFolder, _course.Code, name, message)", StringComparison.Ordinal);
+        Assert.True(refusal > 0 && door > refusal);
+        Assert.Contains("CodexLauncher.Open(_workingFolder, _course.Code, name, message)", Planning);
+        Assert.Contains("string message = PlanAUnit.OpeningMessage(_course.Code, name);", Planning);
+        Assert.Contains("if (opened) PlanAUnit.NoteOnTheTrail(_course.Code, assistant);", Planning);
+    }
+
+    /// <summary>Both Revise doors are told of the course's unit plans (#790, <c>greetingUnitPlans.where</c>); what they then say is <c>UnitPlansGreetingTests</c>'.</summary>
+    [Fact]
+    public void TheReviseDoorsAreToldOfTheUnitPlans()
+    {
+        string sidebar = Source("SidebarPane.xaml.cs");
+        Assert.Contains("ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", sidebar);
+        Assert.Contains("CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))", sidebar);
+        Assert.Contains("UnitPlans.ToMention(course.DirectoryPath, ReferenceCourse.IsKeptForReference(course),", sidebar);
     }
 
     /// <summary>The web view is closed as the course's page leaves the window, and a look still under way makes no other.</summary>

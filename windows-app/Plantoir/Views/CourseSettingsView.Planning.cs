@@ -70,11 +70,18 @@ public sealed partial class CourseSettingsView
                                          ReferenceCourse.IsKeptForReference(_course));
         CourseTabs.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         if (!shown && PlanningIsShowing) SettingsTabItem.IsSelected = true;
+        _planning?.ShowTheDoors();
     }
 
-    /// <summary>A click, the arrow keys on the bar, or a tab chosen in code: the keyboard stays on the bar.</summary>
-    private void CourseTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
-        ShowTheTab(planning: sender.SelectedItem is { } chosen && ReferenceEquals(chosen, PlanningTabItem));
+    /// <summary>
+    /// A click, the arrow keys on the bar, or a tab chosen in code: the
+    /// keyboard stays on the bar. Between one tab and the next the bar may
+    /// have none chosen, which shows nothing else.
+    /// </summary>
+    private void CourseTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (sender.SelectedItem is { } chosen) ShowTheTab(planning: ReferenceEquals(chosen, PlanningTabItem));
+    }
 
     private void ShowTheTab(bool planning)
     {
@@ -121,6 +128,9 @@ public sealed partial class CourseSettingsView
         bool goesOn = earlier.PlanningIsShowing && CourseTabs.Visibility == Visibility.Visible;
         tab.TakeOverFrom(before, goesOn);
         if (!goesOn) return;
+        // Settings first: with both marked, the bar tells of Settings and then
+        // of Planning once it is laid out, and the tab would appear twice.
+        SettingsTabItem.IsSelected = false;
         PlanningTabItem.IsSelected = true;
         // This page is not in the window yet, so the bar may tell of its choice only later.
         ShowTheTab(planning: true);

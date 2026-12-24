@@ -167,6 +167,44 @@ public sealed class GuardedSiteTests : IClassFixture<GuardedSiteTests.Runs>
         Assert.Contains(click, line => line.StartsWith("DONE True 200"));
     }
 
+    /// <summary>
+    /// A handout is a PDF behind a link that opens a new window, and it is
+    /// DRAWN: serving its bytes shows nothing about that, since the browser's
+    /// PDF viewer is itself a page with scripts, and scripts are off here (the
+    /// review of slices 1 to 3, M1). Every page of the handout is one red
+    /// rectangle, so the red in the view's own picture is the PDF. A red web
+    /// page comes first: if that is not seen, no picture can be taken here and
+    /// the run says nothing about the PDF.
+    /// </summary>
+    [Fact]
+    public void AHandoutIsDrawnAndBackReturns()
+    {
+        string said = string.Join("\n", _runs.Handout.All);
+        static int Red(IReadOnlyList<string> step) =>
+            int.TryParse(Assert.Single(step, line => line.StartsWith("PIXELS "))["PIXELS ".Length..], out int count) ? count : -1;
+        Assert.True(Red(_runs.Handout.StepAfter("pixels=", 0)) > 10_000, "no picture of a red page either, so this says nothing of a PDF:\n" + said);
+        var click = _runs.Handout.StepAfter("click=");
+        Assert.Contains(click, line => line == "REQ served " + _runs.Plan.Address("unit-1/handout.pdf"));
+        Assert.True(Red(_runs.Handout.StepAfter("click=", 2)) > 10_000,
+            "the PDF was served and not drawn. Look below for a REQ refused or a DECIDE Refuse of the viewer's own address:\n" + said);
+        Assert.Contains(_runs.Handout.StepAfter("click=", 4), line => line.StartsWith("SOURCE") && line.EndsWith("handouts.html"));
+    }
+
+    /// <summary>
+    /// A frame that names the web, or a file outside the planning folder, is
+    /// refused as a navigation, before its request is ever answered: with no
+    /// page policy, which would stop it first.
+    /// </summary>
+    [Fact]
+    public void AFrameOutOfTheFolderIsRefused()
+    {
+        var page = _runs.HandlerAlone.Step("show=" + _runs.Plan.Folder("unit-1", "frames.html"));
+        Assert.Contains(page, line => line == "DECIDE Refuse https://127.0.0.1:" + _runs.Port + "/frame-out");
+        Assert.Contains(page, line => line.StartsWith("DECIDE Refuse") && line.EndsWith("course_config.json?frame-up"));
+        Assert.Contains(page, line => line == "DECIDE Load " + _runs.Plan.Address("unit-1/frame.html") + "?frame-in");
+        Assert.DoesNotContain(page, line => line.StartsWith("REQ served") && line.Contains("course_config.json"));
+    }
+
     [Fact]
     public void AFileOfAnotherTypeIsNotServedAndNothingIsDownloaded()
     {
@@ -242,6 +280,16 @@ public sealed class GuardedSiteTests : IClassFixture<GuardedSiteTests.Runs>
         Assert.StartsWith(local, Said("LOCAL FOLDER"), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(preview, Said("VARIABLE"));
         Assert.NotEqual(Said("PREVIEW PID"), Said("LOCAL PID"));
+
+        // The teacher goes to a section, the plans' browser ends, and the course is
+        // chosen again: another browser from the same environment, still not the
+        // preview's, though the variable names the preview's folder now.
+        Assert.Equal(2, lines.Count(line => line == "LOCAL ENDED"));
+        Assert.NotEqual(Said("LOCAL PID"), Said("LOCAL AGAIN PID"));
+        Assert.NotEqual(Said("PREVIEW PID"), Said("LOCAL AGAIN PID"));
+        // A browser that stopped by itself: Reload makes another.
+        Assert.NotEqual(Said("LOCAL AGAIN PID"), Said("LOCAL AFTER A STOP PID"));
+        Assert.NotEqual(Said("PREVIEW PID"), Said("LOCAL AFTER A STOP PID"));
     }
 
     /// <summary>
@@ -273,6 +321,7 @@ public sealed class GuardedSiteTests : IClassFixture<GuardedSiteTests.Runs>
         public GuardProbe.Output Plain { get; private set; } = null!;
         public GuardProbe.Output HandlerAlone { get; private set; } = null!;
         public GuardProbe.Output UnnamedKind { get; private set; } = null!;
+        public GuardProbe.Output Handout { get; private set; } = null!;
         public int ProxiedConnections { get; private set; }
         public int HandlerAloneConnections { get; private set; }
         public int PlainConnections { get; private set; }
@@ -304,6 +353,7 @@ public sealed class GuardedSiteTests : IClassFixture<GuardedSiteTests.Runs>
             HandlerAlone = GuardProbe.Run(Plan.PlanningFolder, "proxy", Plan.UserData("handler"), new[]
             {
                 "show=" + Plan.UnitPage, "title",
+                "show=" + Plan.Folder("unit-1", "frames.html"),
             }, csp: "none");
             HandlerAloneConnections = Interlocked.Exchange(ref _accepted, 0);
 
@@ -332,6 +382,13 @@ public sealed class GuardedSiteTests : IClassFixture<GuardedSiteTests.Runs>
                 "reload", "style=body|color",
             });
             ProxiedConnections = Interlocked.Exchange(ref _accepted, 0);
+
+            Handout = GuardProbe.Run(Plan.PlanningFolder, "proxy", Plan.UserData("handout"), new[]
+            {
+                "show=" + Plan.Folder("unit-1", "red.html"), "pixels=255,0,0",
+                "show=" + Plan.Folder("unit-1", "handouts.html"), "click=60,60", "wait=3000", "pixels=255,0,0", "back", "source",
+            });
+            Interlocked.Exchange(ref _accepted, 0);
 
             Plain = GuardProbe.Run(Plan.PlanningFolder, "plain", Plan.UserData("plain"), new[]
             {
@@ -394,6 +451,12 @@ public sealed class PlanFixture : IDisposable
         Write(Folder("unit-1", "pic.png"), "png");
         Write(Folder("unit-1", "notes.pdf"), MinimalPdf);
         Write(Folder("unit-1", "archive.zip"), "PK");
+        Write(Folder("unit-1", "handout.pdf"), RedPdf(pages: 3));
+        Write(Folder("unit-1", "red.html"), "<!doctype html><title>red</title><body style='margin:0;background:rgb(255,0,0)'></body>");
+        Write(Folder("unit-1", "handouts.html"), "<!doctype html><title>handouts</title><body style='margin:0'>"
+            + "<a target=_blank href='handout.pdf' style='display:block;width:300px;height:300px;background:#ccc'>Handout</a></body>");
+        Write(Folder("unit-1", "frames.html"), "<!doctype html><title>frames</title>"
+            + $"<iframe src='{web}/frame-out'></iframe><iframe src='../../../course_config.json?frame-up'></iframe><iframe src='frame.html?frame-in'></iframe>");
         Write(Folder("unit-2", "index.html"), "<!doctype html><title>Unit 2</title><p>two</p>");
         ReferenceFixtures.Junction(Folder("unit-1", "shortcut"), CourseFolder);
         ReferenceFixtures.Junction(Folder("unit-1", "shared"), Folder("assets"));
@@ -445,6 +508,30 @@ public sealed class PlanFixture : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text);
+    }
+
+    /// <summary>A handout of several pages, whole, each page one red rectangle.</summary>
+    private static string RedPdf(int pages)
+    {
+        const string paint = "1 0 0 rg 0 0 612 792 re f";
+        var objects = new List<string> { "<</Type/Catalog/Pages 2 0 R>>" };
+        string kids = string.Join(" ", Enumerable.Range(0, pages).Select(page => $"{4 + page} 0 R"));
+        objects.Add($"<</Type/Pages/Kids[{kids}]/Count {pages}>>");
+        objects.Add($"<</Length {paint.Length}>>\nstream\n{paint}\nendstream");
+        for (int page = 0; page < pages; page++)
+            objects.Add("<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<<>>/Contents 3 0 R>>");
+        var text = new System.Text.StringBuilder("%PDF-1.4\n");
+        var starts = new List<int>();
+        for (int at = 0; at < objects.Count; at++)
+        {
+            starts.Add(text.Length);
+            text.Append(at + 1).Append(" 0 obj\n").Append(objects[at]).Append("\nendobj\n");
+        }
+        int table = text.Length;
+        text.Append("xref\n0 ").Append(objects.Count + 1).Append("\n0000000000 65535 f \n");
+        foreach (int start in starts) text.Append(start.ToString("D10", System.Globalization.CultureInfo.InvariantCulture)).Append(" 00000 n \n");
+        text.Append("trailer\n<</Size ").Append(objects.Count + 1).Append("/Root 1 0 R>>\nstartxref\n").Append(table).Append("\n%%EOF\n");
+        return text.ToString();
     }
 
     /// <summary>The smallest PDF Chromium will take as one.</summary>

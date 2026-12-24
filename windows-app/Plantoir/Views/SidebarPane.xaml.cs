@@ -1212,7 +1212,7 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        if (ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName)) return;
+        if (ClaudeCodeLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))) return;
 
         _ = ShowError(OutsideDoorWording.ClaudeDidNotOpenTitle, OutsideDoorWording.ClaudeCouldNotStart(course.Code));
     }
@@ -1222,10 +1222,20 @@ public sealed partial class SidebarPane : UserControl
     {
         if (Workspace.WorkspacePath is not { } folder) return;
         if (RefusedWhileRevised(folder, course)) return;
-        if (CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName)) return;
+        if (CodexLauncher.Open(folder, course.Code, course.Configuration.ShownCourseName, unitPlans: UnitPlansToMention(course))) return;
 
         _ = ShowError(OutsideDoorWording.CodexDidNotOpenTitle, OutsideDoorWording.CodexCouldNotStart(course.Code));
     }
+
+    /// <summary>
+    /// What a Revise door's greeting says about unit planning (#790,
+    /// <c>outsideAgents.greetingUnitPlans</c>): the course's plans read at the
+    /// click, in the greeting's order for today; nothing for a course kept for
+    /// reference.
+    /// </summary>
+    private static Plantoir.Core.Models.UnitPlans.Reading? UnitPlansToMention(Course course) =>
+        Plantoir.Core.Models.UnitPlans.ToMention(course.DirectoryPath, ReferenceCourse.IsKeptForReference(course),
+                                                 DateOnly.FromDateTime(DateTime.Now));
 
     private MenuFlyout BackupMenu(BackupItem item)
     {

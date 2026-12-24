@@ -16,8 +16,8 @@ Started 2026-12-24 01:37, hard stop 05:37. Branch `issue/801-planning-tab-win` f
 | Which request or link may load | `LocalSiteGuard`, `LocalPageDecision`, `PlanNavigation` | slice 2: `GuardedSite`, `LocalPagesEnvironment` |
 | Showing a page; Back, Forward, Reload; the plan's look | `PlanningTab.ChoiceForPage`, `PlanningAssets`, `PlanningTab.AfterALook` | slice 3 |
 | "looked at a course's unit plans" | the event and its lines | slice 3 |
-| Open in Browser | `PlanInTheBrowser`; event held under #820 | none: slice 4 |
-| Plan a Unit; the Revise greeting naming the plans | `PlanAUnit`, `UnitPlans.ToMention`; event held under #801 | none: slice 5 |
+| Open in Browser | `PlanInTheBrowser` | slice 4 |
+| Plan a Unit; the Revise greeting naming the plans | `PlanAUnit`, `UnitPlans.ToMention` | slice 5 |
 | The share bar | none on `dev` | `PlanShareBarView` on `issue/824-share-puts-back-win`; slice 1 keeps its place |
 
 ## The slices, in order
@@ -47,13 +47,13 @@ No slice is a release on its own. Slices 1 to 5 go out together: the greeting na
 - **Tests:** `PlanningTabTests`, `PlanningAssetsTests`, `ActivityTrail` contract tests with the #801 hold on that event removed; `PlanningTabUiTests` (a link moves the list; a link out of the folder is refused).
 - **Leaves:** the bar without Open in Browser.
 
-### 4. Open in Browser (#820)
+### 4. Open in Browser (#820) (written, not built)
 - **Invariant:** the default browser is handed the page on screen, only when it is a page or a PDF of this course's plans, and a press never does nothing silently.
 - **Mac:** `PlanningTabView.openInBrowser`, `PlanBrowserOpener`.
 - **Contract:** `openInBrowser` (23), `words.openInBrowser…`, `mustRecord` "opened a unit plan in the browser".
 - **Take:** `WindowsDefaultBrowser.cs`, the edit to `PlanInTheBrowser.cs`, `PlanInTheBrowserPressTests.cs`. Remove `Reason820`. The icon is the section page's own Open in Browser icon.
 
-### 5. Plan a Unit and the greeting (closes #790)
+### 5. Plan a Unit and the greeting (closes #790) (written, not built)
 - **Invariant:** an assistant opened from Plantoir is told about unit plans exactly when, and in the words, the contract says.
 - **Mac:** `PlanningTabView.emptyOffer` and `planAUnit`, `PlanAUnit.swift`.
 - **Contract:** `app-rules.json` > `outsideAgents.planAUnit` (`buttons`, `messageCases` 6), `greetingUnitPlans` and its cases; `mustRecord` "asked an assistant to plan a unit".
@@ -74,7 +74,6 @@ No slice is a release on its own. Slices 1 to 5 go out together: the greeting na
 - The keyboard stays on the tab after a choice, as on a section's page, so the arrow keys go on working; Tab goes into the tab. The old branch moved it into the plan's bar; not kept.
 - The mark in the menu is a `RadioMenuFlyoutItem`. Its group name is one for each view, on the understanding that WinUI keeps one ticked item for each group name across windows (from memory; Microsoft's menus page does not say, and it is not measured).
 - GitHub Copilot is not asked for: Windows has no presence for it until #884. A teacher with Copilot alone has no tabs until then.
-- **Not written:** the empty tab's buttons (slice 5), so its sentence alone names the next step.
 - Microsoft's pages read 2026-12-24. Selector bar: "Use a SelectorBar when you want to let a user navigate between a limited number of views or pages and only one option can be selected at once"; its `SelectionChanged` is raised by "Left and right navigation within the SelectorBar". Buttons: "Use a DropDownButton control when the button has a flyout that contains more options"; "Be sure to specify the Placement property". Keyboard interactions: "navigation order is logical and predictable"; "All interactive controls should have tab stops". No page on empty states was read: the empty tab copies the window's own empty panes.
 
 **Set aside, not built:** a `plan.json` that cannot be read is left out without a word on the tab, as on the Mac (reached when an assistant is stopped half way; the teacher sees one unit fewer).
@@ -105,8 +104,6 @@ No slice is a release on its own. Slices 1 to 5 go out together: the greeting na
 - Microsoft's pages read 2026-12-24. Tooltips: "Toolbar controls and command buttons showing only icons need tooltips." Back: "Show the back button only when there's something in the back stack"; not followed, because the brief and the section page grey it, as Edge does. `AreBrowserAcceleratorKeysEnabled`: false turns off "Ctrl+P for Print", "Ctrl+R and F5 for Reload" and "Special keys for browser functions, such as Back, Forward, and Search". The WebView2 page under "controls" is gone (404).
 
 **The seams.**
-- Slice 4: a fourth button after `_reload` in `BuildTheBar`; `_pageOnScreen` is a path, and `_guard.AddressOf` makes it the served address that `PlanInTheBrowser` reads; `PlanningTab.PageFor(_chosen, ...)` before a page has loaded; dim it in `ShowWhatTheButtonsCanDo`.
-- Slice 5: the buttons go into `_empty` after its two lines. They are left for that slice because a Plan a Unit button is its door: there is nothing for it to do before. The contract and the Mac settle them (one for each assistant installed, Claude's first).
 - Slice 6: `ShareBarSlot`, below. The web view has `MinHeight` 0 and takes the row that is left.
 
 **A clerk runs** (slices 2 and 3): `GuardedSiteTests`, `LocalSiteGuardTests`, `PlanNavigationTests`, `PreviewBrowserPrivacySourceTests`, `PlanningTabTests`, `PlanningAssetsTests`, `CoursePageTabsTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `MachineWordContractTests`, and `ContractTests` for `SharedRules_ActivityTrailEvents_Exist`; window classes `PlanningTabUiTests`, `CourseSettingsAutosaveUiTests`, `WindowMinimumUiTests`, and one that shows a section preview, `PreviewStartPageUiTests`; rows 13 to 27 (27 needs the window). If `planningWebView` cannot be found by its id, say so: the control may give Chromium's own properties.
@@ -116,7 +113,43 @@ No slice is a release on its own. Slices 1 to 5 go out together: the greeting na
 **Set aside, not built** (what it is; how a teacher reaches it; what could go wrong):
 - A link in a plan to a file that is not there, or of a kind the tab does not show (a Word file, a zip): clicked in the plan. The browser's own error page shows; Back returns. The Mac stays on the page.
 - A working folder opened by its network name (`\\server\share`): the plans say they cannot be shown.
-- The browser behind the plan stops by itself: the tab is blank until the window is come back to or Reload is pressed.
+- The browser behind the plan stops by itself: the tab is blank until the window is come back to, or Reload, Back or Forward is pressed.
+
+## The review of slices 1 to 3, answered (written 2026-12-24, from 02:01, hard stop 06:01)
+
+`vm-tools/briefs/2026-12-23-night-review-801-win.md`.
+
+- **M1, a PDF drawn: a measurement owed.** Reading does not settle it. Microsoft's page for `IsScriptEnabled` says only that it "only affects scripts in the document", and neither it nor WebView2's public issues say whether the PDF viewer counts as one, or whether `WebResourceRequested` sees the viewer's own files. The Mac has no such question: WebKit draws a PDF with PDFKit, not with a page that has scripts. So the product is unchanged, and `GuardedSiteTests.AHandoutIsDrawnAndBackReturns` measures it: a handout of three red pages, opened by its `target=_blank` link, the red in the view's own picture counted, Back pressed. A red web page is counted first, so a machine where no picture can be taken is told apart from a PDF that is not drawn. If it is red for the PDF, its message prints the whole run: a `REQ refused` or `DECIDE Refuse` of an address that is not `plans.plantoir.invalid` is the viewer's own, and only that address is then let through, still answering for no file outside the planning folder; if there is none, scripts being off is the cause.
+- **L1:** the new page marks one tab, not two; a bar with none chosen for a moment shows nothing else. Every Undo with nothing unsaved makes the page anew, so this was ordinary use. `AnUndoLeavesOneTabMarked`, and in the window `AnUndoOnPlanningGoesOnWithTheSamePage`. Two Undos close together keep the page too.
+- **L2:** the page asked for counts as the page on screen from the moment it is asked for, and a look that ends while one is on its way leaves it alone. Reload pressed always reads again, and during a load it asks for the page coming, not the one being left. The list is redrawn only when it says something else. `ALookLeavesAPageOnItsWayAlone`.
+- **L3:** Reload, Back and Forward each make another browser and bring the page back, trying once, on an environment made anew. `AStoppedBrowserIsMadeAgain`.
+- **L4:** the probe closes the plans' view, waits for its browser to end, opens another; then stops that one's browser and opens a third. `ThePreviewAndThePlansEachHaveTheirOwnBrowser`.
+- **L5:** `AFrameOutOfTheFolderIsRefused`, a frame to the web and one out of the folder with no page policy, and row 34. The other lines the review names (permission, sign-in, Save As, external app) still have no test.
+
+## Slice 4 as built (written, not built)
+
+- From the old branch: `WindowsDefaultBrowser.cs`, `PlanInTheBrowser.Press`, `PlanInTheBrowserPressTests.cs`. The button is the bar's last, with the section page's own Open in Browser icon.
+- **Nothing is served.** The brief asks that only this PC can read the page. The contract and the Mac hand the browser a `file:` address, so there is no server and no port to reach.
+- **The page is the one on screen**, by the view's own address at the press; the list's page only before any has loaded. The rule is asked again at the press. A refusal, or a browser that did not take the page, is an alert.
+- Greyed with the reason as its tooltip, on the frame round the button, as Deploy's is (#1017); Narrator has it as the button's help text.
+- The default browser is the class registered for `https`, never the file type's own app; with none, nothing is opened and the contract's sentence says so.
+- **Owed by hand** (#820 item 6): Edge, Chrome and Firefox as the default, a plan opened by the button: its fonts, a link between pages, a PDF link.
+
+## Slice 5 as built (written, not built)
+
+- One button for each assistant installed under the empty tab's sentence, Claude's first, hidden for one that is not installed and asked again when that changes. GitHub Copilot's comes with #884, whose hold (`planAUnit.buttons`, `copilot`) stays.
+- A press: Revise With's refusal first, in its own alert; then the same door as Revise With ▸ with `planAUnit.message` in place of the greeting; then the trail's line. The refusal is an alert and not a greyed button because the contract's `atTheClick` and the Mac say so.
+- **It writes nothing in the teacher's folder**, as on the Mac: the assistant makes the plan. The connection's file goes in Plantoir's own data folder, as for Revise With.
+- Both Revise doors now hand the plans to the greeting (`SidebarPane.UnitPlansToMention`), for a course's row, a section's row and the menu bar, so the "assistant opened" line has its clause.
+- `ShownCourseName`, as the Mac. The holds under #801 and #820 are gone from `NamedGapLedger`.
+- Microsoft's pages read 2026-12-24. Buttons: "Use a concise, specific, self-explanatory text that clearly describes the action"; "Expose only one or two buttons to the user at a time"; the contract's two labels are 24 and 23 characters, inside its 26. Dialogs: "Clearly identify the issue"; "Ensure that your dialog has at least one button corresponding to a safe, nondestructive action".
+- For slice 6: the two buttons stand side by side and do not wrap; look at them at the smallest window and with Windows' larger text.
+
+**A clerk runs** (this round, with the lists above): `GuardedSiteTests`, `CoursePageTabsTests`, `PlanInTheBrowserPressTests`, `PlanInTheBrowserTests`, `PlanAUnitTests`, `UnitPlansGreetingTests`, `PlanningTabTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `ContractTests`, `MachineWordContractTests`, `DialogTitleScanTests`, `HarnessSourceRuleTests`; window classes `PlanningTabUiTests` (three new tests), `FixWithButtonsUiTests` (two helpers opened to the other class), `CourseSettingsAutosaveUiTests`; rows 28 to 44 (39 and 43 need the window).
+
+**Pictures:** a real handout of several pages opened from a plan by its link, drawn, then scrolled; the plan again after Back; the bar with Open in Browser live, and greyed with its tooltip; the empty tab with both buttons, with one, in dark mode, and at the smallest window.
+
+**Set aside, not built:** none new.
 
 ## The share bar's place
 

@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -7,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Services;
@@ -17,7 +19,8 @@ namespace Plantoir.Views;
 /// The course page's Planning tab (#801, the mac's <c>PlanningTabView</c>): the
 /// course's unit plans, read from <c>courses/&lt;CODE&gt;/.internal/planning</c>
 /// and shown through <see cref="GuardedSite"/>, with the list of units, Back,
-/// Forward and Reload above the plan; or, while there are none, the empty tab;
+/// Forward, Reload and Open in Browser above the plan; or, while there are
+/// none, the empty tab with a Plan a Unit button for each assistant installed;
 /// or, when the guarded view cannot be made, a sentence saying so and nothing
 /// loaded. What is listed, chosen and shown is Core's
 /// (<see cref="PlanningTab"/>), every word the contract's
@@ -41,6 +44,10 @@ namespace Plantoir.Views;
 public sealed class PlanningTabView : UserControl
 {
     private readonly Course _course;
+
+    /// <summary>The working folder, for the doors.</summary>
+    private readonly string _workingFolder;
+
     private readonly string _planningFolder;
 
     /// <summary>Which files the plan's pages may read: the planning folder's, and no other.</summary>
@@ -58,10 +65,19 @@ public sealed class PlanningTabView : UserControl
     /// <summary>The teacher chose that entry in the list, and its page has not been asked for yet.</summary>
     private bool _justChosen;
 
-    /// <summary>The page the view is on, as a path; null before one has loaded.</summary>
+    /// <summary>The page the view is on, or on its way to, as a path; null before one was asked for.</summary>
     private string? _pageOnScreen;
 
-    /// <summary>The page the view this one took the place of was on.</summary>
+    /// <summary>A page was asked for and its navigation has not begun yet.</summary>
+    private bool _askedForAPage;
+
+    /// <summary>Reload was pressed and no look has done it yet: a later look that overtakes the press's own does it.</summary>
+    private bool _reloadPressed;
+
+    /// <summary>The navigation under way in the view, until it has ended.</summary>
+    private ulong? _navigation;
+
+    /// <summary>The page to go on with: the one an earlier view of the same course was on.</summary>
     private string? _goOnWith;
 
     /// <summary>How many looks have begun: only the newest is shown.</summary>
@@ -94,6 +110,11 @@ public sealed class PlanningTabView : UserControl
     private readonly Button _back = IconButton("\uE72B", PlanningTabWording.Back, "planningBack");
     private readonly Button _forward = IconButton("\uE72A", PlanningTabWording.Forward, "planningForward");
     private readonly Button _reload = IconButton("\uE72C", PlanningTabWording.Reload, "planningReload");
+    private readonly Button _browser = IconButton("\uE774", PlanningTabWording.OpenInBrowser, "planningOpenInBrowser");
+    /// <summary>Round <see cref="_browser"/>: a greyed button opens no tooltip (#1017), and this one has to say why it is grey.</summary>
+    private readonly Border _browserFrame = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+    private readonly Button _planWithClaude = Door(FixWithAssistant.Assistant.Claude, "planAUnitWithClaude");
+    private readonly Button _planWithCodex = Door(FixWithAssistant.Assistant.Codex, "planAUnitWithCodex");
     private readonly StackPanel _empty = Words(PlanningTabWording.EmptyTitle, PlanningTabWording.EmptyDescription, "planningEmpty");
     private readonly StackPanel _cannotShow = Words(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, "planningCannotShow");
 
@@ -108,14 +129,16 @@ public sealed class PlanningTabView : UserControl
     internal Border ShareBarSlot { get; } = new() { Visibility = Visibility.Collapsed };
 
     /// <param name="course">The course whose plans these are.</param>
-    /// <param name="workingFolder">The working folder, for the share bar.</param>
+    /// <param name="workingFolder">The working folder, for the doors and the share bar.</param>
     public PlanningTabView(Course course, string workingFolder)
     {
         _course = course;
+        _workingFolder = workingFolder;
         _planningFolder = UnitPlans.PlanningFolder(course.DirectoryPath);
         _guard = new LocalSiteGuard(_planningFolder, LocalSiteGuard.PlansHost, LocalSiteGuard.PlanContentTypes);
 
         BuildTheBar();
+        BuildTheDoors();
         AutomationProperties.SetAutomationId(ShareBarSlot, "planningShareBarSlot");
 
         var rows = new Grid();
@@ -155,10 +178,13 @@ public sealed class PlanningTabView : UserControl
         _bar.Children.Add(label);
         _bar.Children.Add(_unitButton);
 
-        _back.Click += (_, _) => InTheView(() => { if (_web?.CoreWebView2 is { CanGoBack: true } core) core.GoBack(); });
-        _forward.Click += (_, _) => InTheView(() => { if (_web?.CoreWebView2 is { CanGoForward: true } core) core.GoForward(); });
-        _reload.Click += (_, _) => LookAgain();
-        foreach (Button button in new[] { _back, _forward, _reload })
+        _back.Click += (_, _) => GoOrComeBack(core => { if (core.CanGoBack) core.GoBack(); });
+        _forward.Click += (_, _) => GoOrComeBack(core => { if (core.CanGoForward) core.GoForward(); });
+        _reload.Click += (_, _) => LookAgain(pressed: true);
+        _browser.Click += async (_, _) => await OpenInTheBrowser();
+        ToolTipService.SetToolTip(_browser, null);   // the frame's, whether or not the button can be pressed
+        _browserFrame.Child = _browser;
+        foreach (FrameworkElement button in new FrameworkElement[] { _back, _forward, _reload, _browserFrame })
         {
             _bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Grid.SetColumn(button, _bar.ColumnDefinitions.Count - 1);
@@ -179,6 +205,36 @@ public sealed class PlanningTabView : UserControl
         AutomationProperties.SetAutomationId(button, automationId);
         ToolTipService.SetToolTip(button, name);
         return button;
+    }
+
+    /// <summary>Under the empty tab's sentence, side by side, Claude's first (<c>planAUnit.shownWhen</c>). GitHub Copilot's comes with its door (#884).</summary>
+    private void BuildTheDoors()
+    {
+        var doors = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0),
+        };
+        _planWithClaude.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Claude);
+        _planWithCodex.Click += async (_, _) => await PlanAUnitWith(FixWithAssistant.Assistant.Codex);
+        doors.Children.Add(_planWithClaude);
+        doors.Children.Add(_planWithCodex);
+        _empty.Children.Add(doors);
+        ShowTheDoors();
+    }
+
+    private static Button Door(FixWithAssistant.Assistant assistant, string automationId)
+    {
+        var button = new Button { Content = PlanAUnit.ButtonTitle(assistant) };
+        AutomationProperties.SetAutomationId(button, automationId);
+        return button;
+    }
+
+    /// <summary>One button for each assistant installed: hidden, never greyed, for one that is not. Asked again when what is installed changes.</summary>
+    internal void ShowTheDoors()
+    {
+        _planWithClaude.Visibility = OutsideAssistantPresence.ClaudeIsInstalled ? Visibility.Visible : Visibility.Collapsed;
+        _planWithCodex.Visibility = OutsideAssistantPresence.CodexIsInstalled ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>A title and a sentence in place of the plan, drawn as the window's other empty panes are (<c>MainWindow.EmptyState</c>).</summary>
@@ -236,9 +292,12 @@ public sealed class PlanningTabView : UserControl
     /// off the window's thread; a look overtaken by a later one is dropped,
     /// and what it was asked for is done by the later one.
     /// </summary>
-    internal async void LookAgain()
+    /// <param name="pressed">Reload was pressed: the page is read again whatever is under way.</param>
+    /// <param name="cameBack">This look follows one whose browser had stopped, so it is not tried a third time.</param>
+    internal async void LookAgain(bool pressed = false, bool cameBack = false)
     {
         int thisLook = ++_looks;
+        if (pressed) _reloadPressed = true;
         string planning = _planningFolder, course = _course.DirectoryPath;
         string template = PlanningAssets.BundledTemplateAssets(BundledToolchain.Root);
         var (refreshed, look) = await Task.Run(() => (PlanningAssets.Refresh(planning, template), PlanningTab.LookIn(planning, course)));
@@ -268,11 +327,24 @@ public sealed class PlanningTabView : UserControl
         if (_site is not { } site) return;
         _justChosen = false;
         _goOnWith = null;
-        InTheView(() =>
+        // A page on its way is being read from the disk now: asking the view to
+        // read "again" would drop it and bring back the page being left.
+        bool isOnItsWay = _askedForAPage || _navigation is not null;
+        if (showing.Page is null && isOnItsWay && !_reloadPressed) return;
+        _reloadPressed = false;
+        string? page = showing.Page ?? _pageOnScreen;
+        bool answered = InTheView(() =>
         {
-            if (showing.Page is null) site.Reload();
-            else site.Show(showing.Page);
+            if (showing.Page is { } toShow) AskFor(toShow, site);
+            else if (isOnItsWay && page is not null) AskFor(page, site);   // Reload pressed meanwhile: the page coming, not the one being left
+            else site.Reload();
         });
+        if (!answered && !cameBack)
+        {
+            _goOnWith = page;
+            LookAgain(cameBack: true);
+            return;
+        }
         ShowWhatTheButtonsCanDo();
     }
 
@@ -289,6 +361,7 @@ public sealed class PlanningTabView : UserControl
     {
         _hasLetGo = true;
         if (_hasLooked) TellOfTheAppearance();
+        _goOnWith = _pageOnScreen ?? _goOnWith;
         CloseTheView();
     }
 
@@ -301,7 +374,7 @@ public sealed class PlanningTabView : UserControl
     internal void TakeOverFrom(PlanningTabView earlier, bool goesOn)
     {
         _chosen = earlier._chosen;
-        _goOnWith = earlier._pageOnScreen;
+        _goOnWith = earlier._pageOnScreen ?? earlier._goOnWith;
         _goesOn = goesOn;
     }
 
@@ -354,7 +427,13 @@ public sealed class PlanningTabView : UserControl
                                    GuardedSite.PlansContentSecurityPolicy,
                                    AllowPrint: true), App.LogDiagnostic)
                                ?? throw new InvalidOperationException("the guards could not be put in place");
-            core.SourceChanged += (_, _) => FollowThePage(web);
+            core.NavigationStarting += (_, e) => ANavigationBegins(web, e);
+            core.NavigationCompleted += (_, e) => { if (_navigation == e.NavigationId) _navigation = null; };
+            core.SourceChanged += (_, e) =>
+            {
+                if (!e.IsNewDocument) _navigation = null;   // a place in the same page: nothing is loading
+                FollowThePage(web);
+            };
             core.HistoryChanged += (_, _) => ShowWhatTheButtonsCanDo();
             _site = site;
             FollowTheTheme();
@@ -375,6 +454,8 @@ public sealed class PlanningTabView : UserControl
         _site = null;
         _making = null;
         _pageOnScreen = null;
+        _askedForAPage = false;
+        _navigation = null;
         ShowWhatTheButtonsCanDo();
         if (web is null) return;
         PlanArea.Children.Remove(web);
@@ -384,16 +465,54 @@ public sealed class PlanningTabView : UserControl
 
     /// <summary>
     /// Asks something of the web view. One whose browser has stopped answers
-    /// with an exception: it is let go of, and the next look makes another.
+    /// with an exception: it is let go of, the answer is false, and the next
+    /// look makes another.
     /// </summary>
-    private void InTheView(Action ask)
+    private bool InTheView(Action ask)
     {
-        try { ask(); }
+        try
+        {
+            ask();
+            return true;
+        }
         catch (Exception error)
         {
             App.LogDiagnostic($"Planning tab for {_course.Code}: the web view did not answer: {error.Message}");
+            LocalPagesEnvironment.ItsBrowserHasStopped();
             CloseTheView();
+            return false;
         }
+    }
+
+    /// <summary>Back or Forward; when the browser has stopped, the page that was on screen comes back in a new one.</summary>
+    private void GoOrComeBack(Action<CoreWebView2> go)
+    {
+        string? page = _pageOnScreen;
+        // The control lets go of a stopped browser's CoreWebView2 by itself.
+        if (InTheView(() => go(_web?.CoreWebView2 ?? throw new InvalidOperationException("its browser has stopped")))) return;
+        _goOnWith = page;
+        LookAgain(cameBack: true);
+    }
+
+    private void AskFor(string page, GuardedSite site)
+    {
+        _askedForAPage = true;
+        _pageOnScreen = page;
+        if (!site.Show(page)) _askedForAPage = false;
+    }
+
+    /// <summary>After the guard has decided: the page on its way is the one a look leaves alone.</summary>
+    private void ANavigationBegins(WebView2 web, CoreWebView2NavigationStartingEventArgs navigation)
+    {
+        if (!ReferenceEquals(web, _web)) return;
+        _askedForAPage = false;
+        if (navigation.Cancel)
+        {
+            _pageOnScreen = _guard.PathOf(web.CoreWebView2.Source);
+            return;
+        }
+        _navigation = navigation.NavigationId;
+        if (_guard.PathOf(navigation.Uri) is { } page) _pageOnScreen = page;
     }
 
     /// <summary>The list follows the page on screen (<c>followsThePage</c>), unless the teacher has just chosen another entry.</summary>
@@ -414,10 +533,76 @@ public sealed class PlanningTabView : UserControl
         _back.IsEnabled = core?.CanGoBack == true;
         _forward.IsEnabled = core?.CanGoForward == true;
         _reload.IsEnabled = core is not null;
+        PlanInTheBrowser.Answer answer = PlanInTheBrowser.PageToOpen(AddressOnScreen(), ChosenAddress, _guard);
+        string help = PlanInTheBrowser.HelpText(answer);
+        _browser.IsEnabled = answer.Refusal is null;
+        ToolTipService.SetToolTip(_browserFrame, help);
+        AutomationProperties.SetHelpText(_browser, help);
         // For a test run ONLY (--state-dir): the page the view is on, on a
         // neighbour of the web view, whose own peer was measured to say
         // nothing (SectionDetailView). Never in a teacher's run.
         if (AppDataRoot.IsRedirected) AutomationProperties.SetItemStatus(_reload, core?.Source ?? "");
+    }
+
+    // ---- Open in Browser (#820) ---------------------------------------------
+
+    /// <summary>The address the view is on at this moment; null before a page has loaded.</summary>
+    private string? AddressOnScreen()
+    {
+        try
+        {
+            if (_web?.CoreWebView2 is { } core) return core.Source is { Length: > 0 } source && source != "about:blank" ? source : null;
+        }
+        catch (Exception error) { App.LogDiagnostic($"Planning tab for {_course.Code}: the web view did not say where it is: {error.Message}"); }
+        return _pageOnScreen is null ? null : _guard.AddressOf(_pageOnScreen);
+    }
+
+    private string? ChosenAddress => _chosen is null ? null : _guard.AddressOf(PlanningTab.PageFor(_chosen, _planningFolder));
+
+    /// <summary>
+    /// Hands the page on screen to the teacher's own browser as a <c>file:</c>
+    /// address: nothing is served, so nothing but this computer can read it.
+    /// The rule is asked again at the click; a refusal, or a browser that did
+    /// not take the page, is an alert, never a click that does nothing.
+    /// </summary>
+    private async Task OpenInTheBrowser()
+    {
+        PlanInTheBrowser.Pressed pressed =
+            PlanInTheBrowser.Press(AddressOnScreen(), ChosenAddress, _guard, WindowsDefaultBrowser.Instance, _course.Code);
+        ShowWhatTheButtonsCanDo();
+        if (pressed.Alert is { } sentence) await Say(PlanningTabWording.OpenInBrowserCouldNotOpenTitle, sentence);
+    }
+
+    // ---- Plan a Unit (#801) -------------------------------------------------
+
+    /// <summary>
+    /// Revise With's refusal at the click, then the assistant's door with the
+    /// planning message in place of the greeting (<c>planAUnit.atTheClick</c>).
+    /// The trail's line is written once the door has opened. Nothing is written
+    /// in the teacher's folder here: what is planned there, the assistant makes.
+    /// </summary>
+    private async Task PlanAUnitWith(FixWithAssistant.Assistant assistant)
+    {
+        if (OutsideDoorWording.RefusedWhileRevised(_workingFolder, _course.Code) is { } refusal)
+        {
+            await Say(refusal.Title, refusal.Message);
+            return;
+        }
+        string name = _course.Configuration.ShownCourseName;
+        string message = PlanAUnit.OpeningMessage(_course.Code, name);
+        bool opened = assistant == FixWithAssistant.Assistant.Claude
+            ? ClaudeCodeLauncher.Open(_workingFolder, _course.Code, name, message)
+            : CodexLauncher.Open(_workingFolder, _course.Code, name, message);
+        if (opened) PlanAUnit.NoteOnTheTrail(_course.Code, assistant);
+        else await Say(OutsideDoorWording.DidNotOpenTitle(assistant), OutsideDoorWording.CouldNotStart(assistant, _course.Code));
+    }
+
+    private async Task Say(string title, string sentence)
+    {
+        if (XamlRoot is not { } root) return;
+        var alert = new ContentDialog { Title = title, Content = sentence, CloseButtonText = "OK", XamlRoot = root };
+        try { await alert.ShowAsync(); }
+        catch (Exception error) { App.LogDiagnostic($"Planning tab for {_course.Code}: an alert could not be shown: {error.Message}"); }
     }
 
     private void FollowTheTheme() =>
@@ -425,8 +610,17 @@ public sealed class PlanningTabView : UserControl
 
     // ---- The list -----------------------------------------------------------
 
+    /// <summary>What the menu was last drawn from.</summary>
+    private string? _drawn;
+
+    /// <summary>Draws the list when what it says has changed; otherwise it is left alone, since a teacher may have it open.</summary>
     private void DrawTheList()
     {
+        var says = new StringBuilder(_chosen?.Written);
+        foreach (PlanningTab.Choice offered in _look.Choices)
+            says.Append('\n').Append(offered.Written).Append('\t').Append(PlanningTab.TitleFor(offered, _look.Plans));
+        if (says.ToString() == _drawn) return;
+        _drawn = says.ToString();
         _unitMenu.Items.Clear();
         foreach (PlanningTab.Choice choice in _look.Choices)
         {
@@ -448,6 +642,7 @@ public sealed class PlanningTabView : UserControl
     {
         _chosen = choice;
         _justChosen = true;
+        _drawn = null;   // the press moved the menu's own mark
         LookAgain();
     }
 }

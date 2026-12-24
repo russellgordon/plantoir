@@ -15,8 +15,9 @@ namespace Plantoir.UiTests;
 /// leaves no setting within reach of a key; the list holds the course's unit
 /// plans and works from the keyboard; coming back to the window looks again; a
 /// course with none shows the empty tab; the plan is on screen, the list follows
-/// a link in it, and a link out of the planning folder goes nowhere. The doors are pointed at a stub
-/// <c>claude.exe</c>, never started here. The rules are <c>PlanningTabTests</c>'.
+/// a link in it, and a link out of the planning folder goes nowhere; an Undo keeps the tab;
+/// Open in Browser and Plan a Unit. The doors are pointed at stubs: no assistant
+/// and no browser is ever started here. The rules are <c>PlanningTabTests</c>'.
 /// </summary>
 [Collection("drives the real app")]
 public class PlanningTabUiTests
@@ -281,6 +282,152 @@ public class PlanningTabUiTests
         app.SelectCourse(Code);
         WaitToShow(app, "courseSettingsForm");
     });
+
+    /// <summary>
+    /// Any Undo reads the course again and makes its page anew: Planning goes
+    /// on showing, on the same page of the same unit, and it is one appearance.
+    /// </summary>
+    [UiFact]
+    public void AnUndoOnPlanningGoesOnWithTheSamePage() => WithAnAssistant(() =>
+    {
+        using var app = new DrivenApp(WriteTheCourses);
+        app.SelectCourse(Code);
+        WaitToShow(app, "courseTabPlanning");
+        string? before = Settings(app)?.ToJsonString();
+        app.Find("printBlank_class_number", "the Class # switch").AsToggleButton().Toggle();
+        Assert.True(Retry.WhileFalse(() => Settings(app)?.ToJsonString() is { } now && now != before && now.Contains("class_number"), Patience).Result,
+                    "the switch never reached the file");
+
+        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        WaitForPage(app, "planning/index.html");
+        app.ClickMiddleOf(app.Find("planningUnitPopup", "the list"));
+        InTheOpenList(app);
+        DrivenApp.PressMenuItem(app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("planningUnit-unit:unit-2-forces"))!);
+        WaitForPage(app, "unit-2-forces/index.html");
+
+        EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+        Assert.True(Retry.WhileFalse(() => Settings(app)?.ToJsonString() is { } now && !now.Contains("class_number"), Patience).Result, "Undo never reached the file");
+        Thread.Sleep(2000);   // the page is made anew after the file is put back
+        WaitToShow(app, "planningWebView");
+        WaitForPage(app, "unit-2-forces/index.html");
+        Assert.Equal("Unit 2: Forces", Listed(app));
+        Assert.True(app.Find("courseTabPlanning", "the Planning tab").Patterns.SelectionItem.Pattern.IsSelected.Value, "the tab changed");
+        Assert.False(app.Find("courseTabSettings", "the Settings tab").Patterns.SelectionItem.Pattern.IsSelected.Value, "two tabs are marked");
+        Assert.False(Showing(app, "courseSettingsForm"), "Settings is drawn under Planning");
+        string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+        Assert.Single(trail.Split('\n'), line => line.Contains(Code + UnitPlans.TrailSeparator + "opened the Planning tab: "));
+    });
+
+    /// <summary>
+    /// The page on screen, and not the list's, is what the browser is handed. A
+    /// driven run writes what it would have opened and starts no browser.
+    /// </summary>
+    [UiFact]
+    public void OpenInBrowserHandsOverThePageOnScreen() => WithAnAssistant(() =>
+    {
+        using var app = new DrivenApp(courses =>
+        {
+            WriteTheCourses(courses);
+            string plans = UnitPlans.PlanningFolder(Path.Combine(courses, Code));
+            File.WriteAllText(Path.Combine(plans, PlanningTab.PageName), LinkTo("unit-1-cells/correlation.html"));
+            File.WriteAllText(Path.Combine(plans, "unit-1-cells", "correlation.html"), "<!doctype html><title>correlation</title>");
+        });
+        string page = Path.Combine(UnitPlans.PlanningFolder(Path.Combine(app.WorkspacePath, "courses", Code)), "unit-1-cells", "correlation.html");
+        app.SelectCourse(Code);
+        WaitToShow(app, "courseTabPlanning");
+        app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+        WaitForPage(app, "planning/index.html");
+        var button = app.Find("planningOpenInBrowser", "Open in Browser");
+        Assert.Equal(PlanningTabWording.OpenInBrowser, button.Name);
+        Assert.Equal(PlanningTabWording.OpenInBrowserHelp, button.HelpText);
+        Assert.True(button.IsEnabled);
+
+        app.ClickMiddleOf(app.Find("planningWebView", "the plan"));
+        WaitForPage(app, "unit-1-cells/correlation.html");
+        app.ClickMiddleOf(app.Find("planningOpenInBrowser", "Open in Browser"));
+        string opened = Path.Combine(app.StateDirectory, WindowsDefaultBrowser.OpenedFileName);
+        Assert.True(Retry.WhileFalse(() => File.Exists(opened), Patience).Result, "nothing was handed to a browser");
+        Assert.EndsWith(" | " + new Uri(page).AbsoluteUri, Assert.Single(File.ReadAllLines(opened)));
+
+        // The page gone since the button was drawn: said, nothing opened, and then greyed with the reason.
+        File.Delete(page);
+        app.ClickMiddleOf(app.Find("planningOpenInBrowser", "Open in Browser"));
+        var alert = Retry.WhileNull(() => app.OpenDialog(), Patience).Result;
+        Assert.NotNull(alert);
+        Assert.Equal(PlanningTabWording.OpenInBrowserCouldNotOpenTitle, alert!.Name);
+        Assert.Contains(PlanningTabWording.OpenInBrowserPageIsGone, DrivenApp.TextsUnder(alert!));
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "the alert never closed");
+        Assert.False(Enabled(app, "planningOpenInBrowser"));
+        Assert.Equal(PlanningTabWording.OpenInBrowserPageIsGone, app.Find("planningOpenInBrowser", "Open in Browser").HelpText);
+        Assert.Single(File.ReadAllLines(opened));
+
+        string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+        Assert.Single(trail.Split('\n'), line => line.Contains(PlanInTheBrowser.TrailText(Code, PlanInTheBrowser.Kind.Correlation)));
+    });
+
+    /// <summary>
+    /// Plan a Unit from the empty tab, and Revise With on a course with plans,
+    /// through the real doors to stub assistants that write down what they were handed.
+    /// </summary>
+    [UiFact]
+    public void PlanAUnitAndReviseWithHandOverTheContractsWords()
+    {
+        string stubs = Directory.CreateTempSubdirectory("plantoir-plan-doors").FullName;
+        string output = Path.Combine(stubs, "argv.txt"), probe = FixWithButtonsUiTests.Probe(stubs);
+        File.Copy(probe, Path.Combine(stubs, "claude.exe"));
+        File.Copy(probe, Path.Combine(stubs, "node.exe"));
+        File.WriteAllText(Path.Combine(stubs, "cli.js"), "");
+        File.WriteAllText(Path.Combine(stubs, "codex.cmd"), "@\"%~dp0node.exe\" \"%~dp0cli.js\" %*\r\n@exit\r\n");
+        string? path = Environment.GetEnvironmentVariable("PATH"), told = Environment.GetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT");
+        Environment.SetEnvironmentVariable("PATH", stubs + Path.PathSeparator + path);
+        Environment.SetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT", output);
+        try
+        {
+            using var app = new DrivenApp(WriteTheCourses);
+            string course = Path.Combine(app.WorkspacePath, "courses", WithNone);
+            app.SelectCourse(WithNone);
+            WaitToShow(app, "courseTabPlanning");
+            app.ClickMiddleOf(app.Find("courseTabPlanning", "the Planning tab"));
+            WaitToShow(app, "planAUnitWithClaude");
+            var claude = app.Find("planAUnitWithClaude", "Plan a Unit with Claude");
+            var codex = app.Find("planAUnitWithCodex", "Plan a Unit with Codex");
+            Assert.Equal(PlanAUnit.ClaudeButtonTitle, claude.Name);
+            Assert.Equal(PlanAUnit.CodexButtonTitle, codex.Name);
+            Assert.True(claude.BoundingRectangle.Left < codex.BoundingRectangle.Left, "Claude's first");
+            Assert.True(claude.BoundingRectangle.Top > app.Find("planningEmptyDescription", "the sentence").BoundingRectangle.Bottom - 1, "under the sentence");
+
+            app.ClickMiddleOf(claude);
+            Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
+            app.BringToFront();
+            app.ClickMiddleOf(app.Find("planAUnitWithCodex", "Plan a Unit with Codex"));
+            Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
+            // What is planned there, the assistant makes: Plantoir makes no planning folder.
+            Assert.False(Directory.Exists(UnitPlans.PlanningFolder(course)), "the door made a planning folder");
+
+            app.BringToFront();
+            app.SelectCourse(Code);
+            WaitToShow(app, "courseSettingsForm");
+            EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+            var revise = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithClaude")), Patience).Result;
+            Assert.NotNull(revise);
+            DrivenApp.PressMenuItem(revise!);
+            var plans = UnitPlans.Read(Path.Combine(app.WorkspacePath, "courses", Code)).Plans;
+            Assert.EndsWith(UnitPlans.GreetingSentence(plans), FixWithButtonsUiTests.Arrived(output)[^1]);
+
+            string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
+            Assert.Contains(PlanAUnit.TrailText(WithNone, FixWithAssistant.Assistant.Claude), trail);
+            Assert.Contains(PlanAUnit.TrailText(WithNone, FixWithAssistant.Assistant.Codex), trail);
+            Assert.Contains(" · reminded of 2 unit plans", trail);
+            Assert.DoesNotContain("Cells", trail);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", path);
+            Environment.SetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT", told);
+            try { Directory.Delete(stubs, recursive: true); } catch { }
+        }
+    }
 
     /// <summary>The tabs are there exactly when this computer has an assistant.</summary>
     [UiFact]

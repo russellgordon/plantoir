@@ -40,6 +40,14 @@ public static partial class LocalPagesEnvironment
         return _creating;
     }
 
+    /// <summary>
+    /// A view's browser has stopped by itself: the next view asks for the
+    /// environment anew, as Microsoft's own sample does after
+    /// <c>BrowserProcessExited</c>. On the interface thread. The folder and
+    /// the options are the same, so a view that still lives is not disturbed.
+    /// </summary>
+    public static void ItsBrowserHasStopped() => _creating = null;
+
     /// <summary>The InPrivate controller a view of <paramref name="profile"/> is made with: nothing kept between views.</summary>
     public static CoreWebView2ControllerOptions ControllerOptions(CoreWebView2Environment environment, string profile)
     {
