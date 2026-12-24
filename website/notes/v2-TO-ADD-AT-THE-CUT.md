@@ -1,0 +1,71 @@
+# plantoir.app for v2.0.0: what one pass at the release cut finishes
+
+The owner, 2026-12-24: "the website gets expanded to show more things once more features are written." Each page is a run of sections, each with an `id`; a later feature is a NEW section, list item or carousel slide, and nothing already written counts features or says "everything". Nothing on a page mentions a feature that is not in the tree.
+
+## Where each later feature goes
+
+| Feature | Issue | Page | Place |
+|---|---|---|---|
+| Music notation | #679, #852 | `pages/index.html` | A carousel slide "Music", FIRST after the present trio (ruling 9): one `<div class="carousel-slide">` and a `hero-music` shot. |
+| | | `pages/visualizations.html` | A new section after `#phet`; a "Music" item in `#by-subject`. |
+| | | `pages/features.html` | One item in `#what-a-page-carries`. |
+| Circuits | #487 | `pages/index.html` | A carousel slide "Technological education", after Music and before Science: a `hero-technological-education` shot. |
+| | | `pages/visualizations.html` | A new section after `#phet`; the Science item of `#by-subject` now names only a circuit diagram drawn with `circuitikz`, which is in the tree: add the new feature beside it, and a "Technological education" item. |
+| | | `pages/features.html` | One item in `#what-a-page-carries`. |
+| #669, #511, #691, #1093 | as numbered | `pages/features.html` | A new `<section>` each, or one item in `#what-a-page-carries`, by what the issue turns out to be. Nothing on the site refers to them now. |
+| Tips | #851 | `pages/support.html` | A new section before `#report`, or a link from `#contact`. |
+| Help on the site | #840 ruling 12 | `pages/support.html`, `pages/index.html` | A "Help" row in each page's list of links, once `/help/` is built into the site (see the plan's last section). |
+| The carousel's order when all are in | #840 rulings 9 to 11 | `pages/index.html` | The present trio, Music, Technological education, Science, Physics, Mathematics, English, Computer science. |
+
+## Pictures (taken last, #804 and #797)
+
+Every existing picture keeps its place and its alt text. Captions were reworded; a caption says what the picture shows, so read each against its retaken picture. New places, each `awaiting_capture` in `shots.json` and owed on Windows by name in `test_build_data.py` → `WINDOWS_PICTURE_OWED`; `--deploy` refuses while one has no image:
+
+| Shot | Page and place | What it needs |
+|---|---|---|
+| `hero-science` | Home, carousel slide 2 | A trio in the present hero's form from SCH3U's ready-made course: the note, Plantoir, the class website showing chemistry notation. Both appearances. |
+| `hero-physics` | Home, carousel slide 3 | The same form, a physics course (SPH3U or SPH4U): a page with a `phet` block, the simulation open on the website. |
+| `hero-mathematics` | Home, carousel slide 4 | The same form, MPM2D or MCV4U: a `geogebra` block, the sketch open. |
+| `hero-english` | Home, carousel slide 5 | The same form, ENG2D: a quiz callout, the question checked. |
+| `hero-computer-science` | Home, carousel slide 6 | The same form, ICS3U: a Python block marked `run`, run on the website. (ICS3U is never deployed to a public site: README, ruling Q2; use a preview.) |
+| `coverage-tab` | Features, `#coverage-tab` | A section's Coverage tab in the app, with its map and the line about pages students cannot see yet. |
+| `planning-tab` | Features, `#outside-assistants` | A course's Planning tab with a built unit plan. |
+| `phet-projectile` | Visualizations, `#phet` | A projectile-motion simulation open on an SPH3U or SPH4U page (#485). |
+| `phet-gas-laws` | Visualizations, `#phet` | A balanced reaction in chemistry notation with a gas-laws simulation, SCH3U (#485). |
+| `phet-biology` | Visualizations, `#phet` | One biology simulation, SNC1W or SBI3U (#485). |
+
+Existing pictures whose alt or content will be wrong after the retake and must be read then: `hero` (its middle window is the v1 app); `schedule` (alt says "Schedule Deploy sheet", Windows alt says "Schedule a deploy sheet"); `assistant`; `courses`; `start-of-year`; `reference`. `layout/base.html`'s `og:image:alt` says "on a cream background" (the share card is W-COLOURS').
+
+## Sentences that depend on interface words still being ruled
+
+Read each against the app's final words at the cut. Each is written with the words the tree's Help uses today.
+
+**Published and hidden** (rulings 223.3, 223.12, 223.13 changed these this week):
+
+- Features `#last-year`: "Each copy arrives hidden, and students do not see it until you publish it and deploy."
+- Features `#coverage-tab`: "Its map counts hidden pages as well as published ones, so it shows what the course would cover with every page published."
+- Day to day `#before-school`: "A course you taught last year still has every page published." and "Get Ready for the Start of the Year hides every class after the first…"
+- Day to day `#sunday-evening`: "…left unpublished until you have written it." and "…with the pages that are published for that section."
+- Day to day `#publishing`: the whole section, and the command names Publish Class for a Date, Publish Pages, Hide Pages.
+- Deployment `#on-a-schedule`: "so every published class goes out."
+- Support: "a page you haven't published to a section", "If the page is published and still missing from a preview".
+- `build.py` → `PUBLISH_MEANS_MARKING_A_PAGE` names each of these: a reworded sentence is changed there too.
+
+**Undo's wording:**
+
+- Features `#undo`: "The menu item names the action: after you publish pages, it reads Undo Publish Pages." and "Each working folder keeps its own list of actions."
+- Features `#undo` and Day to day `#undo`: "Taking a deploy back sets the section's website back to the version before it."
+- Day to day `#undo`: "Publishing, hiding, adding a class, a change in Course Settings and a deploy can each be taken back."
+- Deployment `#on-a-schedule`: "Undo takes back a scheduled deploy, as it does a deploy made by hand."
+
+**Schedule a Deploy on a PC:**
+
+- Day to day `#scheduled` and Deployment `#on-a-schedule` name the command "Schedule Deploy" and say "a notification says how the deploy went, and clicking it opens that section in Plantoir". Help's Windows steps differ from the Mac's here (`help/pages/schedule-deploy.md`, the `{{windows}}` runs), and the sheet is titled "Schedule a deploy" in the Windows picture's alt. Confirm the command's name and the notification sentence for a PC.
+- `shots.json` → `schedule`: caption "The Schedule Deploy sheet, and the notification after the deploy has run."
+
+**Other words to read at the cut:**
+
+- The version line and both download cards (`site.json`; the cut-release skill's).
+- "macOS 15.7.7 or later" (Features, Support; `site.json` → `downloads`).
+- `site.json` → `availability`: every key is `windows: true`; the pages still carry their `{{availability:…}}` places, which print nothing.
+- Support and Features on assistants, if `help/facts.json` → `assistantOnTheWeb` stays `false` (claim 2 in `v2-words-CLAIMS.md`).
