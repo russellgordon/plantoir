@@ -218,12 +218,49 @@ final class RollOverRecordsTests: XCTestCase {
         }
     }
 
+    /// Every case of `recordsThatCount.whenARecordCannotGo`, from each
+    /// surface: one that cannot be read is left and the section rolls over;
+    /// a locked one stops the rollover, and nothing is changed.
+    func testARecordOfAHostNotInUseThatCannotGoIsTheContracts() async throws {
+        let rule: [String: Any] = try block("recordsThatCount").rule
+        let cases: [[String: Any]] = try XCTUnwrap(rule["whenARecordCannotGo"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 4)
+        for contractCase in cases {
+            for surface in [AssistToolRunner.Surface.menu, .local, .mcp] {
+                let why: String = "\(surface): " + (try XCTUnwrap(contractCase["why"] as? String))
+                rollovers.freshList()
+                let made: AssistFixture.Made = try rollovers.section(surface: surface)
+                let record: String = try XCTUnwrap(contractCase["record"] as? String, why)
+                try deploy(made, to: try XCTUnwrap(contractCase["destinations"] as? [String], why))
+                try leaveOnly([record], in: made)
+                let marker: URL = try place(of: record, in: made.course)
+                defer {
+                    try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: marker.path)
+                    try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: marker.path)
+                    try? FileManager.default.removeItem(at: made.root)
+                }
+                if contractCase["state"] as? String == "locked" {
+                    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: marker.path)
+                } else {
+                    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: marker.path)
+                }
+                let page: String? = rollovers.text(UndoRolloverStepTests.pagePath, in: made)
+                let said: AssistToolOutcome = await roll(made, surface, website: contractCase["website"] as? String)
+                let rollsOver: Bool = try XCTUnwrap(contractCase["rollsOver"] as? Bool, why)
+                XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "\(why): \(said.summary)")
+                XCTAssertEqual(rollovers.fragmentsSetAside(in: made), rollsOver ? 1 : 0, "\(why): \(said.summary)")
+                XCTAssertEqual(rollovers.text(UndoRolloverStepTests.pagePath, in: made) != page, rollsOver, why)
+                XCTAssertEqual(said.summary.hasPrefix("Nothing was changed"), !rollsOver, "\(why): \(said.summary)")
+            }
+        }
+    }
+
     /// Every case of `theAssistantsWindow`, from the window and for an
     /// outside assistant: the reply, and the plan's line where the dates are
     /// already right.
     func testWhatTheAssistantSaysIsTheContracts() async throws {
         let cases: [[String: Any]] = try block("theAssistantsWindow").cases
-        XCTAssertGreaterThanOrEqual(cases.count, 6)
+        XCTAssertGreaterThanOrEqual(cases.count, 12)
         for contractCase in cases {
             for surface in [AssistToolRunner.Surface.local, .mcp] {
                 let why: String = "\(surface): " + (try XCTUnwrap(contractCase["why"] as? String))
@@ -241,7 +278,7 @@ final class RollOverRecordsTests: XCTestCase {
                 let said: AssistToolOutcome = await roll(made, surface, website: answer)
                 XCTAssertTrue(said.summary.contains(expected), "\(why) said: \(said.summary)")
                 for key in ["rolloverKeptTheSameWebsite", "rolloverWebsiteQuestion", "rolloverWebsiteNotDecided"] {
-                    let belongs: Bool = destinations == ["netlify"]
+                    let belongs: Bool = destinations == ["netlify"] && records == ["netlify"]
                     if !belongs {
                         XCTAssertFalse(said.summary.contains(try sentence(key)), "\(why) said: \(said.summary)")
                     }

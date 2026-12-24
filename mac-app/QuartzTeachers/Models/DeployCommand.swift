@@ -452,12 +452,15 @@ enum DeployCommand {
     /// changed.
     ///
     /// **A record of a host the course no longer deploys to** (#960) is set
-    /// aside with the rest; one that cannot be read, brought in or moved is
-    /// left where it is and never mentioned, since no deploy goes there. With
+    /// aside with the rest; one that cannot be read or brought in is left
+    /// where it is and never mentioned, since no deploy goes there. One that
+    /// is read here and is locked refuses the whole step when it is made, so
+    /// nothing is changed. With
     /// `onlyHostsNotInUse`, which a rollover that keeps the website passes,
     /// those are the ONLY records planned: left in its place, one would send
     /// a deploy to last year's website, unasked, once a teacher adds that
-    /// host back. Cases: `rollOverSheet.recordsThatCount`.
+    /// host back (on Cloudflare, within the same calendar year, the name
+    /// alone still does: #915). Cases: `rollOverSheet.recordsThatCount`.
     static func planSiteRelease(
         forSection sectionNumber: Int,
         in course: Course,

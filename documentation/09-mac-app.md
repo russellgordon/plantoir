@@ -8678,8 +8678,11 @@ Netlify record, and the next deploy does not go to that website, so
 Such a record is **set aside on either answer**
 (`planSiteRelease(onlyHostsNotInUse:)` for "same"): left in its place, it would
 send a deploy to last year's website, unasked, once a teacher adds that host
-back. One that cannot be read, brought in or moved stays where it is, is not
-mentioned and never stops the rollover. The assistant's window and an outside
+back. (On Cloudflare, within the same calendar year, the new website's name
+still leads back to the old one: #915.) One that cannot be read or brought in
+stays where it is, is not mentioned and does not stop the rollover. One that can
+be read and is locked, or whose folder is, stops it with nothing changed
+(`recordsThatCount.whenARecordCannotGo`). The assistant's window and an outside
 assistant follow the same rule: with no website to keep they do not ask, and
 say the menu's sentences rather than "This section still deploys to the old website"
 (`AssistToolRunner.noWebsiteToKeep`). Cases: `rollOverSheet.recordsThatCount`

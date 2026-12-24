@@ -6190,8 +6190,9 @@ final class AssistToolRunner {
     }
 
     /// A rollover that keeps the website still sets aside the section's
-    /// record of any host the course no longer deploys to (#960), so adding
-    /// that host back never sends a deploy to last year's website unasked.
+    /// record of any host the course no longer deploys to (#960), so a
+    /// deploy to that host, added back, does not go on with last year's
+    /// website from its record.
     /// Kept for today's undo as the leftovers no deploy reads are.
     private func planTheHostsNotInUseAside(
         course: Course, sectionNumber: Int, into step: JournaledStep, planned: inout PlannedWebsite

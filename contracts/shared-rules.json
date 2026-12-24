@@ -29898,7 +29898,7 @@
         }
       ],
       "recordsThatCount": {
-        "note": "#960 (Russell, 2026-11-20): a website record of a host the course no longer deploys to counts as no record. destinations is every destination of the course, the primary first; records the markers on disk for the section, each naming a site (legacyNetlify: the older marker in the built output); sectionIsPinned the fact above. setAsideOnSame: the records a rollover answered 'same' sets aside, in the rollover's one step, under the name firstDeployMarkers.releasedWhenASectionRollsOver gives: those of a host NOT in use, and no other, so that a teacher who adds that host back later is given a new website there and last year's is never replaced unasked. 'new' sets EVERY record aside. A record of a host no longer used that cannot be read or moved is left where it is, is not mentioned, and never stops the rollover. From the assistant's window and for an outside assistant, the records set aside on 'same' are the rollover's second change, as leftovers no deploy reads are.",
+        "note": "#960 (Russell, 2026-11-20): a website record of a host the course no longer deploys to counts as no record. destinations is every destination of the course, the primary first; records the markers on disk for the section, each naming a site (legacyNetlify: the older marker in the built output); sectionIsPinned the fact above. setAsideOnSame: the records a rollover answered 'same' sets aside, in the rollover's one step, under the name firstDeployMarkers.releasedWhenASectionRollsOver gives: those of a host NOT in use, and no other, so that a deploy to that host, added back later, does not go on with the old website from its record. On Netlify it then makes a new website. On Cloudflare it does so only from the next calendar year: a new Cloudflare website is named for the course, the section and the calendar year, so within the same year the deploy still goes on with the old website (GitHub #915). 'new' sets EVERY record aside. A record of a host no longer used that cannot be READ (or, for the older one in the built output, brought in) is left where it is, is not mentioned, and does not stop the rollover. One that can be read and cannot be MOVED, because it or its folder is locked, stops the rollover with nothing changed, on either answer (whenARecordCannotGo). From the assistant's window and for an outside assistant, the records set aside on 'same' are the rollover's second change, as leftovers no deploy reads are.",
         "cases": [
           {"why": "A record of the host in use counts.", "destinations": ["netlify"], "records": ["netlify"], "sectionIsPinned": true, "setAsideOnSame": []},
           {"why": "The older Netlify record of a course on Netlify counts, and stays where it is.", "destinations": ["netlify"], "records": ["legacyNetlify"], "sectionIsPinned": true, "setAsideOnSame": []},
@@ -29908,6 +29908,12 @@
           {"why": "An additional destination is in use too.", "destinations": ["local_folder", "cloudflare_pages"], "records": ["cloudflare_pages"], "sectionIsPinned": true, "setAsideOnSame": []},
           {"why": "One record of a host in use is enough; the other is still set aside.", "destinations": ["cloudflare_pages"], "records": ["netlify", "cloudflare_pages"], "sectionIsPinned": true, "setAsideOnSame": ["netlify"]},
           {"why": "A folder only: no record counts.", "destinations": ["local_folder"], "records": ["netlify", "cloudflare_pages"], "sectionIsPinned": false, "setAsideOnSame": ["netlify", "cloudflare_pages"]}
+        ],
+        "whenARecordCannotGo": [
+          {"why": "Moved to a folder; last year's Netlify record cannot be read.", "destinations": ["local_folder"], "record": "netlify", "state": "cannotBeRead", "website": "same", "rollsOver": true},
+          {"why": "Moved to Cloudflare; last year's Netlify record cannot be read.", "destinations": ["cloudflare_pages"], "record": "netlify", "state": "cannotBeRead", "website": "new", "rollsOver": true},
+          {"why": "Moved to a folder; last year's Netlify record is locked.", "destinations": ["local_folder"], "record": "netlify", "state": "locked", "website": "same", "rollsOver": false},
+          {"why": "Moved to Cloudflare; last year's Netlify record is locked.", "destinations": ["cloudflare_pages"], "record": "netlify", "state": "locked", "website": "new", "rollsOver": false}
         ]
       },
       "customDomain": {
@@ -30160,7 +30166,13 @@
           {"why": "Moved to a folder.", "destinations": ["local_folder"], "records": ["netlify"], "answer": "same", "says": "rolloverDeploysToAFolderFromTheMenu", "planLine": "menuRollOverDeploysToAFolder"},
           {"why": "Moved to a folder, and no answer given.", "destinations": ["local_folder"], "records": ["netlify"], "answer": null, "says": "rolloverDeploysToAFolderFromTheMenu", "planLine": "menuRollOverDeploysToAFolder"},
           {"why": "Still on last year's host.", "destinations": ["netlify"], "records": ["netlify"], "answer": "same", "says": "rolloverKeptTheSameWebsite", "planLine": null},
-          {"why": "Still on last year's host, and no answer given.", "destinations": ["netlify"], "records": ["netlify"], "answer": null, "says": "rolloverWebsiteQuestion", "planLine": null}
+          {"why": "Still on last year's host, and no answer given.", "destinations": ["netlify"], "records": ["netlify"], "answer": null, "says": "rolloverWebsiteQuestion", "planLine": null},
+          {"why": "Never deployed, on Netlify.", "destinations": ["netlify"], "records": [], "answer": "same", "says": "menuRollOverNotDeployedYet", "planLine": "menuRollOverNotDeployedYet"},
+          {"why": "Never deployed, on Netlify, and no answer given: not asked.", "destinations": ["netlify"], "records": [], "answer": null, "says": "menuRollOverNotDeployedYet", "planLine": "menuRollOverNotDeployedYet"},
+          {"why": "Never deployed, on Cloudflare.", "destinations": ["cloudflare_pages"], "records": [], "answer": "same", "says": "menuRollOverNotDeployedYet", "planLine": "menuRollOverNotDeployedYet"},
+          {"why": "Never deployed, on Cloudflare, and no answer given: not asked.", "destinations": ["cloudflare_pages"], "records": [], "answer": null, "says": "menuRollOverNotDeployedYet", "planLine": "menuRollOverNotDeployedYet"},
+          {"why": "A folder, and no record.", "destinations": ["local_folder"], "records": [], "answer": "same", "says": "rolloverDeploysToAFolderFromTheMenu", "planLine": "menuRollOverDeploysToAFolder"},
+          {"why": "A folder, no record, and no answer given: not asked.", "destinations": ["local_folder"], "records": [], "answer": null, "says": "rolloverDeploysToAFolderFromTheMenu", "planLine": "menuRollOverDeploysToAFolder"}
         ]
       },
       "whenTheRecordCannotBeUpdated": {
