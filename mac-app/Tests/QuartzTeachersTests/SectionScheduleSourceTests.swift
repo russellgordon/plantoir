@@ -382,6 +382,91 @@ final class SectionScheduleSourceTests: XCTestCase {
         }
     }
 
+    // MARK: - The contract's rules for files and sheets (#1177)
+
+    /// `rowsWithSeveralColumns.cases`: a sheet and a .csv file, read alike.
+    /// MUST FAIL with a row read whole.
+    func testTheFirstFilledCellOfEachRowIsTheDate() async throws {
+        let section: [String: Any] = try ScheduleRulesContractTests.section("rowsWithSeveralColumns")
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 4)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let rows: [String] = try XCTUnwrap(testCase["rows"] as? [String])
+            let expected: [String] = try XCTUnwrap(testCase["expectDates"] as? [String])
+            let table: String = rows.joined(separator: "\r\n")
+
+            let network: FakeFetch = FakeFetch(body: Data(table.utf8))
+            let fromSheet: SectionScheduleSource.Outcome = try await SectionScheduleSource.read(
+                fromGoogleSheetLink: "https://docs.google.com/spreadsheets/d/1AbC_dEf-123/edit",
+                fetch: { url in return network.answer(url) }
+            )
+            XCTAssertEqual(try dates(from: fromSheet), expected, "a sheet: \(name)")
+
+            let url: URL = try writeFile(named: "timetable.csv", contents: table)
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            XCTAssertEqual(try dates(from: try SectionScheduleSource.read(fromFileAt: url)), expected, "a file: \(name)")
+        }
+    }
+
+    /// `sheetsNotShared.cases`: a web page is not the sheet.
+    func testAWebPageIsASheetThatIsNotShared() throws {
+        let section: [String: Any] = try ScheduleRulesContractTests.section("sheetsNotShared")
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 3)
+        for testCase in cases {
+            let sent: String = try XCTUnwrap(testCase["sent"] as? String)
+            let expected: Bool = try XCTUnwrap(testCase["expectNotShared"] as? Bool)
+            XCTAssertEqual(SectionScheduleSource.looksLikeHTML(Data(sent.utf8)), expected, sent)
+        }
+    }
+
+    /// `files`, `problems` and `refusedForms`: the kinds read and refused,
+    /// and every sentence said about them.
+    func testTheFilesReadAndTheProblemsSaidAreTheContracts() throws {
+        let files: [String: Any] = try ScheduleRulesContractTests.section("files")
+        XCTAssertEqual(files["read"] as? [String], ["csv", "ics"])
+        let contents: [String: String] = ["csv": "2026-09-08", "ics": "DTSTART:20260908T090000Z"]
+        for kind in try XCTUnwrap(files["read"] as? [String]) {
+            let url: URL = try writeFile(named: "timetable." + kind, contents: try XCTUnwrap(contents[kind], kind))
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            XCTAssertEqual(try dates(from: try SectionScheduleSource.read(fromFileAt: url)), ["2026-09-08"], kind)
+        }
+
+        let problems: [String: Any] = try ScheduleRulesContractTests.section("problems")
+        let unsupported: String = try XCTUnwrap(problems["unsupportedFile"] as? String)
+        for name in try XCTUnwrap(files["refused"] as? [String]) {
+            let url: URL = try writeFile(named: name, contents: "2026-09-08")
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            XCTAssertThrowsError(try SectionScheduleSource.read(fromFileAt: url), name) { error in
+                XCTAssertEqual(error.localizedDescription, unsupported.replacingOccurrences(of: "{name}", with: name))
+            }
+        }
+
+        let said: [String: SectionScheduleSource.Problem] = [
+            "couldNotFetch": .couldNotFetch("{reason}"),
+            "couldNotReadFile": .couldNotReadFile("{name}", "{reason}"),
+            "noStartDatesInCalendar": .noStartDatesInCalendar("{name}"),
+            "sheetIsNotShared": .sheetIsNotShared,
+            "unsupportedFile": .unsupportedFile("{name}")
+        ]
+        for (key, problem) in said {
+            XCTAssertEqual(problem.sentence(noun: .class), problems[key] as? String, key)
+        }
+
+        let refusedForms: [String: Any] = try ScheduleRulesContractTests.section("refusedForms")
+        for form in try XCTUnwrap(refusedForms["inputs"] as? [String]) {
+            XCTAssertThrowsError(try SectionScheduleSource.read(fromTypedText: form), form)
+        }
+
+        // The line beside Choose a File is typed in the sheet itself.
+        let sheet: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("QuartzTeachers/Views/Section/SectionScheduleSheet.swift")
+        let caption: String = try XCTUnwrap(files["caption"] as? String)
+        XCTAssertTrue(try String(contentsOf: sheet, encoding: .utf8).contains("Text(\"" + caption + "\")"))
+    }
+
     // MARK: - A Google Sheet
 
     /// The address a teacher pastes is the one in their browser. The address

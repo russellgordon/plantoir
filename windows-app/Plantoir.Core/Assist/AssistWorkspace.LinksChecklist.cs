@@ -33,6 +33,9 @@ public sealed class LinksChecklistSheet
     public required IReadOnlyDictionary<string, string> RowTitles { get; init; }
     public required Func<string, string> NameOf { get; init; }
 
+    /// <summary>The place of the first class of the year, whose date a page no class uses takes (#1178).</summary>
+    public string? FirstClassPlace { get; init; }
+
     public HashSet<string> Going => LinksChecklist.Going(Rows, Ticks);
     public Dictionary<string, string> ComingWith => LinksChecklist.ComingWith(Rows, Ticks, Brings);
     public HashSet<string> Locked => LinksChecklist.Locked(Rows, Going, ComingWith);
@@ -53,9 +56,10 @@ public sealed class LinksChecklistSheet
 
     /// <summary>
     /// A row's second line. Coming with a ticked class wins (#398) and is
-    /// followed by the plain linkedFrom part only; a row under another row
-    /// says it goes when that page goes (#385, never "only"); otherwise its
-    /// date and, when set, the hidden class it is first used in.
+    /// followed by the plain linkedFrom part only. Otherwise (rowSays, #1178)
+    /// the date the page will have, or, while its own tick is off, the hidden
+    /// class it is first used in; then where it is linked from, a row under
+    /// another row saying it goes when that page goes (#385, never "only").
     /// </summary>
     public string SecondLine(LinksChecklistRow row)
     {
@@ -83,20 +87,39 @@ public sealed class LinksChecklistSheet
                                           : F(LinksChecklistWording.LinkedFromSeveral, from[0], from.Count - 1));
             return string.Join(" · ", parts);
         }
+        if (row.FirstUsedIn is { } first && !(Ticks.TryGetValue(key, out bool ownTick) && ownTick))
+            parts.Add(F(ClassPageSchemes.Say(Noun, LinksChecklistWording.FirstUsedIn, LinksChecklistWording.FirstUsedInForAMeeting), first));
+        else if (DateLine(row) is { } date)
+            parts.Add(date);
         var parents = row.DependsOn.Where(p => RowTitles.ContainsKey(LinksChecklist.Key(p))).ToList();
         if (parents.Count > 0)
             parts.Add(parents.Count == 1 ? F(LinksChecklistWording.LinkedFromRow, parents[0])
                                          : F(LinksChecklistWording.LinkedFromSeveralRows, parents[0], parents.Count - 1));
-        switch (row.Why)
-        {
-            case "keepsItsDate": parts.Add(LinksChecklistWording.KeepsItsDate); break;
-            case "datedByTheBuild": parts.Add(LinksChecklistWording.KeepsTheDateItHas); break;
-        }
-        if (row.FirstUsedIn is { } first) parts.Add(F(ClassPageSchemes.Say(Noun, LinksChecklistWording.FirstUsedIn, LinksChecklistWording.FirstUsedInForAMeeting), first));
-        else if (parents.Count == 0 && row.LinkedFrom is { Count: > 0 } linked)
+        else if (row.LinkedFrom is { Count: > 0 } linked)
             parts.Add(linked.Count == 1 ? F(LinksChecklistWording.LinkedFrom, linked[0])
                                         : F(LinksChecklistWording.LinkedFromSeveral, linked[0], linked.Count - 1));
         return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// The date the row's page will have (the mac's <c>dateLine(for:)</c>;
+    /// <c>linksChecklist.rowSays</c>), or null when the offer gives no reason
+    /// this app knows.
+    /// </summary>
+    private string? DateLine(LinksChecklistRow row)
+    {
+        string Naming(string template, string? place) => LinksChecklistWording.Fill(template,
+            new Dictionary<string, string> { ["name"] = NameOf(place ?? "") });
+        return row.Why switch
+        {
+            "dated" => Naming(LinksChecklistWording.DatedLike, row.ClaimedBy),
+            "datedByTheBuild" => Naming(LinksChecklistWording.AlreadyDatedLike, row.ClaimedBy),
+            "datedAsTheFirstClass" => Naming(ClassPageSchemes.Say(Noun, LinksChecklistWording.DatedAsTheFirstClass,
+                                                                  LinksChecklistWording.DatedAsTheFirstClassForAMeeting), FirstClassPlace),
+            "keepsItsDate" => LinksChecklistWording.KeepsItsDate,
+            "structuralNeverDated" or "noClassToDateFrom" or "classNeverDated" => LinksChecklistWording.KeepsTheDateItHas,
+            _ => null,
+        };
     }
 }
 
@@ -208,6 +231,7 @@ public sealed partial class AssistWorkspace
             BringsCount = counts,
             RowTitles = kept.ToDictionary(r => LinksChecklist.Key(r.Place), r => titles.RowTitle(r.Place, r.Title), StringComparer.Ordinal),
             NameOf = place => titles.Name(place),
+            FirstClassPlace = offer.FirstClassPlace,
         };
     }
 

@@ -128,4 +128,48 @@ public sealed class LinksChecklistNamingContractTests : IDisposable
         if (c["thenWithout"] is { } without)
             RowTitlesHold(c["expectRowTitlesThen"], Open(c, without.ToString()));
     }
+
+    // ---- rowSays: the date each page will have (#1178) ----------------------
+
+    private static JsonNode RowSays => ContractLoader.LoadJson("shared-rules.json")["linksChecklist"]!["rowSays"]!;
+
+    public static IEnumerable<object[]> RowSaysCases() =>
+        ContractLoader.LoadJson("shared-rules.json")["linksChecklist"]!["rowSays"]!["cases"]!.AsArray()
+            .Select(c => new object[] { c!["name"]!.ToString() });
+
+    /// <summary>
+    /// <c>linksChecklist.rowSays.cases</c>, run as its <c>howTheCaseRuns</c>
+    /// says: the offer is read from its file, so the class each page takes its
+    /// date from, and the first class, must be read too.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(RowSaysCases))]
+    public void ARowSaysTheDateItsPageWillHave(string name)
+    {
+        var says = RowSays;
+        var c = says["cases"]!.AsArray().First(x => x!["name"]!.ToString() == name)!;
+        LayOut(says);
+        string configuration = Path.Combine(Course, "course_config.json");
+        File.WriteAllText(configuration, File.ReadAllText(configuration)
+            .Replace("\"num_sections\"", $"\"class_noun\":\"{c["noun"]}\",\"num_sections\""));
+        var row = JsonNode.Parse(c["row"]!.ToJsonString())!.AsObject();
+        string place = row["place"]!.ToString();
+        row["title"] = place.Split('/')[^1];
+        string path = LinksChecklistOffer.PathFor(Course, 1);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, new JsonObject
+        {
+            ["version"] = 1, ["course"] = "ICS3U", ["section"] = 1, ["buildId"] = "b",
+            ["firstClass"] = JsonNode.Parse(says["firstClass"]!.ToJsonString()), ["pages"] = new JsonArray(row),
+        }.ToJsonString());
+
+        var sheet = new AssistWorkspace(_folder, new FakeLauncher()).OpenLinksChecklist(LinksChecklistOffer.Read(path)!);
+        var shown = Assert.Single(sheet.Rows);
+        sheet.Ticks[LinksChecklist.Key(place)] = c["ticked"]!.GetValue<bool>();
+
+        var wording = ContractLoader.LoadJson("shared-rules.json")["linksChecklist"]!["wording"]!;
+        var parts = c["expectSecondLine"]!.AsArray().Select(part => wording[part!["wording"]!.ToString()]!.ToString()
+            .Replace("{name}", StartOfYearWording.PageName(part["name"]?.ToString() ?? "")));
+        Assert.Equal(string.Join(" · ", parts), sheet.SecondLine(shown));
+    }
 }

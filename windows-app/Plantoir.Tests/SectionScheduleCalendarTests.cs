@@ -90,7 +90,7 @@ END:VCALENDAR";
         {
             File.WriteAllText(icsPath, ics);
             var ex = Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadFromFile(icsPath));
-            Assert.Contains("No start dates were found", ex.Message);
+            Assert.Equal(SectionScheduleSource.NoStartDatesInCalendar(Path.GetFileName(icsPath)), ex.Message);
         }
         finally
         {
