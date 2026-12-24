@@ -262,7 +262,7 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         // section list; replacing a section that is there never writes them.
         if (does == "addsTheSection")
         {
-            Assert.Equal([1], JsonNode.Parse(there["course_config.json"])!["section_numbers"]!.AsArray().Select(number => number!.GetValue<int>()));
+            Assert.Equal(new[] { 1 }, JsonNode.Parse(there["course_config.json"])!["section_numbers"]!.AsArray().Select(number => number!.GetValue<int>()));
             there["course_config.json"] = Settings;
         }
         Assert.Equal(Archived, there);
