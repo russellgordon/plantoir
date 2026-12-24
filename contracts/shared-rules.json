@@ -30114,7 +30114,7 @@
         ]
       },
       "whenTheRecordCannotBeUpdated": {
-        "note": "#958 (Russell, 2026-12-23, rulings 147 and 176): the old website's record of published pages (file-formats.json -> publishedPagesRecord) is there and cannot be changed. The rollover stops with NOTHING changed and says the sentence whole, with nothing before or after it and no file's name. From the menu, the assistant's window and an outside assistant, whether or not a date changes. locked: what cannot be changed, in the section's .publish_state.",
+        "note": "#958 (Russell, 2026-12-23, rulings 147, 176 and 196): the old website's record of published pages (file-formats.json -> publishedPagesRecord) is there and cannot be changed. The rollover stops with NOTHING changed and says the sentence whole, with nothing before or after it and no file's name. From the menu, the assistant's window and an outside assistant, whether or not a date changes. locked: what cannot be changed, in the section's .publish_state.",
         "says": "wording.rolloverCouldNotUpdateThePublishedPagesRecord",
         "cases": [
           {"why": "One file of the record is locked.", "locked": "aFileOfTheRecord"},

@@ -402,7 +402,7 @@
     "rolloverCouldNotTell" : "I could not read the file that records which website this section deploys to, so I could not tell whether the section is still tied to the old website. Nothing about its website was changed.\n\nWait for the working folder to finish syncing, then ask me again to roll the section over and start a new website.",
     "rolloverCouldNotTellFromTheMenu" : "Plantoir could not read the file that records which website this section deploys to, so it could not tell whether the section is still tied to the old website. Nothing about its website was changed.\n\nWait for the working folder to finish syncing, then roll the section over again and choose A new address.",
     "rolloverCouldNotTurnOffTheScheduledPublish" : "This section was also set to deploy on its own, and Plantoir could not turn that off. It may still try to deploy, and it has no way to ask what the new website should be called — turn it off from the section's menu.",
-    "rolloverCouldNotUpdateThePublishedPagesRecord" : "Nothing was changed, because Plantoir could not update the old website's record of published pages. Try again in a moment.",
+    "rolloverCouldNotUpdateThePublishedPagesRecord" : "Nothing was changed, because Plantoir could not update the old record of published pages. Try again in a moment.",
     "rolloverDeploysToAFolderFromTheMenu" : "This section deploys to a folder, so where it deploys is unchanged. Nothing goes out until you deploy.",
     "rollOverDomainBack" : "Back",
     "rollOverDomainChange" : "Change it",

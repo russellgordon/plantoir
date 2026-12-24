@@ -2838,7 +2838,7 @@ nonisolated enum AssistWording {
     /// changed, so the rollover stopped (#958; Russell's words of
     /// 2026-12-23), from the menu and from the assistant.
     static let rolloverCouldNotUpdateThePublishedPagesRecord: String =
-        "Nothing was changed, because Plantoir could not update the old website's record of "
+        "Nothing was changed, because Plantoir could not update the old record of "
         + "published pages. Try again in a moment."
 
     /// The finished line for a section that deploys only to a folder, in
