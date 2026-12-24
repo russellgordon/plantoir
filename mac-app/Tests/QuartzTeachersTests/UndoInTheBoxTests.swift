@@ -289,7 +289,6 @@ final class UndoInTheBoxTests: XCTestCase {
         XCTAssertEqual(undoManager.groupingLevel, 0, "a group was left open")
         undoManager.groupsByEvent = false
         undoManager.beginUndoGrouping()
-        editor.breakUndoCoalescing()
         edit()
         editor.breakUndoCoalescing()
         undoManager.endUndoGrouping()
@@ -848,7 +847,7 @@ final class UndoInTheBoxTests: XCTestCase {
 
     /// Runs the main actor's other work until `isTrue`, so that a closed
     /// window is really let go of.
-    func waitForRelease(_ what: String, until isTrue: @escaping () -> Bool) async throws {
+    func waitForTheMainActor(_ what: String, until isTrue: @escaping () -> Bool) async throws {
         let end: Date = Date().addingTimeInterval(10)
         while Date() < end {
             if isTrue() {
@@ -879,7 +878,7 @@ final class UndoInTheBoxTests: XCTestCase {
     /// to undo.
     func testABoxHasNoUndoOfTheTypingInAClosedWindow() async throws {
         let isGone: () -> Bool = try closeAWindowBeingTypedIn()
-        try await waitForRelease("the first window is let go of", until: isGone)
+        try await waitForTheMainActor("the first window is let go of", until: isGone)
 
         let window: NSWindow = shown(OneBoxPage(), size: NSSize(width: 400, height: 200))
         defer {
@@ -896,6 +895,85 @@ final class UndoInTheBoxTests: XCTestCase {
         XCTAssertEqual(editor.string, "")
         choose("undo", in: editor)
         XCTAssertEqual(editor.string, "")
+    }
+
+    /// A field that types into the window's own undo manager, as a field may
+    /// ask to.
+    final class FieldWithTheWindowsUndo: NSTextField {
+
+        // MARK: - Functions
+
+        @objc(undoManagerForTextView:)
+        func undoManagerOfTheWindow(for textView: NSTextView) -> UndoManager? {
+            return window?.undoManager
+        }
+    }
+
+    /// The window's own Undo holds other work: entering a field that uses it
+    /// leaves it alone.
+    func testEnteringAFieldKeepsTheWindowsOwnUndo() throws {
+        let window: NSWindow = shown(OneBoxPage(), size: NSSize(width: 400, height: 200))
+        defer {
+            window.makeFirstResponder(nil)
+            window.orderOut(nil)
+            window.close()
+        }
+        _ = try theOnlyBox(in: window)
+        let field: FieldWithTheWindowsUndo = FieldWithTheWindowsUndo(string: "x")
+        window.contentView?.addSubview(field)
+        let windowsUndo: UndoManager = try XCTUnwrap(window.undoManager)
+        windowsUndo.registerUndo(withTarget: self) { (_: UndoInTheBoxTests) in }
+
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        XCTAssertTrue(editor.isFieldEditor)
+        XCTAssertTrue(editor.undoManager === windowsUndo, "the field has an Undo of its own, so this checks nothing")
+        XCTAssertTrue(windowsUndo.canUndo, "the window's own Undo was emptied")
+    }
+
+    /// A suggested name pressed while the name is being typed is one more
+    /// step in the box: Undo and Redo go through it, and never raise.
+    func testUndoAfterASuggestedNameIsPressed() throws {
+        let suggested: String = try XCTUnwrap(CourseNameCatalog.names(forCode: "SCH3U")).short
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = root
+        let window: NSWindow = shown(
+            NewCourseWizardView(courseCode: "SCH3U").environment(workspace), size: NSSize(width: 800, height: 1600)
+        )
+        window.title = "New Course " + root.lastPathComponent
+        defer {
+            window.makeFirstResponder(nil)
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+        }
+        let placeholder: String = CourseConfiguration.courseNameWhenEmpty(courseCode: "SCH3U")
+        var nameBox: NSTextField? = nil
+        try wait("the name box is drawn", until: {
+            for box in boxes(in: window.contentView) {
+                if let field = box as? NSTextField, field.placeholderString == placeholder {
+                    nameBox = field
+                }
+            }
+            return nameBox != nil
+        })
+        XCTAssertTrue(window.makeFirstResponder(nameBox))
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        try type("My own name", into: editor)
+        try wait("the suggestion can be pressed", until: {
+            return AccessibilityTree.press(identifiedAs: "suggestedShortNameButton", inWindowTitled: window.title) == [.success]
+        })
+        try wait("the box has the suggested name", until: { return editor.string == suggested })
+        XCTAssertTrue(window.firstResponder === editor, "the box lost the keyboard, so this checks nothing")
+
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, "My own name")
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, "")
+        choose("redo", in: editor)
+        XCTAssertEqual(editor.string, "My own name")
+        choose("redo", in: editor)
+        XCTAssertEqual(editor.string, suggested)
     }
 
     /// The footer changed by something else while it is being typed in: the

@@ -147,6 +147,7 @@ final class UndoListener: NSObject {
         }
         // The window's own holds other work, such as the footer's typing.
         if let undoManager = editor.undoManager, undoManager !== window.undoManager {
+            editor.breakUndoCoalescing()
             undoManager.removeAllActions()
         }
     }
