@@ -1,4 +1,5 @@
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
 
@@ -444,6 +445,35 @@ public sealed class InsertClassesTests : IDisposable
         string created = File.ReadAllText(ClassPath("Unit 2, Day 1"));
         Assert.Contains("publish: false", created);
         Assert.Contains("## Agenda", created);
+    }
+
+    /// <summary>
+    /// Ruling 221.8: a new page is hidden until the teacher publishes it, in
+    /// the plan and in the answer, once each, for one page and for several.
+    /// The plan says it in a club too, and the sentences are the contract's.
+    /// </summary>
+    [Theory]
+    [InlineData(1, "makeRoomPlanNewPage", "madeRoomNewPageIsHidden")]
+    [InlineData(2, "makeRoomPlanNewPages", "madeRoomNewPagesAreHidden")]
+    public void MakingRoomSaysANewPageIsHiddenUntilYouPublishIt(int count, string planKey, string answerKey)
+    {
+        var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
+        FourClasses();
+        var workspace = Open();
+        var plan = workspace.PlanInsertClasses("ICS3U", 1, unit: 2, atDay: 1, count: count);
+
+        Assert.Equal(count, plan.Added.Count);
+        foreach (var noun in new[] { ClassNoun.Class, ClassNoun.Meeting })
+            Assert.Equal(wording[planKey]!.ToString(), plan.Describe(noun).Split('\n')[2]);
+
+        string answered = workspace.ApplyInsertClasses(plan).Message;
+
+        string hidden = wording[answerKey]!.ToString();
+        string lookItOver = wording["lookTheSectionOverBeforePublishing"]!.ToString();
+        Assert.StartsWith(AssistWording.MadeRoom(count, "Unit 2, Day 1") + " ", answered, StringComparison.Ordinal);
+        Assert.EndsWith($". {hidden} {lookItOver}", answered.Split("\n\n")[0], StringComparison.Ordinal);
+        Assert.Equal(2, answered.Split(" hidden").Length);
+        Assert.Equal(2, answered.Split(lookItOver).Length);
     }
 
     [Fact]

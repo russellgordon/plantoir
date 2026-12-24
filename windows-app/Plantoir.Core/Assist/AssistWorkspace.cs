@@ -5256,7 +5256,8 @@ public sealed partial class AssistWorkspace
                 (Created > 0 ? AssistWording.MadeRoom(Created, plan.PositionTitle) + " " : "") +
                 $"Renamed {Renamed}, moved {Moved} onto " +
                 $"later class days, and updated {Links} link" +
-                $"{(Links == 1 ? "" : "s")}. The new pages are unpublished until you write them. " +
+                $"{(Links == 1 ? "" : "s")}. " +
+                (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " " +
                 AssistWording.LookTheSectionOverBeforePublishing;
             said += leftUndone;
 

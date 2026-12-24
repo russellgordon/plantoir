@@ -5715,7 +5715,7 @@ contradicted "on every PLAN that moves other classes" above.
 property). The model's copy gets the class form, as the mac's `makeRoomPlan`
 does. The card gets the course's noun on the assistant's card, or the
 `FromTheMenu` twin on the menu's card, and never both. `InsertPlan.Describe`
-stays pure. Its "New, and unpublished until you write it" line already says
+stays pure. Its "New, and hidden until you publish it:" line already says
 the new pages start hidden, so the mac's separate line was not copied. Pinned
 by `InsertClassesTests.TheAssistantsCardSaysUndoWillNotTakeItBack_WhenOtherClassesMove`,
 `NoUndoWarningWhenNothingElseMoves` and `TheMenusCardSaysItsOwnTwinAndNotTheAssistants`,

@@ -79,7 +79,7 @@ public sealed class InsertPlan
             : AssistWording.WouldMakeRoom(Added.Count, PositionTitle, CourseCode, section));
         lines.Add("");
 
-        lines.Add($"New, and unpublished until you write {(Added.Count == 1 ? "it" : "them")}:");
+        lines.Add(Added.Count == 1 ? AssistWording.MakeRoomPlanNewPage : AssistWording.MakeRoomPlanNewPages);
         foreach (var added in Added)
             lines.Add($"  {added.Title}  ({DateText.Iso(added.Date)} {added.Date.DayOfWeek})");
 
