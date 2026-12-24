@@ -131,6 +131,9 @@ struct DeployingSettingsView: View {
         // the pane is opened on purpose. Never cleared from here.
         .task {
             await cloudflareToken.check()
+        }
+        // Beside the other, not after it: offline, one may take many seconds.
+        .task {
             await netlifyToken.check()
         }
         .onDisappear {

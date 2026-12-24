@@ -852,8 +852,7 @@ delete_token_keychain() {
 }
 # Does Netlify take this pasted token? Through http_answer (below), so the
 # token reaches curl on its standard input, never in its arguments, where
-# `ps` shows it to every program on the Mac (#696, review W3). A yes is any
-# 2xx, as curl -f's was.
+# `ps` shows it to every program on the Mac (#696, review W3).
 # Whether Netlify takes a token, through token_answer_word, the one classifier
 # (#716, #923): 0 when it says yes, 1 when it says no, 2 when it could not be
 # asked (no connection, or a network's own sign-in page answering 200).
@@ -932,6 +931,11 @@ validate_cf_token() {
     refused) return 1 ;;
     *) return 2 ;;
   esac
+  # Accepted, and Cloudflare's own status says it has ended or is turned off:
+  # refused, as Settings refuses it (token_settings_check).
+  case "$(cloudflare_token_status_word "$body")" in
+    expired|disabled) return 1 ;;
+  esac
   ends="$(cloudflare_token_end "$body")"
   PASTED_TOKEN_ENDS="${ends:-none}"
   return 0
@@ -958,8 +962,8 @@ validate_cf_token() {
 # 1000 "Invalid API Token"), and a saved token that can never be accepted must
 # not be kept for ever behind a sentence about the connection.
 #
-# The PASTE checks are deliberately simpler: a paste that is refused is not
-# saved, so it costs nothing beyond being asked again on the next deploy.
+# The paste checks read the same classifier since #923 (validate_token,
+# validate_cf_token): a paste nobody answered about is never called refused.
 # Since #696 a paste is tidied first (tidy_pasted_token) and, for a section
 # that has deployed before, checked against that section's own website
 # before it is saved (site_reachability).
@@ -1070,13 +1074,33 @@ p = pathlib.Path(sys.argv[1])
 try:
     data = json.loads(p.read_text(encoding="utf-8"))
     tokens = data.get("tokens") or {}
-    if "netlify" in tokens:
-        tokens.pop("netlify", None)
-        if tokens:
-            data["tokens"] = tokens
-            p.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        else:
-            p.unlink()
+    changed = "netlify" in tokens
+    tokens.pop("netlify", None)
+
+    # The plain form too: every key read_legacy_token_plain would read, or a
+    # removed token would still be the one the next deploy uses.
+    def without_plain_tokens(value):
+        global changed
+        if isinstance(value, list):
+            return [without_plain_tokens(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        kept = {}
+        for key, item in value.items():
+            named = "netlify" in key.lower() or key in ("NETLIFY_AUTH_TOKEN", "netlify_token", "token")
+            if named and isinstance(item, str):
+                changed = True
+            else:
+                kept[key] = without_plain_tokens(item)
+        return kept
+
+    data = without_plain_tokens(data)
+    if not data.get("tokens"):
+        data.pop("tokens", None)
+    if changed and data:
+        p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    elif changed:
+        p.unlink()
 except Exception:
     pass
 PY
@@ -1561,6 +1585,9 @@ run_token_mode() {
       from_the_old_file="true"
     fi
     if [[ -z "$saved_token" ]]; then
+      # A store that is locked or did not answer is not an empty one (#1129):
+      # no line at all, which the app reads as "could not check just now".
+      if [[ "$(token_store_answer "$target")" != "notSaved" ]]; then exit 1; fi
       token_mode_answer false notSaved - - ""
       exit 0
     fi
@@ -3666,45 +3693,32 @@ if [[ -n "$TOKEN" ]]; then
   esac
 fi
 
-# If legacy file exists, try to migrate it (XOR+base64 scheme first)
-if [[ -f "$TOKENS_FILE" ]]; then
-  migrated="false"
-
-  if [[ -z "$TOKEN" ]]; then
-    if decoded="$(read_legacy_token_xor || true)"; then
-      if [[ -n "${decoded:-}" ]] && validate_token "$decoded"; then
-        set_token_keychain "$decoded"
-        TOKEN="$decoded"
-        echo "🔐 Migrated Netlify token (obfuscated) into macOS Keychain."
-        prune_legacy_netlify_entry
-        migrated="true"
-      fi
-    fi
-  fi
-
-  # Fallback: plain legacy heuristics
-  if [[ "$migrated" != "true" && -z "$TOKEN" ]]; then
-    legacy_plain="$(read_legacy_token_plain || true)"
-    _paste_answer=1
-    if [[ -n "${legacy_plain:-}" ]]; then
-      _paste_answer=0
-      validate_token "$legacy_plain" || _paste_answer=$?
-    fi
-    if [[ "$_paste_answer" == "0" ]]; then
-      set_token_keychain "$legacy_plain"
-      TOKEN="$legacy_plain"
-      echo "🔐 Migrated Netlify token into macOS Keychain."
-      prune_legacy_netlify_entry
-    elif [[ -z "${legacy_plain:-}" ]]; then
-      echo "ℹ️ Legacy tokens file found, but no Netlify token key detected."
-    elif [[ "$_paste_answer" == "2" ]]; then
-      # Not heard is not refused (#923): the old file keeps its token.
+# With no token in the store, the one a folder's old tokens file still holds
+# is moved there, whichever of its two forms it is in (#923, #926). Read and
+# judged once: a yes moves it, a no says so, and no answer keeps the file and
+# stops, because not heard is not refused. The file is emptied only after the
+# store has the token, so a store that refuses to keep it loses nothing.
+if [[ -z "$TOKEN" && -f "$TOKENS_FILE" ]]; then
+  _old_token="$(old_tokens_file_token)"
+  if [[ -z "$_old_token" ]]; then
+    echo "ℹ️ Legacy tokens file found, but no Netlify token key detected."
+  else
+    _paste_answer=0
+    validate_token "$_old_token" || _paste_answer=$?
+    if [[ "$_paste_answer" == "2" ]]; then
+      _old_token=""
       say_netlify_was_not_reached
       exit 1
-    else
+    elif [[ "$_paste_answer" != "0" ]]; then
       echo "⚠️ Legacy token value found, but it is invalid."
+    else
+      set_token_keychain "$_old_token" || { _old_token=""; say_token_not_saved couldNotSave "Netlify"; exit 1; }
+      TOKEN="$_old_token"
+      echo "🔐 Migrated Netlify token into macOS Keychain."
+      prune_legacy_netlify_entry
     fi
   fi
+  _old_token=""
 fi
 
 # If still no token, prompt user to create one (quote-safe via here-doc)

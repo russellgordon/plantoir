@@ -63,5 +63,135 @@
    "testEveryAnswerShowsTheContractsWords"
   ],
   "breaks": "#924: no answer is told as refused"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "before == .refused {\n            return .refused",
+  "replace": "before == .refused {\n            return .saved",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testWhatAnAnswerLeavesKnown"
+  ],
+  "breaks": "the store saying a token is there takes back a refusal"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "if learnedBefore == timesLearned {",
+  "replace": "if learnedBefore >= 0 {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testReadingAsksTheStoreAloneAndNeverUndoesTheSettingsPane"
+  ],
+  "breaks": "a slow reading undoes what the Settings pane learned"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+  "find": "accountID: cloudflareAccountID, tokens: tokens\n        )\n        if let need",
+  "replace": "accountID: cloudflareAccountID, tokens: .unknown\n        )\n        if let need",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheButtonTheScheduleAndTheAssistantAskOneRule"
+  ],
+  "breaks": "a deploy set for later no longer asks the one rule about the token"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift",
+  "find": "result.isAboutTheDestination, !result.isAboutAnAccount",
+  "replace": "result.isAboutTheDestination",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryWayToDeployHandsOverTheTokens"
+  ],
+  "breaks": "a missing account is an alert again"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+  "find": "accountsFromSettings: !unattended,",
+  "replace": "accountsFromSettings: false,",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testADeployInTheAppNeverAsksForAToken"
+  ],
+  "breaks": "a deploy in the app asks for a token part-way"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountWording.swift",
+  "find": "return cloudflareToken == .saved ? rowConnected : nil",
+  "replace": "return rowConnected",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryAccountRowCaseAndWord"
+  ],
+  "breaks": "the Account row claims a connection nobody knows of"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
+  "find": "if editHasEnded || hasACharacterNoAccountIDHas(typed) {",
+  "replace": "if editHasEnded {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryAccountIDBoxCase"
+  ],
+  "breaks": "a space in the Account ID is not marked at once"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift",
+  "find": "if !CourseConfiguration.canBeAnAddress(",
+  "replace": "if CourseConfiguration.canBeAnAddress(",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheCustomAddressBanner"
+  ],
+  "breaks": "the custom address banner is for the wrong addresses"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "return hasSavedToken && status != .noWorkingFolder",
+  "replace": "return hasSavedToken",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testNoButtonIsOfferedThatCannotWork"
+  ],
+  "breaks": "Remove Token can be pressed with no working folder"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "        pasteForTheSheet = pasted\n",
+  "replace": "",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testTheQuestionTakesTheBoxsPlaceAndGivesItBack"
+  ],
+  "breaks": "the box comes back empty after a question"
  }
 ]

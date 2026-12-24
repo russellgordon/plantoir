@@ -180,6 +180,11 @@ final class DeployTokenPanel {
     /// New Token can hand it over again. Cleared by either answer.
     @ObservationIgnored private var heldPaste: String? = nil
 
+    /// What the sheet's box holds when it comes back after a question about
+    /// the class websites: what was pasted, or "Save again" would have
+    /// nothing to send. Kept in memory while the sheet is up, never longer.
+    @ObservationIgnored private(set) var pasteForTheSheet: String = ""
+
     /// True while Remove Token's question is open.
     var isAskingToRemove: Bool = false
 
@@ -226,15 +231,46 @@ final class DeployTokenPanel {
         return nil
     }
 
-    /// Whether a token is saved, as far as the last answer knows.
+    /// Whether a token is saved: from this pane's last answer, or before its
+    /// first one from what the token store said when the folder opened, so a
+    /// teacher with no token is not shown Change Token… for a moment.
+    var knownToBeSaved: Bool? {
+        if let knowsATokenIsSaved {
+            return knowsATokenIsSaved
+        }
+        switch states.tokens.state(of: destination) {
+        case .saved, .refused:
+            return true
+        case .notSaved:
+            return false
+        case .unknown:
+            return nil
+        }
+    }
+
     var hasSavedToken: Bool {
-        return knowsATokenIsSaved == true
+        return knownToBeSaved == true
+    }
+
+    /// Whether Remove Token can do anything: a token, and a working folder
+    /// whose launcher can remove it.
+    var canRemove: Bool {
+        return hasSavedToken && status != .noWorkingFolder
+    }
+
+    /// Whether Change Token… can be pressed: not without a working folder,
+    /// nor while nobody yet knows whether there is one to change.
+    var canChange: Bool {
+        if status == .noWorkingFolder {
+            return false
+        }
+        return knownToBeSaved != nil || status != .checking
     }
 
     /// True when there is known to be no token: the pane says "None yet" and
     /// offers Add Token… only.
     var hasNoToken: Bool {
-        return knowsATokenIsSaved == false
+        return knownToBeSaved == false
     }
 
     /// Whether the status line says anything the row above it does not.
@@ -270,6 +306,7 @@ final class DeployTokenPanel {
         sheetProblem = nil
         sheetProblemIsTheToken = false
         isAdding = hasNoToken
+        pasteForTheSheet = ""
         isShowingChange = true
     }
 
@@ -301,6 +338,7 @@ final class DeployTokenPanel {
             hadATokenBeforeTheChange = hasSavedToken
         }
         isSaving = true
+        pasteForTheSheet = pasted
         sheetProblem = nil
         let arguments: [String] = DeployTokenLauncher.arguments(
             action: "save", destination: destination,
@@ -310,6 +348,7 @@ final class DeployTokenPanel {
         isSaving = false
         if answer.saved {
             heldPaste = nil
+            pasteForTheSheet = ""
             closeTheQuestion()
             isShowingChange = false
             status = .answered(answer)
@@ -380,6 +419,7 @@ final class DeployTokenPanel {
         let count: Int = unreachablePlaces.count
         let wereUnchecked: Bool = uncheckedPlaces != nil
         heldPaste = nil
+        pasteForTheSheet = ""
         closeTheQuestion()
         pendingUnreachableCount = 0
         isShowingChange = false
@@ -429,6 +469,7 @@ final class DeployTokenPanel {
             return
         }
         heldPaste = nil
+        pasteForTheSheet = ""
         closeTheQuestion()
         sheetProblem = nil
         isShowingChange = false

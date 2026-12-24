@@ -5,7 +5,6 @@ Started 02:43 on 2026-12-24, hard stop 06:43. Branch `batch/mac-3d-1-2` from `or
 ## Where the tree had moved from the brief
 - `placeSection`, the three-button question sheet (`FactsQuestion.otherAction`) and the one mark (`RefusedEntry`, #1154) were already there. The mark's timing (at once, or on leaving the box) is 3d-3's.
 - The app folder is `mac-app/QuartzTeachers`; line numbers in `deploy.sh` were a few off, every name held.
-- `deployWithoutAnAccountID` and `wizardAccountID` in `app-rules.json` are untouched: 3d-3 takes them away with the alert.
 
 ## Decisions
 - **One button.** The window's button is Save for a first token and for a change (`changeConfirm`). The accepted sentence ends "then choose Save again", which would be untrue beside "Check and Save".
@@ -14,15 +13,22 @@ Started 02:43 on 2026-12-24, hard stop 06:43. Branch `batch/mac-3d-1-2` from `or
 - `tokenCannotUseAccount` does not grey Deploy: no accepted banner says it.
 - `problemSitesNotChecked` is gone: its question replaced it.
 - T6 (#923): no trail line is written for a refusal at a deploy's paste.
-- The question sheets stand over the Add Token window, as the alert they replace did. HIG, Sheets, read live 2026-12-24: "Display only one sheet at a time from the main interface." The window has to stay, because Try Again shows its progress there. HIG, Alerts: "Always place the default button on the trailing side of a row"; "up to three buttons".
+- HIG, Sheets, read live 2026-12-24, whole: "Display only one sheet at a time from the main interface. … If something people do within a sheet results in another sheet appearing, close the first sheet before displaying the new one. If necessary, you can display the first sheet again after people dismiss the second one." So a question about the class websites takes the paste box's place in the one sheet, and the box comes back with what was pasted (review LOW 3). HIG, Alerts: "Always place the default button on the trailing side of a row"; "up to three buttons".
 - HIG, Text fields: "Always use a secure text field when your app asks for sensitive data."
-- `DeployAccountNeed` is the rule for 3d-3. Nothing calls it yet; its cases are pinned.
 
-## Not in this piece (3d-3)
-The Account row, the greyed Deploy and its banners in the section, the end of "Cannot Deploy Yet", the timing of the invalid mark, and the custom address.
+## 3d-3: Course Settings, Deploy and the banners (03:01 on 2026-12-24, hard stop 07:01)
+- **Where the tree had moved.** `SectionDetailView.swift` is about 450 lines shorter than the brief's numbers (alert 1121, rule 1422, `whatADeployUses` 2457). The custom address box already keeps what was typed and is marked at the right moment (#595, #1154), so only the Account ID box's timing was left. A folder that cannot be used already greyed Deploy.
+- **Known without the network:** `deploy.sh --token saved` (new) asks the store alone. `DeployTokenStates` keeps the answer in memory, read when a folder opens and before and after each deploy; the Settings pane hands over its own answers.
+- **No question part-way:** `--accounts-from-settings` (new), so a token refused while a deploy runs stops it with "Plantoir needs your Netlify token to deploy. Add it in Settings." instead of opening the paste window. 3d-1 had taken this as done; it was not.
+- **"Cannot Deploy Yet" stays for:** a deploy folder not chosen or gone, settings that cannot be read, a course kept for reference, one being copied, renamed or restored, and one busy in another program.
+- `deployWithoutAnAccountID`, `wizardAccountID` and `accountIDCanWait` are out of `app-rules.json`. Neither Create nor Save is held back by an account.
+- The row, with an ID and a token not yet known: no value, because neither accepted value would be true.
+- HIG, Popovers, read live: "a popover generally closes when people click or tap outside its bounds"; "If you need to warn people, use an alert instead": the ⓘ only explains.
+
+**Set aside.** (1) A custom address that cannot be one, written by hand or by an older Plantoir: the banner says so, but `build_site.py` still bakes it into the pages as R43-65 says it should not. (2) Settings refuses the old tokens file's token ("None yet") and the store question then says it is there: Deploy is not greyed and the deploy stops with its sentence. (3) A refusal learned in Settings is forgotten at a quit. (4) The Save notice about a deploy set for later names a missing Account ID, not a missing token: no clause was accepted for it.
 
 ## Words Help still has to change (#839; not changed here)
-`help/pages/deploy-tokens.md` lines 31, 47 and 80, `deploy-failed.md` line 69, `cloudflare.md` line 30: each says a deploy asks for a token, or "Not connected".
+`help/pages/deploy-tokens.md` lines 31, 47 and 80, `deploy-failed.md` line 69, `cloudflare.md` lines 30 and 85 (an alert for a missing Account ID), `deploy.md` line 80 (the same), `destinations.md` line 41 (the ID in Course Settings): each says a deploy asks for a token, or "Not connected".
 
 ## What Windows must write (3d-4, 3d-5)
 Contract: `shared-rules.json` > `deployTokens` unless named.
@@ -39,9 +45,28 @@ Contract: `shared-rules.json` > `deployTokens` unless named.
 | `trail.lines.changedUnchecked` | the pane's model (#921) | the trail lines |
 | the pane: Cloudflare first, "None yet" and Add Token…, dots, no footer sentence; Remove, unreachable and not-checked questions as rows | `Views/DeployingSettingsPane.cs`, `Views/CredentialRequestPanel.cs` | the pane's UI class; then `help/controls.json` `windows` entries |
 
+### For 3d-5, from 3d-3 and the review
+
+| Contract row | Windows file and function | Test to write |
+|---|---|---|
+| `launcherMode` "saved"; `answerShape.answer` "notChecked"; status gives no line when the store did not answer | `deploy.ps1`: `Invoke-TokenCheck`, a read of Credential Manager that takes no secret | the token-mode class: nothing saved, saved, store silent, old file |
+| `partWay` (flag, two lines) | `deploy.ps1`: before both pastes and the Account ID; the app's deploy arguments; `FailureExplainer.cs` | both services, token missing and token refused; nothing is asked |
+| `deployGreyed.rule`: states kept | `Core/Models/DeployTokenStates.cs` (new) | what each answer leaves known |
+| the one rule at every way in | `SectionDetailView.xaml.cs` (Deploy greyed, banner; the refusal dialog goes for an account), the schedule dialog, `AssistWorkspace.cs` near 1657, `ScheduledDeploy` | one test that all four say the same text |
+| `accountRow` (7 cases, words) | `Views/PublishingChoiceView.cs`; `DeployingSettings.ShownWhenEmpty` goes | every case; `NewCourseDialog.cs` shows no account |
+| `accountIDBox.markedCases` (7) | `Views/DeployingSettingsPane.cs` | every case |
+| `customAddressNotValid` | the section's banner, after a deploy | the words; which addresses |
+| `app-rules.json` > `publishingDestinations` without its two account blocks and `accountIDCanWait` | `PublishingDestinations.cs`, `NewCourseDialog.cs`, `AssistWorkspace.cs` | red until rewritten: `PublishingDestinationsContractTests`, `HeadlessCloudflareDeployTests`, `PublishingDestinationsUiTests` |
+| `reachability.deployCases` 14 → 21 (`bothForms`, `oldFileKeepsIt`) | `deploy.ps1`: one read of the old file (`Read-LegacyTokenXor`, then `Read-LegacyTokenPlain`), one three-way answer; removal takes both forms | the cases |
+| `placeholders.apps`: Use the New Token is plain, not red; `problemSitesNotChecked` is gone | `CredentialRequestPanel.cs` | the question's buttons |
+
+**The one sentence that is parked** (review H1) is `deployTokens.words.sitesNotCheckedMessage` and nowhere else in the contract; on the Mac, `DeployTokenWording.sitesNotCheckedMessage`. Change those two together.
+
 Ledger: the two new `machine.usedIn` rows (`deployTimeRefusals.lines.couldNotSave[1]`, `words.problemUnheard`) belong under `Reason921` with `problemCouldNotSave`.
 
 Red on Windows until then: `MachineWordContractTests.EverySentenceTheContractWritesWithTheMachineIsSaidFilled` (two new `usedIn` rows, not in the ledger). Found by reading; nothing on Windows was run. No other Windows test reads `deployTokens`.
 
 ## Tests and what is owed
-Green here: `test_deploy_tokens.py` (25; red on the old launcher), its neighbours, Help's Python tests, and the Mac classes DeployTokenTests, DeployAccountNeedTests, RefusedEntryTests, PlaceholderFieldNamesTests, AccessibilityNamesTests, ContractTextShapeTests, PublishingDestinationsTests, SharedRulesContractTests, AlertKeysTests. The five rows of `3d-deploy-accounts-mustfail.json` were broken together once and the five named tests failed. Owed: `verify-deploy.sh`; the pane looked at in light and dark (not done: opening it asks Netlify and Cloudflare about the tokens in this Mac's real keychain).
+Green: `test_deploy_tokens.py` (30), `test_deploy_sh_questions.py`, `test_deploy_non_interactive.py`, `test_deploy_token_refusal.py`; Help's `test_tokens.py`; the Mac classes of 3d-1 and 3d-2, and PublishingDestinationsTests, CloudflareDeployTests, CloudflareAccountInSettingsTests, DeployFolderTests, MultiDestinationDeployRunnerTests, ScheduledDeployTests, ScheduledDeployAsSetNowTests, SharedRulesContractTests, ActsUseTheSavedSettingsTests, SectionRunsTests, AppRulesContractTests, ReferenceRefusalTests, LeaseWatcherTests, FailureExplainerTests, AdditionalDeployTargetsTests, ActivityTrailWiringTests. The new launcher tests were seen red on the launcher before the review's fixes (8 failures).
+
+Owed: `verify-deploy.sh`; the Settings pane looked at (opening it asks Netlify and Cloudflare about this Mac's real tokens). The banners and the Account row were drawn off screen, in light; the row in dark too.

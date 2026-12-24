@@ -521,6 +521,67 @@ final class DeployTokenTests: XCTestCase {
         XCTAssertTrue(panel.hasSavedToken, "no answer changes nothing that was known")
     }
 
+    /// Remove Token cannot be pressed with no working folder, though the
+    /// token is still known to be saved; Change Token… waits until somebody
+    /// knows whether there is one.
+    func testNoButtonIsOfferedThatCannotWork() {
+        let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        let states: DeployTokenStates = DeployTokenStates()
+        panel.states = states
+        XCTAssertFalse(panel.canChange)
+        XCTAssertFalse(panel.canRemove)
+        let stored: DeployTokenAnswer = DeployTokenAnswer(
+            saved: false, answer: "notSaved", endsOn: nil, problem: nil, unreachable: []
+        )
+        states.learn(stored, for: .netlify)
+        XCTAssertTrue(panel.hasNoToken, "the token store answered before the pane's own check")
+        panel.status = .answered(DeployTokenAnswer(saved: true, answer: "accepted", endsOn: nil, problem: nil, unreachable: []))
+        XCTAssertTrue(panel.canRemove)
+        XCTAssertTrue(panel.canChange)
+        panel.status = .noWorkingFolder
+        XCTAssertTrue(panel.hasSavedToken)
+        XCTAssertFalse(panel.canRemove)
+        XCTAssertFalse(panel.canChange)
+    }
+
+    /// One sheet at a time (Apple's HIG, Sheets): the question takes the
+    /// box's place, and what was pasted is there when the box comes back.
+    /// Try Again takes Return; the question about links has no default.
+    func testTheQuestionTakesTheBoxsPlaceAndGivesItBack() async throws {
+        let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        panel.states = DeployTokenStates()
+        panel.settings = AppSettings(store: TestDefaults.makeStore())
+        panel.findWorkingFolder = {
+            return URL(fileURLWithPath: "/nonexistent-working-folder")
+        }
+        var answers: [String] = ["sitesNotChecked", "tokenRefused"]
+        panel.runLauncher = { _, _, _ in
+            return DeployTokenAnswer(
+                saved: false, answer: "unheard", endsOn: nil, problem: answers.removeFirst(),
+                unreachable: [], unchecked: ["ICS3U/1"]
+            )
+        }
+        panel.openTheSheet()
+        let rows: DeployTokenRows = DeployTokenRows(panel: panel)
+        XCTAssertNil(rows.questionInTheSheet)
+        await panel.save(pasted: "an-invented-token")
+        let asked: FactsQuestion = try XCTUnwrap(rows.questionInTheSheet)
+        XCTAssertTrue(DeployTokenRows.goAheadTakesReturn(asked))
+        XCTAssertFalse(DeployTokenRows.goAheadTakesReturn(
+            DeployTokenWording.unreachableQuestion(places: ["ICS3U/1"], destination: .netlify)
+        ))
+        await panel.tryAgain()?.value
+        XCTAssertTrue(panel.isShowingChange)
+        XCTAssertNil(rows.questionInTheSheet, "the box is back")
+        XCTAssertEqual(panel.pasteForTheSheet, "an-invented-token")
+        XCTAssertNotNil(panel.sheetProblem)
+        panel.cancelChange()
+        XCTAssertEqual(panel.pasteForTheSheet, "", "nothing pasted is kept once the sheet closes")
+        let source: String = try AccessibilityNamesTests.source("Views/Settings/DeployTokenRows.swift")
+        XCTAssertEqual(source.components(separatedBy: ".sheet(").count - 1, 1)
+        XCTAssertEqual(source.components(separatedBy: ".factsQuestionSheet(").count - 1, 1, "Remove Token's only")
+    }
+
     /// Review I5: both runners hand a deploy's output to the end-date
     /// report, each naming what read it.
     func testBothRunnersHandTheirOutputToTheEndDateReport() throws {

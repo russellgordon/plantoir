@@ -1396,14 +1396,12 @@ platforms, without writing an order of checks into the contract — the two
 apps' explainer chains are hand-ordered and not in the same order. The second
 case is `deploy.ps1`'s shape: no cross, no indent, same words.
 
-**An offline Mac is NOT told apart at the paste check, and that is a known
-limit, not something the order fixes.** `validate_cf_token` sends curl's
-errors to `/dev/null` (and `Test-CloudflareToken` is `catch { return $false
-}`), so a paste made with no connection prints the same two refusal lines and
-none of `connectionExplanation`'s signs: that teacher is told to check the
-permission. The paste check's classifier is deliberately left as it was: a
-refused paste is not saved, so it costs a re-paste on the next deploy and
-nothing else. Since #696 the paste is tidied first and, for a section that has
+**An offline Mac is told apart at the paste check since #923.**
+`validate_cf_token` and `validate_token` read the one classifier, so a paste
+nobody answered about is not saved and says so (`tokenNotChecked`). A paste
+Cloudflare accepts but calls expired or disabled is refused, as Settings
+refuses it. `deploy.ps1`'s twins still answer `$false` for all of it (owed).
+Since #696 the paste is tidied first and, for a section that has
 deployed before, tried against that section's own website before it is saved,
 and Settings ▸ Deploying checks a token more strictly (below, "Deploy tokens
 in Settings").
@@ -1509,10 +1507,9 @@ goes in the Authorization header only. The handler uses the system proxy, as
 which is `unheard` and keeps the token — reasoned, NOT measured, because
 there is no such proxy here. Matching is case-sensitive (`[regex]::IsMatch`,
 not `-match`, which ignores case in PowerShell, where grep does not). The
-paste checks (`Test-CloudflareToken`, `Test-TokenValid`) are unchanged, as on
-the mac, and so is the legacy `tokens.json` migration: like the mac's
-`validate_token` there, it treats no answer as "not valid", which leaves the
-file alone and clears nothing. **The rule is data since 1.9.3:**
+paste checks (`Test-CloudflareToken`, `Test-TokenValid`) and the legacy
+`tokens.json` migration are unchanged there: no answer is still "not valid".
+The mac's have told the two apart since #923, in both forms of that file. **The rule is data since 1.9.3:**
 `contracts/app-rules.json` → `savedTokenCheck` — each service's URL, the two
 body patterns, and 25 cases — proposed from Windows so the two launchers stop
 holding it in two tables. The patterns are written so `grep -E` and .NET read
@@ -1549,8 +1546,8 @@ time, because a Mac has no host `python3` to read JSON with, and a `plutil`
 read of a nested key costs a process per deploy and fails in a way the rest
 of the launcher does not; and keeping `[[:space:]]`, which also takes CR, VT
 and FF (`grep -E` reads line by line, so never LF), so the test could compare
-only behaviour and never the text. The paste checks keep their own
-`[[:space:]]` patterns, deliberately, as above: they are not this rule.
+only behaviour and never the text. The mac's paste checks read this rule too
+since #923.
 
 ### Deploy tokens in Settings, and a token checked before it is saved (#696)
 
@@ -1747,10 +1744,10 @@ known to need it; the rule is the same for every kind. Any unreachable stops
 the save with the list; the app asks its `unreachableTitle` question, naming
 them, with Cancel and Use the New
 Token (`--use-anyway`). Since #987 neither is the default, so Return does
-nothing, Escape and Command-Period are Cancel, and Use the New Token is drawn
-red (Apple's HIG, Alerts: "Note that you don't want to make a Cancel button
-the default button"; the destructive style marks "a destructive action people
-didn't deliberately choose"). Until #987 the back-out button said Keep My Old
+nothing, Escape and Command-Period are Cancel (Apple's HIG, Alerts: "Note that
+you don't want to make a Cancel button the default button"). Use the New Token
+is drawn plain since #1129. The question takes the paste box's place in the
+one sheet; it is never a sheet over a sheet. Until #987 the back-out button said Keep My Old
 Token, or Don't Save It, and was the default. Any unheard stops it with `sitesNotChecked`
 and names those websites in `unchecked`; since #925 the teacher then chooses
 Try Again, Use the New Token or Cancel, because a marker or an answer in an

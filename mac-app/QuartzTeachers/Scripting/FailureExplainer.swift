@@ -613,12 +613,9 @@ struct FailureExplainer {
     /// and `scripts/test_deploy_token_refusal.py` pins both launchers' lines
     /// to the contract's expect.
     ///
-    /// Asked after `connectionExplanation`, though nothing depends on that
-    /// today: the paste check throws curl's own errors away, so an offline
-    /// Mac prints this refusal and none of the connection signs, and is told
-    /// to check the permission. That is a known limit of the paste check,
-    /// recorded in documentation/07-deployment.md, not something this order
-    /// can fix. The contract's case is the whole transcript Russell met, so
+    /// Asked after `connectionExplanation`, though nothing depends on that:
+    /// an offline Mac prints `tokenNotChecked`'s lines, not these (#923). The
+    /// contract's case is the whole transcript Russell met, so
     /// it also pins that nothing earlier in it answers first.
     static func tokenRefusedExplanation(in output: String) -> String? {
         return liftedAndJoinedSentence(startingWith: tokenRefusedMarker, in: output)
