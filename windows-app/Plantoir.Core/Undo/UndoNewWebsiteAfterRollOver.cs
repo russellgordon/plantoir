@@ -247,7 +247,7 @@ public static class UndoNewWebsiteAfterRollOver
         return (Answer.Deleted, null);
     }
 
-    /// <summary>"Undo Roll Over: the new website offered, not deleted (no token)".</summary>
+    /// <summary>"Undo Roll Over to a New Year: the new website offered, not deleted (no token)".</summary>
     internal static string TrailWords(Answer answer, string? why)
     {
         string said = answer switch
