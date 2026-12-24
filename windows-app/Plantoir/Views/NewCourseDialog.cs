@@ -24,7 +24,6 @@ namespace Plantoir.Views;
 public sealed class NewCourseDialog : ContentDialog
 {
     public string? CreatedCourseCode { get; private set; }
-    public bool CreatedIsExample { get; private set; }
 
     private readonly MainWindow _window;
     private readonly NewCourseCreator _creator;
@@ -1782,7 +1781,6 @@ public sealed class NewCourseDialog : ContentDialog
             return;
         }
         CreatedCourseCode = _creator.InstalledExampleCode;
-        CreatedIsExample = CreatedCourseCode is not null;
         FinishProgress();
     }
 

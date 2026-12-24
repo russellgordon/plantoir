@@ -13579,9 +13579,13 @@ nothing false is said). And because Obsidian started by a link does NOT bring
 back the other vaults (measured: closing windows one by one unmarks all but
 the last), registration now notes the vaults open BEFORE quitting and reopens
 them after registering, this course last — the add-ons route's own reopen.
-The rename path's reason for not reopening Obsidian afterwards (the vault to
-reopen is in the folder just left) is unchanged and still holds; and the
-rename now checks too: if Obsidian is still running after the quit, the
+Since #1166 (ruling 211.16) the rename asks only when the course's folder is
+an open vault or holds one (`RenameCourseObsidianQuestion`;
+`course-management.json` → `renamingWhileOpenInObsidian`), and every vault that
+was open opens again, the course's own last and at its new place; a rename that
+failed, or a working folder changed meanwhile, opens them where they were. With
+Obsidian running and the course not open in it nothing is asked and Obsidian's
+list is not written. The rename checks too: if Obsidian is still running after the quit, the
 folder is not moved and nothing is registered, and the teacher is told "{code}
 was not renamed, because Obsidian is still open. Close Obsidian, then rename
 the course again." (an inline sentence, like the rename's other words, which
