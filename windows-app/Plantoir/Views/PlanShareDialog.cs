@@ -521,11 +521,8 @@ public sealed class PlanShareDialog
     {
         bool isWell = _share.Ending is PlanShareEnding.Finished or PlanShareEnding.FinishedInstead;
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        line.Children.Add(new FontIcon
-        {
-            Glyph = isWell ? Glyphs.CheckMark : Glyphs.Cancel, FontSize = 14,
-            Foreground = Themed(isWell ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush"),
-        });
+        if (isWell) line.Children.Add(new FontIcon { Glyph = Glyphs.CheckMark, FontSize = 14, Foreground = Themed("SystemFillColorSuccessBrush") });
+        else line.Children.Add(RefusedEntry.Mark(14));   // ruling 221.16
         line.Children.Add(Paragraph(isWell ? "Done" : "Something went wrong", "planShareOutcome", isStrong: true));
         var content = new StackPanel { Spacing = 12, MinWidth = NarrowWidth - 48 };
         content.Children.Add(Paragraph(RunTitle, "planShareRunTitle", isStrong: true));
