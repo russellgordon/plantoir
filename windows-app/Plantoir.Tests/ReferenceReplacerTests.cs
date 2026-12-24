@@ -36,6 +36,7 @@ public sealed class ReferenceReplacerTests : IDisposable
         ["couldNotReplace"] = ReferenceReplaceWording.CouldNotReplace("{course}"),
         ["fileIsOpen"] = ReferenceReplaceWording.FileIsOpen("{course}", "{file}"),
         ["aFileIsOpen"] = ReferenceReplaceWording.AFileIsOpen("{course}"),
+        ["folderIsOpen"] = ReferenceReplaceWording.FolderIsOpen("{course}"),
         ["title"] = ReferenceReplaceWording.Title("{course}", "{group}"),
         ["titleInNoYear"] = ReferenceReplaceWording.TitleInNoYear("{course}", "{group}"),
         ["message"] = ReferenceReplaceWording.Message,
@@ -479,6 +480,97 @@ public sealed class ReferenceReplacerTests : IDisposable
         using (OpenAsWordDoes("section1/Unit 2 Handout.docx"))
             Assert.Equal(new ReferenceReplacer.OpenFile("section1/Unit 2 Handout.docx", false), Assert.Single(ReferenceReplacer.OpenFilesIn(Place)));
         Assert.Empty(ReferenceReplacer.OpenFilesIn(Place));
+    }
+
+    /// <summary>Every <c>openFolder</c> case, with the folder and the file really open.</summary>
+    [Fact]
+    public void AnOpenFolderIsSaidAsTheContractSays()
+    {
+        int replayed = 0;
+        foreach (JsonNode? theCase in Replacing["openFolder"]!["cases"]!.AsArray())
+        {
+            ANewWorkingFolder();
+            TheOldCourseAndTheNewOne();
+            string name = theCase!["name"]!.ToString(), key = theCase["said"]!.ToString();
+            string? openFolder = theCase["openFolder"]?.ToString(), openFile = theCase["openFile"]?.ToString();
+            if (openFolder is { Length: > 0 }) AddAFile(openFolder + "/Something.md");
+            if (openFile is not null) AddAFile(openFile);
+            UndoRefusalKind kind = theCase["refused"]!.ToString() switch
+            {
+                "inUse" => UndoRefusalKind.FileIsInUse,
+                "anotherCause" => UndoRefusalKind.CannotTellNow,
+                var other => throw new Xunit.Sdk.XunitException($"{name}: a refusal this test does not know, {other}"),
+            };
+            using FileSystemWatcher? window = openFolder is null ? null : ShownAsFileExplorerDoes(openFolder);
+            using FileStream? held = openFile is null ? null : OpenAsWordDoes(openFile);
+            ReferenceReplacer.NotReplaced why = ReferenceReplacer.WhyRefused("ICS3U", Place,
+                new UndoStepRefusedException(new UndoRefusal(kind, "courses/" + Old) { AccessDenied = true }, "refused"));
+            string sentence = Replacing["wording"]![key]!.ToString().Replace("{course}", "ICS3U", StringComparison.Ordinal)
+                .Replace("{file}", Path.GetFileName(openFile ?? ""), StringComparison.Ordinal);
+            Assert.True(key == why.WordingKey && sentence == why.Message, $"{name}: {why.Message}");
+            replayed++;
+        }
+        Assert.Equal(6, replayed);
+    }
+
+    /// <summary>A folder open the way File Explorer has one it shows: watched for changes, everything shared.</summary>
+    private FileSystemWatcher ShownAsFileExplorerDoes(string inside) =>
+        new(Path.Combine(Place, inside.Replace('/', '\\'))) { EnableRaisingEvents = true };
+
+    /// <summary>
+    /// The invariant, end to end: with no file open, a folder shown in a
+    /// window or stood in by a terminal refuses the swap by itself; the old
+    /// course is as it was, the teacher reads why, and once it is closed the
+    /// same replace goes through.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReplaceRefusedForAnOpenFolderSaysSoAndGoesThroughOnceItIsClosed(bool aTerminal)
+    {
+        TheOldCourseAndTheNewOne();
+        ReferenceReplacer.NotReplaced refused;
+        using (IDisposable holder = aTerminal ? new Terminal(Path.Combine(Place, "section1")) : ShownAsFileExplorerDoes("section1"))
+        {
+            refused = Assert.Throws<ReferenceReplacer.NotReplaced>(() => Replace(World(List())));
+        }
+        Assert.Equal("folderIsOpen", refused.WordingKey);
+        Assert.Equal(ReferenceReplaceWording.FolderIsOpen("ICS3U"), refused.Message);
+        Assert.Equal("# Old\n", PageAtThePlace());
+        Assert.False(Directory.Exists(Staging));
+        Assert.Contains(ReferenceReplaceWording.FolderIsOpen("ICS3U"), Trail());
+
+        WriteCourse(Staging, "# New\n");
+        ReferenceLock.Lock(Staging);
+        Replace(World(List()));
+        Assert.Equal("# New\n", PageAtThePlace());
+    }
+
+    /// <summary>A Command Prompt standing in a folder, until it is disposed.</summary>
+    private sealed class Terminal : IDisposable
+    {
+        private readonly System.Diagnostics.Process _prompt;
+
+        public Terminal(string folder)
+        {
+            _prompt = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/d /c \"echo ready& set /p x=\"")
+            {
+                WorkingDirectory = folder,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+            })!;
+            // Its first line: it is up, and stands in the folder.
+            Assert.Equal("ready", _prompt.StandardOutput.ReadLine());
+        }
+
+        public void Dispose()
+        {
+            _prompt.StandardInput.Close();   // ends its wait for a line
+            _prompt.WaitForExit();
+            _prompt.Dispose();
+        }
     }
 
     /// <summary>The door says the file's name; neither the replace's line nor the door's carries it.</summary>
