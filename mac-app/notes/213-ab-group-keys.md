@@ -15,7 +15,7 @@ Contract: `shared-rules.json` → `sidebarDeleteKey`: `minusButton` (7 cases), `
 ## Readings
 
 - Return is the list's key on the Mac, so on a course the filter hides it does nothing: a course is renamed in its row. F2 on Windows is the menu item's own key, so it acts wherever that item acts, a hidden course included.
-- **Rename on a course the filter hides** (review M1). On the Mac, Course ▸ Rename set the edit going in a row that was not there. It now clears the Filter box first (`WorkspaceModel.beginRenamingSelectedCourse`), and the row comes back with its field. Windows opened its dialog and worked, but left the course hidden; `OpenRenameCourseDialog` now clears the box too. The owner has not been told: 213.10 does not name it.
+- **Rename on a course the filter hides** (review M1). On the Mac, Course ▸ Rename set the edit going in a row that was not there. It now clears the Filter box first (`WorkspaceModel.beginRenamingSelectedCourse`), and the row comes back with its field. Windows opened its dialog and worked, but left the course hidden; `OpenRenameCourseDialog` now clears the box too. Ruling 217.11 says so.
 - Windows: a fold asks for one ruling of the menus (`_foldRuling`, a `RedrawOnce`), however many rows opened.
 - A row under a folded heading, group or course is not in the list either, backups and archives included.
 

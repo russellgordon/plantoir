@@ -317,9 +317,6 @@ gives a view its `XamlRoot` through `Loaded`.
   apart): the one dialog that has not joined the line below.
 - **The automation hooks' 1.5 s** (`MainWindow.RunAutomationHooks`): the
   window's first `Activated` or `Loaded`. Every UI suite starts through them.
-- **The sidebar's expansion timer** (`SidebarPane.ReassertExpansion`, 100 ms
-  for about 2 s): each row's TreeView container being realised, which the
-  TreeView announces, so the row can be set open then.
 
 **One line for a window's one dialog (#1022, #1126).** WinUI shows one
 ContentDialog in a window and throws for a second. A dialog that must not be
@@ -338,10 +335,12 @@ again at its turn. The quit question reads the work under way again when its
 turn comes: with none left, Plantoir stays open and never quits unasked, since
 the teacher may just have agreed to a deploy in the dialog before it; a second
 press of Close meanwhile adds nothing. The sidebar's `ShowWhenTheSlotIsFree`
-and the section page's two waits on `WhenFreeAsync` are not in the line. The assistant's Open in
+is in the line; the section page's two waits on `WhenFreeAsync` are not. The assistant's Open in
 Obsidian shows no dialog, so it waits on `WhenFreeAsync` instead.
 
-**Also woken by the thing itself:** a section's stop sweeps (`StopSweeps`, at
+**Also woken by the thing itself:** the sidebar's rows that surface folded,
+opened as each is drawn (`ContainerContentChanging` of the list inside the
+TreeView, which announces nothing itself), a section's stop sweeps (`StopSweeps`, at
 most 20 s), Obsidian's processes after its windows (`ProgramsGone`, at most
 3 s), and the course wizard's answers (the run's output; its 600 ms of quiet is
 measured behaviour and stays).

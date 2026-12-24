@@ -82,10 +82,9 @@ public static class DialogGate
     /// comes, by the closing of the dialog before it (<see cref="DialogLine"/>:
     /// the order, and what a refusal does). For a dialog that must not be lost
     /// because another is up (#1022, #1126). No two dialogs IN the line are let
-    /// in at once. Not every one that waits is in it: the sidebar's
-    /// <c>ShowWhenTheSlotIsFree</c> and what the section's page holds for
-    /// <see cref="WhenFreeAsync"/> wait on the same closing outside its order,
-    /// and may get in first; one in the line then keeps its turn.
+    /// in at once. Not every one that waits is in it: what the section's page
+    /// holds for <see cref="WhenFreeAsync"/> waits on the same closing outside
+    /// its order, and may get in first; one in the line then keeps its turn.
     /// </summary>
     /// <returns>Not shown when the window is not there, when it was no longer
     /// wanted at its turn, or when <paramref name="leaves"/> came first.</returns>

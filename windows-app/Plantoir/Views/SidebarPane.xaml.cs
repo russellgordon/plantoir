@@ -432,6 +432,7 @@ public sealed partial class SidebarPane : UserControl
             new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => _lastTreeInteraction = DateTime.UtcNow), true);
         Tree.Collapsed += Tree_Collapsed;
         Tree.Expanding += Tree_Expanding;
+        Tree.Loaded += Tree_Loaded;
         Tree.KeyDown += Tree_KeyDown;
         Tree.SelectionChanged += Tree_SelectionChanged;
     }
@@ -1251,39 +1252,55 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>
     /// Open any container that was REALIZED already folded — a brand-new row's
     /// container can surface collapsed without ever raising Collapsed, so the
-    /// glitch guard above cannot see it. Retries briefly, stopping the moment
-    /// every row that wants to be open has an open container. Section leaves
-    /// and the Archived group ask to stay closed and are never touched.
+    /// glitch guard above cannot see it. Here, the rows already drawn, once the
+    /// tree has laid out what <see cref="Refresh"/> changed; a row drawn later
+    /// is opened as it is drawn (<see cref="Rows_ContainerContentChanging"/>).
+    /// Section leaves and the Archived group ask to stay closed and are never
+    /// touched.
     /// </summary>
-    private void ReassertExpansion()
-    {
-        var wantOpen = new List<SidebarRow>();
-        void Collect(IEnumerable<SidebarRow> rows)
+    private void ReassertExpansion() =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            foreach (var row in rows)
+            void OpenThoseThatWantToBe(IEnumerable<SidebarRow> rows)
             {
-                if (row.IsExpanded) wantOpen.Add(row);
-                Collect(row.Children);
+                foreach (var row in rows)
+                {
+                    OpenIfItWantsToBe(row);
+                    OpenThoseThatWantToBe(row.Children);
+                }
             }
-        }
-        Collect(_roots);
-
-        var timer = DispatcherQueue.CreateTimer();
-        int ticks = 0;
-        timer.Interval = TimeSpan.FromMilliseconds(100);
-        timer.Tick += (t, _) =>
-        {
-            bool allSettled = true;
-            foreach (var row in wantOpen)
-            {
-                if (Tree.ContainerFromItem(row) is not TreeViewItem container) { allSettled = false; continue; }
-                if (!container.IsExpanded) container.IsExpanded = true;
-            }
-            if (!allSettled && ++ticks < 20) return;
-            t.Stop();   // settled, or ~2 s
+            OpenThoseThatWantToBe(_roots);
             HighlightTheSelection();
-        };
-        timer.Start();
+        });
+
+    private void OpenIfItWantsToBe(SidebarRow row)
+    {
+        if (row.IsExpanded && Tree.ContainerFromItem(row) is TreeViewItem { IsExpanded: false } container) container.IsExpanded = true;
+    }
+
+    /// <summary>The list the tree draws its rows in, once it has one: what announces each row drawn. The TreeView does not.</summary>
+    private ListViewBase? _rowsList;
+
+    private void Tree_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (ListInside(Tree) is not { } list || ReferenceEquals(list, _rowsList)) return;
+        if (_rowsList is not null) _rowsList.ContainerContentChanging -= Rows_ContainerContentChanging;
+        _rowsList = list;
+        list.ContainerContentChanging += Rows_ContainerContentChanging;
+        ReassertExpansion();   // the rows drawn before anything listened
+    }
+
+    /// <summary>A row has been drawn: opened if it wants to be, and highlighted if it is the selected one. Queued, never done inside the layout.</summary>
+    private void Rows_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue) return;
+        if ((args.Item as SidebarRow ?? (args.Item as TreeViewNode)?.Content as SidebarRow) is not { } row) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_window.IsClosed) return;
+            OpenIfItWantsToBe(row);
+            HighlightTheSelection();
+        });
     }
 
     private void RefreshNoMatches()
@@ -2737,18 +2754,15 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// Shows <paramref name="dialog"/> once no other dialog holds the window's
-    /// one slot: the popup a ContentDialog is up in is waited out on that
-    /// popup's own <c>Closed</c> event (raised as it stops being open, which
-    /// is what the slot reads), never on a clock, and then the slot is tried
-    /// again. For a sentence that must reach the teacher, where
+    /// Shows <paramref name="dialog"/> at its turn in the window's one line of
+    /// dialogs (<see cref="DialogGate.ShowInTurnAsync"/>), let in by the closing
+    /// of the dialog before it, never by a clock. For a sentence that must reach the teacher, where
     /// <see cref="ShowDialogSafelyAsync"/> would return null and drop it.
     /// </summary>
     private async Task<ContentDialogResult?> ShowWhenTheSlotIsFree(ContentDialog dialog)
     {
-        await TheSlotIsFree();
         // folder-check: not needed — a result sentence acts on nothing.
-        return await ShowDialogSafelyAsync(dialog);
+        return await DialogGate.ShowInTurnAsync(() => dialog, () => _window.IsClosed ? null : EffectiveXamlRoot, () => !_window.IsClosed);
     }
 
     /// <summary>Returns once no dialog holds the window's one slot, waited out on the holder's own <c>Closed</c> event, never on a clock.</summary>

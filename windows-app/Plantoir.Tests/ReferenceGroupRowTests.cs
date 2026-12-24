@@ -148,6 +148,11 @@ public sealed class ReferenceGroupRowTests
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
         Assert.Contains("RefreshNoMatches(); // A row made again or moved lost its highlight; tried again once the rows are laid out. HighlightTheSelection();", sidebar);
         Assert.Contains("HighlightTheSelection(evenFromAHeading: true); RefreshMinusButton(_window.CurrentSituation());", sidebar);
+        // A row drawn folded is opened, and the highlight tried again, as it is drawn: no timer (#1022).
+        string drawn = Between(sidebar, "private void Rows_ContainerContentChanging(", "private void RefreshNoMatches()");
+        Assert.Contains("OpenIfItWantsToBe(row); HighlightTheSelection();", drawn);
+        Assert.Contains("list.ContainerContentChanging += Rows_ContainerContentChanging;", sidebar);
+        Assert.DoesNotContain("CreateTimer", sidebar);
         // Never before the row has its node, which would leave it marked selected and never drawn so (#1165).
         string menus = Source("Views", "SidebarPane.Menus.cs");
         Assert.Contains("&& IsInTheTree(selection)", Between(menus, "internal void SelectRow(", "Tree.SelectedItem = row;"));
