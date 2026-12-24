@@ -44,6 +44,7 @@ alt: A page in Obsidian showing a picture that is kept in the Media folder, with
 - `![[name.png|300]]` shows the picture at a width, here 300 points.
 - `![description](Media/name.png)` shows the picture and carries a description of it.
 - `![[name.pdf]]` shows a PDF in a frame on the page.
+- `![[name.pdf#page=3]]` opens it at a page, here page 3.
 - `[[name.pdf|words]]` is a link to the PDF. Students see the words.
 - `![[name.mp3]]` shows a player for a sound file.
 - `![words](Media/name.pdf)` shows the PDF in its frame too, as the form with double brackets does.
