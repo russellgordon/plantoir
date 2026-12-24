@@ -24,14 +24,18 @@ namespace Plantoir;
 /// <para><b>Read again when it could have been missed:</b> a key down or up
 /// anywhere in the window (handled or not), the window activated, a menu
 /// closing (the first item's Unloaded, measured to fire on every close —
-/// Alt released inside an open menu was the mac's lost release), and the
-/// pointer reaching the Preview button or the button taking focus, which is
-/// how a press gets there.</para>
+/// Alt released inside an open menu was the mac's lost release), the menus'
+/// letters appearing or going (below), and the pointer reaching the Preview
+/// button or the button taking focus, which is how a press gets there.</para>
 /// <para>Measured before relying on it (12 → "Preview at Last Viewed on
-/// Windows"): Alt alone, with no access keys anywhere, shows no KeyTips,
-/// enters no menu mode and swallows nothing, and Alt held through a click
-/// still raises Click. The press itself never trusts this state: the click
-/// reads the keyboard again (<see cref="KeyIsDown"/>), and that is the
+/// Windows"), before the menus had access keys: Alt alone showed no KeyTips,
+/// entered no menu mode and swallowed nothing, and Alt held through a click
+/// still raised Click. <b>Since #1088 the menus have them</b>, and by WinUI's
+/// source (KeyboardInputProcessor.cpp) the release of Alt that shows the
+/// letters is taken before any KeyUp is raised, so the title is read again
+/// when the letters appear or go (<c>IsDisplayModeEnabledChanged</c>). NOT YET
+/// MEASURED: PreviewStartPageUiTests must stay green with the letters. The press itself never
+/// trusts this state: the click reads the keyboard again (<see cref="KeyIsDown"/>), and that is the
 /// authority.</para>
 /// </remarks>
 public sealed partial class MainWindow
@@ -64,8 +68,16 @@ public sealed partial class MainWindow
             ReadTheModifierAgain();
         };
         AppSettings.PreviewOpensAtChanged += PreviewOpensAtChanged;
-        Closed += (_, _) => AppSettings.PreviewOpensAtChanged -= PreviewOpensAtChanged;
+        AccessKeyManager.IsDisplayModeEnabledChanged += TheLettersCameOrWent;
+        Closed += (_, _) =>
+        {
+            AppSettings.PreviewOpensAtChanged -= PreviewOpensAtChanged;
+            AccessKeyManager.IsDisplayModeEnabledChanged -= TheLettersCameOrWent;
+        };
     }
+
+    /// <summary>The menus' letters were shown or taken away (#1088): the release of Alt that did it raises no KeyUp here.</summary>
+    private void TheLettersCameOrWent(object sender, object args) => ReadTheModifierAgain();
 
     /// <summary>The setting changed (File ▸ Settings ▸ Preview): the Section menu's two titles follow.</summary>
     private void PreviewOpensAtChanged()

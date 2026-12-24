@@ -116,8 +116,8 @@ public sealed partial class MainWindow
                 or nameof(WorkspaceViewModel.State)) JudgeTheEditMenuAgain();
         };
         // E3c: every focus move in this window, whatever route opens the
-        // menus (Tab to a title, or the pointer; Alt and F10 open nothing until
-        // the menus have access keys): the move carries the box it left.
+        // menus (Alt and a letter, Tab to a title, or the pointer): the move
+        // carries the box it left.
         FocusManager.GettingFocus += KeyboardMoving;
         Workspace.UndoResultShownHere += ShowTheUndoResultHere;
         Workspace.SettingsReadAgain += ShowTheSettingsReadAgainHere;
