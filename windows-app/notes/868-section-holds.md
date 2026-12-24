@@ -1,8 +1,16 @@
 # #868 on Windows: one section is held, not the whole course
 
-Branch `issue/868-section-holds-win` from `origin/issue/884-copilot-win` (81fe7db3d), with `origin/int/74-fifteenth-window` merged in. Written, not built: no compiler and no test has seen it. Pieces: 4c-1 (the date lock) waits for a measurement, below; **4c-2 (the hold and its rules) is here**; 4c-3 (who asks by section, and what is said) is left, with its steps.
+Branch `issue/868-section-holds-win` from `origin/issue/884-copilot-win` (81fe7db3d), with `origin/int/74-fifteenth-window` merged in twice. **4c-2** (the hold and its rules) was built and its classes run in a VM at 2374c9c6c. **4c-1** (the date lock) and **4c-3** (who asks by section, and what is said) are here, written and not built. Nothing is left to write.
 
-Until 4c-3 every caller but the Coverage tab still asks for the whole course, which is the default. Line numbers in the steps are from before the merge: about 16 more in `SectionDetailView.xaml.cs`.
+## 4c-1 and 4c-3, the invariant
+**When two programs work on two sections of one course at the same moment, both go ahead, and what either writes into a file the two share is still there after the other has written.**
+
+Two halves, and the second is what makes the first safe:
+
+- *Both go ahead* (4c-3): each look at the leases for one section's work names that section. A look that names none, and a lease that names none, is about the whole course.
+- *Nothing is lost* (4c-1): the shared files a build writes are the pages it dates and `course_config.json`. The date pass's last look at a page and its rename are one step under the course's lock, on Windows too: `scripts/build_site.py`, `_HoldingTheCourseDatingLock` (`LockFileEx`, which waits for the other build as `flock` does). The second build sees the first's date, does not write, and dates the page at its next build. `course_config.json` already had a temporary file for each writer and its retry (#835, #874).
+
+The loss measured at 2374c9c6c (59 of 359, 66 of 366, 48 of 348) was 4c-1's to close, not 4c-3's: 4c-3 alone would have made it common.
 
 ## 4c-2, the invariant
 **A program's lease says, for each section it is working on, when it took that one, and that moment never moves while the section is held; another program gives way only for its own section, and for the whole course whenever the lease cannot be told.**
@@ -15,59 +23,52 @@ Until 4c-3 every caller but the Coverage tab still asks for the whole course, wh
 - Contract, one commit: `workLeases.declining.sections.howToRunACase` and the README say Windows runs the 14 cases. Words only; nothing for the Mac to copy.
 
 ## For the clerk
-- Build `Plantoir.Core`, the app, `Plantoir.Mcp`, the tests, and `Plantoir.UndoHarness` (in no solution).
-- Classes: `WorkLeaseContractTests`, `SectionRowMarkTests`, `LeaseReleaseTests`, `LeaseWatcherTests`, `LeaseNoticeTests`, `LauncherLeaseTests`, `UndoLeaseTakingTests`, `UndoHoldCasesTests`, `DoorCourseHoldTests`, `DeployHeldElsewhereTests`, `CourseBeingCopiedTests`, `WholeCourseRestoreInTheBackgroundTests`, `MachineWorkTests`, `UndoWriterScanTests`, `ContractTests`, `SectionCoverageTests`, `SectionPageTabsTests`, `NamedGapLedgerTests`, `PreviewWhileDeployingTests`, `ReferenceGroupRowTests`.
-- Must-fail rows: `vm-tools/guest/868-win-mustfail.json` (16). Row 41 of `811-win-mustfail.json` looks for a line that now also passes the section: `AnotherProgramIsBuilding(folder, courseCode, section) != …`.
-- Two real programs, 300 times each: `Plantoir.UndoHarness leases <empty folder> 300`. Exit 0, with `two-sections` `both=300` and `one-section` `both=0`. `neither` above 0 in `one-section` is allowed (both gave way; a second press works). `two-sections` below 300 is a real finding: do not run it again until it passes. `one-section-added` is measured, not judged: give its three numbers.
+- Build `Plantoir.Core`, the app, `Plantoir.Mcp`, the tests, `Plantoir.UiTests`, and `Plantoir.UndoHarness` (in no solution).
+- Classes new or changed in 4c-1 and 4c-3: `PreviewWhileDeployingTests`, `DeployHeldElsewhereTests`, `LauncherLeaseTests`, `CourseBeingCopiedTests`, `ReviewWaitsAsItsMenuItemTests`, `UndoHoldCasesTests`, `ScheduledRunTests`, `AssistTests`, `ContractTests`, `NamedGapLedgerTests`, and `PythonToolchainTests` for `test_shared_writes_two_at_once.py` (7 tests, none skipped).
+- Then, for what reads the same code: `WorkLeaseContractTests`, `LeaseWatcherTests`, `LeaseReleaseTests`, `LeaseNoticeTests`, `UndoLeaseTakingTests`, `DoorCourseHoldTests`, `SectionRowMarkTests`, `SectionCoverageTests`, `SectionPageTabsTests`, `ReferenceGroupRowTests`, `FolderRenameRefusalTests`, `FolderRenameButtonsTests`, `CopyGreysPreviewAndDeployTests`, `CourseRestoreGreysTests`, `UndoNothingStartsWhileUndoingTests`, `DeployFolderTests`, `DeployAccountWordingContractTests`, `OutsideAssistantWhilePreviewingTests`, `WholeCourseRestoreInTheBackgroundTests`, `MachineWorkTests`.
+- `UndoWriterScanTests` was red at 2374c9c6c for four restore files (24, 10, 4 and 12 writing calls where the list allows 21, 8, 1 and 9). None is a file of #868 and the list is the same in `int/74`: not this branch's.
+- Must-fail rows: `vm-tools/guest/868-win-mustfail.json` (27; 17 to 27 are new). Rows 41 of `811-win-mustfail.json` and 2 and 3 of `828-win-mustfail.json` have their finds brought up to date.
+- **The dates**, natively in PowerShell from the repository's root, three times (`$runtime` holds `python`):
 
-## 4c-1, owed: the measurement
-It decides whether 4c-1 is built at all: Windows has no lock round the date pass's last look and its rename (`scripts/build_site.py`, `_HoldingTheCourseDatingLock`), and if Windows loses no date without one, nothing is built. In a VM, natively, in PowerShell, from the repository's root, three times (`$runtime` is the fetched runtime's folder, the one holding `python`):
+  ```
+  & "$runtime\python\python.exe" -B -X utf8 scripts\test_shared_writes_two_at_once.py --measure-dates
+  ```
 
-```
-& "$runtime\python\python.exe" -B -X utf8 scripts\test_shared_writes_two_at_once.py --measure-dates
-```
+  Each run must print **`DATES-LOST 0 of 300`**. The first number must be 0. The second is 300 because one of the two dates each page and the other sees it and declines: far below 300 means writes were refused (not an answer), above 300 means both wrote one page in a trial (the lock did not hold). An error is given whole.
+- **Two real programs**, 300 times each: `Plantoir.UndoHarness leases <empty folder> 300`. Exit 0, `two-sections` `both=300`, `one-section` `both=0`: as at 2374c9c6c, since 4c-1 and 4c-3 change neither.
+  - `neither=57` in `one-section`: of 300 takes of ONE section by two programs on the same tick of the clock, 57 times each saw the other's lease as the earlier and both gave way. Nothing is built, nothing is lost, and a second press works. It should stay as it is: a new lease shows its earlier moment until its second text is in place, and that is what keeps `both` at 0. Two people's presses do not land on one tick.
+  - `one-section-added` is measured, not judged (`both=0`, `neither=2` then).
+- **In a VM's window**: `OutsideDeployGreysUiTests`, all of it. `ADeployOfOneSectionLeavesTheOtherSectionsDeployPressable` is step 12: another program holds Section 1; Section 1's Deploy is grey with its own sentence, and a real click on Section 2's begins its deploy.
 
-Each run prints one line, `DATES-LOST <n> of <m>`: 300 trials, in each of which two processes read one page and then both date it; m dates were said to be written, and n of those were not on the page. It needs no module but Python's own, and the file puts its own folder on the search path, so the runtime's `._pth` does not stop it. Every wait inside it ends after 60 seconds, so a fault ends the run with an error; give an error whole, it is not an answer.
+## 4c-3, what was done
+1. `SectionDetailView`: every look names `_sectionNumber` (Preview, Deploy, the repair's preview, the offer of today's class, a preview closed by another program's deploy, the greyed buttons).
+2. `AssistWorkspace`: a rebuild and a deploy ask for their section; a page write and `OutsideChangeGate` for the course.
+3. `ScheduledRun`: a deploy set for later waits for work on its own section, or on the whole course.
+4. `CourseActivity`: `SectionIsBeingDeployed` and `IsBuildingElsewhere` take the section; `IsBeingDeployed` is the course's.
+5. `DeployHolds.Of` and `LeaseWatcher.HoldOn` take the section. New `DeployHold.AnotherProgramOnThisSection`: every lease of another program in the way names the section. With one that names none among them, the course is said.
+6. Undo: `UndoLeaseCheck.IsHeld` looks at what a lease holds, and an Undo's own lease names its step's section.
+7. Words, all in the contract: `helpForASection`, `sectionIsBeingBuiltElsewhere`, and the trail's "Section N of the course". A preview's refusal is `WorkLease.PreviewDeclinedInTheWindow`, the mac's `previewDeclinedSentence`.
+8. Contract: `leaseCases` runs on Windows; the sentences that said Windows names no section are gone. For the mac's suite: `leaseCasesAppliesOn` now lists both (nothing on the mac reads it).
+9. The ledger holds nothing against #868.
+10. The tests that read the source text.
+11. The comments, and documentation 03, 05, 09 and 12.
+12. The window test is written: `OutsideDeployGreysUiTests`.
 
-- n above 0 in any run: dates are lost, and 4c-1 is built.
-- `0 of <m>` three times with m at 300 or near it (at least one date is written in each trial): none is lost, 4c-1 is not built, and #868 says so.
-- m far below 300: the dates were refused and little was measured. Not an answer.
-
-The numbers are not to be set beside the mac's 266 to 281 of 300: that trial did not make both processes read the page before either wrote. The trial that stood here first stopped at its import, and would then have passed whatever was lost: it wrote the page with Windows line endings, so every date was declined. The unit test now also fails when few dates are written.
-
-If any is lost, 4c-1 is: in `__enter__`, where `fcntl` cannot be imported, `msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)` on the first byte of the same lock file, sought to 0 first; it raises `OSError` after about ten seconds, so ask again until it is given; a lock file that cannot be OPENED still goes ahead unlocked; closing the file gives it back. The class's skip goes on Windows, the class comment and doc 05 with it. **4c-1 comes before 4c-3**, which makes two sections building at once common.
-
-## 4c-3, the steps
-Invariant: a hold names a section only where the work touches that section's own folder and nothing of another's. The TAKES already name their section (#1089): only the asks and the words are left.
-
-1. `SectionDetailView.xaml.cs`: `section: _sectionNumber` on each `WorkLease.InTheWay` (1605, 2063, 2116, 2913, 3299) and on the `IsHeld(…, Building)` of `ShowAnotherProgramsDeployAsAClosing` (2834). The two `CourseActivity.IsBuildingElsewhere` (867, 1510) take the section.
-2. `AssistWorkspace.cs`: `section` on `InTheWay` (2717, 2831) and on `WhatAnOutsideChangeMeets` at 1676, 1988 and 2797 (a rebuild or a deploy). The write check (2683) and `OutsideChangeGate.cs` 66 stay on the whole course.
-3. `ScheduledRun.cs` 333 and 338: `section: job.Section`.
-4. `CourseActivity`: `IsBeingDeployedElsewhere` takes the section already; `SectionIsBeingDeployed` and `IsBuildingElsewhere` gain the section; `IsBeingDeployed` (course-wide items) stays. `SectionDetailView` 870 asks for its section. `ReviewWaitsAsItsMenuItemTests` 86 to 88 take the new rule.
-5. `DeployHolds.Of` and `LeaseWatcher.HoldOn` gain `int? section`, passed to `FirstInTheWay`; `SectionDetailView` 874 and 3687 pass it. The hold also says whether a lease NAMES the section (`Other.Names`), for the help.
-6. `UndoStepLease.IsHeld`: `if (!other.Holds((int?)lease.Section)) continue;` (the mac's `UndoLeaseCheck.isHeld`); its comment and that of `UndoHoldCasesTests` with it. `CourseActivity.Undo.cs` 51 takes its lease with `section: (int?)lease.Section` (it is a `long?`), null for a step of the whole course: the brief says that file does not change, but the mac's names the step's section (`WorkLeaseRegistry.reconcile`, `activeUndoMoves`) and the contract does not list Undo among what stays course-wide.
-7. Words, all in the contract: `SectionButtons.DeployIsHeldElsewhere` gains `heldElsewhere.helpForASection`; `AssistWording` gains `sectionIsBeingBuiltElsewhere`; `DeclinedInTheWindow` takes the section and every lease held, and says: a copy, `CourseIsBeingCopied`; a publish lease that names the section, `SectionIsBeingDeployed`; the lease in the way names it, `sectionIsBeingBuiltElsewhere`; else the course. `DeclineTrailLine` takes the section and says "Section N of the course" when `other.Names(N)`. `DeclinedAfterTaking` and `ClaimTheBuild` return the `Other`, not its kind.
-8. Contract: add "windows" to `previewWhileItsSectionDeploys.leaseCasesAppliesOn` (5 cases) and run them; `layers.button` says Windows asks for the whole course; line 6 of `file-formats.json` ends "what a lease DECLINES there is still the whole course until #868". Tell the Mac's suite: it reads the `AppliesOn` key.
-9. Ledger: `Reason868Sections` and its rows go (`sectionIsBeingBuiltElsewhere`, `DeployHeldElsewhereCases`, `DeployHeldElsewhereHelp`); `DeployHeldElsewhereTests` gives its leases their sections.
-10. Tests that read the source text or call with today's arguments: `DeployHeldElsewhereTests` 157 and 160 and `PreviewWhileDeployingTests` 176 look for the calls exactly as they are now; `CourseBeingCopiedTests` 42 to 54 call `DeclinedInTheWindow` and `DeclineTrailLine`.
-11. Comments that say a hold is always of the whole course: `grep -rn "#868" windows-app --include=*.cs`, and "names the course" in `AssistWording.cs`, `AssistWorkspace.cs`, `ScriptRunner.cs`; `documentation/12-windows-app.md` (the sidebar, Preview and Deploy paragraphs), `03-launcher-scripts.md` 2764, `09-mac-app.md` 1094.
-12. Window test in the VM: a second program holds Section 1; Section 2's Deploy is pressable by a real click, and Section 1's is grey with its own sentence.
+**Where the steps were not followed.** Step 7 had `DeclinedInTheWindow` say the section's sentences for a Deploy too. On the mac a refused Deploy, and an assistant, are told of the course (`builtElsewhere`, `courseIsBusy`), and `sectionIsBeingDeployed` ends "Preview it once the deploy has finished", which is wrong for a Deploy. So `DeclinedInTheWindow`, `DeclinedForTheAssistant` and `HeldBackForAnOutsideAssistant` are unchanged, and `ClaimTheBuild` still returns the kind.
 
 Whole course, and stay so (`sections.whatStaysCourseWide`): `PlanShareRunner` (every section's plans), `CourseRestorer` and `CourseActivity.Undo` 123 (the folder is replaced), `DeployedFolderOffer`, `CopyAPageDialog`, `AssistWorkspace.LinksChecklist`, `CoursePageCopy`, `StartOfYear` (every section), `PlantoirTools` 380 (what is said of a course), `SidebarPane` 2983 and 3048 (Add Section, Rename), `MachineWork`, `AnotherProgramIsWorkingIn` (update and quit).
 
 ### The Coverage tab (#811), now in this tree
 Done here, as the files came with `int/74-fifteenth-window`: `SectionDetailView.Coverage.cs` 208 and 209 ask for the page's own section (`CourseActivity.IsBeingDeployedElsewhere` takes one, by default none); `SectionCoverage.cs` 94, 132 and 149 (`AnotherProgramIsBuilding` takes the section); `SectionCoverageTests` 343 and 548.
 
-Left for 4c-3, because they are its words:
-- `SectionDetailView.Coverage.cs` 210 answers every build lease with "Available in a moment, ICS3U is being built" before 211 is reached, so 211's section sentence would never be said for a build. Decide it as Preview's own greyed help is decided (step 7).
-- 211: `DeclinedInTheWindow` as step 7 leaves it.
-- Until step 1, Make the Map is pressable while another program builds another section, and the press is refused by the preview's own look, which still asks for the whole course; the tab says the refusal's sentence.
+And with 4c-3: another program's build keeps "Available in a moment, ICS3U is being built", which is what Preview's own greyed help says for it; another program's preview of the section says the preview's refusal.
 
 Nothing in `SidebarPane.*`, `SectionVerbDialog.cs` or `CoverageTabView.cs`.
 
 ## What the brief says that the code no longer does
 - The sixth line has been written and read since #1089, with a moment for each holder; `Take` had its `section`. What was missing: a section's moment when one of two holders lets go, the claim, the rule itself, and the reading's moments and addresses.
 - The test to replace was already renamed `UntilAHoldIsNarrowedHere_…`.
+- 4c-1 was written with `LockFileEx`, not `msvcrt.locking`: that one looks once a second and gives up after ten, so two builds that met would wait a second for a page.
 - Callers the brief does not name: `DeployHolds`, `LeaseWatcher.HoldOn`, `CourseActivity.SectionIsBeingDeployed`, `UndoStepLease.IsHeld`, and the Coverage tab.
 - The brief's "two real processes" is a run of the harness, not a unit test: a unit test's own child would be read as this program's launcher.
 
@@ -77,3 +78,4 @@ Nothing in `SidebarPane.*`, `SectionVerbDialog.cs` or `CoverageTabView.cs`.
 - The computer's clock is set back between two takes: line 3 could be later than a section's entry.
 - `deploy.ps1` in Terminal, and the mac, read the moment before their lease is there: against one of those, two takes of one section at one instant could still both go.
 - The first writing is refused and the next try, at once, is not: the claim is then of a moment read before the file was there.
+- The page is dated by two builds in one trial and the second declines: its page keeps the old date on that section's site until its next build, as on the mac.

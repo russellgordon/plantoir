@@ -22,13 +22,22 @@ public sealed class OutsideDeployGreysUiTests
     private const string PublishPages = "Publish Pages…";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
-    private static DrivenApp Started() => new(courses =>
+    private static DrivenApp Started(bool twoSections = false) => new(courses =>
     {
         // To a folder on this PC: a website's deploy greys for a sign-in that is not saved, which
         // Plantoir finds out a moment after it opens, in the middle of what is asked here.
         string published = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(courses)!)!, "published");
         Directory.CreateDirectory(published);
-        EndToEnd.WriteCourse(courses, Code, "Outside Deploy Course", new[] { "Concepts" }, EndToEnd.PublishesTo(published));
+        string course = EndToEnd.WriteCourse(courses, Code, "Outside Deploy Course", new[] { "Concepts" }, config =>
+        {
+            EndToEnd.PublishesTo(published)(config);
+            if (!twoSections) return;
+            config["num_sections"] = 2;
+            config["section_numbers"] = new System.Text.Json.Nodes.JsonArray(1, 2);
+        });
+        if (!twoSections) return;
+        Directory.CreateDirectory(Path.Combine(course, "section2", "All Classes"));
+        File.Copy(Path.Combine(course, "section1", "index.md"), Path.Combine(course, "section2", "index.md"));
     });
 
     private static bool Becomes(Func<bool> so) => Retry.WhileFalse(so, Patience).Result;
@@ -94,7 +103,7 @@ public sealed class OutsideDeployGreysUiTests
     [UiFact]
     public void ADeployOfOneSectionLeavesTheOtherSectionsDeployPressable()
     {
-        using var app = Started();
+        using var app = Started(twoSections: true);
         AutomationElement Deploy() => app.Find("deployButton", "the section's Deploy button");
         app.SelectSection(Code, 1);
         Assert.True(Becomes(() => Deploy().IsEnabled), "Deploy was not live before the other program began");
@@ -107,7 +116,6 @@ public sealed class OutsideDeployGreysUiTests
         Assert.True(Becomes(() => Deploy().IsEnabled), "Section 2's Deploy is grey: \"" + Deploy().Properties.HelpText.ValueOrDefault + "\"");
         Deploy().Click();
         // Its own build lease names Section 2: the press was taken, not refused.
-        string activity = Path.Combine(app.WorkspacePath, "courses", ".internal", "activity");
         Assert.True(Becomes(() =>
         {
             foreach (WorkLease.Other lease in WorkLease.LiveLeasesOfOthers(app.WorkspacePath))
@@ -115,7 +123,7 @@ public sealed class OutsideDeployGreysUiTests
                 if (lease.Kind == WorkLease.Publishing && lease.Names(2)) return true;
             }
             return false;
-        }), "the press on Section 2's Deploy began nothing in " + activity);
+        }), "the press on Section 2's Deploy began nothing");
     }
 
     [UiFact]
