@@ -72,7 +72,7 @@ internal static class DeployFolderPicker
             ((IOleWindow)dialog).GetWindow(out IntPtr window);
             var title = new StringBuilder(256);
             GetWindowText(window, title, title.Capacity);
-            MessageBox(window, problem, title.ToString(), ExclamationIcon);
+            MessageBox(window, problem, title.ToString(), OkAndNoIcon);
             return Refuse;
         }
 
@@ -93,7 +93,7 @@ internal static class DeployFolderPicker
     private const uint ForceFileSystem = 0x40;
     private const uint PathMustExist = 0x800;
     private const uint FileSystemPath = 0x80058000;
-    private const uint ExclamationIcon = 0x30;
+    private const uint OkAndNoIcon = 0x0;   // ruling 219.4: a problem has no icon on Windows
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxW")]
     private static extern int MessageBox(IntPtr owner, string text, string caption, uint type);

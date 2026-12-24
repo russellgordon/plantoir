@@ -220,7 +220,7 @@ public static class StartOfYearDialog
     private static void ShowThatTheSaveStopped(ContentDialog dialog, SaveThatStopped stopped)
     {
         dialog.Title = stopped.Title;
-        dialog.Content = FactsQuestionDialog.Body(stopped.AsQuestion, "startOfYearSaveStopped");
+        dialog.Content = FactsQuestionDialog.Body(stopped.AsQuestion, "startOfYearSaveStopped", reportsAProblem: true);
         dialog.PrimaryButtonText = SaveThatStopped.TryAgainButton;
         dialog.CloseButtonText = SaveThatStopped.CancelButton;
         // The Go page had no default (Q-B on #975); Try Again is one, as the offer's Restore Course is.

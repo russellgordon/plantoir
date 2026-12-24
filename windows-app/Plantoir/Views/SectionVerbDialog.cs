@@ -1565,36 +1565,16 @@ internal sealed class SectionVerbDialog
 
     /// <summary>
     /// A rollover that could not finish, with nothing changed (#958, the
-    /// mac's <c>rollOverStopped</c>): that in bold, led by the red mark of a
-    /// problem; what could not be updated and the likely cause; what to do. A
-    /// read-only page says how to put it right instead (ruling 216).
+    /// mac's <c>rollOverStopped</c>): that as the dialog's own title, with no
+    /// icon (ruling 219.4); what could not be updated and the likely cause;
+    /// what to do. A read-only page says how to put it right instead (ruling 216).
     /// Try Again is the default button, and Done closes.
     /// </summary>
     private void ShowThatItStopped(RollOverLastStep.Stop stop)
     {
         _stage = Stage.Stopped;
         _changeThatStopped = null;
-        var title = new Grid { ColumnSpacing = 8 };
-        title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var mark = new FontIcon
-        {
-            Glyph = Glyphs.Problem,
-            FontSize = 16,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 2, 0, 0),
-        };
-        AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        title.Children.Add(mark);
-        var said = Words(AssistWording.RollOverStoppedTitle(_course.Code, _section.ToString()));
-        said.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        AutomationProperties.SetAutomationId(said, "sectionVerbStopped");
-        Grid.SetColumn(said, 1);
-        title.Children.Add(said);
-
         var panel = new StackPanel { Spacing = 12, MinWidth = 420 };
-        panel.Children.Add(title);
         IReadOnlyList<string> paragraphs = RollOverLastStep.Paragraphs(stop, _course.Configuration.ClassNoun);
         for (int index = 0; index < paragraphs.Count; index++)
         {
@@ -1603,6 +1583,7 @@ internal sealed class SectionVerbDialog
             panel.Children.Add(paragraph);
         }
         SetContent(panel);
+        _dialog.Title = AssistWording.RollOverStoppedTitle(_course.Code, _section.ToString());   // Working puts the item's own back
         _dialog.PrimaryButtonText = AssistWording.RollOverTryAgainButton;
         DialogButtons.EnablePrimary(_dialog, true);
         _dialog.SecondaryButtonText = "";
@@ -1619,7 +1600,7 @@ internal sealed class SectionVerbDialog
     {
         _stage = Stage.Stopped;
         _changeThatStopped = change;
-        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbBackupStopped");
+        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbBackupStopped", reportsAProblem: true);
         body.MinWidth = 420;
         SetContent(body);
         _dialog.Title = stopped.Title;   // Working puts the item's own back
@@ -1640,7 +1621,7 @@ internal sealed class SectionVerbDialog
     {
         _stage = Stage.Stopped;
         _changeThatStopped = change;
-        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbSaveStopped");
+        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbSaveStopped", reportsAProblem: true);
         body.MinWidth = 420;
         SetContent(body);
         _dialog.Title = stopped.Title;   // Working puts the item's own back

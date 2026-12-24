@@ -11014,6 +11014,17 @@ in `NamedGapLedger.cs`. The helper keeps the first
 focus from both go-ahead buttons ("The go-ahead never holds the first focus",
 below), or an Enter already queued would have restored the whole course.
 
+**A message that reports a problem has no symbol and no picture** (rulings
+219.4 and 221.3; `shared-rules.json` → `problemMessages.onWindows`), critical or
+not: its title is the dialog's own. A stopped backup, save or rollover, the
+unit plans' notice at the end of a run (`PlanShareDialog.MakeNotice`) and the
+message box over the folder picker had one until then. `FactsQuestionDialog.Body`
+draws a question and a problem alike, so its caller says which
+(`reportsAProblem`): a question keeps Plantoir's icon. The banner on the
+planning bar (`PlanShareNoticeView`) is not a dialog and keeps its sign, as does
+the outcome line of a run that has ended. `QuestionDialogScanTests` walks the
+contract's table; a new row there must be placed in it.
+
 **Closing without an answer is Cancel.** A ContentDialog closes by its
 buttons, by Escape (the Close button's click) or by `Hide()` from code, and
 every question's caller reads anything but `Primary` (or `Secondary` where
