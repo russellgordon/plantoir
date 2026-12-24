@@ -180,6 +180,10 @@ final class SectionVerbSheetModel: Identifiable {
     /// sheet then offers Try Again.
     var rollOverStoppedAt: RollOverLastStep.Stop?
 
+    /// A change of several pages that could not be saved, with every page put
+    /// back (#1068): the sheet then offers Try Again.
+    var saveStopped: SaveThatStopped?
+
     /// The plan twin of `pendingCall`, kept for Try Again.
     var planningCall: AssistToolCall?
 
@@ -351,6 +355,8 @@ final class SectionVerbSheetModel: Identifiable {
             }
         case .finished where rollOverStoppedAt != nil:
             return AssistWording.rollOverTryAgainButton
+        case .finished where saveStopped != nil:
+            return SaveThatStopped.Wording.tryAgainButton
         case .working, .finished:
             return AssistWording.menuDoneButton
         }
@@ -677,7 +683,7 @@ struct SectionVerbSheet: View {
     static let width: CGFloat = 560
 
     /// Make Room's, at every stage (#1151): at 560 its table's four columns
-    /// cut "new, and unpublished until you write it" at about half.
+    /// cut "new, and hidden until you publish it" short.
     static let makeRoomWidth: CGFloat = 640
 
     /// The width this sheet opens with.
@@ -887,6 +893,10 @@ struct SectionVerbSheet: View {
             changesAsRows
         case .finished where model.rollOverStoppedAt != nil:
             rollOverCouldNotFinish
+        case .finished where model.saveStopped != nil:
+            if let stopped = model.saveStopped {
+                SaveThatStoppedFacts(stopped: stopped, identifier: "sectionVerbSheet")
+            }
         case .planned, .finished:
             CappedScrollArea(cap: SectionVerbSheet.tallestList, growsWithItsSheet: true) {
                 Text(model.body)
@@ -1258,6 +1268,13 @@ struct SectionVerbSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("sectionVerbSheetDone")
+            }
+            if model.stage == .finished && model.saveStopped != nil {
+                Button(SaveThatStopped.Wording.cancelButton, role: .cancel) {
+                    cancel()
+                }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("sectionVerbSheetCancel")
             }
             defaultButton
         }

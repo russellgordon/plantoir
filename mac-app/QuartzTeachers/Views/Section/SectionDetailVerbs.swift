@@ -375,7 +375,7 @@ extension SectionDetailView {
             answerAtDeploy(model)
         case .planned:
             goAhead(model)
-        case .finished where model.rollOverStoppedAt != nil:
+        case .finished where model.rollOverStoppedAt != nil || model.saveStopped != nil:
             tryAgain(model)
         case .finished:
             verbSheet = nil
@@ -491,7 +491,14 @@ extension SectionDetailView {
     /// Try Again on a rollover a held record stopped (#958): the same
     /// answers, planned again first. A plan the teacher has read is carried
     /// out; one that differs is shown, since the pages changed meanwhile.
+    /// A page that could not be saved is tried again the same way (#1068);
+    /// a class added at once was shown no plan, so it is simply added.
     func tryAgain(_ model: SectionVerbSheetModel) {
+        let theSaveStopped: Bool = model.saveStopped != nil
+        if theSaveStopped && model.planningCall == nil {
+            goAhead(model, isTryingAgain: true)
+            return
+        }
         guard let verbs = workspace.sectionVerbs(), let planCall = model.planningCall else {
             verbSheet = nil
             return
@@ -500,10 +507,11 @@ extension SectionDetailView {
         Task { @MainActor in
             let outcome: AssistToolOutcome = await verbs.plan(planCall)
             if model.hasShown(outcome) {
-                goAhead(model)
+                goAhead(model, isTryingAgain: theSaveStopped)
                 return
             }
             model.rollOverStoppedAt = nil
+            model.saveStopped = nil
             show(outcome, in: model)
         }
     }
@@ -523,7 +531,7 @@ extension SectionDetailView {
     }
 
     /// Go: the write, with the arguments the plan was made from.
-    func goAhead(_ model: SectionVerbSheetModel) {
+    func goAhead(_ model: SectionVerbSheetModel, isTryingAgain: Bool = false) {
         guard let verbs = workspace.sectionVerbs(), let call = model.pendingCall, let item = model.item else {
             verbSheet = nil
             return
@@ -544,7 +552,8 @@ extension SectionDetailView {
         model.stage = .working
         Task { @MainActor in
             let outcome: AssistToolOutcome = await verbs.perform(
-                call, item: item, courseCode: course.code, sectionNumber: sectionNumber, counts: countsLine(model)
+                call, item: item, courseCode: course.code, sectionNumber: sectionNumber, counts: countsLine(model),
+                isTryingAgain: isTryingAgain
             )
             model.show(finished: outcome)
             refreshEditedMarker()

@@ -205,7 +205,7 @@ enum PlaceholderClassPlanner {
             step.write(body, to: planned.fileURL)
             written.append(planned)
         }
-        try await step.makeOffTheMainActor()
+        try await step.makeTryingAgain()
 
         var message: String = ""
         if written.isEmpty {

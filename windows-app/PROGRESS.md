@@ -1258,15 +1258,9 @@ shadow writes.
 ### For W7: the "(kept by Undo)" folder is a real folder (LOW 4)
 
 `<name> (kept by Undo)` (and `(kept by Undo) 2` and on) is an ordinary folder
-beside its place, so under `courses/` it is part of the course: a build and a
-deploy include its pages. That follows Russell's ruling of 2026-11-19 and the
-mac; the director is telling him. No sentence on screen says it yet (the only
-sentence is the trail line `undo found a folder set aside`, contract wording);
-whatever sentence a teacher is first told about a kept folder (W7 on, with the
-mac) must say plainly that it is a real folder that a build and a deploy
-include, until a ruling says otherwise. (2026-12-24: ruling 211.11 keeps a
-FILE kept by Undo off every website, `keptByUndoOffTheWebsite`; a folder is
-still built.)
+beside its place (Russell's ruling of 2026-11-19). It is never put on a website,
+with everything in it, and neither is a file kept by Undo (rulings 218.1 and
+211.11, 2026-12-24, `keptByUndoOffTheWebsite`; shared Python).
 
 ### For W7: the front page re-derived twice (from W4's re-review)
 

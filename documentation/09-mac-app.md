@@ -23521,8 +23521,10 @@ changed). Two exceptions are deliberate, each true:
   current record moved out of its way is moved back; the `.netlify_sites`
   folder the bring-in made is removed once it is empty again, LOW 6), so
   "Nothing was changed" is true. If any of it cannot be put back, the reply
-  says "Nothing else was changed:" and what stopped it, and names none of
-  Plantoir's own files: a teacher can do nothing with them (ruling 211.26I).
+  says the section was not rolled over, that the pages are as they were, and
+  what stopped it (`undo.wording.rolloverDidNotHappen`, ruling 217.6). It does
+  not say that a record moved, or where: a teacher can do nothing with that
+  (ruling 211.26I).
   Where each record is now goes to the activity record alone, in the words
   of `rollOverSheet.activityRecord.aRecordStillMoved`
   (`RolloverStoppedAfterARecordMoved`, `saidWhenTheRolloverStopped`; on
@@ -25672,10 +25674,17 @@ which was work Plantoir could do.
   says which course to restore first (`isASectionWithoutItsCourse`). The trail
   names the copy made of the section first
   (`ActivityTrail.restoredASectionFromArchivedLine`), then says where a folder
-  archives leave out, such as `.git`, was kept. Nothing is shown for that: the
-  words for it name a backup as the cause.
-- **A folder of that name that is not a listed course** is still refused, as
-  `leftAsItWas` with the system's own reason for a name already taken.
+  archives leave out, such as `.git`, was kept, and an alert tells the teacher
+  the same (ruling 217 number 2: `sayWhatArchivedLeftOut`), with Show in Finder
+  beside OK. With no such folder nothing is shown. The words are not a
+  backup's, `leftOutKeptOne`, which name a backup as the cause. It is said
+  before the folder is read again, as for a course: that reading adds to an
+  alert that is showing, and one set after it would replace what it said.
+- **A folder of that name that is not a listed course** is refused by name
+  (ruling 217 number 3: `CourseRestorer.Problem.folderInTheWay`), with Show in
+  Finder beside OK, and leaves a `course restore left as it was` line; before,
+  the teacher read the system's own reason and no line was written. A FILE of
+  that name is another cause and keeps the system's reason.
 - **The list's prune never deletes the archive of a restore that was never
   wholly made.** When it cannot be moved back to Archived it stays in the held
   place, and the trail says so (`action met an error`, once per launch).

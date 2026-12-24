@@ -1544,18 +1544,7 @@ nonisolated final class JournaledStep: Sendable {
 
     /// The last part of the path a refusal names.
     static func fileName(in refusal: UndoRefusal) -> String {
-        let path: String
-        switch refusal {
-        case .changedSince(let firstPath, _):
-            path = firstPath
-        case .fileIsInUse(let named), .cannotTellNow(let named), .couldNotWrite(let named, _, _), .contentMissing(let named):
-            path = named
-        case .websiteBeforeUnknown:
-            path = ""
-        case .notReadable:
-            path = ""
-        }
-        return (path as NSString).lastPathComponent
+        return (JournaledStep.path(in: refusal) as NSString).lastPathComponent
     }
 }
 

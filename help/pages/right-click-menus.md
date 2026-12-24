@@ -122,7 +122,11 @@ A group you made has a menu too, for renaming and removing it. A group for a sch
 - A backup's row offers {{control:sidebarRowRestoreMenuItem}}, {{control:sidebarRowImportForReferenceMenuItem}} and {{control:sidebarRowDeleteBackupMenuItem}}. See [Back up a course and restore it](page:backups).
 - An archived row offers {{control:sidebarArchivedRestoreMenuItem}} and an item that deletes the archive. The menu bar names that item {{menu:courseDeleteArchive}}. An archived course also offers {{control:sidebarRowImportForReferenceMenuItem}}. An archived section does not. See [Bring back a removed course](page:archive).
 
-The item that restores cannot be used while a folder of its course is being renamed or a copy of that course is being saved. An archived row's also waits for a preview or a deploy of that course to finish. An archived section has none while its course is not in {{control:sidebarCoursesAndClubsGroup}}.
+The item that restores cannot be used while a folder of its course is being renamed or a copy of that course is being saved. An archived row's also waits while that course is being previewed, deployed or restored, and while an Undo or a Redo is running. An archived section has none while its course is not in {{control:sidebarCoursesAndClubsGroup}}.
+
+{{assistant}}
+An archived row's item waits as well while Claude Code, Codex or GitHub Copilot, opened through Plantoir, is revising that course.
+{{/assistant}}
 
 {{mac}}
 Both menus also hold {{control:showInFinder}}, which shows the backup or the archive in the Finder.

@@ -105,6 +105,25 @@ public static class OneSectionRestoreWording
         return LeftOutKeptMany(inside.Count, keptName);
     }
 
+    /// <summary><c>wording.fromArchivedTitle</c>: the alert after a section came back from Archived over one that held a folder Archived leaves out (#1162, ruling 217 number 2).</summary>
+    public static string FromArchivedTitle(int section, string course) => $"Section {section} of {course} is back.";
+
+    /// <summary>
+    /// That alert's message, <c>fromArchivedLeftOutKeptOne</c> or
+    /// <c>fromArchivedLeftOutKeptMany</c>, its values as <see cref="LeftOutKept"/>'s,
+    /// whose words are a restore from a backup's. Null when none was kept:
+    /// nothing is shown then.
+    /// </summary>
+    public static string? FromArchivedLeftOutKept(int section, IReadOnlyList<string> inside, string? keptAt)
+    {
+        if (keptAt is null || inside.Count == 0) return null;
+        string[] parts = keptAt.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
+        string keptName = parts[parts.Length - 1];
+        if (inside.Count == 1)
+            return $"The folder \u201c{inside[0]}\u201d that was in Section {section} is kept in \u201c{keptName}\u201d beside your backups. Copies in Archived leave it out.";
+        return $"{inside.Count} folders that were in Section {section} are kept in \u201c{keptName}\u201d beside your backups. Copies in Archived leave them out.";
+    }
+
     /// <summary><c>wording.notMadeForThisSection</c>: only a caller that skips the dialog's offer meets it.</summary>
     public static string NotMadeForThisSection(int section) =>
         $"This backup was not made for Section {section}. Restore Whole Course puts every section back together instead.";

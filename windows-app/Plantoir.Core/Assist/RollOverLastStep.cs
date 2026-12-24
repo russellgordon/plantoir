@@ -129,7 +129,8 @@ public static class RollOverLastStep
     /// for word and row for row: only then is it carried out unseen.
     /// </summary>
     public static bool IsThePlanThatWasRead(AssistToolAnswer read, AssistToolAnswer now) =>
-        now.IsPlan && read.IsPlan && read.Summary == now.Summary && Equals(read.ReDateTable, now.ReDateTable)
+        now.IsPlan && read.IsPlan && read.Summary == now.Summary && Equals(read.PlanTable, now.PlanTable)
+        && Equals(read.ReDateTable, now.ReDateTable)
         && read.OtherChanges.SequenceEqual(now.OtherChanges);
 
     // ---- When it cannot finish ------------------------------------------------------

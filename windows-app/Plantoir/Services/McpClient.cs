@@ -209,6 +209,9 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     /// <summary>The course of the section the next calls are for (#1027), sent in each call's <c>_meta</c> while set.</summary>
     public string? CourseOfTheNextCalls { get; set; }
 
+    /// <summary>Whether the next calls are a Try Again (#1068), sent in each call's <c>_meta</c> while set.</summary>
+    public bool TheNextCallsTryAgain { get; set; }
+
     public async Task<Plantoir.Core.Assist.AssistToolAnswer> CallTool(
         string name, JsonObject arguments,
         Action<string>? progress = null,
@@ -267,6 +270,8 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
             meta[Plantoir.Core.Assist.AssistWorkspace.MenuMetaKey] = menu;
             if (CourseOfTheNextCalls is { } course)
                 meta[Plantoir.Core.Assist.AssistWorkspace.CourseMetaKey] = course;
+            if (TheNextCallsTryAgain)
+                meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = "yes";
             parameters["_meta"] = meta;
         }
 

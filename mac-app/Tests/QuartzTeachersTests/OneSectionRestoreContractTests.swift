@@ -174,6 +174,10 @@ final class OneSectionRestoreContractTests: XCTestCase {
             .replacingOccurrences(of: "{KEPT}", with: keptName)
 
         XCTAssertNil(OneSectionRestoreWording.leftOutKept(inside: [], keptAt: keptAt))
+        XCTAssertNil(
+            OneSectionRestoreWording.fromArchivedLeftOutKept(section: 1, inside: [], keptAt: keptAt),
+            "a restore from Archived says nothing either (ruling 217.2)"
+        )
         XCTAssertEqual(OneSectionRestoreWording.leftOutKept(inside: ["Unit 1/My App/.git"], keptAt: keptAt), one)
         XCTAssertEqual(OneSectionRestoreWording.leftOutKept(inside: [".git", "build", "Unit 1/dist"], keptAt: keptAt), many)
 
@@ -265,7 +269,7 @@ final class OneSectionRestoreContractTests: XCTestCase {
         }
     }
 
-    private static func block() throws -> [String: Any] {
+    static func block() throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()

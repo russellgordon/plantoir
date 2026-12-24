@@ -118,8 +118,8 @@ public static class BuildMachineLines
             return new Read(null, null, true);
         }
 
-        // PLANTOIR_KEPT_BY_UNDO: (#1068): how many files kept by Undo the
-        // build left off the site.
+        // PLANTOIR_KEPT_BY_UNDO: (#1068): how many files and folders kept by
+        // Undo the build left off the site.
         if (KeptByUndoLeftOffReport.Parse(line) is { } keptByUndo)
         {
             ActivityTrail.Note(ActivityTrail.Event.PagesKeptByUndoLeftOff, keptByUndo.TrailSentence, keptByUndo.Course, keptByUndo.Section, moment);

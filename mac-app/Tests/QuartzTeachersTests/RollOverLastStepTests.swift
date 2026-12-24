@@ -337,7 +337,7 @@ final class RollOverLastStepTests: XCTestCase {
             let made: AssistFixture.Made = try rollovers.section(surface: .menu)
             let place: URL = made.root.appendingPathComponent(UndoRolloverStepTests.pagePath)
             defer {
-                try? putRight(place)
+                try? RollOverLastStepTests.putRight(place)
                 try? FileManager.default.removeItem(at: made.root)
             }
             let page: String? = rollovers.text(UndoRolloverStepTests.pagePath, in: made)
@@ -345,7 +345,7 @@ final class RollOverLastStepTests: XCTestCase {
             case "locked":
                 try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: place.path)
             case "deniedByItsAccessList":
-                try setMyOwnAccess(to: place, "deny:write,delete")
+                try RollOverLastStepTests.setMyOwnAccess(to: place, "deny:write,delete")
             case "readOnlyPermissions":
                 try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: place.path)
             default:
@@ -376,7 +376,7 @@ final class RollOverLastStepTests: XCTestCase {
                 try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: place.path)
             } else {
                 // What the sentence says: the teacher's own name set to Read & Write.
-                try setMyOwnAccess(to: place, "allow:read,write")
+                try RollOverLastStepTests.setMyOwnAccess(to: place, "allow:read,write")
             }
             let second: AssistToolOutcome = await made.runner.run(call: call)
             XCTAssertNil(second.rollOverStoppedAt, "\(how): \(second.summary)")
@@ -395,7 +395,7 @@ final class RollOverLastStepTests: XCTestCase {
         let page: URL = folder.appendingPathComponent("Unit 1, Day 3.md")
         try "Body.\n".write(to: page, atomically: true, encoding: .utf8)
         defer {
-            try? putRight(page)
+            try? RollOverLastStepTests.putRight(page)
             try? FileManager.default.removeItem(at: folder)
         }
         for problem in [UndoWriteProblem.locked, .readOnly, .notTold] {
@@ -425,7 +425,7 @@ final class RollOverLastStepTests: XCTestCase {
     }
 
     /// The access list of `file`, made one line for this account's own name.
-    private func setMyOwnAccess(to file: URL, _ access: String) throws {
+    static func setMyOwnAccess(to file: URL, _ access: String) throws {
         let words: String = "!#acl 1\nuser::\(NSUserName()):\(getuid()):\(access)\n"
         let list: acl_t = try XCTUnwrap(acl_from_text(words), "the access list could not be made")
         defer {
@@ -435,7 +435,7 @@ final class RollOverLastStepTests: XCTestCase {
     }
 
     /// Unlocked, with no access list and the plain permissions.
-    private func putRight(_ file: URL) throws {
+    static func putRight(_ file: URL) throws {
         try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
         if let empty = acl_init(1) {
             acl_set_file(file.path, ACL_TYPE_EXTENDED, empty)

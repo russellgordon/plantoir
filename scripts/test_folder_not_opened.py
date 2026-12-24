@@ -127,7 +127,7 @@ class ACourseWithAFolderThatIsClosed(unittest.TestCase):
 
     @unittest.skipUnless(CAN_CLOSE_A_FOLDER, "this account can open every folder")
     def test_every_case(self):
-        self.assertGreaterEqual(len(rule("whichFolders", "cases")), 12)
+        self.assertGreaterEqual(len(rule("whichFolders", "cases")), 15)
         for build_only in (True, False):
             for case in rule("whichFolders", "cases"):
                 with self.subTest(case=case["name"], build_only=build_only):

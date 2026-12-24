@@ -37,6 +37,8 @@ A section's row in the sidebar shows a warning symbol while its last preview or 
 
 The same symbol marks a scheduled deploy that was stopped. The help then names both.
 
+A row shows one mark at a time, so another mark can take the warning's place for a while. A spinner shows while the section is being deployed or its preview is being made. A checkmark shows after a deploy, until you have looked at the section. Glasses show while its preview is open. When that mark goes, the warning comes back by itself. See [How Plantoir is organised](page:organised).
+
 {{picture:problems-1}}
 alt: The sidebar, with a warning symbol on the row of a section whose last preview found problems.
 
@@ -47,7 +49,7 @@ A preview or deploy may find a problem that was not there before. A line at the 
 - {{control:newProblemsShowButton}} opens the tab.
 - {{control:newProblemsDismissButton}} removes the line.
 
-The line stays until you press one of them, or until a preview or deploy no longer finds those problems. The warning symbol stays until the problems are fixed.
+The line stays until you press one of them, or until a preview or deploy no longer finds those problems. Removing the line does not remove the warning beside the section. The section keeps its warning until a preview or deploy of it finds no problem.
 
 ## Read the tab
 
@@ -113,7 +115,7 @@ Three kinds have more to say:
 
 - **The row says the problem is fixed on the page.** It reads:
   {{say:shared-rules#sectionProblems.words.fixedInTheSource}}
-  The problem was put right, and another section's preview or deploy found that. Preview or deploy this section too. Until then the row and the warning symbol stay.
+  The problem was put right, and another section's preview or deploy found that. Preview or deploy this section too. Until then the row stays in the list, and the section keeps its warning.
 - **You changed the page and the row is still there.** Preview or deploy the section again. A row is checked only then.
 - **There is no {{control:problemsTab}} tab.** The section's last preview or deploy found no problem, so there is nothing to list. The tab comes back when a preview or deploy finds one. The window shows no tabs at all when {{control:websiteTab}} would be the only one.
 - **A row has no repair button.** Only the two kinds above have one, and only while the problem is current. A course kept for reference never has one.
