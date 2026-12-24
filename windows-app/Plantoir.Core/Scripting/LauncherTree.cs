@@ -37,6 +37,9 @@ internal sealed class LauncherTree : IDisposable
         throw new Win32Exception(refusedBecause, "SetInformationJobObject");
     }
 
+    /// <summary>A hold on something that is no job, so that Windows refuses what is asked of it.</summary>
+    internal LauncherTree(SafeFileHandle jobForTests) => _job = jobForTests;
+
     // MARK: - Functions
 
     /// <summary>The job itself, for the start that puts the launcher in it.</summary>
@@ -57,7 +60,8 @@ internal sealed class LauncherTree : IDisposable
 
     /// <summary>
     /// Ends whatever is left of the tree and waits until it is gone. Each
-    /// program's own end is waited for. True when nothing is left.
+    /// program's own end is waited for. True when nothing is left; false when
+    /// something still is, or when Windows will not say.
     /// </summary>
     public bool EndAndWait()
     {
@@ -66,7 +70,11 @@ internal sealed class LauncherTree : IDisposable
         {
             while (true)
             {
-                List<int> left = Running();
+                if (Running() is not { } left)
+                {
+                    TerminateJobObject(_job, 1);
+                    return false;
+                }
                 if (left.Count == 0) return true;
                 TimeSpan rest = LongestEnding - clock.Elapsed;
                 if (rest <= TimeSpan.Zero) return false;
@@ -87,8 +95,8 @@ internal sealed class LauncherTree : IDisposable
         }
     }
 
-    /// <summary>The numbers of the programs of the tree that run now.</summary>
-    internal List<int> Running()
+    /// <summary>The numbers of the programs of the tree that run now; null when Windows will not say.</summary>
+    internal List<int>? Running()
     {
         const int most = 1024;
         int size = 2 * sizeof(uint) + most * nint.Size;
@@ -97,7 +105,7 @@ internal sealed class LauncherTree : IDisposable
         {
             var ids = new List<int>();
             if (!QueryInformationJobObject(_job, BasicProcessIdList, list, (uint)size, out _)
-                && Marshal.GetLastWin32Error() != MoreData) return ids;
+                && Marshal.GetLastWin32Error() != MoreData) return null;
             int count = Marshal.ReadInt32(list, sizeof(uint));
             for (int i = 0; i < Math.Min(count, most); i++)
                 ids.Add((int)Marshal.ReadIntPtr(list, 2 * sizeof(uint) + i * nint.Size));

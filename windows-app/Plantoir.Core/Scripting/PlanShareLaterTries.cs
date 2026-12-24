@@ -39,17 +39,26 @@ public sealed class PlanShareLaterTries
     /// A round now, and another after each <paramref name="rest"/>, until the
     /// window's folder closes. <paramref name="look"/>, #1087's look at
     /// addresses still open (<see cref="PlanShareWatcher"/>), goes after each round.
+    /// Whatever goes wrong in one round is told to <paramref name="wentWrong"/>
+    /// and ends that round alone: the bar goes on saying that Plantoir tries again.
     /// </summary>
     public async Task Watch(string workingFolder, Func<IReadOnlyList<Course>> courses, Func<string> cloudflareAccountID,
                             CancellationToken closed, Func<CancellationToken, Task>? rest = null,
-                            Func<IReadOnlyList<Course>, Task>? look = null)
+                            Func<IReadOnlyList<Course>, Task>? look = null, Action<Exception>? wentWrong = null)
     {
         bool isTheOpening = true;
         while (!closed.IsCancellationRequested)
         {
-            await Round(workingFolder, courses(), cloudflareAccountID(), isTheOpening, closed);
+            try
+            {
+                await Round(workingFolder, courses(), cloudflareAccountID(), isTheOpening, closed, wentWrong);
+                if (look is not null) await look(courses());
+            }
+            catch (Exception problem) when (!closed.IsCancellationRequested)
+            {
+                wentWrong?.Invoke(problem);   // the next round still comes
+            }
             isTheOpening = false;
-            if (look is not null) await look(courses());
             try
             {
                 await (rest ?? RestBetweenRounds)(closed);
@@ -67,10 +76,11 @@ public sealed class PlanShareLaterTries
     /// <summary>
     /// One round over a folder's courses, after any other has ended. A try that
     /// has begun is let finish when the window closes: stopped part way it
-    /// would only be due again.
+    /// would only be due again. A course whose try goes wrong keeps none of the
+    /// others from theirs.
     /// </summary>
     public async Task Round(string workingFolder, IReadOnlyList<Course> courses, string cloudflareAccountID, bool isTheOpening,
-                            CancellationToken closed)
+                            CancellationToken closed, Action<Exception>? wentWrong = null)
     {
         var thisRound = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task before;
@@ -84,10 +94,17 @@ public sealed class PlanShareLaterTries
             await before;
             foreach (Course course in courses)
             {
-                foreach (int year in YearsDue(course, isTheOpening))
+                try
                 {
-                    if (closed.IsCancellationRequested || QuitGoingAhead.Shared.HasGoneAhead) return;
-                    await TryOnce(new PlanShareWork(workingFolder, course, year, cloudflareAccountID));
+                    foreach (int year in YearsDue(course, isTheOpening))
+                    {
+                        if (closed.IsCancellationRequested || QuitGoingAhead.Shared.HasGoneAhead) return;
+                        await TryOnce(new PlanShareWork(workingFolder, course, year, cloudflareAccountID));
+                    }
+                }
+                catch (Exception problem)
+                {
+                    wentWrong?.Invoke(problem);   // the next course still has its try
                 }
             }
         }
@@ -122,10 +139,10 @@ public sealed class PlanShareLaterTries
         lock (_gate) failedBefore = _failedLastTime.Contains(record);
         var share = new PlanShareRunner(SynchronizationContext.Current);
         share.Runner.IsRecordedOnlyIfItSucceeds = failedBefore;
-        CourseFolder = work.CourseFolder;
-        Changed?.Invoke();
         try
         {
+            CourseFolder = work.CourseFolder;
+            Changed?.Invoke();
             share.PutBack(work);
             await share.Settled;
             if (share.CourseWasBusy) return;

@@ -491,7 +491,8 @@ public sealed partial class MainWindow : Window
             await Plantoir.Core.Scripting.PlanShareLaterTries.Shared.Watch(
                 folder, () => Workspace.Courses, () => Workspace.Settings.CloudflareAccountId, closed,
                 look: courses => Plantoir.Core.Models.PlanShareWatcher.Shared.Round(
-                    folder, courses, new Plantoir.Core.Models.PlanAddressAskingOverHttps(Workspace.Settings.CloudflareAccountId), closed));
+                    folder, courses, new Plantoir.Core.Models.PlanAddressAskingOverHttps(Workspace.Settings.CloudflareAccountId), closed),
+                wentWrong: problem => App.LogDiagnostic($"a later try or look at a share of unit plans went wrong: {problem}"));
         }
         catch (Exception ex) { App.LogDiagnostic($"the watch for stopped shares ended: {ex.Message}"); }
     }
@@ -842,7 +843,13 @@ public sealed partial class MainWindow : Window
             {
                 _waitingForShares = true;
                 App.LogDiagnostic("closing waits for a share of unit plans to be put back");
-                try { await Plantoir.Core.Scripting.PlanShareRunner.PutBackEveryShareForAQuit(); }
+                try
+                {
+                    // The share's dialog, taken down for the question, says what is
+                    // being done meanwhile, as the mac's sheet does.
+                    Views.PlanShareDialog.ComeBack(Content.XamlRoot);   // after Quit Anyway
+                    await Plantoir.Core.Scripting.PlanShareRunner.PutBackEveryShareForAQuit();
+                }
                 catch (Exception ex) { App.LogDiagnostic($"closing: putting a share of unit plans back: {ex.Message}"); }
                 _waitingForShares = false;   // before Close(), as the copy's flag
                 App.LogDiagnostic("closing: the shares of unit plans have been put back, or left for the next opening");

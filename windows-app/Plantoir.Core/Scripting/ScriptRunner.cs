@@ -226,6 +226,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// </summary>
     public bool HoldsItsTree { get; init; }
 
+    /// <summary>False when some program of the last run could not be ended in time: nothing may be started beside it.</summary>
+    internal bool ItsTreeHasGone { get; private set; } = true;
+
     /// <summary>
     /// Set for a later try at a stopped share whose last one failed (#992, the
     /// mac's <c>isRecordedOnlyIfItSucceeds</c>): it is on the trail and in the
@@ -893,6 +896,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         }
         LastExitCode = exitCode;
         IsRunning = false;
+        ItsTreeHasGone = _process?.NothingIsLeft ?? true;
         _process?.Dispose();
         _process = null;
         NoteTaskFinished(exitCode);

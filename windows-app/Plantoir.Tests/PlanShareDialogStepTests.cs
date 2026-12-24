@@ -54,6 +54,29 @@ public sealed class PlanShareDialogStepTests
         Assert.True(givesWay >= 0 && givesWay < asked && asked < comesBack, $"{givesWay}, {asked}, {comesBack}");
     }
 
+    /// <summary>Quit Anyway: the share's dialog is up while the share is put back, saying so.</summary>
+    [Fact]
+    public void TheShareIsShownWhileAQuitPutsItBack()
+    {
+        string window = AppSource("MainWindow.xaml.cs");
+        string handler = window[window.IndexOf("private async void AskBeforeQuittingThroughWork(", StringComparison.Ordinal)..];
+        int waits = handler.IndexOf("_waitingForShares = true;", StringComparison.Ordinal);
+        int putsBack = handler.IndexOf("await Plantoir.Core.Scripting.PlanShareRunner.PutBackEveryShareForAQuit();", StringComparison.Ordinal);
+        Assert.True(waits >= 0 && waits < putsBack, $"{waits}, {putsBack}");
+        Assert.Contains("Views.PlanShareDialog.ComeBack(Content.XamlRoot);", handler[waits..putsBack]);
+    }
+
+    /// <summary>A dialog that cannot be drawn never stops the run it shows.</summary>
+    [Fact]
+    public void ADrawingThatGoesWrongStaysInTheDialog()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        int from = dialog.IndexOf("private void OnTheWindow(Action draw)", StringComparison.Ordinal);
+        string onTheWindow = dialog[from..dialog.IndexOf("private void RunChanged(", from, StringComparison.Ordinal)];
+        Assert.Contains("try { draw(); }", onTheWindow);
+        Assert.Single(Regex.Matches(onTheWindow, @"\bdraw\(\)"));
+    }
+
     /// <summary>The question about the files is answered in the tables alone: nothing else in the dialog says yes.</summary>
     [Fact]
     public void OnlyTheTablesSayYes()

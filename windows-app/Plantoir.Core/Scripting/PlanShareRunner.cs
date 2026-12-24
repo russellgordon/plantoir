@@ -108,9 +108,22 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// <summary>A Change Password saved a new password for plans that are shared: Share Again is offered.</summary>
     public bool OwesTheNewPasswordQuestion => Ending == PlanShareEnding.Finished && Choice == PlanShareChoice.ChangePassword && _newPasswordWaits;
 
-    /// <summary>Nothing of the run is left to tell a teacher: whatever shows it closes by itself.</summary>
+    /// <summary>
+    /// Nothing of the run is left to tell a teacher: whatever shows it closes by
+    /// itself. Everything put back as it was is news to a teacher who asked for
+    /// neither a Cancel nor a Try Again.
+    /// </summary>
     public bool HasNothingToTell =>
-        Ending is PlanShareEnding.NothingChanged or PlanShareEnding.PutBack || _wasDeclined && Ending == PlanShareEnding.Finished || _isTold;
+        Ending == PlanShareEnding.NothingChanged || Ending == PlanShareEnding.PutBack && !_endedWithoutACancel || _wasDeclined && Ending == PlanShareEnding.Finished || _isTold;
+
+    /// <summary>
+    /// Why the run did not do its work, under "Something went wrong"; null when
+    /// nothing more can be said. A share that something else ended is as it was
+    /// before (<c>words.putBackAfterStopping</c>, the bar's sentence too).
+    /// </summary>
+    public string? WhyItFailed =>
+        Ending == PlanShareEnding.PutBack && IsAShare ? PlanSharingWording.PutBackAfterStopping
+        : Runner.LaunchProblem ?? Runner.FailureExplanation;
 
     private bool _saysAnAddressMayBeOpen;
     private bool _newPasswordWaits;
@@ -132,6 +145,9 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     private bool _saidItFinished;
     private bool _isPuttingBack;
     private bool _putsBackACancel;
+
+    /// <summary>What is put back was ended part way by something else, not by the teacher.</summary>
+    private bool _endedWithoutACancel;
     private bool _isForAQuit;
     private bool _beginsAgainForTheQuit;
     private Task _settled = Task.CompletedTask;
@@ -372,6 +388,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         StillOpen = null;
         _isTold = false;
         _wasCancelled = false;
+        _endedWithoutACancel = false;
         _isForAQuit = false;
         _beginsAgainForTheQuit = false;
         Stopping = PlanShareStopping.No;
@@ -428,7 +445,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         Lists = null;
         _recordAtTheStart = RecordText();
         _progress = new PlanShareProgress(Choice, work.CourseFolder, work.Year) { IsPuttingBack = isAPuttingBack };
-        Runner.Run(LauncherName, arguments, work.WorkingFolder);
+        // What a run that something else ended had said is kept, for Show details.
+        Runner.Run(LauncherName, arguments, work.WorkingFolder, keepTranscript: isAPuttingBack && _endedWithoutACancel);
         if (Runner.LaunchProblem is not null) return false;
         Runner.IsBetweenPhases = true;
         Notify(nameof(Steps));
@@ -471,7 +489,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// </summary>
     private bool APuttingBackFollows()
     {
-        if (IsLeftForTheNextOpening) return false;
+        // Never beside a program of the run that Windows could not end: a later try does it.
+        if (IsLeftForTheNextOpening || !Runner.ItsTreeHasGone) return false;
         if (_isPuttingBack)
         {
             bool beginsAgain = _beginsAgainForTheQuit;
@@ -486,8 +505,9 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         }
         // Something else ended the launcher part way. One that failed by itself
         // has put itself back, or has just said that it could not.
-        return TheRecordIsThisRuns && !_progress.ThisRunPutsBack
+        _endedWithoutACancel = TheRecordIsThisRuns && !_progress.ThisRunPutsBack
             && PhaseInTheRecord is PlanSharePhase.Asking or PlanSharePhase.Sending;
+        return _endedWithoutACancel;
     }
 
     /// <summary>The year's record decides, never the exit code alone: a launcher that could not start left everything as it was.</summary>

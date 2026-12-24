@@ -19,8 +19,8 @@ namespace Plantoir.Views;
 /// </summary>
 /// <remarks>
 /// It gives way to the window's quit question (<see cref="GiveWay"/>) and comes
-/// back, on the step it is on by then, when the teacher keeps working
-/// (<see cref="ComeBack"/>); the share goes on meanwhile. Used from the
+/// back, on the step it is on by then, when the teacher keeps working or while
+/// a quit puts the share back (<see cref="ComeBack"/>); the share goes on meanwhile. Used from the
 /// window's thread.
 /// </remarks>
 public sealed class PlanShareDialog
@@ -111,7 +111,7 @@ public sealed class PlanShareDialog
         }
     }
 
-    /// <summary>The teacher keeps working: the share's dialog shows again, unless its run has nothing left to tell.</summary>
+    /// <summary>The quit question has gone: the share's dialog shows again, unless its run has nothing left to tell.</summary>
     public static void ComeBack(XamlRoot? root)
     {
         foreach (PlanShareDialog open in s_open.ToList())
@@ -164,11 +164,20 @@ public sealed class PlanShareDialog
 
     private PlanShareDialogStep Step => PlanShareDialogFacts.Of(_share, _stopAsking.IsAsking, _asksWithoutPassword).Step;
 
-    /// <summary>The run tells of itself from whichever thread it is on.</summary>
+    /// <summary>
+    /// The run tells of itself from whichever thread it is on. Nothing that goes
+    /// wrong in drawing reaches the run: it would never settle, so the share
+    /// would not be put back and the course would stay held.
+    /// </summary>
     private void OnTheWindow(Action draw)
     {
-        if (_dialog.DispatcherQueue.HasThreadAccess) draw();
-        else _dialog.DispatcherQueue.TryEnqueue(() => draw());
+        void DrawWithoutStoppingTheRun()
+        {
+            try { draw(); }
+            catch (Exception problem) { App.LogDiagnostic($"the share's dialog could not be drawn: {problem}"); }
+        }
+        if (_dialog.DispatcherQueue.HasThreadAccess) DrawWithoutStoppingTheRun();
+        else _dialog.DispatcherQueue.TryEnqueue(DrawWithoutStoppingTheRun);
     }
 
     private void RunChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => OnTheWindow(() =>
@@ -519,7 +528,7 @@ public sealed class PlanShareDialog
         var content = new StackPanel { Spacing = 12, MinWidth = NarrowWidth - 48 };
         content.Children.Add(Paragraph(RunTitle, "planShareRunTitle", isStrong: true));
         content.Children.Add(line);
-        string? why = isWell ? null : _share.Runner.LaunchProblem ?? _share.Runner.FailureExplanation;
+        string? why = isWell ? null : _share.WhyItFailed;
         if (why is not null) content.Children.Add(Paragraph(why, "planShareExplanation"));
         AddTheDetails(content, isOpen: !isWell && why is null);
         _close = Finish;

@@ -169,6 +169,7 @@ public sealed class PlanShareRunnerTests : IDisposable
             Assert.True(runner.CancelIsGrey);
             await runner.Settled;
             Assert.Equal(PlanShareEnding.PutBack, runner.Ending);
+            Assert.True(runner.HasNothingToTell, "the teacher cancelled it");
             Assert.Equal(PlanShareStopping.No, runner.Stopping);
             TheCourseIsFree(runner);
         });
@@ -292,6 +293,77 @@ public sealed class PlanShareRunnerTests : IDisposable
             TheCourseIsFree(runner);
         });
         Assert.Equal(new[] { Held(Shares), Held(PutsBack, "gone") }, Calls());
+    }
+
+    /// <summary>
+    /// A run nobody cancelled is never over without a word: the dialog stays, a
+    /// share says that it did not finish, and what the run had said is kept.
+    /// </summary>
+    [Theory]
+    [InlineData(PlanShareChoice.ShareProtected, "sending", "sending", PlanSharingWording.PutBackAfterStopping)]
+    [InlineData(PlanShareChoice.ShareProtected, "asking", "sending", PlanSharingWording.PutBackAfterStopping)]
+    [InlineData(PlanShareChoice.ChangePassword, "asking", "handedOver", null)]
+    [InlineData(PlanShareChoice.Stop, "asking", "handedOver", null)]
+    public async Task ARunEndedWithoutACancelAndPutBackIsTold(PlanShareChoice choice, string phase, string step, string? why)
+    {
+        // PowerShell ends with 1 here, as it does after a Python traceback.
+        WriteTheLauncher($"Set-Phase '{phase}'\nSay-Step '{step}'\nWrite-Host 'the first run said this'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, choice, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.PutBack, runner.Ending);
+            Assert.False(runner.HasNothingToTell, "nobody cancelled it");
+            Assert.Equal(PlanShareDialogStep.Ended, PlanShareDialogFacts.Of(runner, asksToStop: false, asksWithoutPassword: false).Step);
+            Assert.Equal(why, runner.WhyItFailed);
+            Assert.Contains("the first run said this", runner.Runner.Transcript.DisplayText);
+        });
+        Assert.Equal(2, Calls().Length);
+        Assert.Equal(Held(PutsBack), Calls()[1]);
+    }
+
+    /// <summary>Try Again was asked for, so its dialog closes by itself once everything is as it was.</summary>
+    [Fact]
+    public async Task APuttingBackTheTeacherAskedForLeavesNothingToTell()
+    {
+        WriteTheRecord("sending");
+        WriteTheLauncher("exit 9\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.PutBack(_work));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.PutBack, runner.Ending);
+            Assert.True(runner.HasNothingToTell);
+        });
+    }
+
+    /// <summary>A program of the share that Windows could not end may still be sending: a later try puts it back.</summary>
+    [Fact]
+    public async Task NothingIsPutBackBesideAProgramThatWouldNotEnd()
+    {
+        WriteTheLauncher("Set-Phase 'sending'\nSay-Step 'sending'\n" + StaysAtWork);
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
+            runner.Runner.ProcessForTests!.EndsItsTreeForTests = () => false;
+            await Reaches(runner, PlanShareStep.Sending);
+            runner.Cancel();
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.NotPutBack, runner.Ending);
+            TheCourseIsFree(runner);
+        });
+        Assert.Single(Calls());
+        Assert.True(File.Exists(_before));
+    }
+
+    /// <summary>Windows refusing to list a tree's programs is not a tree that has gone.</summary>
+    [Fact]
+    public void ATreeWindowsWillNotListIsNotSaidToBeGone()
+    {
+        using var noJob = new ManualResetEvent(false);
+        using var tree = new LauncherTree(
+            new Microsoft.Win32.SafeHandles.SafeFileHandle(noJob.SafeWaitHandle.DangerousGetHandle(), ownsHandle: false));
+        Assert.False(tree.EndAndWait());
     }
 
     [Fact]
@@ -566,6 +638,33 @@ public sealed class PlanShareRunnerTests : IDisposable
             Assert.True(File.ReadAllText(_trail).Length > afterTheFirst.Length);
         });
         Assert.Equal(3, Calls().Length);
+    }
+
+    /// <summary>One round, course or look that goes wrong ends nothing after it.</summary>
+    [Fact]
+    public async Task WhatGoesWrongInOneTryEndsNoLaterOne()
+    {
+        WriteTheLauncher("exit 9\n", "exit 1\n");
+        WriteTheRecord("sending");
+        await OnTheWindow(async _ =>
+        {
+            using var closing = new CancellationTokenSource();
+            var callsAtEachRest = new List<int>();
+            var problems = new List<Exception>();
+            await new PlanShareLaterTries().Watch(
+                _folder, () => new[] { null!, TheCourse() }, () => "", closing.Token,
+                rest: closed =>
+                {
+                    callsAtEachRest.Add(Calls().Length);
+                    if (callsAtEachRest.Count == 2) closing.Cancel();
+                    return Task.CompletedTask;
+                },
+                look: courses => throw new InvalidOperationException("the look"),
+                wentWrong: problems.Add);
+            Assert.Equal(new[] { 1, 2 }, callsAtEachRest);
+            // The course that is none, and the look, in each of the two rounds.
+            Assert.Equal(4, problems.Count);
+        });
     }
 
     [Fact]

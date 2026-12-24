@@ -279,9 +279,20 @@ public sealed class ConPtyProcess : IDisposable
     /// <summary>
     /// Ends whatever the program has left behind and waits until it is gone
     /// (#992): asked once the program itself has ended. Nothing at all when its
-    /// tree is not held.
+    /// tree is not held. <see cref="NothingIsLeft"/> is the answer.
     /// </summary>
-    internal void EndWhatIsLeft() => _tree?.EndAndWait();
+    internal void EndWhatIsLeft()
+    {
+        if (_tree is { } tree) _somethingIsLeft = !(EndsItsTreeForTests ?? tree.EndAndWait)();
+    }
+
+    /// <summary>Whether every program of the tree had gone when it was last asked; from any thread.</summary>
+    internal bool NothingIsLeft => !_somethingIsLeft;
+
+    private volatile bool _somethingIsLeft;
+
+    /// <summary>What a tree that would not end answers.</summary>
+    internal volatile Func<bool>? EndsItsTreeForTests;
 
     /// <summary>Terminates the child process tree (the script and its docker/wsl children).</summary>
     public void Kill()

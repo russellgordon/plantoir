@@ -41,7 +41,7 @@ In school year 2099: an open share; a protected one; a password kept with no fla
 
 - **The tree.** Windows can end PowerShell on Control-C before its children, and a dead parent's children cannot be found through it. `LauncherTree` is a job object the launcher starts inside, so a run with `ScriptRunner.HoldsItsTree` is over only once every program of it has gone. It also goes with Plantoir. Other runs are as before.
 - **What follows.** After Cancel, an exit code of 0 counts only when the launcher also printed its last line (#962). A Stop or Change Password not yet handed over runs nothing more. Everything else is put back with `--cancelled`.
-- **Killed by something else.** Put back at once, without `--cancelled`. The Mac leaves that to a later try; the outcome is the same, sooner.
+- **Killed by something else.** Put back at once, without `--cancelled`. The Mac leaves that to a later try; the outcome is the same, sooner. Nobody asked for it, so the dialog stays (below).
 - **Quit Anyway.** `MainWindow` puts shares back first, then waits for its other work; only shares, never past their point of no return, never as Windows ends the session.
 - **Later tries.** `PlanShareLaterTries`: one round as a folder opens, another three minutes after each ends, never two at once.
 - **Quit question.** `CourseActivity.BeginPlanWork` names each run for what it does. Its publish record is section 0, left out of the deploys.
@@ -68,7 +68,19 @@ Its contract adds a refused secure handshake to `watchedAddresses.cases` and `lo
 
 Tests: `StandIn.Answer` sets `HandshakeRefused` for words that begin `handshakeRefused`; its Cloudflare answer is `Unknown` for a word ending `Offline`, `There` for `StillListed`, otherwise `Gone`; `TooYoung` means not settled. Its date begins at `lookAgain.looksAt` and moves with its clock. `EveryLookEndsAsTheContractSays` expects 26 cases, not 20. New: 150 against `settledAt`; only a 404 is `Gone` (200 is `There`; 301, 400, 401, 403, 429, 500 and 502 are `Unknown`); an age that is missing, "last week", 149 s or in the future is not settled, and 150 s is; the measured exceptions.
 
+## The review of the runner and the dialog, 2026-12-24 (written, not built)
+
+- **M3, a run nobody cancelled is told.** A put back run closes its dialog only after a Cancel, a quit or Try Again (`HasNothingToTell`). When something else ended the launcher the dialog says "Something went wrong", as the Mac's sheet does, with `words.putBackAfterStopping` under it for a share (`WhyItFailed`). For a Stop Sharing or a Change Password the contract has no sentence, so Show details is open instead. What the ended run said is kept in front of what the putting back says.
+- **M4, Quit Anyway.** The share's dialog comes back before the wait and says "Putting the unit plans back as they were…". To be looked at in a VM.
+- **L5.** A tree that did not end in ten seconds, or that Windows will not list, is not gone: nothing is put back beside it. A share is then not put back yet, and a later try does it.
+- **L6.** What goes wrong in one course's try, or in one look, ends neither the round nor the later ones; it is in the diagnostic log.
+- **L7.** What goes wrong in drawing the dialog is logged and never reaches the run.
+- **L9.** The three tests of the bar are skipped until #801; the skip goes with #801's line.
+- **Left.** L8: choices that cannot be written still answer "n" in silence, as on the Mac; it is one change for both, and needs words. L10 is the contract's.
+
 ## Set aside
+
+- A Change Password or a Stop Sharing whose programs would not end keeps its record at `asking`, which no later try looks at. The dialog says that something went wrong.
 
 - Change Password ended by the app in the instant between the password being saved and the record going: `--put-back` puts the marker back while the new password is saved. The Mac shuts its stop out there; a Windows process cannot. Rare.
 - A launcher ended between the share finishing and a newly typed password being saved: shared, with the password not kept. Rare.
