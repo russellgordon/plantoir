@@ -68,6 +68,24 @@ public sealed class RefusedEntryTests
         Assert.Contains("entry.Show(SpecialFolderRenamer.Problem(", Source("CourseSettingsView.xaml.cs"));
     }
 
+    /// <summary>
+    /// A custom domain half typed when another app comes to the front is not
+    /// marked: its edit has not ended (<c>customDomainAtTheEndOfAnEdit</c>).
+    /// In the real window: <c>ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds</c>.
+    /// </summary>
+    [Fact]
+    public void AnotherAppInFrontMarksNoHalfTypedDomain() =>
+        Assert.Contains("if (!GoesOnBeingTypedIn(box)) EndTheDomainsEdit(domain);", Source("CourseSettingsView.xaml.cs"));
+
+    /// <summary>The Account ID's box has no least width: in a narrow Settings its end, where the mark is, was cut off.</summary>
+    [Fact]
+    public void TheAccountIdsBoxIsNeverWiderThanItsPane()
+    {
+        string source = Source("DeployingSettingsPane.cs");
+        Assert.DoesNotContain("MinWidth", source);
+        Assert.Contains("_entry.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 420 });", source);
+    }
+
     /// <summary>The sentence is announced and is the box's help text; the sign is not read.</summary>
     [Fact]
     public void AScreenReaderHearsTheSentenceAndNotTheSign()

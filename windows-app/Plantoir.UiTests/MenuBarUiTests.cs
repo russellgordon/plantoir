@@ -12,11 +12,10 @@ internal static class MenuBar
     /// <summary>Open one of the menu bar's menus and return its items, by AutomationId, once they are on screen.</summary>
     public static Dictionary<string, AutomationElement> Open(DrivenApp app, string menu, string anyItemId)
     {
-        var top = app.Window.FindFirstDescendant(cf => cf.ByName(menu).And(cf.ByControlType(ControlType.MenuItem)))
-                  ?? throw new Xunit.Sdk.XunitException($"the menu bar has no {menu} menu");
+        var top = Menu(app, menu);
         if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
         else app.ClickMiddleOf(top);
-        var first = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(anyItemId)),
+        var first = Retry.WhileNull(() => DrivenApp.Once(anyItemId, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(anyItemId))),
                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result
                     ?? throw new Xunit.Sdk.XunitException($"the {menu} menu never showed {anyItemId}");
         Thread.Sleep(300);   // the enablement the flyout's opening re-reads
@@ -25,6 +24,12 @@ internal static class MenuBar
         return Retry.WhileNull(() => ItemsBeside(first), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
                ?? throw new Xunit.Sdk.XunitException($"the {menu} menu's items could not all be read");
     }
+
+    /// <summary>One of the menu bar's menus, by its name: a query that was not answered in time is asked again.</summary>
+    internal static AutomationElement Menu(DrivenApp app, string menu) =>
+        Retry.WhileNull(() => DrivenApp.Once(menu, () => app.Window.FindFirstDescendant(cf => cf.ByName(menu).And(cf.ByControlType(ControlType.MenuItem)))),
+                        TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result
+        ?? throw new Xunit.Sdk.XunitException($"the menu bar has no {menu} menu");
 
     /// <summary>The items of the menu <paramref name="one"/> is in, by AutomationId, or null when one of them did not answer.</summary>
     private static Dictionary<string, AutomationElement>? ItemsBeside(AutomationElement one)

@@ -52,8 +52,8 @@ public class SettingsUiTests
     }
 
     /// <summary>
-    /// Typed in Settings ▸ Deploying: saved to this run's settings at once, one
-    /// trail line when the teacher moves on — the mac's line, never the ID — and
+    /// Typed in Settings ▸ Deploying: saved to this run's settings when the
+    /// teacher moves on (#899 Win-33), with one trail line — the mac's line, never the ID — and
     /// a course that deploys to Cloudflare shows the ID it now has.
     /// </summary>
     [UiFact]
@@ -67,12 +67,15 @@ public class SettingsUiTests
         ChooseSection(settings, "settingsDeploying");
 
         Field(settings).Patterns.Value.Pattern.SetValue(AnId);
+        Assert.True(Retry.WhileFalse(() => Field(settings).Patterns.Value.Pattern.Value.ValueOrDefault == AnId,
+                                     TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
+                    "the box never took the Account ID");
+
+        // Moving to another section is leaving the field: the ID is stored, and the line written, then.
+        ChooseSection(settings, "settingsAssistant");
         Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId),
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,
                     "the Account ID typed in Settings never reached this run's settings.json");
-
-        // Moving to another section is leaving the field: the line is written then.
-        ChooseSection(settings, "settingsAssistant");
         const string line = "Settings ▸ Deploying — the Cloudflare Account ID was changed";
         Assert.True(Retry.WhileFalse(() => MenuBar.Trail(app).Split('\n').Any(entry => entry.TrimEnd('\r').EndsWith(line)),
                                      TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result,

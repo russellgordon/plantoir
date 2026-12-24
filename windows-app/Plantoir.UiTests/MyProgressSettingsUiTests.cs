@@ -37,10 +37,24 @@ public class MyProgressSettingsUiTests
     {
         Assert.True(Retry.WhileFalse(() => app.FindOrNull(Field, TimeSpan.Zero)?.Properties.HasKeyboardFocus.ValueOrDefault == true, Patience).Result,
                     "no row took the keyboard");
+        app.BringToFront();   // says which window is in the way, if one came
         Wait.UntilInputIsProcessed();
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Keyboard.Type(text);
         Assert.True(Retry.WhileFalse(() => app.Find(Field, Field).AsTextBox().Text == text, Patience).Result, $"the row reads \"{app.Find(Field, Field).AsTextBox().Text}\", not \"{text}\"");
+    }
+
+    /// <summary>For a failure only: what tells a click that missed from a row that was chosen and lost it.</summary>
+    private static string WhereTheListStands(DrivenApp app)
+    {
+        AutomationElement list = app.Find("successCriteriaHeadings", "the list");
+        var rows = list.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem))
+            .Select(row => $"\"{row.Properties.Name.ValueOrDefault}\" at {row.Properties.BoundingRectangle.ValueOrDefault}"
+                           + (row.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true ? " selected" : "")
+                           + (row.Properties.HasKeyboardFocus.ValueOrDefault ? " with the keyboard" : ""));
+        bool typing = app.FindOrNull(Field, TimeSpan.Zero)?.Properties.HasKeyboardFocus.ValueOrDefault == true;
+        return $"the rows: {string.Join("; ", rows)}; the box {(typing ? "has" : "does not have")} the keyboard; the pointer is at {Mouse.Position}; "
+               + $"Plantoir is {(app.IsInFront ? "" : "NOT ")}in front";
     }
 
     private static AutomationElement Row(DrivenApp app, string heading) => app.Find("successCriteriaHeading:" + heading, heading);
@@ -93,7 +107,8 @@ public class MyProgressSettingsUiTests
         FileHolds(app, """["I can","Learning goals"]""", "while it is marked");
 
         app.ClickMiddleOf(RowInSight(app, "Learning goals"));
-        Assert.True(Retry.WhileFalse(() => Row(app, "Learning goals").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault, Patience).Result, "the row clicked is not selected");
+        Assert.True(Retry.WhileFalse(() => Row(app, "Learning goals").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault, Patience).Result,
+                    $"the row clicked is not selected; {WhereTheListStands(app)}");
         Assert.Equal("learning goals", app.Find(Field, Field).AsTextBox().Text);
         Click(app, "removeSuccessCriteriaHeading");
         FileHolds(app, """["learning goals"]""", "once nothing repeats");

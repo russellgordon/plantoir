@@ -316,7 +316,9 @@ public sealed partial class CourseSettingsView : UserControl
             // A field the form drew again took over: its edit goes on there.
             if (!IsTheFieldNow(field, box)) return;
             take();
-            EndTheDomainsEdit(domain);
+            // Another app in front takes the keyboard too, and gives it back:
+            // the address may be half typed, so nothing is marked (#1154).
+            if (!GoesOnBeingTypedIn(box)) EndTheDomainsEdit(domain);
             _autosave.FieldWasLeft(field);
             ShowWhatTheFieldsHold();
         };
@@ -372,6 +374,14 @@ public sealed partial class CourseSettingsView : UserControl
         }
         return false;
     }
+
+    /// <summary>
+    /// Whether a box that lost the keyboard has it again once Plantoir is back
+    /// in front: this window's keyboard is still the box's, or nowhere. A box
+    /// no longer on the page was left.
+    /// </summary>
+    private static bool GoesOnBeingTypedIn(TextBox box) =>
+        box.XamlRoot is { } root && (FocusManager.GetFocusedElement(root) is not { } now || ReferenceEquals(now, box));
 
     private bool IsTheFieldNow(string field, TextBox box) =>
         _typedFields.TryGetValue(field, out TypedField? now) && ReferenceEquals(now.Box, box);

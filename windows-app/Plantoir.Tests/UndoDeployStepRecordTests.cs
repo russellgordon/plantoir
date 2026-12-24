@@ -385,6 +385,64 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.Contains("recorded ICS3U-S1's pages as deployed to Netlify", TrailText(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// #1148: while the deploy's step is being made (held here at its first
+    /// look at the clock) the window's thread goes on answering, the run is
+    /// still running, so no second deploy can come between, and there is
+    /// nothing left to stop. Red with the step made on the window's thread:
+    /// what is posted to it is then never answered.
+    /// </summary>
+    [Fact]
+    public async Task TheWindowGoesOnAnsweringWhileTheDeploysStepIsMade()
+    {
+        File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName), $"Write-Output '{NetlifyLine}'\r\nexit 0\r\n");
+        Course? course = null;
+        foreach (Course found in Plantoir.Core.Models.Workspace.DiscoverCourses(_folder))
+        {
+            if (found.Code == "ICS3U") course = found;
+        }
+        Assert.NotNull(course);
+        using var context = new SingleThreadContext();
+        var run = new MultiDestinationDeployRunner(context);
+        bool wasRunning = false, couldBeStopped = true;
+        var clock = new ClockThatAsksTheWindow(context, () =>
+        {
+            wasRunning = run.IsRunning;
+            couldBeStopped = run.CanStillBeStopped;
+        });
+        var lists = new UndoLists(Path.Combine(_folder, "lists"), null, clock);
+        run.UndoListsOfATest = lists;
+        await RunOn(context, () => run.RunAsync(course!, 1, [new CourseConfiguration.DeployDestination("netlify", "")], "", _folder,
+                                                buildReason: null));
+
+        Assert.True(clock.Answered is not null, "the step never looked at the clock, so nothing was tried");
+        Assert.True(clock.Answered, "the window did not answer while the deploy's step was made");
+        Assert.True(wasRunning, "the run had ended before its step was made");
+        Assert.False(couldBeStopped, "a deploy that is over could still be stopped");
+        Assert.False(run.IsRunning);
+        Assert.Equal("deploySection", Assert.Single(Steps(lists.ForWorkingFolder(_folder))).Step.ActionKey);
+    }
+
+    /// <summary>The first time it is read, asks the window's thread something and waits for the answer.</summary>
+    private sealed class ClockThatAsksTheWindow(SynchronizationContext window, Action asked) : TimeProvider
+    {
+        private int _reads;
+
+        /// <summary>Whether the window's thread answered; null while the clock has not been read.</summary>
+        public bool? Answered { get; private set; }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (Interlocked.Increment(ref _reads) == 1)
+            {
+                var answer = new TaskCompletionSource();
+                window.Post(_ => { asked(); answer.SetResult(); }, null);
+                Answered = answer.Task.Wait(TimeSpan.FromSeconds(20));   // the limit of a failure, not a pause
+            }
+            return base.GetUtcNow();
+        }
+    }
+
     // ---- The build's held report, driven through the real code (#1071 D2c, review MEDIUM 2) ----
 
     private const string GaveADate = "📆 Gave 1 class its date.";

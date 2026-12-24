@@ -129,7 +129,8 @@ public class SectionVerbsUiTests
 
     private struct Edges { public int Left, Top, Right, Bottom; }
 
-    private static DrivenApp ACourseWithTwoClasses()
+    /// <param name="secondClassOn">The second class's date; the second date on file by default, so that nothing would move.</param>
+    private static DrivenApp ACourseWithTwoClasses(string secondClassOn = "2026-09-10")
     {
         var app = new DrivenApp(courses =>
         {
@@ -137,7 +138,7 @@ public class SectionVerbsUiTests
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 1.md"),
                                "title: Unit 1, Day 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400", "The first lesson.");
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 2.md"),
-                               "title: Unit 1, Day 2\npublish: false\ncreated: 2026-09-10T07:00:00.000-0400", "The second lesson.");
+                               $"title: Unit 1, Day 2\npublish: false\ncreated: {secondClassOn}T07:00:00.000-0400", "The second lesson.");
         });
         var dates = new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 14), new DateOnly(2026, 9, 16) };
         Assert.True(Plantoir.Core.Assist.TimetableMemory.Write(app.WorkspacePath, Code, 1, dates, "test", new DateOnly(2026, 9, 1)));
@@ -231,7 +232,8 @@ public class SectionVerbsUiTests
     [UiFact]
     public void RollOverAsksAboutTheWebsiteWithNothingChosen_ThenKeepsIt()
     {
-        using var app = ACourseWithTwoClasses();
+        // A day off its date on file, so there is a page to move and a table to show it in.
+        using var app = ACourseWithTwoClasses(secondClassOn: "2026-09-11");
         string marker = Path.Combine(app.WorkspacePath, "courses", Code, ".netlify_sites", "section1.json");
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
         File.WriteAllText(marker, """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
@@ -253,7 +255,7 @@ public class SectionVerbsUiTests
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         var plan = WaitFor(app, "sectionVerbPlan", "the rollover's plan");
         Assert.Contains(" run from ", plan.Name);
-        WaitFor(app, "sectionVerbReDateRow0", "the first page that would move");
+        Assert.Equal("Unit 1, Day 2, 2026-09-11, 2026-09-10", WaitFor(app, "sectionVerbReDateRow0", "the first page that would move").Name);
         Assert.Equal("Website: " + Plantoir.Core.Assist.AssistWording.MenuRollOverSameAddressValue,
                      WaitFor(app, "sectionVerbPlanChange0", "what happens to the website").Name);
         WaitFor(app, "sectionVerbReDateSortPage", "the Page header").AsButton().Invoke();
@@ -271,6 +273,7 @@ public class SectionVerbsUiTests
         Assert.Contains(Plantoir.Core.Assist.AssistWording.RolloverKeptTheSameWebsite, result.Name);
         MenuBar.CloseDialog(app);
 
+        Assert.Contains("2026-09-10", File.ReadAllText(Page(app, "Unit 1, Day 2")));
         Assert.True(File.Exists(marker), "keeping the website moved its marker");
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
         Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip"));
