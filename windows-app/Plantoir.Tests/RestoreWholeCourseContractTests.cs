@@ -653,6 +653,8 @@ public class RestoreWholeCourseContractTests : IDisposable
         said.Add("anotherRestoreUnderWay");
         said.UnionWith(["earlierRestoreNotTidiedTitle", "earlierRestoreNotTidied", "doneButton"]);
         said.UnionWith(["folderInTheWayTitle", "folderInTheWay"]);   // AFolderInTheWayIsSaidInTheContractsWords
+        // An archived section whose course is not in the sidebar (#1162, RestoreFromArchivedOverACourseTests.EveryCaseOfWhatRestoreInArchivedDoesWithASection).
+        said.Add("sectionNeedsItsCourse");
         said.Add("notEnoughSpace");
         said.Add("ranOutOfSpace");
         // Said by the settle at the next reading since 873-4b, 873-4c and 873-5 (RestoreSettleTests.TheSentencesAreTheContracts).
