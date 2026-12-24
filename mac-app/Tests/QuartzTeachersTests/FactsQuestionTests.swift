@@ -371,7 +371,7 @@ final class FactsQuestionTests: XCTestCase {
                 .appendingPathComponent("QuartzTeachers/Views/ReferenceShelfHeading.swift"),
             encoding: .utf8
         )
-        XCTAssertEqual(source.components(separatedBy: "ReferenceShelfHeadingMenu()").count - 1, 2, "the button and the right-click draw one list")
+        XCTAssertEqual(source.components(separatedBy: "ReferenceShelfHeadingMenu(isTheRightClickMenu:").count - 1, 2, "the button and the right-click draw one list")
         let heading: String = String(source[source.startIndex..<(source.range(of: "struct ReferenceShelfHeadingMenu")?.lowerBound ?? source.endIndex)])
         XCTAssertNil(heading.range(of: ".disabled("), "the button itself is never disabled")
         XCTAssertNotNil(heading.range(of: ".accessibilityLabel(ReferenceGroupWording.headingMenuLabel)"))

@@ -29,7 +29,7 @@ struct ReferenceShelfHeading: View {
             Text(ReferenceWording.groupTitle)
             Spacer(minLength: 0)
             Menu {
-                ReferenceShelfHeadingMenu()
+                ReferenceShelfHeadingMenu(isTheRightClickMenu: false)
             } label: {
                 Label(ReferenceGroupWording.headingMenuLabel, systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
@@ -42,18 +42,22 @@ struct ReferenceShelfHeading: View {
             .accessibilityIdentifier("referenceShelfHeadingMenu")
         }
         .contextMenu {
-            ReferenceShelfHeadingMenu()
+            ReferenceShelfHeadingMenu(isTheRightClickMenu: true)
         }
     }
 }
 
 /// What the Reference Courses heading offers, by right-click and by its
-/// button alike (#834).
+/// button alike (#834). While the groups cannot change, the button's menu dims
+/// New Group… and the right-click menu leaves it out (#1014), as the HIG asks
+/// of each kind of menu.
 struct ReferenceShelfHeadingMenu: View {
 
     // MARK: - Stored properties
 
     @Environment(WorkspaceModel.self) var workspace
+
+    let isTheRightClickMenu: Bool
 
     // MARK: - Body
 
@@ -67,18 +71,25 @@ struct ReferenceShelfHeadingMenu: View {
             workspace.isShowingNewCourseWizard = true
         }
         .accessibilityIdentifier("newReferenceCourse")
-        Button(ReferenceGroupWording.newGroupMenuItem, systemImage: "folder.badge.plus") {
-            workspace.newGroupThenMove = nil
-            workspace.isMakingAReferenceGroup = true
+        if workspace.referenceGroupsMayChange || !isTheRightClickMenu {
+            Button(ReferenceGroupWording.newGroupMenuItem, systemImage: "folder.badge.plus") {
+                workspace.newGroupThenMove = nil
+                workspace.isMakingAReferenceGroup = true
+            }
+            .disabled(!workspace.referenceGroupsMayChange)
+            .accessibilityIdentifier("newReferenceGroup")
         }
-        .disabled(!workspace.referenceGroupsMayChange)
-        .accessibilityIdentifier("newReferenceGroup")
         // An arrangement that cannot be read is not a dead end: the way out
-        // is here, said in a sentence. A newer version's arrangement is left
-        // as it is.
+        // is here, said in a sentence by the button's menu; the right-click
+        // menu gives no reasons (#1014). A newer version's arrangement is
+        // left as it is.
         if let refusal = workspace.referenceShelf.refusal {
-            Divider()
-            Text(refusal)
+            if !isTheRightClickMenu || workspace.referenceShelf.mayStartAgain {
+                Divider()
+            }
+            if !isTheRightClickMenu {
+                Text(refusal)
+            }
             if workspace.referenceShelf.mayStartAgain {
                 Button(ReferenceGroupWording.startAgainMenuItem) {
                     workspace.startReferenceGroupsAgain()

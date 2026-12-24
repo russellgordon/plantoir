@@ -257,7 +257,7 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
     }
 
     /// Review… waits in every case its menu item waits, and the row's menu
-    /// item never waits when Review… does not. MUST FAIL with only a deploy
+    /// asks the same answer. MUST FAIL with only a deploy
     /// this page started asked about.
     func testReviewWaitsWheneverItsMenuItemDoes() throws {
         let made: AssistFixture.Made = try aFolderWithAnOffer()
@@ -272,11 +272,6 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
             situation.deploying = CourseActivity.coursePublishIsRunning(folderPath: path, courseCode: "ICS3U")
             situation.folderRenameUnderWay = workspace.longChangeIsUnderWay("ICS3U") || workspace.isBeingUndone("ICS3U")
             XCTAssertEqual(SubjectMenuRules.enabledItems(situation).contains(.publishPagesLinksLeadTo), !waits, name)
-            let row: String? = SidebarView.whyTheStartOfYearGroupWaits(
-                renaming: workspace.isRenamingAFolder("ICS3U"), restoring: workspace.isBeingRestored("ICS3U"),
-                renamingTheUnitWord: workspace.isRenamingItsUnitWord("ICS3U"), deploying: situation.deploying
-            )
-            XCTAssertTrue(row == nil || waits, name)
         }
 
         check("nothing under way", waits: false)
@@ -308,5 +303,6 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
         let sidebar: String = try tests.readSource("QuartzTeachers/Views/SidebarView.swift")
         XCTAssertTrue(sidebar.contains("situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code) || undoing"))
         XCTAssertTrue(sidebar.contains("situation.deploying = isBeingDeployed(course)"))
+        XCTAssertTrue(sidebar.contains("if !workspace.startOfYearGroupWaits(course.code) {"), "the row's own menu")
     }
 }

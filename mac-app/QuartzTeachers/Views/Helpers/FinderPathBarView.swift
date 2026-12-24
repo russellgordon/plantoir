@@ -233,18 +233,19 @@ struct FinderPathBarView: View {
                     FinderPathBarView.openInFinder(ancestorPaths[index])
                 }
                 .contextMenu {
-                    // Finder's own glyph, as Xcode uses for this action, and
-                    // the same symbol wherever this appears in the app.
-                    Button("Show in Finder", systemImage: "finder") {
-                        FinderPathBarView.revealInFinder(ancestorPaths[index])
+                    // No menu for a folder that is not there (#1014).
+                    if looks.crumb(forFolder: ancestorPaths[index]).isThere {
+                        // Finder's own glyph, as Xcode uses for this action, and
+                        // the same symbol wherever this appears in the app.
+                        Button("Show in Finder", systemImage: "finder") {
+                            FinderPathBarView.revealInFinder(ancestorPaths[index])
+                        }
+                        // The "opens elsewhere" arrow, as against revealing the
+                        // folder inside its parent.
+                        Button("Open Folder", systemImage: "arrow.up.forward.app") {
+                            FinderPathBarView.openInFinder(ancestorPaths[index])
+                        }
                     }
-                    .disabled(!looks.crumb(forFolder: ancestorPaths[index]).isThere)
-                    // The "opens elsewhere" arrow, as against revealing the
-                    // folder inside its parent.
-                    Button("Open Folder", systemImage: "arrow.up.forward.app") {
-                        FinderPathBarView.openInFinder(ancestorPaths[index])
-                    }
-                    .disabled(!looks.crumb(forFolder: ancestorPaths[index]).isThere)
                 }
                 .help(ancestorPaths[index])
             }

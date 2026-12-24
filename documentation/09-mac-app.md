@@ -8188,8 +8188,9 @@ deploy completed" under the start-of-year group, and why a Revise item is
 greyed. They were drawn exactly like dimmed commands (the inventory's capture
 of the Course menu), and the HIG describes menus as commands only, so they
 are gone from the menu bar; `SubjectMenusHIGTests` fails on any `Text` in
-`SubjectMenus.swift`. A row's context menu keeps its lines; the ruling named
-the two menus.
+`SubjectMenus.swift`. The right-click menus lost theirs with #1014
+(2026-12-24): what cannot be used is left out with its divider, and no line
+says why (`RowMenusLeaveOutTests`).
 
 **The same code, not a copy.** Every menu item calls what its other route
 calls: the sidebar's `performMenuItem` dispatches to the same functions the
@@ -18062,9 +18063,10 @@ instructions (XcodeGen + Xcode), and the test suite are documented in
 
 A section's context menu carries **"Get Ready for the Start of the Year…"**
 (`StartOfYearWording.menuItem`), after Schedule/Cancel Deploy. It is not drawn
-on a course kept for reference, and it is disabled — with "Available once
-deploy completed" under it, the shape "Add Section…" uses — while the
-course is being deployed, by this app or by another program (#1152). A running PREVIEW does not disable it: Go stops the
+on a course kept for reference, and it is left out while the course is being
+deployed, by this app or by another program (#1152), as anything a right-click
+menu cannot do now is (#1014: it hides what cannot be used and gives no reason;
+the menu bar dims it in its usual place). A running PREVIEW does not leave it out: Go stops the
 preview and starts it again. The rule itself, the plan code and the
 measurements are `documentation/10-local-ai-assistant.md` → "Getting a section
 ready for the start of the year"; the contract is `shared-rules.json` →

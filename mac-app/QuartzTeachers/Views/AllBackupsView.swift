@@ -148,13 +148,13 @@ struct AllBackupsView: View {
     func backupsMenu(for identifiers: Set<BackupItem.ID>) -> some View {
         let chosen: [BackupItem] = items(withIdentifiers: identifiers)
         if !chosen.isEmpty {
-            Button("Restore…", systemImage: "arrow.uturn.backward") {
-                selectedIdentifiers = identifiers
-                if let item = chosen.first {
-                    workspace.backupRestoreRequest = item
+            // What cannot be used now is left out, never dimmed (#1014).
+            if chosen.count == 1 && !workspace.restoreOfABackupWaits(chosen[0].courseCode) {
+                Button("Restore…", systemImage: "arrow.uturn.backward") {
+                    selectedIdentifiers = identifiers
+                    workspace.backupRestoreRequest = chosen[0]
                 }
             }
-            .disabled(chosen.count != 1 || workspace.restoreOfABackupWaits(chosen[0].courseCode))
             Button("Show in Finder", systemImage: "finder") {
                 selectedIdentifiers = identifiers
                 var urls: [URL] = []
@@ -163,12 +163,13 @@ struct AllBackupsView: View {
                 }
                 NSWorkspace.shared.activateFileViewerSelecting(urls)
             }
-            Divider()
-            Button(chosen.count == 1 ? "Delete Backup" : "Delete \(chosen.count) Backups", systemImage: "trash", role: .destructive) {
-                selectedIdentifiers = identifiers
-                deleteChosen(chosen)
+            if canDelete(chosen) {
+                Divider()
+                Button(chosen.count == 1 ? "Delete Backup" : "Delete \(chosen.count) Backups", systemImage: "trash", role: .destructive) {
+                    selectedIdentifiers = identifiers
+                    deleteChosen(chosen)
+                }
             }
-            .disabled(!canDelete(chosen))
         }
     }
 
