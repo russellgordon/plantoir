@@ -152,6 +152,7 @@ public sealed class ReferenceGroupRowTests
         string drawn = Between(sidebar, "private void Rows_ContainerContentChanging(", "private void RefreshNoMatches()");
         Assert.Contains("OpenIfItWantsToBe(row); HighlightTheSelection();", drawn);
         Assert.Contains("list.ContainerContentChanging += Rows_ContainerContentChanging;", sidebar);
+        Assert.Contains("Tree.SizeChanged += (_, _) => ListenForRowsBeingDrawn();", sidebar);   // a sidebar collapsed at first has no list when it loads
         Assert.DoesNotContain("CreateTimer", sidebar);
         // Never before the row has its node, which would leave it marked selected and never drawn so (#1165).
         string menus = Source("Views", "SidebarPane.Menus.cs");

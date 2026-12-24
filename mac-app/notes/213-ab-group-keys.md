@@ -34,9 +34,9 @@ With the four edits others owed this branch (#1165, #1172, #1022, #884): the cla
 
 Window classes: ReferenceGroupsUiTests SidebarDeleteKeyUiTests SidebarNamesUiTests AcceleratorUnderDialogUiTests MenuBarReachUiTests ReferenceCourseUiTests
 
-Watch for: the filter clearing behind the rename dialog, with the dialog's box keeping the keyboard; F2 shown beside Rename Group… with a group selected and beside Rename otherwise, never on both; folding a course over its selected section greys − once the fold is done.
+Watch for: in a window that opened on the folder picker, both courses' sections showing once a folder is chosen; the filter clearing behind the rename dialog, with the dialog's box keeping the keyboard; F2 shown beside Rename Group… with a group selected and beside Rename otherwise, never on both; folding a course over its selected section greys − once the fold is done.
 
-Must-fail rows: `vm-tools/guest/213-ab-mustfail.json` (Mac, 8) and `vm-tools/guest/213-ab-win-mustfail.json` (Windows, 9).
+Must-fail rows: `vm-tools/guest/213-ab-mustfail.json` (Mac, 8) and `vm-tools/guest/213-ab-win-mustfail.json` (Windows, 10).
 
 ## Help
 

@@ -432,7 +432,12 @@ public sealed partial class SidebarPane : UserControl
             new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => _lastTreeInteraction = DateTime.UtcNow), true);
         Tree.Collapsed += Tree_Collapsed;
         Tree.Expanding += Tree_Expanding;
-        Tree.Loaded += Tree_Loaded;
+        // Loaded alone is not enough: in a window that opens on the folder picker
+        // the sidebar is collapsed, and has no list yet. It gets one when it is
+        // first laid out, which SizeChanged says.
+        Tree.Loaded += (_, _) => ListenForRowsBeingDrawn();
+        Tree.SizeChanged += (_, _) => ListenForRowsBeingDrawn();
+        Tree.Unloaded += (_, _) => { if (!Tree.IsLoaded) StopListeningForRows(); };
         Tree.KeyDown += Tree_KeyDown;
         Tree.SelectionChanged += Tree_SelectionChanged;
     }
@@ -1282,13 +1287,20 @@ public sealed partial class SidebarPane : UserControl
     /// <summary>The list the tree draws its rows in, once it has one: what announces each row drawn. The TreeView does not.</summary>
     private ListViewBase? _rowsList;
 
-    private void Tree_Loaded(object sender, RoutedEventArgs e)
+    /// <summary>Subscribes to the tree's list once, however often it is asked.</summary>
+    private void ListenForRowsBeingDrawn()
     {
         if (ListInside(Tree) is not { } list || ReferenceEquals(list, _rowsList)) return;
-        if (_rowsList is not null) _rowsList.ContainerContentChanging -= Rows_ContainerContentChanging;
+        StopListeningForRows();
         _rowsList = list;
         list.ContainerContentChanging += Rows_ContainerContentChanging;
         ReassertExpansion();   // the rows drawn before anything listened
+    }
+
+    private void StopListeningForRows()
+    {
+        if (_rowsList is not null) _rowsList.ContainerContentChanging -= Rows_ContainerContentChanging;
+        _rowsList = null;
     }
 
     /// <summary>A row has been drawn: opened if it wants to be, and highlighted if it is the selected one. Queued, never done inside the layout.</summary>
