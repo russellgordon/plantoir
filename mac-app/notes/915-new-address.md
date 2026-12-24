@@ -37,7 +37,24 @@ Not run. Deploy a section; set its record aside as a rollover does; leave `secti
 
 ## Questions for Russell
 1. The assistants' way of asking has no approved words. Built from existing sentences: "A short word to tell the new website from the old one." / "Say “roll this section over onto a new website, fall”." / "I have not changed which website this section deploys to — deploying it will still go to the old website. Ask me to roll it over again if you would like to choose."
-2. Help's page on a section's address (`help/pages/site-address.md`) lists the four parts of the name and does not mention the word. Suggested line under the table: "If you roll a section over to a new address twice in one year, a short word you choose goes at the end."
+2. When "fall" is taken, the assistants' example is the next of winter, spring, summer, fall2. All right?
+
+Help's page on a section's address says nothing about the word yet; the owner settles its sentence. Nothing was added.
 
 ## Proof
-Python: the new class seen red without the `deploy.py` change (four of six), then green. Mac: the listed classes green on this Mac; the new Mac tests were written after the code and were not seen red, so `vm-tools/guest/mac-915-mustfail.json` (nine rows) is owed a run. The sheet was drawn in a test and looked at in three states; that caught a one-button radio group losing its grey line, which `fixedSize` in `rollOverChoices` puts right.
+Python: the new class seen red without the `deploy.py` change (four of six), then green. Mac: the listed classes green on this Mac; the first Mac tests were written after the code and were not seen red, so `vm-tools/guest/mac-915-mustfail.json` is owed a run; the tests for the review's findings were seen red first (2026-12-24, 06:07), the reference copy's and the kept waiting word's excepted, which pin what already held. The sheet was drawn in a test and looked at in three states; that caught a one-button radio group losing its grey line, which `fixedSize` in `rollOverChoices` puts right.
+
+## Changed after review: Windows must match
+
+Review: `vm-tools/briefs/2026-12-24-review-915.md`. All in `shared-rules.json` unless named.
+
+- `subjectMenus.rollOverSheet.addressWord.assistants`: once a word is taken the reply is `rolloverStartedANewWebsiteFromTheMenu`, or `menuRollOverNotDeployedYet` for a section on no website; the example is no longer always "fall".
+- `...addressWord.exampleWords`, `exampleCases` (new).
+- `...addressWord.saidCases` (new), and `assist-cases.json`, the first `parsed` family (`fills.address_word`, `becauseNotThis`): a closing "please" is never the word.
+- `...addressWord.goesAway`: The same address removes the file when the course no longer deploys to Cloudflare.
+- `...addressWord.domains` (new): custom domain choices are carried out for a section on no website too.
+- `...addressWord.trail` (new): "; a short word in its address"; `activityTrail.mustRecord`, "section started a new website", `carries`.
+- `...addressWord.layout`, `fullCases` (new): a full box refuses the new letter where it is typed.
+- `...addressWord.settledCases`: one row more, a letter and a separate accent (both dropped).
+- `savingSettings.refusedEntry.boxes`: "Roll Over: the short word for a new address".
+- `contracts/README.md`: four facts, 9 cases.

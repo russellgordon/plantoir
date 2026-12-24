@@ -8649,11 +8649,14 @@ makes exactly the address the sheet showed, and a deploy in January still does.
 `deploy.py` reads that file only when the section has no record, never changes
 it, and puts `word` in the record it saves, which is how a second rollover
 tells the word from the surname. A later rollover that needs no word removes
-the file.
+the file, and so does one that keeps the address of a course no longer on
+Cloudflare: its record is set aside, and the name would otherwise lead a deploy
+back to the old website in a later year.
 
 The assistants ask for the word in a sentence and start nothing without it; the
 built-in one reads "roll this section over onto a new website, fall", an
-outside one sends `address_word`. Netlify asks for the whole name at the next
+outside one sends `address_word`. Their finished reply is then the menu's, since
+the website already has its name. Netlify asks for the whole name at the next
 deploy, so there is no word. KNOWN LIMIT: only this computer's records are
 read, so a website of the same name made on another computer is not seen.
 REJECTED: a number or the month in place of the word (ruling 114), offering

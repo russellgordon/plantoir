@@ -74,6 +74,41 @@ final class RollOverAddressWordTests: XCTestCase {
         }
     }
 
+    func testAFullBoxTheSentenceAndTheExampleAreTheContracts() throws {
+        let rule: [String: Any] = try RollOverAddressWordTests.rule()
+        let full: [[String: String]] = try XCTUnwrap(rule["fullCases"] as? [[String: String]])
+        XCTAssertGreaterThanOrEqual(full.count, 4)
+        for contractCase in full {
+            let why: String = try XCTUnwrap(contractCase["why"])
+            let kept: (before: String, after: String) = RollOverAddressWord.settled(
+                before: try XCTUnwrap(contractCase["before"]), after: try XCTUnwrap(contractCase["after"])
+            )
+            XCTAssertEqual(kept.before, contractCase["isBefore"], why)
+            XCTAssertEqual(kept.after, contractCase["isAfter"], why)
+        }
+        let saidCases: [[String: Any]] = try XCTUnwrap(rule["saidCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(saidCases.count, 6)
+        for contractCase in saidCases {
+            let said: String = try XCTUnwrap(contractCase["said"] as? String)
+            let command: AssistCardCommand = try XCTUnwrap(AssistCardCommand.matching(said), said)
+            XCTAssertEqual(command.arguments["website"], "new", said)
+            XCTAssertEqual(command.arguments[RollOverAddressWord.argument], contractCase["word"] as? String, said)
+        }
+        XCTAssertEqual(rule["exampleWords"] as? [String], RollOverAddressWord.examples)
+        let examples: [[String: Any]] = try XCTUnwrap(rule["exampleCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(examples.count, 4)
+        for contractCase in examples {
+            var kept: [RollOverAddressWord.Kept] = []
+            for record in try XCTUnwrap(contractCase["kept"] as? [[String: String]]) {
+                kept.append(RollOverAddressWord.Kept(name: try XCTUnwrap(record["name"]), word: record["word"] ?? ""))
+            }
+            XCTAssertEqual(
+                RollOverAddressWord.example(kept: kept, stem: try XCTUnwrap(contractCase["stem"] as? String)),
+                contractCase["example"] as? String
+            )
+        }
+    }
+
     // MARK: - The sheet
 
     /// Continue waits for a word that no website of the section has, and only
@@ -162,6 +197,16 @@ final class RollOverAddressWordTests: XCTestCase {
         editor.insertText("X", replacementRange: editor.selectedRange())
         XCTAssertEqual(editor.string, "fxall")
         XCTAssertEqual(editor.selectedRange().location, 2)
+
+        // Full: a letter more is refused where it is typed, and nothing the
+        // teacher typed earlier goes.
+        for typed in ["b", "c", "d", "e", "f", "g", "h"] {
+            editor.insertText(typed, replacementRange: editor.selectedRange())
+        }
+        XCTAssertEqual(editor.string, "fxbcdefghall")
+        editor.insertText("z", replacementRange: editor.selectedRange())
+        XCTAssertEqual(editor.string, "fxbcdefghall")
+        XCTAssertEqual(editor.selectedRange().location, 9)
     }
 
     // MARK: - The rollover
@@ -183,24 +228,29 @@ final class RollOverAddressWordTests: XCTestCase {
         )
         XCTAssertEqual(left, ["name": oldName + "-fall", "word": "fall"])
 
-        // Not deployed yet: rolling over again asks nothing and keeps it.
-        let again: RollOverFromTheMenu.Choice = RollOverFromTheMenu.choice(
-            forSection: 1, in: made.course, today: CalendarDay.today()
-        )
-        XCTAssertEqual(again.website, .notDeployedYet)
-        _ = await made.runner.run(
-            call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
-        )
-        XCTAssertEqual(RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL), oldName + "-fall")
-
-        let list: UndoJournal = UndoJournal(folderURL: listFolder)
-        while FileManager.default.fileExists(atPath: waiting.path) {
-            let undone: UndoOutcome = list.undoNewest(resolveRoot: { _ in return made.root })
-            guard case .undone = undone else {
-                return XCTFail("Undo did not take the word back: \(undone)")
-            }
+        let undone: UndoOutcome = UndoJournal(folderURL: listFolder).undoNewest(resolveRoot: { _ in return made.root })
+        guard case .undone = undone else {
+            return XCTFail("Undo did not take the rollover back: \(undone)")
         }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: record.path), "the old website's record came back with it")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: waiting.path), "one Undo takes the word back")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.path), "with the old website's record")
+    }
+
+    /// Not deployed yet: rolling over again asks nothing and keeps the word.
+    func testAWaitingWordIsKept() async throws {
+        let made: AssistFixture.Made = try deployedThisYear(surface: .menu)
+        _ = RollOverFromTheMenuTests.countCopies(of: made)
+        for word in ["fall", nil] {
+            _ = await made.runner.run(
+                call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", word: word, planning: false)
+            )
+            XCTAssertEqual(
+                RollOverFromTheMenu.website(forSection: 1, in: made.course, today: CalendarDay.today()), .notDeployedYet
+            )
+            XCTAssertEqual(
+                RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL), oldName + "-fall"
+            )
+        }
     }
 
     /// Two rollovers in one year, a deploy after each: three websites.
@@ -270,17 +320,125 @@ final class RollOverAddressWordTests: XCTestCase {
             }
             XCTAssertEqual(turn[RollOverAddressWord.argument] as? String, "fall")
             let done: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: turn, on: made.runner)
-            XCTAssertTrue(done.summary.contains(AssistWording.rolloverIsOnANewWebsite), done.summary)
+            XCTAssertTrue(done.summary.contains(AssistWording.rolloverStartedANewWebsiteFromTheMenu()), done.summary)
+            XCTAssertFalse(done.summary.contains("will ask what to call"), "the word has named it: \(done.summary)")
             XCTAssertEqual(
                 RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL), oldName + "-fall"
             )
             try write(name: oldName + "-fall", word: "fall", to: "section1.json", in: made.course)
             let used: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: turn, on: made.runner)
             XCTAssertTrue(used.summary.contains(AssistWording.menuRollOverWordUsed), used.summary)
+            XCTAssertTrue(used.summary.contains("\(AssistCardCommand.rollOverOntoANewWebsite), winter"), used.summary)
+            XCTAssertFalse(used.summary.contains(sentence.dropLast().lowercased()), "the used word is offered again")
         }
     }
 
+    /// Said to a section that is on no website now: the same, since the word
+    /// has named the next one.
+    func testAnAssistantsWordOnASectionOnNoWebsite() async throws {
+        for surface in [AssistToolRunner.Surface.local, .mcp] {
+            let made: AssistFixture.Made = try setAsideThisYear(surface: surface)
+            let done: AssistToolOutcome = await AssistFixture.run(
+                "re_date_classes", with: ["rollover": "yes", "website": "new", "address_word": "fall"], on: made.runner
+            )
+            XCTAssertTrue(done.summary.contains(AssistWording.menuRollOverNotDeployedYet), done.summary)
+            XCTAssertFalse(done.summary.contains(AssistWording.rolloverHadNoWebsiteYet), done.summary)
+            XCTAssertEqual(
+                RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL), oldName + "-fall"
+            )
+        }
+    }
+
+    /// Courtesy is never the word.
+    func testPleaseIsNotAWord() throws {
+        let opening: String = AssistCardCommand.rollOverOntoANewWebsite
+        let please: AssistCardCommand = try XCTUnwrap(AssistCardCommand.matching(opening + ", please"))
+        XCTAssertNil(please.arguments[RollOverAddressWord.argument])
+        XCTAssertEqual(please.arguments["website"], "new")
+        for said in [", fall, please", ", fall please."] {
+            let both: AssistCardCommand = try XCTUnwrap(AssistCardCommand.matching(opening + said))
+            XCTAssertEqual(both.arguments[RollOverAddressWord.argument], "fall", said)
+        }
+    }
+
+    // MARK: - On no website, with an old one of this year
+
+    /// Rolled over earlier this year, not deployed since, no name waiting: the
+    /// next deploy would go on with the old website, so the question is asked,
+    /// read from the disk. The custom domain chosen in the sheet is carried out.
+    func testASetAsideRecordFromThisYearIsAskedAbout() async throws {
+        let made: AssistFixture.Made = try setAsideThisYear(surface: .menu)
+        _ = RollOverFromTheMenuTests.countCopies(of: made)
+        let config: URL = made.course.configFileURL
+        var values: [String: Any] = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: Any]
+        )
+        values["custom_domains"] = ["sections": ["section1": ["cloudflare_pages": "ics3u.example.ca"]]]
+        try JSONSerialization.data(withJSONObject: values).write(to: config)
+        try made.course.configuration.reloadFromDisk(url: config)
+        XCTAssertFalse(DeployCommand.sectionIsPinned(forSection: 1, in: made.course))
+        var choice: RollOverFromTheMenu.Choice = RollOverFromTheMenu.choice(
+            forSection: 1, in: made.course, today: CalendarDay.today()
+        )
+        XCTAssertEqual(choice.website, .asked)
+        choice.answer = .startANewWebsite
+        XCTAssertTrue(choice.asksForAWord)
+        choice.word?.word = "fall"
+        XCTAssertEqual(choice.domainsAskedAbout.count, 1)
+
+        let outcome: AssistToolOutcome = await made.runner.run(call: SectionVerbs.rollOver(
+            course: "ICS3U", section: 1, website: "new", word: choice.wordSent, domains: choice.domainsSent, planning: false
+        ))
+        XCTAssertTrue(outcome.summary.contains(AssistWording.menuRollOverNotDeployedYet), outcome.summary)
+        XCTAssertEqual(RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL), oldName + "-fall")
+        try made.course.configuration.reloadFromDisk(url: config)
+        XCTAssertEqual(
+            made.course.configuration.customDomain(forSection: 1, destinationType: "cloudflare_pages"), "",
+            "Remove it was chosen, and it is still there"
+        )
+    }
+
+    /// Moved off Cloudflare and rolled over at the same address: the word goes
+    /// with the old record, so a deploy to Cloudflare added back in a later
+    /// year is never sent to the old website by its name.
+    func testTheWordGoesWithARecordOfAHostNotInUse() async throws {
+        for surface in [AssistToolRunner.Surface.menu, .local] {
+            let made: AssistFixture.Made = try deployedThisYear(surface: surface)
+            _ = RollOverFromTheMenuTests.countCopies(of: made)
+            try write(name: oldName + "-fall", word: "fall", to: "section1.json", in: made.course)
+            try write(name: oldName + "-fall", word: "fall", to: "section1.address.json", in: made.course)
+            // Still on Cloudflare: it stays.
+            _ = await AssistFixture.run("re_date_classes", with: ["rollover": "yes", "website": "same"], on: made.runner)
+            XCTAssertNotNil(RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL))
+            _ = try RollOverFromTheMenuTests.deployingTo("local_folder", made.course)
+            _ = await AssistFixture.run("re_date_classes", with: ["rollover": "yes", "website": "same"], on: made.runner)
+            XCTAssertNil(RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL), "\(surface)")
+        }
+    }
+
+    /// A copy kept for reference does not hold the live section's next name.
+    func testAReferenceCopyHasNoNameWaiting() throws {
+        let made: AssistFixture.Made = try deployedThisYear(surface: .menu)
+        try write(name: oldName + "-fall", word: "fall", to: "section1.address.json", in: made.course)
+        let copy: URL = made.root.appendingPathComponent("ICS3U-2025")
+        try FileManager.default.copyItem(at: made.course.directoryURL, to: copy)
+        _ = try ReferenceCopier.makeIntoAReferenceCourse(at: copy, schoolYear: 2025)
+        XCTAssertNil(RollOverAddressWord.waitingName(forSection: 1, in: copy))
+        XCTAssertNotNil(RollOverAddressWord.waitingName(forSection: 1, in: made.course.directoryURL))
+    }
+
     // MARK: - Functions
+
+    /// The same, its record set aside earlier this year and no name waiting.
+    private func setAsideThisYear(surface: AssistToolRunner.Surface) throws -> AssistFixture.Made {
+        let made: AssistFixture.Made = try deployedThisYear(surface: surface)
+        let folder: URL = made.course.directoryURL.appendingPathComponent(".cloudflare_sites")
+        try FileManager.default.moveItem(
+            at: folder.appendingPathComponent("section1.json"),
+            to: folder.appendingPathComponent("section1.previous-2026-01-05_120000.json")
+        )
+        return made
+    }
 
     private var oldName: String {
         return "ics3u-s1-\(CalendarDay.today().year)-lastname"

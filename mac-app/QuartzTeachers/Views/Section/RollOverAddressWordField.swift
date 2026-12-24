@@ -114,16 +114,19 @@ final class AddressWordEntry: NSObject, NSTextFieldDelegate {
             // An accent being typed: settled once it is whole.
             return
         }
-        let typed: String = field.stringValue
-        let settled: String = RollOverAddressWord.settled(typed)
-        if settled != typed {
-            // The insertion point stays after the same letters.
-            var before: String = typed
-            if let editor {
-                before = (typed as NSString).substring(to: min(editor.selectedRange().location, (typed as NSString).length))
-            }
+        let typed: NSString = field.stringValue as NSString
+        var place: Int = typed.length
+        if let editor {
+            place = min(editor.selectedRange().location, typed.length)
+        }
+        let kept: (before: String, after: String) = RollOverAddressWord.settled(
+            before: typed.substring(to: place), after: typed.substring(from: place)
+        )
+        let settled: String = kept.before + kept.after
+        if settled != typed as String {
             field.stringValue = settled
-            editor?.setSelectedRange(NSRange(location: RollOverAddressWord.settled(before).utf16.count, length: 0))
+            // The insertion point stays after the same letters.
+            editor?.setSelectedRange(NSRange(location: kept.before.utf16.count, length: 0))
         }
         if word.wrappedValue != settled {
             word.wrappedValue = settled

@@ -28,10 +28,6 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
     static let rollOverOntoANewWebsite: String =
         "roll this section over onto a new website"
 
-    /// The word in the example a teacher is shown when a new address needs
-    /// one (#915): "roll this section over onto a new website, fall".
-    static let exampleWord: String = "fall"
-
     /// The sentence that means "roll over, and keep last year's website".
     static let rollOverKeepingTheSameWebsite: String =
         "roll this section over, keeping the same website"
@@ -1419,14 +1415,17 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
         guard tidied.hasPrefix(opening) else {
             return nil
         }
-        let word: String = String(tidied.dropFirst(opening.count)).trimmingCharacters(in: .whitespaces)
-        if word.isEmpty {
-            return nil
+        var word: String = String(tidied.dropFirst(opening.count))
+        // "Please" is courtesy, never the word.
+        if word.hasSuffix(" please") {
+            word = String(word.dropLast(" please".count))
         }
-        return AssistCardCommand(
-            toolName: "re_date_classes",
-            arguments: ["rollover": "yes", "website": "new", RollOverAddressWord.argument: word]
-        )
+        word = word.trimmingCharacters(in: CharacterSet(charactersIn: " ,"))
+        var arguments: [String: String] = ["rollover": "yes", "website": "new"]
+        if !word.isEmpty {
+            arguments[RollOverAddressWord.argument] = word
+        }
+        return AssistCardCommand(toolName: "re_date_classes", arguments: arguments)
     }
 
     /// A message trimmed, case-folded, and with a trailing full stop or
@@ -2162,14 +2161,15 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
                 tool: "re_date_classes",
                 fills: [
                     "rollover": "yes", "website": "new",
-                    "address_word": "<word>: everything after the comma, small letters; one that cannot "
-                                  + "be used is asked for again (shared-rules.json "
+                    "address_word": "<word>: everything after the comma but a closing \"please\", small "
+                                  + "letters; left out when nothing else is there; one that cannot be "
+                                  + "used is asked for again (shared-rules.json "
                                   + "subjectMenus.rollOverSheet.addressWord)",
                 ],
                 example: "roll this section over onto a new website, fall",
                 notThis: "roll this section over onto a new website fall",
                 becauseNotThis: "Without the comma nothing says the last word is the word for the "
-                              + "address, and \"please\" would become one."
+                              + "address."
             ),
             ParsedShape(
                 shape: "make room for <count> class|classes at unit <unit>, day <day>",

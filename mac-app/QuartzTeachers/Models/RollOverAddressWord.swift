@@ -67,6 +67,9 @@ nonisolated enum RollOverAddressWord {
     /// Cloudflare's longest website name.
     static let longestName: Int = 58
 
+    /// The words an assistant's example is taken from, the first not used.
+    static let examples: [String] = ["fall", "winter", "spring", "summer", "fall2"]
+
     /// The key a rollover's call carries the word under.
     static let argument: String = "address_word"
 
@@ -84,6 +87,23 @@ nonisolated enum RollOverAddressWord {
             }
         }
         return kept
+    }
+
+    /// What the box holds after a change: what is before the insertion point
+    /// and what is after it. When it is too long, what was typed last goes,
+    /// never what was already there.
+    static func settled(before: String, after: String) -> (before: String, after: String) {
+        let keptAfter: String = settled(after)
+        let keptBefore: String = String(settled(before).prefix(longestWord - keptAfter.count))
+        return (keptBefore, keptAfter)
+    }
+
+    /// The word an assistant shows as its example: never one that is used.
+    static func example(kept: [Kept], stem: String) -> String {
+        for word in examples where !isUsed(word, kept: kept, stem: stem) {
+            return word
+        }
+        return examples[0]
     }
 
     /// The name a new website would have without a word: the newest record of
