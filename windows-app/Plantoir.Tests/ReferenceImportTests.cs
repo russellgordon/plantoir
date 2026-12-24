@@ -38,30 +38,25 @@ public class ReferenceImportTests : IDisposable
     [Fact]
     public void EverySentenceIsTheContracts()
     {
-        // A sentence about importing a backup or archive zip (#572's first
-        // piece, owed by #823) is held open by key. "Said here" is present AND
-        // equal: the import's explanation is CHANGED in the contract to name
-        // zips, and Windows, which cannot import one yet, keeps the true
-        // sentence until #823 lands; the entry closes the day it matches.
+        // "Said here" is present AND equal, but for this machine's own word
+        // (specialNames.platformWording.machine): "this PC" where the mac says "this Mac".
+        string machine = ContractLoader.LoadJson("shared-rules.json")["specialNames"]!["platformWording"]!["machine"]!["windows"]!.ToString();
+        string Ours(string words) => words.Replace("this Mac", "this " + machine, StringComparison.Ordinal);
         var sentences = Importing["wording"]!.AsObject().Where(pair => !ReferenceImport.IsNotSaidHere(pair.Key)).ToList();
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.ImportWording, sentences.Select(pair => pair.Key),
-            sentences.Where(pair => ReferenceImport.Wording.TryGetValue(pair.Key, out string? said) && said == pair.Value!.ToString())
+            sentences.Where(pair => ReferenceImport.Wording.TryGetValue(pair.Key, out string? said) && said == Ours(pair.Value!.ToString()))
                      .Select(pair => pair.Key));
         int compared = 0;
         foreach (var (key, value) in sentences)
         {
             if (deferred.Contains(key)) continue;
             Assert.True(ReferenceImport.Wording.TryGetValue(key, out string? mine), $"importing.wording.{key} is not said here");
-            Assert.Equal(value!.ToString(), mine);
+            Assert.Equal(Ours(value!.ToString()), mine);
             compared++;
         }
-        // 26 said here when the floor was set; the held explanation is one of
-        // them, so 25 were compared. 785b-7 (Windows) removed courseSummary and
-        // copiedSoFar from the contract and said courseSectionsAndPages, so 24
-        // are compared now, and the compared and the held together still
-        // reach the old floor.
-        Assert.True(compared >= 24, $"only {compared} compared");
-        Assert.True(compared + deferred.Count >= 26, $"only {compared}, and {deferred.Count} held");
+        // Every one, the nine about a zip included since #823 landed.
+        Assert.Empty(deferred);
+        Assert.True(compared >= 33, $"only {compared} compared");
     }
 
     [Fact]

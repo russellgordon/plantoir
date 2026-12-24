@@ -576,11 +576,8 @@ internal static class NamedGapLedger
     private const string Reason801 = "the course's Planning tab, its unit plans and Plan a Unit are #801's piece of v2.0.0, not built here yet";
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
     private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
-    private const string Reason823 = "importing a backup or archive zip for reference is #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";
     private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
     private const string Reason826 = "replacing a reference course is #826's piece of v2.0.0, not built here yet";
-    private const string Reason827 = "what a teacher sees of the groups on the reference shelf (#827) is not built here yet; the file, its rules and its Undo steps are (ReferenceShelf, ReferenceShelfStore)";
-    private const string Reason827Doors = "this door does not write a course's place on the reference shelf here yet (#827): the wizard's joins when #823's landing goes through ReferenceShelfStore.LandAsOneStep, and a backup restored where its course is gone keeps a placement left behind";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
@@ -639,8 +636,6 @@ internal static class NamedGapLedger
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).
-        Owed(ActivityTrailEvents, 823, V200, Reason823,
-             "zip could not be read for reference"),
         Owed(ActivityTrailEvents, 826, V200, Reason826,
              "reference course replaced", "reference course could not be replaced", "unfinished replace of a reference course put right"),
         Owed(ActivityTrailEvents, 801, V200, Reason801, "looked at a course's unit plans", "asked an assistant to plan a unit"),
@@ -676,18 +671,12 @@ internal static class NamedGapLedger
         // "later" trail line all landed with 828a (2026-11-13).
 
         // ---- step 0: the reference shelf (#823, #827)
-        Owed(SubjectMenuItems, 827, V200, Reason827, "moveToGroup"),
-        Owed(ShelfArrivalDoors, 827, V200, Reason827Doors,
-             "the New Course wizard, a made group chosen", "the New Course wizard, Its school year", "Restore from Backup, its course gone"),
         Owed(ShelfArrivalDoors, 826, V200, Reason826,
              "the New Course wizard replacing a course", "Import Courses for Reference... replacing a course",
              "Keep a Copy for Reference... replacing a course"),
         // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
         // sentence; Windows has no Replace It… yet.
         Owed(ReplaceWording, 826, V200, Reason826, "alreadyBeingReplaced"),
-        Owed(ImportWording, 823, V200, Reason823,
-             "explanation", "zipCouldNotBeOpened", "zipIsNotSafeToOpen", "zipHoldsNoCourse", "zipHoldsSeveralCourses",
-             "zipIsFarLargerThanACourse", "zipNeedsMoreRoom", "chooserMessage", "importForReferenceMenuItem"),
 
         // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
         Owed(MachineWordUsedIn, 811, V200, Reason811,

@@ -617,6 +617,27 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
     }
 
+    /// <summary>The shelf's change is in the restore's one step: an Undo takes the course out and puts back what the shelf said.</summary>
+    [Fact]
+    public async Task ACourseRestoredFromABackupWithItsFolderGoneIsUndoneWithItsPlace()
+    {
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        Course course = ACourseInAGroup(courses);
+        BackupItem backup = BackupOf(course, courses);
+        CourseArchiver.ArchiveAndRemoveCourse(course, courses, list);
+        WriteShelf(courses, APlacementLeftBehind);
+        await CourseRestorer.RestoreWholeCourse(backup, null, courses, list);
+        Assert.Empty(ReferenceShelfStore.Read(courses).Arrangement.Placements);
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
+        Assert.True(HoldsTheSame(APlacementLeftBehind, ShelfBytes(courses)));
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.True(Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
+        Assert.Empty(ReferenceShelfStore.Read(courses).Arrangement.Placements);
+    }
+
     [Fact]
     public void AShelfThatCannotBeReadStopsNoCourseAndIsLeftAsItIs()
     {
@@ -655,9 +676,38 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.Equal("ICS3U-2025", outcome.Made!.FolderName);
     }
 
+    /// <summary>New Reference Course… made, setup's part played by a page and its own line; ONE step, the wizard's.</summary>
+    private static void FromTheWizard(string courses, UndoForThisProcess list, string? groupId)
+    {
+        var settings = new Newtonsoft.Json.Linq.JObject
+        {
+            ["course_code"] = "ICS3U", ["num_sections"] = 1, ["section_numbers"] = new Newtonsoft.Json.Linq.JArray(1),
+        };
+        ReferenceCreation.Prepared prepared = ReferenceCreation.Prepare(settings, 2025, courses, [], [], groupId);
+        Directory.CreateDirectory(Path.Combine(prepared.Staging, "Concepts"));
+        File.WriteAllText(Path.Combine(prepared.Staging, "Concepts", "Loops.md"), "A loop repeats work.\n");
+        ReferenceCopier.Made made = ReferenceCreation.Finish(prepared, setupSucceeded: true, wasStopped: false, ReferenceCreation.PagesInstalledMarker, list);
+        Assert.Equal("ICS3U-2025", made.FolderName);
+        JsonObject step = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(list.Folder))["step"]!.AsObject();
+        Assert.Equal("newCourse", (string)step["action"]!["key"]!);
+    }
+
     /// <summary>The doors that are here, each run for real in a folder whose shelf has a placement under the name the course gets.</summary>
     private Dictionary<string, Func<string, UndoForThisProcess, Task>> ArrivalDoorsHere() => new()
     {
+        ["the New Course wizard, a made group chosen"] = (courses, list) =>
+        {
+            WriteShelf(courses, "{\"version\": 1, \"groups\": [{\"id\": \"g-1\", \"name\": \"From colleagues\"}], \"placements\": {}}"u8.ToArray());
+            FromTheWizard(courses, list, "g-1");
+            Assert.Contains(", in the group \"From colleagues\"", Trail(), StringComparison.Ordinal);
+            return Task.CompletedTask;
+        },
+        ["the New Course wizard, Its school year"] = (courses, list) =>
+        {
+            WriteShelf(courses, APlacementLeftBehind);
+            FromTheWizard(courses, list, null);
+            return Task.CompletedTask;
+        },
         ["Import Courses for Reference..."] = (courses, list) =>
         {
             WriteShelf(courses, APlacementLeftBehind);
@@ -734,7 +784,7 @@ public sealed class ReferenceShelfTests : IDisposable
             run++;
             Assert.Equal(writes != "forgotten", Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
             string? placed = ReferenceShelfStore.Read(courses).Arrangement.Placements.GetValueOrDefault("ICS3U-2025");
-            void Check() => Assert.True(placed == (writes == "kept" ? "g-1" : null), $"{door}: the course was left in the group \"{placed}\"");
+            void Check() => Assert.True(placed == (writes is "kept" or "placement" ? "g-1" : null), $"{door}: the course was left in the group \"{placed}\"");
             if (held is null) Check();
             else NamedGapLedger.HeldCaseStillStopsAtItsGap(held, Check, "was left in the group");
         }

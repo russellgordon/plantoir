@@ -275,6 +275,41 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         Assert.Equal([Banner("CS CLUB")], window.Sentences);
     }
 
+    /// <summary>
+    /// Remove Group (#827): a band for each of its courses that had a deploy
+    /// set for later, taken away by Undo and shown again by Redo, and none for
+    /// the course that had none.
+    /// </summary>
+    [Fact]
+    public async Task ARemovedGroupsBandsFollowUndoAndRedoOneForEachCourse()
+    {
+        foreach (string code in new[] { "ICS3U", "ICS4U", "MPM2D" })
+        {
+            MakeACourse(code, 1);
+            string settings = Path.Combine(Courses, code, "course_config.json");
+            var values = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(settings));
+            values["kept_for_reference"] = true;
+            File.WriteAllText(settings, values.ToString());
+        }
+        SetADeploy("ICS3U", 1);
+        SetADeploy("MPM2D", 1);
+        Directory.CreateDirectory(Path.Combine(Courses, ".internal"));
+        File.WriteAllText(ReferenceShelfStore.FilePath(Courses),
+            "{\"version\": 1, \"groups\": [{\"id\": \"g-1\", \"name\": \"Mine\"}], \"placements\": {\"ICS3U\": \"g-1\", \"ICS4U\": \"g-1\", \"MPM2D\": \"g-1\"}}");
+        var window = new AnOpenWindow(Folder);
+        CourseArchiver.GroupRemoval removal = CourseArchiver.RemoveReferenceGroup("g-1", window.Courses, Courses, List);
+        Assert.Null(removal.Refusal);
+        foreach (Course course in removal.CoursesWithDeploysTurnedOff)
+            window.State.NoteRemoved(new CourseRemoval(course.Code, null), ReferenceCourse.ShownCode(course), course.SectionNumbers);
+        string[] bands = [Banner("ICS3U"), Banner("MPM2D")];
+        Assert.Equal(bands, window.Sentences.Order(StringComparer.Ordinal));
+
+        await Choose(true, window);
+        Assert.Empty(window.Sentences);
+        await Choose(false, window);
+        Assert.Equal(bands, window.Sentences.Order(StringComparer.Ordinal));
+    }
+
     /// <summary>A removal that turned nothing off has no band to show again.</summary>
     [Fact]
     public async Task ARedoneRemovalThatTurnedNothingOffShowsNoBand()

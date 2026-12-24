@@ -412,10 +412,10 @@ public sealed partial class SidebarPane
         if (failure is not null) await ShowError("No copy was made", failure);
     }
 
-    /// <summary>A dialog with a bar measured in BYTES, closed by its owner. No line names a size (785b-7).</summary>
-    private static (ContentDialog Dialog, Action<long, long> Report) WorkingDialog(string title, string? stopText = null, Action? stop = null)
+    /// <summary>A dialog with a bar measured in BYTES (or moving with nothing measured), closed by its owner. No line names a size (785b-7).</summary>
+    private static (ContentDialog Dialog, Action<long, long> Report) WorkingDialog(string title, string? stopText = null, Action? stop = null, bool measured = true)
     {
-        var bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = 0, MinWidth = 320 };
+        var bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = 0, MinWidth = 320, IsIndeterminate = !measured };
         var dialog = new ContentDialog
         {
             Title = title,
@@ -439,16 +439,80 @@ public sealed partial class SidebarPane
     {
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
+        // A Windows picker chooses folders or files, never both, so which is
+        // asked first (Russell, 2026-11-13).
+        var question = new ContentDialog
+        {
+            Title = ReferenceImport.Title,
+            Content = new TextBlock { Text = ReferenceImport.ChooserMessage, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = ReferenceImport.ChooseAFolder,
+            SecondaryButtonText = ReferenceImport.ChooseABackupOrArchive,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        ContentDialogResult? which = await ShowDialogSafelyAsync(question);
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        string? chosen = which switch
+        {
+            ContentDialogResult.Primary => await PickAFolderToImport(),
+            ContentDialogResult.Secondary => await PickAZipToImport(),
+            _ => null,
+        };
+        if (chosen is null || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        if (which == ContentDialogResult.Secondary) await ImportFromAZip(chosen);
+        else await ImportFrom(chosen, sourceName: Path.GetFileName(Path.TrimEndingDirectorySeparator(chosen)));
+    }
+
+    private async Task<string?> PickAFolderToImport()
+    {
         var picker = new Windows.Storage.Pickers.FolderPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(_window));
         picker.FileTypeFilter.Add("*");
-        var chosen = await picker.PickSingleFolderAsync();
-        if (chosen is null || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        return (await picker.PickSingleFolderAsync())?.Path;
+    }
 
-        var (source, refusal) = await Task.Run(() => ReferenceImport.Resolve(chosen.Path, askedIn, Today));
+    private async Task<string?> PickAZipToImport()
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(_window));
+        picker.FileTypeFilter.Add(".zip");
+        return (await picker.PickSingleFileAsync())?.Path;
+    }
+
+    /// <summary>
+    /// The import from a backup or archive zip (#823): opened into a folder of
+    /// its own outside the working folder, read as the one course folder in it,
+    /// and that folder removed once the import has ended, however it ended.
+    /// Import for Reference… on a backup or archive row comes straight here.
+    /// </summary>
+    private async Task ImportFromAZip(string zipPath)
+    {
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null) return;
+        string coursesDirectory = Workspace.CoursesDirectory();
+        var working = WorkingDialog(ReferenceImport.Title, measured: false);
+        var showing = ShowDialogSafelyAsync(working.Dialog);
+        ReferenceZipSource.Outcome opened;
+        try { opened = await Task.Run(() => ReferenceZipSource.Open(zipPath, coursesDirectory)); }
+        finally { working.Dialog.Hide(); await showing; }
+        try
+        {
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            if (opened.CourseFolder is { } course) await ImportFrom(course, sourceName: Path.GetFileName(zipPath));
+            else await ShowError(ReferenceImport.Title, opened.Refusal ?? ReferenceImport.ZipCouldNotBeOpened(Path.GetFileName(zipPath)));
+        }
+        finally { await Task.Run(() => ReferenceZipSource.Remove(opened.OpenedInto)); }
+    }
+
+    /// <summary>The sheet for the courses in <paramref name="chosen"/>, then the import. <paramref name="sourceName"/> is what the trail says they came from.</summary>
+    private async Task ImportFrom(string chosen, string sourceName)
+    {
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null) return;
+        var (source, refusal) = await Task.Run(() => ReferenceImport.Resolve(chosen, askedIn, Today));
         if (source is null)
         {
-            await ShowError(ReferenceImport.Title, refusal ?? ReferenceImport.NoCoursesThere(chosen.Name));
+            await ShowError(ReferenceImport.Title, refusal ?? ReferenceImport.NoCoursesThere(sourceName));
             return;
         }
 
@@ -520,7 +584,6 @@ public sealed partial class SidebarPane
         using var stop = new CancellationTokenSource();
         var working = WorkingDialog(ReferenceImport.Copying(CourseCodeValidator.Normalize(requests[0].Course.CourseCode)), "Stop", stop.Cancel);
         var showing = ShowDialogSafelyAsync(working.Dialog);
-        string sourceName = Path.GetFileName(Path.TrimEndingDirectorySeparator(chosen.Path));
         List<ReferenceImport.Outcome> outcomes;
         // On the interface's thread, for the reason KeepACopy's says: a
         // Progress<T> made inside Task.Run reports on a pool thread.
