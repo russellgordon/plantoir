@@ -306,7 +306,22 @@ public class SectionVerbsUiTests
         box.AsTextBox().Text = "ics3u 2.example-school.ca";
         WaitFor(app, "rollOverDomainNotPossible", "the red line");
         CaptureTheWindowIfAsked(app, "windows-roll-over-step-2-marked.png");
+        // The one mark (#1154): the sentence is on the box too, what was typed
+        // stays, and the mark with it until it can be a domain.
+        string notPossible = Plantoir.Core.Assist.AssistWording.RollOverDomainNotPossible;
+        Assert.Equal(notPossible, box.Properties.HelpText.ValueOrDefault);
+        Assert.Equal("ics3u 2.example-school.ca", box.AsTextBox().Text);
+        box.AsTextBox().Text = "ics3u2";
+        Press(app, "SecondaryButton", "Roll Over… (Back)");
+        WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step, the domain not finished");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        box = WaitFor(app, "rollOverDomainField", "the box, as it was left");
+        Assert.Equal("ics3u2", box.AsTextBox().Text);
+        Assert.Equal(notPossible, WaitFor(app, "rollOverDomainNotPossible", "the red line, still there").Name);
+        Assert.Equal(notPossible, box.Properties.HelpText.ValueOrDefault);
+        Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over what cannot be a domain");
         box.AsTextBox().Text = another;
+        Assert.True(app.WaitAnsweringDialogs(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), TimeSpan.FromSeconds(10)), "a good domain stayed marked");
         Press(app, "SecondaryButton", "Roll Over… (Back)");
         Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step again").AsRadioButton().IsChecked, "Back lost the first answer");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");

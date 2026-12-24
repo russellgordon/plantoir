@@ -11926,6 +11926,8 @@ What Windows owed:
   sign. `Show(sentence)` marks it, `Show(null)` takes it away; the text is kept
   clear of the mark by the box's own padding. `RefusedEntryTests` names every
   box. Trouble that no change to the box would put right is not shown this way.
+  Roll Over's box for a changed custom domain keeps what was typed and stays
+  marked until that can be a domain, when its step comes back too.
 - **`include_my_progress` and `success_criteria_headings`**
   (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
   run against `myProgress.config.cases`. Course Settings writes them (#595,

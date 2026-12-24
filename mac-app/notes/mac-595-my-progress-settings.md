@@ -80,7 +80,7 @@ Started 21:23, hard stop 01:23. HIG, Entering data, read live 2026-12-23: "When 
 - **Decided here:** what is typed in a box that can be marked starts at the leading edge (a form sets it against the trailing end, where the mark is), always, so nothing jumps when the mark comes. Course code was so already.
 - **Not marked**, because no change to the box puts it right: a rename, copy, group or section that failed when tried, a busy course, a copy already in the school year, a service that did not answer, a token not saved. These keep the stop sign.
 - **Custom domain** (page five, item 3): the box keeps what was typed (`CustomDomainField`); the setting goes back to the last good one as before.
-- **Roll Over's box is not here**: it is on `issue/957-roll-over-custom-domain`. When that line and this one meet, `RollOverDomainStep` takes `.refusedEntry` on its box and `RefusedEntry.sentence` under it, and a row in `RefusedEntryTests`. `assist-wording.json` > `rollOverDomainNotPossible` and `courseSettingsWording.customDomainNotPossible` are the same words.
+- **Roll Over's box** came when this line and #957 met (`fix/sweep-64-65`): `RollOverDomainStep` takes `.refusedEntry` on its box and `RefusedEntry.sentence` under it, and a row in `RefusedEntryTests`. `assist-wording.json` > `rollOverDomainNotPossible` and `courseSettingsWording.customDomainNotPossible` are the same words.
 - Seen red with the product broken (run `red`): the contract's while-typing cases, `testRemovingOtherRowsBesideAMarkedOne`, `testAMarkedRowSavedLetsAnotherBeSaved`, `testTheRealDomainFieldKeepsWhatWasTypedMarked`, the outline in `testTheMarkIsDrawnInTheBox`. The other new tests have only been seen green.
 
 What Windows must copy, besides the lists above:
