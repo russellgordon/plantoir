@@ -201,7 +201,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         var unitAsked: Int?
         var classesAsked: Int = 0
         for page in classes where asked.contains(page.fileURL.standardizedFileURL.path) {
-            guard let unit = page.unitAndDay?.unit else {
+            // A numbered course has no units: every page of it reads as unit 1.
+            guard !page.naming.isNumbered, let unit = page.unitAndDay?.unit else {
                 return nil
             }
             if let unitAsked, unitAsked != unit {

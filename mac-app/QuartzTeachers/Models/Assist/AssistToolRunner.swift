@@ -142,6 +142,13 @@ final class AssistToolRunner {
     /// makes none at all.
     private var conversationBackups: [String: URL] = [:]
 
+    /// The menu's runner: whether the running call is a Try Again of the
+    /// change just put back (#1068), set for one call by `SectionVerbs`.
+    @ObservationIgnored var isTryingAgain: Bool = false
+
+    /// The menu's runner: the copy the last change saved, which its Try Again uses.
+    @ObservationIgnored private var copyOfTheLastMenuChange: (courseCode: String, fileURL: URL)?
+
     /// The most recent backup this conversation made, for a window that wants
     /// to offer the teacher a way back to where the chat started. Nil until
     /// the conversation changes something.
@@ -1572,7 +1579,14 @@ final class AssistToolRunner {
                 // The door writes every class of the unit or none
                 // (`undo.rule.stagedThenSwapped`): a refusal wrote nothing.
                 let wholeUnit: String = "\(located.course.configuration.unitWord) \(unit)"
-                let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: wholeUnit, isSeveral: false)
+                var asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: wholeUnit, isSeveral: false)
+                if located.course.configuration.classPageNaming.isNumbered {
+                    // No units to name in a numbered course.
+                    asked = SaveThatStopped.WhatWasAsked(
+                        what: surface == .menu ? SaveThatStopped.Wording.pagesYouTicked : SaveThatStopped.Wording.pagesYouNamed,
+                        isSeveral: true
+                    )
+                }
                 return refusedWhenTheSaveStopped(
                     error, change: publishing ? .published(asked) : .hidden(asked), course: located.course,
                     what: wholeUnit, sectionNumber: located.sectionNumber
@@ -1961,6 +1975,15 @@ final class AssistToolRunner {
         if surface != .menu && conversationBackups[code] != nil {
             return true
         }
+        // Try Again after a change that was put back (#1068): the copy that
+        // attempt saved still holds the course as it is, so none is added.
+        if surface == .menu {
+            if isTryingAgain, let copy = copyOfTheLastMenuChange, copy.courseCode == code,
+               FileManager.default.fileExists(atPath: copy.fileURL.path) {
+                return true
+            }
+            copyOfTheLastMenuChange = nil
+        }
         if let underWay = backupsInFlight[code] {
             let sharedURL: URL? = await underWay.value
             return sharedURL != nil
@@ -2000,6 +2023,7 @@ final class AssistToolRunner {
         if surface == .menu {
             conversationBackups[code] = backupURL
             conversationBackupURL = backupURL
+            copyOfTheLastMenuChange = (courseCode: code, fileURL: backupURL)
             return
         }
         if conversationBackups[code] != nil {
@@ -7240,6 +7264,21 @@ final class AssistToolRunner {
                     asked.plan, in: asked.located.course, by: undoMaker(stepKey)
                 )
             } catch {
+                // Refused because the list was held by another change: Add
+                // Class's own ruled sentence, the model reading the class
+                // form, the teacher the course's own word.
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    let course: Course = asked.located.course
+                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
+                    return AssistToolOutcome.refused(
+                        RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
+                            noun: .class, course: course.displayCode, listIsBusy: listIsBusy
+                        )),
+                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
+                            noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: listIsBusy
+                        ))
+                    )
+                }
                 return refusedWhenTheSaveStopped(
                     error, change: .added, course: asked.located.course,
                     nothing: "Nothing was created", what: "the classes you asked for", sectionNumber: asked.located.sectionNumber

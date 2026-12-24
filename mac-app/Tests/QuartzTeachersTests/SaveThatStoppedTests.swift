@@ -113,19 +113,35 @@ final class SaveThatStoppedTests: XCTestCase {
         let classes: [ClassPageSummary] = ClassPages.list(forSection: 1, in: made.course)
         XCTAssertEqual(classes.count, 4)
         let cases: [[String: Any]] = try XCTUnwrap(rules()["whatCases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        XCTAssertGreaterThanOrEqual(cases.count, 8)
+        // A numbered course: every page of it reads as unit 1 inside Plantoir.
+        let numbered: ClassPageNaming = ClassPageNaming(word: "Meeting", scheme: .numbered)
+        var meetings: [ClassPageSummary] = []
+        for number in 1...3 {
+            meetings.append(ClassPageSummary(
+                title: "Meeting \(number)", fileURL: AssistFixture.pageURL(of: "Meeting \(number)", in: made.course),
+                date: nil, naming: numbered
+            ))
+        }
+        var numberedCases: Int = 0
         for each in cases {
             let name: String = try XCTUnwrap(each["name"] as? String)
+            let isNumbered: Bool = each["numbered"] as? Bool ?? false
+            if isNumbered {
+                numberedCases += 1
+            }
             var files: [URL] = []
             for title in try XCTUnwrap(each["pages"] as? [String]) {
                 files.append(AssistFixture.pageURL(of: title, in: made.course))
             }
             let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.whatWasAsked(
-                for: files, classes: classes, unitWord: "Unit", fromASheet: each["from"] as? String == "sheet"
+                for: files, classes: isNumbered ? meetings : classes, unitWord: isNumbered ? "Meeting" : "Unit",
+                fromASheet: each["from"] as? String == "sheet"
             )
             XCTAssertEqual(asked.what, each["expect"] as? String, name)
             XCTAssertEqual(asked.isSeveral, each["several"] as? Bool, name)
         }
+        XCTAssertGreaterThan(numberedCases, 0)
     }
 
     func testTheRowNamesAPageAndNeverAHiddenFile() throws {
@@ -143,7 +159,9 @@ final class SaveThatStoppedTests: XCTestCase {
     }
 
     func testAnAssistantSaysTheSameFacts() throws {
-        for each in try XCTUnwrap(rules()["sentenceCases"] as? [[String: String]]) {
+        let cases: [[String: String]] = try XCTUnwrap(rules()["sentenceCases"] as? [[String: String]])
+        XCTAssertGreaterThanOrEqual(cases.count, 2)
+        for each in cases {
             var row: FactsQuestionRow?
             if let label = each["label"], let value = each["value"] {
                 row = FactsQuestionRow(label: label, value: value)
@@ -159,7 +177,9 @@ final class SaveThatStoppedTests: XCTestCase {
         XCTAssertEqual(patience.tryFor, .seconds(try XCTUnwrap(retry["forSeconds"] as? Int)))
         XCTAssertEqual(patience.between, .milliseconds(try XCTUnwrap(retry["everyMilliseconds"] as? Int)))
         XCTAssertEqual(JournaledStep.patience, patience, "a task that says nothing is patient")
-        for each in try XCTUnwrap(retry["cases"] as? [[String: Any]]) {
+        let cases: [[String: Any]] = try XCTUnwrap(retry["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 9)
+        for each in cases {
             let name: String = try XCTUnwrap(each["refusal"] as? String)
             let refusal: UndoRefusal
             switch name {
@@ -168,7 +188,19 @@ final class SaveThatStoppedTests: XCTestCase {
             case "cannotTellNow":
                 refusal = .cannotTellNow(path: "a.md")
             case "couldNotWrite":
-                refusal = .couldNotWrite(path: "a.md", diskIsFull: each["diskIsFull"] as? Bool ?? false)
+                var problem: UndoWriteProblem = .notTold
+                if each["because"] as? String == "readOnly" {
+                    problem = .readOnly
+                }
+                if each["because"] as? String == "locked" {
+                    problem = .locked
+                }
+                refusal = .couldNotWrite(path: "a.md", diskIsFull: each["diskIsFull"] as? Bool ?? false, problem: problem)
+            case "anotherChange":
+                // Not a refusal of the door's here: it is never caught to be
+                // tried again (`RefusedForAnotherChangeTests` holds the list).
+                XCTAssertEqual(each["triedAgain"] as? Bool, false, name)
+                continue
             case "changedSince":
                 refusal = .changedSince(firstPath: "a.md", others: 0)
             case "contentMissing":
@@ -322,7 +354,87 @@ final class SaveThatStoppedTests: XCTestCase {
         XCTAssertNil(SaveThatStopped.from(JournaledStepError.couldNotFinish(seq: 1, fileName: "a.md"), change: .added))
     }
 
+    // MARK: - One copy of the course for the whole chain of attempts
+
+    /// Try Again uses the copy the stopped attempt saved; a change begun
+    /// afresh saves its own, and so does Try Again when that copy has gone.
+    func testTryAgainFromTheMenuSavesNoSecondCopy() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let verbs: SectionVerbs = SectionVerbs(folderPath: made.root.path, siteWork: StubSiteWork())
+        var copies: [URL] = []
+        verbs.toolRunner.backUpACourse = { (_: Course, folder: URL, _: BackupOccasion) in
+            let copy: URL = folder.appendingPathComponent("copy \(copies.count + 1).zip")
+            try Data("a copy".utf8).write(to: copy)
+            copies.append(copy)
+            return copy
+        }
+        func publish(isTryingAgain: Bool) async -> AssistToolOutcome {
+            return await JournaledStep.$patience.withValue(brief) {
+                return await verbs.perform(
+                    SectionVerbs.publishPages(
+                        course: "ICS3U", section: 1,
+                        names: ["section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2"], planning: false
+                    ),
+                    item: .publishPages, courseCode: "ICS3U", sectionNumber: 1, isTryingAgain: isTryingAgain
+                )
+            }
+        }
+        UndoKillPoints.fileInUseAtSwap = { (swap: Int) -> Bool in return swap == 1 }
+        let first: AssistToolOutcome = await publish(isTryingAgain: false)
+        XCTAssertNotNil(first.saveStopped, first.summary)
+        XCTAssertEqual(copies.count, 1)
+        _ = await publish(isTryingAgain: true)
+        XCTAssertEqual(copies.count, 1, "Try Again saved another copy")
+        _ = await publish(isTryingAgain: false)
+        XCTAssertEqual(copies.count, 2, "a change begun afresh saves its own")
+        try FileManager.default.removeItem(at: try XCTUnwrap(copies.last))
+        UndoKillPoints.fileInUseAtSwap = nil
+        let last: AssistToolOutcome = await publish(isTryingAgain: true)
+        XCTAssertNil(last.saveStopped, last.summary)
+        XCTAssertEqual(copies.count, 3, "the copy had gone")
+    }
+
+    /// Every page of a numbered course reads as unit 1 inside Plantoir: no
+    /// title names a unit it does not have.
+    func testEveryPageOfANumberedCourseIsNeverCalledAUnit() async throws {
+        let made: AssistFixture.Made = try aSection(surface: .local)
+        made.course.configuration.unitWord = "Meeting"
+        made.course.configuration.classPageScheme = .numbered
+        try made.course.configuration.write(
+            to: made.course.directoryURL.appendingPathComponent("course_config.json")
+        )
+        for number in 1...3 {
+            try AssistFixture.write(
+                page: "Meeting \(number)", publish: "false", date: "2026-09-1\(number)", body: "Body.", in: made.course
+            )
+        }
+        UndoKillPoints.fileInUseAtSwap = { (swap: Int) -> Bool in return swap == 1 }
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(brief) {
+            return await AssistFixture.run(
+                "publish_pages", with: ["pages": ["Meeting 1", "Meeting 2", "Meeting 3"]], on: made.runner
+            )
+        }
+        XCTAssertEqual(outcome.saveStopped?.title, "The pages you named were not published.", outcome.summary)
+    }
+
     // MARK: - The sheets
+
+    /// A plan that differs only in its table is shown before it is carried out.
+    func testAPlanWhoseTableChangedWasNotShown() throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let model: SectionVerbSheetModel = SectionVerbSheetModel(
+            kind: .publishPages, course: made.course, sectionNumber: 1, title: "Publish Pages", item: .publishPages
+        )
+        let read: AssistToolOutcome = AssistToolOutcome.planned(
+            "", plan: "the plan", table: AssistPlanTable(summary: "one page", rows: [], notes: [])
+        )
+        let changed: AssistToolOutcome = AssistToolOutcome.planned(
+            "", plan: "the plan", table: AssistPlanTable(summary: "two pages", rows: [], notes: [])
+        )
+        model.show(planned: read)
+        XCTAssertTrue(model.hasShown(read))
+        XCTAssertFalse(model.hasShown(changed))
+    }
 
     /// The Section menu's sheet: the plan is kept to compare the next one
     /// with, and the default button is Try Again.
@@ -361,6 +473,15 @@ final class SaveThatStoppedTests: XCTestCase {
             answered: nil, occasion: .fromTheBand
         )
         model.ticked = ["Concepts/Glossary"]
+        let copyMaker: @MainActor (Course, URL, BackupOccasion) async throws -> URL = LinksChecklistPublisher.copyMaker
+        defer { LinksChecklistPublisher.copyMaker = copyMaker }
+        var copies: Int = 0
+        LinksChecklistPublisher.copyMaker = { (_: Course, folder: URL, _: BackupOccasion) in
+            copies += 1
+            let copy: URL = folder.appendingPathComponent("copy \(copies).zip")
+            try Data("a copy".utf8).write(to: copy)
+            return copy
+        }
         let before: [String: Data] = pages(of: made.course)
         UndoKillPoints.fileInUseAtSwap = { (swap: Int) -> Bool in return swap == 0 }
         await JournaledStep.$patience.withValue(brief) {
@@ -376,6 +497,7 @@ final class SaveThatStoppedTests: XCTestCase {
         guard case .done = model.stage else {
             return XCTFail("Try Again did not publish: \(model.stage)")
         }
+        XCTAssertEqual(copies, 1, "Try Again saved another copy")
         XCTAssertNotEqual(pages(of: made.course), before)
     }
 }

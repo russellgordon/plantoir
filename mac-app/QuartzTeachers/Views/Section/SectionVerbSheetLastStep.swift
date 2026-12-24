@@ -45,6 +45,7 @@ extension SectionVerbSheetModel {
     func hasShown(_ outcome: AssistToolOutcome) -> Bool {
         return outcome.isPlan
             && outcome.forTheCard == body
+            && outcome.planTable == planTable
             && outcome.reDateTable == reDateTable
             && outcome.otherChanges == otherChanges
     }

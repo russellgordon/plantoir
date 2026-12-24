@@ -60,6 +60,9 @@ final class StartOfYearSheetModel {
     /// passes as `.beforeAnAction` (785b-4).
     private let backUp: (Course, URL, BackupOccasion) async throws -> URL
 
+    /// The copy the stopped Go saved, which Try Again uses (#1068).
+    private var copyOfTheStoppedGo: URL?
+
     /// When this section's own scheduled deploy will run, if one is set.
     /// Injectable so a test can show the sheet with that warning (#589's
     /// worst case) without setting a real one.
@@ -138,6 +141,7 @@ final class StartOfYearSheetModel {
         guard case .ready(let plan) = stage else {
             return
         }
+        copyOfTheStoppedGo = nil
         await carryOut(plan)
     }
 
@@ -158,6 +162,7 @@ final class StartOfYearSheetModel {
             in: course,
             workspaceURL: workspaceURL,
             today: readToday(),
+            copyAlreadySaved: copyOfTheStoppedGo,
             backUp: backUp
         )
         switch outcome {
@@ -168,7 +173,8 @@ final class StartOfYearSheetModel {
             stage = .ready(fresh)
         case .refused(let sentence):
             stage = .problem(sentence)
-        case .saveStopped(let stopped):
+        case .saveStopped(let stopped, let copy):
+            copyOfTheStoppedGo = copy
             stage = .saveStopped(stopped, plan)
         case .stoppedPartWay(let stopped):
             stage = .stoppedPartWay(stopped)

@@ -77,6 +77,9 @@ final class LinksChecklistSheetModel: Identifiable {
 
     private(set) var stage: Stage = .choosing
 
+    /// The safety copy the last press saved, which Try Again uses (#1068).
+    private var copyOfTheStoppedPress: URL?
+
     /// Publish's press, through the wait every sheet's button uses (#899
     /// mac-c, the review's LOW 4), so a quit waits for the pages as it
     /// waits for a Save in hand (`ButtonWaitsForTheList.waitForEveryPress`).
@@ -341,6 +344,10 @@ final class LinksChecklistSheetModel: Identifiable {
         guard canPublish else {
             return
         }
+        // Begun afresh, the press saves its own copy; Try Again uses the last (#1068).
+        if stage == .choosing {
+            copyOfTheStoppedPress = nil
+        }
         stage = .savingACopy
         let press: Task<Void, Never>? = publishWait.start { () async -> Void in
             await self.publishTheTicked()
@@ -357,7 +364,9 @@ final class LinksChecklistSheetModel: Identifiable {
             ),
             ticked: ticked, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
             shownComingWith: Set(comingWith.keys),
-            whenTheCopyIsSaved: { () -> Void in
+            copyAlreadySaved: copyOfTheStoppedPress,
+            whenTheCopyIsSaved: { (copy: URL) -> Void in
+                self.copyOfTheStoppedPress = copy
                 self.stage = .writing
             }
         )

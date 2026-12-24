@@ -470,7 +470,9 @@ enum LinksChecklistPublisher {
     }
 
     /// Press Publish: check, plan, write, and say so on the trail.
-    /// `whenTheCopyIsSaved` is called once the safety copy is saved, before
+    /// `copyAlreadySaved` is Try Again's (#1068): the copy the stopped press
+    /// saved, used while it is still there.
+    /// `whenTheCopyIsSaved` is called with the safety copy once it is saved, before
     /// the step waits for the Undo list (#899 mac-c): the sheet's wheel goes
     /// on turning, unspoken, while it waits.
     static func publish(
@@ -480,7 +482,8 @@ enum LinksChecklistPublisher {
         sectionNumber: Int,
         workspaceURL: URL,
         shownComingWith: Set<String>,
-        whenTheCopyIsSaved: @MainActor () -> Void = {}
+        copyAlreadySaved: URL? = nil,
+        whenTheCopyIsSaved: @MainActor (URL) -> Void = { (_: URL) -> Void in }
     ) async -> Result {
         // A Rename folder holding the course is asked first (#1065).
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
@@ -511,12 +514,19 @@ enum LinksChecklistPublisher {
         // The safety copy first, as the Section menu's changes save one
         // (#912 pm-8): no page, record or Undo step is written until it is
         // saved, and none at all when it cannot be.
-        do {
-            try await saveTheSafetyCopy(of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL)
-        } catch {
-            return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))
+        let safetyCopy: URL
+        if let copyAlreadySaved, FileManager.default.fileExists(atPath: copyAlreadySaved.path) {
+            safetyCopy = copyAlreadySaved
+        } else {
+            do {
+                safetyCopy = try await saveTheSafetyCopy(
+                    of: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
+                )
+            } catch {
+                return .refused(nothingWasChanged(sentence(forAFailedCopy: error)))
+            }
         }
-        whenTheCopyIsSaved()
+        whenTheCopyIsSaved(safetyCopy)
         // ONE step through the door (#899, U3): the pages, the answer, and
         // the later classes it published kept, all or none. The front page
         // is not repointed for the checklist (#379, ruling F1).
@@ -646,7 +656,7 @@ enum LinksChecklistPublisher {
     /// Saves the safety copy Publish makes before it changes any page: the
     /// Section menu's copy, named and listed in Backups as any Section menu
     /// change's is, with the Section menu's trail line (#912 pm-8).
-    static func saveTheSafetyCopy(of course: Course, sectionNumber: Int, workspaceURL: URL) async throws {
+    static func saveTheSafetyCopy(of course: Course, sectionNumber: Int, workspaceURL: URL) async throws -> URL {
         let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses")
         let started: Date = Date()
         do {
@@ -656,6 +666,7 @@ enum LinksChecklistPublisher {
             ActivityTrail.noteASectionMenuCopy(
                 course: course, section: sectionNumber, inMenu: .section, started: started, saved: .success(backupURL)
             )
+            return backupURL
         } catch {
             ActivityTrail.noteASectionMenuCopy(
                 course: course, section: sectionNumber, inMenu: .section, started: started, saved: .failure(error)

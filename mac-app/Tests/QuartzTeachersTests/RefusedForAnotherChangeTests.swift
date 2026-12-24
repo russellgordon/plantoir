@@ -676,6 +676,27 @@ final class RefusedForAnotherChangeTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted(), namesBefore)
     }
 
+    /// Add Class… (#1068): its own sentence, with the wait, and nothing made.
+    func testAddingAClassSaysItsSentence() async throws {
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(hasDeployedBefore: true, surface: .local)
+        try AssistFixture.keepScheduledPublishingInside(made.root, for: self)
+        try AssistFixture.write(page: "Unit 1, Day 1", publish: "false", date: "2026-09-08", body: "Body.", in: made.course)
+        try DuplicateAsNextClassTests.rememberTimetable(["2026-09-08", "2026-09-10"], in: made.course)
+        let classes: URL = made.course.directoryURL.appendingPathComponent("section1/All Classes")
+        let namesBefore: [String] = try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted()
+        let descriptor: Int32 = try holdTheListsLock()
+        defer { close(descriptor) }
+
+        let outcome: AssistToolOutcome = await AssistFixture.run("add_next_class", with: [:], on: made.runner)
+
+        XCTAssertEqual(
+            outcome.summary,
+            RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(noun: .class, course: "ICS3U", listIsBusy: true))
+        )
+        XCTAssertNil(outcome.saveStopped)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: classes.path).sorted(), namesBefore)
+    }
+
     /// A club says its own word.
     func testTheReDateAndMakeRoomSentencesSayTheCoursesWord() {
         XCTAssertEqual(

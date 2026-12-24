@@ -64,8 +64,13 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
             let urls: [String: URL] = try StartOfYearTests.layOut(layout, in: made.course)
 
             var restoredFrom: [BackupItem] = []
+            var copies: Int = 0
             let model: StartOfYearSheetModel = StartOfYearSheetModel(
                 course: made.course, sectionNumber: 1, workspaceURL: made.root,
+                backUp: { (course: Course, folder: URL, occasion: BackupOccasion) in
+                    copies += 1
+                    return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+                },
                 restoreWholeCourse: { (item: BackupItem) async in
                     restoredFrom.append(item)
                 }
@@ -113,6 +118,7 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
                     XCTFail("\(name): Try Again did not make it ready: \(model.stage)")
                     continue
                 }
+                XCTAssertEqual(copies, 1, "\(name): Try Again saved another copy")
                 continue
             }
 
