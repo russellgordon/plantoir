@@ -132,6 +132,11 @@ final class TypedValuesResolveTests: XCTestCase {
     }
 
     func shown<Page: View>(_ page: Page) -> NSWindow {
+        return window(showing: page.disclosureGroupStyle(OpenDisclosureGroupStyle()))
+    }
+
+    /// The page as it is, its Advanced opened and closed as the app does.
+    func window<Page: View>(showing page: Page) -> NSWindow {
         let size: NSSize = NSSize(width: 900, height: 5000)
         let window: NSWindow = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
@@ -139,7 +144,7 @@ final class TypedValuesResolveTests: XCTestCase {
         )
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none
-        window.contentView = NSHostingView(rootView: page.disclosureGroupStyle(OpenDisclosureGroupStyle()))
+        window.contentView = NSHostingView(rootView: page)
         window.setFrameOrigin(TableHost.offScreenOrigin(for: size))
         window.orderFrontRegardless()
         return window
@@ -378,16 +383,80 @@ final class TypedValuesResolveTests: XCTestCase {
         let cases: [[String: Any]] = try XCTUnwrap(try domainRule()["markedCases"] as? [[String: Any]])
         XCTAssertFalse(cases.isEmpty)
         for one in cases {
-            let typed: String = try XCTUnwrap(one["typed"] as? String)
-            XCTAssertEqual(
-                CourseConfiguration.customDomainIsMarked(
-                    typed: typed, editHasEnded: try XCTUnwrap(one["editHasEnded"] as? Bool)
-                ),
-                try XCTUnwrap(one["marked"] as? Bool), typed
-            )
+            let found: String = one["found"] as? String ?? "old.school.ca"
+            var box: CustomDomainEntry = CustomDomainEntry()
+            var inTheBox: String = found
+            if let typed = one["typed"] as? String {
+                box.take(typed, setting: found)
+                inTheBox = typed
+            }
+            if try XCTUnwrap(one["editHasEnded"] as? Bool) {
+                box.editEnded()
+            }
+            let isMarked: Bool = try XCTUnwrap(one["marked"] as? Bool)
+            XCTAssertEqual(box.isMarked(setting: found), isMarked, "\(one)")
+            if isMarked {
+                XCTAssertEqual(box.shown(setting: found), inTheBox, "\(one)")
+            }
         }
         let wording: [String: Any] = try XCTUnwrap(try contract("shared-rules.json")["courseSettingsWording"] as? [String: Any])
         XCTAssertEqual(CourseSettingsWording.customDomainNotPossible, wording["customDomainNotPossible"] as? String)
+    }
+
+    /// Changed to another that cannot be an address, a found one is emptied,
+    /// so the same words typed again are typed, not found: they stay.
+    func testAFoundDomainTypedAgainAfterItWasEmptiedStaysMarked() {
+        var box: CustomDomainEntry = CustomDomainEntry()
+        box.take("my site", setting: "ics3u")
+        box.editEnded()
+        box.take("ics3u", setting: "")
+        box.editEnded()
+        XCTAssertEqual(box.shown(setting: ""), "ics3u")
+        XCTAssertTrue(box.isMarked(setting: ""))
+    }
+
+    /// Ruling 209.24D: a domain left half typed goes when Advanced is
+    /// closed, whether its edit had ended or not, with nothing written;
+    /// opened again, the box shows the setting.
+    func testClosingAdvancedDropsADomainLeftHalfTyped() async throws {
+        let course: Course = try makeCourse(with: [
+            "deploy_target": "netlify",
+            "custom_domains": ["sections": ["section1": ["netlify": "ics3u.school.ca"]]],
+        ])
+        let bytesBefore: Data = try Data(contentsOf: course.configFileURL)
+        session.showsAdvancedSectionSettings = true
+        let window: NSWindow = window(showing: CourseSettingsView(course: course, session: session))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        for pressesReturn in [false, true] {
+            let editor: NSTextView = try await type(
+                "nowhere", over: "ics3u.school.ca", key: "custom_domains", in: window, autosave: autosave
+            )
+            try await wait("the form has it", until: {
+                return course.configuration.customDomain(forSection: 1, destinationType: "netlify") == "nowhere"
+            })
+            if pressesReturn {
+                editor.insertNewline(nil)
+                try await wait("the box is marked", until: { return isMarked(in: window) })
+            }
+            session.showsAdvancedSectionSettings = false
+            try await wait("the box goes", until: { return textField(holding: "nowhere", in: window) == nil })
+            try await wait("its edit has ended", until: { return autosave.keysBeingTyped.isEmpty })
+            await autosave.untilEverythingIsWritten()
+            XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "ics3u.school.ca")
+
+            session.showsAdvancedSectionSettings = true
+            try await wait("the box shows the setting", until: {
+                return textField(holding: "ics3u.school.ca", in: window) != nil
+            })
+            XCTAssertNil(textField(holding: "nowhere", in: window), "what was half typed came back")
+            XCTAssertFalse(isMarked(in: window))
+            XCTAssertEqual(try Data(contentsOf: course.configFileURL), bytesBefore)
+            XCTAssertEqual(try stepCount(), 0)
+        }
     }
 
     /// The real domain field: what cannot be an address stays in the box,
@@ -441,8 +510,8 @@ final class TypedValuesResolveTests: XCTestCase {
     }
 
     /// A domain that cannot be an address, saved by a released version: the
-    /// real field shows it and opening the page, or going through the field,
-    /// writes nothing. Something impossible typed over it leaves the
+    /// real field shows it, marked from the start (ruling 209.4), and opening
+    /// the page, or going through the field, writes nothing and leaves it marked. Something impossible typed over it leaves the
     /// setting empty, never with the stored one back.
     func testAStoredImpossibleDomainIsNeverTheLastGoodOne() async throws {
         let course: Course = try makeCourse(with: [
@@ -457,6 +526,7 @@ final class TypedValuesResolveTests: XCTestCase {
         }
         let autosave: SettingsAutosave = session.autosave(for: course)
         try await wait("the field shows it", until: { return textField(holding: "ics3u", in: window) != nil })
+        try await wait("it is marked from the start", until: { return isMarked(in: window) })
         let field: NSTextField = try XCTUnwrap(textField(holding: "ics3u", in: window))
         XCTAssertTrue(window.makeFirstResponder(field))
         try await wait("the field has the keyboard", until: { return autosave.keysBeingTyped == ["custom_domains"] })
@@ -464,6 +534,7 @@ final class TypedValuesResolveTests: XCTestCase {
         try await wait("the field was left", until: { return autosave.keysBeingTyped.isEmpty })
         await autosave.untilEverythingIsWritten()
         XCTAssertEqual(try Data(contentsOf: course.configFileURL), bytesBefore, "nothing was typed")
+        XCTAssertTrue(isMarked(in: window), "left as it was found, it is no longer marked")
         XCTAssertEqual(course.configuration.customDomain(forSection: 1, destinationType: "netlify"), "ics3u")
 
         _ = try await type("my site", over: "ics3u", key: "custom_domains", in: window, autosave: autosave)

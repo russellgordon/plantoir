@@ -5286,7 +5286,9 @@ the file at once:
   writes nothing, while its box (`CustomDomainField`) keeps what was typed,
   marked (#1154); or is emptied when the one before it cannot be an address either (released
   versions saved one with only a warning)
-  (`savingSettings.customDomainAtTheEndOfAnEdit`). The rules are in
+  (`savingSettings.customDomainAtTheEndOfAnEdit`). One that was already wrong
+  in the file is marked from the start, and nothing is written for it (ruling
+  209.4; `CustomDomainEntry`). The rules are in
   `CourseConfiguration.putRightAtTheEndOfAnEdit`, called by `SettingsAutosave`.
 
 **Pinned.** `SaveEnablesTests`: eight fresh-open shapes opened in the real
@@ -14768,6 +14770,9 @@ window opens the folder and at the start of each pass. Without that a course
 only ever changed from Claude, Codex or GitHub Copilot kept every copy. The
 listing runs off the main actor and only the courses past five come back to
 it, so the window never waits.
+When who needs a backup cannot be told, the five delete nothing and say so on
+the trail ("older backups kept", ruling 209.24N): once for a working folder
+until it can be told again, since a saved copy prunes twice.
 Until the teacher has answered the one alert nothing is removed (ruling
 181), judged when the backup is saved.
 A removed small backup's pictures are held as Delete Backup holds them
