@@ -27382,11 +27382,11 @@
         "why": "#614. Curriculum pages are never drafted (the never set, as for kind curriculum), and a folder the course declares in curriculum_folders is a curriculum folder whatever it is called (curriculumRules.isCurriculumPage). Before #614 a curriculum folder renamed 'Expectations' lost that protection, so getting ready for the year drafted every expectation page first linked after Day 1, and every visible class that embeds one."
       }
     ],
-    "howToRunAStoppedPartWayCase": "#899, Russell's ruling of 2026-11-26. Lay out the course of the first of startOfYear.cases (`the plain year`): its plan puts Unit 1, Day 2 and Watt into draft (Joule is already hidden, Unit 1, Day 3 already in draft). Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there, and `putBackFailsAt` the file that then cannot be put back, so it keeps what the step wrote and what it held before is kept beside it under a hidden name. `expect` is the sheet's outcome: `stoppedPartWay` (some pages in draft, some as they were: the sheet says wording.stoppedPartWay, then wording.restoreOffer, and has exactly two buttons, wording.leaveAsItIsButton on the leading side answering Escape and wording.restoreCourseButton on the trailing side answering Return, the default) or `writeFailed` (nothing written: wording.writeFailed and Done, as before). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. Neither outcome's sentences name a hidden file. `then`: `leaveAsItIs` changes nothing (every file of the course, and the backup, byte for byte as they were after Go) and restores nothing; `restoreCourse` hands the backup Go made, and only it, to the app's whole-course restore (the one Restore from Backup... runs; there is no second restore), with no second confirmation.",
+    "howToRunAStoppedPartWayCase": "#899, Russell's ruling of 2026-11-26. Lay out the course of the first of startOfYear.cases (`the plain year`): its plan puts Unit 1, Day 2 and Watt into draft (Joule is already hidden, Unit 1, Day 3 already in draft). Plan it in the app's sheet, then press Go with the door made to fail as `door` says, counting the step's files in the order it swaps them (0 the first): `fileInUseAtSwap` is the file another program holds open as it is swapped in, so the step is refused there, and `putBackFailsAt` the file that then cannot be put back, so it keeps what the step wrote and what it held before is kept beside it under a hidden name. `expect` is the sheet's outcome: `stoppedPartWay` (some pages in draft, some as they were: the sheet says wording.stoppedPartWay, then wording.restoreOffer, and has exactly two buttons, wording.leaveAsItIsButton on the leading side answering Escape and wording.restoreCourseButton on the trailing side answering Return, the default) or `saveStopped` (nothing written: undo.savesOfSeveralPages with wording.madeReady, and Cancel and Try Again; #1068, drawing 26). `expectInDraft` is how many of the plan's pages read HIDDEN for section 1 afterwards. Neither outcome's sentences name a hidden file. `then`: `leaveAsItIs` changes nothing (every file of the course, and the backup, byte for byte as they were after Go) and restores nothing; `restoreCourse` hands the backup Go made, and only it, to the app's whole-course restore (the one Restore from Backup... runs; there is no second restore), with no second confirmation.",
     "stoppedPartWayCases": [
       {"name": "the second page is held open and the first cannot be put back", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "leaveAsItIs", "why": "The ruling's case: one page went into draft and stays there, the other is as it was. The teacher is offered the backup and may decline it; it stays in Backups."},
       {"name": "the same stop, and the teacher restores", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "restoreCourse", "why": "Restore Course runs the existing whole-course restore from the backup Go made, with no second confirmation: Archived holds the course as it was, so it can be got back."},
-      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "writeFailed", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: no offer, and the sentence it always was."}
+      {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: no offer to restore, and Try Again (#1068)."}
     ],
     "wordingNote": "Every sentence the app's sheet says, and the plan an outside assistant is shown. Placeholders: {course} {section} {first} (the first class's name) {noun} {nouns} (\"class\"/\"classes\", or \"meeting\"/\"meetings\" in a club) {page} {pages} (a number with its word: \"1 page\", \"12 pages\") {classes} (the same, with the noun) {links} (\"1 link\", \"3 links\") {name} (a page as named by pageName or pageNameInFolder) {folder} (the folder a page is in, within the course: its segments joined with \"/\", or the course code for a page at the top of the course folder) {reason} (one of the reason clauses) {moment} {backup} (a backup's file name) {code}. The mac pins StartOfYearWording to these key by key (StartOfYearPlannerTests); the two refusals only an outside assistant meets are AssistWording's, in assist-wording.json (startOfYearNeedsItsPlan, startOfYearPlanHasChanged, startOfYearNeedsABackup).",
     "wording": {
@@ -56220,6 +56220,202 @@
         "reads": "cannotTell"
       }
     ],
+    "savesOfSeveralPages": {
+      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change under way when a sheet has one, a page changed since the links checklist was checked, a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
+      "retry": {
+        "forSeconds": 3,
+        "everyMilliseconds": 250,
+        "note": "The whole step, never one page: a refused step has put everything back, so each try begins from the teacher's own files. Only a refusal that can pass by itself is tried again. The wait is off the window's thread, which goes on answering.",
+        "cases": [
+          {
+            "refusal": "fileIsInUse",
+            "triedAgain": true
+          },
+          {
+            "refusal": "cannotTellNow",
+            "triedAgain": true
+          },
+          {
+            "refusal": "couldNotWrite",
+            "triedAgain": true
+          },
+          {
+            "refusal": "couldNotWrite",
+            "diskIsFull": true,
+            "triedAgain": false
+          },
+          {
+            "refusal": "changedSince",
+            "triedAgain": false,
+            "why": "the page is not what was planned from: Try Again plans again"
+          },
+          {
+            "refusal": "contentMissing",
+            "triedAgain": false
+          }
+        ]
+      },
+      "wording": {
+        "onePublished": "{what} was not published.",
+        "severalPublished": "{what} were not published.",
+        "oneHidden": "{what} was not hidden.",
+        "severalHidden": "{what} were not hidden.",
+        "pagesYouTicked": "The pages you ticked",
+        "pagesYouNamed": "The pages you named",
+        "duplicated": "The page was not duplicated.",
+        "madeRoom": "Room was not made for {nouns}.",
+        "reDated": "The {nouns} were not re-dated.",
+        "added": "The {noun} was not added.",
+        "madeReady": "{course} Section {section} was not made ready for the start of the year.",
+        "nothingChanged": "Nothing was changed.",
+        "inUse": "In use",
+        "inUseBy": "{page}, by {program}",
+        "couldNotBeSaved": "Could not be saved",
+        "frontPage": "Front page",
+        "cancelButton": "Cancel",
+        "tryAgainButton": "Try Again",
+        "asSentences": "{title} {nothingChanged} {label}: {value}."
+      },
+      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged.",
+      "whatCases": [
+        {
+          "name": "every class of the unit",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2",
+            "Unit 3, Day 3"
+          ],
+          "from": "sheet",
+          "expect": "Unit 3",
+          "several": false
+        },
+        {
+          "name": "some classes of the unit",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2"
+          ],
+          "from": "sheet",
+          "expect": "The pages you ticked",
+          "several": true
+        },
+        {
+          "name": "a whole unit and another page",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2",
+            "Unit 3, Day 3",
+            "Watt"
+          ],
+          "from": "sheet",
+          "expect": "The pages you ticked",
+          "several": true
+        },
+        {
+          "name": "the classes of two units",
+          "pages": [
+            "Unit 3, Day 1",
+            "Unit 3, Day 2",
+            "Unit 3, Day 3",
+            "Unit 4, Day 1"
+          ],
+          "from": "sheet",
+          "expect": "The pages you ticked",
+          "several": true
+        },
+        {
+          "name": "one class, the only one of its unit",
+          "pages": [
+            "Unit 4, Day 1"
+          ],
+          "from": "sheet",
+          "expect": "Unit 4, Day 1",
+          "several": false
+        },
+        {
+          "name": "one page",
+          "pages": [
+            "Watt"
+          ],
+          "from": "sheet",
+          "expect": "Watt",
+          "several": false
+        },
+        {
+          "name": "two pages an assistant named",
+          "pages": [
+            "Unit 3, Day 1",
+            "Watt"
+          ],
+          "from": "assistant",
+          "expect": "The pages you named",
+          "several": true
+        }
+      ],
+      "whatCasesHow": "The section's classes are Unit 3, Day 1 to Day 3 and Unit 4, Day 1; Watt is a page that is not a class.",
+      "rowCases": [
+        {
+          "name": "no program known",
+          "path": "courses/ICS3U/section1/Unit 3/Unit 3, Day 2.md",
+          "expect": {
+            "label": "Could not be saved",
+            "value": "Unit 3, Day 2"
+          }
+        },
+        {
+          "name": "the program is known",
+          "path": "courses/ICS3U/section1/Unit 3/Unit 3, Day 2.md",
+          "program": "Microsoft OneDrive",
+          "expect": {
+            "label": "In use",
+            "value": "Unit 3, Day 2, by Microsoft OneDrive"
+          }
+        },
+        {
+          "name": "the front page",
+          "path": "courses/ICS3U/section1/index.md",
+          "expect": {
+            "label": "Could not be saved",
+            "value": "Front page"
+          }
+        },
+        {
+          "name": "a unit's own index is not the front page",
+          "path": "courses/ICS3U/section1/Unit 3/index.md",
+          "expect": {
+            "label": "Could not be saved",
+            "value": "index"
+          }
+        },
+        {
+          "name": "one of Plantoir's own records",
+          "path": "courses/ICS3U/.internal/section1.later-classes-kept.json",
+          "expect": null
+        },
+        {
+          "name": "a page in a hidden folder",
+          "path": "courses/ICS3U/.internal/Unit 3, Day 2.md",
+          "expect": null
+        },
+        {
+          "name": "nothing named",
+          "path": "",
+          "expect": null
+        }
+      ],
+      "sentenceCases": [
+        {
+          "title": "Unit 3 was not published.",
+          "label": "Could not be saved",
+          "value": "Unit 3, Day 2",
+          "expect": "Unit 3 was not published. Nothing was changed. Could not be saved: Unit 3, Day 2."
+        },
+        {
+          "title": "The class was not added.",
+          "expect": "The class was not added. Nothing was changed."
+        }
+      ]
+    },
     "stackCases": [
       {
         "name": "three steps: the newest is the head",
