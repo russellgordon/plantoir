@@ -280,8 +280,9 @@
        fails the build, as it does the mac's. On Build only when Help's sources,
        the contracts or the mac's menu golden changed (it takes seconds); on
        Publish always, because the builder also reads support\ (the counts a
-       page prints) and the mac app's Swift (the mac's own labels), which are
-       not among the Inputs: a change there alone waits for the publish.
+       page prints) and both apps' source (the labels a page names), which are
+       not among the Inputs: a change there alone waits for the publish, or
+       for the Help tests.
        No runtime fetched: skipped, like the runtime itself, and publish.ps1
        refuses a bundle without it. What is not yet ready for a release is
        refused by publish.ps1's Sign, not here.

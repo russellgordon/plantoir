@@ -119,6 +119,51 @@ def unescape_swift(literal: str) -> str:
     return literal.replace('\\"', '"').replace("\\\\", "\\")
 
 
+# The Windows app's own source, where a Windows label is read (#886).
+WINDOWS_SOURCES = "windows-app/"
+
+# A comment, a raw, a verbatim or an ordinary string, or a character, whichever
+# comes first: so a label named only in a comment is never taken for one drawn.
+CSHARP_PIECES = re.compile(
+    r"//[^\n]*|/\*.*?\*/"
+    r"|\"\"\"(?P<raw>.*?)\"\"\""
+    r"|@\"(?P<verbatim>(?:[^\"]|\"\")*)\""
+    r"|\"(?P<plain>(?:[^\"\\\n]|\\.)*)\""
+    r"|'(?:[^'\\\n]|\\.[^'\n]*)'",
+    re.DOTALL,
+)
+XAML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+XAML_VALUE = re.compile(r"=\s*\"([^\"]*)\"|>([^<>]+)<")
+
+
+def unescape_csharp(literal: str) -> str:
+    def written(found: Any) -> str:
+        if found.group(1) is not None:
+            return chr(int(found.group(1), 16))
+        return {"n": "\n", "t": "\t", "r": "\r", "0": "\0"}.get(found.group(2), found.group(2))
+
+    return re.sub(r"\\(?:u([0-9A-Fa-f]{4})|(.))", written, literal)
+
+
+def windows_strings(path: Path) -> Set[str]:
+    """Every whole string a .cs or .xaml file holds outside its comments."""
+    text: str = path.read_text(encoding="utf-8-sig")
+    strings: Set[str] = set()
+    if path.suffix == ".xaml":
+        for found in XAML_VALUE.finditer(XAML_COMMENT.sub(" ", text)):
+            value: str = found.group(1) if found.group(1) is not None else found.group(2).strip()
+            strings.add(html.unescape(value))
+        return strings
+    for found in CSHARP_PIECES.finditer(text):
+        if found.group("raw") is not None:
+            strings.add(found.group("raw"))
+        elif found.group("verbatim") is not None:
+            strings.add(found.group("verbatim").replace('""', '"'))
+        elif found.group("plain") is not None:
+            strings.add(unescape_csharp(found.group("plain")))
+    return strings
+
+
 def resolve_key_path(document: Any, key_path: str) -> Any:
     """`a.b[2].c` into a JSON document; raises KeyError when it does not resolve."""
     value: Any = document
@@ -218,6 +263,7 @@ class Registries:
         # Tokens in Windows passages whose Windows column is still empty
         # (#1007): (file, line, message). build_help.py says what each stops.
         self.windows_gaps: List[Tuple[str, int, str]] = []
+        self._windows_strings: Dict[str, Set[str]] = {}
         # The unfilled sentences FILLS_OWED let through: (file, line, reference).
         self.fills_owed_used: List[Tuple[str, int, str]] = []
         self.used: Dict[str, Set[str]] = {"menu": set(), "control": set(), "fact": set(), "key": set(), "scene": set()}
@@ -408,13 +454,19 @@ class Registries:
         return value
 
     def windows_control_problem(self, entry: Dict[str, Any]) -> Optional[str]:
-        """Why a filled Windows column is not true, or None. A label with no
-        `say` is the Windows side's word: this build reads no C#."""
+        """Why a filled Windows column is not true, or None: its words are the
+        contract's at `say`, a whole string of the Windows app's `file`, or both."""
         windows_entry: Any = entry.get("windows")
         if windows_entry is None:
             return None
+        if isinstance(windows_entry, dict) and "none" in windows_entry:
+            if len(windows_entry) > 1:
+                return "windows says `none` and names a label too"
+            if not isinstance(windows_entry["none"], str) or windows_entry["none"].strip() == "":
+                return "windows says why Windows has no words for it, in `none`, or leaves it null"
+            return None
         if not isinstance(windows_entry, dict) or ("label" not in windows_entry and "say" not in windows_entry):
-            return "windows is null, or holds a label, a say, or both"
+            return "windows is null, or holds a label, a say, or both, or `none` and why"
         if "say" in windows_entry:
             try:
                 value: Any = self.contract_value(str(windows_entry["say"]))
@@ -422,8 +474,22 @@ class Registries:
                 return "windows say " + repr(windows_entry["say"]) + " does not resolve (" + str(error) + ")"
             if "label" in windows_entry and value != windows_entry["label"]:
                 return "windows say " + repr(windows_entry["say"]) + " reads " + repr(value) + ", not " + repr(windows_entry["label"])
-        if self.windows_control_label(entry) is None:
+        label: Optional[str] = self.windows_control_label(entry)
+        if label is None:
             return "windows names no label"
+        if "file" in windows_entry:
+            file: str = str(windows_entry["file"])
+            path: Path = self.repo / file
+            if not file.startswith(WINDOWS_SOURCES) or path.suffix not in (".cs", ".xaml"):
+                return "windows names " + file + ", which is not a .cs or .xaml file of the Windows app"
+            if not path.exists():
+                return "windows names " + file + ", which does not exist"
+            if file not in self._windows_strings:
+                self._windows_strings[file] = windows_strings(path)
+            if label not in self._windows_strings[file]:
+                return "windows label " + repr(label) + " is not a string " + file + " holds outside its comments"
+        elif "say" not in windows_entry:
+            return "windows label " + repr(label) + " names no source: the `file` of the Windows app that holds it, or the contract's `say`"
         return None
 
     def check_registries(self, problems: Problems) -> None:
@@ -481,7 +547,10 @@ class Registries:
     def windows_gap(self, token: str, what: str, file: str, line: int) -> str:
         """A token in a Windows passage whose Windows column is empty: noted,
         and rendered as nothing (never as the Mac's words)."""
-        gap: Tuple[str, int, str] = (file, line, "{{" + token + "}} has no Windows " + what + " yet")
+        return self.note_windows_gap("{{" + token + "}} has no Windows " + what + " yet", file, line)
+
+    def note_windows_gap(self, message: str, file: str, line: int) -> str:
+        gap: Tuple[str, int, str] = (file, line, message)
         # The Mac and web renderings both meet it: note it once.
         if gap not in self.windows_gaps:
             self.windows_gaps.append(gap)
@@ -571,6 +640,12 @@ class Registries:
             label: str = str(entry.get("label", ""))
             if platform == "windows":
                 windows_label: Optional[str] = self.windows_control_label(entry)
+                windows_entry: Any = entry.get("windows")
+                if isinstance(windows_entry, dict) and "none" in windows_entry:
+                    return self.note_windows_gap(
+                        "{{" + token + "}} is not on Windows (" + str(windows_entry["none"]) + "): the page needs a passage of its own there",
+                        file, line,
+                    )
                 if windows_label is None:
                     return self.windows_gap(token, "label", file, line)
                 label = windows_label

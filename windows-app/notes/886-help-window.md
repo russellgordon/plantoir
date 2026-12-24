@@ -39,14 +39,69 @@ No line is needed to install Help: `installer.iss` line 123 takes the publish fo
 
 ## The pieces after this one, step by step
 
-**D9a2, the PC's names for controls (`help/controls.json`; no window, no machine).** Invariant: every label Help shows a PC's teacher is one Windows draws in the place the page describes.
-1. `python3 help/build_help.py --release-windows <scratch>` prints every empty name with the pages that use it.
-2. For each page, open the Windows dialog or view it describes and fill `windows`: `{"say": …}` where Windows reads the same contract key, else `{"label": …}`. A label found somewhere in the C# proves nothing about the place: 394 of the 430 Mac labels occur in Windows' source as whole strings, so most will be the same word, but each is read in its own dialog.
-3. 36 occur nowhere in the app's own source, so look at these first: the print and quiz buttons and My Progress (the website's own, the same on both), Show in Finder (Show in File Explorer), Other Assistants' set-up (#903, not on Windows), "on this Mac" labels, and the names of alerts.
-4. Add a C# test beside `HelpMenuWordsTests`: every `label` with no `say` is a string in `windows-app/Plantoir` or `Plantoir.Core`.
-5. Three menu names stay empty until ruled or built: Quit Plantoir, and Set Up an Assistant… twice (#903). Two keys Windows does not have are typed on shared pages: Add Section's (`add-section.md` 24) and Preview at Last Viewed's (`preview.md` 85).
+**D9a2, the PC's names for controls: DONE (2026-12-24).** All 473 entries of `help/controls.json` are filled, each read in the Windows app's source.
 
-**D9a3, the pages' Windows passages (Help's writer, not a Windows writer).** 18 pages have a `{{mac}}` run and no `{{windows}}` run: set-up-assistant, schedule-deploy, share-plan, deploy-failed, revise-with, rename-remove, class-dates, quick-start, right-click-menus, deploy, assistants, preview, synced-folder, code, updates, local-assistant, copilot, working-folder. `help/drafts-windows/` holds nine drafts to start from. `--release-windows` also lists eight pages that still show a Mac word through a contract sentence or label (schedule-deploy, course-folders, special-folders, unit-word, working-folder, slow-first-build, updates, report).
+- 425 have the app's words and the `file` that holds them, with `say` beside them where the contract has the same words. Every Help build refuses one that drifts.
+- 21 have `say` alone: 16 the website draws, 4 put together from parts, 1 a folder's name on disk. `test_windows_form.py` holds that list.
+- 27 are `{"none": "<why>"}`: Windows has no such control. A page may name one only in a `{{mac}}` run.
+  - #903: the Other Assistants pane and its eleven buttons (`otherAssistants…`, `plantoirSettingsOtherAssistantsPane`).
+  - `newCourseSheetAdvanced`, `assistantWindowTitle`, `deployAt`, `howLateSetting`, `classDatesBack`, `courseSettingsClassPagesPart`, `openWorkingFolderPanelOpenButton`, `importForReferenceSheetChooseSharedFolderButton`, `accountIDHelpSheetTitle`, `accountIDHelpSheetUseThisID`, `folderListRemove`, `folderListRenameMenuItem`.
+  - No page uses `removeScheduledDeployQuestion`, `…Button` and `…Cancel`.
+- 20 say other words than the Mac. File Explorer for Finder (3) and PC for Mac (3) are as they should be. For the director, the other 14, Mac then Windows:
+  - School year: Set School Year, **Save**.
+  - The surname and website address questions: Continue, **Save and Continue**.
+  - After an import, and after Get Ready for the Start of the Year: Done, **OK**.
+  - Settings, Deploying: Account ID, **Cloudflare Account ID**.
+  - New Course, a club: Short label, **Short label beside emoji (≤ 12 characters)**.
+  - The coverage map's second switch: Explain the map on the page, **Include explanations on Curriculum Coverage page**.
+  - Alerts: Could not rename, **Could not rename course**; There is nothing to report yet, **Nothing to report yet**; The report could not be saved, **Could not save report**.
+  - All Backups, one chosen: Delete Backup, **Delete 1 Backup** (no page names it).
+  - The preview's three toolbar buttons, by their pointer names: Back, Forward, Reload; **Go back a page, Go forward a page, Reload this page**.
+- Three menu names stay empty until ruled or built (Quit Plantoir, and Set Up an Assistant… twice, #903), and three keys (Quit's, Add Section's, Preview at Last Viewed's).
+
+**D9a3, the pages' Windows passages (Help's writer, not a Windows writer).** `--release-windows` lists 78 things: 6 stubs, 24 pages with a Mac word, 18 pages with a `{{mac}}` run and no Windows one, 24 controls Windows does not have, 6 menu names and keys. By page (M: a Mac word shown; R: `{{mac}}` runs with no twin, by line; C: a control or key Windows lacks):
+
+| Page | What to write |
+|---|---|
+| add-section | C: the key at 24 |
+| archive | M: the Trash |
+| assistants | R: 57 |
+| backups | M: the Trash, Return |
+| class-dates | M: Return. R: 49. C: Back at 47 |
+| cloudflare | C: the sheet and its button at 56; on Windows the steps fold down in the pane |
+| club | C: the Class Pages part at 59 |
+| code | M: Return. R: 65 |
+| copilot | R: 34, 77 |
+| copy-a-page | Step 8 names Show in File Explorer; the Windows dialog has no such button (no check sees this) |
+| course-folders | M: Mac, in the contract's sentence. C: the right-click menu at 49 and 64 |
+| course-settings | M: Return. C: How late at 53, the Class Pages part at 62 |
+| deploy | R: 41 |
+| deploy-failed | R: 84 |
+| deploy-tokens | M: Return |
+| fix-with | C: Set Up an Assistant… at 66 |
+| import-for-reference | C: 77, a folder arranged in the older way, which Windows does not read |
+| local-assistant | M: Return. R: 36, 122. C: the window's title at 43 |
+| media, my-progress, set-up-assistant, share-plan | M: Return (Enter on a PC) |
+| new-course | C: Advanced at 103 |
+| obsidian-addons | M: Return, in a contract sentence |
+| preview | M: Option, twice in prose and in the contract's `optionNote`. R: 65. C: the key at 85 |
+| printing | M: Command-P |
+| quick-start | R: 40, 58, 86 |
+| quitting | M: Command-Period, Return. C: Quit Plantoir and its key at 26 |
+| rename-remove | R: 31, 38 (38 is a numbered step) |
+| report | M: the Finder, Force Quit |
+| revise-with | R: 41, 55 |
+| right-click-menus | R: 26, 68, 97, 127. C: Set Up an Assistant… at 73 |
+| schedule-deploy | M: macOS. R: 49. C: Deploy at (46, 105), How late (89) |
+| set-up-assistant | R: 122. C: the whole Other Assistants pane (#903) |
+| share-plan | R: 117 |
+| slow-first-build, unit-word | M: Mac, in a contract sentence |
+| special-folders | M: Finder |
+| synced-folder | M: Return, Desktop & Documents. R: 64 |
+| updates | M: Mac and the Plantoir menu, in a contract sentence. R: 59 |
+| working-folder | M: Finder, Trash, System Settings. R: 61. C: the folder picker's button at 42 |
+
+A Mac word inside a contract sentence needs the sentence Windows itself shows, not a rewording. `help/drafts-windows/` holds nine drafts to start from. "A sheet opens" is on many pages; Windows' own drafts say "dialog". No check looks for it.
 
 **D9b, the window.** Invariant: Help is one window that shows only the installed `Help` folder.
 1. `Plantoir.Core/Models/HelpBook.cs`: the folder beside the exe (`AppContext.BaseDirectory`, `Help`), the ids from `pages.json`, `Address(id)`, `SearchAddress(words)` (`index.html?q=` with `Uri.EscapeDataString`), and `Decide(uri)`: a page of the book is shown; an `https` link opens in the browser through `ExternalLinks.Open`; anything else is refused. Plain unit tests.

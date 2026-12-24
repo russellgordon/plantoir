@@ -23,6 +23,8 @@ FIXTURE_IDS = ["first-steps", "second-look", "send-section", "python-page", "hel
 
 
 class WindowsFormTests(unittest.TestCase):
+    WORDS = "windows-app/Plantoir.Core/Words.cs"
+
     def setUp(self) -> None:
         self.fixture = Fixture()
 
@@ -54,8 +56,11 @@ class WindowsFormTests(unittest.TestCase):
             menus["entries"][menu_id]["windowsKey"] = "Ctrl+Y"
         self.fixture.write("help/menu-paths.json", json.dumps(menus, ensure_ascii=False))
         controls = json.loads(self.fixture.read("help/controls.json"))
+        words: str = ""
         for control_id in controls["entries"]:
-            controls["entries"][control_id]["windows"] = {"label": "Windows " + control_id}
+            controls["entries"][control_id]["windows"] = {"label": "Windows " + control_id, "file": self.WORDS}
+            words += 'public const string Word = "Windows ' + control_id + '";\n'
+        self.fixture.write(self.WORDS, words)
         for key_id in controls.get("keys", {}):
             controls["keys"][key_id]["windows"] = "Ctrl+K"
         self.fixture.write("help/controls.json", json.dumps(controls, ensure_ascii=False))
@@ -133,6 +138,58 @@ class WindowsFormTests(unittest.TestCase):
         self.assertIn("{{menu:preview}} has no Windows path yet: help/pages/second-look.md:8", output)
         self.assertIn("{{control:keep-both}} has no Windows label yet: ", output)
         self.assertIn("{{key:preview}} has no Windows shortcut yet: ", output)
+
+    def label_read_from(self, label: str, file: str, source: str) -> str:
+        """What a check says of a label recorded as `file`'s words."""
+        controls = json.loads(self.fixture.read("help/controls.json"))
+        controls["entries"]["keep-both"]["windows"] = {"label": label, "file": file}
+        self.fixture.write("help/controls.json", json.dumps(controls, ensure_ascii=False))
+        self.fixture.write(file, source)
+        _code, output = self.fixture.run("--check")
+        return output
+
+    def test_a_label_that_drifts_from_the_app_is_refused(self) -> None:
+        drifted: str = "keep-both windows label 'Keep Both' is not a string " + self.WORDS + " holds outside its comments"
+        self.assertNotIn("windows label", self.label_read_from("Keep Both", self.WORDS, 'const string Keep = "Keep Both"; // was "Both"\n'))
+        self.assertNotIn("windows label", self.label_read_from("Keep \"Both\"…", self.WORDS, 'const string Keep = "Keep \\"Both\\"\\u2026";\n'))
+        self.assertIn(drifted, self.label_read_from("Keep Both", self.WORDS, 'const string Keep = "Keep the Two";\n'))
+        # A comment, or a longer string that holds the label, is not the label.
+        self.assertIn(drifted, self.label_read_from("Keep Both", self.WORDS, '/// "Keep Both" was its name.\nvar a = 1; // "Keep Both"\n/* "Keep Both" */\n'))
+        self.assertIn(drifted, self.label_read_from("Keep Both", self.WORDS, 'const string Keep = "Keep Both Copies";\n'))
+        view: str = "windows-app/Plantoir/Views/Look.xaml"
+        self.assertNotIn("windows label", self.label_read_from("Courses & Clubs", view, '<Button Content="Courses &amp; Clubs" />\n'))
+        self.assertIn("is not a string " + view, self.label_read_from("Keep Both", view, '<!-- Content="Keep Both" -->\n<Button Content="Keep" />\n'))
+
+    def test_a_label_names_where_the_app_says_it(self) -> None:
+        controls = json.loads(self.fixture.read("help/controls.json"))
+        for wrong, said in (
+            ({"label": "Keep Both"}, "keep-both windows label 'Keep Both' names no source"),
+            ({"label": "Keep Both", "file": "windows-app/Gone.cs"}, "keep-both windows names windows-app/Gone.cs, which does not exist"),
+            ({"label": "Keep Both", "file": "help/controls.json"}, "keep-both windows names help/controls.json, which is not a .cs or .xaml file of the Windows app"),
+            ({"none": " "}, "keep-both windows says why Windows has no words for it, in `none`, or leaves it null"),
+            ({"none": "Not there.", "label": "Keep"}, "keep-both windows says `none` and names a label too"),
+        ):
+            controls["entries"]["keep-both"]["windows"] = wrong
+            self.fixture.write("help/controls.json", json.dumps(controls, ensure_ascii=False))
+            code, output = self.fixture.run("--check")
+            self.assertNotEqual(code, 0, output)
+            self.assertIn(said, output)
+
+    def test_a_control_windows_does_not_have_is_refused_where_a_page_names_it(self) -> None:
+        self.fill_every_windows_word()
+        controls = json.loads(self.fixture.read("help/controls.json"))
+        controls["entries"]["keep-both"]["windows"] = {"none": "Windows keeps one."}
+        self.fixture.write("help/controls.json", json.dumps(controls, ensure_ascii=False))
+        self.fixture.page("second-look", "{{mac}}\nPress {{control:keep-both}}.\n{{/mac}}\n\n{{windows}}\nPress it.\n{{/windows}}\n")
+        self.fixture.replace("help/pages/first-steps.md", "{{control:keep-both}}", "it")
+        code, output = self.fixture.run("--release-windows", str(self.fixture.out))
+        self.assertEqual(code, 0, output)
+        self.fixture.page("second-look", "Press {{control:keep-both}}.\n")
+        self.assertNotIn("Keep Both", self.shown("second-look"))
+        self.assertIn(
+            "{{control:keep-both}} is not on Windows (Windows keeps one.): the page needs a passage of its own there: "
+            "help/pages/second-look.md:8", self.refused_at_a_release(),
+        )
 
     def test_a_gap_in_the_windows_form_never_stops_the_mac_or_the_web(self) -> None:
         self.fixture.page("second-look", "Choose {{menu:preview}}.\n")
@@ -284,6 +341,18 @@ class WindowsFormTests(unittest.TestCase):
 class RealWindowsHelpTests(unittest.TestCase):
     """The real help/, built as the Windows app's build builds it."""
 
+    NO_STRING_IN_THE_APP = [
+        # The website draws these, from the contract.
+        "printButton", "printPaper", "printPortrait", "printLandscape", "printQuestionsOnly", "printAnswersOnly",
+        "printBoth", "codeRun", "codeStop", "codeReset", "codeOutput", "quizCheck", "quizShowAnswer",
+        "myProgressTitle", "coverageHeading", "pictureEnlargerClose",
+        # Put together from parts, with the unit's word or a number in them.
+        "addClassWayNextInThisUnit", "addClassWayInANewUnit", "addClassWayAsACopy",
+        "sidebarRestoreQuestionRestoreSectionButton",
+        # A folder's name on disk.
+        "sharePlanAnswerKeysFolder",
+    ]
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.temporary = tempfile.mkdtemp(prefix="plantoir-help-windows-")
@@ -320,6 +389,22 @@ class RealWindowsHelpTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             for tag in re.findall(r"<(?:link|script|img|source|iframe)\b[^>]*>", text):
                 self.assertNotIn("//", tag, path.name)
+
+    def test_every_control_says_what_the_windows_app_shows(self) -> None:
+        """The build in setUpClass refused any label the app does not hold;
+        this holds that each one is recorded, and that the ones with no `file`
+        are only those the app has no whole string for."""
+        entries = json.loads((REPO / "help" / "controls.json").read_text(encoding="utf-8"))["entries"]
+        unread = []
+        for control_id in entries:
+            windows = entries[control_id]["windows"]
+            if windows is None:
+                unread.append(control_id)
+            elif "none" not in windows and "file" not in windows and control_id not in self.NO_STRING_IN_THE_APP:
+                unread.append(control_id)
+        self.assertEqual(unread, [])
+        for control_id in self.NO_STRING_IN_THE_APP:
+            self.assertEqual(list(entries[control_id]["windows"]), ["say"], control_id)
 
     def test_a_menu_path_is_the_pcs(self) -> None:
         text = ""

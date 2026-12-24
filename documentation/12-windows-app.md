@@ -16772,6 +16772,9 @@ release cannot carry a page with a missing name, a Mac word or a page still
 being written. The menu bar's paths and keys on the pages are held to
 `MainWindow.Menus.cs` and `SubjectMenuLayout` by `HelpMenuWordsTests`; a menu
 item renamed here is renamed in `help/menu-paths.json` in the same commit.
+A button, field or title a page names is held to the string that draws it
+(`help/controls.json` → `windows` → `file`), by every Help build and by
+`help/tests/test_windows_form.py`: one renamed here is renamed there too.
 Rejected: committing the built folder (it would go stale silently); building
 it only in `publish.ps1` (a developer's build would then have no Help to
 open); failing the app's build on a missing name (a page written on the mac

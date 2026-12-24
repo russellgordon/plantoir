@@ -179,7 +179,7 @@ every page, caption and alt text is written by Fable from a fact sheet
 | `pages/<id>.md` | A written page. A page with no file is built as a stub. |
 | `menu-paths.json` | `{{menu:}}` ids: `entries` → `{"mac": "Section ▸ Deploy…", "windows": null}`, `"system": true` for a menu the golden does not list, `"windowsKey"` for Windows' shortcut. |
 | `system-menus.json` | The few menu paths outside the golden (Plantoir ▸ Settings… and the like), each with the source file that makes it. |
-| `controls.json` | `{{control:}}` ids: `entries` → `{"label": …, "mac": {"file"} or {"wording"} or {"say"}, "windows": null}`; `keys` for shortcuts that are not menu items. |
+| `controls.json` | `{{control:}}` ids: `entries` → `{"label": …, "mac": {"file"} or {"wording"} or {"say"}, "windows": {"label", "file"}, {"say"}, {"none"} or null}` ("The Windows form"); `keys` for shortcuts that are not menu items. |
 | `facts.json` | `{{fact:}}` ids with `value`, `read` (a date) and `source`; and `assistantOnTheWeb`, the one switch for the assistant section on the web (decision 12). |
 | `scenes.json` | One entry per picture (schema below). |
 | `tone.json` | The writing brief's banned words and shapes, and exemptions scoped to pages. |
@@ -616,9 +616,20 @@ builds on a Mac too, from the repository alone.
   the grey box.
 - **No search form on the pages.** The window has the one search box, as Help
   Viewer has on the Mac, and opens `index.html?q=<words>`.
+- **A control's Windows label is read from the Windows app, never copied from
+  the Mac's** (`controls.json` → `windows`): `label` and the `file` that holds
+  it, a whole string of a `.cs` or `.xaml` file under `windows-app/` outside
+  its comments, so that every build refuses a label the app no longer says.
+  `say` stands beside them where the contract holds the same words, and alone
+  where the app holds no such string: words the website draws, and words put
+  together from parts. Read the label in the dialog the page describes; a
+  string found elsewhere in the app proves nothing about that place.
+- **A control Windows does not have** is `{"none": "<why>"}`, with no label. A
+  page may name it only in a `{{mac}}` run: anywhere else `--release-windows`
+  refuses it, because the page needs a passage of its own there.
 - `help/menu-paths.json`'s Windows column is checked against the app's menu
   bar by `windows-app/Plantoir.Tests/HelpMenuWordsTests.cs`, since this build
-  reads no C#. Rejected: a visible mark where a word is missing. The release
+  reads C# for whole strings only. Rejected: a visible mark where a word is missing. The release
   refuses it either way, and the list names each place.
 
 ## Tests
