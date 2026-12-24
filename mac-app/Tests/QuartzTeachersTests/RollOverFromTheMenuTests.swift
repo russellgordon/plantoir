@@ -203,8 +203,8 @@ final class RollOverFromTheMenuTests: XCTestCase {
             forSection: 1, in: made.course, today: try XCTUnwrap(CalendarDay(text: "2026-09-08"))
         )
         XCTAssertEqual(
-            early.datesLine,
-            AssistWording.menuRollOverDates(first: "2026-09-08 (Tuesday)", last: "2026-09-10 (Thursday)"),
+            early.classDates,
+            "2026-09-08 (Tuesday) to 2026-09-10 (Thursday)",
             "the days are written as the re-date's plan writes them (the review's M3)"
         )
         XCTAssertFalse(early.datesAreOld)
@@ -438,8 +438,9 @@ final class RollOverFromTheMenuTests: XCTestCase {
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: true)
         )
         XCTAssertTrue(plan.isPlan, plan.summary)
-        XCTAssertTrue(plan.forTheCard.contains(AssistWording.menuRollOverDeploysToAFolder), plan.forTheCard)
-        XCTAssertTrue(plan.forTheCard.contains(AssistWording.menuRollOverPlanSetsTheRecordAside), plan.forTheCard)
+        XCTAssertEqual(plan.otherChanges.first, FactsQuestionRow(
+            label: AssistWording.menuRollOverWebsiteLabel, value: AssistWording.menuRollOverFolderValue
+        ))
         let outcome: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: false)
         )
@@ -500,8 +501,9 @@ final class RollOverFromTheMenuTests: XCTestCase {
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: true)
         )
         XCTAssertTrue(plan.isPlan, plan.summary)
-        XCTAssertTrue(plan.forTheCard.contains(AssistWording.menuRollOverPlanKeepsTheWebsite), plan.forTheCard)
-        XCTAssertTrue(plan.forTheCard.contains(AssistWording.menuRollOverPlanSetsTheRecordAside), plan.forTheCard)
+        XCTAssertEqual(plan.otherChanges.first, FactsQuestionRow(
+            label: AssistWording.menuRollOverWebsiteLabel, value: AssistWording.menuRollOverSameAddressValue()
+        ))
         XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(plan.forTheCard), plan.forTheCard)
     }
 
@@ -537,8 +539,9 @@ final class RollOverFromTheMenuTests: XCTestCase {
         let plan: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: true)
         )
-        XCTAssertTrue(plan.forTheCard.contains(AssistWording.menuRollOverANewWebsiteWouldReuseItsAddress), plan.forTheCard)
-        XCTAssertFalse(plan.forTheCard.contains(AssistWording.menuRollOverPlanKeepsTheWebsite), plan.forTheCard)
+        XCTAssertEqual(plan.otherChanges.first, FactsQuestionRow(
+            label: AssistWording.menuRollOverWebsiteLabel, value: AssistWording.menuRollOverSameAddressValue()
+        ))
 
         // Even a "new" (a deploy between opening the sheet and pressing Roll
         // Over) does not move the marker onto a name the deploy would reuse.
@@ -616,8 +619,9 @@ final class RollOverFromTheMenuTests: XCTestCase {
         let plan: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: true)
         )
-        XCTAssertTrue(plan.forTheCard.contains(AssistWording.menuRollOverDeploysToAFolder), plan.forTheCard)
-        XCTAssertFalse(plan.forTheCard.contains(AssistWording.menuRollOverPlanKeepsTheWebsite), plan.forTheCard)
+        XCTAssertEqual(plan.otherChanges.first, FactsQuestionRow(
+            label: AssistWording.menuRollOverWebsiteLabel, value: AssistWording.menuRollOverFolderValue
+        ))
         let outcome: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: false)
         )

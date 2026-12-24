@@ -12,7 +12,8 @@ nonisolated struct FactsQuestionRow: Identifiable, Equatable, Sendable {
     // MARK: - Computed properties
 
     var id: String {
-        return label
+        // With its value: a section on two web hosts has two custom domains.
+        return label + "\n" + value
     }
 }
 

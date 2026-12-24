@@ -52,14 +52,15 @@ nonisolated enum RollOverFromTheMenu {
     /// What the sheet holds while the teacher chooses: the website rule's
     /// answer for this section, the answer chosen (none to begin with: the
     /// question guesses neither, Russell's 2026-09-08 decision), and the
-    /// dates line.
+    /// class dates on file.
     struct Choice: Equatable, Sendable {
 
         // MARK: - Stored properties
 
         var website: Website = .asked
         var answer: Answer?
-        var datesLine: String = ""
+        /// The first and last class dates on file; empty when there are none.
+        var classDates: String = ""
         var datesAreOld: Bool = false
 
         /// The section's custom domains, one step each (#957).
@@ -375,7 +376,7 @@ nonisolated enum RollOverFromTheMenu {
     }
 
     /// The sheet's choice as it opens: the website rule, no answer, and the
-    /// dates line from the section's class dates on file (empty when there
+    /// section's class dates on file (empty when there
     /// are none; the sheet asks for them before it opens).
     @MainActor
     static func choice(forSection sectionNumber: Int, in course: Course, today: CalendarDay) -> Choice {
@@ -386,12 +387,11 @@ nonisolated enum RollOverFromTheMenu {
         var dates: [CalendarDay] = timetable?.dates ?? []
         dates.sort()
         if let first = dates.first, let last = dates.last {
-            // Written as the re-date's plan writes a day, so the sheet and the
-            // card that follows it read alike: "2026-09-08 (Tuesday)".
-            choice.datesLine = AssistWording.menuRollOverDates(
+            // Written as the re-date's plan writes a day, so the first step
+            // and the last read alike: "2026-09-08 (Tuesday)".
+            choice.classDates = AssistWording.menuClassDatesValue(
                 first: "\(first.text) (\(first.weekdayName))",
-                last: "\(last.text) (\(last.weekdayName))",
-                noun: course.configuration.classNoun
+                last: "\(last.text) (\(last.weekdayName))"
             )
             choice.datesAreOld = datesAreOld(last: last, today: today)
         }

@@ -67,17 +67,6 @@ nonisolated enum RollOverCustomDomain {
         }
 
         /// This domain's line in the list of what will change.
-        @MainActor var planLine: String {
-            var line: String = AssistWording.rollOverDomainPlan(
-                domain: domain, choice: Question.title(of: choice), line: chosenLine
-            )
-            if choice == .change {
-                line += " " + AssistWording.rollOverDomainLabel + ": " + newDomain
-            }
-            return line
-        }
-
-        /// The answer as the call carries it.
         @MainActor var sent: [String: String] {
             if choice == .change {
                 return ["choice": choice.rawValue, "was": domain, "domain": newDomain]
