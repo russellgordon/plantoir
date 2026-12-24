@@ -283,7 +283,7 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Undo", "EditUndoMenu.cs"));
         Assert.Contains("FileHolders? holders = await WhoHolds(outcome.Outcome, folder);", source);
-        Assert.Contains("EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders)", source);
+        Assert.Contains("EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders, folder)", source);
         Assert.Contains("if (holders is { OnlyPlantoir: true }) reason += EditUndoWording.OnlyPlantoirHeldIt;", source);
         Assert.Contains("programs ?? ProgramUsingAFileByRestartManager.ForTheApp", source);
     }
