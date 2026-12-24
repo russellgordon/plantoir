@@ -52,6 +52,10 @@ In the box of dates, the Tab key moves on to the next field and types nothing in
 
 The dates are kept inside the course's folder. They travel with the course when it is backed up, archived or restored.
 
+To take back the dates you remembered, choose {{menu:editUndo}}. The list the section had before is on file again.
+
+A new list of dates moves no pages. To move the classes onto the new dates, see [Move classes when the schedule changes](page:redate). For a new group of students, see [Roll over to a new class](page:roll-over).
+
 ## Day first or month first
 
 A date such as 08/09/2026 can be read two ways: the 8th of September, or the 9th of August. When nothing in the list settles it, Plantoir shows one of your dates and asks which it is. One button begins Day First and the other begins Month First, and each spells out the date it would mean.
@@ -84,11 +88,12 @@ The Google Sheet must be shared. In Google Sheets, choose Share, and under Gener
 
 ## When the sheet opens by itself
 
-Three commands need the class dates:
+Four commands need the class dates:
 
 - {{menu:addClass}}
 - {{menu:reDateClasses}}
 - {{menu:makeRoomForClasses}}
+- {{menu:rollOverToANewYear}}
 
 If you choose one for a section with no dates on file, this sheet opens first, with a line that says why. After you press {{control:rememberTheseDates}}, the command you chose carries on.
 
