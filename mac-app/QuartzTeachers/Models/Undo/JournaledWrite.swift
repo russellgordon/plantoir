@@ -168,6 +168,11 @@ nonisolated enum JournaledWriteOutcome: Equatable, Sendable {
     /// for recovery; the teacher is told only part was changed.
     case leftPartWay(UndoRefusal, keptOriginals: [String])
 
+    /// Recorded and made, as `applied`, while another program saved the
+    /// step's one file in the same instant (#1068): only for a caller that
+    /// asked for such a race to be settled (`UndoRaceOnOneFile`).
+    case appliedOverAnotherChange(seq: Int, UndoRaceLanding)
+
     /// A one-file JSON step stopped part way and its content could not be
     /// judged or the step closed at once (`UndoStoppedStep.judgeAtOnce`):
     /// left in flight, and the caller offers to put it back (#899).
@@ -295,9 +300,13 @@ nonisolated enum JournaledWrite {
     /// phases of plan 2.4. The `begin` is on the disk before any file is
     /// touched, and the files are staged beside their targets and swapped in
     /// only when all are written (`UndoSwap`).
+    ///
+    /// `settlingARace`: a caller that can say so has a race on the step's
+    /// one file settled at once (`undo.rule.aRaceOnOneFile`, #1068).
     static func perform(
         _ draft: UndoStepDraft,
-        in journal: UndoJournal
+        in journal: UndoJournal,
+        settlingARace: Bool = false
     ) -> JournaledWriteOutcome {
         let ops: [UndoOp] = ops(for: draft)
         var hasContentOp: Bool = false
@@ -344,6 +353,13 @@ nonisolated enum JournaledWrite {
             finish(seq: seq, with: .failed, phase: .begin, reason: "refused", in: journal)
             return .refused(refusal)
         case .notPutBack(let refusal, let keptOriginals):
+            if settlingARace, let landing = UndoRaceOnOneFile.settle(
+                targets, keptOriginals: keptOriginals,
+                course: draft.course, section: draft.section, root: draft.workingFolderURL
+            ) {
+                finish(seq: seq, with: .applied, phase: nil, reason: nil, in: journal)
+                return .appliedOverAnotherChange(seq: seq, landing)
+            }
             // Left IN FLIGHT, never `failed`: a page may be new with its
             // original beside it, so recovery settles it from the content
             // once this process is gone, or when this one next opens its

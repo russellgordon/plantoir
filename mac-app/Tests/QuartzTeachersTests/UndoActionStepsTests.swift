@@ -1079,7 +1079,8 @@ final class UndoActionStepsTests: XCTestCase {
     /// put back (an edit raced the swap, and the put-back failed): the page
     /// DOES name the class now, so the answer is read back from the page,
     /// never "could not save", which was false (the second review of U3a,
-    /// MEDIUM a). MUST FAIL with `leftPartWay` answered as `couldNotSave`.
+    /// MEDIUM a). Since #1068 the other version is a page the teacher can see,
+    /// no hidden file is left, and the change is one step Undo takes back.
     func testTodaysClassLeftPartWayIsAnsweredByWhatThePageShows() throws {
         let today: AssistFixture.Made = try morning()
         let day: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-30"))
@@ -1106,22 +1107,112 @@ final class UndoActionStepsTests: XCTestCase {
         let outcome: TodaysClassOnTheFrontPage.Outcome = TodaysClassOnTheFrontPage.show(offer, in: today.course)
         let after: String = try String(contentsOf: indexURL, encoding: .utf8)
         XCTAssertTrue(after.contains("Unit 2, Day 5"), "the page was put back, so this proves nothing: \(after)")
-        // What the page held just before is named, never a silent `.shown`
-        // (the third review of U3a, LOW 3; MUST FAIL answering `.shown`).
-        guard case .shownKeepingWhatItHeld(let from, let to, let kept, let folder) = outcome else {
+        guard case .shownOverAnotherChange(let from, let to, let landing) = outcome else {
             XCTFail("said as \(outcome)")
             return
         }
-        // Where the alert's Show in Finder looks: beside the front page.
-        XCTAssertEqual(folder.standardizedFileURL.path, indexURL.deletingLastPathComponent().standardizedFileURL.path)
         XCTAssertEqual(from, "Unit 2, Day 4")
         XCTAssertEqual(to, "Unit 2, Day 5")
-        XCTAssertEqual(kept.count, 1)
-        let keptURL: URL = indexURL.deletingLastPathComponent().appendingPathComponent(kept.first ?? "")
+        XCTAssertEqual(landing.namesKept, ["index (kept by Undo)"])
+        let folder: URL = indexURL.deletingLastPathComponent()
+        let keptURL: URL = folder.appendingPathComponent("index (kept by Undo).md")
+        XCTAssertEqual(landing.versionsKept.first?.standardizedFileURL.path, keptURL.standardizedFileURL.path)
         let keptText: String = try String(contentsOf: keptURL, encoding: .utf8)
-        XCTAssertTrue(keptText.contains("Edited in Obsidian."), "the named file does not hold the edit: \(keptText)")
+        XCTAssertTrue(keptText.contains("Edited in Obsidian."), "the kept page does not hold the edit: \(keptText)")
+        XCTAssertEqual(try hiddenNamesLeft(in: folder), [])
         let line: String = TodaysClassOnTheFrontPage.trailLine(for: outcome, offer: offer).what
-        XCTAssertTrue(line.contains(kept.first ?? "?"), line)
+        XCTAssertTrue(line.contains("index (kept by Undo)"), line)
+        XCTAssertFalse(line.contains(UndoSwap.stagedMarker), line)
+        // One step, closed as made: nothing is left for recovery.
+        let journal: UndoJournal = try XCTUnwrap(UndoJournalLocation.existingJournal(forWorkingFolderAt: today.root))
+        let phases: [UndoStepPhase] = try journal.withLock(waitingAtMost: 5) { writer in
+            var found: [UndoStepPhase] = []
+            for record in writer.fold.stepsOnTheList {
+                found.append(record.phase)
+            }
+            return found
+        }
+        XCTAssertEqual(phases.last, .done)
+    }
+
+    /// Both programs saved the same front page: nothing is kept (#1068).
+    func testTodaysClassSavedTwiceTheSameKeepsNothing() throws {
+        let today: AssistFixture.Made = try morning()
+        let day: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-30"))
+        let offer: TodaysClassOnTheFrontPage.Offer = try XCTUnwrap(
+            TodaysClassOnTheFrontPage.offer(forSection: 1, in: today.course, today: day)
+        )
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: 1, in: today.course)
+        // What the change writes, found by making it once and putting the
+        // page back by hand.
+        let before: Data = try Data(contentsOf: indexURL)
+        _ = TodaysClassOnTheFrontPage.show(offer, in: today.course)
+        let after: Data = try Data(contentsOf: indexURL)
+        try before.write(to: indexURL)
+        UndoKillPoints.beforeTheRename = { _, url in
+            if url.lastPathComponent != indexURL.lastPathComponent {
+                return
+            }
+            guard let handle = try? FileHandle(forWritingTo: url) else {
+                return
+            }
+            try? handle.truncate(atOffset: 0)
+            try? handle.write(contentsOf: after)
+            try? handle.close()
+        }
+        UndoKillPoints.putBackFailsAt = { index in index == 0 }
+        defer {
+            UndoKillPoints.beforeTheRename = nil
+            UndoKillPoints.putBackFailsAt = nil
+        }
+        let outcome: TodaysClassOnTheFrontPage.Outcome = TodaysClassOnTheFrontPage.show(offer, in: today.course)
+        XCTAssertEqual(outcome, .shownOverAnotherChange(
+            from: "Unit 2, Day 4", to: "Unit 2, Day 5", landing: UndoRaceLanding(versionsKept: [])
+        ))
+        let folder: URL = indexURL.deletingLastPathComponent()
+        XCTAssertEqual(try hiddenNamesLeft(in: folder), [])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("index (kept by Undo).md").path))
+    }
+
+    /// The front page's save stopped at each step before it went in: the
+    /// page is as it was and nothing of Plantoir's is beside it (#1068).
+    func testTodaysClassStoppedBeforeItWentInLeavesTheFolderAsItWas() throws {
+        let today: AssistFixture.Made = try morning()
+        let day: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-30"))
+        let offer: TodaysClassOnTheFrontPage.Offer = try XCTUnwrap(
+            TodaysClassOnTheFrontPage.offer(forSection: 1, in: today.course, today: day)
+        )
+        let indexURL: URL = SectionIndexPointer.indexURL(forSection: 1, in: today.course)
+        let folder: URL = indexURL.deletingLastPathComponent()
+        let before: Data = try Data(contentsOf: indexURL)
+        let namesBefore: [String] = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+        defer {
+            UndoKillPoints.stagingWriteFailsAt = nil
+            UndoKillPoints.keepingTheOriginalFails = nil
+        }
+        for stop in ["staging", "keeping"] {
+            UndoKillPoints.stagingWriteFailsAt = nil
+            UndoKillPoints.keepingTheOriginalFails = nil
+            if stop == "staging" {
+                UndoKillPoints.stagingWriteFailsAt = { index in index == 0 }
+            } else {
+                UndoKillPoints.keepingTheOriginalFails = { _ in ENOSPC }
+            }
+            XCTAssertEqual(TodaysClassOnTheFrontPage.show(offer, in: today.course), .couldNotSave, stop)
+            XCTAssertEqual(try Data(contentsOf: indexURL), before, stop)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(), namesBefore, stop)
+        }
+    }
+
+    /// Plantoir's own hidden files in one folder.
+    private func hiddenNamesLeft(in folder: URL) throws -> [String] {
+        var left: [String] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            if name.contains(UndoSwap.stagedMarker) {
+                left.append(name)
+            }
+        }
+        return left
     }
 
     /// Class dates left part way (an edit raced the swap and the put-back

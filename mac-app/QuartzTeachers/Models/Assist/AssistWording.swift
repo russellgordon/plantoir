@@ -2212,6 +2212,17 @@ nonisolated enum AssistWording {
         "Nothing was saved: pass the page's words only, without a --- settings block at the top. "
       + "Plantoir writes the page's settings itself."
 
+    /// The answer when another program saved the page in the same instant
+    /// (#1068, page four, place 7), in place of `howITeachSaved`.
+    static let howITeachAnotherChange: String = "Another change reached the How I Teach page as it was saved. "
+        + "The page holds the new text. The likely cause is Obsidian, or a sync service. "
+        + "Open the page in Obsidian to check it."
+
+    /// Follows `howITeachAnotherChange` when the two versions differ.
+    static func howITeachOtherVersionKept(kept name: String) -> String {
+        return "The other version is kept beside it as \(name)."
+    }
+
     /// (T) Saved.
     static func howITeachSaved(course: String) -> String {
         return "Saved the How I Teach page for \(course). It’s in the course folder beside your other "

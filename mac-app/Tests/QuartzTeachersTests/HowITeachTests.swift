@@ -743,36 +743,75 @@ final class HowITeachTests: XCTestCase {
         }
     }
 
-    /// A How I Teach write left part way (a page that could not be put back
-    /// after an edit raced its swap) is said as part way, with no pointer at
-    /// a copy of a section: the page belongs to the course, saved under a
-    /// stand-in section, and Restore Section would not put it back (the third
-    /// review of U3a, LOW 4). Run in the in-app assistant, where the pointer
-    /// is otherwise added. MUST FAIL with `aSectionsCopyPutsItBack` true.
-    func testALeftPartWayWriteAddsNoRestorePointer() async throws {
+    /// #1068, place 7. Another program saves the How I Teach page in the
+    /// instant the write goes in: `edit` is what it does to the page, and the
+    /// put-back is made to fail.
+    private func writeOverAnotherChange(_ edit: @escaping @Sendable (URL) -> Void) async throws -> AssistToolOutcome {
         try prepare(surface: .local)
         try Data("My own words.\n".utf8).write(to: pageURL)
         let mark: String = HowITeachPage.mark(of: Data("My own words.\n".utf8))
         _ = await run("plan_write_how_i_teach", ["course": "ICS4U", "text": "New."])
         let pageName: String = pageURL.lastPathComponent
         UndoKillPoints.beforeTheRename = { _, url in
-            guard url.lastPathComponent == pageName, let handle = try? FileHandle(forWritingTo: url) else {
-                return
+            if url.lastPathComponent == pageName {
+                edit(url)
             }
-            _ = try? handle.seekToEnd()
-            try? handle.write(contentsOf: Data("Edited in Obsidian.\n".utf8))
-            try? handle.close()
         }
         UndoKillPoints.putBackFailsAt = { index in index == 0 }
         defer {
             UndoKillPoints.beforeTheRename = nil
             UndoKillPoints.putBackFailsAt = nil
         }
-        let outcome: AssistToolOutcome = await run("write_how_i_teach", ["course": "ICS4U", "text": "New.", "replacing": mark])
-        let partWay: String = AssistWording.publishStoppedPartWay(what: "the How I Teach page", problem: "")
-        XCTAssertTrue(outcome.detail.hasPrefix(partWay), outcome.detail)
-        let pointer: String = AssistWording.restoreSectionPutsItBack(section: "1")
-        XCTAssertFalse(outcome.detail.contains(pointer), outcome.detail)
-        XCTAssertFalse(outcome.detail.contains(AssistWording.restoreFromBackupPutsItBack), outcome.detail)
+        return await run("write_how_i_teach", ["course": "ICS4U", "text": "New.", "replacing": mark])
+    }
+
+    /// Every name in the page's folder that is Plantoir's own or a kept page.
+    private func namesLeftBesideThePage() throws -> [String] {
+        var left: [String] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: pageURL.deletingLastPathComponent().path).sorted() {
+            if name.contains(UndoSwap.stagedMarker) || name.contains("kept by Undo") {
+                left.append(name)
+            }
+        }
+        return left
+    }
+
+    /// The page holds the new text, the other program's words are in a page
+    /// the teacher can see, no hidden file is left, and the answer says so in
+    /// the accepted words, never "Only part of" (page four, place 7).
+    func testAWriteOverAnotherChangeKeepsTheOtherVersionWhereItCanBeSeen() async throws {
+        let outcome: AssistToolOutcome = try await writeOverAnotherChange { url in
+            guard let handle = try? FileHandle(forWritingTo: url) else {
+                return
+            }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data("Edited in Obsidian.\n".utf8))
+            try? handle.close()
+        }
+        XCTAssertEqual(
+            outcome.summary,
+            AssistWording.howITeachAnotherChange + " "
+                + AssistWording.howITeachOtherVersionKept(kept: "How I Teach (kept by Undo)")
+        )
+        XCTAssertEqual(try namesLeftBesideThePage(), ["How I Teach (kept by Undo).md"])
+        let keptURL: URL = pageURL.deletingLastPathComponent().appendingPathComponent("How I Teach (kept by Undo).md")
+        XCTAssertEqual(try String(contentsOf: keptURL, encoding: .utf8), "My own words.\nEdited in Obsidian.\n")
+        XCTAssertTrue(try String(contentsOf: pageURL, encoding: .utf8).contains("New."))
+    }
+
+    /// Both programs saved the same words: nothing is kept, and nothing is
+    /// said of a second version.
+    func testAWriteOverTheSameChangeKeepsNothing() async throws {
+        let sameWords: Data = Data(HowITeachPage.replacedPageText(existing: "My own words.\n", with: "New.").utf8)
+        let outcome: AssistToolOutcome = try await writeOverAnotherChange { url in
+            guard let handle = try? FileHandle(forWritingTo: url) else {
+                return
+            }
+            try? handle.truncate(atOffset: 0)
+            try? handle.write(contentsOf: sameWords)
+            try? handle.close()
+        }
+        XCTAssertEqual(outcome.summary, AssistWording.howITeachAnotherChange)
+        XCTAssertEqual(try namesLeftBesideThePage(), [])
     }
 }
