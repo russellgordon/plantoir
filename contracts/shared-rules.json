@@ -56245,6 +56245,24 @@
             "triedAgain": false
           },
           {
+            "refusal": "couldNotWrite",
+            "because": "readOnly",
+            "triedAgain": false,
+            "why": "it stays so until the teacher changes it"
+          },
+          {
+            "refusal": "couldNotWrite",
+            "because": "locked",
+            "onlyOn": "macOS",
+            "triedAgain": false,
+            "why": "locked in the Finder: it stays so until the teacher unlocks it"
+          },
+          {
+            "refusal": "anotherChange",
+            "triedAgain": false,
+            "why": "the Undo list is held by another change, which was waited for already"
+          },
+          {
             "refusal": "changedSince",
             "triedAgain": false,
             "why": "the page is not what was planned from: Try Again plans again"
@@ -56255,6 +56273,7 @@
           }
         ]
       },
+      "theCopyOfTheCourse": "Try Again uses the copy of the course the stopped attempt saved, for the menus, the links checklist and Get Ready alike: nothing was changed, so one copy serves the whole chain of attempts and none is left over. A new one is saved when that copy is gone, or when the plan is no longer the one the teacher read. A change begun afresh saves its own, as ever.",
       "wording": {
         "onePublished": "{what} was not published.",
         "severalPublished": "{what} were not published.",
@@ -56278,6 +56297,18 @@
       },
       "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged.",
       "whatCases": [
+        {
+          "name": "every page of a numbered course, which has no units",
+          "numbered": true,
+          "pages": [
+            "Meeting 1",
+            "Meeting 2",
+            "Meeting 3"
+          ],
+          "from": "sheet",
+          "expect": "The pages you ticked",
+          "several": true
+        },
         {
           "name": "every class of the unit",
           "pages": [
@@ -56352,7 +56383,7 @@
           "several": true
         }
       ],
-      "whatCasesHow": "The section's classes are Unit 3, Day 1 to Day 3 and Unit 4, Day 1; Watt is a page that is not a class.",
+      "whatCasesHow": "With numbered true the section's classes are Meeting 1 to Meeting 3, in a course whose pages carry one number. Otherwise: The section's classes are Unit 3, Day 1 to Day 3 and Unit 4, Day 1; Watt is a page that is not a class.",
       "rowCases": [
         {
           "name": "no program known",
