@@ -107,32 +107,20 @@ Tests, seen red first:
 - `PageTablesUiTests` and `SectionVerbsUiTests` tick a page by its row: with the tree
   they must unfold its group first (or type in Find a page). Add: a mixed box, clicked,
   ticks the unit.
-- Must-fail rows: the same seven breaks as `vm-tools/guest/900-mustfail.json`.
+- Must-fail rows: the same eight breaks as `vm-tools/guest/900-mustfail.json`.
 
-## Proof
+## Proof (4bd03cae1; only this note has changed since)
 
-**Run on the main Mac, 09:17 to 09:22, before the last commit:** 16 classes and one
-throwaway picture test, 281 tests, 8 failed assertions in 3 tests; every other test
-passed, both contract tests and `testBothSheetsOpenOnTheCurrentUnit` included. Seen red
-first with must-fail rows 1 and 4 in (22 failures). `--write-contracts` run twice, no
-difference the second time. The sheet was drawn off screen and looked at, light: Unit 1
-ticked, Unit 2 open and mixed, Unit 3 folded.
-
-The three failing tests, and what was changed after that run (341f41c19):
-- `AccessibilityTreeTests.testThePagePickerSheetIsNamed`: a group's box was named twice.
-  The second name is gone. The class then passed, 10 of 10.
-- `PageTickTreeTests.testTheDrawnBoxIsMixedAndAClickTicksEveryPage` and
-  `testTheDrawnBoxFollowsAPagesTickAndTheSearch`: the test's mouse click on a group's box
-  ticked nothing. These tests had never been run before. Likely cause, NOT proven: the
-  test clicked the middle of a button wider than its title, where a checkbox takes no
-  click. They now use `performClick`, and `testAMouseOverTheBoxMeetsTheBox` (new) asks
-  what lies under the pointer.
-
-**Not proven:** those two tests as changed, and the new one, have been neither compiled
-nor run. So that a real mouse click on a unit's box ticks the unit has not been seen:
-click one in the app before this merges. The must-fail rows were not run one by one.
-Queued on the second Mac at 10:06, no turn by 10:46: label `w900-tree-1`, commit
-341f41c19, `~/plantoir-bench-tools/runs/w900-tree-1/`.
+- Main Mac, 12:55, 2026-12-24: 94 tests, 0 failures (`PageTickTreeTests` 15,
+  `PageTablesSheetTests`, `AccessibilityTreeTests`, `SectionVerbsTests`,
+  `AssistContractTests`, `ClassPlanningContractTests`).
+- A real mouse click on a unit's box, through the window and the table, ticks the unit.
+  The product was never at fault: the first test clicked past the end of the box's title,
+  where a checkbox takes no click. Space, Right and Left work on a unit's row. One Undo
+  takes a unit's change back to the byte, for Publish and for Hide.
+- Must-fail rows (`vm-tools/guest/900-mustfail.json`): 8 of 8 red (the eighth is ruling
+  220.8's).
+- Owed: a listen with VoiceOver, and a UI test in the real window.
 
 ## Set aside
 
