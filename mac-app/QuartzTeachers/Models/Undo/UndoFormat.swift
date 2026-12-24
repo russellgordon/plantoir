@@ -302,6 +302,12 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
 
     var ops: [UndoOp]
 
+    /// The pages the command was asked for and found right already, so in no
+    /// op (#1068, `undoJournal.stepKeys.foundRight`): a step left part way
+    /// before this one no longer holds them (`UndoLaterChange`). Written only
+    /// while such a step is in flight.
+    var foundRight: [String]? = nil
+
     /// False when this version cannot read the whole step: then it is kept,
     /// and Undo and Redo are not available while it is at or above the head.
     /// Worked out when read; never written.
@@ -324,6 +330,7 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
         case actionClass = "class"
         case holds
         case ops
+        case foundRight
     }
 
     // MARK: - Initializer
@@ -379,6 +386,8 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
             ops = []
             readable = false
         }
+        // Never makes the step unreadable: nothing of the step itself is in it.
+        foundRight = try? container.decodeIfPresent([String].self, forKey: .foundRight)
         var needsAFolder: Bool = false
         for op in ops {
             if !op.isReadable {
@@ -459,6 +468,7 @@ nonisolated struct UndoStep: Codable, Equatable, Sendable {
         try container.encodeIfPresent(actionClass, forKey: .actionClass)
         try container.encodeIfPresent(holds, forKey: .holds)
         try container.encode(ops, forKey: .ops)
+        try container.encodeIfPresent(foundRight, forKey: .foundRight)
     }
 }
 

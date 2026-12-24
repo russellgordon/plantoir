@@ -263,6 +263,36 @@ final class StartOfYearLeftPartWayTests: XCTestCase {
         XCTAssertFalse(StartOfYearTests.trail().contains("nothing was changed"), StartOfYearTests.trail())
     }
 
+    /// Not Now, then Get Ready pressed again and it goes in: nothing of it is
+    /// taken back by a try.
+    func testASecondGetReadyIsNeverTakenBack() async throws {
+        let stopped: Stopped = try makeAtItsPlan()
+        defer { try? FileManager.default.removeItem(at: stopped.root) }
+        try await stopped.goAhead()
+        XCTAssertEqual(try stopped.hiddenCount(), 1)
+        let left: ChangeLeftPartWay = try stopped.left()
+        ChangesLeftPartWay.shared.notNow(left)
+
+        let again: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: stopped.course, sectionNumber: 1, workspaceURL: stopped.root,
+            backUp: { (course: Course, folder: URL, occasion: BackupOccasion) in
+                return try await CourseArchiver.backUpCourse(course, coursesDirectoryURL: folder, for: occasion)
+            }
+        )
+        again.load()
+        await again.goAhead()
+        guard case .done = again.stage else {
+            XCTFail("the second one did not go in: \(again.stage)")
+            return
+        }
+        XCTAssertEqual(try stopped.hiddenCount(), 3)
+        let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        XCTAssertNil(stillLeft)
+        XCTAssertEqual(try stopped.hiddenCount(), 3)
+        XCTAssertEqual(try stepsMade(), 1)
+        XCTAssertNil(banner(of: stopped))
+    }
+
     /// The preview Go stopped waits for the answer, and Not Now starts it
     /// once.
     func testNotNowStartsThePreviewAgain() async throws {

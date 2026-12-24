@@ -6,7 +6,10 @@ import Foundation
 /// Everything Back, nor a recovery may take it back. Recovery judges by
 /// content alone and cannot see the difference, so what the later step wrote
 /// is set aside from the earlier one, exactly as a restore sets aside what it
-/// replaced (`UndoRestoreSetAside`).
+/// replaced (`UndoRestoreSetAside`). So is a page the later command was asked
+/// for and found right already, which is in no op: the later step names it
+/// (`UndoStep.foundRight`), and a command with nothing to change says so here
+/// (`setAsideWhatIsRightAlready`).
 ///
 /// Looked for by every recovery, the one in the lock that writes the later
 /// step's `applied` included, and before the teacher's own answer settles the
@@ -24,40 +27,81 @@ nonisolated enum UndoLaterChange {
     // MARK: - Functions
 
     /// Sets aside, from each step left part way, the files a later step on
-    /// the list wrote. When every file of it then stands where it was going,
-    /// or every one where it began, nothing is part way any more and the
-    /// whole step is closed: a page the later change found right already is
-    /// in no op of it, and is still what the teacher asked for.
+    /// the list was asked for: those it wrote, and those it found right.
     static func setAsideWhatLaterStepsWrote(_ writer: UndoJournalWriter, resolveRoot: (UndoWorkingFolder) -> URL?) {
         for record in writer.fold.inFlight where record.phase == .begun && record.isReadable {
-            guard isLeftPartWay(record, writer),
-                  let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) else {
+            guard isLeftPartWay(record, writer) else {
                 continue
             }
-            var written: [String] = []
+            var askedFor: [String] = []
             for later in stepsAfter(record, writer) where later.phase == .done {
-                for path in filesWritten(by: later.step) {
-                    written.append(path)
+                for path in filesAskedFor(by: later.step) {
+                    askedFor.append(path)
                 }
             }
-            if UndoRestoreSetAside.pathsInside(record.step, replaced: written).inside.isEmpty {
-                continue
-            }
-            if nothingIsPartWay(record.step, setAside: written, root: root, journal: writer.journal) {
-                written = UndoRestoreSetAside.pathsNamed(by: record.step)
-            }
-            // A line the list would not take is written at the next lock.
-            _ = try? UndoRestoreSetAside.setAside(
-                record, inside: written, because: reason, root: root, course: record.step.course ?? "", writer: writer
-            )
+            setAside(askedFor, from: record, writer, resolveRoot: resolveRoot)
         }
+    }
+
+    /// For a command that found every page it was asked for right already,
+    /// and so makes no step: the same, in a lock of its own. Waits for the
+    /// list's lock, so never on the main actor. A folder with no list, or
+    /// with nothing left part way on it, has nothing to set aside.
+    static func setAsideWhatIsRightAlready(_ paths: [String], workingFolder root: URL) {
+        guard !paths.isEmpty,
+              let folderID = FolderIdentityFile.existingIdentifier(forWorkingFolder: root),
+              let journal = UndoJournalLocation.existingJournal(forWorkingFolderAt: root),
+              let fold = try? journal.read(), !fold.inFlight.isEmpty else {
+            return
+        }
+        try? journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer in
+            // What later steps wrote first, so each page is judged as it is.
+            setAsideWhatLaterStepsWrote(writer, resolveRoot: UndoReach.root)
+            for record in writer.fold.inFlight where UndoRestoreSetAside.isMade(record.step, inWorkingFolder: folderID) {
+                if record.phase == .begun && record.isReadable && isLeftPartWay(record, writer) {
+                    setAside(paths, from: record, writer, resolveRoot: UndoReach.root)
+                }
+            }
+        }
+    }
+
+    /// What a step's begin says it found right: nothing when no earlier step
+    /// is in flight, since nothing could then take those pages back.
+    static func worthRecording(_ foundRight: [String], _ writer: UndoJournalWriter) -> [String]? {
+        if foundRight.isEmpty || writer.fold.inFlight.isEmpty {
+            return nil
+        }
+        return foundRight
+    }
+
+    /// Sets the files aside from one step left part way. When every file of
+    /// it then stands where it was going, or every one where it began, or is
+    /// set aside, nothing is part way any more and the whole step is closed.
+    private static func setAside(
+        _ files: [String], from record: UndoStepRecord, _ writer: UndoJournalWriter,
+        resolveRoot: (UndoWorkingFolder) -> URL?
+    ) {
+        if UndoRestoreSetAside.pathsInside(record.step, replaced: files).inside.isEmpty {
+            return
+        }
+        guard let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) else {
+            return
+        }
+        var places: [String] = files
+        if nothingIsPartWay(record.step, setAside: files + record.setAsidePaths, root: root, journal: writer.journal) {
+            places = UndoRestoreSetAside.pathsNamed(by: record.step)
+        }
+        // A line the list would not take is written at the next lock.
+        _ = try? UndoRestoreSetAside.setAside(
+            record, inside: places, because: reason, root: root, course: record.step.course ?? "", writer: writer
+        )
     }
 
     /// Whether a later step of the same files is being made at this moment,
     /// or stands part way itself: it is settled first.
     static func isUnderWay(over record: UndoStepRecord, _ writer: UndoJournalWriter) -> Bool {
         for later in stepsAfter(record, writer) where later.phase.isInFlight {
-            if !UndoRestoreSetAside.pathsInside(record.step, replaced: filesWritten(by: later.step)).inside.isEmpty {
+            if !UndoRestoreSetAside.pathsInside(record.step, replaced: filesAskedFor(by: later.step)).inside.isEmpty {
                 return true
             }
         }
@@ -113,6 +157,11 @@ nonisolated enum UndoLaterChange {
             contentAlone.ops.append(op)
         }
         return UndoRestoreSetAside.pathsNamed(by: contentAlone)
+    }
+
+    /// Every page the step's command was asked for: written, or right already.
+    private static func filesAskedFor(by step: UndoStep) -> [String] {
+        return filesWritten(by: step) + (step.foundRight ?? [])
     }
 
     private static func nothingIsPartWay(

@@ -646,11 +646,11 @@ final class AssistToolRunner {
         case "publish_class_on":
             return await publishClassOn(arguments)
         case "plan_publish_pages":
-            return planPublishPages(arguments)
+            return await planPublishPages(arguments)
         case "publish_pages":
             return await publishPages(arguments)
         case "plan_unpublish_pages":
-            return planUnpublishPages(arguments)
+            return await planUnpublishPages(arguments)
         case "unpublish_pages":
             return await unpublishPages(arguments)
         case "rebuild_preview":
@@ -1261,8 +1261,8 @@ final class AssistToolRunner {
 
     // MARK: - Publishing and unpublishing, which are two different verbs
 
-    private func planPublishPages(_ arguments: [String: Any]) -> AssistToolOutcome {
-        if let whole = wholeUnitPlan(arguments, publishing: true) {
+    private func planPublishPages(_ arguments: [String: Any]) async -> AssistToolOutcome {
+        if let whole = await wholeUnitPlan(arguments, publishing: true) {
             return whole
         }
         switch pagePlan(arguments, publishing: true) {
@@ -1273,6 +1273,9 @@ final class AssistToolRunner {
             // about a page that is already published makes a teacher approve
             // a no-op, and then tells them nothing happened.
             if let already = planned.plan.nothingToDoSentence {
+                await keepWhatIsRightAlready(
+                    planned.plan, forSection: planned.located.sectionNumber, in: planned.located.course
+                )
                 return AssistToolOutcome.wrote(already, detail: already)
             }
             return AssistToolOutcome.planned(
@@ -1305,8 +1308,8 @@ final class AssistToolRunner {
         }
     }
 
-    private func planUnpublishPages(_ arguments: [String: Any]) -> AssistToolOutcome {
-        if let whole = wholeUnitPlan(arguments, publishing: false) {
+    private func planUnpublishPages(_ arguments: [String: Any]) async -> AssistToolOutcome {
+        if let whole = await wholeUnitPlan(arguments, publishing: false) {
             return whole
         }
         switch pagePlan(arguments, publishing: false) {
@@ -1314,6 +1317,9 @@ final class AssistToolRunner {
             return AssistToolOutcome.couldNotRead(sayingWhy(refusal))
         case .success(let planned):
             if let already = planned.plan.nothingToDoSentence {
+                await keepWhatIsRightAlready(
+                    planned.plan, forSection: planned.located.sectionNumber, in: planned.located.course
+                )
                 return AssistToolOutcome.wrote(already, detail: already)
             }
             return AssistToolOutcome.planned(
@@ -1366,7 +1372,7 @@ final class AssistToolRunner {
     private func wholeUnitPlan(
         _ arguments: [String: Any],
         publishing: Bool
-    ) -> AssistToolOutcome? {
+    ) async -> AssistToolOutcome? {
         let titles: [String] = names("pages", in: arguments)
         guard titles.count == 1 else {
             return nil
@@ -1421,6 +1427,18 @@ final class AssistToolRunner {
             }
         }
         if moving.isEmpty {
+            var files: [URL] = []
+            for summary in pages {
+                files.append(summary.fileURL)
+            }
+            let plan: AssistPublishPlan = publishing
+                ? AssistPublishPlanner.planPublishing(
+                    titles: [], files: files, onOrAfter: nil, before: nil, graph: graph, classPages: all,
+                    forSection: located.sectionNumber, in: located.course)
+                : AssistPublishPlanner.planUnpublishing(
+                    titles: [], files: files, onOrAfter: nil, before: nil, graph: graph, classPages: all,
+                    forSection: located.sectionNumber, in: located.course)
+            await keepWhatIsRightAlready(plan, forSection: located.sectionNumber, in: located.course)
             let unitWord: String = located.course.configuration.unitWord
             var already: String = AssistWording.unitAlreadyHidden(unitWord: unitWord, unit: unit)
             if publishing {
@@ -1560,6 +1578,9 @@ final class AssistToolRunner {
                 leftAlone.append(page.displayTitle)
             }
             if plan.changesNothing {
+                for page in plan.pagesFoundRight {
+                    unitStep.isRightAlready(page.fileURL)
+                }
                 continue
             }
             do {
@@ -1624,6 +1645,7 @@ final class AssistToolRunner {
         let aboutTheLeftAlone: String = leftAlone.isEmpty
             ? "" : AssistPublishPlan.sayingPagesWithNoRoomForAKey(named: leftAlone)
         if !changedAnything {
+            await unitStep.setAsideWhatIsRightAlready()
             if !leftAlone.isEmpty {
                 return AssistToolOutcome.wrote(aboutTheLeftAlone, detail: aboutTheLeftAlone)
             }
@@ -2174,6 +2196,7 @@ final class AssistToolRunner {
         planningAlso: ((JournaledStep) -> Void)? = nil
     ) async -> AssistToolOutcome {
         if plan.changesNothing {
+            await keepWhatIsRightAlready(plan, forSection: sectionNumber, in: course)
             // Four words, when four words are the whole answer. A teacher who
             // asks to publish a class that is already published does not want
             // a plan with a heading, a count, and a note that nothing was
@@ -2307,6 +2330,22 @@ final class AssistToolRunner {
             ),
             detail: detail
         )
+    }
+
+    /// A command that ends with "already published", or hidden, has said so
+    /// of those pages: an earlier change left part way no longer takes them
+    /// back (#1068, `UndoLaterChange`). No page is written.
+    private func keepWhatIsRightAlready(
+        _ plan: AssistPublishPlan, forSection sectionNumber: Int, in course: Course
+    ) async {
+        let step: JournaledStep = JournaledStep(
+            course: course, section: sectionNumber,
+            maker: undoMaker(plan.publishes ? "publishPages" : "hidePages")
+        )
+        for page in plan.pagesFoundRight {
+            step.isRightAlready(page.fileURL)
+        }
+        await step.setAsideWhatIsRightAlready()
     }
 
     /// The transcript line after a publish or unpublish: the caller's sentence

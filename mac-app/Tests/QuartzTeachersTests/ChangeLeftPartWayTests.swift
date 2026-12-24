@@ -269,7 +269,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
     func testALaterChangeIsNeverTakenBack() async throws {
         let block: [String: Any] = try XCTUnwrap(rules()["aLaterChange"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -321,6 +321,107 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertTrue(
             ActivityTrail.store.activityText(includingPrompts: false).contains("because a later change took its place; it is not judged again")
         )
+    }
+
+    /// Hiding is the same: only some of the unit was hidden, and some of its
+    /// pages, the one already hidden among them, are hidden again.
+    func testHidingSomeOfThePagesAgainKeepsTheOneHiddenFirst() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        StartOfYearLeftPartWayTests.Door.open()
+        _ = await publishTheUnit(made)
+        XCTAssertEqual(try publishedDays(made), [1, 2, 3])
+        StartOfYearLeftPartWayTests.Door(["fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true]).shut()
+        let outcome: AssistToolOutcome = await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+            return await AssistFixture.run("unpublish_pages", with: ["pages": ["Unit 1"]], on: made.runner)
+        }
+        let left: ChangeLeftPartWay = try XCTUnwrap(outcome.leftPartWay, outcome.detail)
+        let stillPublished: [Int] = try publishedDays(made)
+        XCTAssertEqual(stillPublished.count, 2)
+        ChangesLeftPartWay.shared.notNow(left)
+        StartOfYearLeftPartWayTests.Door.open()
+
+        // The page already hidden, and one that is not.
+        var pages: [String] = []
+        for day in [1, 2, 3] where !stillPublished.contains(day) {
+            pages.append("Unit 1, Day \(day)")
+        }
+        let alsoHidden: Int = try XCTUnwrap(stillPublished.first)
+        let staysPublished: Int = try XCTUnwrap(stillPublished.last)
+        pages.append("Unit 1, Day \(alsoHidden)")
+        _ = await AssistFixture.run("unpublish_pages", with: ["pages": pages], on: made.runner)
+        let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        XCTAssertNil(stillLeft)
+        XCTAssertEqual(try publishedDays(made), [staysPublished])
+    }
+
+    /// The sheet's own look says a page is published already, and there is
+    /// no Go to press: that answer holds too.
+    func testAPageTheSheetSaysIsPublishedStaysPublished() async throws {
+        for pages in [["Unit 1, Day 1"], ["Unit 1"]] {
+            UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+            let left: ChangeLeftPartWay = try await partWay(made)
+            ChangesLeftPartWay.shared.notNow(left)
+            StartOfYearLeftPartWayTests.Door.open()
+            if pages == ["Unit 1"] {
+                // The two others are published by hand, so the unit is.
+                for day in [2, 3] {
+                    let page: URL = AssistFixture.pageURL(of: "Unit 1, Day \(day)", in: made.course)
+                    let text: String = try String(contentsOf: page, encoding: .utf8)
+                    let shown: (text: String, outcome: FrontmatterWriteOutcome) = AssistPageVisibility.setting(
+                        published: true, in: text, forSection: 1, isSectionLocal: true
+                    )
+                    try shown.text.write(to: page, atomically: true, encoding: .utf8)
+                }
+            }
+            let published: [Int] = try publishedDays(made)
+            let look: AssistToolOutcome = await AssistFixture.run("plan_publish_pages", with: ["pages": pages], on: made.runner)
+            XCTAssertTrue(look.detail.contains("already been published"), look.detail)
+            let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+            XCTAssertNil(stillLeft)
+            XCTAssertEqual(try publishedDays(made), published)
+            ChangesLeftPartWay.shared.forgetAll()
+        }
+    }
+
+    /// What the later step found right is in its begin, so it holds whoever
+    /// settles the first one; with nothing left part way it is not written.
+    func testALaterStepSaysWhatItFoundRight() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let left: ChangeLeftPartWay = try await partWay(made)
+        ChangesLeftPartWay.shared.notNow(left)
+        StartOfYearLeftPartWayTests.Door.open()
+        _ = await AssistFixture.run("publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], on: made.runner)
+        let later: UndoStepRecord = try XCTUnwrap(UndoJournalLocation.theOneListOfATest().read().stepsOnTheList.last)
+        let found: [String] = try XCTUnwrap(later.step.foundRight)
+        XCTAssertEqual(found.count, 1)
+        XCTAssertTrue(found[0].hasSuffix("/Unit 1, Day 1.md"), found[0])
+        let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        XCTAssertNil(stillLeft)
+
+        _ = await AssistFixture.run("publish_pages", with: ["pages": ["Unit 1, Day 2", "Unit 1, Day 3"]], on: made.runner)
+        let last: UndoStepRecord = try XCTUnwrap(UndoJournalLocation.theOneListOfATest().read().stepsOnTheList.last)
+        XCTAssertGreaterThan(last.step.seq, later.step.seq)
+        XCTAssertNil(last.step.foundRight)
+        XCTAssertEqual(try publishedDays(made), [1, 2, 3])
+    }
+
+    /// A try put Day 1 back while the later command was saving its copy of
+    /// the course: Day 1 was asked for, so it is written with the others.
+    func testAPageHiddenSinceItWasFoundRightIsWritten() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let left: ChangeLeftPartWay = try await partWay(made)
+        let graph: AssistSectionGraph = AssistSectionGraph.read(forSection: 1, in: made.course, workspaceURL: made.root)
+        let plan: AssistPublishPlan = AssistPublishPlanner.planPublishing(
+            titles: ["Unit 1, Day 1", "Unit 1, Day 2"], onOrAfter: nil, before: nil, graph: graph,
+            classPages: ClassPages.list(forSection: 1, in: made.course), forSection: 1, in: made.course
+        )
+        StartOfYearLeftPartWayTests.Door.open()
+        let stillLeft: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(left)
+        XCTAssertNil(stillLeft)
+        XCTAssertEqual(try publishedDays(made), [])
+        _ = try await AssistPublishPlanner.apply(plan, forSection: 1, in: made.course)
+        XCTAssertEqual(try publishedDays(made), [1, 2])
     }
 
     /// Published again, and stopped part way again: the later one is settled
