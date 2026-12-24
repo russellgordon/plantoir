@@ -344,7 +344,7 @@ public static class WorkLease
     public static string DeclineTrailLine(string asked, Other other) =>
         $"{asked} declined — another program on this computer holds the course's {other.Kind} lease (process {other.Pid})";
 
-    /// <summary>Every lease file in the folder, read.</summary>
+    /// <summary>Every lease file in the folder, read, but for those a launcher of this program's own holds (<see cref="HolderIsOwn"/>).</summary>
     private static List<Other> Others(string workspacePath)
     {
         var found = new List<Other>();
@@ -352,6 +352,7 @@ public static class WorkLease
         try { files = System.IO.Directory.EnumerateFiles(Directory(workspacePath), "*.lease"); }
         catch { return found; }
 
+        var table = new ProcessTable();
         foreach (string file in files)
         {
             // <COURSE>.<kind>.<pid>.lease, read from the END: a name may hold dots.
@@ -367,23 +368,56 @@ public static class WorkLease
             string[] lines = body.Replace("\r", "").Split('\n');
             string? moment = lines.Length > 2 && lines[2].Trim().Length > 0 ? lines[2].Trim() : null;
 
-            found.Add(new Other(course, kind, pid, moment,
-                name is not null && IsAliveOnThisMachine(pid, name, start), name is not null));
+            bool alive = name is not null && IsAliveOnThisMachine(pid, name, start);
+            // This program's own launcher, which holds what this program is doing.
+            if (alive && pid != Environment.ProcessId && HolderIsOwn(Environment.ProcessId, pid, table.Facts)) continue;
+            found.Add(new Other(course, kind, pid, moment, alive, name is not null));
         }
         return found;
     }
 
     // ---- Whose lease it is: shared-rules.json → workLeases.ownDescendants ---
 
-    /// <summary>The names of the programs that are Plantoir (<c>ownDescendants.plantoirPrograms</c>).</summary>
-    internal static readonly IReadOnlyList<string> PlantoirPrograms = Array.Empty<string>();
+    /// <summary>
+    /// The names of the programs that are Plantoir
+    /// (<c>ownDescendants.plantoirPrograms</c>): this app and the assistant's
+    /// server. Compared without regard to case.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> PlantoirPrograms = new[] { "Plantoir", "plantoir-mcp" };
 
     /// <summary>One process, as the process table gives it.</summary>
     /// <param name="Plantoir">Whether its name is one of <see cref="PlantoirPrograms"/>; null when it has no readable name.</param>
     internal sealed record ProcessFacts(int Id, int Parent, long Started, bool? Plantoir);
 
-    /// <summary>Whether a live lease's holder is this program or a launcher of its own.</summary>
-    internal static bool HolderIsOwn(int me, int holder, Func<int, ProcessFacts?> table) => holder == me;
+    /// <summary>More parents than any launcher has, so a table that goes round in a circle ends the walk.</summary>
+    private const int MostParents = 32;
+
+    /// <summary>
+    /// Whether a live lease's holder is this program, or a launcher for which
+    /// this program is the FIRST Plantoir met going up its parents (#962).
+    /// <c>deploy.ps1</c> holds leases of its own whoever starts it, and the
+    /// window must not be stopped by those of the deploy it started. Another
+    /// Plantoir program is always another holder, even one this program
+    /// started: the window's assistant works in <c>plantoir-mcp</c>, a child of
+    /// the app, and its build lease is what stops the window building the same
+    /// course at the same time. Whatever the table does not answer makes the
+    /// holder another program. PURE: <c>ownDescendants.cases</c>.
+    /// </summary>
+    internal static bool HolderIsOwn(int me, int holder, Func<int, ProcessFacts?> table)
+    {
+        if (holder == me) return true;
+        if (table(holder) is not { } process) return false;
+        for (int step = 0; step < MostParents; step++)
+        {
+            if (process.Plantoir is not false) return false;
+            if (process.Parent <= 0 || table(process.Parent) is not { } parent) return false;
+            // Windows keeps the id of a parent that has ended, and hands it on.
+            if (parent.Started > process.Started) return false;
+            if (parent.Id == me) return true;
+            process = parent;
+        }
+        return false;
+    }
 
     // ---- Reading a lease: file-formats.json → workLease -------------------
 
@@ -429,10 +463,14 @@ public static class WorkLease
         {
             if (entry.Finished) return false;
             if (leaseName is not null && entry.Name is not null && !SameName(leaseName, entry.Name)) return false;
-            if (leaseStart is not null && entry.Start is not null && leaseStart != entry.Start) return false;
+            if (leaseStart is not null && entry.Start is not null && !SameStart(leaseStart, entry.Start)) return false;
         }
         return true;
     }
+
+    /// <summary>A start written with no point is in whole seconds (<c>deploy.sh</c>'s), and is compared on them (#956).</summary>
+    private static bool SameStart(string leaseStart, string tableStart) =>
+        leaseStart == (leaseStart.Contains('.') ? tableStart : tableStart.Split('.')[0]);
 
     /// <summary>
     /// Names compared without regard to case, on the first sixteen characters
