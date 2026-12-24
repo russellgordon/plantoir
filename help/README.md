@@ -253,7 +253,9 @@ there and is in neither its contents nor its search. A page for `windows` and
 not `mac` uses the Windows words throughout, on the web too.
 
 Front matter carries only `id` (equal to the file name), `checked`, `covers`,
-`keywords`, `description`, `indexed`, `factsChecked` and `authority`. The
+`keywords`, `description`, `indexed`, `factsChecked`, `authority` and
+`windowsNeedsNoRun` (why a page's `{{mac}}` runs need no `{{windows}}` run;
+"The Windows form", below). The
 title, question, section, assistant flag and scenes come from `outline.json`,
 and front matter that restates any of them is refused, so the two can never
 disagree. A written page needs `checked`, `description`, and `keywords` when it
@@ -595,11 +597,20 @@ builds on a Mac too, from the repository alone.
   registries' Windows columns, and "PC". `{{windows}}` and `{{assistant}}`
   runs show and `{{mac}}` runs do not, so steps are counted as a PC shows them.
 - **A name with no Windows words is left empty, never the Mac's.** Every
-  command counts these ("Windows' Help: 450 things to finish before a
-  release"), so a Mac merge never fails on one; `--release-windows` refuses
-  each with the places it is used, and refuses a stub and a page that shows
-  "Mac", "macOS", "Finder", "System Settings" or a Mac key symbol. The signed
-  Windows release (`windows-app/publish.ps1 -Sign`) asks it first.
+  command but `--mac` and the web's counts these ("Windows' Help: … things to
+  finish before a release"), so a Mac merge never fails on one;
+  `--release-windows` refuses each with the places it is used, and refuses a
+  stub and a page that shows what only a Mac has or calls so
+  (`windowsbook.py` → `MAC_WORDS`: Mac, Finder, Trash, System Settings, the
+  Command, Option and Return keys, and others). The signed Windows release
+  (`windows-app/publish.ps1 -Sign`) asks it first.
+- **A `{{mac}}` run is not in Windows' Help**, a numbered step in it included,
+  so `--release-windows` also refuses a page that has one and no
+  `{{windows}}` run. Where Windows truly needs nothing in its place, the
+  page's front matter says why: `windowsNeedsNoRun: <one sentence>`. Every
+  build refuses that field on a page with nothing to excuse.
+- **Its search says "PC"** where a keyword or an outline question says "Mac",
+  since neither takes `{{machine}}`.
 - **Windows' own picture or none** (Russell, 2026-11-13): a scene whose
   `windows` is not true shows nothing there, neither the Mac's picture nor
   the grey box.

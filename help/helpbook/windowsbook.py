@@ -22,17 +22,50 @@ import shutil
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+from .checks import NEEDS_NO_RUN, run_lines
 from .folders import build_atomically, folder_size, human_size, place_picture
 from .problems import HelpError
-from .render import CONTENTS_FILE, WINDOWS_PICTURES, HelpSource, PageRenderer, pages_in_form
+from .render import CONTENTS_FILE, WINDOWS_PICTURES, HelpSource, Page, PageRenderer, pages_in_form
 from .web import ASSETS_FOR_THE_WEB, search_index, searchable_text
 
 # The ids of the pages the folder holds, for the app: the Mac book's anchors.json.
 PAGES_FILE = "pages.json"
 
-# What only a Mac has. "iCloud", "Terminal" and "MacBook" are not here: iCloud
-# Drive and a Terminal are on Windows too, and a MacBook is a thing a PC's user may name.
-MAC_WORDS = re.compile(r"\bMac\b|\bmacOS\b|\bFinder\b|\bSystem Settings\b|[⌘⌥⌃]")
+# What only a Mac has, or what only a Mac calls it. Not here: "iCloud",
+# "Terminal" and "MacBook" (iCloud Drive and a Terminal are on Windows too, and
+# a MacBook is a thing a PC's user may name), "menu bar", "Escape" and "Delete"
+# (Plantoir's window and a PC's keyboard have them), "Command or Ctrl" (a
+# student on any computer) and "Command Prompt".
+MAC_WORDS = re.compile(
+    "|".join(
+        [
+            r"\bMac\b",
+            r"\bmacOS\b",
+            r"\bFinder\b",
+            r"\bSystem (?:Settings|Preferences)\b",
+            r"\bTrash\b",
+            r"\bthe Dock\b",
+            r"\bGet Info\b",
+            r"\bQuick Look\b",
+            r"\bKeychain\b",
+            r"\bSpotlight\b",
+            r"\bLaunchpad\b",
+            r"\bActivity Monitor\b",
+            r"\bTime Machine\b",
+            r"\bForce Quit\b",
+            r"\bApplications folder\b",
+            r"\bApple menu\b",
+            r"\bPlantoir menu\b",
+            r"\bDesktop & Documents\b",
+            # The keyboard: a PC has Ctrl, Alt and Enter.
+            r"[⌘⌥⌃⇧]",
+            r"\bCommand\b(?! or Ctrl\b| Prompt\b)",
+            r"\bOption\b",
+            r"\bControl-(?:click\b|[A-Z]\b)",
+            r"\bReturn\b(?! to\b)",
+        ]
+    )
+)
 
 Gap = Tuple[str, int, str]
 
@@ -53,6 +86,10 @@ def render_windows(source: HelpSource) -> Tuple[PageRenderer, List[Gap]]:
         registries.windows_gaps = gaps_the_web_carries
 
 
+def needs_a_windows_run(page: Page) -> bool:
+    return len(run_lines(page, "mac")) > 0 and len(run_lines(page, "windows")) == 0 and NEEDS_NO_RUN not in page.fields
+
+
 def what_windows_owes(source: HelpSource, renderer: PageRenderer, gaps: List[Gap]) -> List[str]:
     """What stops the Windows form being released, one line for each thing."""
     owed: List[str] = []
@@ -69,6 +106,18 @@ def what_windows_owes(source: HelpSource, renderer: PageRenderer, gaps: List[Gap
                 words.append(found.group(0))
         if len(words) > 0:
             owed.append(source.page_file_label(page) + " shows a Windows reader the Mac's words: " + ", ".join(words))
+    # What a {{mac}} run says is lost on a PC, a numbered step included, unless
+    # a {{windows}} run says it for one or the page says why none is needed.
+    for page in source.pages:
+        if page.id not in renderer.included_ids or not needs_a_windows_run(page):
+            continue
+        lines: List[str] = []
+        for line in run_lines(page, "mac"):
+            lines.append(str(line))
+        owed.append(
+            source.page_file_label(page) + ":" + ", ".join(lines) + " leaves a {{mac}} run out and the page has no "
+            "{{windows}} run: write one, or say why none is needed in the page's `" + NEEDS_NO_RUN + ":`"
+        )
     # One line for each name, with every place it is used.
     places: Dict[str, List[str]] = {}
     for file, line, message in gaps:

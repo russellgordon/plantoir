@@ -45,7 +45,9 @@ class WindowsFormTests(unittest.TestCase):
         return output
 
     def fill_every_windows_word(self) -> None:
-        """Fills the fixture's Windows columns, and writes its stub."""
+        """Fills the fixture's Windows columns, and writes its stub and
+        the Windows run its one {{mac}} run lacks."""
+        self.fixture.replace("help/pages/first-steps.md", "{{/mac}}\n", "{{/mac}}\n\n{{windows}}\nWords for the PC only.\n{{/windows}}\n")
         menus = json.loads(self.fixture.read("help/menu-paths.json"))
         for menu_id in menus["entries"]:
             menus["entries"][menu_id]["windows"] = "File ▸ " + menu_id
@@ -148,6 +150,90 @@ class WindowsFormTests(unittest.TestCase):
         self.assertIn(
             "help/pages/second-look.md shows a Windows reader the Mac's words: Finder, macOS", self.refused_at_a_release()
         )
+
+    def test_a_release_refuses_each_word_only_a_mac_has(self) -> None:
+        self.fill_every_windows_word()
+        only_a_mac = {
+            "It moves to the Trash.": "Trash",
+            "Pressing Escape or Command-Period does it.": "Command",
+            "Pressing Command-P prints it.": "Command",
+            "To do the other one, hold Option as you press it.": "Option",
+            "Control-click the row.": "Control-click",
+            "Type the code and press Return.": "Return",
+            "Look in the Dock.": "the Dock",
+            "Choose Get Info.": "Get Info",
+            "Open it with Quick Look.": "Quick Look",
+            "It is kept in the Keychain.": "Keychain",
+            "Drag it to the Applications folder.": "Applications folder",
+            "You used Force Quit.": "Force Quit",
+            "It is in the Plantoir menu.": "Plantoir menu",
+            "Turn on Desktop & Documents.": "Desktop & Documents",
+        }
+        for sentence, word in only_a_mac.items():
+            self.fixture.page("second-look", sentence + "\n")
+            self.assertIn(
+                "help/pages/second-look.md shows a Windows reader the Mac's words: " + word + "\n",
+                self.refused_at_a_release(), sentence,
+            )
+
+    def test_words_a_pc_has_too_are_not_refused(self) -> None:
+        self.fill_every_windows_word()
+        self.fixture.page(
+            "second-look",
+            "Hold Command or Ctrl while you scroll. Open the Command Prompt or Terminal. The menu bar is at the top. "
+            "Return to the page. Press Escape, Enter or the Delete key. The two options are in iCloud Drive.\n",
+        )
+        code, output = self.fixture.run("--release-windows", str(self.fixture.out))
+        self.assertEqual(code, 0, output)
+
+    def test_a_release_refuses_a_mac_run_with_no_windows_run(self) -> None:
+        self.fill_every_windows_word()
+        self.fixture.page("second-look", "1. Select it.\n\n{{mac}}\n2. Type the code.\n{{/mac}}\n")
+        self.assertIn(
+            "help/pages/second-look.md:10 leaves a {{mac}} run out and the page has no {{windows}} run", self.refused_at_a_release()
+        )
+        self.fixture.page(
+            "second-look", "{{mac}}\n1. Type the code.\n{{/mac}}\n\n{{windows}}\n1. Type the code.\n{{/windows}}\n"
+        )
+        code, output = self.fixture.run("--release-windows", str(self.fixture.out))
+        self.assertEqual(code, 0, output)
+
+    def test_a_page_marked_as_needing_no_windows_run_is_released(self) -> None:
+        self.fill_every_windows_word()
+        mark = "windowsNeedsNoRun: The lid is a laptop's, and Windows has no words about it.\n"
+        self.fixture.page("second-look", "Look here.\n\n{{mac}}\nMind the lid.\n{{/mac}}\n", mark)
+        code, output = self.fixture.run("--release-windows", str(self.fixture.out))
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("Windows has no words about it", (self.fixture.out / "second-look.html").read_text(encoding="utf-8"))
+        # A mark with nothing to excuse, or no reason, is refused by every build.
+        self.fixture.page("second-look", "Look here.\n", mark)
+        code, output = self.fixture.run("--check")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("`windowsNeedsNoRun:` is for a page with a {{mac}} run and no {{windows}} run", output)
+        self.fixture.page("second-look", "{{mac}}\nMind the lid.\n{{/mac}}\n", "windowsNeedsNoRun:\n")
+        code, output = self.fixture.run("--check")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("`windowsNeedsNoRun:` says why Windows needs no passage of its own", output)
+
+    def test_the_search_finds_this_pc_and_not_this_mac(self) -> None:
+        self.fixture.write(
+            "help/pages/second-look.md",
+            "---\nid: second-look\nchecked: 2.0.0\nkeywords:\n- getting this Mac ready\ndescription: A fixture page.\n---\nLook here.\n",
+        )
+        outline = json.loads(self.fixture.read("help/outline.json"))
+        for section in outline["sections"]:
+            for entry in section["pages"]:
+                if entry["id"] == "second-look":
+                    entry["question"] = "Where on this Mac do I look?"
+        self.fixture.write("help/outline.json", json.dumps(outline, ensure_ascii=False))
+        index = (self.build() / "assets" / "search-index.js").read_text(encoding="utf-8")
+        self.assertIn('"getting this PC ready"', index)
+        self.assertIn('"Where on this PC do I look?"', index)
+        code, output = self.fixture.run("--web", str(self.fixture.out))
+        self.assertEqual(code, 0, output)
+        index = (self.fixture.out / "assets" / "search-index.js").read_text(encoding="utf-8")
+        self.assertIn('"getting this Mac ready"', index)
+        self.assertIn('"Where on this Mac do I look?"', index)
 
     def test_a_release_with_every_word_in_place_builds(self) -> None:
         self.fill_every_windows_word()

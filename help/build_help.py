@@ -158,7 +158,7 @@ def main(arguments: Optional[List[str]] = None) -> int:
     )
     print(summary)
     windows_owed: List[str] = what_windows_owes(source, windows_renderer, windows_gaps)
-    if options.mac is None and len(windows_owed) > 0:
+    if options.mac is None and not building_the_web and len(windows_owed) > 0:
         print("Windows' Help: " + str(len(windows_owed)) + " things to finish before a release (--release-windows lists them)")
     if problems.has_failures():
         return 1

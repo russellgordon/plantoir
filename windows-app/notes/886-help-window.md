@@ -17,6 +17,12 @@ Branch `issue/886-help-window-win` from `origin/int/74-fifteenth-window` 3f73507
 - `Plantoir.csproj`: `BuildPlantoirHelp`, `PublishPlantoirHelp`. `publish.ps1`: the check before a signed build, and the check of the published folder.
 - Tests: `help/tests/test_windows_form.py`, `HelpMenuWordsTests.cs`, `HelpShipsWithTheAppTests.cs`. `verify.sh` runs the first.
 
+## The review of D9a, answered (M1 and L1 to L5)
+
+- **M1.** `MAC_WORDS` also holds Trash, the Command, Option, Control and Return keys, Dock, Get Info, Quick Look, Keychain, Spotlight, Launchpad, Activity Monitor, Time Machine, Force Quit, Applications folder, Apple menu, the Plantoir menu, and Desktop & Documents. "Command or Ctrl", "Command Prompt", "menu bar", Escape and Delete are allowed. A page with a `{{mac}}` run and no `{{windows}}` run is refused by name and line, unless its front matter says `windowsNeedsNoRun: <why>`.
+- **L1.** The Windows search index says PC for Mac in keywords and questions. **L2.** An unsigned `publish.ps1` says in yellow what Help still lacks. **L3.** `RELEASING.md` names Help. **L4.** The csproj's comment names the Swift sources. **L5.** `--web` and `--release-web` print no Windows line; `--check` keeps it.
+- Must-fail rows 9 to 13, each seen red on the Mac against `test_windows_form.py`.
+
 ## For the clerk
 
 1. App build of `windows-app/Plantoir` with a runtime fetched. Then `Help\index.html`, `Help\pages.json` (105 ids) and `Help\assets\search-index.js` exist beside Plantoir.exe, and the build reports no warnings from Help's lines. Build again with nothing changed: `BuildPlantoirHelp` is skipped. Touch `help\pages\deploy.md`: it runs.

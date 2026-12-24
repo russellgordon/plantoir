@@ -300,6 +300,12 @@ foreach ($helpFile in 'index.html', 'pages.json', 'assets\search-index.js') {
     }
 }
 Write-Host "Plantoir Help is in the published folder (Help\)." -ForegroundColor Green
+if (-not $Sign) {
+    # A signed bundle was refused above unless Help was finished; say here what this one still lacks.
+    $helpPython = Join-Path $PSScriptRoot 'Vendor\runtime\python\python.exe'
+    $helpOwed = @(& $helpPython -I -B (Join-Path $PSScriptRoot '..\help\build_help.py') --check | Where-Object { $_ -like "Windows' Help: *things to finish*" })
+    foreach ($line in $helpOwed) { Write-Host "This bundle's Help is not finished. $line" -ForegroundColor Yellow }
+}
 
 # No compiled Python in the recipe the app carries (#808).
 & (Join-Path $PSScriptRoot 'check-no-bytecode.ps1') $publishDir

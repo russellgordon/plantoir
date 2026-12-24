@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Set
 from .folders import build_atomically, folder_size, human_size, place_picture
 from .problems import HelpError
 from .render import CONTENTS_FILE, HelpSource, PageRenderer
+from .tokens import machine_word
 
 ASSETS_FOR_THE_WEB = ["tokens.css", "help.css", "search.js"]
 
@@ -51,18 +52,29 @@ def searchable_text(page_html: str) -> str:
     return " ".join(html.unescape(text).split())
 
 
+def words_searched(text: str, renderer: PageRenderer) -> str:
+    """A question or a keyword as the search of this form holds it. Neither
+    takes {{machine}}, so the Windows form says PC for Mac here."""
+    if renderer.form != "windows":
+        return text
+    return re.sub(r"\bMac\b", machine_word("windows"), text)
+
+
 def search_index(source: HelpSource, renderer: PageRenderer, included: Set[str]) -> str:
     entries: List[Dict[str, Any]] = []
     for page in source.pages:
         if page.id not in included or not page.indexed:
             continue
+        keywords: List[str] = []
+        for keyword in page.keywords:
+            keywords.append(words_searched(keyword, renderer))
         entries.append(
             {
                 "id": page.id,
                 "title": page.title,
-                "question": page.question,
+                "question": words_searched(page.question, renderer),
                 "description": renderer.description(page),
-                "keywords": page.keywords,
+                "keywords": keywords,
                 "text": searchable_text(renderer.pages_html[page.id]),
             }
         )
