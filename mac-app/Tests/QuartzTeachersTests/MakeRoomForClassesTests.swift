@@ -98,6 +98,30 @@ final class MakeRoomForClassesTests: XCTestCase {
         XCTAssertTrue(names.contains("Unit 1, Day 3.md"), "The later day should have been renumbered: \(names)")
     }
 
+    /// Ruling 221.8: the whole reply says once that the new page is hidden
+    /// until it is published, once to look the section over, and still says
+    /// that a copy was made, for one page and for several.
+    /// MUST FAIL with either sentence said a second time after the answer.
+    @MainActor
+    func testTheReplySaysEachThingAboutTheNewPagesOnce() async throws {
+        for count in [1, 2] {
+            let made = try AssistFixture.makeRunner()
+            defer { try? FileManager.default.removeItem(at: made.root) }
+            try seedAUnit(in: made.course)
+
+            let said: String = await run(
+                made.runner, "make_room_for_classes",
+                ["course": "ICS3U", "section": 1, "unit": 1, "atDay": 2, "howMany": count]
+            )
+
+            XCTAssertEqual(times("hidden", in: said), 1, said)
+            XCTAssertEqual(times(AssistWording.madeRoomNewPagesAreHidden(count: count), in: said), 1, said)
+            XCTAssertEqual(times(AssistWording.lookTheSectionOverBeforePublishing, in: said), 1, said)
+            XCTAssertEqual(times(AssistWording.otherClassesMoved, in: said), 1, said)
+            XCTAssertEqual(times("The course was backed up before", in: said), 1, said)
+        }
+    }
+
     /// The undo caveat is said whenever other classes moved.
     ///
     /// Taking this back page by page would leave a section half-renumbered —
@@ -114,14 +138,10 @@ final class MakeRoomForClassesTests: XCTestCase {
             ["course": "ICS3U", "section": 1, "unit": 1, "atDay": 2]
         )
 
-        // The reply's caveat is the contract's REPLY form followed by the
-        // make-room tail, both by name: no copy of the caveat is typed inline
+        // The contract's sentence, by name: no copy of it is typed inline
         // anywhere any more (#185).
         XCTAssertTrue(
-            said.contains(
-                "\n\n" + AssistWording.otherClassesMoved + " "
-                + AssistWording.lookTheSectionOverBeforePublishing
-            ),
+            said.contains("\n\n" + AssistWording.otherClassesMoved),
             "It must say the undo will not help, and where the way out is: \(said)"
         )
 
@@ -226,10 +246,7 @@ final class MakeRoomForClassesTests: XCTestCase {
         )
 
         XCTAssertTrue(
-            said.contains(
-                "\n\n" + AssistWording.otherClassesMoved + " "
-                + AssistWording.lookTheSectionOverBeforePublishing
-            ),
+            said.contains("\n\n" + AssistWording.otherClassesMoved),
             "Later classes moved, so the teacher must be told the undo will not help: \(said)"
         )
     }
@@ -249,6 +266,11 @@ final class MakeRoomForClassesTests: XCTestCase {
         try AssistFixture.write(
             page: "Unit 1, Day 2", publish: "false", date: "2026-09-10", body: "two", in: course
         )
+    }
+
+    /// How many times `text` says `sentence`.
+    private func times(_ sentence: String, in text: String) -> Int {
+        return text.components(separatedBy: sentence).count - 1
     }
 
     @MainActor
