@@ -6933,7 +6933,14 @@ The rules are `shared-rules.json` → `referenceCourses.importing.zips`.
   sheet a folder goes to. The number of files, what they unpack to, the room,
   the names and any link are read from the zip's own listing before anything
   is written. The opened folder is removed when the sheet closes; the zip is
-  only ever read.
+  only ever read. It is unpacked here file by file, not by .NET's
+  `ExtractToDirectory`, because that cannot be stopped; Cancel, Escape and the
+  window's closing stop it between two blocks.
+- **What a quit leaves is swept at the next launch** (`SweepLeftovers`). The
+  mac has no such sweep: its system empties the temporary folder and Windows
+  does not. A folder in use has a file beside it held open by its process, so
+  the system itself says whether the process is gone. Rejected: a process
+  number in the name, which Windows gives out again.
 - **Two buttons, not one picker.** Windows has a picker for folders and another
   for files, and neither offers both, so Import Courses for Reference… first
   shows the contract's `chooserMessage` with a button for each. Rejected: two
@@ -7029,7 +7036,14 @@ tested without a window; `SidebarPane.ReferenceGroups.cs` draws it.
   a made group's is by its id, so a rename keeps it.
 - **Remove Group asks nothing**, because Undo brings it back. It is greyed while
   one of its courses is busy or open in Obsidian, and Redo Remove Group is
-  greyed the same way. A deploy it turned off gets its band per course
+  greyed the same way. Busy is `ReferenceGroupActions.IsBusy`, not Remove
+  Course's rule, which here looks only at a copy.
+- **The caller of `RemoveReferenceGroup` looks at what is busy, and the removal
+  holds each course before it starts** (#1127): `UndoHeldLeases.Take` for all
+  of them, a second look, and the hold kept to the end. Each folder is listed
+  for the step only after every course is zipped, so a change made in between
+  would be in the listing and not in the archive.
+- **Bands.** A deploy it turned off gets its band per course
   (`RemovalBannerMove.After` answers a list).
 - **Every window redraws on `ReferenceShelfStore.Changed`.**
 - **Restore from Backup when its course is gone** clears a placement left

@@ -95,6 +95,26 @@ public class NewReferenceCourseUiTests
         }
     }
 
+    /// <summary>#1146, on Windows: in New Course the club box follows the code as it is typed with real keys, and a suggestion picked is read the same way.</summary>
+    [UiFact]
+    public void InNewCourseTheClubBoxFollowsTheCodeTypedAndPicked()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        NewCourseWizardUiTests.OpenWizard(app);
+        TypeTheCode(app, "chem");
+        Assert.True(Becomes(() => app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked == true), "a club's code did not tick the box");
+        TypeTheCode(app, "SCH3U");
+        Assert.True(Becomes(() => app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked == false), "a course's code left the box ticked");
+
+        TypeTheCode(app, "chem");
+        FlaUI.Core.Input.Keyboard.Press(FlaUI.Core.WindowsAPI.VirtualKeyShort.DOWN);
+        FlaUI.Core.Input.Keyboard.Press(FlaUI.Core.WindowsAPI.VirtualKeyShort.ENTER);
+        Assert.True(Becomes(() => app.Find("newCourseCodeBox", "the course-code picker")
+                .FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit))?.Patterns.Value.Pattern.Value.Value is { Length: 5 }),
+            "no suggestion was picked");
+        Assert.True(Becomes(() => app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked == false), "the course picked was read as a club");
+    }
+
     /// <summary>#1144, #1146: a teacher's own tick of the club box is theirs, and a club is never kept for reference.</summary>
     [UiFact]
     public void TickingTheClubBoxClearsTheReferenceBox()

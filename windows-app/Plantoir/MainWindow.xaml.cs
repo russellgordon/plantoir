@@ -361,6 +361,9 @@ public sealed partial class MainWindow : Window
             // the rename and deploy notices.
             try { Sidebar.LetGoOfOpenMenusAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: an open menu could not let go: {ex.Message}"); }
+            // #823: a zip opened for an import goes with the window that was reading it.
+            try { Sidebar.LetGoOfTheZipAsTheWindowCloses(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: an opened zip could not be removed: {ex.Message}"); }
             // #1008: with the window goes the only Cancel its wait for Obsidian has.
             try { Sidebar.CancelTheObsidianWaitAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the wait for Obsidian could not be cancelled: {ex.Message}"); }

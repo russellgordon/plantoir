@@ -230,6 +230,62 @@ public sealed class ReferenceZipSourceTests : IDisposable
         ReferenceZipSource.Remove(opened.OpenedInto);
     }
 
+    /// <summary>Cancel while the zip is being opened: nothing is left, nothing is said, no trail line.</summary>
+    [Fact]
+    public void AStopWhileAZipIsOpenedRemovesWhatWasUnpackedAndSaysNothing()
+    {
+        string zip = Make("backupOfALiveCourse");
+        using var stop = new CancellationTokenSource();
+        // The room is asked before anything is unpacked: the stop lands there,
+        // and is seen before the first file.
+        ReferenceZipSource.Outcome opened = ReferenceZipSource.Open(zip, Courses, OpenedHere, _ => { stop.Cancel(); return PlentyOfRoom; }, stop.Token);
+        Assert.True(opened.WasStopped);
+        Assert.Null(opened.Refusal);
+        Assert.Null(opened.CourseFolder);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(OpenedHere));
+        Assert.False(File.Exists(TrailPath));
+    }
+
+    /// <summary>What a quit left is removed at the next start; a folder an import is still reading is not.</summary>
+    [Fact]
+    public void TheSweepRemovesWhatAQuitLeftAndLeavesAFolderInUse()
+    {
+        ReferenceZipSource.Outcome opened = Open(Make("backupOfALiveCourse"));
+        string left = Path.Combine(OpenedHere, ReferenceZipSource.OpenedFolderPrefix + "left-by-a-quit");
+        Directory.CreateDirectory(Path.Combine(left, "ICS3U"));
+        File.WriteAllText(Path.Combine(left, "ICS3U", "course_config.json"), Settings);
+        string teachers = Path.Combine(OpenedHere, "Notes");
+        Directory.CreateDirectory(teachers);
+
+        Assert.Equal(1, ReferenceZipSource.SweepLeftovers(OpenedHere));
+
+        Assert.False(Directory.Exists(left));
+        Assert.True(Directory.Exists(teachers));
+        Assert.True(File.Exists(Path.Combine(opened.CourseFolder!, "course_config.json")), "the sweep took a folder in use");
+        ReferenceZipSource.Remove(opened.OpenedInto);
+        Assert.Equal(teachers, Assert.Single(Directory.GetFileSystemEntries(OpenedHere)));
+    }
+
+    [Fact]
+    public void AnUnpackedPageKeepsItsDateAndSizesPastANumberAreFarTooLarge()
+    {
+        var september = new DateTimeOffset(2024, 9, 10, 9, 0, 0, TimeSpan.Zero);
+        string zip = AZip("dated", archive =>
+        {
+            Put(archive, "ICS3U/course_config.json", Settings);
+            ZipArchiveEntry page = archive.CreateEntry("ICS3U/section1/index.md");
+            page.LastWriteTime = september;
+            using var writer = new StreamWriter(page.Open());
+            writer.Write("# Section 1\n");
+        });
+        ReferenceZipSource.Outcome opened = Open(zip);
+        Assert.Equal(september.DateTime, File.GetLastWriteTime(Path.Combine(opened.CourseFolder!, "section1", "index.md")));
+        ReferenceZipSource.Remove(opened.OpenedInto);
+
+        Assert.Equal(long.MaxValue, ReferenceZipSource.Total([long.MaxValue, 5]));
+        Assert.Equal(12, ReferenceZipSource.Total([5, 7]));
+    }
+
     [Fact]
     public void OnlyAFolderAZipWasOpenedIntoIsEverRemoved()
     {

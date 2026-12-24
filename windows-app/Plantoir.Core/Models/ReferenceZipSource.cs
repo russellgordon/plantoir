@@ -19,7 +19,7 @@ public static class ReferenceZipSource
     // ---- The shapes ----------------------------------------------------------------
 
     /// <summary>A zip opened (its course folder, and the folder it was opened into, to be handed to <see cref="Remove"/> when the import ends), or the sentence refusing it.</summary>
-    public sealed record Outcome(string? CourseFolder, string? OpenedInto, string? Refusal);
+    public sealed record Outcome(string? CourseFolder, string? OpenedInto, string? Refusal, bool WasStopped = false);
 
     public enum SizeTrouble { TooManyFiles, FarLargerThanACourse, NeedsMoreRoom }
 
@@ -75,13 +75,24 @@ public static class ReferenceZipSource
     /// <param name="coursesDirectory">Where the course will be copied, for the room it needs there.</param>
     /// <param name="into">The system's temporary folder; a test's own in a test.</param>
     /// <param name="freeSpace">The free room on a folder's disk; a test's own in a test.</param>
-    public static Outcome Open(string zipPath, string coursesDirectory, string? into = null, Func<string, long>? freeSpace = null)
+    public static Outcome Open(string zipPath, string coursesDirectory, string? into = null, Func<string, long>? freeSpace = null, CancellationToken stop = default)
     {
         string zipName = Path.GetFileName(zipPath);
         string opened = Path.Combine(into ?? Path.GetTempPath(), OpenedFolderPrefix + Guid.NewGuid().ToString("D"));
         string? refusal;
         string? course = null;
-        try { refusal = OpenInto(opened, zipPath, zipName, coursesDirectory, freeSpace ?? FreeBytes, out course); }
+        try
+        {
+            SayInUse(opened);
+            refusal = OpenInto(opened, zipPath, zipName, coursesDirectory, freeSpace ?? FreeBytes, stop, out course);
+            stop.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancel, or the window closed: nothing is said.
+            Remove(opened);   // what was unpacked goes
+            return new Outcome(null, null, null, WasStopped: true);
+        }
         catch (SharedMediaProblem problem) when (problem.Case is SharedMediaProblemCase.MediaNotPutBack or SharedMediaProblemCase.ListUnreadable)
         {
             refusal = problem.Message;
@@ -97,15 +108,16 @@ public static class ReferenceZipSource
     }
 
     /// <summary>The sentence refusing the zip, or null with <paramref name="course"/> the one course folder in it.</summary>
-    private static string? OpenInto(string opened, string zipPath, string zipName, string coursesDirectory, Func<string, long> freeSpace, out string? course)
+    private static string? OpenInto(string opened, string zipPath, string zipName, string coursesDirectory, Func<string, long> freeSpace,
+                                    CancellationToken stop, out string? course)
     {
         course = null;
         using (ZipArchive zip = ZipFile.OpenRead(zipPath))
         {
             var entries = zip.Entries;
-            long unpacked = entries.Sum(entry => entry.Length);
+            long unpacked = Total(entries.Select(entry => entry.Length));
             string openedOn = Path.GetDirectoryName(opened)!;
-            SizeTrouble? trouble = SizeTroubleOf(entries.Count, unpacked, entries.Sum(entry => entry.CompressedLength),
+            SizeTrouble? trouble = SizeTroubleOf(entries.Count, unpacked, Total(entries.Select(entry => entry.CompressedLength)),
                 freeSpace(openedOn), freeSpace(coursesDirectory), sameDisk: SameDisk(openedOn, coursesDirectory));
             if (trouble is SizeTrouble.NeedsMoreRoom) return ReferenceImport.ZipNeedsMoreRoom(zipName, ReferenceImport.Size(unpacked));
             if (trouble is not null) return ReferenceImport.ZipIsFarLargerThanACourse(zipName);
@@ -113,7 +125,8 @@ public static class ReferenceZipSource
             if (!NamesStayInside(entries.Select(entry => entry.FullName).ToList()) || entries.Any(entry => IsALink(entry.ExternalAttributes)))
                 return ReferenceImport.ZipIsNotSafeToOpen(zipName);
             Directory.CreateDirectory(opened);
-            ZipFile.ExtractToDirectory(zipPath, opened);
+            // From the archive just checked, never the file opened a second time.
+            foreach (ZipArchiveEntry entry in entries) Unpack(entry, opened, stop);
         }
 
         var atTheTop = Directory.EnumerateFileSystemEntries(opened)
@@ -124,6 +137,54 @@ public static class ReferenceZipSource
         PutPicturesBack(zipPath, zipName, opened, atTheTop[0]);
         course = atTheTop[0];
         return null;
+    }
+
+    /// <summary>The sizes added up; past what a number holds is "too many", never an error.</summary>
+    internal static long Total(IEnumerable<long> sizes)
+    {
+        long total = 0;
+        foreach (long size in sizes)
+        {
+            if (size > long.MaxValue - total) return long.MaxValue;
+            total += size;
+        }
+        return total;
+    }
+
+    /// <summary>
+    /// One file or folder of the zip, written inside <paramref name="opened"/>
+    /// with its own date (a school year is suggested from the pages' dates). A
+    /// stop is seen between two blocks, so a large film does not hold Cancel up.
+    /// A character Windows allows in no name is written "_", as .NET's own unpacking does.
+    /// </summary>
+    private static void Unpack(ZipArchiveEntry entry, string opened, CancellationToken stop)
+    {
+        stop.ThrowIfCancellationRequested();
+        char[] notAllowed = Path.GetInvalidFileNameChars();
+        IEnumerable<string> parts = entry.FullName.Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => string.Concat(part.Select(letter => notAllowed.Contains(letter) ? '_' : letter)));
+        string destination = Path.GetFullPath(Path.Combine([opened, .. parts]));
+        if (entry.FullName.EndsWith('/'))
+        {
+            Directory.CreateDirectory(destination);
+            return;
+        }
+        if (!destination.StartsWith(Path.GetFullPath(opened) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("a name leads outside the folder");
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        using (Stream from = entry.Open())
+        using (var to = new FileStream(destination, FileMode.CreateNew))
+        {
+            byte[] block = new byte[1_048_576];
+            int read;
+            while ((read = from.Read(block, 0, block.Length)) > 0)
+            {
+                stop.ThrowIfCancellationRequested();
+                to.Write(block, 0, read);
+            }
+        }
+        try { File.SetLastWriteTime(destination, entry.LastWriteTime.DateTime); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
     }
 
     private static bool HoldsACourse(string folder) => File.Exists(Path.Combine(folder, ReferenceImport.ConfigFileName));
@@ -149,6 +210,54 @@ public static class ReferenceZipSource
     {
         if (openedInto is null || !Path.GetFileName(openedInto).StartsWith(OpenedFolderPrefix, StringComparison.Ordinal)) return;
         ReferenceStaging.Remove(openedInto);
+        FileStream? sign;
+        lock (Gate) InUse.Remove(openedInto, out sign);
+        sign?.Dispose();
+    }
+
+    // ---- What a quit or a crash left ------------------------------------------------
+
+    private static readonly object Gate = new();
+
+    /// <summary>The folders this copy has opened, each with a file beside it held open until the folder is removed.</summary>
+    private static readonly Dictionary<string, FileStream> InUse = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The file that says a folder is in use, held by this process alone. The
+    /// system lets it go and deletes it when the process ends, however it
+    /// ends, so no process number is read and none can be mistaken.
+    /// </summary>
+    private static FileStream TakeTheSign(string opened) =>
+        new(opened + ".in-use", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+
+    /// <summary>Said BEFORE the folder is made, so a sweep in another copy never finds one without it.</summary>
+    private static void SayInUse(string opened)
+    {
+        FileStream sign = TakeTheSign(opened);
+        lock (Gate) InUse[opened] = sign;
+    }
+
+    /// <summary>
+    /// Removes the opened folders no live copy of Plantoir is using, left by a
+    /// quit, a crash or a power cut while an import was up; how many went.
+    /// Windows does not empty its temporary folder. Run once a launch, off the UI thread.
+    /// </summary>
+    public static int SweepLeftovers(string? into = null)
+    {
+        int swept = 0;
+        List<string> found;
+        try { found = Directory.EnumerateDirectories(into ?? Path.GetTempPath(), OpenedFolderPrefix + "*").ToList(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return 0; }
+        foreach (string folder in found)
+        {
+            try
+            {
+                using FileStream sign = TakeTheSign(folder);
+                if (ReferenceStaging.Remove(folder)) swept++;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // in use
+        }
+        return swept;
     }
 
     /// <summary>The mac's <c>zipTrailLine</c>: the zip by its file name, and the sentence shown.</summary>

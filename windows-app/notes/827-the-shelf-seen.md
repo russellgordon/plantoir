@@ -9,3 +9,4 @@ Started 00:34 on 2026-12-24; hard stop 04:34. Branch `issue/827-reference-shelf-
 - The four ledger entries under #823 and #827 are gone.
 - Must-fail rows: `vm-tools/guest/827-seen-win-mustfail.json`.
 - The course's Undo step says `newCourse`, as #823's first piece did. The mac's `newCourseForReference` stays in the ledger under its own entry.
+- After the review (`2026-12-23-night-review-827-seen-win.md`), also written, not built: its four MEDIUMs and LOWs 3 to 5. Left: LOW 1 (the contract's sentence with `{machine}` needs the mac's code changed with it), LOW 2 (waits for the picture), LOW 6 (the mac refuses too).

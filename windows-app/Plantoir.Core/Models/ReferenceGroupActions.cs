@@ -91,6 +91,18 @@ public static class ReferenceGroupActions
     // ---- Remove Group --------------------------------------------------------------
 
     /// <summary>
+    /// Whether a course keeps its group from being removed
+    /// (<c>groups.whereItIsOffered</c>): it is being previewed, deployed or
+    /// copied, or anything else holds it, in this copy of Plantoir or another
+    /// program (the mac's <c>CourseActivity.courseIsBusy</c>). Not Remove
+    /// Course's own rule, which on Windows looks at a copy alone.
+    /// </summary>
+    public static bool IsBusy(string workingFolder, string courseCode) =>
+        CourseActivity.BusyReason(workingFolder, courseCode) is not null
+        || CourseActivity.IsBeingDeployed(workingFolder, courseCode)
+        || Undo.UndoLeaseCheck.IsAnyHeld([Undo.UndoStepLease.ForWork(workingFolder, courseCode, 0)], Undo.UndoHoldsInThisCopy.Now());
+
+    /// <summary>
     /// Whether Remove Group can be chosen (<c>groups.whereItIsOffered</c>):
     /// never while the groups cannot be changed, while it is already being
     /// removed, while any of its courses <paramref name="isBusy"/>, or while

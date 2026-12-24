@@ -330,6 +330,18 @@ public partial class App : Application
             catch (Exception ex) { LogDiagnostic($"index prune: {ex.Message}"); }
         });
 
+        // #823: a zip opened for Import Courses for Reference… that a quit or a
+        // crash left in the temporary folder, whole course and all.
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                int removed = ReferenceZipSource.SweepLeftovers();
+                if (removed > 0) LogDiagnostic($"Removed {removed} opened zip folder(s) an import left behind");
+            }
+            catch (Exception ex) { LogDiagnostic($"opened zip sweep: {ex.Message}"); }
+        });
+
         string rawArgs = args.Arguments ?? "";
         string[] cmdArgs = Environment.GetCommandLineArgs();
 

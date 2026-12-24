@@ -413,7 +413,7 @@ public sealed partial class SidebarPane
     }
 
     /// <summary>A dialog with a bar measured in BYTES (or moving with nothing measured), closed by its owner. No line names a size (785b-7).</summary>
-    private static (ContentDialog Dialog, Action<long, long> Report) WorkingDialog(string title, string? stopText = null, Action? stop = null, bool measured = true)
+    private static (ContentDialog Dialog, Action<long, long> Report) WorkingDialog(string title, string? stopText = null, Action? stop = null, bool measured = true, string? reading = null)
     {
         var bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = 0, MinWidth = 320, IsIndeterminate = !measured };
         var dialog = new ContentDialog
@@ -421,6 +421,7 @@ public sealed partial class SidebarPane
             Title = title,
             Content = new StackPanel { Spacing = 8, Children = { bar } },
         };
+        if (reading is not null) ((StackPanel)dialog.Content).Children.Insert(0, new TextBlock { Text = reading, TextWrapping = TextWrapping.Wrap });
         if (stopText is not null && stop is not null)
         {
             dialog.CloseButtonText = stopText;
@@ -490,22 +491,54 @@ public sealed partial class SidebarPane
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
         string coursesDirectory = Workspace.CoursesDirectory();
-        var working = WorkingDialog(ReferenceImport.Title, measured: false);
+        // Cancel, Escape and the window's closing all stop it the same way.
+        using var stop = new CancellationTokenSource();
+        _zipImport = stop;
+        var working = WorkingDialog(ReferenceImport.Title, "Cancel", stop.Cancel, measured: false, reading: BackupItem.NameAsShown(Path.GetFileName(zipPath)));
         var showing = ShowDialogSafelyAsync(working.Dialog);
         ReferenceZipSource.Outcome opened;
-        try { opened = await Task.Run(() => ReferenceZipSource.Open(zipPath, coursesDirectory)); }
+        try { opened = await Task.Run(() => ReferenceZipSource.Open(zipPath, coursesDirectory, stop: stop.Token)); }
+        catch { _zipImport = null; throw; }
         finally { working.Dialog.Hide(); await showing; }
         try
         {
-            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-            if (opened.CourseFolder is { } course) await ImportFrom(course, sourceName: Path.GetFileName(zipPath));
+            _openedZip = opened.OpenedInto;
+            if (opened.WasStopped || stop.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            if (opened.CourseFolder is { } course) await ImportFrom(course, sourceName: Path.GetFileName(zipPath), openedZip: opened.OpenedInto, closing: stop.Token);
             else await ShowError(ReferenceImport.Title, opened.Refusal ?? ReferenceImport.ZipCouldNotBeOpened(Path.GetFileName(zipPath)));
         }
-        finally { await Task.Run(() => ReferenceZipSource.Remove(opened.OpenedInto)); }
+        finally
+        {
+            _zipImport = null;
+            _openedZip = null;
+            await Task.Run(() => ReferenceZipSource.Remove(opened.OpenedInto));
+        }
+    }
+
+    /// <summary>What this window's import from a zip is stopped by, while one is up.</summary>
+    private CancellationTokenSource? _zipImport;
+
+    /// <summary>The folder that zip was opened into, while the sheet is up.</summary>
+    private string? _openedZip;
+
+    /// <summary>Whether courses are being copied out of that folder now; the copy then removes it as it ends.</summary>
+    private bool _zipIsBeingCopied;
+
+    /// <summary>
+    /// The window closes with an import from a zip up (#823): it is stopped,
+    /// and what was unpacked is removed here, before the process can end, not
+    /// after a dialog that will never answer. While the zip is still being
+    /// unpacked or copied that work removes it as it stops; whatever a quit
+    /// cuts short goes at the next start (<see cref="ReferenceZipSource.SweepLeftovers"/>).
+    /// </summary>
+    internal void LetGoOfTheZipAsTheWindowCloses()
+    {
+        _zipImport?.Cancel();
+        if (!_zipIsBeingCopied) ReferenceZipSource.Remove(_openedZip);
     }
 
     /// <summary>The sheet for the courses in <paramref name="chosen"/>, then the import. <paramref name="sourceName"/> is what the trail says they came from.</summary>
-    private async Task ImportFrom(string chosen, string sourceName)
+    private async Task ImportFrom(string chosen, string sourceName, string? openedZip = null, CancellationToken closing = default)
     {
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
@@ -581,7 +614,7 @@ public sealed partial class SidebarPane
 
         var requests = rows.Where(r => r.Tick.IsChecked == true && r.Course.Problem is null)
             .Select(r => new ReferenceImport.Request(r.Course, ChosenYear(r.Year))).ToList();
-        using var stop = new CancellationTokenSource();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(closing);
         var working = WorkingDialog(ReferenceImport.Copying(CourseCodeValidator.Normalize(requests[0].Course.CourseCode)), "Stop", stop.Cancel);
         var showing = ShowDialogSafelyAsync(working.Dialog);
         List<ReferenceImport.Outcome> outcomes;
@@ -597,10 +630,14 @@ public sealed partial class SidebarPane
         var shelf = ReferenceCourse.Shelf(Workspace.Courses, Today, ShelfNow().Arrangement);
         try
         {
-            outcomes = await Task.Run(() => ReferenceImport.ImportCourses(requests, coursesDirectory,
-                existingCodes, shelf, sourceName, progress, stop.Token));
+            _zipIsBeingCopied = openedZip is not null;
+            outcomes = await Task.Run(() =>
+            {
+                try { return ReferenceImport.ImportCourses(requests, coursesDirectory, existingCodes, shelf, sourceName, progress, stop.Token); }
+                finally { if (closing.IsCancellationRequested) ReferenceZipSource.Remove(openedZip); }
+            });
         }
-        finally { working.Dialog.Hide(); await showing; }
+        finally { _zipIsBeingCopied = false; working.Dialog.Hide(); await showing; }
 
         Workspace.Reload();
         _window.ApplyState();

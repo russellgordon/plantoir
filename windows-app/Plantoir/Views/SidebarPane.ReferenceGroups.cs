@@ -238,8 +238,7 @@ public sealed partial class SidebarPane
         ReferenceShelf.Reading shelf = ShelfNow();
         return ReferenceGroupActions.MayRemove(shelf, GroupsBeingRemoved.Contains(folder + "|" + groupId),
             ReferenceGroupActions.CoursesIn(groupId, Workspace.Courses, shelf.Arrangement, Today),
-            course => RestoreWaits(course.Code)
-                      || !SubjectMenuRules.Enabled(_window.SituationFor(new SidebarSelection.CourseItem(course.Code))).Contains(SubjectMenuRules.Item.RemoveCourse),
+            course => RestoreWaits(course.Code) || ReferenceGroupActions.IsBusy(folder, course.Code),
             ObsidianFigureAddOnsOffer.VaultsOpen(FolderActions.ObsidianIsRunning, FolderActions.ReadObsidianRegistry()));
     }
 
