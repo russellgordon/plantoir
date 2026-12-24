@@ -2093,8 +2093,7 @@ nonisolated enum ActivityTrail {
         return line
     }
 
-    /// The words for `pageSettingsLeftAsTheyWere`: what was being done, and
-    /// how many pages — never which.
+    /// `classCopyNotMade`: the page the copy would have become held a lesson.
     static func copyPlaceTakenLine(noun: ClassNoun) -> String {
         return "did not copy a \(noun.singular) — the page the copy would have become still held a lesson, "
              + "and other \(noun.plural) may already have moved"
@@ -2116,6 +2115,8 @@ nonisolated enum ActivityTrail {
         return "re-dating \(noun.plural)"
     }
 
+    /// The words for `pageSettingsLeftAsTheyWere`: what was being done, and
+    /// how many pages — never which.
     static func pageSettingsLeftAsTheyWereLine(act: String, pages: Int) -> String {
         let counted: String = pages == 1 ? "1 page" : "\(pages) pages"
         return "left the settings of \(counted) as they were while \(act): no room at the top for a new setting"

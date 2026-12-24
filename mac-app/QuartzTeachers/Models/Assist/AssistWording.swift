@@ -3180,7 +3180,7 @@ nonisolated enum AssistWording {
     }
 
     /// A re-date's clause for "Earlier, you …" (`undid`).
-    static func undoneReDated(classes count: Int, noun: ClassNoun = .class) -> String {
+    static func undoneReDated(classes count: Int, noun: ClassNoun) -> String {
         if count == 0 {
             return "re-dated what the \(noun.plural) use"
         }

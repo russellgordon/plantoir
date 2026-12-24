@@ -20,7 +20,8 @@ SAYS_CLASS = re.compile(r"\b[Cc]lass(es)?\b")
 # braces is a placeholder, not a word a teacher reads. Nor is a menu named by
 # its own title for each noun, or a folder in an example path.
 NOT_THE_NOUN = re.compile(r"class website(s|\(s\))?|\{class\}|“All Classes”|\{Section\|Classes\|Meetings\}|/Classes/")
-WHOLE_TABLES = ("copyingAPageBetweenCourses.wording", "courseSettingsWording", "linksChecklist.wording")
+WHOLE_TABLES = ("copyingAPageBetweenCourses.wording", "courseSettingsWording", "linksChecklist.wording",
+                "undo.wording")
 
 
 def says_class(text: str) -> bool:

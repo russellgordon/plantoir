@@ -360,6 +360,8 @@ final class UndoSweepFindingsTests: XCTestCase {
             "keptBesideIt": JournaledStepError.keptSentence(place: "{place}", kept: "{kept}"),
             "classDatesRememberedTitle": SectionTimetableStore.Problem.rememberedTitle("{code}", 0)
                 .replacingOccurrences(of: "Section 0", with: "Section {number}"),
+            "classDatesRememberedTitleForAMeeting": SectionTimetableStore.Problem.rememberedTitle("{code}", 0, noun: .meeting)
+                .replacingOccurrences(of: "Section 0", with: "Section {number}"),
             "classDatesKeptLead": SectionTimetableStore.Problem.keptLead,
             "classDatesKeptBesideIt": SectionTimetableStore.Problem.keptSentence(place: "{place}", kept: "{kept}"),
             "rolloverDidNotHappen": AssistToolRunner.RolloverStoppedAfterARecordMoved.didNotHappen(

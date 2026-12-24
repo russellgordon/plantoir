@@ -3930,8 +3930,8 @@ struct ScheduledDeployPlan {
         return MultiDestinationDeployRunner.joinedWithAnd(destinations)
     }
 
-    /// The whole plan, in words meant to be read aloud.
-    /// The class form, which the assistant's model reads (#267); the teacher
+    /// The whole plan, in words meant to be read aloud, in the class form,
+    /// which the assistant's model reads (#267); the teacher
     /// reads `describe(noun:)` in the course's own.
     var description: String {
         return describe(noun: .class)

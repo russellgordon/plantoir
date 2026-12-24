@@ -362,6 +362,7 @@ final class AssistChangeHistory {
             return AssistUndoResult(
                 description: AssistWording.nothingToUndo,
                 whatHappened: "",
+                whatHappenedForTheTeacher: "",
                 restored: [],
                 alreadyBack: [],
                 skipped: [],

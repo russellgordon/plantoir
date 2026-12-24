@@ -4010,7 +4010,7 @@ public sealed partial class AssistWorkspace
     /// no contract key holds them. An outside assistant's "undo that" says
     /// it back.
     /// </summary>
-    internal static string WhatAReDateDid(int classes, ClassNoun noun = ClassNoun.Class)
+    internal static string WhatAReDateDid(int classes, ClassNoun noun)
     {
         string one = ClassPageSchemes.Say(noun, "class", "meeting");
         string several = ClassPageSchemes.Say(noun, "classes", "meetings");
@@ -4043,8 +4043,8 @@ public sealed partial class AssistWorkspace
         }
 
         // Named again once the classes it wrote are counted.
-        using var recording = UndoHistory.Record(_undo, WhatAReDateDid(0));
-        recording.Describe(WhatAReDateDid(0), WhatAReDateDid(0, course.Configuration.ClassNoun));
+        using var recording = UndoHistory.Record(_undo, WhatAReDateDid(0, ClassNoun.Class));
+        recording.Describe(WhatAReDateDid(0, ClassNoun.Class), WhatAReDateDid(0, course.Configuration.ClassNoun));
         string tail = SiblingTimeAndOffset(course, section, ClassPages(course, section));
         var classPaths = new HashSet<string>(
             plan.Dates.Select(d => d.RelativePath), StringComparer.OrdinalIgnoreCase);
@@ -4165,7 +4165,7 @@ public sealed partial class AssistWorkspace
         // holding the records and set-aside leftovers (AssistToolRunner
         // 5516-5521, finishTheWebsite); the run file's ruling. From the menu
         // the mac keeps one, under the rollover's name (5488-5510).
-        recording.Describe(WhatAReDateDid(classesGivenADate), WhatAReDateDid(classesGivenADate, course.Configuration.ClassNoun));
+        recording.Describe(WhatAReDateDid(classesGivenADate, ClassNoun.Class), WhatAReDateDid(classesGivenADate, course.Configuration.ClassNoun));
         recording.NameTheSection(course.Code, section);
         if (isARollover && SpeaksFromTheMenu)
             DoneAsTheMenusRollover(recording);

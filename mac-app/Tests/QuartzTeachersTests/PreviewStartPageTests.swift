@@ -345,7 +345,8 @@ final class PreviewStartPageTests: XCTestCase {
             let held: Bool = try XCTUnwrap(testCase["modifierHeld"] as? Bool)
             let request: PreviewStartPage.Request = PreviewStartPage.Request(
                 opensAt: PreviewStartPage.opensAt(setting: setting, optionHeld: held),
-                frontPageWasJustChanged: try XCTUnwrap(testCase["frontPageWasJustChanged"] as? Bool)
+                frontPageWasJustChanged: try XCTUnwrap(testCase["frontPageWasJustChanged"] as? Bool),
+                noun: .class
             )
             let remembered: String? = PreviewStartPageTests.text(testCase["remembered"])
             var answer: PreviewStartPage.PageAnswer?

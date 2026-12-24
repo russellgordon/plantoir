@@ -253,6 +253,8 @@ final class ClubWordsTests: XCTestCase {
             AssistWording.publishStoppedPartWay(what: "the meetings and the copy", problem: "the disk is full")
         )
         XCTAssertEqual(what.inTheCoursesWords(said, noun: .class), said)
+        XCTAssertEqual(AssistWording.PartWayWhat.theCopyOfTheClass.said(noun: .meeting), "the copy of the meeting")
+        XCTAssertEqual(AssistWording.PartWayWhat.theCopyOfTheClass.said(noun: .class), "the copy of the class")
         XCTAssertEqual(what.inTheCoursesWords("Nothing was changed: x", noun: .meeting), "Nothing was changed: x")
     }
 

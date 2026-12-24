@@ -965,7 +965,7 @@ public sealed class UndoRolloverStepTests : IDisposable
     [InlineData(1, "re-dated 1 class and what they use")]
     [InlineData(14, "re-dated 14 classes and what they use")]
     public void AReDatesNameForTodayCountsTheClassesReDated(int classes, string name) =>
-        Assert.Equal(name, AssistWorkspace.WhatAReDateDid(classes));
+        Assert.Equal(name, AssistWorkspace.WhatAReDateDid(classes, ClassNoun.Class));
 
     /// <summary>
     /// The dates already right and last year's record open in another program

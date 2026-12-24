@@ -190,7 +190,7 @@ struct CourseSettingsView: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } header: {
-                        FormSectionHeader("\(configuration.classNoun.singularCapitalized) Pages")
+                        FormSectionHeader(configuration.classNoun == .meeting ? "Meeting Pages" : "Class Pages")
                     }
                 }
 

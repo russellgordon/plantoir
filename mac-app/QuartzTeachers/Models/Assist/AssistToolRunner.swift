@@ -5663,7 +5663,7 @@ final class AssistToolRunner {
                     schedule = try await makeTheRolloverStep(step, planned)
                 } catch {
                     return AssistToolOutcome.refused(saidWhenTheRolloverStopped(
-                        error, what: .other("the section's record and website"), course: asked.located.course,
+                        error, what: "the section's record and website", course: asked.located.course,
                         sectionNumber: asked.located.sectionNumber
                     ))
                 }

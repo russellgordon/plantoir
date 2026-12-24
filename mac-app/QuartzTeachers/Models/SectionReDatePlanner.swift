@@ -353,7 +353,7 @@ enum SectionReDatePlanner {
 
         // The undo line names what MOVED (#343), not every class in the section.
         let change: AssistChange = AssistChange(
-            whatHappened: AssistWording.undoneReDated(classes: classesReDated),
+            whatHappened: AssistWording.undoneReDated(classes: classesReDated, noun: .class),
             whatHappenedForTheTeacher: AssistWording.undoneReDated(
                 classes: classesReDated, noun: course.configuration.classNoun
             ),

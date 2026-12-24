@@ -59,7 +59,7 @@ The parts come in this order.
 | {{control:courseSettingsSidebarVisibilityPart}} | A table with three columns: {{control:sidebarVisibilityHideColumn}}, {{control:sidebarVisibilityExpandableColumn}} and {{control:sidebarVisibilityFolderOrFileColumn}}. Each folder or file has a row, with a tick box in the first two columns. |
 | {{control:courseSettingsSectionSettingsPart}} | How each section's website looks. The {{control:sectionSettingsFor}} button chooses the section. This part also has the {{control:sectionSettingsAdvanced}} fold-down. |
 
-A club has one more part, {{control:courseSettingsClassPagesPart}}, after the first. It shows the words chosen when the club was made, and they cannot be changed there. A club's first part also has a field for its short label.
+A club has one more part, {{control:courseSettingsMeetingPagesPart}}, after the first. It is named {{control:courseSettingsClassPagesPart}} if the club calls a meeting a class. It shows the words chosen when the club was made, and they cannot be changed there. A club's first part also has a field for its short label.
 
 {{picture:course-settings-2}}
 alt: The Content Structure and Marks parts of a course's settings, with the lists of shared folders and the folders whose work counts for marks.

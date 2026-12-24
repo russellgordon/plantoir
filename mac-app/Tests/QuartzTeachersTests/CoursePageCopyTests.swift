@@ -691,7 +691,7 @@ final class CoursePageCopyTests: XCTestCase {
         for reason in reasons {
             let skip: CopySkip = CopySkip(name: "X", reason: reason)
             let onTheChecklist: String = CopyPageChecklist.sentence(for: skip, noun: .class)
-            let onTheResult: String = CopyPageSheet.plainSentence(for: skip)
+            let onTheResult: String = CopyPageSheet.plainSentence(for: skip, noun: .class)
             XCTAssertNotEqual(
                 onTheChecklist, onTheResult,
                 "\(reason.rawValue) shows the RESULT sentence on the checklist, where nothing has happened yet."

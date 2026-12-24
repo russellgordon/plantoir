@@ -91,11 +91,11 @@ nonisolated enum PreviewStartPage {
 
         /// The course's own word for a class, for the activity line (#1031).
         /// Only a press can change the front page, and a press gives it.
-        var noun: ClassNoun = .class
+        var noun: ClassNoun
 
         /// Every way in that is not the teacher's press — the assistant,
         /// Rebuild Preview, Course Settings, Start of the Year, a repair.
-        static let frontPage: Request = Request(opensAt: .frontPage)
+        static let frontPage: Request = Request(opensAt: .frontPage, noun: .class)
     }
 
     /// What asking the remembered page's address found out.

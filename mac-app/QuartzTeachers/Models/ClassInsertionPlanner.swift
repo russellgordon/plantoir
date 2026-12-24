@@ -293,10 +293,10 @@ enum ClassInsertionPlanner {
             return named
         }
 
-        /// The contract's line: `activityTrail.mustRecord` → "making room did
-        /// not finish every page" → `line`. Counts only, never names.
         // MARK: - Functions
 
+        /// The contract's line: `activityTrail.mustRecord` → "making room did
+        /// not finish every page" → `line`. Counts only, never names.
         func trailLine(noun: ClassNoun) -> String {
             let count: Int = pages.count
             let pageWord: String = count == 1 ? "page" : "pages"

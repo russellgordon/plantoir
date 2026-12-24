@@ -479,10 +479,10 @@ struct CopyPageSheet: View {
                 page: skip.name, at: path
             )
         }
-        return CopyPageSheet.plainSentence(for: skip)
+        return CopyPageSheet.plainSentence(for: skip, noun: noun)
     }
 
-    static func plainSentence(for skip: CopySkip) -> String {
+    static func plainSentence(for skip: CopySkip, noun: ClassNoun) -> String {
         switch skip.reason {
         case .aPageOfThatNameIsAlreadyHere:
             return CopyPageWording.aPageOfThatNameIsAlreadyHere(page: skip.name)
