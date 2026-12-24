@@ -1204,7 +1204,7 @@ inherits it; the sheet and the writes are each app's.
 **The rule** (`_links_checklist_offer` in `build_site.py`; contract
 `class-planning.json` → `datingPagesAClassBrings.fromTheLinksChecklist`, 21
 cases run by `scripts/test_links_checklist.py`). After the merge, the How I
-Teach sweep and BOTH date passes, from every VISIBLE, DATED class of the
+Teach sweep and the class and curriculum date passes, from every VISIBLE, DATED class of the
 section, links are followed up to TWO steps — by the #333 finding's own
 reader (path first, then name; a shared name lands on a hidden page only when
 every one is hidden). A link onto a class is not entered; a hidden class is

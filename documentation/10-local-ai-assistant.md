@@ -2621,8 +2621,9 @@ above:
   `AssistWorkspace.IsCurriculumPage`;
 - `ProtectedFromHiding`;
 - the Start of Year plan's kinds;
-- `PlanReDate`'s `CurriculumCount` (the mac's `SectionReDatePlanner`);
-- `ReferenceDates`;
+- the re-date plan's `ReferencePages`, `PagesTheClassesBring` and
+  `ProblemsAfter`, which leave curriculum pages alone (the mac's
+  `SectionReDatePlanner`, #1118);
 - `CurriculumExpectations`;
 - `LinkGraph.Unreferenced`, which is `check_section`'s orphan list.
 

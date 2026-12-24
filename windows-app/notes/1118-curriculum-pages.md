@@ -8,3 +8,11 @@
 - Mac: already left them alone (`SectionReDatePlanner.plan`); the contract's new `reportedCounts` case runs there too.
 
 The Windows part was written on a Mac and not built there.
+
+After the review: a hidden curriculum page the links checklist offers through another page is offered the first class's date, the day its site shows (`fromTheLinksChecklist`).
+
+Set aside, not built:
+- No class in the section has a date: "the first day of class" is then the earliest date on any page, so an old handout's date can land on the curriculum pages.
+- A first class whose time is near midnight in another time zone: the first day is worked out in Toronto time, so curriculum pages can show the day before or after the class's own.
+- The assistant's publish plan can still write a class's day into a hidden curriculum page it publishes with the class; the site shows the first day unless the class links to it directly.
+- `sync_page_dates` (outside assistants only) writes a class's day into a curriculum page the class links to, hidden classes included.

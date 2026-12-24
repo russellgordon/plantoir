@@ -121,7 +121,8 @@ class OfferRuleTests(unittest.TestCase):
             lay_out(case, course_folder, content_root)
             said = []
             document = build_site._offer_the_links_checklist(
-                content_root, course_folder, "TEST", 1, False, "this-build", printer=said.append)
+                content_root, course_folder, "TEST", 1, False, "this-build", printer=said.append,
+                declared_folders=case.get("curriculumFolders", []))
             written = build_site._links_checklist_path(course_folder, 1)
             on_disk = json.loads(written.read_text(encoding="utf-8")) if written.exists() else None
             return document, on_disk, said
@@ -156,6 +157,8 @@ class OfferRuleTests(unittest.TestCase):
         body = source[start:source.index("\ndef ", start + 1)]
         steps = sorted([(body.index("_date_the_pages_still_undated(content_root)"), "date"),
                         (body.index("_offer_the_links_checklist(content_root"), "offer")])
+        self.assertIn("declared_folders=curriculum_folders_here", body[steps[0][0]:],
+                      "the build does not tell the checklist the course's curriculum folders")
         changed_at = 1764460800.0  # 30 November 2025, a day no case dates a class
         # The contract's cases date every visible class; these two leave one
         # undated, as a class page made in Obsidian is (#1085 F2's sweep).
@@ -197,7 +200,8 @@ class OfferRuleTests(unittest.TestCase):
                         else:
                             document = build_site._offer_the_links_checklist(
                                 content_root, course_folder, "TEST", 1, False, "this-build",
-                                printer=lambda line: None)
+                                printer=lambda line: None,
+                                declared_folders=case.get("curriculumFolders", []))
                 if case.get("expectNoOffer"):
                     self.assertIsNone(document, "An offer was made with nothing to offer")
                     continue

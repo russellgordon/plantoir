@@ -3525,11 +3525,11 @@ def _published_places(course_dir: Path, section_number: int) -> set:
 
 
 def _links_checklist_offer(content_root: Path, section_number: int,
-                           published_before=frozenset()) -> dict:
+                           published_before=frozenset(), declared_folders=()) -> dict:
     """
     The offer for one section, worked out from the merged content AFTER the
-    two date passes (so a page a class links directly already carries its
-    class's date). Returns {"firstClass": …, "pages": [row, …]}; the caller
+    class and curriculum date passes (so a page a class links directly already
+    carries its class's date). Returns {"firstClass": …, "pages": [row, …]}; the caller
     adds the course, section and build id and writes it.
 
     The rule, in six parts (`datingPagesAClassBrings.fromTheLinksChecklist`):
@@ -3539,7 +3539,9 @@ def _links_checklist_offer(content_root: Path, section_number: int,
     2. `fromAClass`: every hidden non-class page the walk reaches, claimed by
        the earliest visible class reaching it (date, then title) — except a
        page a class links DIRECTLY in the way the build's own date pass reads
-       links, which the build has already dated (`datedByTheBuild`).
+       links, which the build has already dated (`datedByTheBuild`). A
+       curriculum page the build has not dated from a class takes the first
+       class's date, the day its site shows (#1118).
     3. `notReachedByAClass`: every other hidden non-class page a visible page,
        or an offered page, links to — closed transitively, stopping at class
        pages — dated as the first class of the year.
@@ -3809,7 +3811,8 @@ def _links_checklist_offer(content_root: Path, section_number: int,
             entry["why"] = "datedByTheBuild"
         elif place in published_before:
             entry["why"] = "keepsItsDate"
-        elif group == "fromAClass":
+        elif group == "fromAClass" and not _is_in_curriculum_folder(
+                page.relative_to(content_root), declared_folders):
             entry["why"] = "dated"
             entry["date"] = _day_as_written(date_of(claimant)[0])
         elif first_class_day is not None:
@@ -3860,7 +3863,7 @@ def _write_json_atomically(path: Path, data: dict) -> None:
 
 def _offer_the_links_checklist(content_root: Path, course_dir: Path, course_code: str,
                                section_number: int, frozen: bool, build_id: str | None,
-                               printer=print) -> dict | None:
+                               printer=print, declared_folders=()) -> dict | None:
     """
     Writes this section's offer, or removes it when there is nothing to offer
     — so a dead link fixed in Obsidian stops being offered — and prints one
@@ -3877,7 +3880,8 @@ def _offer_the_links_checklist(content_root: Path, course_dir: Path, course_code
                 path.unlink()
             return None
         offer = _links_checklist_offer(content_root, section_number,
-                                       _published_places(course_dir, section_number))
+                                       _published_places(course_dir, section_number),
+                                       declared_folders)
         if not offer["pages"]:
             if path.exists():
                 path.unlink()
@@ -12145,9 +12149,9 @@ def build_section_site(
     # ===========================================================================
 
     # === #379: the links checklist ==============================================
-    # AFTER both date passes, so a page a class links directly already carries
+    # AFTER the class and curriculum date passes, so a page a class links directly already carries
     # its class's date, and after the How I Teach sweep and the #246 hiding.
-    # BEFORE the third one, `_date_the_pages_still_undated` (#1085 F2): that
+    # BEFORE the last one, `_date_the_pages_still_undated` (#1085 F2): that
     # pass gives an undated class page's copy a made-up day, which the offer
     # would read as the class's date and Publish would write into the
     # teacher's own page (fromTheLinksChecklist, noClassToDateFrom).
@@ -12169,7 +12173,8 @@ def build_section_site(
         "deploy" if build_only else "preview", health_facts, visible_places_here,
         config=config)
     _offer_the_links_checklist(content_root, course_dir, course_code, section_number,
-                               frozen_course, _this_build_id)
+                               frozen_course, _this_build_id,
+                               declared_folders=curriculum_folders_here)
     # #1085 F2, last of the date passes: a page still undated takes the day
     # the teacher last changed it, in the build's copy only. After every
     # reader of the teacher's dates (the coverage maps, the dates written

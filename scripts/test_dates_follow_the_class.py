@@ -334,22 +334,29 @@ class DatesFollowTheClassTests(unittest.TestCase):
         """Ruling 190 (#1118). MUST FAIL without the third pass: a page reached
         through another page, or from a hidden class, shows last year's date."""
         cases = self.curriculum_pages["cases"]
-        self.assertGreaterEqual(len(cases), 6, "the contract lost curriculum date cases")
+        self.assertGreaterEqual(len(cases), 9, "the contract lost curriculum date cases")
         for index, case in enumerate(cases):
             with self.subTest(case=case["name"]):
                 self.use_the_course_words(case)
                 folder = self.folder_for(case, index)
                 before = folder.snapshot()
-                content, result = folder.build(1)
-                for title, value in case["expectSiteDates"].items():
-                    self.assertEqual(frontmatter.load(self.copy_of(content, title)).get("created"), value,
-                                     f"{title} (site)")
+                sections = case.get("sections", [1])
+                rewritten: list[str] = []
+                for section in sections:
+                    content, result = folder.build(section)
+                    rewritten.extend(result["rewritten"])
+                    expected = case["expectSiteDates"]
+                    if "sections" in case:
+                        expected = expected[str(section)]
+                    for title, value in expected.items():
+                        self.assertEqual(frontmatter.load(self.copy_of(content, title)).get("created"), value,
+                                         f"{title} (section {section}'s site)")
                 for title in case["expectUnchanged"]:
                     path = folder.files_by_title[title]
                     self.assertEqual(path.read_bytes(), before[path], f"{title} was written")
-                names = sorted(name.split("/")[-1] for name in result["rewritten"])
+                names = sorted(name.split("/")[-1] for name in rewritten)
                 self.assertEqual(names, sorted(case["expectRewritten"]))
-                self.assert_a_second_build_writes_nothing(folder, [1])
+                self.assert_a_second_build_writes_nothing(folder, sections)
 
     def test_the_build_runs_the_curriculum_pass_between_the_class_dates_and_the_checklist(self):
         """MUST FAIL with the pass written but not called, or called before the
