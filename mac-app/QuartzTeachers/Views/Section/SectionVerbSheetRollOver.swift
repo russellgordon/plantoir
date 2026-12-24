@@ -51,7 +51,7 @@ extension SectionVerbSheet {
         }
         switch model.rollOver.website {
         case .asked:
-            Text(AssistWording.rolloverWebsiteQuestion)
+            Text(AssistWording.rolloverWebsiteQuestion(for: model.noun))
                 .fixedSize(horizontal: false, vertical: true)
             // In the question's own order: a new website, or the same one.
             Picker("", selection: Binding(
@@ -63,7 +63,7 @@ extension SectionVerbSheet {
                 )
                     .tag(Optional(RollOverFromTheMenu.Answer.startANewWebsite))
                 RollOverDomainStep.choice(
-                    AssistWording.menuRollOverKeepWebsite, line: AssistWording.menuRollOverKeepWebsiteLine
+                    AssistWording.menuRollOverKeepWebsite, line: AssistWording.menuRollOverKeepWebsiteLine(noun: model.noun)
                 )
                     .tag(Optional(RollOverFromTheMenu.Answer.keepTheSameWebsite))
             }

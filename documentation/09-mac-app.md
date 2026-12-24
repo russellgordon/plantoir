@@ -8699,8 +8699,8 @@ amendment 1; the window and an outside assistant keep their own, apart from #960
 above, and
 `RolloverWebsiteTests` stays on `.local`):
 
-- **One undo entry, in both branches** ("rolled the section over to a new
-  year"): the re-date's files, the published-pages record set aside, and the
+- **One undo entry, in both branches** ("rolled the section over"):
+  the re-date's files, the published-pages record set aside, and the
   markers released, so Undo Last Change takes the whole year back at once. The
   window records two (the re-date with the record, then the website), so its
   Undo takes the website back and leaves the dates; with the dates already

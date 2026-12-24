@@ -5153,8 +5153,13 @@ final class AssistToolRunner {
                     // nothing here to say yes to. The dates need no change,
                     // and the website is settled by SAYING one of the two
                     // sentences, not by pressing Go.
-                    let said: String = already + "\n\n" + AssistToolRunner.askingWhichWebsite
-                    return AssistToolOutcome.wrote(said, detail: said)
+                    // The teacher's line takes the course's noun; the model's
+                    // copy says "class" whatever the course calls them (#267).
+                    let noun: ClassNoun = asked.located.course.configuration.classNoun
+                    return AssistToolOutcome.wrote(
+                        already + "\n\n" + AssistToolRunner.askingWhichWebsite(noun: noun),
+                        detail: already + "\n\n" + AssistToolRunner.askingWhichWebsite()
+                    )
                 }
                 var websitePlan: String = websiteAnswer == "new"
                     ? "Start a new website for this section, so deploying it no longer replaces "
@@ -5382,7 +5387,7 @@ final class AssistToolRunner {
     /// piece B, the plan review's amendment 10): the re-date, the record set
     /// aside and the website's markers, so Undo Last Change takes back the
     /// whole year at once rather than the website and not the dates.
-    static let menuRolloverChange: String = "rolled the section over to a new year"
+    static let menuRolloverChange: String = "rolled the section over"
 
     /// Classes ▸ Roll Over… on a section whose dates are
     /// already right (#897 piece B). A copy of the course is saved first,
@@ -5519,10 +5524,14 @@ final class AssistToolRunner {
                 // outcome carries a `teacherDetail` — which `wrote` does not.
                 // Putting the question there made the whole feature invisible
                 // in the app and left it working over MCP alone.
+                var detail: String = already
                 if aboutTheWebsite.isEmpty == false {
-                    said += "\n\n" + aboutTheWebsite
+                    detail += "\n\n" + aboutTheWebsite
+                    said += "\n\n" + AssistToolRunner.aboutTheWebsiteForTheTeacher(
+                        aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
+                    )
                 }
-                return AssistToolOutcome.wrote(said, detail: said)
+                return AssistToolOutcome.wrote(said, detail: detail)
             }
 
             let backedUp: Bool = await backUpOnceForThisConversation(
@@ -5712,7 +5721,9 @@ final class AssistToolRunner {
                 )
             }
             if aboutTheWebsite.isEmpty == false {
-                said += "\n\n" + aboutTheWebsite
+                said += "\n\n" + AssistToolRunner.aboutTheWebsiteForTheTeacher(
+                    aboutTheWebsite, planned: planned, noun: asked.located.course.configuration.classNoun
+                )
                 detail += "\n\n" + aboutTheWebsite
             }
             return AssistToolOutcome.wrote(said, detail: detail)
@@ -5757,11 +5768,27 @@ final class AssistToolRunner {
     /// issue #120 — by the plan twin as well, on the turn where the dates are
     /// already right and there is nothing to propose. Windows keeps the same
     /// single home, `AskingWhichWebsite()`.
-    private static let askingWhichWebsite: String =
-        AssistWording.rolloverWebsiteQuestion + "\n\n"
-        + "Say “\(AssistCardCommand.rollOverOntoANewWebsite)” or "
-        + "“\(AssistCardCommand.rollOverKeepingTheSameWebsite)”.\n\n"
-        + AssistWording.rolloverWebsiteNotDecided
+    ///
+    /// A club's teacher is asked about the new club (ruling 201); the model's
+    /// copy is the ordinary one (#267).
+    private static func askingWhichWebsite(noun: ClassNoun = .class) -> String {
+        return AssistWording.rolloverWebsiteQuestion(for: noun) + "\n\n"
+            + "Say “\(AssistCardCommand.rollOverOntoANewWebsite)” or "
+            + "“\(AssistCardCommand.rollOverKeepingTheSameWebsite)”.\n\n"
+            + AssistWording.rolloverWebsiteNotDecided
+    }
+
+    /// What a rollover says about the website, as the teacher reads it. Only
+    /// the question takes the course's noun; every other sentence is the
+    /// model's too.
+    private static func aboutTheWebsiteForTheTeacher(
+        _ said: String, planned: PlannedWebsite, noun: ClassNoun
+    ) -> String {
+        if planned.asksWhichWebsite {
+            return askingWhichWebsite(noun: noun)
+        }
+        return said
+    }
 
     /// Whether this call is a rollover at all — the one definition, shared by
     /// the plan twin and the write so they cannot answer it differently.
@@ -5818,6 +5845,10 @@ final class AssistToolRunner {
         /// for an ordinary re-date, the question, the website kept, or a
         /// section that was not on one.
         var said: String = ""
+
+        /// Whether `said` is the question which website, which a club's
+        /// teacher reads in the club's words (ruling 201).
+        var asksWhichWebsite: Bool = false
 
         /// The trail line for that case, written once the step is made.
         var note: (event: ActivityTrail.Event, line: String)? = nil
@@ -6082,7 +6113,8 @@ final class AssistToolRunner {
         }
         guard answer == "new" else {
             // Asked, and NOT acted on.
-            planned.said = AssistToolRunner.askingWhichWebsite
+            planned.said = AssistToolRunner.askingWhichWebsite()
+            planned.asksWhichWebsite = true
             return planned
         }
 
