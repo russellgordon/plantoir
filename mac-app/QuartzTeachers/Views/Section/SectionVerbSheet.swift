@@ -895,7 +895,13 @@ struct SectionVerbSheet: View {
             rollOverCouldNotFinish
         case .finished where model.saveStopped != nil:
             if let stopped = model.saveStopped {
-                SaveThatStoppedFacts(stopped: stopped, identifier: "sectionVerbSheet")
+                if stopped.isForAnotherChange {
+                    Text(stopped.asSentences)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("sectionVerbSheetStoppedForAnotherChange")
+                } else {
+                    SaveThatStoppedFacts(stopped: stopped, identifier: "sectionVerbSheet")
+                }
             }
         case .planned, .finished:
             CappedScrollArea(cap: SectionVerbSheet.tallestList, growsWithItsSheet: true) {

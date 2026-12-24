@@ -517,7 +517,13 @@ struct LinksChecklistSheet: View {
             Text(sentence)
                 .fixedSize(horizontal: false, vertical: true)
         case .saveStopped(let stopped):
-            SaveThatStoppedFacts(stopped: stopped, identifier: "linksChecklist")
+            if stopped.isForAnotherChange {
+                Text(stopped.asSentences)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("linksChecklistStoppedForAnotherChange")
+            } else {
+                SaveThatStoppedFacts(stopped: stopped, identifier: "linksChecklist")
+            }
         }
     }
 

@@ -162,6 +162,26 @@ nonisolated struct RefusedForAnotherChange: Error, LocalizedError, Equatable {
             + ending(course: course, listIsBusy: listIsBusy)
     }
 
+    // Ruling 220.2 (Russell, 2026-12-24): `what` is the pages asked for, as
+    // the title of `SaveThatStopped` names them.
+
+    static func publishPages(what: String, course: String, listIsBusy: Bool) -> String {
+        return "\(what) could not be published " + ending(course: course, listIsBusy: listIsBusy)
+    }
+
+    static func hidePages(what: String, course: String, listIsBusy: Bool) -> String {
+        return "\(what) could not be hidden " + ending(course: course, listIsBusy: listIsBusy)
+    }
+
+    static func duplicatePage(course: String, listIsBusy: Bool) -> String {
+        return "The page could not be duplicated " + ending(course: course, listIsBusy: listIsBusy)
+    }
+
+    static func getReadyForTheStartOfTheYear(section: Int, course: String, listIsBusy: Bool) -> String {
+        return "\(course) Section \(section) could not be made ready for the start of the year "
+            + ending(course: course, listIsBusy: listIsBusy)
+    }
+
     // Round 23 number 3 (Russell, 2026-12-16).
 
     static func replaceReferenceCourse(course: String, listIsBusy: Bool) -> String {
