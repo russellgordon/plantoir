@@ -77,7 +77,7 @@ alt: The page The Doppler Effect on the class website, with its diagram.
 alt: The page Solubility Rules on the class website, with its table of rules.
 
 - **Investigations written once and linked from class pages.** Each of the eight has an Investigations folder. SNC1W's holds Flame Tests and Building Series and Parallel Circuits, among others.
-- **A checklist students tick.** Every class page has one, under the heading Things to do before our next class. See [Checklists students tick](page:task-boxes).
+- **A checklist students tick.** Every class page has one. On all but a few, its heading is Things to do before our next class. See [Checklists students tick](page:task-boxes).
 - **A program shown on a page.** SNC1W's page Getting Started with Python, in Tutorials, shows short programs for students to read. See [Show code on a page](page:code-blocks).
 - **Tables, boxes and footnotes.** The page What This Site Can Do, in Style, shows each with examples from the course. See [Tables, boxes and footnotes](page:tables-boxes-footnotes).
 
