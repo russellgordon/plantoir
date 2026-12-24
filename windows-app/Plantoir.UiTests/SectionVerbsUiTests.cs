@@ -95,6 +95,29 @@ public class SectionVerbsUiTests
         FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(folder, fileName));
     }
 
+    /// <summary>
+    /// A picture of Plantoir's own window, drawn by the window itself
+    /// (<c>PrintWindow</c>), never of the screen: whatever else is open is not in it.
+    /// </summary>
+    private static void CaptureTheWindowIfAsked(DrivenApp app, string fileName)
+    {
+        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        var bounds = app.Window.BoundingRectangle;
+        using var picture = new System.Drawing.Bitmap(bounds.Width, bounds.Height);
+        using (var graphics = System.Drawing.Graphics.FromImage(picture))
+        {
+            IntPtr context = graphics.GetHdc();
+            const uint renderFullContent = 2;
+            try { PrintWindow(app.Window.Properties.NativeWindowHandle.Value, context, renderFullContent); }
+            finally { graphics.ReleaseHdc(context); }
+        }
+        picture.Save(Path.Combine(folder, fileName));
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool PrintWindow(IntPtr window, IntPtr context, uint flags);
+
     private static DrivenApp ACourseWithTwoClasses()
     {
         var app = new DrivenApp(courses =>
@@ -259,19 +282,19 @@ public class SectionVerbsUiTests
 
         EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
         WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
-        CaptureIfAsked("windows-roll-over-step-1.png");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-step-1.png");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         var remove = WaitFor(app, "rollOverDomainChoice-remove", "the domain's step");
         Assert.True(remove.AsRadioButton().IsChecked, "Remove it was not chosen when the step came");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverDomainExplanation("Netlify"), WaitFor(app, "rollOverDomainExplanation", "the explanation").Name);
-        CaptureIfAsked("windows-roll-over-step-2.png");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-step-2.png");
         WaitFor(app, "rollOverDomainChoice-change", "Change it").AsRadioButton().IsChecked = true;
         var box = WaitFor(app, "rollOverDomainField", "the box");
         Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over an empty box");
         box.AsTextBox().Text = "ics3u 2.example-school.ca";
         WaitFor(app, "rollOverDomainNotPossible", "the red line");
-        CaptureIfAsked("windows-roll-over-step-2-marked.png");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-step-2-marked.png");
         box.AsTextBox().Text = another;
         Press(app, "SecondaryButton", "Roll Over… (Back)");
         Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step again").AsRadioButton().IsChecked, "Back lost the first answer");
