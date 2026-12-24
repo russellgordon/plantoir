@@ -72,6 +72,30 @@ public sealed class RefusedEntryTests
     }
 
     /// <summary>
+    /// Ruling 222.8: a task's outcome that went wrong wears the mark a refused
+    /// box wears, at each of the four places, and no plain cross in red. A
+    /// cancelled task is no problem and keeps its own cross.
+    /// </summary>
+    [Fact]
+    public void AnOutcomeThatWentWrongWearsTheSameMark()
+    {
+        string panel = Source("TaskProgressView.xaml.cs"), share = Source("PlanShareDialog.cs");
+        // Made afresh at each outcome, so its colours are the theme's of that moment, and made nowhere else.
+        Assert.Matches(@"private void OutcomeWentWrong\(string label, string\? detail\)\s*\{[^}]*OutcomeMark\.Children\.Clear\(\);\s*OutcomeMark\.Children\.Add\(RefusedEntry\.Mark\(OutcomeIcon\.FontSize\)\);\s*OutcomeMark\.Visibility = Visibility\.Visible;", panel);
+        Assert.Equal(1, panel.Split("RefusedEntry.Mark(").Length - 1);
+        Assert.Contains("OutcomeWentWrong(\"Some destinations failed\",", panel);
+        Assert.Equal(2, panel.Split("OutcomeWentWrong(\"Something went wrong\", _runner.FailureExplanation);").Length - 1);
+        Assert.Contains("else line.Children.Add(RefusedEntry.Mark(14));", share);
+        // The mark goes wherever the glyph is put away or changed: three places.
+        Assert.Equal(3, panel.Split("OutcomeMark.Visibility = Visibility.Collapsed;").Length - 1);
+        Assert.DoesNotContain("Glyphs.Cancel, Critical()", panel);
+        Assert.DoesNotContain("Glyphs.Cancel", share);
+        Assert.Equal(2, panel.Split("Outcome(\"Cancelled\", Glyphs.Cancel, Caution(),").Length - 1);
+        string notMarked = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["notMarked"]!.ToString();
+        Assert.Contains("On Windows a status line has the same circle (ruling 222.8)", notMarked);
+    }
+
+    /// <summary>
     /// A custom domain half typed when another app comes to the front is not
     /// marked: its edit has not ended (<c>customDomainAtTheEndOfAnEdit</c>).
     /// In the real window: <c>ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds</c>.
