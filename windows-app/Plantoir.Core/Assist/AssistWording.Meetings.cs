@@ -118,10 +118,6 @@ public static partial class AssistWording
     public static string ReDatingOntoTheDatesOnFileForAMeeting(string course, string section) =>
         $"{course} Section {section}: re-dating onto the meeting dates on file.";
 
-    /// <param name="where">"Unit 4 of ICS3U Section 1", or the section alone in a club, which has no units.</param>
-    public static string NothingToAddEveryClassExistsForAMeeting(string where) =>
-        $"Nothing to add — every meeting asked for in {where} already exists.";
-
     public const string SharingTheLastDay =
         "This one has no class date left, so it shares the last day with the class already on it. Give it a day of your own when you know what they are.";
     public const string SharingTheLastDayForAMeeting =

@@ -284,7 +284,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                    ReadOnly = true, Destructive = false)]
     [Description("TEACHERS SAY: \"what do students see right now?\", \"is anything broken?\", \"what's live?\". Check " +
                  "a section's website as students would meet it, changing nothing.")]
-    public string CheckSection(
+    public CallToolResult CheckSection(
         [Description("The course code, for example ICS3U.")] string course,
         [Description("The section number, for example 1.")] int section)
         => Guarded(() =>
@@ -348,18 +348,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 paragraphs.Add(string.Join("\n", lines));
             }
 
-            if (missed.Count > 0)
-            {
-                var lines = new List<string>();
-                string word = missed.Count == 1 ? "page is" : "pages are";
-                lines.Add($"{missed.Count} visible {word} used only by classes students cannot see. Students can still " +
-                          "reach these through the site’s explorer, though no class they can see points there:");
-                foreach (string page in missed.Take(MostListed))
-                    lines.Add("• " + workspace.Relative(page));
-                if (missed.Count > MostListed)
-                    lines.Add($"…and {missed.Count - MostListed} more.");
-                paragraphs.Add(string.Join("\n", lines));
-            }
+            // The one paragraph that says the course's word: the model reads
+            // the class form, the teacher the course's own (#267, #1031).
+            int missedAt = paragraphs.Count;
+            if (missed.Count > 0) paragraphs.Add(LinkedOnlyFromHiddenClasses(missed, ClassNoun.Class));
 
             // What the preview is DOING decides which of three things is worth
             // saying — and for one of them, that nothing is.
@@ -390,8 +382,27 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             }
             // Nothing when a preview is showing: they are looking at it.
 
-            return string.Join("\n\n", paragraphs);
+            string answer = string.Join("\n\n", paragraphs);
+            ClassNoun noun = found.Configuration.ClassNoun;
+            if (missed.Count == 0 || noun == ClassNoun.Class) return Answering(answer);
+            paragraphs[missedAt] = LinkedOnlyFromHiddenClasses(missed, noun);
+            return Answering(string.Join("\n\n", paragraphs), answer);
         });
+
+    /// <summary>
+    /// The third group's paragraph in one noun: the sentence, the pages, and
+    /// what to do about them (the mac's <c>linkedOnlyFromHiddenClasses</c>).
+    /// </summary>
+    private string LinkedOnlyFromHiddenClasses(IReadOnlyList<string> missed, ClassNoun noun)
+    {
+        var lines = new List<string> { AssistWording.LinkedOnlyFromHiddenClasses(missed.Count, noun) };
+        foreach (string page in missed.Take(MostListed))
+            lines.Add("• " + workspace.Relative(page));
+        if (missed.Count > MostListed)
+            lines.Add($"…and {missed.Count - MostListed} more.");
+        lines.Add(AssistWording.LinkedOnlyFromHiddenClassesWhatToDo(noun));
+        return string.Join("\n", lines);
+    }
 
     // ---- Getting a section ready for the start of the year (#355, mac #96)
 

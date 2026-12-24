@@ -27669,7 +27669,7 @@
     },
     "disjoint": "linkedFromNowhere and linkedButMissed never share a page: a page in the second has a class linking to it.",
     "whyTheIssuesDefinition": "The plan first defined linkedButMissed as the start-of-year rule's own step 3, which made it empty by construction after the operation - an audit that agrees with the planner by definition and is silent when the planner is wrong. The issue's definition flagged 55 (SNC1W) and 81 (ICS3U) pages in the states where the rule leaks, and 0 when it does not (plan review H2, ruled 2026-09-26).",
-    "sentencesNote": "The three paragraphs check_section writes are inline in each app and are NOT pinned here; the cases pin group MEMBERSHIP. Moving the sentences into named keys is a separate piece.",
+    "sentencesNote": "The cases pin group MEMBERSHIP. The third group's sentence and its what-to-do line are assist-wording.json's linkedOnlyFromHiddenClasses and linkedOnlyFromHiddenClassesWhatToDo, with their ForAMeeting twins (#1031); the other two paragraphs are inline in each app and are NOT pinned here.",
     "howToRunACase": "Lay the section out as startOfYear.howToRunACase does, then read the groups: the page each link is on and the page it leads to, both by title, for expectLinksIntoHidden; titles for the other two. The mac also checks that check_section's text names each page under the right paragraph.",
     "cases": [
       {

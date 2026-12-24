@@ -133,6 +133,147 @@ public sealed class ClubNounTests : IDisposable
         }
     }
 
+    private static JsonObject Wording => ContractLoader.LoadJson("assist-wording.json")["wording"]!.AsObject();
+
+    /// <summary>
+    /// #1031: "What do students see right now?" over two visible pages only a
+    /// hidden class links to. The teacher reads the contract's sentence and
+    /// what to do about it, in the course's word; the model the class form.
+    /// </summary>
+    [Fact]
+    public void TheSectionCheckSaysTheCoursesWord()
+    {
+        CallToolResult Checked(string? noun)
+        {
+            var tools = Club(noun);
+            string course = Path.Combine(_folder, "courses", "ICS3U");
+            File.WriteAllText(Path.Combine(course, "section1", "All Classes", "Week 1.md"),
+                "---\ntitle: Week 1\npublish: false\ncreated: 2025-09-18T07:00:00.000-0400\n---\n\nToday: [[Poster]] and [[Rules]]\n");
+            Directory.CreateDirectory(Path.Combine(course, "Concepts"));
+            foreach (string title in new[] { "Poster", "Rules" })
+                File.WriteAllText(Path.Combine(course, "Concepts", title + ".md"),
+                    $"---\ntitle: {title}\npublishForSection1: true\n---\n\n{title}\n");
+            return tools.CheckSection("ICS3U", 1);
+        }
+        string found = Wording["linkedOnlyFromHiddenClasses"]!.ToString();
+        string whatToDo = Wording["linkedOnlyFromHiddenClassesWhatToDo"]!.ToString();
+        CallToolResult asAClass = Checked(null);
+        CallToolResult inAClub = Checked("meeting");
+
+        Assert.Contains(found, TeacherCopy(asAClass));
+        Assert.Contains(whatToDo, TeacherCopy(asAClass));
+        Assert.Equal(ModelCopy(asAClass), TeacherCopy(asAClass));
+        Assert.Equal(ModelCopy(asAClass), ModelCopy(inAClub));
+        string foundInAClub = Wording["linkedOnlyFromHiddenClassesForAMeeting"]!.ToString();
+        string whatToDoInAClub = Wording["linkedOnlyFromHiddenClassesWhatToDoForAMeeting"]!.ToString();
+        Assert.Equal(ModelCopy(inAClub).Replace(found, foundInAClub).Replace(whatToDo, whatToDoInAClub), TeacherCopy(inAClub));
+        Assert.Contains(foundInAClub, TeacherCopy(inAClub));
+        Assert.Contains(whatToDoInAClub, TeacherCopy(inAClub));
+    }
+
+    /// <summary>#1031: a publish that names nothing. A club's teacher reads the mac's sentence; the model, and an ordinary course, what they did.</summary>
+    [Fact]
+    public void NamingNothingIsSaidWithoutTheOrdinaryWordInAClub()
+    {
+        CallToolResult asAClass = Club(null).PlanPublishPages("ICS3U", 1);
+        CallToolResult inAClub = Club("meeting").PlanPublishPages("ICS3U", 1);
+        Assert.Equal(ModelCopy(asAClass), ModelCopy(inAClub));
+        Assert.Equal(ModelCopy(asAClass), TeacherCopy(asAClass));
+        Assert.Equal("No pages and no dates were given, so there is nothing to change.", TeacherCopy(inAClub));
+    }
+
+    /// <summary>#1031: a page left visible because another page links to it is said once, naming that page, as on the mac.</summary>
+    [Fact]
+    public void APageStillLinkedToIsSaidByTheNameOfThePageThatLinks()
+    {
+        foreach (string? noun in new[] { null, "meeting" })
+        {
+            var tools = Club(noun);
+            string course = Path.Combine(_folder, "courses", "ICS3U");
+            foreach (string week in new[] { "Week 1", "Week 2" })
+                File.AppendAllText(Path.Combine(course, "section1", "All Classes", week + ".md"), "\nToday: [[Poster]]\n");
+            Directory.CreateDirectory(Path.Combine(course, "Concepts"));
+            File.WriteAllText(Path.Combine(course, "Concepts", "Poster.md"), "---\ntitle: Poster\npublishForSection1: true\n---\n\nPoster\n");
+            string card = TeacherCopy(tools.PlanUnpublishPages("ICS3U", 1, new[] { "Week 2" }));
+            Assert.Contains("“Poster” stays visible, because “Week 1” still links to it.", card);
+            var plan = _workspace!.PlanPublish("ICS3U", 1, new[] { "Week 2" }, draft: true);
+            Assert.DoesNotContain(plan.Problems, problem => SaysClass.IsMatch(problem));
+        }
+    }
+
+    /// <summary>#1031: a re-date with nothing to move says the contract's sentence, which has no class word.</summary>
+    [Fact]
+    public void AReDateWithNothingToMoveSaysTheContractsSentence()
+    {
+        Club("meeting");
+        var asTheyAre = new[] { new DateOnly(2025, 9, 18), new DateOnly(2025, 9, 25), new DateOnly(2025, 10, 2) };
+        ReDatePlan plan = _workspace!.PlanReDate("ICS3U", 1, Timetable.FromDates(asTheyAre, "a list"), Array.Empty<string>(), Array.Empty<int>());
+        Assert.True(plan.ChangesNothing);
+        Assert.Equal(Wording["everyPageIsAlreadyOnItsDay"]!.ToString(), _workspace.ApplyReDate(plan).Message);
+    }
+
+    /// <summary>#1031: the re-date card, line by line the contract's, in the course's word.</summary>
+    [Fact]
+    public void TheReDateCardSaysTheCoursesWord()
+    {
+        DateOnly first = new(2026, 9, 8), last = new(2026, 12, 15), old = new(2025, 9, 4);
+        var plan = new ReDatePlan
+        {
+            CourseCode = "ICS3U", SectionNumber = 1, Block = "F", Dates = [], Materials = [], Problems = [], NonTeachingDays = [],
+            UnusedMeetings = 0, FirstDay = first, LastDay = last, ClassCount = 12, Overflowing = 2,
+            Moves =
+            [
+                new ReDateMove("Week 12", "a.md", old, last, ReDateReason.AClass, Unpublishes: true),
+                new ReDateMove("Key Links", "b.md", old, first, ReDateReason.YearRound),
+            ],
+        };
+        string Said(string key, string page = "") => Wording[key]!.ToString()
+            .Replace("{course}", "ICS3U").Replace("{section}", "1").Replace("{page}", page);
+        foreach (string ending in new[] { "", "ForAMeeting" })
+        {
+            string card = plan.Describe(noun: ending.Length == 0 ? ClassNoun.Class : ClassNoun.Meeting);
+            Assert.Contains(Said("reDatingOntoTheDatesOnFile" + ending), card);
+            Assert.Contains(Said("pagesRunFrom" + ending), card);
+            Assert.Contains(Said("pagesWithNoDayOfTheirOwn" + ending), card);
+            Assert.Contains(Said("movesAndBecomesADraft" + ending, "Week 12"), card);
+            Assert.Contains(Said("movesToTheFirstDay" + ending, "Key Links"), card);
+            if (ending.Length > 0) Assert.DoesNotMatch(SaysClass, card);
+        }
+        Assert.Equal(plan.Describe(), plan.Describe(noun: ClassNoun.Class));
+    }
+
+    /// <summary>#1031: a section with no pages to re-date, refused in the course's word; the model reads the class form.</summary>
+    [Fact]
+    public void NoPagesToReDateIsRefusedInTheCoursesWord()
+    {
+        foreach (string? noun in new[] { null, "meeting" })
+        {
+            Club(noun);
+            string classes = Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes");
+            foreach (string page in Directory.GetFiles(classes)) File.Delete(page);
+            var refusal = Assert.Throws<AssistRefusal>(() => _workspace!.PlanReDate(
+                "ICS3U", 1, Timetable.FromDates(new[] { new DateOnly(2026, 9, 8) }, "a list"), Array.Empty<string>(), Array.Empty<int>()));
+            Assert.Equal("ICS3U Section 1 has no class pages to re-date.", refusal.Message);
+            Assert.Equal(noun is null ? refusal.Message
+                                      : Wording["noNumberedClassPagesToReDateForAMeeting"]!.ToString().Replace("COMP Section 2", "ICS3U Section 1"),
+                         refusal.ForTheTeacher);
+        }
+    }
+
+    /// <summary>#1031: several new pages past the last date share it, said in the course's word.</summary>
+    [Fact]
+    public void SeveralPagesSharingTheLastDaySayTheCoursesWord()
+    {
+        Club("meeting");
+        // Ten dates, three taken: seven of the nine have one of their own.
+        NewClassesPlan plan = _workspace!.PlanAddClasses("ICS3U", 1, 1, 4, 9);
+        Assert.Equal(2, plan.SharingTheLastDay);
+        Assert.Contains("2 of these have no class date left, so they share the last day with the class already on it.", plan.Describe());
+        string inAClub = plan.Describe(ClassNoun.Meeting);
+        Assert.Contains("2 of these have no meeting date left, so they share the last day with the meeting already on it.", inAClub);
+        Assert.DoesNotMatch(SaysClass, inAClub);
+    }
+
     [Fact]
     public void AClubsTeacherReadsMeeting()
     {

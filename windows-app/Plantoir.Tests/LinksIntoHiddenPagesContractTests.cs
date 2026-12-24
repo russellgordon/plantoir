@@ -64,7 +64,7 @@ public class LinksIntoHiddenPagesContractTests : IDisposable
         Assert.Equal(expected, pairs);
 
         // And what the teacher reads: ten named, the rest counted.
-        string said = new PlantoirTools(workspace).CheckSection("ICS3U", 1);
+        string said = new PlantoirTools(workspace).CheckSection("ICS3U", 1).Summary();
         if (c["expectDetailNames"] is { } named)
         {
             int listed = said.Split('\n').Count(line => line.StartsWith("\u2022 ", StringComparison.Ordinal) && line.Contains("(hidden)"));

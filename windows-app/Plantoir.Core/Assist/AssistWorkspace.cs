@@ -717,7 +717,8 @@ public sealed partial class AssistWorkspace
         }
 
         if (pageTitles.Count == 0 && onOrAfter is null && before is null)
-            throw new AssistRefusal("No page was named, and no dates were given to choose classes by.");
+            throw new AssistRefusal("No page was named, and no dates were given to choose classes by.",
+                course.Configuration.ClassNoun == ClassNoun.Meeting ? AssistWording.NothingNamedForAMeeting : null);
 
         // An OPEN-ENDED publish (every class from a day to the end of the
         // course) is refused. The mac's rule, and why it is code rather than
@@ -959,7 +960,6 @@ public sealed partial class AssistWorkspace
         var stoppedAt = new List<PlannedPage>();
         var kept = new List<PlannedKept>();
         int protectedLinked = 0;
-        int stillNeeded = 0;
 
         if (isDraft) // unpublishing
         {
@@ -1027,10 +1027,10 @@ public sealed partial class AssistWorkspace
                     // a class of its own") and no count: the protected
                     // sentence below says index pages, curriculum and Key
                     // Links, and a class among them would make it false
-                    // (#342 / mac #201).
-                    if (reason.Contains("still links to it"))
-                        stillNeeded++;
-                    else if (reason != ClassOfItsOwn)
+                    // (#342 / mac #201). A page another page still links to
+                    // has its own line too, naming that page, as on the mac
+                    // (#1031).
+                    if (!reason.Contains("still links to it") && reason != ClassOfItsOwn)
                         protectedLinked++;
                 }
             }
@@ -1038,11 +1038,6 @@ public sealed partial class AssistWorkspace
             if (protectedLinked > 0)
                 problems.Add($"{protectedLinked} linked page{(protectedLinked == 1 ? " was" : "s were")} left published: " +
                              "index pages, the curriculum, and the pages Key Links points at are never hidden.");
-
-            if (stillNeeded > 0)
-                problems.Add($"{stillNeeded} linked page{(stillNeeded == 1 ? " was" : "s were")} left published " +
-                             "because another class students can still see links to " +
-                             (stillNeeded == 1 ? "it" : "them") + ".");
         }
         else // publishing: ALWAYS takes what the pages link to (#420)
         {
@@ -4046,7 +4041,7 @@ public sealed partial class AssistWorkspace
     {
         var course = Course(plan.CourseCode);
         int section = Section(course, plan.SectionNumber);
-        if (plan.ChangesNothing) return new AssistResult(true, "Every class already carries that date.", null);
+        if (plan.ChangesNothing) return new AssistResult(true, AssistWording.EveryPageIsAlreadyOnItsDay(course.Code, section.ToString()), null);
 
         string backup;
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
@@ -5893,11 +5888,9 @@ public sealed partial class AssistWorkspace
         var course = Course(plan.CourseCode);
         int section = Section(course, plan.SectionNumber);
         if (plan.ChangesNothing)
-            return new AssistResult(true, "Nothing to add — those classes already exist.", null)
-            {
-                ForTheTeacher = course.Configuration.ClassNoun == ClassNoun.Meeting
-                    ? AssistWording.NothingToAddEveryClassExistsForAMeeting($"{course.Code} Section {section}") : null,
-            };
+            // The model's copy alone: add_next_class answers the teacher
+            // before it gets here, and add_classes is not in Plantoir's window.
+            return new AssistResult(true, "Nothing to add — those classes already exist.", null);
 
         RefuseIfPlantoirIsBuilding(course);
 
