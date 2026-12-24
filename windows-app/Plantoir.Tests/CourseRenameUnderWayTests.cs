@@ -221,8 +221,8 @@ public sealed class CourseRenameUnderWayTests : IDisposable
             {
                 Assert.Equal(Wording("renameCourseUnderWay").Replace("{course}", code), CourseActivity.FolderRenameRefusal(Folder, code));
                 Assert.Equal(Wording("renameCourseUnderWayMenuReason"), CourseActivity.BusyReason(Folder, code));
-                Assert.Equal(Wording("renameCourseUnderWayMenuReason"), CourseActivity.CopyAPageWaits(Folder, code));
-                Assert.Equal(Wording("renameCourseUnderWayMenuReason"), CourseActivity.StartOfYearGroupWaits(Folder, code));
+                Assert.True(CourseActivity.FolderRenameUnderWayOn(SubjectMenuRules.Row.Course, Folder, code));
+                Assert.True(CourseActivity.FolderRenameUnderWayOn(SubjectMenuRules.Row.Section, Folder, code));
             }
             Assert.Null(CourseActivity.FolderRenameRefusal(Folder, "MPM2D"));
             Assert.Null(CourseActivity.BeginFolderRename(Folder, "ICS3X"));

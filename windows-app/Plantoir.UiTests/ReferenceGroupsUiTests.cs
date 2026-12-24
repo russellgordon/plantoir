@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
 using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
@@ -73,6 +75,29 @@ public class ReferenceGroupsUiTests
         Assert.True(Becomes(() => app.OpenDialog() is null), "the dialog never closed");
     }
 
+    /// <summary>Which of <paramref name="ids"/> are live in the Course menu now; the menu is closed again.</summary>
+    private static List<string> LiveInTheCourseMenu(DrivenApp app, params string[] ids)
+    {
+        app.BringToFront();
+        AutomationElement top = app.Window.FindFirstDescendant(cf => cf.ByName("Course").And(cf.ByControlType(ControlType.MenuItem)))!;
+        top.Patterns.ExpandCollapse.Pattern.Expand();
+        var live = new List<string>();
+        foreach (string id in ids)
+        {
+            AutomationElement? item = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(id)), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result;
+            Assert.True(item is not null, "the Course menu has no " + id);
+            if (item!.IsEnabled) live.Add(id);
+        }
+        top.Patterns.ExpandCollapse.Pattern.Collapse();
+        Assert.True(Becomes(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(ids[0])) is null), "the Course menu did not close");
+        return live;
+    }
+
+    private static readonly string[] GroupAndCourseItems = ["courseRenameGroup", "courseRemoveGroup", "courseSetSchoolYear", "courseMoveToGroup", "courseBackUpNow", "courseRemoveCourse"];
+
+    private static bool ShowsNothingSelected(DrivenApp app) =>
+        app.Window.FindFirstDescendant(cf => cf.ByName("Select a Course or Section")) is not null;
+
     private static void Undo(DrivenApp app) => EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
 
     [UiFact]
@@ -94,6 +119,69 @@ public class ReferenceGroupsUiTests
         Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id)?.Name == "From colleagues"), "Undo did not put the name back");
         Undo(app);
         Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id, TimeSpan.FromMilliseconds(400)) is null), "Undo did not take the group away");
+    }
+
+    /// <summary>
+    /// Rulings 210 and 211.1: a group's row is selected like any other, by a
+    /// click or the arrow keys; the Course menu acts on the row selected and
+    /// dims what cannot; the window shows what it shows with nothing selected;
+    /// and a group folded out of sight is acted on by nothing.
+    /// </summary>
+    [UiFact]
+    public void AGroupsRowIsSelectedAndTheCourseMenuActsOnIt()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        string id = MakeAGroup(app, "From colleagues");
+        string course = "sidebar-MPM2D-2025", group = "referenceGroup-" + id;
+
+        // A click: the group's own two items are live, a course's are not.
+        app.ClickMiddleOf(app.Find(course, "a course's row"));
+        Assert.True(Becomes(() => !ShowsNothingSelected(app)), "the course was never selected");
+        app.ClickMiddleOf(app.Find(group, "the group's row"));
+        Assert.True(Becomes(() => ShowsNothingSelected(app)), "a selected group does not show \"Select a Course or Section\"");
+        Assert.Equal(["courseRenameGroup", "courseRemoveGroup"], LiveInTheCourseMenu(app, GroupAndCourseItems));
+
+        // The arrow keys: up from the group is a course (or its section), never the group still.
+        app.ClickMiddleOf(app.Find(group, "the group's row"));
+        Keyboard.Type(VirtualKeyShort.UP);
+        Assert.True(Becomes(() => !ShowsNothingSelected(app)), "the arrow key moved the highlight and not the selection");
+        Assert.DoesNotContain("courseRemoveGroup", LiveInTheCourseMenu(app, GroupAndCourseItems));
+
+        // A right-click on the group while a course is selected acts on the group.
+        app.ClickMiddleOf(app.Find(course, "a course's row"));
+        Assert.Equal(["courseSetSchoolYear", "courseMoveToGroup", "courseBackUpNow", "courseRemoveCourse"], LiveInTheCourseMenu(app, GroupAndCourseItems));
+        app.PressRowMenuItem(group, Said("renameGroupMenuItem"));
+        NameIt(app, "Shared with me");
+        Assert.True(Becomes(() => app.FindOrNull(group)?.Name == "Shared with me"), "the row kept its old name");
+        // Its row was made again, and is the selected one still.
+        Assert.Equal(["courseRenameGroup", "courseRemoveGroup"], LiveInTheCourseMenu(app, GroupAndCourseItems));
+        Assert.True(Becomes(() => app.Find(group, "the group's row").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault), "the renamed group's row lost its highlight");
+
+        // Folded out of sight: no command acts on it. Open again: they do.
+        AutomationElement heading = app.Find("referenceGroup", "the shelf's heading");
+        heading.Patterns.ExpandCollapse.Pattern.Collapse();
+        Assert.True(Becomes(() => LiveInTheCourseMenu(app, GroupAndCourseItems).Count == 0), "a group under a folded heading can still be acted on");
+        heading.Patterns.ExpandCollapse.Pattern.Expand();
+        Assert.True(Becomes(() => LiveInTheCourseMenu(app, GroupAndCourseItems).Count == 2), "the group's items did not come back with its row");
+
+        // The Course menu's Remove Group removes that group and no course.
+        EndToEnd.PressMenuBarItem(app, "Course", "courseRemoveGroup");
+        Assert.True(Becomes(() => app.FindOrNull(group, TimeSpan.FromMilliseconds(400)) is null, seconds: 60), "Remove Group did not remove the selected group");
+        Assert.Equal(2, Directory.GetDirectories(Path.Combine(app.WorkspacePath, "courses"), "*-2025").Length);
+    }
+
+    /// <summary>The Delete key on a group's row is Remove Group (<c>sidebarDeleteKey</c>), asked nothing.</summary>
+    [UiFact]
+    public void TheDeleteKeyRemovesTheSelectedGroup()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        string id = MakeAGroup(app, "From colleagues");
+        app.ClickMiddleOf(app.Find("referenceGroup-" + id, "the group's row"));
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id, TimeSpan.FromMilliseconds(400)) is null, seconds: 60), "Delete did not remove the group");
+        Assert.Null(app.OpenDialog());
+        Undo(app);
+        Assert.True(Becomes(() => app.FindOrNull("referenceGroup-" + id, TimeSpan.FromSeconds(1)) is not null, seconds: 60), "Undo did not bring the group back");
     }
 
     [UiFact]

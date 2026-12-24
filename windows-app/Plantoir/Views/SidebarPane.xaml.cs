@@ -427,6 +427,7 @@ public sealed partial class SidebarPane : UserControl
         Tree.Collapsed += Tree_Collapsed;
         Tree.Expanding += Tree_Expanding;
         Tree.KeyDown += Tree_KeyDown;
+        Tree.SelectionChanged += Tree_SelectionChanged;
     }
 
     /// <summary>
@@ -438,7 +439,8 @@ public sealed partial class SidebarPane : UserControl
     /// is on the mac (Windows has no beep for it, and a dialog explaining why
     /// would be a door the menu says is shut). The row is <c>Tree.SelectedItem</c>,
     /// which arrow keys move WITHOUT raising ItemInvoked (measured, batch 3's
-    /// spike), so it is selected for the window first. Not a key on the menu
+    /// spike); <see cref="Tree_SelectionChanged"/> has selected it for the
+    /// window, and it is made sure of here. Not a key on the menu
     /// item: the filter box is outside the tree, and a field must keep Delete.
     /// </summary>
     private void Tree_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
@@ -473,6 +475,9 @@ public sealed partial class SidebarPane : UserControl
         row.IsExpanded = true;
         RecordExpansion(row, expanded: true);
         RefreshSectionsWork(row);
+        if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();   // its groups are in sight again
+        // The selected row may be one just uncovered; it has a place once this expanding is done.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, HighlightTheSelection);
     }
 
     /// <summary>Write a group/course toggle into the window's memory.</summary>
@@ -531,6 +536,8 @@ public sealed partial class SidebarPane : UserControl
                 row.IsExpanded = false;
                 RecordExpansion(row, expanded: false);
                 RefreshSectionsWork(row);
+                // A group folded out of sight is no longer what the menus act on.
+                if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();
                 return;
             }
             if (!row.IsExpanded) return;
@@ -544,8 +551,9 @@ public sealed partial class SidebarPane : UserControl
         _window = window;
         window.Workspace.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(WorkspaceViewModel.Selection))
-                RefreshMinusButton(_window.CurrentSituation());
+            if (args.PropertyName is not nameof(WorkspaceViewModel.Selection)) return;
+            HighlightTheSelection();
+            RefreshMinusButton(_window.CurrentSituation());
         };
         // A reading whose settles said something (873-9c): the alert, on this window's own thread.
         window.Workspace.UnfinishedRestores.SomethingToSay += (sender, args) =>
@@ -628,6 +636,8 @@ public sealed partial class SidebarPane : UserControl
         ApplyDesiredOrder(_roots, desiredRoots);
 
         RefreshNoMatches();
+        // A row made again or moved lost its highlight; tried again once the rows are laid out.
+        HighlightTheSelection();
         ReassertExpansion();
         // A schedule set or cancelled, a backup added: the menu bar follows the tree (#488).
         _window.ApplyMenuEnablement();
@@ -1256,7 +1266,9 @@ public sealed partial class SidebarPane : UserControl
                 if (Tree.ContainerFromItem(row) is not TreeViewItem container) { allSettled = false; continue; }
                 if (!container.IsExpanded) container.IsExpanded = true;
             }
-            if (allSettled || ++ticks >= 20) t.Stop();   // settled, or ~2 s
+            if (!allSettled && ++ticks < 20) return;
+            t.Stop();   // settled, or ~2 s
+            HighlightTheSelection();
         };
         timer.Start();
     }
@@ -1283,79 +1295,41 @@ public sealed partial class SidebarPane : UserControl
         // Every item selects its row first (#488, mac #457 item 4).
         var row = new SidebarSelection.CourseItem(course.Code);
         var menu = new MenuFlyout();
+        var ruled = new List<RuledItem>();
         menu.Items.Add(ObsidianItem(course, null, row));
         menu.Items.Add(new MenuFlyoutSeparator());
         // "Rename", no "Course" and no ellipsis: the menu bar's own word (#488, mac #491 item 8).
-        var renameItem = MenuItem("Rename", Glyphs.Edit, Selecting(row, () => _ = OpenRenameCourseDialog(course)));
-        menu.Items.Add(renameItem);
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.Rename,
+            MenuItem("Rename", Glyphs.Edit, Selecting(row, () => _ = OpenRenameCourseDialog(course)))));
         menu.Items.Add(new MenuFlyoutSeparator());
-        var addItem = MenuItem("Add Section…", AddSectionGlyph, Selecting(row, () => _ = OpenAddSectionDialog(course)));
-        var busyNote = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
-        menu.Items.Add(addItem);
-        menu.Items.Add(busyNote);
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.AddSection,
+            MenuItem("Add Section…", AddSectionGlyph, Selecting(row, () => _ = OpenAddSectionDialog(course)))));
         menu.Items.Add(new MenuFlyoutSeparator());
         // Backing up stays available mid-preview — it only reads (row 106).
-        var backUpItem = MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)));
-        menu.Items.Add(backUpItem);
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.BackUpNow,
+            MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course)))));
         // #241: a frozen copy, kept beside the live course. Offered on a live
         // course only; a copy of a frozen copy has no purpose.
-        var keepACopyItem = MenuItem(ReferenceCourse.KeepACopyMenuItem, Glyphs.Star, Selecting(row, () => _ = KeepACopy(course)));
-        menu.Items.Add(keepACopyItem);
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.KeepACopyForReference,
+            MenuItem(ReferenceCourse.KeepACopyMenuItem, Glyphs.Star, Selecting(row, () => _ = KeepACopy(course)))));
         // On EVERY course row, a reference course's included: it only reads (#247).
-        // #1067 W4: greyed while a Rename folder holds the course, with its own
-        // disabled line directly under it (Russell, 2026-12-11), collapsed
-        // otherwise; the course row's busyNote pattern. The dialog's refusal
-        // at the press stays as the backstop.
-        var copyPageItem = MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)));
-        var copyPageNote = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
-        menu.Items.Add(copyPageItem);
-        menu.Items.Add(copyPageNote);
+        // It waits for a Rename folder (#1067 W4); the dialog's refusal at the
+        // press stays as the backstop.
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.CopyAPage,
+            MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course)))));
 
-        var reviseItems = ReviseItems(course, section: null, row);
+        var reviseItems = ReviseItems(course, section: null, row, ruled);
         if (reviseItems.Count > 0)
         {
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(ReviseWith(reviseItems));
         }
-        var reviseNote = ReviseNote();
-        menu.Items.Add(reviseNote);
         // The staleness lesson from the mac (row 104): menu content is built
-        // when the ROW renders, not when the teacher opens it — so the busy
-        // state is read the moment the menu opens, never captured earlier,
-        // and again while it is open when a rename or a deploy begins or ends (#1067 B).
-        ReadsAgainWhileOpen(menu, () =>
-        {
-            string? folder = Workspace.WorkspacePath;
-            string? reason = folder is not null ? CourseActivity.BusyReason(folder, course.Code) : null;
-            // #949 E3 (E2b's leftover): an Undo or Redo of this copy moving
-            // any part of the course greys the row's own Rename, Add Section,
-            // Back Up Now and Keep a Copy, as the menu bar's are (no sentence).
-            bool undone = folder is not null && CourseActivity.CourseIsBeingUndone(folder, course.Code);
-            // Renaming and Add Section both require the course to be quiet.
-            renameItem.IsEnabled = reason is null && !undone;
-            addItem.IsEnabled = reason is null && !undone;
-            backUpItem.IsEnabled = !undone;
-            keepACopyItem.IsEnabled = !undone;
-            // An assistant's hold is said ONCE, under the Revise items
-            // (doorCourseHold.holds.reviseItems); the note under Add Section
-            // says a preview's or a deploy's, which the assistant's is not.
-            string? revising = folder is not null ? CourseActivity.ReviseHoldReason(folder, course.Code) : null;
-            string? busyText = reason == revising ? null : reason;
-            busyNote.Text = busyText ?? "";
-            busyNote.Visibility = busyText is null ? Visibility.Collapsed : Visibility.Visible;
-
-            string? copyWaits = folder is not null ? CourseActivity.CopyAPageWaits(folder, course.Code) : null;
-            copyPageItem.IsEnabled = copyWaits is null;
-            copyPageNote.Text = copyWaits ?? "";
-            copyPageNote.Visibility = copyWaits is null ? Visibility.Collapsed : Visibility.Visible;
-
-            // Starting a conversation waits only for ANOTHER assistant. A
-            // preview running is not in the way — it is the thing the teacher
-            // is looking at while they decide what to ask for next, and gating
-            // this on the same reason as Add Section stopped them from opening
-            // a conversation about the preview in front of them.
-            ShowReviseHold(reviseItems, reviseNote, course);
-        });
+        // when the ROW renders, not when the teacher opens it — so what can be
+        // used is read the moment the menu opens, never captured earlier, and
+        // again while it is open when a rename or a deploy begins or ends
+        // (#1067 B). No grey line says why (#1014): a menu holds commands.
+        ReadsTheRuleWhileOpen(menu, row, ruled);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(course.DirectoryPath))));
         menu.Items.Add(MenuItem("Open in Terminal", TerminalGlyph, Selecting(row, () => FolderActions.OpenTerminal(course.DirectoryPath))));
@@ -1423,12 +1397,9 @@ public sealed partial class SidebarPane : UserControl
         // for one section at a time, and "publish tomorrow's class" is always
         // a question about one. The window opens separately so the section's
         // preview can stay on screen beside the conversation changing it.
-        var reviseItems = ReviseItems(course, number, row);
+        var ruled = new List<RuledItem>();
+        var reviseItems = ReviseItems(course, number, row, ruled);
         if (reviseItems.Count > 0) menu.Items.Add(ReviseWith(reviseItems));
-        // Once under them, while an assistant holds the course (#468): the
-        // section menu greyed them with nothing said until then.
-        var sectionReviseNote = ReviseNote();
-        menu.Items.Add(sectionReviseNote);
         // The revise group is its own idea; a divider keeps "talk to an
         // assistant" from reading as one list with the actions below it.
         if (reviseItems.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
@@ -1457,45 +1428,34 @@ public sealed partial class SidebarPane : UserControl
                                      Selecting(row, () => AskWhenToDeploy(course, number, existing: null))));
         }
 
-        // #1067 W3: the three below are greyed together, with one line beneath
-        // them saying why, while a Rename folder of the course runs or the
-        // course deploys (the mac's startOfYearItems, M2). #1067 A: in the
-        // Mac's order (Russell, 2026-12-12): Get Ready, its Undo, then the
-        // links checklist.
-        var startOfYearGroup = new List<MenuFlyoutItem>();
+        // #1067 W3: the two below wait together, while a Rename folder of the
+        // course runs or the course deploys. #1067 A: in the Mac's order
+        // (Russell, 2026-12-12): Get Ready, then the links checklist.
 
         // Get Ready for the Start of the Year (#355, mac #96); Edit ▸ Undo
         // takes it back (#949 E10).
         var getReadyItem = MenuItem(Plantoir.Core.Assist.StartOfYearWording.MenuItem, "\uE787",
                                     Selecting(row, () => _ = OpenStartOfYear(course, number)));
-        menu.Items.Add(getReadyItem);
-        startOfYearGroup.Add(getReadyItem);
+        menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.GetReadyForTheStartOfTheYear, getReadyItem));
         // The links checklist on demand (#392, linksChecklist.offeredWhen.onDemand):
         // whenever an offer exists, so Not Now is not a one-way door.
         if (Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, number) is not null)
         {
             var linksItem = MenuItem(Plantoir.Core.Assist.LinksChecklistWording.MenuItem, Glyphs.Star,
                                      Selecting(row, () => _ = OpenLinksChecklist(course, number)));
-            menu.Items.Add(linksItem);
-            startOfYearGroup.Add(linksItem);
+            menu.Items.Add(Ruled(ruled, SubjectMenuRules.Item.PublishPagesLinksLeadTo, linksItem));
         }
-        var startOfYearNote = new MenuFlyoutItem { IsEnabled = false, Visibility = Visibility.Collapsed };
-        menu.Items.Add(startOfYearNote);
 
         menu.Items.Add(new MenuFlyoutSeparator());
 
         // Four of the assistant's functions (#489, the mac's #457 batch B),
         // selecting the row first and then meeting the menu bar's own check at
-        // the click (MainWindow.RunSectionVerbFromARow). Greyed by that same
-        // rule for THIS row, read as the menu opens (#1152): while the course
-        // is being deployed, by any program, among its other reasons.
-        var functions = new List<(SubjectMenuRules.Item Item, MenuFlyoutItem Shown)>();
-        void AddFunction(SubjectMenuRules.Item item, string title, string glyph)
-        {
-            var shown = MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item)));
-            menu.Items.Add(shown);
-            functions.Add((item, shown));
-        }
+        // the click (MainWindow.RunSectionVerbFromARow). Offered by that same
+        // rule for THIS row, read as the menu opens (#1152): not while the
+        // course is being deployed, by any program, nor during a folder rename
+        // (ruling 209.18), among its other reasons.
+        void AddFunction(SubjectMenuRules.Item item, string title, string glyph) =>
+            menu.Items.Add(Ruled(ruled, item, MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item)))));
         AddFunction(SubjectMenuRules.Item.PublishPages, "Publish Pages…", "\uE8A7");
         AddFunction(SubjectMenuRules.Item.HidePages, "Hide Pages…", "\uED1A");
         // Titled as the menu bar titles them: Publish Meeting for a Date… and
@@ -1519,20 +1479,7 @@ public sealed partial class SidebarPane : UserControl
         // Read when the menu OPENS, never captured at render — the staleness
         // lesson from row 104, which cost a live debugging session; and again
         // while it is open when a rename or a deploy begins or ends (#1067 B).
-        ReadsAgainWhileOpen(menu, () =>
-        {
-            ShowReviseHold(reviseItems, sectionReviseNote, course);
-            string? waits = Workspace.WorkspacePath is { } folder ? CourseActivity.StartOfYearGroupWaits(folder, course.Code) : null;
-            foreach (var item in startOfYearGroup) item.IsEnabled = waits is null;
-            startOfYearNote.Text = waits ?? "";
-            startOfYearNote.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
-            try
-            {
-                var live = SubjectMenuRules.Enabled(_window.SituationFor(row));
-                foreach (var (item, shown) in functions) shown.IsEnabled = live.Contains(item);
-            }
-            catch (Exception ex) { App.LogDiagnostic($"The section menu's functions could not read their rule: {ex.Message}"); }
-        });
+        ReadsTheRuleWhileOpen(menu, row, ruled);
         return menu;
     }
 
@@ -1763,20 +1710,6 @@ public sealed partial class SidebarPane : UserControl
         return true;
     }
 
-    /// <summary>The greyed line under the Revise items, saying which assistant holds the course.</summary>
-    private static MenuFlyoutItem ReviseNote() => new() { IsEnabled = false, Visibility = Visibility.Collapsed };
-
-    /// <summary>Grey the Revise items while an assistant holds the course, and say why once under them.</summary>
-    private void ShowReviseHold(List<MenuFlyoutItem> reviseItems, MenuFlyoutItem note, Course course)
-    {
-        bool canRevise = CanReviseNow(course);
-        foreach (var item in reviseItems) item.IsEnabled = canRevise;
-        string? why = canRevise || Workspace.WorkspacePath is not { } folder
-            ? null : CourseActivity.ReviseHoldReason(folder, course.Code);
-        note.Text = why ?? "";
-        note.Visibility = why is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
     private MenuFlyout ArchivedMenu(ArchivedItem item)
     {
         var row = new SidebarSelection.ArchivedEntry(item.Id);
@@ -1841,8 +1774,11 @@ public sealed partial class SidebarPane : UserControl
     /// <paramref name="section"/> is null on a course menu. Claude Code is
     /// locked to the COURSE either way — its session covers every section —
     /// so the section only changes which one the built-in assistant opens on.
+    /// Only another assistant on the course stands in their way (the rule's
+    /// <c>reviseBlocked</c>): a preview running is what the teacher is reading
+    /// while they decide what to ask for.
     /// </summary>
-    private List<MenuFlyoutItem> ReviseItems(Course course, int? section, SidebarSelection row)
+    private List<MenuFlyoutItem> ReviseItems(Course course, int? section, SidebarSelection row, List<RuledItem> ruled)
     {
         var items = new List<MenuFlyoutItem>();
 
@@ -1850,16 +1786,16 @@ public sealed partial class SidebarPane : UserControl
         // present. A teacher who has neither should not be shown a door that
         // opens onto an error about something they have never heard of.
         if (ClaudeCodeLauncher.IsAvailable)
-            items.Add(MenuItem(ClaudeCodeLauncher.MenuItemTitle, Glyphs.Star,
-                Selecting(row, () => ReviseWithClaude(course))));
+            items.Add(Ruled(ruled, section is null ? SubjectMenuRules.Item.CourseReviseWithClaude : SubjectMenuRules.Item.SectionReviseWithClaude,
+                MenuItem(ClaudeCodeLauncher.MenuItemTitle, Glyphs.Star, Selecting(row, () => ReviseWithClaude(course)))));
 
         // Hidden independently when Codex is not installed (#210). A row's
         // context menu still HIDES a missing assistant after #990, where the
         // menu bar dims it: outsideAgents.hiddenInContextMenusWhenNotInstalled
         // (HIG, Context menus: "Hide unavailable menu items, don't dim them").
         if (CodexLauncher.IsAvailable)
-            items.Add(MenuItem(CodexLauncher.MenuItemTitle, Glyphs.Star,
-                Selecting(row, () => ReviseWithCodex(course))));
+            items.Add(Ruled(ruled, section is null ? SubjectMenuRules.Item.CourseReviseWithCodex : SubjectMenuRules.Item.SectionReviseWithCodex,
+                MenuItem(CodexLauncher.MenuItemTitle, Glyphs.Star, Selecting(row, () => ReviseWithCodex(course)))));
 
         // "Local" is the word doing the work: it is what separates this from
         // the Claude item above, and it is the privacy promise in one word.
@@ -1870,19 +1806,11 @@ public sealed partial class SidebarPane : UserControl
         // every section row still offers it, and so does Section > Revise With
         // > Local AI Assistant… in the menu bar.
         if (section is int number)
-            items.Add(MenuItem(MainWindow.LocalAssistantMenuItemTitle, Glyphs.Star,
-                Selecting(row, () => ReviseWithAi(course, number))));
+            items.Add(Ruled(ruled, SubjectMenuRules.Item.SectionReviseWithLocalAssistant,
+                MenuItem(MainWindow.LocalAssistantMenuItemTitle, Glyphs.Star, Selecting(row, () => ReviseWithAi(course, number)))));
 
         return items;
     }
-
-    /// <summary>
-    /// Whether a revise item may be clicked: only another assistant on the
-    /// same course stands in the way. A preview running is not a conflict —
-    /// it is what the teacher is reading while they decide what to ask for.
-    /// </summary>
-    private bool CanReviseNow(Course course) =>
-        Workspace.WorkspacePath is not { } folder || !CourseActivity.IsAssisting(folder, course.Code);
 
     // ---- Footer actions --------------------------------------------------
 
@@ -3040,7 +2968,8 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
         if (Workspace.WorkspacePath is { } folder
-            && CourseActivity.IsPreviewingOrPublishing(folder, course.Code))
+            && (CourseActivity.IsPreviewingOrPublishing(folder, course.Code)
+                || CourseActivity.IsBeingDeployedElsewhere(folder, course.Code)))   // another program's deploy too (ruling 209.19)
         {
             await ShowError($"{course.Code} is busy right now",
                 "Adding a section rewrites the course's folders and files, and a " +
@@ -3104,7 +3033,8 @@ public sealed partial class SidebarPane : UserControl
             await ShowError("Course is busy", renaming);
             return;
         }
-        if (CourseActivity.IsPreviewingOrPublishing(folder, course.Code))
+        if (CourseActivity.IsPreviewingOrPublishing(folder, course.Code)
+            || CourseActivity.IsBeingDeployedElsewhere(folder, course.Code))   // another program's deploy too (ruling 209.19)
         {
             await ShowError("Course is busy", $"{course.Code} is previewing or deploying right now. Stop that first, then rename.");
             return;

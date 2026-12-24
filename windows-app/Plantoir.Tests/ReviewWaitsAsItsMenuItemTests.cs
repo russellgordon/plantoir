@@ -81,14 +81,29 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
             File.WriteAllText(Lease(WorkLease.Publishing), body);
             Assert.True(Waits());
             Assert.True(TheMenuItemWaits());
-            Assert.Equal(CourseActivity.AvailableOnceDeployCompleted, CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
             Assert.False(Waits("MPM2D"));
+            // Another program's lease names no section, so Rebuild Preview waits on every section of the course (209.19).
+            Assert.True(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 1));
+            Assert.True(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 2));
+            Assert.False(CourseActivity.SectionIsBeingDeployed(_folder, "MPM2D", 1));
 
             File.Delete(Lease(WorkLease.Publishing));
             Assert.False(Waits());
-            Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
         }
         finally { try { other.Kill(entireProcessTree: true); } catch { } }
+    }
+
+    /// <summary>Ruling 209.19: this app's own deploy names its section, so a sibling's Rebuild Preview stays live; Rename and Add Section… wait for any of them.</summary>
+    [Fact]
+    public void RebuildPreviewWaitsForADeployOfItsOwnSectionOnly()
+    {
+        using (CourseActivity.BeginPublish(_folder, "ICS3U", 2))
+        {
+            Assert.True(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 2));
+            Assert.False(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 1));
+            Assert.True(CourseActivity.IsBeingDeployed(_folder, "ICS3U"));
+        }
+        Assert.False(CourseActivity.SectionIsBeingDeployed(_folder, "ICS3U", 2));
     }
 
     /// <summary>

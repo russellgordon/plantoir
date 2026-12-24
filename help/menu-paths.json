@@ -148,11 +148,11 @@
   },
   "courseRenameGroup": {
    "mac": "Course \u25b8 Rename Group\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Rename Group\u2026"
   },
   "courseRemoveGroup": {
    "mac": "Course \u25b8 Remove Group",
-   "windows": null
+   "windows": "Course \u25b8 Remove Group"
   },
   "fileImportCoursesForReference": {
    "mac": "File \u25b8 Import Courses for Reference\u2026",

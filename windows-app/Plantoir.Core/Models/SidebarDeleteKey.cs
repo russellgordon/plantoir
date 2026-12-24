@@ -13,20 +13,22 @@ namespace Plantoir.Core.Models;
 /// </summary>
 public static class SidebarDeleteKey
 {
-    /// <summary>The item the Delete key runs on a row of this kind, or null (a group row, All Backups, nothing selected).</summary>
+    /// <summary>The item the Delete key runs on a row of this kind, or null (All Backups, nothing selected).</summary>
     public static Item? ItemFor(Row row) => row switch
     {
         Row.Course => Item.RemoveCourse,
         Row.Section => Item.RemoveSection,
         Row.Backup => Item.DeleteBackup,
         Row.Archived => Item.DeleteArchive,
+        Row.ReferenceGroup => Item.RemoveGroup,
         _ => null,
     };
 
     /// <summary>
     /// The item the − button runs: removal only. A backup or an archive is
     /// DELETED for good, which the − button never offers (the mac greys it
-    /// there); only the Delete key and the row's own menu reach those.
+    /// there); only the Delete key and the row's own menu reach those. Nor a
+    /// group of the shelf: its help names a course or a section.
     /// </summary>
     public static Item? MinusButtonItem(Row row) => row switch
     {
@@ -47,6 +49,7 @@ public static class SidebarDeleteKey
             SidebarSelection.SectionItem => Row.Section,
             SidebarSelection.BackupEntry => Row.Backup,
             SidebarSelection.ArchivedEntry => Row.Archived,
+            SidebarSelection.ReferenceGroup => Row.ReferenceGroup,
             _ => Row.None,
         };
 }

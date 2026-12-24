@@ -206,6 +206,18 @@ public static partial class CourseActivity
     }
 
     /// <summary>
+    /// Whether a deploy stands in the way of THIS section's preview, so that
+    /// Rebuild Preview waits (<c>subjectMenus.situationKeys.sectionDeploying</c>,
+    /// ruling 209.19): this app deploying the section itself, or another
+    /// program deploying the course, whichever section, because a build here
+    /// would be declined for the whole course until #868. The question the
+    /// section's Preview button is greyed by.
+    /// </summary>
+    public static bool SectionIsBeingDeployed(string folderPath, string courseCode, int sectionNumber) =>
+        IsPublishingSection(folderPath, courseCode, sectionNumber)
+        || IsBeingDeployedElsewhere(folderPath, courseCode);
+
+    /// <summary>
     /// True when an assistant is working on this course in another process.
     /// Unlike previews and publishes this is read from disk, because the MCP
     /// server has its own memory and neither side can see the other's.
@@ -233,21 +245,6 @@ public static partial class CourseActivity
     public const string AvailableOnceDeployCompleted = "Available once deploy completed";
 
     /// <summary>
-    /// Why a section's start-of-the-year group (Get Ready for the Start of the
-    /// Year…, its Undo, Publish Pages That Links Lead To…) is greyed in the
-    /// section's right-click menu, or null when it is not (#1067 W3, the mac's
-    /// <c>SidebarView.whyTheStartOfYearGroupWaits</c>, M2): the line shown
-    /// beneath the greyed group. A Rename folder of the course is asked first,
-    /// then a deploy of the course (<see cref="IsBeingDeployed"/>).
-    /// </summary>
-    public static string? StartOfYearGroupWaits(string folderPath, string courseCode)
-    {
-        if (LongChangeMenuReason(folderPath, courseCode) is { } renaming) return renaming;
-        if (IsBeingDeployed(folderPath, courseCode)) return AvailableOnceDeployCompleted;
-        return null;
-    }
-
-    /// <summary>
     /// Whether Review… on a section's page is greyed (#991): the same facts as
     /// the menu bar's Publish Pages That Links Lead To…, through the same rule
     /// (<see cref="SubjectMenuRules.StartOfYearGroupWaits"/>).
@@ -262,17 +259,6 @@ public static partial class CourseActivity
                 FolderRenameUnderWay = FolderRenameUnderWayOn(SubjectMenuRules.Row.Section, folderPath, courseCode),
             },
             CourseIsBeingUndone(folderPath, courseCode), SectionIsBeingUndone(folderPath, courseCode, section)));
-
-    /// <summary>
-    /// Why Copy a Page from This Course… is greyed in the course's right-click
-    /// menu, or null when it is not (#1067 W4, the Windows copy of M4): a
-    /// Rename folder of the course holds it, and the line shown directly under
-    /// it is the rename reason (Russell, 2026-12-11, ORDER question 1). Nothing
-    /// else greys it: a preview or a deploy does not, since copying only reads
-    /// the source course.
-    /// </summary>
-    public static string? CopyAPageWaits(string folderPath, string courseCode) =>
-        LongChangeMenuReason(folderPath, courseCode);
 
     /// <summary>
     /// The short line naming what stands in the way of structural work on

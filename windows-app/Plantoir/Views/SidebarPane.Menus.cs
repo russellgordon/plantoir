@@ -70,6 +70,53 @@ public sealed partial class SidebarPane
         }
     }
 
+    // ---- The highlight and the selection are one row (rulings 1014, 210) -----
+
+    /// <summary>True while the window's selection is being set from the tree's own, which is then right already.</summary>
+    private bool _followingTheTree;
+
+    /// <summary>
+    /// The highlighted row IS the selected one, for every kind of row, however
+    /// the highlight moved: a click, the arrow keys (which never raise
+    /// ItemInvoked) or a screen reader. A heading has nothing of its own to
+    /// select, so with one highlighted nothing is selected, and no command
+    /// acts on the row left behind.
+    /// </summary>
+    private void Tree_SelectionChanged(TreeView sender, TreeViewSelectionChangedEventArgs args)
+    {
+        SidebarRow? highlighted = null;
+        foreach (object item in args.AddedItems)
+            highlighted = item as SidebarRow ?? (item as TreeViewNode)?.Content as SidebarRow ?? highlighted;
+        // A highlight that only went (its row was redrawn, or folded away) chooses nothing.
+        if (highlighted is null || Equals(Workspace.Selection, highlighted.Selection)) return;
+        _followingTheTree = true;
+        try { Workspace.Selection = highlighted.Selection; }
+        finally { _followingTheTree = false; }
+    }
+
+    /// <summary>
+    /// The other way round: a selection made elsewhere (the last one, restored
+    /// at launch; the assistant's; a row made again by a rename) highlights its
+    /// row. No other row stays highlighted when it has none on screen. Folds
+    /// and scrolls nothing (<see cref="RevealTheSelection"/> does).
+    /// </summary>
+    private void HighlightTheSelection()
+    {
+        if (_followingTheTree) return;
+        SidebarRow? target = null;
+        if (Workspace.Selection is { } selection)
+        {
+            var path = SidebarTreePath.To(_roots, row => row.Children, row => Equals(row.Selection, selection));
+            if (path.Count > 0 && path.Take(path.Count - 1).All(group => group.IsExpanded)) target = path[^1];
+        }
+        var highlighted = Tree.SelectedItem as SidebarRow;
+        if (ReferenceEquals(highlighted, target)) return;
+        // Nothing selected, and a heading highlighted: that is what a heading is.
+        if (Workspace.Selection is null && highlighted is { Selection: null }) return;
+        try { Tree.SelectedItem = target; }
+        catch (Exception ex) { App.LogDiagnostic($"HighlightTheSelection could not move the highlight: {ex.Message}"); }
+    }
+
     /// <summary>The way to the row <see cref="RevealTheSelection"/> is bringing on screen, outermost first; null when none is.</summary>
     private IReadOnlyList<SidebarRow>? _toReveal;
 
@@ -157,7 +204,7 @@ public sealed partial class SidebarPane
 
     /// <summary>
     /// A row menu's removal (#491 item 6): LAST, behind a separator, as on the
-    /// mac. Greyed by the menu bar's rule for THAT row, read when the menu
+    /// mac. Offered by the menu bar's rule for THAT row, read when the menu
     /// opens (never when it was built — row 104's staleness lesson); run after
     /// selecting the row, through the menu bar's own guard, so it asks the
     /// same question as the menu bar, the − button and the Delete key.
@@ -174,6 +221,65 @@ public sealed partial class SidebarPane
         });
     }
 
+    /// <summary>One item of a row's menu and the menu bar's item it is.</summary>
+    private sealed record RuledItem(Item Item, MenuFlyoutItem Shown);
+
+    /// <summary><paramref name="shown"/>, noted in <paramref name="ruled"/> as the menu bar's <paramref name="item"/>.</summary>
+    private static MenuFlyoutItem Ruled(List<RuledItem> ruled, Item item, MenuFlyoutItem shown)
+    {
+        ruled.Add(new RuledItem(item, shown));
+        return shown;
+    }
+
+    /// <summary>
+    /// The items of a row's menu that are the menu bar's own, read by the menu
+    /// bar's rule for THAT row, so the two can never disagree: Rename and Add
+    /// Section… wait for any program's deploy (ruling 209.19), the functions
+    /// for a folder rename (209.18).
+    /// </summary>
+    private void ReadsTheRuleWhileOpen(MenuFlyout menu, SidebarSelection row, IReadOnlyList<RuledItem> ruled) =>
+        ReadsAgainWhileOpen(menu, () =>
+        {
+            try
+            {
+                var live = SubjectMenuRules.Enabled(_window.SituationFor(row));
+                foreach (var one in ruled) one.Shown.IsEnabled = live.Contains(one.Item);
+            }
+            catch (Exception ex) { App.LogDiagnostic($"A row's menu could not read its rule: {ex.Message}"); }
+        });
+
+    /// <summary>
+    /// A row's menu LEAVES OUT what cannot be used as it opens (#1014, rulings
+    /// 209.17 to 209.19; the menu bar dims instead), with the separators that
+    /// would stand at an end or side by side. Decided once an opening, from
+    /// what the readers set: while the menu is open an item only greys or
+    /// comes back, so nothing moves under the pointer. A menu with nothing
+    /// left would open as an empty box, so its items stay, greyed.
+    /// </summary>
+    private static bool LeaveOutWhatCannotBeUsed(IList<MenuFlyoutItemBase> items)
+    {
+        bool anyShown = false;
+        MenuFlyoutSeparator? between = null;
+        foreach (var item in items)
+        {
+            if (item is MenuFlyoutSeparator separator)
+            {
+                separator.Visibility = Visibility.Collapsed;
+                if (anyShown) between = separator;
+                continue;
+            }
+            bool shown = item.IsEnabled && (item is not MenuFlyoutSubItem sub || LeaveOutWhatCannotBeUsed(sub.Items));
+            item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            if (!shown) continue;
+            if (between is not null) between.Visibility = Visibility.Visible;
+            between = null;
+            anyShown = true;
+        }
+        if (!anyShown)
+            foreach (var item in items) item.Visibility = item is MenuFlyoutSeparator ? Visibility.Collapsed : Visibility.Visible;
+        return anyShown;
+    }
+
     /// <summary>
     /// A row menu's state, read when the menu OPENS (row 104's staleness
     /// lesson) and read AGAIN while it is open, the moment a Rename folder's
@@ -187,7 +293,8 @@ public sealed partial class SidebarPane
     /// Subscribed from Opened until Closed, so a menu built for a row and not
     /// open holds nothing; each event reads through this pane's dispatcher,
     /// and only while the menu is still open. The decisions are the same
-    /// functions <paramref name="readState"/> already calls.
+    /// functions <paramref name="readState"/> already calls. What cannot be
+    /// used as the menu opens is left out of it (<see cref="LeaveOutWhatCannotBeUsed"/>).
     /// </summary>
     private void ReadsAgainWhileOpen(MenuFlyout menu, Action readState)
     {
@@ -202,6 +309,7 @@ public sealed partial class SidebarPane
             CourseActivity.AssistChanged -= Changed;
             Plantoir.Core.Assist.LeaseWatcher.Changed -= Changed;
             CourseActivity.UndoHoldsChanged -= Changed;
+            CopyMarkChanged -= Changed;
             _openMenusStopListening.Remove(menu);
         }
         // Listening from the moment the state is read, not from Opened (n9cw review LOW 1): a change raised between
@@ -217,10 +325,13 @@ public sealed partial class SidebarPane
                 Plantoir.Core.Assist.LeaseWatcher.Changed += Changed;
                 // #949 E3: an Undo of this copy beginning or ending (E2b's leftover).
                 CourseActivity.UndoHoldsChanged += Changed;
-                _openMenusStopListening[menu] = StopListening;
+                CopyMarkChanged += Changed;   // a copy of a course beginning or ending: Back Up Now waits for it
+                // Added to what is there: a menu has a reader for its items and one for its removal.
+                _openMenusStopListening[menu] = _openMenusStopListening.GetValueOrDefault(menu) + StopListening;
                 listening = true;
             }
             readState();
+            LeaveOutWhatCannotBeUsed(menu.Items);
         };
         menu.Closed += (_, _) => StopListening();
     }
@@ -439,6 +550,14 @@ public sealed partial class SidebarPane
                 if (Workspace.SelectedBackupItem is { } shownBackup) FolderActions.ShowInFileExplorer(shownBackup.FilePath);
                 else if (Workspace.SelectedArchivedItem is { } shownArchive) FolderActions.ShowInFileExplorer(shownArchive.FilePath);
                 else if (course is not null) FolderActions.ShowInFileExplorer(course.DirectoryPath);
+                return true;
+            // A group of the shelf: the one selected, never a selected course's (ruling 210).
+            case Item.RenameGroup:
+                if (ReferenceGroupOnScreen(Workspace.Selection) is { } renamed) _ = AskForAGroupsName(renamed, moving: null);
+                return true;
+            case Item.RemoveGroup:
+                if (ReferenceGroupOnScreen(Workspace.Selection) is { Place: ReferenceShelf.Place.Made made } removed)
+                    _ = RemoveReferenceGroup(made.Id, removed.Title);
                 return true;
         }
 
