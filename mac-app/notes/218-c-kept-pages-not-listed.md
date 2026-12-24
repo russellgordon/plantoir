@@ -2,7 +2,7 @@ INVARIANT: a page kept by Undo is never listed where a teacher or an assistant c
 
 # 218-c: kept pages leave every list (#1068, ruling 218.3)
 
-Started 14:05 on 2026-12-24, from `int/74` a435151fc.
+Started 14:05 on 2026-12-24, from `int/74` a435151fc; merged with 37cd42fbc.
 
 - Contract: `shared-rules.json`, `keptByUndoOffTheWebsite.notListedAsAPage` (11 cases); two cases in `copyingAPageBetweenCourses`; three in `class-planning.json`, `todaysClassOnTheFrontPage`.
 - One question on each platform, over 218-B's name rule and no second rule: `ClassPages.isKeptByUndo(_:in:)`, `PagePaths.IsKeptByUndo`. It reads the path from the course folder down.
@@ -15,7 +15,7 @@ Started 14:05 on 2026-12-24, from `int/74` a435151fc.
 |---|---|---|
 | The assistant's list, publish, hide, curriculum mentions, section check | `pagesTheAssistantLists` | `ListsAsAPage`; `Page`, `InTheCourse`, `SectionHasAPageCalled`, `ExampleOfWhichPages`; `LinkGraph.Build` |
 | A whole unit | the same, and `ClassPages.list` | `PlanWholeUnit`, `ApplyWholeUnit` |
-| Publish Pages, Hide Pages, a unit's count | the same (`SectionVerbSheet`, no code) | `PagesToOffer`, through `ListsAsAPage` (no code) |
+| Publish Pages, Hide Pages, a unit's count | the same (`SectionVerbSheet`, no code) | `PagesToTick`, through `ListsAsAPage` (no code) |
 | Classes: Add Class, Make Room, class dates, start of the year | `ClassPages.list`, `SectionVerbs.hasAClassPage` | `AssistWorkspace.ClassPages`, `SectionVerbs.HasAClassPage` |
 | Today's class, the front page's class | `AssistSectionGraph.classPages` (no code) | `ClassPages` |
 | Classes dated later | the same (no code) | `ClassesDatedLater.ClassPages` |
@@ -29,19 +29,14 @@ Started 14:05 on 2026-12-24, from `int/74` a435151fc.
 - Windows put links right through `Pages`, the narrowed list. With kept pages out of it, their links would have stopped following a renamed class, and a How I Teach page's already did not, against its own rule's `notNarrowed`. `CountLinksTo` and `RewriteLinks` now use the whole walk, as the Mac does.
 - #900 on the Mac reads the graph for its rows and for the classes a unit is judged by, so it needed nothing. 220-E's folder list is not touched.
 
-## For whoever finishes #900 on Windows
+## Publish Pages and Hide Pages on Windows
 
-**Nothing to add in `SectionVerbDialog.cs`.** `PagesToTick`, as it stood in `wt-900win`, takes both its rows and its every-class list from one loop over `PagePaths.MarkdownPages(…).Where(p => ListsAsAPage(course, p))`, and `ListsAsAPage` now leaves kept pages out. Keep that `Where` on any other walk the dialog gains. Two lines are worth adding to `KeptPagesNotListedTests.PublishPagesAndHidePagesOfferNoKeptPage`, the first in place of its `PagesToOffer` line:
-
-```csharp
-var pages = Open().PagesToTick("ICS3U", 1, publishing);
-Assert.Equal(2, pages.Classes.Count);   // a unit's box counts no kept page
-```
+#900's Windows half came into `int/74` (37cd42fbc) while this was written, and is merged in. `PagesToTick` takes the rows and the classes a unit is judged by from one walk that asks `ListsAsAPage`, so the dialog itself needed no code: the tree, its counts and what is sent are all made from those two lists. `PublishPagesAndHidePagesOfferNoKeptPage` pins the rows, the classes, the unit's count and what its box sends; row 18 takes the question out of that one walk.
 
 ## A Windows clerk must run (written, not built)
 
-- App build; `KeptPagesNotListedTests` (new), `TodaysClassContractTests`, `CopyAPageTests`, `CopyAPageRenameGreysTests`, `HowITeachTests`, `SectionVerbsTests`, `ClassesDatedLaterAtDeployTests`, `AssistTests`, `PageTests`, `TimetableTests`, `CurriculumMentionsTests`, `PageVisibilityReadingTests`, `UndoWholeUnitAndByDateStepTests`, `UndoMakeRoomStepTests`, `UndoLinksChecklistStepTests`, `StartOfYearTests`, `ContractTests`.
-- Must-fail rows 6 to 17 of `vm-tools/guest/218-c-mustfail.json`; 1 to 5 are the Mac's.
+- App build; `KeptPagesNotListedTests` (new), `PageTickTreeTests`, `ClassPlanningContractTests`, `TodaysClassContractTests`, `CopyAPageTests`, `CopyAPageRenameGreysTests`, `HowITeachTests`, `SectionVerbsTests`, `ClassesDatedLaterAtDeployTests`, `AssistTests`, `PageTests`, `TimetableTests`, `CurriculumMentionsTests`, `PageVisibilityReadingTests`, `UndoWholeUnitAndByDateStepTests`, `UndoMakeRoomStepTests`, `UndoLinksChecklistStepTests`, `StartOfYearTests`, `ContractTests`.
+- Must-fail rows 6 to 18 of `vm-tools/guest/218-c-mustfail.json`; 1 to 5 are the Mac's.
 
 ## Set aside
 

@@ -102,15 +102,28 @@ public sealed class KeptPagesNotListedTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Publish Pages… and Hide Pages…: no row for a kept page, the unit's box
+    /// counts and ticks its own classes only, and the unit to open is judged
+    /// without one (#900).
+    /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void PublishPagesAndHidePagesOfferNoKeptPage(bool publishing)
     {
         WriteTheUnit(publish: !publishing);
-        Assert.Equal(
-            new[] { "section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2", "Concepts/Loops" },
-            Open().PagesToOffer("ICS3U", 1, publishing).Select(page => page.Name));
+        var found = Open().PagesToTick("ICS3U", 1, publishing);
+        string[] classes = { "section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2" };
+        Assert.Equal(classes.Append("Concepts/Loops"), found.Offered.Select(page => page.Name));
+        Assert.Equal(classes, found.Classes.Select(page => page.Name).OrderBy(name => name, StringComparer.Ordinal));
+
+        var choice = new PageTickChoice(found.Offered, found.Classes, ClassPageNaming.Standard, ClassNoun.Class, "ICS3U", Today);
+        var unit = PageTickTree.RowId.Group(PageTickTree.UnitKey(1));
+        choice.PressGroup(unit);
+        Assert.Equal(classes, choice.NamesToSend);
+        Assert.Equal(AssistWording.MenuPageGroupTickedCount(2, 2), choice.CountLine(unit));
+        Assert.DoesNotContain(PageTickTree.InOrder(choice.EveryRow), row => row.Row.Title.Contains("kept by Undo"));
     }
 
     [Fact]
