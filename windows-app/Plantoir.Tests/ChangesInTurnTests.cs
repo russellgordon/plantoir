@@ -16,7 +16,7 @@ namespace Plantoir.Tests;
 /// <remarks>
 /// No timing: the second call is sent from INSIDE the first change, as it
 /// says "Editing …" with its entry open, and without the turn it would run to
-/// its end there and then.
+/// its end there and then. The thirty seconds are only for a test that fails.
 /// </remarks>
 [Collection(SharedActivityState.Name)]
 public sealed class ChangesInTurnTests : IDisposable
@@ -27,7 +27,7 @@ public sealed class ChangesInTurnTests : IDisposable
 
     private readonly string _folder = Directory.CreateTempSubdirectory("plantoir-in-turn").FullName;
     private readonly UndoHistory _history = new();
-    private readonly ChangesInTurn _turns = new();
+    private readonly ChangesInTurn _turns;
     private readonly AssistWorkspace _workspace;
     private readonly PlantoirTools _tools;
 
@@ -50,6 +50,7 @@ public sealed class ChangesInTurnTests : IDisposable
         }
         _workspace = new AssistWorkspace(_folder, new FakeLauncher(), undo: _history);
         _tools = new PlantoirTools(_workspace);
+        _turns = new ChangesInTurn(_workspace);
     }
 
     public void Dispose()
@@ -158,22 +159,22 @@ public sealed class ChangesInTurnTests : IDisposable
     [Fact]
     public async Task ACancelledChangeLeavesTheQueueWithNothingDone()
     {
-        var deploying = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<CallToolResult> deploy = _turns.Answer("deploy_section", () => deploying.Task, default);
+        var saving = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<CallToolResult> copy = _turns.Answer("back_up_course", () => saving.Task, default);
         using var cancel = new CancellationTokenSource();
         Task<CallToolResult> waiting = _turns.Answer("publish_pages",
             () => _tools.PublishPages(Course, 1, NoProgress, default, new[] { "Unit 1, Day 4" }, preview: false), cancel.Token);
         Assert.False(waiting.IsCompleted);
 
         cancel.Cancel();
-        // It leaves while the deploy is still going.
+        // It leaves while the change before it is still going.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(LongEnough));
-        Assert.False(deploy.IsCompleted);
+        Assert.False(copy.IsCompleted);
         Assert.False(StudentsSee(4));
         Assert.Empty(_history.Entries);
 
-        deploying.SetResult(Said("Deployed."));
-        await deploy.WaitAsync(LongEnough);
+        saving.SetResult(Said("Saved."));
+        await copy.WaitAsync(LongEnough);
         // The turn is free for the next change.
         CallToolResult next = await _turns.Answer("back_up_course", () => Task.FromResult(Said("Saved.")), default).WaitAsync(LongEnough);
         Assert.Equal("Saved.", next.Detail());
@@ -188,36 +189,176 @@ public sealed class ChangesInTurnTests : IDisposable
         Assert.Equal("Done.", next.Detail());
     }
 
+    /// <summary>Cancelled between its turn coming and its first step: nothing is done, and the turn is given on.</summary>
+    [Fact]
+    public async Task AChangeCancelledAsItsTurnComesIsNotMade()
+    {
+        using var cancel = new CancellationTokenSource();
+        Action? comes = () => cancel.Cancel();
+        var turns = new ChangesInTurn(_workspace) { AsItsTurnComes = () => comes?.Invoke() };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => turns.Answer("publish_pages",
+            () => _tools.PublishPages(Course, 1, NoProgress, default, new[] { "Unit 1, Day 4" }, preview: false), cancel.Token));
+        Assert.False(StudentsSee(4));
+        Assert.Empty(_history.Entries);
+
+        comes = null;
+        CallToolResult next = await turns.Answer("back_up_course", () => Task.FromResult(Said("Saved.")), default).WaitAsync(LongEnough);
+        Assert.Equal("Saved.", next.Detail());
+    }
+
+    [Fact]
+    public async Task AChangeStillWaitingWhenTheAssistantGoesIsNotMade()
+    {
+        using var gone = new CancellationTokenSource();
+        var turns = new ChangesInTurn(_workspace, gone.Token);
+        var saving = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<CallToolResult> copy = turns.Answer("back_up_course", () => saving.Task, default);
+        Task<CallToolResult> waiting = turns.Answer("publish_pages",
+            () => _tools.PublishPages(Course, 1, NoProgress, default, new[] { "Unit 1, Day 4" }, preview: false), default);
+
+        gone.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(LongEnough));
+        saving.SetResult(Said("Saved."));
+        Assert.Equal("Saved.", (await copy.WaitAsync(LongEnough)).Detail());
+        Assert.False(StudentsSee(4));
+        Assert.Empty(_history.Entries);
+    }
+
+    // ---- Not held through a deploy or a build ----------------------------------------
+
+    [Theory]
+    [InlineData("deploy_section")]
+    [InlineData("rebuild_preview")]
+    public async Task AChangeIsMadeAndTakenBackWhileADeployOrARebuildRuns(string running)
+    {
+        var going = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<CallToolResult> run = _turns.Answer(running, () => going.Task, default);
+
+        await _turns.Answer("publish_pages",
+            () => _tools.PublishPages(Course, 1, NoProgress, default, new[] { "Unit 1, Day 4" }, preview: false), default).WaitAsync(LongEnough);
+        Assert.True(StudentsSee(4));
+        await _turns.Answer("undo_last_change", () => Task.FromResult(_tools.UndoLastChange()), default).WaitAsync(LongEnough);
+        Assert.False(StudentsSee(4));
+        Assert.False(run.IsCompleted);
+
+        going.SetResult(Said("Done."));
+        Assert.Equal("Done.", (await run.WaitAsync(LongEnough)).Detail());
+    }
+
+    /// <summary>A launcher whose preview build goes on until the test ends it.</summary>
+    private sealed class BuildsUntilTold : ILauncherRunner
+    {
+        public TaskCompletionSource Began { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<LaunchOutcome> Ends { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<LaunchOutcome> Run(string launcher, IReadOnlyList<string> arguments, string workingFolder,
+                                       IProgress<string>? progress, CancellationToken cancellation)
+        {
+            Began.TrySetResult();
+            return Ends.Task;
+        }
+    }
+
+    /// <summary>
+    /// On the menu's surface, whose answers say whether the call changed
+    /// anything: the first change is taken back while its preview builds, so
+    /// asked only at the end it would read as having changed nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("section1/All Classes/Unit 1, Day 3", 3)]
+    [InlineData("Unit 1", 1)]
+    public async Task AChangeIsMadeWhileTheOneBeforeItBuildsItsPreview(string hidden, int day)
+    {
+        var launcher = new BuildsUntilTold();
+        var workspace = new AssistWorkspace(_folder, launcher, undo: _history) { Surface = AssistSurface.Menu };
+        var tools = new PlantoirTools(workspace);
+        var turns = new ChangesInTurn(workspace);
+        Task<CallToolResult> InTurn(string tool, Func<Task<CallToolResult>> work) => turns.Answer(tool, async () =>
+        {
+            UndoHistory.Entry? topBefore = workspace.TopOfTheUndoList;
+            return PlantoirTools.AfterCall(workspace, topBefore, await work(), ChangesInTurn.WaitsItsTurn(tool));
+        }, default);
+
+        Task<CallToolResult> first = InTurn("unpublish_pages",
+            () => tools.UnpublishPages(Course, 1, NoProgress, default, new[] { hidden }));
+        await Task.WhenAny(launcher.Began.Task, first).WaitAsync(LongEnough);
+        Assert.False(first.IsCompleted, "no preview was built");
+        Assert.False(StudentsSee(day));
+
+        await InTurn("publish_pages", () => tools.PublishPages(Course, 1, NoProgress, default,
+            new[] { "section1/All Classes/Unit 1, Day 4" }, preview: false)).WaitAsync(LongEnough);
+        IReadOnlyList<UndoHistory.Entry> entries = _history.Entries;
+        Assert.Equal(2, entries.Count);
+        Assert.StartsWith("unpublished ", entries[0].Description);
+        Assert.StartsWith("published ", entries[1].Description);
+
+        for (int press = 0; press < 2; press++)
+            await InTurn("undo_last_change", () => Task.FromResult(tools.UndoLastChange())).WaitAsync(LongEnough);
+        Assert.Empty(_history.Entries);
+        Assert.True(StudentsSee(day));
+        Assert.False(StudentsSee(4));
+        Assert.False(first.IsCompleted);
+
+        launcher.Ends.SetResult(new LaunchOutcome(true, "Done."));
+        CallToolResult answer = await first.WaitAsync(LongEnough);
+        Assert.True(answer.Meta![AssistWorkspace.ChangedKey]!.GetValue<bool>(), "the first change read as having changed nothing");
+        // Its turn was given back once: one change at a time still.
+        var saving = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<CallToolResult> copy = turns.Answer("back_up_course", () => saving.Task, default);
+        Task<CallToolResult> next = turns.Answer("back_up_course", () => Task.FromResult(Said("Saved.")), default);
+        Assert.False(next.IsCompleted);
+        saving.SetResult(Said("Saved."));
+        await copy.WaitAsync(LongEnough);
+        await next.WaitAsync(LongEnough);
+    }
+
+    /// <summary>A question reads a page at the moment an undo writes it: the undo asks again.</summary>
+    [Fact]
+    public async Task AnUndoWaitsAMomentForAPageBeingRead()
+    {
+        await _tools.PublishPages(Course, 1, NoProgress, default, new[] { "Unit 1, Day 4" }, preview: false);
+        var reading = new FileStream(PageOf(4), FileMode.Open, FileAccess.Read, FileShare.Read);
+        UndoResult result;
+        using (reading)
+        using (HeldFiles.PausingWith(_ => reading.Dispose()))
+            result = _history.Undo();
+        Assert.Equal(UndoAnswer.Undid, result.Answer);
+        Assert.False(StudentsSee(4));
+        Assert.Empty(_history.Entries);
+    }
+
     // ---- Which tools wait ------------------------------------------------------------
 
     [Fact]
-    public void EveryToolThatIsNotReadOnlyWaitsItsTurnButTheOneQuestion()
+    public void EveryToolThatIsNotReadOnlyWaitsItsTurnButThree()
     {
-        var asked = new List<string>();
+        var never = new List<string>();
         foreach (var (tool, readOnly) in ReferenceWriteGate.ServedTools())
         {
-            if (readOnly) Assert.False(ChangesInTurn.IsAChange(tool), $"{tool} only reads, and waits");
-            else if (!ChangesInTurn.IsAChange(tool)) asked.Add(tool);
+            if (readOnly) Assert.False(ChangesInTurn.WaitsItsTurn(tool), $"{tool} only reads, and waits");
+            else if (!ChangesInTurn.WaitsItsTurn(tool)) never.Add(tool);
         }
-        Assert.Equal("explain_publishing", Assert.Single(asked));
-        Assert.True(ChangesInTurn.IsAChange("undo_last_change"));
-        Assert.True(ChangesInTurn.IsAChange("deploy_section"));
-        Assert.True(ChangesInTurn.IsAChange("a_tool_nobody_marked"));
+        never.Sort(StringComparer.Ordinal);
+        Assert.Equal(new[] { "deploy_section", "explain_publishing", "rebuild_preview" }, never);
+        Assert.True(ChangesInTurn.WaitsItsTurn("undo_last_change"));
+        Assert.True(ChangesInTurn.WaitsItsTurn("a_tool_nobody_marked"));
     }
 
     /// <summary>The server has one queue, and everything asked of a call is asked in its turn. Read from source.</summary>
     [Fact]
     public void TheServerSendsEveryCallThroughTheOneQueue()
     {
-        string server = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Mcp", "Program.cs"));
-        int made = server.IndexOf("var changesInTurn = new ChangesInTurn();", StringComparison.Ordinal);
+        string server = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Mcp", "Program.cs")).Replace("\r", "");
+        int made = server.IndexOf("var changesInTurn = new ChangesInTurn(workspace, assistantHasGone.Token);", StringComparison.Ordinal);
         int waits = server.IndexOf("await changesInTurn.Answer(context.Params?.Name, async () =>", StringComparison.Ordinal);
         int front = server.IndexOf("MissingArguments.InFrontOfTheTool(", StringComparison.Ordinal);
         int runs = server.IndexOf("await next(context, cancellation)", StringComparison.Ordinal);
-        int after = server.IndexOf("PlantoirTools.AfterCall(workspace, topBefore, result, ChangesInTurn.IsAChange(context.Params?.Name));", StringComparison.Ordinal);
+        int after = server.IndexOf("PlantoirTools.AfterCall(workspace, topBefore, result, ChangesInTurn.WaitsItsTurn(context.Params?.Name));", StringComparison.Ordinal);
         Assert.True(made > 0 && waits > made && front > waits && runs > front && after > runs,
                     "Program.cs: one queue, then the checks, the tool and what follows it, all in turn");
-        Assert.Equal(made, server.LastIndexOf("new ChangesInTurn()", StringComparison.Ordinal) - "var changesInTurn = ".Length);
+        Assert.Equal(made, server.LastIndexOf("new ChangesInTurn(", StringComparison.Ordinal) - "var changesInTurn = ".Length);
+        int gone = server.IndexOf("MessageReader.Completion.ContinueWith(\n    _ => assistantHasGone.Cancel()", StringComparison.Ordinal);
+        Assert.True(gone > after, "Program.cs: the queue is not told that the assistant has gone");
     }
 
     // ---- What calls side by side share -----------------------------------------------

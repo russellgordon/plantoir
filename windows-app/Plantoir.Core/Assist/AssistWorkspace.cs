@@ -2265,6 +2265,9 @@ public sealed partial class AssistWorkspace
         if (!preview)
             return new AssistResult(true, Summary(changed, previewed: false, course.Code, section, plan.Hiding, declined), backup);
 
+        // The entry is closed, so the next change need not wait for this build (#1096).
+        TurnOfTheCall?.TheEntryIsClosed();
+
         // The pages are already written: Markdown never conflicts with a
         // build, so only the REBUILD is declined when another program is
         // building, publishing or previewing this course (#289), and the note
@@ -2555,6 +2558,9 @@ public sealed partial class AssistWorkspace
 
         if (!preview)
             return new AssistResult(true, summary, backup);
+
+        // As in Apply: the next change need not wait for this build (#1096).
+        TurnOfTheCall?.TheEntryIsClosed();
 
         // Written already; only the rebuild is declined (#289), as above.
         var (claim, note) = ClaimTheRebuildAfterAWrite(course, section);

@@ -75,7 +75,9 @@ the rebuild are **one** operation, and:
 - **Changes go one at a time; a question never waits** (#1096,
   `ChangesInTurn.cs`). The MCP library starts every call at once, so two
   changes sent together would share one undo entry. A tool waits its turn
-  unless its `ReadOnly` flag is set (or it is `explain_publishing`).
+  unless its `ReadOnly` flag is set or `NeedsNoTurn` names it. The turn is
+  given back before a preview is built, and a deploy never takes it, so
+  neither holds up "undo that".
 - **Publishing follows two hops, hiding one.** A class links to a concept and
   the concept to its expectations, so one hop would leave a visible page
   pointing at a hidden one — 42 pages sat two or three hops out in the sample

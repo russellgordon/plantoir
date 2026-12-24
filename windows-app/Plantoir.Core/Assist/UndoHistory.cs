@@ -324,9 +324,13 @@ public sealed class UndoHistory
             }
             try
             {
-                if (state.Before is null) File.Delete(path);
-                else if (state.BeforeBytes is { } bytes) File.WriteAllBytes(path, bytes);
-                else File.WriteAllText(path, state.Before);
+                // Asked again for a moment (#1096): a question may be reading the page.
+                Models.HeldFiles.WhileHeld(() =>
+                {
+                    if (state.Before is null) File.Delete(path);
+                    else if (state.BeforeBytes is { } bytes) File.WriteAllBytes(path, bytes);
+                    else File.WriteAllText(path, state.Before);
+                }, path);
                 restored.Add(path);
             }
             // A write that fails is left alone, as the mac's is: the file
