@@ -147,8 +147,8 @@ public static class AppUpdates
     /// are ever kept: this update's and the one before. An installer log holds
     /// paths and the names of the programs it waited for, never a command
     /// line (installer-running-work.iss logs image paths only) and nothing a
-    /// teacher typed; it is NOT part of the problem report in this piece, and
-    /// if it ever joins it, the report's LogRedactor rules apply to it too.
+    /// teacher typed. A problem report carries the newest, redacted and with its
+    /// files counted (#781, <see cref="Scripting.InstallerLogForReport"/>).
     /// </summary>
     public static string NextInstallerLog(string logFolder, DateTime utcNow)
     {

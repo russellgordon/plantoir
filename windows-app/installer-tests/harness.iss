@@ -78,7 +78,12 @@ begin
   // The 'ssinstall' case: only the second look runs, to prove what its Abort does.
   Result := '';
 #else
-  Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch);
+  Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, False);
+  // The 'hand-cancel-after-the-look' case (#781): the teacher cancels on the
+  // page that comes after this look. Nothing can press Cancel in a silent run,
+  // so setup is stopped here, where that Cancel would stop it.
+  if (Result = '') and (ExpandConstant('{param:HARNESSCANCELS|0}') = '1') then
+    Result := 'The harness cancelled here.';
 #endif
 end;
 
@@ -88,7 +93,7 @@ var
 begin
   if CurStep = ssInstall then
   begin
-    if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch) <> '' then
+    if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, True) <> '' then
       Abort;
     RunningWorkInstallingBegins;
     // The scheduled-during-copy cases: a scheduled run of the INSTALLED
