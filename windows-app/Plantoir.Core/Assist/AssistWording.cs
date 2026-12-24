@@ -356,11 +356,11 @@ public static partial class AssistWording
         $"{count} of these are kept: a {assistant} session still open on {course} made them.";
 
     /// <summary>After a delete (or a single Delete Backup) that kept one backup an outside session made.</summary>
-    public static string FinishTheClaudeSessionToDeleteItsBackup(string course, string assistant = OutsideAssistantNaming.AnyAssistant) =>
+    public static string FinishTheClaudeSessionToDeleteItsBackup(string course, string assistant) =>
         $"Finish the {assistant} session working on {course} first. It made this backup, so it was kept.";
 
     /// <summary>After a delete that kept several backups an outside session made.</summary>
-    public static string FinishTheClaudeSessionToDeleteItsBackups(string course, string assistant = OutsideAssistantNaming.AnyAssistant) =>
+    public static string FinishTheClaudeSessionToDeleteItsBackups(string course, string assistant) =>
         $"Finish the {assistant} session working on {course} first. It made these backups, so they were kept.";
 
     // ---- A publish that stops part way (#436 item 2, mac #412) ------------

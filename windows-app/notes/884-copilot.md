@@ -8,6 +8,8 @@ Branch `issue/884-copilot-win` from `origin/int/73-fourteenth-window` (a3d8ac20e
 - Ledger: `Reason884` and `Reason884Door` are gone with their entries. `Reason884Naming` left with 3f-2, below.
 
 ## Left for whoever holds `SidebarPane.xaml.cs`: the row menu
+
+**Applied** on `issue/213-ab-group-keys`, 2026-12-24.
 In `ReviseItems`, after the Codex item:
 
 ```csharp
@@ -40,6 +42,8 @@ and the same test gains, on the text of `MainWindow.Menus.cs`:
 ```
 
 ## Left in `SidebarPane.Copilot.cs`: the click, off the interface thread
+
+**Applied** on `issue/213-ab-group-keys`, 2026-12-24.
 `ReviseWithCopilot` still calls `CopilotLauncher.Open`. It uses the remembered answer, so it reads the program only when Copilot has updated itself since Plantoir last looked. In place of that one line:
 
 ```csharp
@@ -84,6 +88,8 @@ Written, not built, on the same branch.
 - Ledger: `Reason884Naming` and its ten entries are gone.
 
 ## Left for whoever holds `SidebarPane.xaml.cs`: two kept-backup sentences
+
+**Applied** on `issue/213-ab-group-keys`, 2026-12-24.
 Until this is in, the two alerts after a delete that kept a session's backup name all three assistants, which is true but does not say which. Everything else, that delete's trail line included, names the one at work.
 - `FinishBackupDeletion`: `.Concat(SessionKeptLines(keptBySession, madeBySessions))`.
 - `SessionKeptLines(IReadOnlyList<BackupItem> kept, BackupsOfSessions sessions)`: the first `Select` gains `Assistant: sessions.AssistantNamed(group)`, and both `AssistWording` calls gain `, entry.Assistant`.

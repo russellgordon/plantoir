@@ -2616,7 +2616,7 @@
     "file": "mac-app/QuartzTeachers/Views/Wizard/SetSchoolYearSheet.swift"
    },
    "windows": {
-    "label": "Save",
+    "label": "Set School Year",
     "file": "windows-app/Plantoir/Views/SidebarPane.Reference.cs"
    }
   },

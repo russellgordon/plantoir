@@ -103,6 +103,12 @@ public class ReviseWithPresenceTests
         string items = sidebar[start..sidebar.IndexOf("return items;", start, StringComparison.Ordinal)];
         Assert.Contains("if (ClaudeCodeLauncher.IsAvailable)", items);
         Assert.Contains("if (CodexLauncher.IsAvailable)", items);
+        Assert.Contains("if (OutsideAssistantPresence.CopilotIsInstalled)", items);
+
+        // A row's menu is built with the row, and the answer about Copilot comes after the rows are drawn.
+        var presence = Regex.Match(menus, @"private void AssistantPresenceChanged\(\)(?<body>.*?)\n        \}\);", RegexOptions.Singleline);
+        Assert.True(presence.Success, "AssistantPresenceChanged was not found in MainWindow.Menus.cs.");
+        Assert.Contains("if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();", presence.Groups["body"].Value);
     }
 
     /// <summary>

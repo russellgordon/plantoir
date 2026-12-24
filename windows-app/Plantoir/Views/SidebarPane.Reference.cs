@@ -308,9 +308,9 @@ public sealed partial class SidebarPane
         var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         var dialog = new ContentDialog
         {
-            Title = $"File {shown} under a school year",
+            Title = $"Which school year was {shown} taught in?",
             Content = new StackPanel { Spacing = 8, Children = { picker, warning } },
-            PrimaryButtonText = "Save",
+            PrimaryButtonText = "Set School Year",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };

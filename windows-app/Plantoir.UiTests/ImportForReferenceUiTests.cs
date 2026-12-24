@@ -145,15 +145,8 @@ public class ImportForReferenceUiTests
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         string code = CourseFixtures.Renamed;
         app.PressRowMenuItem("sidebar-" + code, "Back Up Now");
-        AutomationElement group = app.Find("backupsGroup", "the Backups group");
-        AutomationElement backup = Retry.WhileNull(() =>
-            {
-                try { group.Patterns.ExpandCollapse.Pattern.Expand(); } catch { }
-                return group.FindAllDescendants().FirstOrDefault(row =>
-                    row.Properties.AutomationId.ValueOrDefault is { } id && id.StartsWith("backup-", StringComparison.Ordinal) && id.EndsWith(".zip", StringComparison.Ordinal));
-            }, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result
-            ?? throw new Xunit.Sdk.XunitException("the backup never appeared");
-        app.PressRowMenuItem(backup.AutomationId, EndToEnd.ImportWording["importForReferenceMenuItem"]!.ToString());
+        string backup = EndToEnd.BackupRow(app, code);
+        app.PressRowMenuItem(backup, EndToEnd.ImportWording["importForReferenceMenuItem"]!.ToString());
 
         AutomationElement import = TheQuestionsButton(app, "PrimaryButton");
         Assert.Equal(EndToEnd.ImportWording["importButton"]!.ToString(), import.Name);   // the sheet at once, no question first

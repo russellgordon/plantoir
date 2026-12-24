@@ -319,9 +319,6 @@ gives a view its `XamlRoot` through `Loaded`.
   apart): the one dialog that has not joined the line below.
 - **The automation hooks' 1.5 s** (`MainWindow.RunAutomationHooks`): the
   window's first `Activated` or `Loaded`. Every UI suite starts through them.
-- **The sidebar's expansion timer** (`SidebarPane.ReassertExpansion`, 100 ms
-  for about 2 s): each row's TreeView container being realised, which the
-  TreeView announces, so the row can be set open then.
 
 **One line for a window's one dialog (#1022, #1126).** WinUI shows one
 ContentDialog in a window and throws for a second. A dialog that must not be
@@ -340,10 +337,12 @@ again at its turn. The quit question reads the work under way again when its
 turn comes: with none left, Plantoir stays open and never quits unasked, since
 the teacher may just have agreed to a deploy in the dialog before it; a second
 press of Close meanwhile adds nothing. The sidebar's `ShowWhenTheSlotIsFree`
-and the section page's two waits on `WhenFreeAsync` are not in the line. The assistant's Open in
+is in the line; the section page's two waits on `WhenFreeAsync` are not. The assistant's Open in
 Obsidian shows no dialog, so it waits on `WhenFreeAsync` instead.
 
-**Also woken by the thing itself:** a section's stop sweeps (`StopSweeps`, at
+**Also woken by the thing itself:** the sidebar's rows that surface folded,
+opened as each is drawn (`ContainerContentChanging` of the list inside the
+TreeView, which announces nothing itself), a section's stop sweeps (`StopSweeps`, at
 most 20 s), Obsidian's processes after its windows (`ProgramsGone`, at most
 3 s), and the course wizard's answers (the run's output; its 600 ms of quiet is
 measured behaviour and stays).
@@ -7308,6 +7307,9 @@ in the menu bar and left out of the row's own menu.
   section holds every one.
 - **`GroupHeld` is asked only with a group selected**: it reads Obsidian's own
   list from the disk, and the menus are ruled often.
+- **F2 opens Rename Group… on a selected group** (ruling 213.8). One key cannot
+  sit on two items, so `ApplyMenuEnablement` moves it between Rename and Rename
+  Group…, as it does Ctrl+Shift+O, and the menu shows it on the one it runs.
 
 **Pinned** by `ReferenceGroupRowTests`, `SubjectMenusContractTests`,
 `SidebarDeleteKeyContractTests` and, in a real window, `ReferenceGroupsUiTests`.
@@ -10839,8 +10841,18 @@ on what the teacher sees highlighted. Measured too: Delete reaches
 (`Core/Models/SidebarDeleteKey.MinusButtonIsEnabled`, refreshed with the menu
 bar's enablement — every trigger `ApplyMenuEnablement` hears — and not greyed
 for a dialog, whose overlay covers it anyway): greyed on a backup, an archive
-and a section of a course kept for reference. **It used to remove the WHOLE
-COURSE there**: `ConfirmRemove` turned a reference section's removal into the
+and a section of a course kept for reference. A group the teacher made is
+removed too (ruling 213.9).
+
+**Both act only on a row that is in the list** (ruling 213.10, #1164): one the
+Filter box shows, under headings that are all open (`RowInTheList`, over
+`SidebarTreePath.InTheList`). A selected course outside it stays selected with
+its page open, and the menus still act on it. − is asked again after each letter
+in the filter and after a fold (`_foldRuling`, one ruling for many rows). Rename
+on a course the filter hides clears the filter, as on the mac.
+
+**On a reference section it used to remove the WHOLE COURSE** (before #491):
+`ConfirmRemove` turned a reference section's removal into the
 course's, silently. That coercion is now an early `return` — a guard for any
 caller that skips the rule — and the "removing the only section removes the
 course" branch stays, as on the mac. `ConfirmRemoveCourse` /
@@ -10855,11 +10867,10 @@ depends on them). A reference SECTION offers none
 (`interface.whatIsWithheld`); backup and archived rows already ended with
 their Delete….
 
-`SidebarDeleteKeyContractTests` runs the 6 cases and checks the − button
-against every `subjectMenus` case whose row is a course or a section. **No
-`minusButtonCases` key was proposed** (decided on the plan review): those
-cases already pin it, and the mac implements and tests the same rule
-(`SidebarMinusButtonTests`). Through the window: `SidebarDeleteKeyUiTests`
+`SidebarDeleteKeyContractTests` runs the 7 cases, `minusButton` and
+`renameKey`, and checks the − button against every `subjectMenus` case whose
+row is a course, a section or a group. `SidebarRowInTheListTests` runs
+`rowInTheList`. Through the window: `SidebarDeleteKeyUiTests`
 (Delete on ICS3U removes it at once, #1002; on a
 reference section nothing opens and − is greyed) and
 `ReferenceCourseUiTests.AReferenceSectionOffersNoRemoveSection`.

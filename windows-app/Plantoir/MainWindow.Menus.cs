@@ -64,6 +64,8 @@ public sealed partial class MainWindow
     private Course? _moveToGroupCourse;
     private List<ReferenceGroupActions.MoveTarget> _moveToGroupTargets = [];
     private MenuFlyoutItem _checkForUpdatesItem = null!;
+    private KeyboardAccelerator _courseRenameKey = null!;
+    private KeyboardAccelerator _groupRenameKey = null!;
     private KeyboardAccelerator _courseObsidianKey = null!;
     private KeyboardAccelerator _sectionObsidianKey = null!;
 
@@ -111,7 +113,12 @@ public sealed partial class MainWindow
         // Dimmed alone since #990 (the mac's ruling Q14: no grey text rows in
         // the menus). Until then a dimmed line under it said what held a
         // rename back (#458/#468); the row's context menu leaves it out (#1014).
-        Add(course, "Rename", "courseRename", Item.Rename, Key(VirtualKey.F2, VirtualKeyModifiers.None, "F2"));
+        // F2 is on this item, or on Rename Group… while a group is selected
+        // (ruling 213.8): ApplyMenuEnablement moves it, as it does Ctrl+Shift+O.
+        var rename = Add(course, "Rename", "courseRename", Item.Rename);
+        _courseRenameKey = Key(VirtualKey.F2, VirtualKeyModifiers.None, "F2")!.Value.Make(this, Item.Rename);
+        rename.KeyboardAccelerators.Add(_courseRenameKey);
+        _groupRenameKey = Key(VirtualKey.F2, VirtualKeyModifiers.None, "F2")!.Value.Make(this, Item.RenameGroup);
         Add(course, ReferenceCourse.SetSchoolYearMenuItem, "courseSetSchoolYear", Item.SetSchoolYear);
         // Its items are the selected course's, filled as the menus are ruled (RefreshMoveToGroup).
         _moveToGroupMenu = new MenuFlyoutSubItem { Text = ReferenceGroupWording.Wording["moveToGroupMenuItem"] };
@@ -362,7 +369,13 @@ public sealed partial class MainWindow
 
     /// <summary>What a presence refresh found differs: grey or ungrey the Revise items (raised off the interface thread).</summary>
     private void AssistantPresenceChanged() =>
-        DispatcherQueue.TryEnqueue(() => { if (!IsClosed) ApplyMenuEnablement(); });
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsClosed) return;
+            ApplyMenuEnablement();
+            // A row's own menu is built with the row (#884).
+            if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();
+        });
 
     // ---- Running ------------------------------------------------------------
 
@@ -658,6 +671,11 @@ public sealed partial class MainWindow
             if (SubjectMenuLayout.TitleSayingTheNoun(item, noun) is { } words
                 && _ruled.TryGetValue(item, out var drawn) && drawn is MenuFlyoutItem titled)
                 titled.Text = words;
+
+        // F2 sits on the one item that renames the selected row.
+        bool renamesAGroup = SidebarDeleteKey.RenameKeyItem(situation.Row) == Item.RenameGroup;
+        MoveKey(_courseRenameKey, (MenuFlyoutItem)_ruled[Item.Rename], !renamesAGroup);
+        MoveKey(_groupRenameKey, (MenuFlyoutItem)_ruled[Item.RenameGroup], renamesAGroup);
 
         // Ctrl+Shift+O sits on the ONE Open in Obsidian item that can be live.
         bool onSection = situation.Row == Row.Section;

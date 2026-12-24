@@ -257,13 +257,13 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         // The wait is on the holding popup's own Closed event, then the slot is read again.
         var wait = Regex.Match(source, @"private async Task<ContentDialogResult\?> ShowWhenTheSlotIsFree\(ContentDialog dialog\)\s*\{(?<body>.*?)\r?\n    \}\r?\n", RegexOptions.Singleline);
         Assert.True(wait.Success, "ShowWhenTheSlotIsFree is not where the scan looks");
-        // 9c moved the loop into TheSlotIsFree, which ShowWhenTheSlotIsFree awaits: read both bodies (#873 R-b).
+        // The dialog takes its turn in the window's line (#1022); the loop is TheSlotIsFree's, for those that only wait.
         string waiting = wait.Groups["body"].Value + Regex.Match(source, @"private async Task TheSlotIsFree\(\)\s*\{(?<body>.*?)\r?\n    \}\r?\n", RegexOptions.Singleline).Groups["body"].Value;
         Assert.Matches(@"while \(EffectiveXamlRoot is \{ \} root && PopupHoldingADialog\(root\) is \{ \} holder\)", waiting);
         Assert.Contains("holder.Closed += Closed;", waiting);
         Assert.Contains("if (holder.IsOpen) await closed.Task;", waiting);
         Assert.Contains("holder.Closed -= Closed;", waiting);
         Assert.DoesNotContain("Task.Delay", waiting);
-        Assert.Contains("return await ShowDialogSafelyAsync(dialog);", waiting);
+        Assert.Contains("DialogGate.ShowInTurnAsync(() => dialog,", waiting);
     }
 }

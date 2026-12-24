@@ -62,13 +62,22 @@ With a group selected, the window asks you to select a course or section, as whe
 
 1. In the sidebar, select the group.
 2. Choose {{menu:courseRenameGroup}}, or right-click the group and choose {{control:referenceShelfRenameGroupMenuItem}}. A sheet titled {{control:referenceGroupSheetRenameGroupTitle}} opens.
+
+{{mac}}
+Pressing Return with the group selected does the same.
+{{/mac}}
+
+{{windows}}
+Pressing F2 with the group selected does the same.
+{{/windows}}
+
 3. Type the new name and press {{control:referenceGroupSheetRenameButton}}.
 
 A group for a school year keeps the year as its name, so it cannot be renamed.
 
 ## Remove a group
 
-In the sidebar, select the group. Choose {{menu:courseRemoveGroup}}, or right-click the group and choose {{control:referenceShelfRemoveGroupMenuItem}}. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it.
+In the sidebar, select the group. Choose {{menu:courseRemoveGroup}}, or right-click the group and choose {{control:referenceShelfRemoveGroupMenuItem}}. You can also press the Delete key, or the minus button under the sidebar. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it.
 
 To keep a course, move it to another group first.
 

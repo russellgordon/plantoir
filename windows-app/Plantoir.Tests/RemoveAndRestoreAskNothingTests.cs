@@ -404,4 +404,24 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         Assert.Equal([reference, year, course, section], SidebarTreePath.To(roots, row => row.Below, row => ReferenceEquals(row, section)));
         Assert.Empty(SidebarTreePath.To(roots, row => row.Below, row => row.Name == "gone"));
     }
+
+    private sealed record Node(Row Shows, params Node[] Below);
+
+    /// <summary>A course just made has a node, and its sections have none until the course has been drawn (#1165).</summary>
+    [Fact]
+    public void ARowIsInTheTreeOnlyOnceItsGroupHasBeenDrawn()
+    {
+        var section = new Row("section 1");
+        var course = new Row("MFM2P", section);
+        var courses = new Row("Courses", course);
+        Row[] way = [courses, course, section];
+
+        static bool IsIn(Row[] path, params Node[] nodes) => SidebarTreePath.IsInTheTree(path, nodes, node => node.Shows, node => node.Below);
+        Assert.False(IsIn(way, new Node(courses, new Node(course))), "the course was not drawn yet, and its section counts as in the tree");
+        Assert.True(IsIn([courses, course], new Node(courses, new Node(course))));
+        Assert.True(IsIn(way, new Node(courses, new Node(new Row("ICS4U")), new Node(course, new Node(section)))));
+        // A row made again is another row, though it reads the same.
+        Assert.False(IsIn(way, new Node(courses, new Node(course, new Node(new Row("section 1"))))));
+        Assert.False(IsIn([], new Node(courses)));
+    }
 }

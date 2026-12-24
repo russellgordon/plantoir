@@ -148,6 +148,16 @@ public sealed class ReferenceGroupRowTests
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
         Assert.Contains("RefreshNoMatches(); // A row made again or moved lost its highlight; tried again once the rows are laid out. HighlightTheSelection();", sidebar);
         Assert.Contains("HighlightTheSelection(evenFromAHeading: true); RefreshMinusButton(_window.CurrentSituation());", sidebar);
+        // A row drawn folded is opened, and the highlight tried again, as it is drawn: no timer (#1022).
+        string drawn = Between(sidebar, "private void Rows_ContainerContentChanging(", "private void RefreshNoMatches()");
+        Assert.Contains("OpenIfItWantsToBe(row); HighlightTheSelection();", drawn);
+        Assert.Contains("list.ContainerContentChanging += Rows_ContainerContentChanging;", sidebar);
+        Assert.Contains("Tree.SizeChanged += (_, _) => ListenForRowsBeingDrawn();", sidebar);   // a sidebar collapsed at first has no list when it loads
+        Assert.DoesNotContain("CreateTimer", sidebar);
+        // Never before the row has its node, which would leave it marked selected and never drawn so (#1165).
+        string menus = Source("Views", "SidebarPane.Menus.cs");
+        Assert.Contains("&& IsInTheTree(selection)", Between(menus, "internal void SelectRow(", "Tree.SelectedItem = row;"));
+        Assert.Contains("&& IsInTheTree(selection)", Between(menus, "private void HighlightTheSelection(", "Tree.SelectedItem = target;"));
     }
 
     /// <summary>Ruling 211.1: a selected group shows exactly what nothing selected shows, with courses in the folder and with none; never "Course Not Found".</summary>
@@ -170,8 +180,11 @@ public sealed class ReferenceGroupRowTests
         Assert.Contains("CourseActivity.SectionIsBeingDeployed(folder, course.Code, deployedIn)", menus);
         string groups = Source("Views", "SidebarPane.ReferenceGroups.cs");
         Assert.Contains("ReferenceGroupActions.OnScreen(selection, GroupsDrawnNow(), headingIsOpen: _referenceGroup is { IsExpanded: true })", groups);
-        // Folding or opening the heading rules the menus again.
-        Assert.Equal(3, Source("Views", "SidebarPane.xaml.cs").Split("if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();").Length);
+        // Folding or opening any heading rules the menus and − again.
+        string sidebar = Source("Views", "SidebarPane.xaml.cs");
+        Assert.Contains("RefreshSectionsWork(row); _foldRuling.Ask();", Between(sidebar, "private void Tree_Expanding(", "/// <summary>"));
+        Assert.Contains("nor a group what the menus act on. _foldRuling.Ask();", Between(sidebar, "private void Tree_Collapsed(", "public void Attach("));
+        Assert.Contains("() => { if (!_window.IsClosed) _window.ApplyMenuEnablement(); });", Between(sidebar, "_foldRuling = new RedrawOnce(", "Tree.AddHandler("));
         string perform = Between(Source("Views", "SidebarPane.Menus.cs"), "internal bool Perform(Item item)", "if (course is null) return true;");
         Assert.Contains("ReferenceGroupOnScreen(Workspace.Selection) is { } renamed", perform);
         Assert.Contains("ReferenceGroupOnScreen(Workspace.Selection) is { Place: ReferenceShelf.Place.Made made } removed", perform);
