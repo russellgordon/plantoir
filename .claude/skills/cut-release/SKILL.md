@@ -42,6 +42,9 @@ picture cannot show.
    the expected-failure count (what #566 removes), the "A second deploy
    with nothing changed, per host" lines (#892) and any "answered on
    retry" lines into the release's record, beside the gate's totals.
+2d. **A Mac cut: `StateDirectoryUITests`, run alone (#985)**, at the commit
+   being released, with no other Plantoir open and nothing building on that
+   Mac. It must read passed, not skipped; no gate runs it.
 3. The bundle(s) to attach:
    - `mac-app/dist/Plantoir-macOS.dmg` (freshly built & notarized by `DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer mac-app/publish.sh -Sign`
      — name the Xcode: `xcode-select` points at 27.0 here, and releases are built with 26.6.
