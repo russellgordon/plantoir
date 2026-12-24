@@ -58,10 +58,10 @@ public sealed class SectionRowMarkTests : IDisposable
     public void EveryCaseShowsTheContractsMark()
     {
         JsonArray cases = Rules["cases"]!.AsArray();
-        Assert.True(cases.Count >= 26, $"only {cases.Count} cases were read");
+        Assert.True(cases.Count >= 27, $"only {cases.Count} cases were read");
         var known = new HashSet<string>
         {
-            "deploying", "buildingThePreview", "previewOpen", "deployedAt", "seenDeployAt", "deployStoppedAt", "problems", "setForLater",
+            "keptForReference", "deploying", "buildingThePreview", "previewOpen", "deployedAt", "seenDeployAt", "deployStoppedAt", "problems", "setForLater",
         };
         var wrong = new List<string>();
         foreach (JsonNode? one in cases)
@@ -72,6 +72,7 @@ public sealed class SectionRowMarkTests : IDisposable
             DateTime? At(string name) => given[name] is { } text ? Moment(text.ToString()) : null;
             var facts = new SectionRowFacts
             {
+                KeptForReference = Is("keptForReference"),
                 Deploying = Is("deploying"),
                 BuildingThePreview = Is("buildingThePreview"),
                 PreviewOpen = Is("previewOpen"),
@@ -127,7 +128,8 @@ public sealed class SectionRowMarkTests : IDisposable
 
     private bool TheCheckmarkShows(SectionVisits visits) =>
         SectionRowMarks.For(SectionRowFactsReader.WithItsDeploy(_folder, Course, CourseDirectory, 1,
-                                                                SectionRowFactsReader.Elsewhere(_folder), visits)) == SectionRowMark.Deployed;
+                                                                SectionRowFactsReader.Elsewhere(_folder), visits,
+                                                                keptForReference: false)) == SectionRowMark.Deployed;
 
     [Fact]
     public void EverySequenceOfVisitsShowsTheCheckmarkAsTheContractSays()
@@ -163,6 +165,22 @@ public sealed class SectionRowMarkTests : IDisposable
     {
         ADeployFinishes(Moment("2026-11-30T12:00:00Z"));
         Assert.False(TheCheckmarkShows(new SectionVisits(VisitsFile, Moment("2026-12-01T00:00:00Z"))));
+    }
+
+    /// <summary>The copy carries the original's stamp; its preview still shows (the review's M1).</summary>
+    [Fact]
+    public void ACourseKeptForReferenceWearsNoCheckmarkAndStillShowsItsPreview()
+    {
+        ADeployFinishes(Moment("2026-12-22T14:14:00Z"));
+        var visits = new SectionVisits(VisitsFile, Moment("2026-12-01T00:00:00Z"));
+        SectionRowMark Shown() => SectionRowMarks.For(SectionRowFactsReader.WithItsDeploy(
+            _folder, Course, CourseDirectory, 1, SectionRowFactsReader.Elsewhere(_folder), visits, keptForReference: true));
+        Assert.Equal(SectionRowMark.None, Shown());
+        PreviewStarts.Outcome start = PreviewStarts.Begin(_folder, Course, 1, new object());
+        Assert.Equal(SectionRowMark.BuildingThePreview, Shown());
+        start.Record!.Dispose();
+        Assert.Equal(SectionRowMark.PreviewOpen, Shown());
+        Assert.Contains("ReferenceCourse.IsKeptForReference(course)", Source("Plantoir", "Views", "SidebarPane.RowMarks.cs"));
     }
 
     [Fact]
@@ -328,7 +346,12 @@ public sealed class SectionRowMarkTests : IDisposable
         Assert.Equal(new[] { 1 }, WorkLease.ReadSections(OwnBody(WorkLease.Building))!);
 
         // Work on the whole course beside it: no section is named while it lasts.
-        using (WorkLease.Take(_folder, Course, WorkLease.Building)) Assert.Null(WorkLease.ReadSections(OwnBody(WorkLease.Building)));
+        using (WorkLease.Take(_folder, Course, WorkLease.Building))
+        {
+            string[] whole = OwnBody(WorkLease.Building).Split('\n');
+            Assert.Equal(5, whole.Length);   // four lines, each ended
+            Assert.Equal(lines[..4], whole[..4]);
+        }
         Assert.Equal(new[] { 1 }, WorkLease.ReadSections(OwnBody(WorkLease.Building))!);
         Assert.Empty(Directory.GetFiles(Activity, "*.writing"));
     }
@@ -369,6 +392,9 @@ public sealed class SectionRowMarkTests : IDisposable
         Assert.Contains("Glyph=\"{x:Bind MarkGlyph, Mode=OneWay}\"", template);
         Assert.Contains("IsActive=\"{x:Bind MarkIsARing, Mode=OneWay}\"", template);
         Assert.DoesNotContain("BadgeGlyph", template);
+        // Drawn, not a glyph: Windows 10's icon font has no glasses (the review's M2).
+        Assert.Matches(@"<PathIcon Width=""12"" Height=""12""[^>]*Data=""F1 M[^>]*MarkGlassesVisibility[^>]*x:Bind MarkWords", template);
+        Assert.DoesNotContain("uEB25", Source("Plantoir", "Views", "Glyphs.cs"));
         string pane = Source("Plantoir", "Views", "SidebarPane.xaml.cs");
         Assert.Contains("public Visibility MarkPlaceVisibility => SectionNumber > 0 ? Visibility.Visible : Visibility.Collapsed;", pane);
         Assert.Contains("public SectionRowMark Mark => SectionRowMarks.For(Happening with", pane);
@@ -388,6 +414,17 @@ public sealed class SectionRowMarkTests : IDisposable
         string window = Source("Plantoir", "MainWindow.xaml.cs");
         Assert.Contains(notice + " += RowMarksChanged;", window);
         Assert.Contains(notice + " -= RowMarksChanged;", window);
+    }
+
+    /// <summary>Animation effects turned off stops a ring that is turning now, not at its next change (the review's LOW 6).</summary>
+    [Fact]
+    public void ARingFollowsWindowsAnimationSettingAtOnce()
+    {
+        string window = Source("Plantoir", "MainWindow.xaml.cs");
+        Assert.Contains("WindowsSettings.AnimationsEnabledChanged += AnimationsChanged;", window);
+        Assert.Contains("WindowsSettings.AnimationsEnabledChanged -= AnimationsChanged;", window);
+        Assert.Contains("Sidebar.RefreshRings();", window);
+        Assert.Contains("internal void RaiseTheRing() => Raise(nameof(RingTurns));", Source("Plantoir", "Views", "SidebarPane.xaml.cs"));
     }
 
     [Fact]

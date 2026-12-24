@@ -341,6 +341,12 @@ public sealed partial class MainWindow : Window
         CourseActivity.UndoHoldsChanged += RowMarksChanged;
         Plantoir.Core.Assist.LeaseWatcher.Changed += RowMarksChanged;
         SectionVisits.Shared.Changed += RowMarksChanged;
+        // The notice is Windows 10 2004's; before it, a ring follows the setting at its next change.
+        void AnimationsChanged(Windows.UI.ViewManagement.UISettings sender, Windows.UI.ViewManagement.UISettingsAnimationsEnabledChangedEventArgs args)
+        {
+            if (!IsClosed) DispatcherQueue.TryEnqueue(() => { if (!IsClosed) Sidebar.RefreshRings(); });
+        }
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) SidebarRow.WindowsSettings.AnimationsEnabledChanged += AnimationsChanged;
         // #827: the groups on the reference shelf changed, here or in another
         // window: the shelf, the Course menu and a reference course's summary
         // are drawn again in every window on the folder.
@@ -413,6 +419,7 @@ public sealed partial class MainWindow : Window
             CourseActivity.UndoHoldsChanged -= RowMarksChanged;
             Plantoir.Core.Assist.LeaseWatcher.Changed -= RowMarksChanged;
             SectionVisits.Shared.Changed -= RowMarksChanged;
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) SidebarRow.WindowsSettings.AnimationsEnabledChanged -= AnimationsChanged;
             ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;

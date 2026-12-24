@@ -207,13 +207,14 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
 
     public bool MarkIsARing => SectionRowMarks.IsWork(Mark);
     public Visibility MarkRingVisibility => MarkIsARing ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility MarkGlyphVisibility => MarkIsARing || Mark == SectionRowMark.None ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility MarkGlassesVisibility => Mark == SectionRowMark.PreviewOpen ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MarkGlyphVisibility => MarkGlyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>The marks that are glyphs of the icon font; the ring and the glasses are drawn beside it.</summary>
     public string MarkGlyph => Mark switch
     {
         SectionRowMark.Deployed => Glyphs.CheckMark,
         SectionRowMark.DeployStopped or SectionRowMark.Problems => Glyphs.Warning,
-        SectionRowMark.PreviewOpen => Glyphs.Glasses,
         SectionRowMark.SetForLater => Glyphs.Clock,
         _ => "",
     };
@@ -244,7 +245,10 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// <summary>Whether a ring turns: not while Windows' own Animation effects are off, when it stands still.</summary>
     public bool RingTurns => WindowsSettings.AnimationsEnabled;
 
-    private static readonly Windows.UI.ViewManagement.UISettings WindowsSettings = new();
+    /// <summary>Kept for as long as the app runs: its notices stop when it is collected.</summary>
+    internal static readonly Windows.UI.ViewManagement.UISettings WindowsSettings = new();
+
+    internal void RaiseTheRing() => Raise(nameof(RingTurns));
 
     private void RaiseTheMark()
     {
@@ -253,6 +257,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         Raise(nameof(MarkIsARing));
         Raise(nameof(MarkRingVisibility));
         Raise(nameof(MarkGlyphVisibility));
+        Raise(nameof(MarkGlassesVisibility));
         Raise(nameof(MarkWords));
         Raise(nameof(MarkTooltip));
         Raise(nameof(MarkId));

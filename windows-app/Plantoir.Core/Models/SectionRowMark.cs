@@ -11,6 +11,12 @@ public sealed record SectionRowFacts
 {
     public static SectionRowFacts Nothing { get; } = new();
 
+    /// <summary>
+    /// Whether the course is kept for reference. It is never deployed: a stamp
+    /// in its folder is the original course's, copied with it.
+    /// </summary>
+    public bool KeptForReference { get; init; }
+
     public bool Deploying { get; init; }
     public bool BuildingThePreview { get; init; }
     public bool PreviewOpen { get; init; }
@@ -29,7 +35,7 @@ public sealed record SectionRowFacts
 
     /// <summary>The finished deploy nobody has seen yet, or null.</summary>
     public DateTime? UnseenDeployAt =>
-        DeployedAt is { } deployed && !(SeenDeployAt is { } seen && deployed <= seen) ? deployed : null;
+        !KeptForReference && DeployedAt is { } deployed && !(SeenDeployAt is { } seen && deployed <= seen) ? deployed : null;
 }
 
 /// <summary>

@@ -44,9 +44,10 @@ public static class SectionRowFactsReader
 
     /// <summary>The same, with the section's last deploy and whether it has been seen.</summary>
     public static SectionRowFacts WithItsDeploy(string workingFolder, string courseCode, string courseDirectory, int section,
-                                                IReadOnlyList<WorkLease.Other> elsewhere, SectionVisits visits) =>
+                                                IReadOnlyList<WorkLease.Other> elsewhere, SectionVisits visits, bool keptForReference) =>
         Activity(workingFolder, courseCode, section, elsewhere) with
         {
+            KeptForReference = keptForReference,
             DeployedAt = SectionPublishState.ReadStamp(courseDirectory, section)?.PublishedAt.ToUniversalTime(),
             SeenDeployAt = visits.SeenDeploy(workingFolder, courseCode, section),
         };

@@ -183,9 +183,9 @@ public static partial class CourseActivity
 
     /// <summary>
     /// Whether ANOTHER program is deploying the course: its live publish
-    /// lease (#1152). It counts for every section, since a lease names none on
-    /// Windows and a preview of any of them would be refused (#868;
-    /// <c>previewWhileItsSectionDeploys.layers.button</c>).
+    /// lease (#1152). It counts for every section, whichever its lease names:
+    /// a preview of any of them would be refused, until #868
+    /// (<c>previewWhileItsSectionDeploys.layers.button</c>).
     /// </summary>
     public static bool IsBeingDeployedElsewhere(string folderPath, string courseCode) =>
         Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Publishing);

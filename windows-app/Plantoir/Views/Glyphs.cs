@@ -30,7 +30,6 @@ public static class Glyphs
     public const string ChevronLeft = "\uE76B";
     public const string ChevronRight = "\uE76C";
     public const string CheckMark = "\uE73E";   // Done
-    public const string Glasses = "\uEB25";   // Glasses2: a section's preview is open (#1089)
     public const string Cancel = "\uE711";   // cancelled / failed
     public const string Search = "\uE721";
     public const string Problem = "\uEB90";   // a problem that stops: the filled circle with a cross

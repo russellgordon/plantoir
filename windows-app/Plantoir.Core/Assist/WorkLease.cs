@@ -93,14 +93,13 @@ public static class WorkLease
 
         /// <summary>
         /// The file's text (<c>file-formats.json</c> → <c>workLease.lines</c>).
-        /// While every holder names its section, the sixth line names them, and
-        /// lines 4 and 5 are written before it; a holder that names none holds
-        /// the whole course, and then no section is named.
+        /// While every holder names its section, the sixth line names them; a
+        /// holder that names none holds the whole course, and then the file
+        /// ends after its fourth line.
         /// </summary>
         public string Body()
         {
-            using var me = Process.GetCurrentProcess();
-            string body = $"{Environment.ProcessId}\n{me.ProcessName}\n{firstMoment}\n";
+            string body = FirstFourLines(firstMoment);
             var entries = new List<string>();
             var named = new HashSet<int>();
             foreach (Held holder in Holders)
@@ -110,10 +109,8 @@ public static class WorkLease
                 entries.Add($"{section}={holder.Claim.Moment}" + (holder.Port is int port ? $"@{port}" : ""));
             }
             if (entries.Count == 0) return body;
-            string start = "";
-            try { start = StartMoment(me.StartTime); }
-            catch { /* no start to record: the line stays empty, so the sections are still the sixth */ }
-            return body + $"{start}\n\nsections {string.Join(" ", entries)}\n";
+            // The fifth line is an assistant's, so here it is empty.
+            return body + $"\nsections {string.Join(" ", entries)}\n";
         }
     }
 
@@ -589,6 +586,23 @@ public static class WorkLease
     }
 
     /// <summary>
+    /// The first four lines of every lease this process writes
+    /// (<c>file-formats.json</c> → <c>workLease.lines</c>): id, name,
+    /// <paramref name="moment"/>, and this process's START, so a lease left by a
+    /// program that crashed is not taken for that of a later one of the same
+    /// name and id (#828). A start that cannot be read leaves the fourth line
+    /// empty, never out: what a lease says after these is found by its line.
+    /// </summary>
+    internal static string FirstFourLines(string moment)
+    {
+        using var me = Process.GetCurrentProcess();
+        string start = "";
+        try { start = StartMoment(me.StartTime); }
+        catch { /* none to record: the name check still applies */ }
+        return $"{Environment.ProcessId}\n{me.ProcessName}\n{moment}\n{start}\n";
+    }
+
+    /// <summary>
     /// The body of a lease this process writes: id, name, the moment (UTC,
     /// "O"), and — when <paramref name="withStart"/> — this process's START on
     /// line 4, the mac's spelling (seconds since 1970, a dot, six digits).
@@ -599,14 +613,10 @@ public static class WorkLease
     /// </summary>
     public static string LeaseBody(bool withStart)
     {
+        string moment = DateTime.UtcNow.ToString("O");
+        if (withStart) return FirstFourLines(moment);
         using var me = Process.GetCurrentProcess();
-        string body = $"{Environment.ProcessId}\n{me.ProcessName}\n{DateTime.UtcNow:O}\n";
-        if (withStart)
-        {
-            try { body += StartMoment(me.StartTime) + "\n"; }
-            catch { /* no start to record: the name check still applies */ }
-        }
-        return body;
+        return $"{Environment.ProcessId}\n{me.ProcessName}\n{moment}\n";
     }
 
     /// <summary>

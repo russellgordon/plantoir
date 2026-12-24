@@ -16,7 +16,8 @@ public sealed partial class SidebarPane
 
     private SectionRowFacts WhatIsHappeningTo(Course course, int section) =>
         Workspace.WorkspacePath is { } folder
-            ? SectionRowFactsReader.WithItsDeploy(folder, course.Code, course.DirectoryPath, section, _heldElsewhere, SectionVisits.Shared)
+            ? SectionRowFactsReader.WithItsDeploy(folder, course.Code, course.DirectoryPath, section, _heldElsewhere, SectionVisits.Shared,
+                                                   ReferenceCourse.IsKeptForReference(course))
             : SectionRowFacts.Nothing;
 
     /// <summary>
@@ -37,6 +38,20 @@ public sealed partial class SidebarPane
                     row.Happening = WhatIsHappeningTo(course, row.SectionNumber);
                 Walk(row.Children);
                 RefreshSectionsWork(row);
+            }
+        }
+        Walk(_roots);
+    }
+
+    /// <summary>Windows' own Animation effects were turned on or off: every ring turns or stands still at once.</summary>
+    public void RefreshRings()
+    {
+        static void Walk(IEnumerable<SidebarRow> rows)
+        {
+            foreach (SidebarRow row in rows)
+            {
+                row.RaiseTheRing();
+                Walk(row.Children);
             }
         }
         Walk(_roots);
