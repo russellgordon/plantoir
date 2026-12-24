@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The sheet over a section whose deploy stopped at a folder Plantoir could
-/// not open (#870, ruling 209.23): what happened, what to do, and the way to
+/// The sheet over a section whose deploy or preview stopped at a folder
+/// Plantoir could not open (#870, rulings 209.23 and 211.4): what happened, what to do, and the way to
 /// the folder.
-struct DeployFolderNotOpenedSheet: View {
+struct CourseFolderNotOpenedSheet: View {
 
     // MARK: - Stored properties
 
-    let found: DeployFolderNotOpened
+    let found: CourseFolderNotOpened
 
     /// The course as its teacher knows it, and where its folder is.
     let courseName: String
@@ -21,17 +21,17 @@ struct DeployFolderNotOpenedSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(found.reason)
                 .accessibilityIdentifier("folderNotOpenedReason")
-            Text(DeployFolderNotOpened.advice)
+            Text(found.advice)
                 .accessibilityIdentifier("folderNotOpenedAdvice")
             HStack {
                 Spacer()
                 // The sheet stays open: its second paragraph is what to do
                 // once the Finder shows the folder.
-                Button(DeployFolderNotOpened.showInFinder) {
+                Button(CourseFolderNotOpened.showInFinder) {
                     FolderActions.showInFinder([found.folderURL(inCourseAt: courseDirectory)])
                 }
                 .accessibilityIdentifier("folderNotOpenedShowInFinder")
-                Button(DeployFolderNotOpened.done) {
+                Button(CourseFolderNotOpened.done) {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -42,7 +42,7 @@ struct DeployFolderNotOpenedSheet: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding([.horizontal, .bottom], 20)
         .sheetTitle(
-            DeployFolderNotOpened.title(course: courseName, section: String(found.section)),
+            found.title(course: courseName, section: String(found.section)),
             identifier: "folderNotOpenedTitle"
         )
         .frame(width: 460)

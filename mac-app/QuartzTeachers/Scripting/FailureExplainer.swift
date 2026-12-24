@@ -17,8 +17,8 @@ struct FailureExplainer {
         if let reason = keptForReferenceExplanation(in: output) {
             return reason
         }
-        // A folder the build for a deploy could not open (#870).
-        if let reason = DeployFolderNotOpened.explanation(in: output) {
+        // A folder the build could not open (#870).
+        if let reason = CourseFolderNotOpened.explanation(in: output) {
             return reason
         }
         if let reason = keptDownloadsStopExplanation(in: output) {

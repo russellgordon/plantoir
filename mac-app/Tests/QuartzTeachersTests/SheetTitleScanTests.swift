@@ -26,7 +26,7 @@ final class SheetTitleScanTests: XCTestCase {
         ("AddSectionSheet", "Wizard/AddSectionSheet.swift", true),
         ("CopyPageSheet", "CopyPage/CopyPageSheet.swift", false),
         ("LinksChecklistSheet", "Section/LinksChecklistSheet.swift", false),
-        ("DeployFolderNotOpenedSheet", "Section/DeployFolderNotOpenedSheet.swift", false),
+        ("CourseFolderNotOpenedSheet", "Section/CourseFolderNotOpenedSheet.swift", false),
         ("StartOfYearSheet", "Section/StartOfYearSheet.swift", false),
         ("ScheduleDeploySheet", "Section/ScheduleDeploySheet.swift", false),
         ("SectionScheduleSheet", "Section/SectionScheduleSheet.swift", true),

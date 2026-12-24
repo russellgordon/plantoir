@@ -1825,11 +1825,11 @@ nonisolated enum ActivityTrail {
 
         // ---- A folder that could not be opened (#870) ----
 
-        /// A build for deploying STOPPED because Plantoir could not open one
+        /// A build, for a deploy or a preview, STOPPED because Plantoir could not open one
         /// of the course's folders, read from the build's
-        /// `PLANTOIR_FOLDER_NOT_OPENED:` line by `DeployFolderNotOpened`. Never the
+        /// `PLANTOIR_FOLDER_NOT_OPENED:` line by `CourseFolderNotOpened`. Never the
         /// folder's name, which is the teacher's.
-        case folderCouldNotBeOpenedForADeploy = "folder could not be opened for a deploy"
+        case folderCouldNotBeOpenedForABuild = "folder could not be opened for a build"
     }
 
     // MARK: - Stored properties

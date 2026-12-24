@@ -334,14 +334,19 @@ extension SectionDetailView {
     }
 
     /// An answer that waited for the window to be free, shown now that it is:
-    /// a folder the last deploy could not open first (#870), then a
-    /// function's own.
+    /// a folder the last preview or deploy could not open first (#870), then
+    /// a function's own.
     func showAVerbResultIfWaiting() {
         if somethingIsUpOnThisWindow {
             return
         }
-        if let folder = pendingFolderNotOpened {
-            pendingFolderNotOpened = nil
+        if let folder = folderThePreviewCouldNotOpen {
+            folderThePreviewCouldNotOpen = nil
+            folderNotOpened = folder
+            return
+        }
+        if let folder = deployRun.folderNotOpenedToShow() {
+            deployRun.noteFolderNotOpenedShown()
             folderNotOpened = folder
             return
         }

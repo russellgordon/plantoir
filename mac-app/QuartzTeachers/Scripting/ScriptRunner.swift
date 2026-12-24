@@ -921,7 +921,7 @@ class ScriptRunner {
 
     /// The folder this run's build could not open (#870), kept as its line
     /// arrives because the console leaves every machine line out.
-    private(set) var folderNotOpened: DeployFolderNotOpened?
+    private(set) var folderNotOpened: CourseFolderNotOpened?
 
     /// The build's word that it has written (or removed) the links checklist
     /// offer (#379), collected as it arrives for the reason `healthFindings`
@@ -1098,11 +1098,11 @@ class ScriptRunner {
         // Which course files this build's site leaves off, and anything the
         // check after the build put back or took out (#901).
         SiteFilesReport.noteOnTheTrail(from: text)
-        // A folder this deploy's build could not open, so it stopped (#870).
-        if let found = DeployFolderNotOpened.reading(text) {
+        // A folder this run's build could not open, so it stopped (#870).
+        if let found = CourseFolderNotOpened.reading(text) {
             folderNotOpened = found
         }
-        DeployFolderNotOpened.noteOnTheTrail(from: text)
+        CourseFolderNotOpened.noteOnTheTrail(from: text)
         // A How I Teach page the course had listed for the website, kept off
         // it by this build (#209).
         HowITeachKeptOffReport.noteOnTheTrail(from: text)

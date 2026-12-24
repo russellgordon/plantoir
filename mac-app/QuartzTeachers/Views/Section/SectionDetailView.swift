@@ -247,10 +247,13 @@ struct SectionDetailView: View {
     /// Deploy. One sheet at a time; see `SectionVerbSheetModel`.
     @State var verbSheet: SectionVerbSheetModel?
 
-    /// The folder the last deploy could not open, while its sheet is up
-    /// (#870), and the same waiting for the window to be free.
-    @State var folderNotOpened: DeployFolderNotOpened?
-    @State var pendingFolderNotOpened: DeployFolderNotOpened?
+    /// The folder the last preview or deploy could not open, while its sheet
+    /// is up (#870).
+    @State var folderNotOpened: CourseFolderNotOpened?
+
+    /// A preview's, waiting for the window to be free. A deploy's waits in
+    /// its run, which outlives this view (`folderNotOpenedToShow()`).
+    @State var folderThePreviewCouldNotOpen: CourseFolderNotOpened?
 
     /// What runs once the sheet in front has gone: the function the class
     /// dates were asked for (#457's plan review, blocker 1).
@@ -1182,8 +1185,8 @@ struct SectionDetailView: View {
             }
     }
 
-    /// The links checklist, the Section menu's own sheet, and a deploy's
-    /// folder that could not be opened.
+    /// The links checklist, the Section menu's own sheet, and a folder that
+    /// could not be opened.
     func presentingTheSheets(_ content: some View) -> some View {
         content
             .sheet(item: $linksChecklist, onDismiss: {
@@ -1208,12 +1211,13 @@ struct SectionDetailView: View {
                     verbs: workspace.sectionVerbsIfMade
                 )
             })
-            // A deploy that stopped at a folder Plantoir could not open (#870).
+            // A deploy or a preview that stopped at a folder Plantoir could
+            // not open (#870).
             .sheet(item: $folderNotOpened, onDismiss: {
                 showAnythingWaiting()
                 showAVerbResultIfWaiting()
             }, content: { found in
-                DeployFolderNotOpenedSheet(
+                CourseFolderNotOpenedSheet(
                     found: found, courseName: course.displayCode, courseDirectory: course.directoryURL
                 )
             })
@@ -1237,6 +1241,12 @@ struct SectionDetailView: View {
                     showAVerbResultIfWaiting()
                 }
             }
+            // This view's preview ended: at a folder Plantoir could not open,
+            // the sheet says so (#870, ruling 211.4).
+            .onChange(of: previewRunner.lastExitCode) { _, _ in
+                folderThePreviewCouldNotOpen = CourseFolderNotOpened.reading(theEndOf: previewRunner)
+                showAVerbResultIfWaiting()
+            }
             // A deploy of this section ended — started here, or by a view of it
             // that has since gone (#706).
             .onChange(of: deployRun.endings) { _, _ in
@@ -1251,8 +1261,7 @@ struct SectionDetailView: View {
         if !run.isBusy {
             reloadTheFindings()
         }
-        if let found = run.folderNotOpenedToShow() {
-            pendingFolderNotOpened = found
+        if run.folderNotOpenedToShow() != nil {
             showAVerbResultIfWaiting()
         }
         // This view is showing how it ended — live, or on appearing — so the

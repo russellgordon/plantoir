@@ -865,7 +865,7 @@ class MultiDestinationDeployRunner {
             return MultiDestinationDeployRunner.refusalAnswer(course: course, section: section, refusal: refusal)
         }
         // A folder that could not be opened is said as itself too (#870).
-        if let folder = DeployFolderNotOpened.reading(theEndOf: firstLeg.runner) {
+        if let folder = CourseFolderNotOpened.reading(theEndOf: firstLeg.runner) {
             return AssistSiteWorkResult(succeeded: false, message: folder.answer(course: course, section: section))
         }
         return AssistSiteWorkResult(
