@@ -113,10 +113,14 @@ enum ReferenceCopier {
     /// misleads whoever reads it back. *Rejected: writing it in the sheet's
     /// catch* — the success line lives here, and a view is not where a test
     /// can reach it.
+    ///
+    /// `copyNumber` is the number a copy kept beside another of its code is
+    /// given, when the teacher chose Keep Both (#1002); nil otherwise.
     static func keepACopy(
         of course: Course,
         named folderName: String,
         schoolYear: Int?,
+        copyNumber: Int? = nil,
         coursesDirectoryURL: URL,
         at moment: Date = Date()
     ) throws -> Made {
@@ -129,6 +133,7 @@ enum ReferenceCopier {
                 of: course,
                 named: folderName,
                 schoolYear: schoolYear,
+                copyNumber: copyNumber,
                 coursesDirectoryURL: coursesDirectoryURL,
                 at: moment,
                 claimedName: &claimedName
@@ -147,8 +152,8 @@ enum ReferenceCopier {
     }
 
     /// Keeps a copy of `course` for reference IN PLACE OF the reference
-    /// course in `replacing` (#572, second piece), after the teacher was
-    /// warned. The copy is made first, under the old course's hidden name,
+    /// course in `replacing` (#572, second piece), after the teacher
+    /// chose Replace. The copy is made first, under the old course's hidden name,
     /// exactly as `keepACopy` makes one; then `ReferenceReplacer.replace`
     /// backs the old one up, checks the backup, and swaps the copy in under
     /// the old folder name. The live course is only ever read.
@@ -168,8 +173,8 @@ enum ReferenceCopier {
         do {
             // The shelf rule again, at the act, as the wizard and the import
             // ask it (implementation review L4): the course in the way must
-            // still be the one the teacher was warned about. Another window
-            // can re-file it between the warning and Replace.
+            // still be the one the question was about. Another window
+            // can re-file it between the question and Replace.
             let inTheWay: ReferenceCourseRule.Shelved? = ReferenceCourseRule.courseInTheWay(
                 placing: course.displayCode, inYear: schoolYear, among: shelved
             )
@@ -193,7 +198,7 @@ enum ReferenceCopier {
                 ReferenceStaging.stagingName(for: folderName)
             )
             let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(
-                of: course, into: stagingURL, schoolYear: schoolYear, at: moment
+                of: course, into: stagingURL, schoolYear: schoolYear, copyNumber: nil, at: moment
             )
             _ = try await ReferenceReplacer.replace(
                 ReferenceReplacer.Asked(folderName: folderName, source: "a copy of \(course.displayCode)"),
@@ -239,6 +244,7 @@ enum ReferenceCopier {
         of course: Course,
         named folderName: String,
         schoolYear: Int?,
+        copyNumber: Int?,
         coursesDirectoryURL: URL,
         at moment: Date,
         claimedName: inout String
@@ -281,7 +287,7 @@ enum ReferenceCopier {
         )
 
         let staged: (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) = try ReferenceCopier.stageTheCopy(
-            of: course, into: stagingURL, schoolYear: schoolYear, at: moment
+            of: course, into: stagingURL, schoolYear: schoolYear, copyNumber: copyNumber, at: moment
         )
         do {
             // The one step that makes it visible (#899 U4c-10): the staged,
@@ -328,6 +334,7 @@ enum ReferenceCopier {
         of course: Course,
         into stagingURL: URL,
         schoolYear: Int?,
+        copyNumber: Int?,
         at moment: Date
     ) throws -> (made: Made, addOnsLeftBehind: ObsidianAddOns.Found) {
         // What of `.obsidian` stays behind, read before the copy so the trail
@@ -365,7 +372,7 @@ enum ReferenceCopier {
 
         do {
             let staged: Made = try ReferenceCopier.makeIntoAReferenceCourse(
-                at: stagingURL, schoolYear: schoolYear, at: moment
+                at: stagingURL, schoolYear: schoolYear, copyNumber: copyNumber, at: moment
             )
             return (made: staged, addOnsLeftBehind: addOnsLeftBehind)
         } catch {

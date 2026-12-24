@@ -133,13 +133,15 @@ struct ImportCoursesForReferenceSheet: View {
     /// when the sheet goes; the zip itself is never written to.
     @State var openedZipFolderURL: URL?
 
-    /// The warning before a reference course is replaced, while it is up
-    /// (#572, second piece), and the sentence the summary says once one was.
-    @State var replaceWarning: ReferenceReplacer.Warning?
+    /// The question asked when a one-course import's name is taken, while it
+    /// is up (#1002), and the sentence the summary says once the course that
+    /// was there has been replaced.
+    @State var nameIsTaken: ReferenceReplacer.NameIsTaken?
     @State var replacedNote: String?
 
-    /// Why Replace It… was refused before its warning (the course is
-    /// previewing, or open in Obsidian), said under the button.
+    /// Why the course already there was not replaced (it is previewing, or
+    /// open in Obsidian), said beside the row. Import stays live: pressing it
+    /// asks again.
     @State var replaceRefusal: String?
 
     /// The day the year lists are built from. A stored property rather than a
@@ -200,6 +202,9 @@ struct ImportCoursesForReferenceSheet: View {
     /// are sections; any other pair — `ICD2O-Exemplars`, which sorts above S1
     /// and takes its year from its pages, is the measured one — says the row
     /// above is also ticked for that year (`alsoTickedForThatYear`).
+    ///
+    /// A sheet holding ONE course says nothing of a course of its name on the
+    /// shelf: Import asks Keep Both, Stop or Replace instead (#1002).
     static func troubleByCourse(
         courses: [ReferenceImportSource.FoundCourse],
         ticked: Set<String>,
@@ -235,6 +240,9 @@ struct ImportCoursesForReferenceSheet: View {
                     }
                 }
                 guard let above = rowAbove else {
+                    if courses.count == 1 {
+                        continue
+                    }
                     result[course.id] = trouble.sentence
                     continue
                 }
@@ -261,19 +269,18 @@ struct ImportCoursesForReferenceSheet: View {
         return result
     }
 
-    /// The course on the shelf this row would replace, when Replace It… is
-    /// offered for it: an import of ONE course (plan review M6: a refused row
-    /// in a run of several keeps its sentence and nothing else), ticked,
-    /// readable, and refused by the shelf rule because of a course already
-    /// on the shelf.
-    func courseInTheWay(of course: ReferenceImportSource.FoundCourse) -> ReferenceCourseRule.Shelved? {
-        if courses.count != 1 || course.problem != nil || !ticked.contains(course.id) {
+    /// What Import asks about before it starts: the course already there and
+    /// the name the new one would have beside it, or nil. Only for an import
+    /// of ONE course (plan review M6), ticked and readable.
+    var takenName: ReferenceCourseRule.TakenName? {
+        guard let request = requests.first else {
             return nil
         }
-        return ReferenceCourseRule.courseInTheWay(
-            placing: course.courseCode,
-            inYear: schoolYear(for: course),
-            among: workspace.shelvedReferenceCourses(on: today)
+        return ReferenceCourseRule.takenName(
+            placing: request.course.courseCode,
+            in: ReferenceShelf.Place.forYear(request.schoolYear),
+            among: workspace.shelvedReferenceCourses(on: today),
+            rowsInTheSheet: courses.count
         )
     }
 
@@ -327,8 +334,12 @@ struct ImportCoursesForReferenceSheet: View {
         .padding([.horizontal, .bottom], 20)
         .sheetTitle(ReferenceImportWording.title)
         .frame(width: 560)
-        .replaceReferenceCourseAlert($replaceWarning) { folderName in
-            startImporting(replacing: folderName)
+        .replaceReferenceCourseAlert($nameIsTaken) { (answer: ReferenceReplacer.Answer) in
+            startImporting(answer: answer)
+        }
+        // Why the course in one year was not replaced is not true of another.
+        .onChange(of: takenName) {
+            replaceRefusal = nil
         }
         .task {
             await readTheFolder()
@@ -456,7 +467,7 @@ struct ImportCoursesForReferenceSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 Button(ReferenceImportWording.importButton) {
-                    startImporting()
+                    importOrAsk()
                 }
                 .defaultButton(isEnabled: canImport)
                 .accessibilityIdentifier("importButton")
@@ -505,19 +516,12 @@ struct ImportCoursesForReferenceSheet: View {
                             .font(.callout)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("importTrouble-\(course.folderName)")
-                        // The one answer to the shelf rule's refusal (#572).
-                        if let inTheWay = courseInTheWay(of: course) {
-                            Button(ReferenceReplaceWording.replaceButton) {
-                                offerToReplace(inTheWay.folderName)
-                            }
-                            .accessibilityIdentifier("replaceReferenceCourseButton")
-                            if let replaceRefusal {
-                                StatusColour.blocking.sentence(replaceRefusal)
-                                    .font(.callout)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier("replaceRefusal")
-                            }
-                        }
+                    } else if let replaceRefusal {
+                        // The one course's, whose replace was refused.
+                        StatusColour.blocking.sentence(replaceRefusal)
+                            .font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("replaceRefusal")
                     }
 
                     if course.olderLayout != nil {
@@ -935,40 +939,53 @@ struct ImportCoursesForReferenceSheet: View {
         }
     }
 
-    /// Replace It…: the refusal, said in the sheet's own place for one, or
-    /// the warning (`ReferenceReplacer.offer`).
-    func offerToReplace(_ folderName: String) {
+    /// Import: at once, or once the question is answered when the one course
+    /// has a name that is taken (#1002).
+    func importOrAsk() {
+        replaceRefusal = nil
         guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
             return
         }
-        let world: ReferenceReplacer.World = ReferenceReplacer.World(obsidianOpening: workspace.obsidianOpening)
+        guard let taken = takenName else {
+            startImporting()
+            return
+        }
         Task { @MainActor in
-            let offer: ReferenceReplacer.Offer = await ReferenceReplacer.offer(
-                toReplace: folderName, coursesDirectoryURL: coursesDirectoryURL, world: world
+            let asking: ReferenceReplacer.Asking = await ReferenceReplacer.question(
+                about: taken, coursesDirectoryURL: coursesDirectoryURL
             )
-            switch offer {
+            switch asking {
             case .refused(let sentence):
                 replaceRefusal = sentence
-            case .warn(let warning):
-                replaceRefusal = nil
-                replaceWarning = warning
+            case .ask(let question):
+                nameIsTaken = question
             }
         }
     }
 
-    /// - Parameter replacing: the reference course the teacher chose to
-    ///   replace in the warning (#572), for the one course of this import;
-    ///   the Import button passes nothing, so it never replaces anything.
-    func startImporting(replacing: String? = nil) {
+    /// - Parameter answer: what the teacher answered when the one course of
+    ///   this import had a name that is taken; nil when nothing was asked.
+    func startImporting(answer: ReferenceReplacer.Answer? = nil) {
         guard let coursesDirectoryURL = workspace.coursesDirectoryURL,
               let source else {
             return
         }
+        let world: ReferenceReplacer.World = ReferenceReplacer.World(obsidianOpening: workspace.obsidianOpening)
+        var replacing: String?
+        if case .replace(let folderName) = answer {
+            // Before the import starts, so a teacher is not kept waiting for
+            // a course that would then be refused.
+            if let refusal = ReferenceReplacer.refusal(
+                toReplace: folderName, coursesDirectoryURL: coursesDirectoryURL, world: world
+            ) {
+                replaceRefusal = refusal.localizedDescription
+                return
+            }
+            replacing = folderName
+        }
         var chosen: [ReferenceImporter.Request] = requests
-        if let replacing, chosen.count == 1 {
-            chosen = [ReferenceImporter.Request(
-                course: chosen[0].course, schoolYear: chosen[0].schoolYear, replacing: replacing
-            )]
+        if let answer, chosen.count == 1 {
+            chosen[0].answer = answer
         }
         var replacedGroup: String = SchoolYear.otherGroupName
         if let year = chosen.first?.schoolYear {
@@ -990,7 +1007,7 @@ struct ImportCoursesForReferenceSheet: View {
                 // A zip is named by its own file name on the trail, not by
                 // the folder it was opened into.
                 from: openedZipFolderURL == nil ? source.rootURL : chosenURL,
-                replaceWorld: ReferenceReplacer.World(obsidianOpening: workspace.obsidianOpening),
+                replaceWorld: world,
                 progress: { step in
                     progress = step
                 }

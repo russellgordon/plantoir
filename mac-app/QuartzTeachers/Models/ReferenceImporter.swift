@@ -37,10 +37,9 @@ enum ReferenceImporter {
         /// The school year it is filed under, or nil for "Other".
         let schoolYear: Int?
 
-        /// The reference course this one replaces, by its folder, when the
-        /// teacher chose Replace It… beside the shelf rule's refusal on a
-        /// one-course import (#572, second piece).
-        var replacing: String? = nil
+        /// What the teacher answered when a one-course import found its name
+        /// taken (#1002), or nil when nothing was asked.
+        var answer: ReferenceReplacer.Answer? = nil
 
         // MARK: - Computed properties
 
@@ -150,18 +149,24 @@ enum ReferenceImporter {
 
             // The shelf rule first, before anything is read or written: a
             // course that cannot be filed is refused with a sentence, and the
-            // rest of the run carries on. A replace is the one answer to its
-            // refusal, and only for the course the rule names (#572).
+            // rest of the run carries on. The teacher's answer is what lets a
+            // course in past it (#1002): Keep Both, with a number of its own,
+            // or a replace, and only of the course the rule names (#572).
             var replacing: ReferenceReplacer.Asked?
-            if let trouble = ReferenceCourseRule.trouble(
+            var copyNumber: Int?
+            if request.answer == .keepBoth {
+                copyNumber = ReferenceCourseRule.copyNumberForAnArrival(
+                    ofCode: displayCode, in: ReferenceShelf.Place.forYear(request.schoolYear), among: shelved
+                )
+            } else if let trouble = ReferenceCourseRule.trouble(
                 placing: displayCode, inYear: request.schoolYear, among: shelved
             ) {
                 let inTheWay: ReferenceCourseRule.Shelved? = ReferenceCourseRule.courseInTheWay(
                     placing: displayCode, inYear: request.schoolYear, among: shelved
                 )
-                if let wanted = request.replacing, let inTheWay, inTheWay.folderName == wanted {
+                if let inTheWay, request.answer == .replace(folderName: inTheWay.folderName) {
                     replacing = ReferenceReplacer.Asked(
-                        folderName: wanted,
+                        folderName: inTheWay.folderName,
                         source: "a course imported from \(sourceFolderURL.lastPathComponent)"
                     )
                 } else {
@@ -240,6 +245,7 @@ enum ReferenceImporter {
                             named: folderName,
                             stagedAt: stagingURL,
                             into: destinationURL,
+                            copyNumber: copyNumber,
                             replacing: replacing,
                             replaceWorld: replaceWorld,
                             leavingBehind: namesToLeaveBehind,
@@ -272,6 +278,7 @@ enum ReferenceImporter {
                             named: folderName,
                             stagedAt: stagingURL,
                             into: destinationURL,
+                            copyNumber: copyNumber,
                             replacing: replacing,
                             replaceWorld: replaceWorld,
                             leavingBehind: namesToLeaveBehind,
@@ -309,6 +316,7 @@ enum ReferenceImporter {
                         named: folderName,
                         stagedAt: stagingURL,
                         into: destinationURL,
+                        copyNumber: copyNumber,
                         replacing: replacing,
                         replaceWorld: replaceWorld,
                         leavingBehind: namesToLeaveBehind,
@@ -546,6 +554,7 @@ enum ReferenceImporter {
         named folderName: String,
         stagedAt stagingURL: URL,
         into destinationURL: URL,
+        copyNumber: Int?,
         replacing: ReferenceReplacer.Asked?,
         replaceWorld: ReferenceReplacer.World,
         leavingBehind leftBehindNames: Set<String>,
@@ -616,7 +625,7 @@ enum ReferenceImporter {
 
         // Marked, filed, neutralised and LOCKED while still hidden.
         let staged: ReferenceCopier.Made = try ReferenceCopier.makeIntoAReferenceCourse(
-            at: stagingURL, schoolYear: request.schoolYear
+            at: stagingURL, schoolYear: request.schoolYear, copyNumber: copyNumber
         )
 
         // The one step that makes it visible, and the only one that has to be
@@ -648,6 +657,7 @@ enum ReferenceImporter {
         named folderName: String,
         stagedAt stagingURL: URL,
         into destinationURL: URL,
+        copyNumber: Int?,
         replacing: ReferenceReplacer.Asked?,
         replaceWorld: ReferenceReplacer.World,
         leavingBehind leftBehindNames: Set<String>,
@@ -701,6 +711,7 @@ enum ReferenceImporter {
             settingsValues: plan.settingsValues(),
             createsEmptyMedia: plan.createsEmptyMedia,
             schoolYear: request.schoolYear,
+            copyNumber: copyNumber,
             replacing: replacing,
             replaceWorld: replaceWorld
         )
@@ -720,6 +731,7 @@ enum ReferenceImporter {
         settingsValues: [String: Any],
         createsEmptyMedia: Bool,
         schoolYear: Int?,
+        copyNumber: Int?,
         replacing: ReferenceReplacer.Asked?,
         replaceWorld: ReferenceReplacer.World
     ) async throws -> ReferenceCopier.Made {
@@ -745,7 +757,7 @@ enum ReferenceImporter {
         ReferenceLock.clearLock(at: stagingURL)
 
         let staged: ReferenceCopier.Made = try ReferenceCopier.makeIntoAReferenceCourse(
-            at: stagingURL, schoolYear: schoolYear
+            at: stagingURL, schoolYear: schoolYear, copyNumber: copyNumber
         )
         try await ReferenceImporter.land(
             stagingURL, at: destinationURL, replacing: replacing, world: replaceWorld
@@ -768,6 +780,7 @@ enum ReferenceImporter {
         named folderName: String,
         stagedAt stagingURL: URL,
         into destinationURL: URL,
+        copyNumber: Int?,
         replacing: ReferenceReplacer.Asked?,
         replaceWorld: ReferenceReplacer.World,
         leavingBehind leftBehindNames: Set<String>,
@@ -817,6 +830,7 @@ enum ReferenceImporter {
             settingsValues: plan.settingsValues(),
             createsEmptyMedia: plan.createsEmptyMedia,
             schoolYear: request.schoolYear,
+            copyNumber: copyNumber,
             replacing: replacing,
             replaceWorld: replaceWorld
         )

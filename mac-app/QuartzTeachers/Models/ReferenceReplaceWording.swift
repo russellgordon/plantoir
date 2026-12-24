@@ -1,67 +1,71 @@
 import Foundation
 
-/// What a teacher reads about replacing a reference course (#572, second
-/// piece). Every sentence is `contracts/shared-rules.json` →
-/// `referenceCourses.replacing.wording`, and a test holds each one to it.
+/// What a teacher reads when a reference course they are bringing in has a
+/// name that is taken (Keep Both, Stop or Replace, #1002), and about replacing
+/// the one that is there (#572, second piece). Every sentence is
+/// `contracts/shared-rules.json` → `referenceCourses.replacing.wording`, and a
+/// test holds each one to it.
 ///
 /// `{course}` is the code a teacher reads (`ICS3U`), `{group}` the group it
-/// sits in on the shelf (`2025–26`, or `Other`), and `{folder}` the name its
+/// sits in as the sidebar names it (`2025–26`, `Other`, or a made group's name), and `{folder}` the name its
 /// row carries in Backups, which is its folder's.
 nonisolated enum ReferenceReplaceWording {
 
     // MARK: - Stored properties
 
-    /// The button beside the shelf rule's refusal.
-    static let replaceButton: String = "Replace It…"
-
-    /// The warning's destructive button.
+    /// The question's three buttons, in the order they are drawn.
+    static let keepBothButton: String = "Keep Both"
+    static let stopButton: String = "Stop"
     static let confirmButton: String = "Replace"
 
-    /// The warning's default button.
-    static let cancelButton: String = "Cancel"
+    /// The question's one sentence. The facts are rows under it (#834).
+    static let message: String = "Plantoir backs up the one that’s there before replacing it."
+
+    /// The rows' labels.
+    static let alreadyThereLabel: String = "Already there"
+    static let keptOnLabel: String = "Kept on"
+    static let backedUpLabel: String = "Backed up as"
+    static let keepBothAddsLabel: String = "Keep Both adds"
 
     // MARK: - Functions
 
-    /// The warning's title.
+    /// The question's title.
     static func title(course: String, group: String) -> String {
-        return "Replace \(course) in \(group)?"
+        return "A course named “\(course)” already exists in Reference Courses for \(group). "
+             + "Do you want to replace it with the one you’re bringing in?"
     }
-
-    /// The warning's one sentence (#834): what happens if the teacher goes
-    /// ahead. The facts are rows under it.
-    static let message: String = "The new course takes its place on the Reference Courses shelf."
-
-    /// The rows' labels.
-    static let beingReplacedLabel: String = "Being replaced"
-    static let keptOnLabel: String = "Kept on"
-    static let backedUpLabel: String = "Backed up first as"
-    static let toUndoLabel: String = "To undo"
 
     /// What the course on the shelf holds.
     /// Never the course's size (Russell, 2026-12-07, "Remove it too.").
-    static func beingReplacedValue(sections: String, pages: String) -> String {
+    static func alreadyThereValue(sections: String, pages: String) -> String {
         return "\(sections), \(pages)"
     }
 
     /// The backup's name, as its row in Backups carries it, and where it is
-    /// (plan review M9).
+    /// (plan review M9). `folder` is the folder of the course already there.
     static func backedUpValue(folder: String) -> String {
         return "\(folder), in Backups in the sidebar"
     }
 
-    /// How to get the course back (plan review M9).
-    static let toUndoValue: String = "Restore that backup"
-
-    /// The warning's rows. "Kept on" is absent when the day the course was
+    /// The question's rows. "Kept on" is absent when the day the course was
     /// kept cannot be read: a fact that is missing is no row (#834).
-    static func rows(sections: String, pages: String, date: String?, folder: String) -> [FactsQuestionRow] {
+    /// `keepBothAdds` is the name Keep Both gives, "ICS3U 2".
+    static func rows(
+        sections: String,
+        pages: String,
+        date: String?,
+        folder: String,
+        keepBothAdds: String
+    ) -> [FactsQuestionRow] {
         var rows: [FactsQuestionRow] = []
-        rows.append(FactsQuestionRow(label: beingReplacedLabel, value: beingReplacedValue(sections: sections, pages: pages)))
+        rows.append(FactsQuestionRow(
+            label: alreadyThereLabel, value: alreadyThereValue(sections: sections, pages: pages)
+        ))
         if let date {
             rows.append(FactsQuestionRow(label: keptOnLabel, value: date))
         }
         rows.append(FactsQuestionRow(label: backedUpLabel, value: backedUpValue(folder: folder)))
-        rows.append(FactsQuestionRow(label: toUndoLabel, value: toUndoValue))
+        rows.append(FactsQuestionRow(label: keepBothAddsLabel, value: keepBothAdds))
         return rows
     }
 

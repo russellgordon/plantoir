@@ -111,10 +111,13 @@ enum ReferenceCreation {
         let coursesDirectoryURL: URL
 
         /// The reference course this one replaces, by its folder, when the
-        /// teacher chose Replace It… beside the shelf rule's refusal (#572,
-        /// second piece). The new course is then made under THAT folder's
+        /// teacher chose Replace when asked (#572, second piece). The new course is then made under THAT folder's
         /// hidden name and given its folder name.
         var replacing: String? = nil
+
+        /// The number it is given when it is kept beside another of its code
+        /// (Keep Both, #1002), or nil.
+        var copyNumber: Int? = nil
 
         /// The group the teacher made that the wizard's Group picker chose
         /// (#572, third piece), with its name as the shelf shows it; nil for
@@ -137,9 +140,9 @@ enum ReferenceCreation {
     /// conformance belongs to the main actor.
     enum Problem: LocalizedError {
         case noCode
-        /// The shelf rule's refusal: its value, which a later door (572b's
-        /// Replace) can offer something beside, and its sentence, read on the
-        /// main actor when the refusal was made.
+        /// The shelf rule's refusal: its value, and its sentence, read on the
+        /// main actor when the refusal was made. Reached only when a course
+        /// took the name after the wizard asked, or with no answer given.
         case onTheShelfAlready(ReferenceCourseRule.Trouble, sentence: String)
         case folderAlreadyExists(String)
         /// A replace met another replace of the same course (#899 night-5;
@@ -185,48 +188,18 @@ enum ReferenceCreation {
     /// For an ordinary course: the code rule against every course folder
     /// here, as before. For a course kept for reference: the code rule with
     /// NO existing codes, because a live course of that code is the point,
-    /// and then the shelf rule for the chosen year — the same function every
-    /// other door onto the shelf asks, so the caption and the act agree.
+    /// and nothing about a course of that code already on the shelf: the
+    /// wizard asks Keep Both, Stop or Replace once its button is pressed
+    /// (Russell, 2026-12-23, ruling 82).
     static func courseCodeProblem(
         typed: String,
         existingFolderNames: [String],
-        keepsForReference: Bool,
-        schoolYear: Int?,
-        shelved: [ReferenceCourseRule.Shelved],
-        madeGroup: ReferenceShelf.MadeGroup? = nil
+        keepsForReference: Bool
     ) -> String? {
         if !keepsForReference {
             return CourseCodeRule.problem(typed, existingCodes: existingFolderNames)
         }
-        if let trouble = CourseCodeRule.trouble(typed, existingCodes: []) {
-            return trouble.sentence
-        }
-        if let trouble = ReferenceCreation.shelfTrouble(
-            typed: typed, schoolYear: schoolYear, shelved: shelved, madeGroup: madeGroup
-        ) {
-            return trouble.sentence
-        }
-        return nil
-    }
-
-    /// The shelf rule's refusal as a VALUE, for a course kept for reference,
-    /// or nil. The wizard's live check reads its sentence through
-    /// `courseCodeProblem`; a later door that offers something beside the
-    /// refusal (572b's Replace) asks this. `madeGroup` is the group the
-    /// wizard's Group picker chose (#572, third piece), which the rule is
-    /// then asked of instead of the year.
-    static func shelfTrouble(
-        typed: String,
-        schoolYear: Int?,
-        shelved: [ReferenceCourseRule.Shelved],
-        madeGroup: ReferenceShelf.MadeGroup? = nil
-    ) -> ReferenceCourseRule.Trouble? {
-        guard let madeGroup else {
-            return ReferenceCourseRule.trouble(placing: typed, inYear: schoolYear, among: shelved)
-        }
-        return ReferenceCourseRule.trouble(
-            placing: typed, in: .made(madeGroup.id), named: madeGroup.name, among: shelved
-        )
+        return CourseCodeRule.problem(typed, existingCodes: [])
     }
 
     /// Whether a code is taken by a course folder here — the refusal the
@@ -271,7 +244,7 @@ enum ReferenceCreation {
         coursesDirectoryURL: URL,
         existingFolderNames: [String],
         shelved: [ReferenceCourseRule.Shelved],
-        replacing: String? = nil,
+        answer: ReferenceReplacer.Answer? = nil,
         madeGroupID: String? = nil
     ) throws -> Prepared {
         let rawCode: String = (configuration["course_code"] as? String) ?? ""
@@ -300,17 +273,21 @@ enum ReferenceCreation {
             chosenGroupID = id
         }
 
-        // The shelf rule again, at the act, so the caption and the act agree.
-        // A replace is the one answer to its refusal, and only for the course
-        // the rule names: the course in the way must be the one the teacher
-        // was warned about, or this is refused like any other clash.
+        // The shelf rule again, at the act. The teacher's answer is what lets
+        // a course in past it: Keep Both, with a number of its own, or a
+        // replace, and only of the course the question was about.
         var replacingFolder: String?
-        if let trouble = ReferenceCourseRule.trouble(placing: code, in: place, named: groupName, among: shelved) {
+        var copyNumber: Int?
+        if answer == .keepBoth {
+            copyNumber = ReferenceCourseRule.copyNumberForAnArrival(ofCode: code, in: place, among: shelved)
+        } else if let trouble = ReferenceCourseRule.trouble(
+            placing: code, in: place, named: groupName, among: shelved
+        ) {
             let inTheWay: ReferenceCourseRule.Shelved? = ReferenceCourseRule.courseInTheWay(
                 placing: code, in: place, among: shelved
             )
-            if let replacing, let inTheWay, inTheWay.folderName == replacing {
-                replacingFolder = replacing
+            if let inTheWay, answer == .replace(folderName: inTheWay.folderName) {
+                replacingFolder = inTheWay.folderName
             } else {
                 let problem: Problem = .onTheShelfAlready(trouble, sentence: trouble.sentence)
                 ReferenceCreation.noteNotMade(code: code, folderName: nil, because: problem)
@@ -388,6 +365,7 @@ enum ReferenceCreation {
             stagingURL: stagingURL,
             coursesDirectoryURL: coursesDirectoryURL,
             replacing: replacingFolder,
+            copyNumber: copyNumber,
             madeGroupID: chosenGroupID,
             madeGroupName: groupName
         )
@@ -422,7 +400,7 @@ enum ReferenceCreation {
         let staged: ReferenceCopier.Made
         do {
             staged = try ReferenceCopier.makeIntoAReferenceCourse(
-                at: prepared.stagingURL, schoolYear: prepared.schoolYear
+                at: prepared.stagingURL, schoolYear: prepared.schoolYear, copyNumber: prepared.copyNumber
             )
             if FileManager.default.fileExists(atPath: destinationURL.path) {
                 throw Problem.folderAlreadyExists(prepared.folderName)

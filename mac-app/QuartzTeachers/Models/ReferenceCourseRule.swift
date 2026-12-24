@@ -59,6 +59,19 @@ nonisolated enum ReferenceCourseRule {
         }
     }
 
+    /// A name a course being brought in would take, and the one it would have
+    /// beside it.
+    struct TakenName: Equatable {
+
+        // MARK: - Stored properties
+
+        /// The folder of the course already there.
+        let folderName: String
+
+        /// The name Keep Both gives the new one: "ICS3U 2".
+        let keepBothAdds: String
+    }
+
     /// Why a course cannot be put on the shelf under that code and year.
     enum Trouble: Equatable {
         case codeAlreadyInThatYear(code: String, schoolYear: Int?)
@@ -140,8 +153,8 @@ nonisolated enum ReferenceCourseRule {
     }
 
     /// The course on the shelf that `trouble` would refuse `code` because
-    /// of, or nil when there is none: the one a Replace It… beside the
-    /// refusal would replace (#572). The same walk as `trouble`, so the two
+    /// of, or nil when there is none: the one the question Keep Both, Stop or
+    /// Replace is about (#1002), and the one Replace replaces. The same walk as `trouble`, so the two
     /// can never name different courses.
     static func courseInTheWay(
         placing code: String,
@@ -222,6 +235,31 @@ nonisolated enum ReferenceCourseRule {
             }
             number = (number ?? 1) + 1
         }
+    }
+
+    /// What a door asks about when its button is pressed: the course already
+    /// there and the name Keep Both would give, or nil when nothing is asked
+    /// (`replacing.question`, #1002). A row in an import of several courses is
+    /// never asked about: it keeps the rule's sentence.
+    static func takenName(
+        placing code: String,
+        in place: ReferenceShelf.Place,
+        among shelved: [Shelved],
+        rowsInTheSheet: Int = 1
+    ) -> TakenName? {
+        if rowsInTheSheet != 1 {
+            return nil
+        }
+        guard let inTheWay = ReferenceCourseRule.courseInTheWay(placing: code, in: place, among: shelved) else {
+            return nil
+        }
+        return TakenName(
+            folderName: inTheWay.folderName,
+            keepBothAdds: ReferenceCourseRule.shownName(
+                ofCode: CourseCodeRule.normalized(code),
+                copyNumber: ReferenceCourseRule.copyNumberForAnArrival(ofCode: code, in: place, among: shelved)
+            )
+        )
     }
 
     /// A folder name to offer for a new reference course: `ICS3U-2025`, or
