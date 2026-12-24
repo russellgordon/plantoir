@@ -4014,7 +4014,7 @@ Check the five things nothing pins:
    `QuestionParser.SeparateDefaultAnswer`.
 3. **Cancel cancels**, and does not hang. The run should end as cancelled
    rather than sit waiting on a question nobody can answer.
-4. "Save and Continue" sends what you typed: the site Netlify creates carries
+4. "Continue" sends what you typed: the site Netlify creates carries
    **that** address, not the pre-filled one.
 5. The breadcrumb trail records the ask — `asked for a publishing credential`,
    with the field named.
@@ -4491,7 +4491,7 @@ Canvas is white; both clear 3:1 by a wide margin.
 
 ### Placeholder-only boxes (#1020)
 
-A placeholder is a hint that goes when the teacher types; the mac named each such field in #1012 (documentation 09, "Placeholders are not names"). Windows sets `AutomationProperties.Name` to the mac's words on each box listed above. Boxes built through `FormBuilders.LabeledRow` were already named by their printed label, and Find a Page and Cloudflare Account ID were named before.
+A placeholder is a hint that goes when the teacher types; the mac named each such field in #1012 (documentation 09, "Placeholders are not names"). Windows sets `AutomationProperties.Name` to the mac's words on each box listed above. Boxes built through `FormBuilders.LabeledRow` were already named by their printed label, and Find a Page and the Account ID in Settings were named before.
 
 MEASURED, VM `Windows 11 B`, 2026-11-20: on the base commit, the sidebar filter (`PlaceholderText="Filter"`, no Name) already read as "Filter" through UI Automation, so WinUI's TextBox hands its placeholder text over as the automation Name when nothing else names it. The fault on Windows is therefore sharpest where the placeholder is an example rather than a name ("e.g. ICS3U", a Google Sheets address, "For example: This site is licensed…", "If you're asked a question, type your answer here…"), which were read out as the box's name: with the names taken out and the ids kept, Course Settings' footer box read as "For example: This site is licensed under <a href="…">CC BY 4.0</a>." Naming every box keeps the two apps saying the same words and does not depend on that fallback.
 
@@ -16847,6 +16847,22 @@ Rejected: committing the built folder (it would go stale silently); building
 it only in `publish.ps1` (a developer's build would then have no Help to
 open); failing the app's build on a missing name (a page written on the mac
 would stop every Windows build).
+
+## How late a scheduled deploy may still run (#1172)
+
+Course Settings, at the end of Deploying, has the mac's
+`ScheduledDeployLatenessPicker`: a combo box of `theSetting.offered` in
+`wording.settingChoices`' words, its caption under it. It sets
+`CourseConfiguration.ScheduledDeployMayRunLateDays`, written at once by the
+page's autosave, so it is one Save Course Settings step for Edit > Undo.
+Nothing greys it, as on the mac. The New Course window does not have it: a
+course never deployed has nothing scheduled. The scheduled run already read
+the key at its moment (#239). Tests: `ScheduledDeployLatenessSettingTests`,
+`ScheduledDeployLatenessUiTests`.
+
+A control both apps have says the mac's words here too:
+`SameWordsAsTheMacTests` holds eight of them to `help/controls.json`, and All
+Backups' button to the contract.
 
 ## The launchers refuse an overlapping build (#828, mac #729), and #835's scheduled-deploy words (#854, #868)
 
