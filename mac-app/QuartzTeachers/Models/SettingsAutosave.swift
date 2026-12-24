@@ -303,9 +303,12 @@ final class SettingsAutosave {
     /// form notices one as it draws again, and a page going away, its window
     /// closing or the app quitting can come first (#1147). Asked of the
     /// settings themselves. Nothing when the file holds all this copy does,
-    /// so a course read again behind a page nobody shows is no change.
+    /// so a course read again behind a page nobody shows is no change. While
+    /// a change is being written the file does not hold it yet, so a setting
+    /// put back meanwhile looks like no change: then the settings are looked
+    /// at whatever the file holds.
     func takeAChangeNotNoticedYet() {
-        if course.configuration.hasUnsavedChanges {
+        if writing != nil || course.configuration.hasUnsavedChanges {
             takeWhatChanged(evenWhileEdited: nil)
         }
     }

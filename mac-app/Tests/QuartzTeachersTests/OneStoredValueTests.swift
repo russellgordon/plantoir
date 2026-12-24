@@ -101,6 +101,35 @@ final class OneStoredValueTests: XCTestCase {
         }
     }
 
+    /// A setting changed, then put back while that change is still being
+    /// written, just before the window closes or the page goes away: the file
+    /// ends as the screen does. MUST FAIL when the way out only asks whether
+    /// the settings differ from the file, which still holds what they were
+    /// put back to.
+    func testASettingPutBackWhileItIsBeingWrittenIsPutBackInTheFile() async throws {
+        UndoJournalLocation.folderOverride = scratchFolder()
+        defer { UndoJournalLocation.folderOverride = nil }
+        for (index, way) in ["the window closes or the app quits", "the page goes away"].enumerated() {
+            let course: Course = try CourseSettingsGestureScript.makeCourse(in: scratchFolder())
+            let session: CourseSettingsSession = CourseSettingsSession()
+            let autosave: SettingsAutosave = session.autosave(for: course)
+            let before: String? = course.configuration.values["footer_html"] as? String
+            course.configuration.values["footer_html"] = "Changed"
+            autosave.valuesChanged()
+            course.configuration.values["footer_html"] = before
+            if index == 0 {
+                autosave.finishWhatIsBeingTyped()
+            } else {
+                session.thePageIsGoingAway()
+            }
+            await autosave.untilEverythingIsWritten()
+            let data: Data = try Data(contentsOf: course.configFileURL)
+            let onDisk: [String: Any] = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(onDisk["footer_html"] as? String, before, way)
+            XCTAssertEqual(course.configuration.values["footer_html"] as? String, before, way)
+        }
+    }
+
     private func scratchFolder() -> URL {
         let folder: URL = FileManager.default.temporaryDirectory
             .appendingPathComponent("one-stored-value-\(UUID().uuidString)", isDirectory: true)

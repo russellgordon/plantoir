@@ -88,7 +88,8 @@ extension SectionDetailView {
 
     /// Whether `item` may run now — asked again at the click, because the
     /// menu may have been drawn before something started (`MenuRoute`'s
-    /// rule), and the context menu does not ask the rule at all.
+    /// rule), and the context menu asks only
+    /// whether the course is being deployed (#1152).
     ///
     /// `afterTheDates` is the one call made as a sheet closes — the class
     /// dates, written down, running the function they were asked for — when
