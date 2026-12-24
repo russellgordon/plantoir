@@ -16,7 +16,7 @@ Written 2026-12-24 without a machine; its first build is below. The runner's par
 
 ## Not written
 
-- `verify-deploy.ps1`'s plans leg (below); the marker a reference copy moves aside.
+- `verify-deploy.ps1`'s plans leg (below). The marker a reference copy moves aside is written since: `824-reference-copy-lets-go-of-plans.md`.
 
 ## What a teacher sees
 

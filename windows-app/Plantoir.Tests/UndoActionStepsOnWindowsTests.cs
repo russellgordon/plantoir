@@ -43,6 +43,7 @@ internal static class WindowsActionsOnTheMacFixture
         "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy",
         "rollOverKeepingTheWebsite", "rollOverOntoANewWebsite",
         "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain",
+        "newCourseForReference", "keepACopyForReference", "importForReference", "importForReferenceSecondCourse",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -88,7 +89,62 @@ internal static class WindowsActionsOnTheMacFixture
                 "Windows writes the links checklist's answer as it always has (System.Text.Json, indented two spaces, \"key\": value, its members version, answeredAt, offered, leftUnticked in that order, a slash written plainly, an empty list as [] and no newline at the end, and the offered and leftUnticked lists in the sheet's row order), where the mac's JSONSerialization writes sorted keys with \" : \", escapes the slash, opens an empty list over a blank line, and writes both lists sorted (LinksChecklistAnswered.write). On this fixture each list has at most one place, so every member holds the same value; both readers look members up by name and read the lists as sets"),
         };
 
+    private static readonly (string[] Files, string Why) AReferenceCoursesOwnJson =
+        (["course_config.json", ".obsidian/app.json"],
+         "Windows writes a course's settings and Obsidian's as it always has (Newtonsoft's indented form, \"key\": value; app.json with the line ends of the computer), where the mac's JSONSerialization writes \" : \". Every member and value is the same, and both readers look members up by name");
+
+    /// <summary>
+    /// A converted step whose folder made holds JSON that Windows' action
+    /// writes in its own way, by reading: by step name, those files by their
+    /// place inside the folder, and why. Each must hold exactly the mac's
+    /// members and values; every other file of the folder, and the folder's
+    /// own list of names, is the mac's to the byte (#899, #823).
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, (string[] Files, string Why)> WindowsOwnJsonInTheFolderMade =
+        new Dictionary<string, (string[], string)>(StringComparer.Ordinal)
+        {
+            ["newCourseForReference"] = AReferenceCoursesOwnJson,
+            ["keepACopyForReference"] = AReferenceCoursesOwnJson,
+            ["importForReference"] = AReferenceCoursesOwnJson,
+            ["importForReferenceSecondCourse"] = AReferenceCoursesOwnJson,
+        };
+
     // ---- Functions -----------------------------------------------------------------
+
+    /// <summary>
+    /// The folder a step made is the recorded one: its folders, and every
+    /// file's bytes by its path inside it (#899 W8-13), but for the files
+    /// <see cref="WindowsOwnJsonInTheFolderMade"/> names, whose whole JSON is
+    /// compared instead. Returns the folder as read.
+    /// </summary>
+    internal static UndoTreeReading.Tree TheFolderMadeIsTheRecordedOne(string where, string stepName, string fullPath, JsonElement tree)
+    {
+        string path = tree.GetProperty("path").GetString()!;
+        var reading = UndoTreeReading.Read(fullPath, UndoListingRule.EveryItem, keepingContents: true);
+        Assert.True(reading is UndoTreeReading.Tree, $"{where}: {path} is not a folder made: {reading}");
+        var made = (UndoTreeReading.Tree)reading;
+        string[] ownJson = WindowsOwnJsonInTheFolderMade.TryGetValue(stepName, out var own) ? own.Files : [];
+        var folders = tree.GetProperty("folders").EnumerateArray().Select(folder => folder.GetString()!).ToList();
+        Assert.True(folders.Order(StringComparer.Ordinal).SequenceEqual(made.Listing.Folders.Order(StringComparer.Ordinal)),
+                    $"{where}: {path}'s folders {string.Join(" | ", made.Listing.Folders)}");
+        var files = tree.GetProperty("files").EnumerateObject().ToList();
+        Assert.True(files.Count == made.Contents.Count, $"{where}: {path} holds {string.Join(" | ", made.Contents.Keys)}");
+        foreach (JsonProperty file in files)
+        {
+            Assert.True(made.Contents.TryGetValue(file.Name, out byte[]? bytes), $"{where}: {path}/{file.Name} was not made");
+            string mac = file.Value.GetString()!;
+            bool sameBytes = new UTF8Encoding(false).GetBytes(mac).AsSpan().SequenceEqual(bytes);
+            if (ownJson.Contains(file.Name))
+            {
+                Assert.False(sameBytes, $"{where}: {path}/{file.Name} is now the mac's bytes: the difference in spelling closed");
+                Assert.True(JsonNode.DeepEquals(JsonNode.Parse(mac), JsonNode.Parse(bytes!)),
+                            $"{where}: {path}/{file.Name} does not hold the recorded members:\n{Encoding.UTF8.GetString(bytes!)}");
+                continue;
+            }
+            Assert.True(sameBytes, $"{where}: {path}/{file.Name} is not the recorded file:\n{Encoding.UTF8.GetString(bytes!)}");
+        }
+        return made;
+    }
 
     /// <summary>The begin lines in a list folder whose step was applied (a refused step's begin is closed "failed").</summary>
     internal static List<JsonObject> AppliedBegins(string journalFolder)
@@ -178,6 +234,11 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheShelf(workingFolder, recorded);
             return;
         }
+        if (WindowsOwnJsonInTheFolderMade.ContainsKey(recorded.GetProperty("name").GetString()!))
+        {
+            LayTheReferenceArrival(workingFolder, recorded);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() == "installExampleCourse")
         {
             LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(ExampleClaim));
@@ -253,6 +314,75 @@ internal static class WindowsActionsOnTheMacFixture
         if (!recorded.TryGetProperty("moves", out JsonElement moves)) return;
         foreach (JsonElement move in moves.EnumerateArray())
             WriteAt(workingFolder, move.GetProperty("from").GetString()!, Bytes(move.GetProperty("content")));
+    }
+
+    /// <summary>
+    /// What a course arriving on the Reference Courses shelf is recorded
+    /// from: the shelf's file as the step found it, then for Keep a Copy this
+    /// year's course (the mac's <c>recordTheKeepACopyActions</c>), and for an
+    /// import last year's folder, outside the working folder, with its two
+    /// courses (<c>recordTheImportForReferenceActions</c>). The wizard's
+    /// course is all made by <see cref="Run"/>.
+    /// </summary>
+    private static void LayTheReferenceArrival(string workingFolder, JsonElement recorded)
+    {
+        string name = recorded.GetProperty("name").GetString()!;
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses", ".internal"));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+            WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+        if (name == "keepACopyForReference")
+        {
+            LayAFile(workingFolder, "courses/ICS3U/section1/index.md", "# Section 1\n");
+            LayAFile(workingFolder, "courses/ICS3U/Concepts/Loops.md", "A loop repeats work.\n");
+            LayAFile(workingFolder, "courses/ICS3U/.netlify_sites/section1.json", "{\"site_id\": \"real-site\"}\n");
+            LayAFile(workingFolder, "courses/ICS3U/course_config.json",
+                "{\"course_code\":\"ICS3U\",\"course_name\":\"Introduction to Computer Science\",\"deploy_target\":\"netlify\",\"num_sections\":1,\"section_numbers\":[1]}");
+        }
+        if (name is not ("importForReference" or "importForReferenceSecondCourse")) return;
+        // The second course lands after the first, on the shelf the first left.
+        if (name == "importForReferenceSecondCourse")
+        {
+            JsonElement shelf = Recorded("importForReference").GetProperty("files")[0];
+            WriteAt(workingFolder, shelf.GetProperty("path").GetString()!, Bytes(shelf.GetProperty("after")));
+        }
+        string lastYear = LastYearsFolder(workingFolder);
+        foreach (string code in new[] { "ICS3U", "ICS4U" })
+        {
+            LayAFile(lastYear, $"courses/{code}/section1/index.md", $"# {code}, section 1\n");
+            LayAFile(lastYear, $"courses/{code}/Concepts/Loops.md", "A loop repeats work.\n");
+            LayAFile(lastYear, $"courses/{code}/course_config.json",
+                $"{{\"course_code\":\"{code}\",\"course_name\":\"Last year's {code}\",\"num_sections\":1,\"section_numbers\":[1]}}");
+        }
+    }
+
+    private static void LayAFile(string folder, string relative, string text) =>
+        WriteAt(folder, relative, new UTF8Encoding(false).GetBytes(text));
+
+    /// <summary>Last year's folder, beside the working folder.</summary>
+    private static string LastYearsFolder(string workingFolder) =>
+        Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(workingFolder))!, "last-year");
+
+    /// <summary>
+    /// ONE Import for Reference of the courses named from last year's folder,
+    /// 2025, in the order the sheet lists them, on the workspace's list and
+    /// door. Returns what became of each.
+    /// </summary>
+    internal static string ImportFromLastYear(AssistWorkspace workspace, params string[] codes)
+    {
+        (ReferenceImport.Source? found, string? refusal) =
+            ReferenceImport.Resolve(LastYearsFolder(workspace.FolderPath), workspace.FolderPath, new DateOnly(2026, 9, 8));
+        if (found is null) throw new InvalidOperationException($"last year's folder was refused: {refusal}");
+        var requests = new List<ReferenceImport.Request>();
+        foreach (ReferenceImport.FoundCourse course in found.Courses)
+        {
+            if (codes.Contains(course.CourseCode)) requests.Add(new ReferenceImport.Request(course, 2025));
+        }
+        var said = new List<string>();
+        foreach (ReferenceImport.Outcome outcome in ReferenceImport.ImportCourses(requests, Path.Combine(workspace.FolderPath, "courses"), [], [],
+                     Path.GetFileName(found.RootPath), null, default, workspace.UndoList, workspace.UndoDoorOfATest))
+            said.Add(outcome.Made?.FolderName ?? $"{outcome.Course} not imported: {outcome.NotImportedBecause}");
+        return string.Join(", ", said);
     }
 
     /// <summary>
@@ -865,6 +995,38 @@ internal static class WindowsActionsOnTheMacFixture
                 _ => ReferenceShelfStore.StartAgain(courses, new DateTime(2026, 9, 8, 7, 0, 0), workspace.UndoList, workspace.UndoDoorOfATest).Refusal,
             } ?? "done";
         }
+        // A reference course made in the wizard: its own preparation and
+        // finish, with the files setup would write put into the staged folder
+        // between them, as the mac's recordTheReferenceCourseActions does (#823).
+        if (stepName == "newCourseForReference")
+        {
+            ReferenceCreation.Prepared prepared = ReferenceCreation.Prepare(new Newtonsoft.Json.Linq.JObject
+            {
+                ["course_code"] = Course,
+                ["course_name"] = "Introduction to Computer Science",
+                ["section_numbers"] = new Newtonsoft.Json.Linq.JArray(1),
+                ["num_sections"] = 1,
+            }, 2026, Path.Combine(workspace.FolderPath, "courses"), [], [], "g-0000c0de");
+            LayAFile(prepared.Staging, "section1/index.md", "# Section 1\n");
+            LayAFile(prepared.Staging, "Concepts/Loops.md", "A loop repeats work.\n");
+            LayAFile(prepared.Staging, "Concepts/Variables.md", "---\ntitle: Variables\n---\nA ready-made page.\n");
+            return ReferenceCreation.Finish(prepared, setupSucceeded: true, wasStopped: false,
+                transcript: $"{ReferenceCreation.PagesInstalledMarker}: 1 page", undo: workspace.UndoList, door: workspace.UndoDoorOfATest).FolderName;
+        }
+        // Keep a Copy for Reference is the sheet's Keep, at the mac's moment.
+        if (stepName == "keepACopyForReference")
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            string folder = Path.Combine(courses, Course);
+            var live = new Course(Course, folder, CourseConfiguration.Load(Path.Combine(folder, "course_config.json")));
+            return ReferenceCopier.KeepACopy(live, "ICS3U-2025", 2025, courses, null, default, workspace.UndoList, workspace.UndoDoorOfATest,
+                moment: new DateTime(2025, 9, 1, 8, 0, 0)).FolderName;
+        }
+        // Each of the two courses the mac's one import landed is replayed by
+        // itself here, since a trace holds one step; the two of them in ONE
+        // import are OneImportOfTwoCoursesIsTheTwoRecordedStepsInOrder.
+        if (stepName == "importForReference") return ImportFromLastYear(workspace, "ICS3U");
+        if (stepName == "importForReferenceSecondCourse") return ImportFromLastYear(workspace, "ICS4U");
         // Install Example Course lands the example its setup copied into the
         // example claim's staged folder under the code the run named (#899
         // Win-12), the mac's installExampleCourse.
@@ -1234,10 +1396,8 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
 
     // ---- Functions -------------------------------------------------------------------
 
-    public void Dispose()
-    {
-        try { Directory.Delete(_root, recursive: true); } catch { }
-    }
+    /// <summary>A reference course's pages are locked: every lock goes before the folder does.</summary>
+    public void Dispose() => ReferenceFixtures.Remove(_root);
 
     public static IEnumerable<object[]> RecordedSteps() =>
         WindowsActionsOnTheMacFixture.EveryRecordedStep().Select(step => new object[] { step.GetProperty("name").GetString()! });
@@ -1479,6 +1639,30 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         throw new InvalidOperationException($"{name}: wrote its files with no step of its own ({string.Join(" | ", changed)})");
     }
 
+    /// <summary>
+    /// Import for Reference of both courses at once, as the mac's recording
+    /// ran it: two steps, one for each course, in the order they landed, each
+    /// the recorded one (#823).
+    /// </summary>
+    [Fact]
+    public void OneImportOfTwoCoursesIsTheTwoRecordedStepsInOrder()
+    {
+        WindowsActionsOnTheMacFixture.Lay(Folder, WindowsActionsOnTheMacFixture.Recorded("importForReference"));
+        var workspace = new AssistWorkspace(Folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu,
+            UndoList = new UndoForThisProcess(ListFolder, null),
+        };
+
+        string answered = WindowsActionsOnTheMacFixture.ImportFromLastYear(workspace, "ICS3U", "ICS4U");
+
+        List<JsonObject> steps = WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder);
+        Assert.True(steps.Count == 2, $"{steps.Count} steps: {answered}");
+        string[] names = ["importForReference", "importForReferenceSecondCourse"];
+        for (int index = 0; index < names.Length; index++)
+            MatchTheStep(names[index], WindowsActionsOnTheMacFixture.Recorded(names[index]), steps[index]["step"]!.AsObject(), new Dictionary<string, string>());
+    }
+
     private void MakeAndMatch(string name)
     {
         if (!WindowsActionsOnTheMacFixture.Converted.Contains(name))
@@ -1506,8 +1690,14 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
         var wantKeys = new List<string> { recorded.GetProperty("action").GetString()! };
         List<string> newKeys = WindowsActionsOnTheMacFixture.BeginKeys(ListFolder).Skip(beginsBefore).ToList();
         Assert.True(wantKeys.SequenceEqual(newKeys), $"{name}: new steps {string.Join(", ", newKeys)}: {answered}");
+        MatchTheStep(name, recorded, WindowsActionsOnTheMacFixture.NewestBegin(ListFolder)!["step"]!.AsObject(), laid);
+    }
+
+    /// <summary>One step on the list, and what it left on disk, against the recorded step.</summary>
+    private void MatchTheStep(string name, JsonElement recorded, JsonObject step, IReadOnlyDictionary<string, string> laid)
+    {
+        string madeBy = recorded.GetProperty("madeBy").GetString()!;
         bool holdsOneMore = WindowsActionsOnTheMacFixture.WindowsOwnFileInTheStep.TryGetValue(name, out var ownFile);
-        JsonObject step = WindowsActionsOnTheMacFixture.NewestBegin(ListFolder)!["step"]!.AsObject();
 
         Assert.Equal(recorded.GetProperty("action").GetString(), (string?)step["action"]!["key"]);
         string madeByWord = ((string)step["madeBy"]!).Split(':')[0];
@@ -1663,19 +1853,7 @@ public sealed class UndoActionStepsOnWindowsTests : IDisposable
             foreach (JsonElement tree in madeTrees.EnumerateArray())
             {
                 string path = tree.GetProperty("path").GetString()!;
-                var reading = UndoTreeReading.Read(UndoDoor.FullPath(Folder, path), UndoListingRule.EveryItem, keepingContents: true);
-                Assert.True(reading is UndoTreeReading.Tree, $"{name}: {path} is not a folder made: {reading}");
-                var made = (UndoTreeReading.Tree)reading;
-                var folders = tree.GetProperty("folders").EnumerateArray().Select(folder => folder.GetString()!).ToList();
-                Assert.True(folders.Order(StringComparer.Ordinal).SequenceEqual(made.Listing.Folders.Order(StringComparer.Ordinal)), $"{name}: {path}'s folders");
-                var files = tree.GetProperty("files").EnumerateObject().ToList();
-                Assert.True(files.Count == made.Contents.Count, $"{name}: {path} holds {made.Contents.Count} files");
-                foreach (JsonProperty file in files)
-                {
-                    Assert.True(made.Contents.TryGetValue(file.Name, out byte[]? bytes), $"{name}: {path}/{file.Name} was not made");
-                    Assert.True(new UTF8Encoding(false).GetBytes(file.Value.GetString()!).AsSpan().SequenceEqual(bytes),
-                                $"{name}: {path}/{file.Name} is not the recorded file:\n{Encoding.UTF8.GetString(bytes!)}");
-                }
+                WindowsActionsOnTheMacFixture.TheFolderMadeIsTheRecordedOne(name, name, UndoDoor.FullPath(Folder, path), tree);
             }
         }
         if (holdsOneMore)

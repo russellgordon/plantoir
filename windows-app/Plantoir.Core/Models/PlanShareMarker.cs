@@ -338,4 +338,28 @@ public static partial class PlanSharing
     }
 
     public static string Written(int number) => number.ToString(CultureInfo.InvariantCulture);
+
+    // MARK: - A reference copy
+
+    /// <summary>
+    /// Renames every school year's marker aside when a course is made into a
+    /// reference course (<c>file-formats.json → unitPlanShared.readOnlyExactly</c>),
+    /// as its sections' markers are: never deleted, so the copy cannot reach
+    /// this year's plans and their address is still on disk. One another
+    /// program holds is asked for again (#1037); one that still cannot be moved
+    /// throws, and the course is then not made.
+    /// </summary>
+    /// <param name="stamp">The moment, as <c>yyyy-MM-dd_HHmmss</c>.</param>
+    public static void ReleasePlanMarkers(string courseFolder, string stamp)
+    {
+        string folder = Path.Combine(courseFolder, MarkerFolderName);
+        if (!Directory.Exists(folder)) return;
+        foreach (string marker in Directory.GetFiles(folder))
+        {
+            Match name = MarkerName.Match(Path.GetFileName(marker));
+            if (!name.Success) continue;
+            string kept = Path.Combine(folder, $"plans-{name.Groups[1].Value}.previous-{stamp}.json");
+            HeldFiles.WhileHeld(() => File.Move(marker, kept), marker);
+        }
+    }
 }

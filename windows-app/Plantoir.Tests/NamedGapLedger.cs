@@ -599,7 +599,6 @@ internal static class NamedGapLedger
     // the Windows copy of u7-18
     private const string Reason949E8 = "#949 E8 (2026-12-17): Windows keeps a path for each Open Recent entry, not a bookmark, so a folder moved after it was last opened is not followed; the teacher reopens the folder at its new place, which puts it in Open Recent, and then its steps are found by u7-18's rule (UndoReach)";
 
-    private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them; and the mac's u7-7a (2026-12-15): a REPLACEMENT PAIR, a removeTree immediately followed by a createTree at the very same path, is one place judged and moved as one (file-formats.json -> undoJournal.opKinds.wholeOps, the second exception; undo.replacementPairCases): after when the place holds the createTree's folder, before when it holds the removeTree's, changed since otherwise; undone by taking the folder there out first and renaming the other in, redone the mirror, the folder taken out deleted only once both are in; recovery puts a folder set aside back into a free place, and deletes it when the place already holds the folder the work was moving to; built on Windows with #826 (UndoReplacementPair.cs), every row replayed";
     // the Windows copy of U5
 
     /// <summary>
@@ -709,21 +708,8 @@ internal static class NamedGapLedger
         // replay changeTheShelfWithNoCourse, theShelfAfterEachCall and
         // theShelfStepCarries (2026-12-13).
         // U4c-3's five group changes landed with #827's core (ReferenceShelfStore).
-        // The four below: Keep a Copy and Import record their steps since the
-        // same piece (ReferenceShelfTests), and the mac's recorded ones are
-        // not replayed yet.
-        Owed(UndoActionStepsOnWindows, 899, V200, Reason899U4c,
-             // U4c-9: a reference course made in the New Course wizard, one
-             // course step holding the shelf's arrival and the take-in.
-             "newCourseForReference",
-             // (U4c-7: New Course records its step since Win-6, Install
-             // Example Course since Win-12.)
-             // U4c-10: Keep a Copy for Reference, one course step holding the
-             // shelf's arrival and the take-in.
-             "keepACopyForReference",
-             // U4c-11: Import for Reference, one course step per course
-             // landed (two recorded from one import).
-             "importForReference", "importForReferenceSecondCourse"),
+        // The wizard's reference course, Keep a Copy and Import for Reference are
+        // replayed since 2026-12-24 (#823): none of U4c's steps is held.
         // U4d-1: Copy a Page, one course step of new files (pages and a
         // picture). Its traces (action-229 to action-234) are writeFile ops
         // only, which this replay already makes, so they are not held.
@@ -771,19 +757,8 @@ internal static class NamedGapLedger
         // Windows' own set and cancel on the stand-in Task Scheduler, each
         // value in Windows' {xml, job} form, so none is held.
         // u7-8: Back Up Now's row runs on Windows since #949 S1 (UndoBackUpNowIsNotAStepTests).
-        // Every trace of a step this replay does not make yet (New Course's,
-        // action-163 to action-168, are replayed since Win-6, Install Example
-        // Course's, action-169 to action-174, since Win-12): the shelf's five
-        // group changes (action-175 to action-204), the wizard's reference
-        // course (action-205 to action-210) and Keep a Copy for Reference
-        // (action-211 to action-216) and Import for Reference's two courses
-        // (action-217 to action-228, U4c-11); positional, re-checked after
-        // each make_undo_traces.py (U4c-10).
-        Owed(UndoActionTraces, 899, V200, Reason899U4c,
-             "action-205", "action-206", "action-207", "action-208", "action-209", "action-210",
-             "action-211", "action-212", "action-213", "action-214", "action-215", "action-216",
-             "action-217", "action-218", "action-219", "action-220", "action-221", "action-222",
-             "action-223", "action-224", "action-225", "action-226", "action-227", "action-228"),
+        // Every action trace is replayed (action-205 to action-228, the
+        // reference courses', the last since 2026-12-24, #823): none is held.
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
