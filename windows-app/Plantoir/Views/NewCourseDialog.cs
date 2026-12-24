@@ -162,8 +162,14 @@ public sealed class NewCourseDialog : ContentDialog
 
     private List<string> CourseFolderNamesHere => _window.Workspace.Courses.Select(course => course.Code).ToList();
 
+    /// <summary>The Group picker (#827), beside the school year while the choice is on; drawn only when there is a group to choose.</summary>
+    private readonly ComboBox _referenceGroupBox = new() { Header = ReferenceGroupWording.Wording["groupPickerLabel"], MinWidth = 220 };
+
+    /// <summary>The group chosen, or null for "Its school year".</summary>
+    private ReferenceShelf.MadeGroup? ReferenceGroup => (_referenceGroupBox.SelectedItem as ComboBoxItem)?.Tag as ReferenceShelf.MadeGroup;
+
     private List<ReferenceCourse.Shelved> ShelvedHere =>
-        ReferenceCourse.Shelf(_window.Workspace.Courses, DateOnly.FromDateTime(DateTime.Now));
+        ReferenceCourse.Shelf(_window.Workspace.Courses, DateOnly.FromDateTime(DateTime.Now), _window.SidebarPane.ShelfNow().Arrangement);
 
     private ReferenceChoice OfferedChoice => ReferenceCreation.Offered(NormalizedCode,
         hasReadyMadePages: ExampleContentCatalog.HasContent(ExampleContentRoot, NormalizedCode),
@@ -262,7 +268,12 @@ public sealed class NewCourseDialog : ContentDialog
         _window = window;
         _cameForReference = forReference;
         _referenceBox.IsChecked = forReference;
-        _referenceYearBox = SidebarPane.YearPicker(SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now)));
+        ReferenceShelf.Arrangement shelf = window.SidebarPane.ShelfNow().Arrangement;
+        _referenceYearBox = SidebarPane.YearPicker(SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now)), shelf.NoYearTitle);
+        _referenceGroupBox.Items.Add(new ComboBoxItem { Content = ReferenceGroupWording.Wording["groupPickerDefault"] });
+        foreach (ReferenceShelf.MadeGroup group in ReferenceShelf.MadeGroupsInOrder(shelf.Groups))
+            _referenceGroupBox.Items.Add(new ComboBoxItem { Content = group.Name, Tag = group });
+        _referenceGroupBox.SelectedIndex = 0;
         _creator = new NewCourseCreator(new ScriptRunner(System.Threading.SynchronizationContext.Current))
         {
             SkeletonsRoot = SkeletonsRoot,
@@ -466,7 +477,7 @@ public sealed class NewCourseDialog : ContentDialog
     /// courseCode.problems).
     /// </summary>
     private string? CourseCodeProblem() =>
-        ReferenceCreation.CourseCodeProblem(_codeBox.Text, CourseFolderNamesHere, MakesAReferenceCourse, ReferenceYear, ShelvedHere);
+        ReferenceCreation.CourseCodeProblem(_codeBox.Text, CourseFolderNamesHere, MakesAReferenceCourse, ReferenceYear, ShelvedHere, ReferenceGroup);
 
     /// <summary>
     /// Explain the blocker next to the field, so a greyed-out Create button is
@@ -794,15 +805,18 @@ public sealed class NewCourseDialog : ContentDialog
     {
         AutomationProperties.SetAutomationId(_referenceBox, "referenceToggle");
         AutomationProperties.SetAutomationId(_referenceYearBox, "referenceSchoolYearPicker");
+        AutomationProperties.SetAutomationId(_referenceGroupBox, "referenceGroupPicker");
         AutomationProperties.SetAutomationId(_referenceOffer, "referenceOffer");
         AutomationProperties.SetAutomationId(_noReadyMadePages, "noReadyMadePagesForReference");
 
         _referenceToggleRows.Children.Add(_referenceBox);
         _referenceToggleRows.Children.Add(FormBuilders.ExampleCaption(ReferenceCreation.Wording["toggleCaption"]));
         _referenceToggleRows.Children.Add(_referenceYearBox);
+        _referenceToggleRows.Children.Add(_referenceGroupBox);
         _referenceBox.Checked += (_, _) => OnReferenceBoxChanged();
         _referenceBox.Unchecked += (_, _) => OnReferenceBoxChanged();
         _referenceYearBox.SelectionChanged += (_, _) => { RefreshCodeValidation(); RefreshCreateEnabled(); };
+        _referenceGroupBox.SelectionChanged += (_, _) => { RefreshCodeValidation(); RefreshCreateEnabled(); };
 
         var keepForReference = new Button { Content = ReferenceCreation.Wording["offerButton"], HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetAutomationId(keepForReference, "keepForReferenceButton");
@@ -851,6 +865,7 @@ public sealed class NewCourseDialog : ContentDialog
         static Visibility ShownWhen(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
         _referenceToggleRows.Visibility = ShownWhen(choice == ReferenceChoice.Toggle);
         _referenceYearBox.Visibility = ShownWhen(KeepsForReference);
+        _referenceGroupBox.Visibility = ShownWhen(KeepsForReference && _referenceGroupBox.Items.Count > 1);
         _referenceOfferRow.Visibility = ShownWhen(choice == ReferenceChoice.OfferUnderTheRefusal);
         _referenceOffer.Text = ReferenceCreation.Say("offerUnderTheRefusal", NormalizedCode);
         _noReadyMadePages.Visibility = ShownWhen(choice == ReferenceChoice.NoReadyMadePages);
@@ -1658,7 +1673,7 @@ public sealed class NewCourseDialog : ContentDialog
             int? year = ReferenceYear;
             var configuration = BuildConfiguration(code, TypedName);
             BeginProgress(ReferenceCreation.Wording["creatingTitle"]);
-            await _creator.CreateReferenceCourse(configuration, year, workspacePath, CourseFolderNamesHere, ShelvedHere);
+            await _creator.CreateReferenceCourse(configuration, year, workspacePath, CourseFolderNamesHere, ShelvedHere, ReferenceGroup?.Id);
             FinishProgress();   // made or not, only Close is left
             if (_creator.PreparationProblem is { } notMade) { ShowValidation(notMade); return; }
             CreatedCourseCode = _creator.MadeReferenceFolderName;

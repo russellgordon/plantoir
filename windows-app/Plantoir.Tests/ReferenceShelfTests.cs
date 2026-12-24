@@ -574,6 +574,70 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.True(cases.Count >= 4);
     }
 
+    /// <summary>Two courses in a made group, for Remove Group's holds.</summary>
+    private static List<Course> TwoInAGroup(string courses)
+    {
+        List<Course> both = [WriteCourse(courses, new ReferenceShelf.Entry("ICS3U-2025", "ICS3U", 2025)),
+                             WriteCourse(courses, new ReferenceShelf.Entry("ICS4U-2025", "ICS4U", 2025))];
+        WriteShelf(courses, "{\"version\": 1, \"groups\": [{\"id\": \"g-1\", \"name\": \"From colleagues\"}], \"placements\": {\"ICS3U-2025\": \"g-1\", \"ICS4U-2025\": \"g-1\"}}"u8.ToArray());
+        return both;
+    }
+
+    /// <summary>While one course is zipped nothing may start on the other: both are held from before the first zip to the end, then let go.</summary>
+    [Fact]
+    public void EveryCourseOfTheGroupIsHeldWhileEachIsZipped()
+    {
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        List<Course> both = TwoInAGroup(courses);
+        string folder = Path.GetDirectoryName(courses)!;
+        bool IsHeld(Course course) => CourseActivity.CourseIsBeingUndone(folder, course.Code);
+        int bothHeld = 0;
+        // Raised as each hold and each course's zip begins and ends.
+        void Look() { if (both.All(IsHeld)) bothHeld++; }
+        CourseActivity.UndoHoldsChanged += Look;
+        try { Assert.Null(CourseArchiver.RemoveReferenceGroup("g-1", both, courses, list).Refusal); }
+        finally { CourseActivity.UndoHoldsChanged -= Look; }
+
+        Assert.True(bothHeld >= 5, $"both were held at {bothHeld} of the 5 looks: the second hold, and each zip's start and end");
+        Assert.DoesNotContain(both, IsHeld);
+    }
+
+    /// <summary><c>groups.whereItIsOffered</c>, with a real preview, deploy and copy: greyed, and refused at the act with nothing archived.</summary>
+    [Theory]
+    [InlineData("preview")]
+    [InlineData("deploy")]
+    [InlineData("copy")]
+    public void AGroupWithACourseBeingPreviewedDeployedOrCopiedIsNotRemoved(string work)
+    {
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        List<Course> both = TwoInAGroup(courses);
+        string folder = Path.GetDirectoryName(courses)!, code = both[1].Code;
+        Assert.False(ReferenceGroupActions.IsBusy(folder, code));
+        PreviewLeases.Lease? preview = work == "preview" ? PreviewLeases.Take(folder, code, 1) : null;
+        IDisposable? other = work switch
+        {
+            "deploy" => CourseActivity.BeginPublish(folder, code, 1),
+            "copy" => CourseActivity.BeginCopy(folder, code),
+            _ => null,
+        };
+        try
+        {
+            Assert.True(ReferenceGroupActions.IsBusy(folder, code), work);
+            Assert.False(ReferenceGroupActions.IsBusy(folder, both[0].Code));
+            string? refusal = CourseArchiver.RemoveReferenceGroup("g-1", both, courses, list).Refusal;
+            Assert.Equal(RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveGroup("From colleagues", listIsBusy: false)), refusal);
+        }
+        finally
+        {
+            if (preview is not null) PreviewLeases.Release(preview);
+            other?.Dispose();
+        }
+        Assert.All(both, course => Assert.True(Directory.Exists(course.DirectoryPath)));
+        string backups = Path.Combine(courses, "_backups");
+        Assert.True(!Directory.Exists(backups) || Directory.GetFiles(backups, "*.zip", SearchOption.AllDirectories).Length == 0);
+        Assert.False(ReferenceGroupActions.IsBusy(folder, code));
+    }
+
     [Fact]
     public void AGroupHoldingAnotherCourseThanWasGivenIsNotRemovedAndLeavesNoArchive()
     {
@@ -673,6 +737,27 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.Equal("ICS3U 2", ReferenceCourse.KeptOnDisk(place));
     }
 
+    /// <summary>The shelf's change is in the restore's one step: an Undo takes the course out and puts back what the shelf said.</summary>
+    [Fact]
+    public async Task ACourseRestoredFromABackupWithItsFolderGoneIsUndoneWithItsPlace()
+    {
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        Course course = ACourseInAGroup(courses);
+        BackupItem backup = BackupOf(course, courses);
+        CourseArchiver.ArchiveAndRemoveCourse(course, courses, list);
+        WriteShelf(courses, APlacementLeftBehind);
+        await CourseRestorer.RestoreWholeCourse(backup, null, courses, list);
+        Assert.Empty(ReferenceShelfStore.Read(courses).Arrangement.Placements);
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
+        Assert.True(HoldsTheSame(APlacementLeftBehind, ShelfBytes(courses)));
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.True(Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
+        Assert.Empty(ReferenceShelfStore.Read(courses).Arrangement.Placements);
+    }
+
     [Fact]
     public void AShelfThatCannotBeReadStopsNoCourseAndIsLeftAsItIs()
     {
@@ -711,9 +796,38 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.Equal("ICS3U-2025", outcome.Made!.FolderName);
     }
 
+    /// <summary>New Reference Course… made, setup's part played by a page and its own line; ONE step, the wizard's.</summary>
+    private static void FromTheWizard(string courses, UndoForThisProcess list, string? groupId)
+    {
+        var settings = new Newtonsoft.Json.Linq.JObject
+        {
+            ["course_code"] = "ICS3U", ["num_sections"] = 1, ["section_numbers"] = new Newtonsoft.Json.Linq.JArray(1),
+        };
+        ReferenceCreation.Prepared prepared = ReferenceCreation.Prepare(settings, 2025, courses, [], [], groupId);
+        Directory.CreateDirectory(Path.Combine(prepared.Staging, "Concepts"));
+        File.WriteAllText(Path.Combine(prepared.Staging, "Concepts", "Loops.md"), "A loop repeats work.\n");
+        ReferenceCopier.Made made = ReferenceCreation.Finish(prepared, setupSucceeded: true, wasStopped: false, ReferenceCreation.PagesInstalledMarker, list);
+        Assert.Equal("ICS3U-2025", made.FolderName);
+        JsonObject step = Assert.Single(WindowsActionsOnTheMacFixture.AppliedBegins(list.Folder))["step"]!.AsObject();
+        Assert.Equal("newCourse", (string)step["action"]!["key"]!);
+    }
+
     /// <summary>The doors that are here, each run for real in a folder whose shelf has a placement under the name the course gets.</summary>
     private Dictionary<string, Func<string, UndoForThisProcess, Task>> ArrivalDoorsHere() => new()
     {
+        ["the New Course wizard, a made group chosen"] = (courses, list) =>
+        {
+            WriteShelf(courses, "{\"version\": 1, \"groups\": [{\"id\": \"g-1\", \"name\": \"From colleagues\"}], \"placements\": {}}"u8.ToArray());
+            FromTheWizard(courses, list, "g-1");
+            Assert.Contains(", in the group \"From colleagues\"", Trail(), StringComparison.Ordinal);
+            return Task.CompletedTask;
+        },
+        ["the New Course wizard, Its school year"] = (courses, list) =>
+        {
+            WriteShelf(courses, APlacementLeftBehind);
+            FromTheWizard(courses, list, null);
+            return Task.CompletedTask;
+        },
         ["Import Courses for Reference..."] = (courses, list) =>
         {
             WriteShelf(courses, APlacementLeftBehind);
@@ -790,7 +904,7 @@ public sealed class ReferenceShelfTests : IDisposable
             run++;
             Assert.Equal(writes != "forgotten", Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
             string? placed = ReferenceShelfStore.Read(courses).Arrangement.Placements.GetValueOrDefault("ICS3U-2025");
-            void Check() => Assert.True(placed == (writes == "kept" ? "g-1" : null), $"{door}: the course was left in the group \"{placed}\"");
+            void Check() => Assert.True(placed == (writes is "kept" or "placement" ? "g-1" : null), $"{door}: the course was left in the group \"{placed}\"");
             if (held is null) Check();
             else NamedGapLedger.HeldCaseStillStopsAtItsGap(held, Check, "was left in the group");
         }

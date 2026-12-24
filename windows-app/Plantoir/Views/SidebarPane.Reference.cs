@@ -15,7 +15,7 @@ namespace Plantoir.Views;
 /// <summary>
 /// The sidebar's half of courses kept for reference (#241, #244;
 /// <c>shared-rules.json → referenceCourses.interface</c>): the "Reference
-/// Courses" group folded by school year, the menus that WITHHOLD every act
+/// Courses" shelf folded by group (its own menus are in SidebarPane.ReferenceGroups.cs, #827), the menus that WITHHOLD every act
 /// that would change such a course (hidden, never greyed), Keep a Copy for
 /// Reference…, Set School Year…, the calm note before Obsidian opens, and
 /// Import Courses for Reference….
@@ -24,21 +24,26 @@ public sealed partial class SidebarPane
 {
     private SidebarRow? _referenceGroup;
 
-    /// <summary>Fold-memory keys for the group and each year: stored with the folder, as course folds are.</summary>
+    /// <summary>The heading's fold-memory key; each group's is <see cref="ReferenceGroupActions.FoldKey"/>. Stored with the folder, as course folds are.</summary>
     private const string ReferenceGroupFoldKey = "|reference";
-    private static string YearFoldKey(int? year) => "|reference|" + (year?.ToString() ?? "other");
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
 
+    /// <summary>A school year's group.</summary>
+    private const string YearGlyph = "\uE787";
+
     /// <summary>
-    /// The group: newest year first, Other last, and a year with nothing in it
-    /// NOT DRAWN — an empty year is a row that teaches a teacher to stop
-    /// reading the sidebar. The whole group goes when the shelf is empty.
+    /// The shelf (<see cref="ReferenceGroupActions.GroupsToDraw"/>): the years
+    /// newest first, the groups the teacher made A to Z, then the no-year
+    /// group. A year with nothing in it is NOT DRAWN, a made group with nothing
+    /// in it is (#827), and the heading goes when there is no group at all.
     /// </summary>
     private void ReconcileReference()
     {
         var kept = Workspace.FilteredCourses.Where(ReferenceCourse.IsKeptForReference).ToList();
-        if (kept.Count == 0)
+        ReferenceShelf.Arrangement arrangement = ShelfNow().Arrangement;
+        var groups = ReferenceGroupActions.GroupsToDraw(kept, arrangement, Workspace.FilterText, Today);
+        if (groups.Count == 0)
         {
             if (_referenceGroup is not null) { _roots.Remove(_referenceGroup); _referenceGroup = null; }
             return;
@@ -50,29 +55,33 @@ public sealed partial class SidebarPane
             IsExpanded = Workspace.IsCourseExpanded(ReferenceGroupFoldKey),
             FoldKey = ReferenceGroupFoldKey,
             AutomationId = "referenceGroup",
+            // The visible way to the menu a right-click opens (#834).
+            ActionsName = Said("headingMenuLabel"),
+            ActionsId = "referenceShelfHeadingMenu",
         };
         _referenceGroup.Menu ??= ReferenceShelfMenu();
         if (!_roots.Contains(_referenceGroup)) _roots.Add(_referenceGroup);
 
-        var byYear = kept.GroupBy(course => SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, Today))
-            .OrderBy(group => group.Key is null ? 1 : 0).ThenByDescending(group => group.Key ?? 0).ToList();
-        var existingYears = _referenceGroup.Children.ToDictionary(row => row.FoldKey ?? row.Title);
-        var desiredYears = new List<SidebarRow>();
-        foreach (var group in byYear)
+        var existingGroups = _referenceGroup.Children.ToDictionary(row => row.FoldKey ?? row.Title);
+        var desiredGroups = new List<SidebarRow>();
+        foreach (var group in groups)
         {
-            string key = YearFoldKey(group.Key);
-            if (!existingYears.TryGetValue(key, out var yearRow))
-                yearRow = new SidebarRow
-                {
-                    Title = group.Key is int year ? SchoolYear.Label(year) : SchoolYear.OtherGroupName,
-                    Glyph = "",
-                    IsExpanded = Workspace.IsCourseExpanded(key),
-                    FoldKey = key,
-                    AutomationId = "referenceYear-" + (group.Key?.ToString() ?? "other"),
-                };
-            var existingCourses = yearRow.Children.ToDictionary(row => row.AutomationId);
+            string key = ReferenceGroupActions.FoldKey(group.Place);
+            existingGroups.TryGetValue(key, out var before);
+            // A renamed group's row is made again: a row's title is fixed.
+            var groupRow = before is not null && before.Title == group.Title ? before : new SidebarRow
+            {
+                Title = group.Title,
+                Glyph = group.Place is ReferenceShelf.Place.Made ? Glyphs.Folder : YearGlyph,
+                IsExpanded = Workspace.IsCourseExpanded(key),
+                FoldKey = key,
+                AutomationId = ReferenceGroupActions.RowId(group.Place),
+            };
+            groupRow.Menu = ReferenceGroupMenu(group);
+            var existingCourses = (before?.Children.AsEnumerable() ?? []).ToDictionary(row => row.AutomationId);
             var desiredCourses = new List<SidebarRow>();
-            foreach (var course in ReferenceCourse.InOrder(group))
+            var here = kept.Where(course => group.FolderNames.Contains(course.Code));
+            foreach (var course in ReferenceCourse.InOrder(here))
             {
                 string id = $"sidebar-{course.Code}";
                 if (!existingCourses.TryGetValue(id, out var row))
@@ -83,7 +92,8 @@ public sealed partial class SidebarPane
                         Title = ReferenceCourse.ShownCode(course),
                         // A fuller name for a screen reader (#426): the shown
                         // code alone is the live course's name too.
-                        SpokenName = ReferenceCourse.SpokenRowName(ReferenceCourse.ShownCode(course), group.Key),
+                        SpokenName = ReferenceCourse.SpokenRowName(ReferenceCourse.ShownCode(course),
+                            SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, Today)),
                         Glyph = LibraryGlyph,
                         Tooltip = course.Code,
                         IsExpanded = Workspace.IsCourseExpanded(course.Code),
@@ -94,36 +104,17 @@ public sealed partial class SidebarPane
                 ReconcileSections(row, course);
                 desiredCourses.Add(row);
             }
-            ApplyDesiredOrder(yearRow.Children, desiredCourses);
-            desiredYears.Add(yearRow);
+            ApplyDesiredOrder(groupRow.Children, desiredCourses);
+            desiredGroups.Add(groupRow);
         }
-        ApplyDesiredOrder(_referenceGroup.Children, desiredYears);
+        ApplyDesiredOrder(_referenceGroup.Children, desiredGroups);
     }
-
-    // ---- What the shelf's heading offers -----------------------------------
-
-    /// <summary>
-    /// New Reference Course… (#823): the New Course wizard with "Keep this
-    /// course for reference" already ticked. The wizard's own tick box is the
-    /// same door in plain sight. Greyed when Add a course is, and with it.
-    /// </summary>
-    private MenuFlyout ReferenceShelfMenu()
-    {
-        var menu = new MenuFlyout();
-        _newReferenceCourseItem = MenuItem(ReferenceCreation.Wording["newReferenceCourseMenuItem"], Glyphs.Add,
-            () => _ = OpenNewCourseWizard(forReference: true));
-        _newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;
-        menu.Items.Add(_newReferenceCourseItem);
-        return menu;
-    }
-
-    private MenuFlyoutItem? _newReferenceCourseItem;
 
     // ---- What a reference course's menus offer -----------------------------
 
     /// <summary>
     /// <c>interface.whatIsOffered</c> and nothing else: Obsidian (with the calm
-    /// note first), Set School Year…, Back Up Now, the folder items, and Remove
+    /// note first), Set School Year…, Move to Group, Back Up Now, the folder items, and Remove
     /// Course… last (#491 item 6; removing the whole course stays — its step lifts
     /// the locks once the folder is out, <c>CourseArchiver.ArchiveAndRemoveCourse</c>). No
     /// Rename, Add Section, Keep a Copy or Revise — not greyed, not drawn.
@@ -135,6 +126,7 @@ public sealed partial class SidebarPane
         menu.Items.Add(ObsidianItem(course, null, row));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem(ReferenceCourse.SetSchoolYearMenuItem, Glyphs.Clock, Selecting(row, () => _ = SetSchoolYear(course))));
+        menu.Items.Add(MoveToGroupItem(course, row));
         // Copy a Page only READS this course (#247): offered on every row.
         menu.Items.Add(MenuItem(CopyPageWording.Templates["menuItem"], Glyphs.Copy, Selecting(row, () => _ = OpenCopyAPage(course))));
         menu.Items.Add(MenuItem("Back Up Now", RestoreGlyph, Selecting(row, () => _ = BackUpCourse(course))));
@@ -281,13 +273,13 @@ public sealed partial class SidebarPane
 
     // ---- Picking a school year -------------------------------------------------
 
-    /// <summary>The years offered today, newest first, then "no school year" — always last.</summary>
-    internal static ComboBox YearPicker(int? selected)
+    /// <summary>The years offered today, newest first, then no school year, by the name of the group such a course lands in: always last.</summary>
+    internal static ComboBox YearPicker(int? selected, string noYearTitle)
     {
         var picker = new ComboBox { Header = "School year", MinWidth = 220 };
         foreach (int year in SchoolYear.Offered(Today))
-            picker.Items.Add(new ComboBoxItem { Content = SchoolYear.PickerLabel(year), Tag = year });
-        picker.Items.Add(new ComboBoxItem { Content = SchoolYear.PickerLabel(null), Tag = null });
+            picker.Items.Add(new ComboBoxItem { Content = SchoolYear.Label(year), Tag = year });
+        picker.Items.Add(new ComboBoxItem { Content = noYearTitle, Tag = null });
         picker.SelectedIndex = selected is int wanted && SchoolYear.Offered(Today).Contains(wanted)
             ? SchoolYear.Offered(Today).ToList().IndexOf(wanted)
             : picker.Items.Count - 1;
@@ -301,7 +293,7 @@ public sealed partial class SidebarPane
         string? askedIn = Workspace.WorkspacePath;
         string shown = ReferenceCourse.ShownCode(course);
         int? before = SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, Today);
-        var picker = YearPicker(before);
+        var picker = YearPicker(before, ShelfNow().Arrangement.NoYearTitle);
         var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         var dialog = new ContentDialog
         {
@@ -313,8 +305,7 @@ public sealed partial class SidebarPane
         };
         void Validate()
         {
-            string? trouble = ReferenceCourse.ShelfTrouble(shown, ChosenYear(picker),
-                ReferenceCourse.Shelf(Workspace.Courses, Today), ignoringFolder: course.Code);
+            string? trouble = ReferenceGroupActions.YearTrouble(course, ChosenYear(picker), Workspace.Courses, ShelfNow().Arrangement, Today);
             warning.Text = trouble ?? "";
             warning.Visibility = trouble is null ? Visibility.Collapsed : Visibility.Visible;
             DialogButtons.EnablePrimary(dialog, trouble is null);
@@ -347,7 +338,7 @@ public sealed partial class SidebarPane
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
         string shown = ReferenceCourse.ShownCode(course);
-        var picker = YearPicker(SchoolYear.StartingYear(Today));
+        var picker = YearPicker(SchoolYear.StartingYear(Today), ShelfNow().Arrangement.NoYearTitle);
         var nameBox = new TextBox { Header = "Folder name" };
         var nameEntry = new RefusedEntry(nameBox, "keepACopyNameProblem");
         var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
@@ -388,7 +379,7 @@ public sealed partial class SidebarPane
             nameEntry.Show(refused);
             // The school year's, which no other name would put right, marks no box.
             string? trouble = name.Length == 0 || refused is not null ? null
-                : ReferenceCourse.ShelfTrouble(shown, ChosenYear(picker), ReferenceCourse.Shelf(Workspace.Courses, Today));
+                : ReferenceCourse.ShelfTrouble(shown, ChosenYear(picker), ReferenceCourse.Shelf(Workspace.Courses, Today, ShelfNow().Arrangement));
             warning.Text = trouble ?? "";
             warning.Visibility = trouble is null ? Visibility.Collapsed : Visibility.Visible;
             DialogButtons.EnablePrimary(dialog, refused is null && trouble is null && name.Length > 0);
@@ -424,15 +415,16 @@ public sealed partial class SidebarPane
         if (failure is not null) await ShowError("No copy was made", failure);
     }
 
-    /// <summary>A dialog with a bar measured in BYTES, closed by its owner. No line names a size (785b-7).</summary>
-    private static (ContentDialog Dialog, Action<long, long> Report) WorkingDialog(string title, string? stopText = null, Action? stop = null)
+    /// <summary>A dialog with a bar measured in BYTES (or moving with nothing measured), closed by its owner. No line names a size (785b-7).</summary>
+    private static (ContentDialog Dialog, Action<long, long> Report) WorkingDialog(string title, string? stopText = null, Action? stop = null, bool measured = true, string? reading = null)
     {
-        var bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = 0, MinWidth = 320 };
+        var bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = 0, MinWidth = 320, IsIndeterminate = !measured };
         var dialog = new ContentDialog
         {
             Title = title,
             Content = new StackPanel { Spacing = 8, Children = { bar } },
         };
+        if (reading is not null) ((StackPanel)dialog.Content).Children.Insert(0, new TextBlock { Text = reading, TextWrapping = TextWrapping.Wrap });
         if (stopText is not null && stop is not null)
         {
             dialog.CloseButtonText = stopText;
@@ -451,16 +443,112 @@ public sealed partial class SidebarPane
     {
         string? askedIn = Workspace.WorkspacePath;
         if (askedIn is null) return;
+        // A Windows picker chooses folders or files, never both, so which is
+        // asked first (Russell, 2026-11-13).
+        var question = new ContentDialog
+        {
+            Title = ReferenceImport.Title,
+            Content = new TextBlock { Text = ReferenceImport.ChooserMessage, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = ReferenceImport.ChooseAFolder,
+            SecondaryButtonText = ReferenceImport.ChooseABackupOrArchive,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        ContentDialogResult? which = await ShowDialogSafelyAsync(question);
+        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        string? chosen = which switch
+        {
+            ContentDialogResult.Primary => await PickAFolderToImport(),
+            ContentDialogResult.Secondary => await PickAZipToImport(),
+            _ => null,
+        };
+        if (chosen is null || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        if (which == ContentDialogResult.Secondary) await ImportFromAZip(chosen);
+        else await ImportFrom(chosen, sourceName: Path.GetFileName(Path.TrimEndingDirectorySeparator(chosen)));
+    }
+
+    private async Task<string?> PickAFolderToImport()
+    {
         var picker = new Windows.Storage.Pickers.FolderPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(_window));
         picker.FileTypeFilter.Add("*");
-        var chosen = await picker.PickSingleFolderAsync();
-        if (chosen is null || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        return (await picker.PickSingleFolderAsync())?.Path;
+    }
 
-        var (source, refusal) = await Task.Run(() => ReferenceImport.Resolve(chosen.Path, askedIn, Today));
+    private async Task<string?> PickAZipToImport()
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(_window));
+        picker.FileTypeFilter.Add(".zip");
+        return (await picker.PickSingleFileAsync())?.Path;
+    }
+
+    /// <summary>
+    /// The import from a backup or archive zip (#823): opened into a folder of
+    /// its own outside the working folder, read as the one course folder in it,
+    /// and that folder removed once the import has ended, however it ended.
+    /// Import for Reference… on a backup or archive row comes straight here.
+    /// </summary>
+    private async Task ImportFromAZip(string zipPath)
+    {
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null) return;
+        string coursesDirectory = Workspace.CoursesDirectory();
+        // Cancel, Escape and the window's closing all stop it the same way.
+        using var stop = new CancellationTokenSource();
+        _zipImport = stop;
+        var working = WorkingDialog(ReferenceImport.Title, "Cancel", stop.Cancel, measured: false, reading: BackupItem.NameAsShown(Path.GetFileName(zipPath)));
+        var showing = ShowDialogSafelyAsync(working.Dialog);
+        ReferenceZipSource.Outcome opened;
+        try { opened = await Task.Run(() => ReferenceZipSource.Open(zipPath, coursesDirectory, stop: stop.Token)); }
+        catch { _zipImport = null; throw; }
+        finally { working.Dialog.Hide(); await showing; }
+        try
+        {
+            _openedZip = opened.OpenedInto;
+            if (opened.WasStopped || stop.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            if (opened.CourseFolder is { } course) await ImportFrom(course, sourceName: Path.GetFileName(zipPath), openedZip: opened.OpenedInto, closing: stop.Token);
+            else await ShowError(ReferenceImport.Title, opened.Refusal ?? ReferenceImport.ZipCouldNotBeOpened(Path.GetFileName(zipPath)));
+        }
+        finally
+        {
+            _zipImport = null;
+            _openedZip = null;
+            await Task.Run(() => ReferenceZipSource.Remove(opened.OpenedInto));
+        }
+    }
+
+    /// <summary>What this window's import from a zip is stopped by, while one is up.</summary>
+    private CancellationTokenSource? _zipImport;
+
+    /// <summary>The folder that zip was opened into, while the sheet is up.</summary>
+    private string? _openedZip;
+
+    /// <summary>Whether courses are being copied out of that folder now; the copy then removes it as it ends.</summary>
+    private bool _zipIsBeingCopied;
+
+    /// <summary>
+    /// The window closes with an import from a zip up (#823): it is stopped,
+    /// and what was unpacked is removed here, before the process can end, not
+    /// after a dialog that will never answer. While the zip is still being
+    /// unpacked or copied that work removes it as it stops; whatever a quit
+    /// cuts short goes at the next start (<see cref="ReferenceZipSource.SweepLeftovers"/>).
+    /// </summary>
+    internal void LetGoOfTheZipAsTheWindowCloses()
+    {
+        _zipImport?.Cancel();
+        if (!_zipIsBeingCopied) ReferenceZipSource.Remove(_openedZip);
+    }
+
+    /// <summary>The sheet for the courses in <paramref name="chosen"/>, then the import. <paramref name="sourceName"/> is what the trail says they came from.</summary>
+    private async Task ImportFrom(string chosen, string sourceName, string? openedZip = null, CancellationToken closing = default)
+    {
+        string? askedIn = Workspace.WorkspacePath;
+        if (askedIn is null) return;
+        var (source, refusal) = await Task.Run(() => ReferenceImport.Resolve(chosen, askedIn, Today));
         if (source is null)
         {
-            await ShowError(ReferenceImport.Title, refusal ?? ReferenceImport.NoCoursesThere(chosen.Name));
+            await ShowError(ReferenceImport.Title, refusal ?? ReferenceImport.NoCoursesThere(sourceName));
             return;
         }
 
@@ -476,7 +564,7 @@ public sealed partial class SidebarPane
         var tickSomething = new TextBlock { Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap };
         void Validate()
         {
-            var shelf = ReferenceCourse.Shelf(Workspace.Courses, Today);
+            var shelf = ReferenceCourse.Shelf(Workspace.Courses, Today, ShelfNow().Arrangement);
             var ticked = new List<(string Code, int? Year, string Folder)>();
             bool anyCanCome = false;
             foreach (var (tick, year, trouble, course) in rows)
@@ -505,7 +593,7 @@ public sealed partial class SidebarPane
                 IsChecked = source.TickedWhenOpened.Contains(course.FolderName),
                 IsEnabled = course.Problem is null,
             };
-            var year = YearPicker(course.SuggestedSchoolYear);
+            var year = YearPicker(course.SuggestedSchoolYear, ShelfNow().Arrangement.NoYearTitle);
             var summary = new TextBlock { Text = ReferenceImport.CourseSectionsAndPages(course.SectionNumbers.Count, course.PageCount), Opacity = 0.75 };
             var trouble = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
             tick.Checked += (_, _) => Validate();
@@ -529,10 +617,9 @@ public sealed partial class SidebarPane
 
         var requests = rows.Where(r => r.Tick.IsChecked == true && r.Course.Problem is null)
             .Select(r => new ReferenceImport.Request(r.Course, ChosenYear(r.Year))).ToList();
-        using var stop = new CancellationTokenSource();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(closing);
         var working = WorkingDialog(ReferenceImport.Copying(CourseCodeValidator.Normalize(requests[0].Course.CourseCode)), "Stop", stop.Cancel);
         var showing = ShowDialogSafelyAsync(working.Dialog);
-        string sourceName = Path.GetFileName(Path.TrimEndingDirectorySeparator(chosen.Path));
         List<ReferenceImport.Outcome> outcomes;
         // On the interface's thread, for the reason KeepACopy's says: a
         // Progress<T> made inside Task.Run reports on a pool thread.
@@ -543,13 +630,17 @@ public sealed partial class SidebarPane
         });
         string coursesDirectory = Workspace.CoursesDirectory();
         var existingCodes = Workspace.Courses.Select(c => c.Code).ToList();
-        var shelf = ReferenceCourse.Shelf(Workspace.Courses, Today);
+        var shelf = ReferenceCourse.Shelf(Workspace.Courses, Today, ShelfNow().Arrangement);
         try
         {
-            outcomes = await Task.Run(() => ReferenceImport.ImportCourses(requests, coursesDirectory,
-                existingCodes, shelf, sourceName, progress, stop.Token));
+            _zipIsBeingCopied = openedZip is not null;
+            outcomes = await Task.Run(() =>
+            {
+                try { return ReferenceImport.ImportCourses(requests, coursesDirectory, existingCodes, shelf, sourceName, progress, stop.Token); }
+                finally { if (closing.IsCancellationRequested) ReferenceZipSource.Remove(openedZip); }
+            });
         }
-        finally { working.Dialog.Hide(); await showing; }
+        finally { _zipIsBeingCopied = false; working.Dialog.Hide(); await showing; }
 
         Workspace.Reload();
         _window.ApplyState();

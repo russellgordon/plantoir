@@ -213,7 +213,7 @@ public class ReferenceCopyNumberTests : IDisposable
     [Fact]
     public void TheWindowsAskTheseRules()
     {
-        Assert.Contains("in ReferenceCourse.InOrder(group))", Window("SidebarPane.Reference.cs"));
+        Assert.Contains("in ReferenceCourse.InOrder(here))", Window("SidebarPane.Reference.cs"));
         Assert.Contains("ReferenceCourseNamed = named => ReferenceCourse.NamedForReference(named,", Window("AssistWindow.xaml.cs"));
         // A printed page's corner says the real code, never the number.
         Assert.Contains("PrintCorners.Sketch(Config, ReferenceCourse.RealCode(_course))", Window("CourseSettingsView.xaml.cs"));

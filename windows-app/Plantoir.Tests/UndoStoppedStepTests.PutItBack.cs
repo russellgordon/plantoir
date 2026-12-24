@@ -182,7 +182,7 @@ public sealed partial class UndoStoppedStepTests
 
         LetGoOfTheFile();
         var couldNotFinish = Assert.IsType<SettingWriteResult.CouldNotFinish>(result);
-        Assert.Equal(SchoolYear.PickerLabel(null), couldNotFinish.Offer.ValueBefore);
+        Assert.Equal(SchoolYear.OtherGroupName, couldNotFinish.Offer.ValueBefore);
     }
 
     /// <summary>Put It Back writes the old year, closes the step and leaves its line; nothing said.</summary>

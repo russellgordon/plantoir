@@ -120,6 +120,11 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     public SidebarSelection? Selection { get; init; }
     public ArchivedItem? Archived { get; init; }
 
+    /// <summary>A heading whose menu has a button of its own beside its title (#827): the button's name and id; null for every other row.</summary>
+    public string? ActionsName { get; init; }
+    public string ActionsId { get; init; } = "";
+    public Visibility ActionsVisibility => ActionsName is null ? Visibility.Collapsed : Visibility.Visible;
+
     /// <summary>The key a group row's fold is remembered under, for rows that are not a course (#241's reference groups).</summary>
     public string? FoldKey { get; init; }
 
@@ -1280,6 +1285,7 @@ public sealed partial class SidebarPane : UserControl
         // Read as the menu opens (row 104's lesson): greyed while a Restore… question is being asked or the course is being zipped.
         // And while a Rename folder of the course is under way (#899 W8b-19b1, the mac's restoreOfABackupWaits).
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RestoreWaits(item.CourseCode) && !RenameHolds(SubjectMenuRules.Row.Backup, item.CourseCode));
+        menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem(BackupDeleteWording.DeleteBackupsCommand(1), Glyphs.Remove, Selecting(row, () => DeleteBackup(item))));
@@ -1649,6 +1655,9 @@ public sealed partial class SidebarPane : UserControl
         // Read as the menu opens: greyed while a Rename folder of the course
         // is under way (#899 W8b-19b1, the mac's restoreFromArchivedWaits).
         ReadsAgainWhileOpen(menu, () => restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode));
+        // A section's archive holds no course.
+        if (item.SectionNumber is null)
+            menu.Items.Add(MenuItem(ReferenceImport.ImportForReferenceMenuItem, Glyphs.Library, Selecting(row, () => _ = ImportFromAZip(item.FilePath))));
         menu.Items.Add(MenuItem("Show in File Explorer", ExplorerGlyph, Selecting(row, () => FolderActions.ShowInFileExplorer(item.FilePath))));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MenuItem(BackupDeleteWording.DeleteArchiveTitle, Glyphs.Remove, Selecting(row, () => DeleteArchive(item))));

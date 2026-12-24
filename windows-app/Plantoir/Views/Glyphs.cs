@@ -22,6 +22,7 @@ public static class Glyphs
     public const string Document = "\uE8A5";   // section
     public const string Archive = "\uE7B8";   // archived group
     public const string Terminal = "\uE756";
+    public const string Folder = "\uE8B7";   // a group the teacher made on the reference shelf
     public const string Explorer = "\uEC50";   // show in File Explorer
     public const string Restore = "\uE7A7";   // restore
     public const string ChevronUp = "\uE70E";

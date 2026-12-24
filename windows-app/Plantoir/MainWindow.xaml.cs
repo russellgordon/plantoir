@@ -325,6 +325,21 @@ public sealed partial class MainWindow : Window
         SidebarPane.CopyMarkChanged += ActivityChanged;
         SidebarPane.CopyMarkChanged += RestorePaneChanged;
         SidebarPane.CopyMarkChanged += RowWorkChanged;
+        // #827: the groups on the reference shelf changed, here or in another
+        // window: the shelf, the Course menu and a reference course's summary
+        // are drawn again in every window on the folder.
+        void ShelfChanged(string coursesDirectory)
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (IsClosed || Workspace.WorkspacePath is null || !WorkingFolder.Comparer.Equals(Workspace.CoursesDirectory(), coursesDirectory)) return;
+                Sidebar.Refresh();
+                if (DetailHost.Content is ReferenceSummaryView summary && Workspace.Courses.FirstOrDefault(c => c.Code == summary.CourseCode) is { } shown)
+                    DetailHost.Content = new ReferenceSummaryView(this, shown);
+            });
+        }
+        ReferenceShelfStore.Changed += ShelfChanged;
 
         Closed += (_, _) =>
         {
@@ -353,6 +368,9 @@ public sealed partial class MainWindow : Window
             // the rename and deploy notices.
             try { Sidebar.LetGoOfOpenMenusAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: an open menu could not let go: {ex.Message}"); }
+            // #823: a zip opened for an import goes with the window that was reading it.
+            try { Sidebar.LetGoOfTheZipAsTheWindowCloses(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: an opened zip could not be removed: {ex.Message}"); }
             // #1008: with the window goes the only Cancel its wait for Obsidian has.
             try { Sidebar.CancelTheObsidianWaitAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the wait for Obsidian could not be cancelled: {ex.Message}"); }
@@ -373,6 +391,7 @@ public sealed partial class MainWindow : Window
             SidebarPane.CopyMarkChanged -= ActivityChanged;
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
             SidebarPane.CopyMarkChanged -= RowWorkChanged;
+            ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;

@@ -14,7 +14,10 @@ namespace Plantoir.Core.Undo;
 /// <c>courses/&lt;CODE&gt;</c> (before: the safety archive, with what it leaves
 /// out held; after: the backup). As an arrival: one <c>createTree</c> held by
 /// the backup where it is in Backups (never moved). Plus <c>storeHeld</c> for
-/// a small backup's pictures. No reference shelf on Windows (#823).
+/// a small backup's pictures. An arrival also says, on the reference shelf, that
+/// it is in no made group (#827), so it never inherits the group of the course
+/// that had its folder name: one <c>editJSON</c> for each member that changes,
+/// written once the step is begun, in the shelf's lock.
 /// </summary>
 internal sealed class UndoRestoreBackupStep
 {
@@ -33,12 +36,17 @@ internal sealed class UndoRestoreBackupStep
     private long? _seq;
     private string? _leftOutZip;
 
+    /// <summary>The shelf's change as planned, then as written: what the file held and what it holds after (null: none).</summary>
+    private (byte[] Before, byte[] After)? _shelf;
+
     // MARK: - Computed properties
 
     /// <summary>The step's number once begun, else null.</summary>
     internal long? Seq => _seq;
 
     private string Place => "courses/" + _code;
+
+    private string CoursesDirectory => Path.Combine(_root, "courses");
 
     // MARK: - Initializer
 
@@ -68,6 +76,9 @@ internal sealed class UndoRestoreBackupStep
         string courseFolder = Path.Combine(_root, "courses", _code);
         JsonObject op;
         var blobs = new List<byte[]>();
+        // The shelf's lock before the list's, as every change to the shelf takes them.
+        using ReferenceShelfStore.HeldLock? shelfLock = isAnArrival && File.Exists(ReferenceShelfStore.FilePath(CoursesDirectory))
+            ? ReferenceShelfStore.HeldLock.Take(CoursesDirectory) : null;
         if (isAnArrival)
         {
             if (UndoTreeReading.Read(payload, UndoListingRules.ForPlace(Place)) is not UndoTreeReading.Tree tree)
@@ -111,6 +122,11 @@ internal sealed class UndoRestoreBackupStep
                 op["addOns"] = ids;
             }
         }
+        var ops = new JsonArray(op);
+        if (shelfLock is not null)
+        {
+            foreach (UndoMemberChange change in PlanTheShelf(shelfLock)) ops.Add(change.Op("courses/.internal/" + ReferenceShelfStore.FileName));
+        }
         var draft = new UndoOpsDraft
         {
             ActionKey = UndoRestoreBackupStep.ActionKey,
@@ -119,7 +135,7 @@ internal sealed class UndoRestoreBackupStep
             Course = _code,
             Class = "A",
             Holds = "course",
-            Ops = [op],
+            Ops = ops,
             Blobs = blobs,
             PicturesToHold = PicturesToHold(),
         };
@@ -136,6 +152,7 @@ internal sealed class UndoRestoreBackupStep
         if (begun.Kind == UndoOutcomeKind.Applied)
         {
             _seq = begun.Seq;
+            WriteTheShelf();
             return $"{_door.Journal.ComputerId()}-{_seq}";
         }
         LetGoOfTheLeftOutZip();
@@ -166,6 +183,7 @@ internal sealed class UndoRestoreBackupStep
         if (error is null)
         {
             _door.CloseBegun(seq, "applied");
+            if (_shelf is not null) ReferenceShelfStore.SayItChanged(CoursesDirectory);
             return;
         }
         if (error is RestoreSwap.Failure.StoppedPartWay)
@@ -173,8 +191,64 @@ internal sealed class UndoRestoreBackupStep
             _door.CloseBegun(seq, "interrupted", "begin", UndoRestoreSetAside.Reason, [Place]);
             return;
         }
+        PutTheShelfBack();
         _door.CloseBegun(seq, "failed", "begin", "actionStopped");
         LetGoOfTheLeftOutZip();
+    }
+
+    /// <summary>
+    /// What the shelf's file must say for a course filed by its school year:
+    /// each member that changes. Nothing to change: none. A shelf that cannot
+    /// be written stops nothing, and the trail says so.
+    /// </summary>
+    private List<UndoMemberChange> PlanTheShelf(ReferenceShelfStore.HeldLock held)
+    {
+        ReferenceShelfStore.Decision decision = !held.IsHeld
+            ? ReferenceShelfStore.Decision.Refused(ReferenceGroupWording.CouldNotSaveGroups)
+            : ReferenceShelfStore.Decide(CoursesDirectory, arrangement =>
+            {
+                arrangement.Placements.Remove(_code);
+                arrangement.KeptPlacementEntries.Remove(_code);
+                return null;
+            });
+        if (decision.Refusal is { } sentence)
+        {
+            ReferenceShelfStore.NoteNotChanged($"record which group {_code} is in", sentence);
+            return [];
+        }
+        if (decision.NewBytes is not { } wanted || decision.Over is not { } read) return [];
+        if (ReferenceShelfStore.MembersMoved(read, wanted) is not { } moved)
+            throw Refused(new UndoRefusal(UndoRefusalKind.CannotTellNow, _code));
+        _shelf = (read, moved.Bytes);
+        return moved.Changes;
+    }
+
+    /// <summary>The planned change written, the step begun: the course is never seen before its place is.</summary>
+    private void WriteTheShelf()
+    {
+        if (_shelf is not { } planned) return;
+        try { SharedMediaStore.WriteWhole(planned.After, ReferenceShelfStore.FilePath(CoursesDirectory)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SharedMediaProblem)
+        {
+            _shelf = null;
+            _door!.CloseBegun(_seq!.Value, "failed", "begin", "actionStopped");
+            _seq = null;
+            throw Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite));
+        }
+    }
+
+    /// <summary>The arrival did not go ahead: the shelf as it was, if it still holds what the arrival wrote.</summary>
+    private void PutTheShelfBack()
+    {
+        if (_shelf is not { } written) return;
+        _shelf = null;
+        string path = ReferenceShelfStore.FilePath(CoursesDirectory);
+        using ReferenceShelfStore.HeldLock held = ReferenceShelfStore.HeldLock.Take(CoursesDirectory);
+        try
+        {
+            if (File.ReadAllBytes(path).AsSpan().SequenceEqual(written.After)) SharedMediaStore.WriteWhole(written.Before, path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SharedMediaProblem) { }
     }
 
     private bool IsInsideTheWorkingFolder(string full)

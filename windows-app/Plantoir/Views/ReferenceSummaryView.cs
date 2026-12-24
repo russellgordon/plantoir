@@ -25,7 +25,9 @@ public sealed class ReferenceSummaryView : UserControl
     {
         CourseCode = course.Code;
         string shown = ReferenceCourse.ShownCode(course);
-        int? year = SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, DateOnly.FromDateTime(DateTime.Now));
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        int? year = SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, today);
+        ReferenceShelf.Arrangement shelf = window.SidebarPane.ShelfNow().Arrangement;
         var setYear = new Button { Content = ReferenceCourse.SetSchoolYearMenuItem };
         setYear.SetValue(Microsoft.UI.Xaml.Automation.AutomationProperties.AutomationIdProperty, "referenceSetSchoolYear");
         setYear.Click += (_, _) => _ = window.SidebarPane.SetSchoolYear(course);
@@ -39,8 +41,11 @@ public sealed class ReferenceSummaryView : UserControl
         panel.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 12,
-            Children = { Line("School year: " + SchoolYear.Name(year, SchoolYear.OtherGroupName)), setYear },
+            Children = { Line("School year: " + SchoolYear.PickerLabel(year, shelf.NoYearTitle)), setYear },
         });
+        // Only for a course in a group the teacher made (#827): its school year says where any other is.
+        if (ReferenceGroupActions.MadeGroupNameOf(course, shelf, today) is { } group)
+            panel.Children.Add(Line(ReferenceGroupWording.Wording["summaryGroupLabel"] + ": " + group));
         panel.Children.Add(Line(course.SectionNumbers.Count == 1
             ? "Section " + course.SectionNumbers[0]
             : "Sections " + string.Join(", ", course.SectionNumbers)));
