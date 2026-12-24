@@ -705,7 +705,7 @@ usage() {
 🧰 Usage:
   ${SELF_CMD} <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--account <ACCOUNT_ID>] [--diagnose] [--team <TEAM_SLUG>] [--reset-token|--logout] [--image REF] [--non-interactive]
   ${SELF_CMD} --token status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
-  ${SELF_CMD} <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--account <ACCOUNT_ID>] [--image REF] [--non-interactive]
+  ${SELF_CMD} <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--put-back [--cancelled] [--do-not-wait]] [--account <ACCOUNT_ID>] [--image REF] [--non-interactive]
 
 Examples:
   ${SELF_CMD} ICS3U 1
@@ -746,6 +746,8 @@ Notes:
   it is saved and nothing is shared until the next share); --include-answer-keys
   keeps answer keys in a share without a password; --stop-sharing deletes the
   year's site (--year chooses an earlier school year, by the year it began).
+  --put-back, after a share that was stopped part way, puts the address, the
+  password protection and Plantoir's record back as they were before it.
 USAGE
 }
 
@@ -1835,6 +1837,9 @@ PLAN_CRED_ASKED_NOW="false"
 PLAN_CRED_TO_SAVE=""
 PLAN_ANSWER_KEYS="false"
 PLAN_STOP="false"
+PLAN_PUT_BACK="false"
+PLAN_CANCELLED="false"
+PLAN_DO_NOT_WAIT="false"
 PLAN_YEAR=""
 PLAN_FLAG_SEEN=""
 while [[ $# -gt 0 ]]; do
@@ -1846,6 +1851,9 @@ while [[ $# -gt 0 ]]; do
     --include-answer-keys) PLAN_ANSWER_KEYS="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
     --send-answer-keys-openly) PLAN_KEYS_OPENLY="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
     --stop-sharing) PLAN_STOP="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
+    --put-back) PLAN_PUT_BACK="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
+    --cancelled) PLAN_CANCELLED="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
+    --do-not-wait) PLAN_DO_NOT_WAIT="true"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:-$1}" ;;
     --year)
       if [[ $# -lt 2 ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
       PLAN_YEAR="$2"; PLAN_FLAG_SEEN="${PLAN_FLAG_SEEN:---year}"; shift ;;
@@ -1941,6 +1949,14 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   fi
   if [[ "$PLAN_STOP" == "true" && ( "$PLAN_PROTECT" == "true" || "$PLAN_REMOVE_PASSWORD" == "true" || "$PLAN_CHANGE_PASSWORD" == "true" || "$PLAN_ANSWER_KEYS" == "true" ) ]]; then
     echo "❌ --stop-sharing cannot be given with a flag that shares."
+    exit 1
+  fi
+  if [[ "$PLAN_PUT_BACK" == "true" && ( "$PLAN_STOP" == "true" || "$PLAN_PROTECT" == "true" || "$PLAN_REMOVE_PASSWORD" == "true" || "$PLAN_CHANGE_PASSWORD" == "true" || "$PLAN_ANSWER_KEYS" == "true" || "$PLAN_KEYS_OPENLY" == "true" ) ]]; then
+    echo "❌ --put-back cannot be given with a flag that shares or stops sharing."
+    exit 1
+  fi
+  if [[ "$PLAN_PUT_BACK" != "true" && ( "$PLAN_CANCELLED" == "true" || "$PLAN_DO_NOT_WAIT" == "true" ) ]]; then
+    echo "❌ --cancelled and --do-not-wait go with --put-back."
     exit 1
   fi
   if [[ "$RESET_TOKEN" == "true" || -n "$DIAGNOSE" || -n "$TEAM_SLUG" ]]; then
@@ -3680,7 +3696,8 @@ save_the_plan_credential() {
 if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ -z "$PLAN_YEAR" ]]; then PLAN_YEAR="$(the_plans_school_year)"; fi
   PLAN_MARKER_HOST="courses/${COURSE_CODE}/.cloudflare_sites/plans-${PLAN_YEAR}.json"
-  if [[ "$PLAN_STOP" != "true" ]]; then
+  # A putting back (#992) sends no password, so it asks for none.
+  if [[ "$PLAN_STOP" != "true" && "$PLAN_PUT_BACK" != "true" ]]; then
     if [[ "$PLAN_PROTECT" == "true" ]]; then
       PLAN_SHARE_PROTECTED="true"
     elif [[ "$PLAN_REMOVE_PASSWORD" != "true" ]] && the_plans_were_protected "$PLAN_MARKER_HOST"; then
@@ -5934,6 +5951,8 @@ fi
 if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ "$PLAN_STOP" == "true" ]]; then
     echo "🚀 Stopping sharing ${COURSE_CODE}'s unit plans"
+  elif [[ "$PLAN_PUT_BACK" == "true" ]]; then
+    : # share_plan.py says what it does, on its own lines (#992).
   else
     echo "🚀 Sharing ${COURSE_CODE}'s unit plans"
   fi
@@ -6035,6 +6054,10 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ -n "$_plan_cred_file" ]]; then _plan_opts+=(--credential-file "$_plan_cred_file"); fi
   if [[ "$PLAN_STOP" == "true" ]]; then
     _plan_opts+=(--stop)
+  elif [[ "$PLAN_PUT_BACK" == "true" ]]; then
+    _plan_opts+=(--put-back)
+    if [[ "$PLAN_CANCELLED" == "true" ]]; then _plan_opts+=(--cancelled); fi
+    if [[ "$PLAN_DO_NOT_WAIT" == "true" ]]; then _plan_opts+=(--do-not-wait); fi
   elif [[ "$PLAN_PASSWORD_ONLY" == "true" ]]; then
     # The new password is saved in the Keychain already; share_plan.py only
     # notes in the year's marker that it waits for a share (#833).
@@ -6048,6 +6071,9 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ "$PLAN_KEYS_OPENLY" == "true" ]]; then _plan_opts+=(--send-answer-keys-openly); fi
   if [[ "$NON_INTERACTIVE" == "true" ]]; then _plan_opts+=(--non-interactive); fi
   _share_rc=0
+  # The year's marker as it is before the share, to tell a share that was put
+  # back from one that got as far as the address (#992).
+  _marker_before="$(cksum < "$PLAN_MARKER_HOST" 2>/dev/null || true)"
   docker exec $_EXEC_TTY \
     -e HOST_TZ_OFFSET="${HOST_TZ_OFFSET}" \
     -e CF_ACCOUNT="${CF_ACCOUNT}" \
@@ -6077,9 +6103,13 @@ if [[ "$PLANS_MODE" == "true" ]]; then
   # A password asked for this share is kept once the plans' address may use
   # it: the share succeeded, or it got as far as giving this year an address
   # (a proof that did not finish). A share that failed before that keeps
-  # nothing, so no stray Keychain item outlives it (#833, review L3).
+  # nothing, so no stray Keychain item outlives it (#833, review L3); nor
+  # does one that was put back, or is still to be (#992): the plans' address
+  # asks for the password it asked for before.
   if [[ -n "$PLAN_CRED_TO_SAVE" ]]; then
-    if [[ "$_share_rc" -eq 0 ]] || { [[ -f "$PLAN_MARKER_HOST" ]] && grep -q '"address"' "$PLAN_MARKER_HOST" 2>/dev/null; }; then
+    if [[ "$_share_rc" -eq 0 ]] || { [[ -f "$PLAN_MARKER_HOST" ]] && grep -q '"address"' "$PLAN_MARKER_HOST" 2>/dev/null \
+        && [[ "$(cksum < "$PLAN_MARKER_HOST" 2>/dev/null || true)" != "$_marker_before" ]] \
+        && ! grep -q '"phase": "sending"' "${PLAN_MARKER_HOST%.json}.before" 2>/dev/null; }; then
       save_the_plan_credential
     fi
     PLAN_CRED_TO_SAVE=""

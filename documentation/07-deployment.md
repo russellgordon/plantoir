@@ -2411,8 +2411,13 @@ and the folder at once and again on every way out, even when the upload fails.
 The first version used one fixed `/tmp/plan_cred`, and one website builder
 serves a whole working folder, so two courses shared at once could read each
 other's password (review M4); `test_deploy_sh_plans.py` now shares two at
-once. The credential is read first in `main()`, and SIGTERM (the app's Cancel)
-and SIGHUP leave through the same clean-up as ^C; a share killed outright
+once. The credential is read first in `main()`, and a SIGTERM or SIGHUP that
+reaches it leaves through the same clean-up as ^C (one sent to `deploy.sh`
+alone does not reach it: measured 2026-12-23, #992, so after every stop the
+app runs `deploy.sh <CODE> --plans --put-back`, which ends what is left of the
+share and puts the address, the password protection and the marker back as they
+were, or finishes a share already past its point of no return:
+`unitPlanning.share.stopPutsBack`); a share killed outright
 leaves its folder, which the next share removes (only a folder named
 `plan_cred.` and six letters or digits, older than ten minutes). The app's
 password sheet sends a plan's password exactly as typed, as the command line
