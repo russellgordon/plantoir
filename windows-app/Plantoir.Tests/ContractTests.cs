@@ -449,6 +449,7 @@ public class ContractTests
         Pair("rollOverStoppedAtClassesKept", RollOverWords.StoppedAtClassesKept(ClassNoun.Class), RollOverWords.StoppedAtClassesKept(ClassNoun.Meeting));
         // #957: the custom domain's step.
         Assert.Equal(wording["rollOverStoppedAtAPage"]!.ToString(), AssistWording.RollOverStoppedAtAPage("{page}"));
+        Assert.Equal(wording["rollOverPageReadOnlyOnWindows"]!.ToString(), AssistWording.RollOverPageReadOnlyOnWindows("{page}"));
         Assert.Equal(wording["rollOverDomainLabelOnAService"]!.ToString(), AssistWording.RollOverDomainLabelOnAService("{service}"));
         Assert.Equal(wording["rollOverDomainTitle"]!.ToString(), AssistWording.RollOverDomainTitle("{domain}"));
         Assert.Equal(wording["rollOverDomainExplanation"]!.ToString(), AssistWording.RollOverDomainExplanation("{service}"));
@@ -617,7 +618,7 @@ public class ContractTests
     /// mechanism with SharedMediaWordingContractTests.MacOnlyKeys): not owed,
     /// so not in NamedGapLedger. Task Scheduler has no next-login state (#949 S7a).
     /// </summary>
-    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin"];
+    internal static readonly string[] SaidOnlyOnTheMac = ["undoScheduleStartsAtTheNextLogin", "rollOverPageLocked", "rollOverPageReadOnly"];
 
     private static readonly Dictionary<string, string> WindowsOnlyWording = new(StringComparer.Ordinal)
     {

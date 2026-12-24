@@ -534,6 +534,36 @@ public class SectionVerbsUiTests
         Assert.DoesNotContain("2025-09-10", File.ReadAllText(page));
     }
 
+    /// <summary>
+    /// The same when the page is read-only (#1160, ruling 216): the sheet says
+    /// so and how to put it right, and nothing about another program. MUST
+    /// FAIL with the words for a page in use.
+    /// </summary>
+    [UiFact]
+    public void RollOverStoppedByAReadOnlyPageSaysHowToPutItRight()
+    {
+        using var app = ACourseWithTwoClasses();
+        string page = Path.Combine(app.WorkspacePath, "courses", Code, "section1", "All Classes", "Unit 1, Day 2.md");
+        File.WriteAllText(page, File.ReadAllText(page).Replace("2026-09-10", "2025-09-10"));
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan");
+        File.SetAttributes(page, File.GetAttributes(page) | FileAttributes.ReadOnly);
+        try
+        {
+            Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+            Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1"), WaitFor(app, "sectionVerbStopped", "that it stopped").Name);
+            Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverPageReadOnlyOnWindows("Unit 1, Day 2"), WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
+            Assert.Null(MenuBar.Dialog(app, "the rollover that stopped").FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbStoppedNext")));
+            CaptureTheWindowIfAsked(app, "windows-roll-over-stopped-at-a-read-only-page.png");
+        }
+        finally { File.SetAttributes(page, File.GetAttributes(page) & ~FileAttributes.ReadOnly); }
+        Press(app, "PrimaryButton", "Roll Over… (Try Again)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+        Assert.DoesNotContain("2025-09-10", File.ReadAllText(page));
+    }
+
     [UiFact]
     public void RebuildPreviewRebuildsAServingPreview()
     {
