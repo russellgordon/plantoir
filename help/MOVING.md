@@ -142,7 +142,6 @@ does not read this file. Ids that wait on a branch are in `help/PENDING-IDS.md`.
 | `unit-word` | Steps | The sheet explains what the | ruling 211.20: the quoted sentence loses its last sentence; the token follows the contract | 211 |
 | `unit-word` | If it does not work | A page could not be | ruling 211.19B: no sync service named | 211 |
 | `problems` | If it does not work | The row says the problem | ruling 211.26B: fixed on the page; the token follows the contract | 211 |
-| `start-of-year` | Steps | (step 5) Press {{control:putTheseIntoDraft}}. Plantoir makes | 211.F2: the button becomes Hide These Pages; the id's label changes with H2; the scene `start-of-year-1` carries the labels "Put These into Draft" and "Going into draft" | 211 |
 
 ## #1014
 

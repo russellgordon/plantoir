@@ -840,13 +840,15 @@ final class SaveThatStoppedTests: XCTestCase {
     }
 
     /// The Section menu's sheet: the plan is kept to compare the next one
-    /// with, and the default button is Try Again.
+    /// with, and shown again behind the alert that offers Try Again.
     func testTheMenusSheetOffersTryAgain() throws {
         let made: AssistFixture.Made = try aSection(surface: .menu)
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
             kind: .publishPages, course: made.course, sectionNumber: 1, title: "Publish Pages", item: .publishPages
         )
-        model.body = "the plan"
+        model.show(planned: AssistToolOutcome.planned("", plan: "the plan"))
+        let plan: String = model.body
+        model.stage = .working
         let stopped: SaveThatStopped = SaveThatStopped(
             title: "Unit 1 was not published.", row: FactsQuestionRow(label: "Could not be saved", value: "Unit 1, Day 2")
         )
@@ -854,9 +856,11 @@ final class SaveThatStoppedTests: XCTestCase {
             summary: stopped.asSentences, detail: stopped.asSentences, shouldContinue: false, saveStopped: stopped
         ))
         XCTAssertEqual(model.saveStopped, stopped)
-        XCTAssertEqual(model.body, "the plan")
-        XCTAssertEqual(model.defaultButtonTitle, "Try Again")
-        XCTAssertTrue(model.defaultButtonIsEnabled)
+        XCTAssertEqual(model.body, plan)
+        XCTAssertEqual(model.stage, .planned)
+        XCTAssertEqual(model.stoppedChange?.title, "Unit 1 was not published.")
+        XCTAssertEqual(model.stoppedChange?.tryAgainButton, "Try Again")
+        XCTAssertEqual(model.stoppedChange?.leaveButton, "Cancel")
 
         // Another change still being made: the same two buttons (ruling 220.2).
         let waiting: SaveThatStopped = SaveThatStopped(
@@ -867,8 +871,10 @@ final class SaveThatStoppedTests: XCTestCase {
             summary: waiting.asSentences, detail: waiting.asSentences, shouldContinue: false, saveStopped: waiting
         ))
         XCTAssertEqual(model.saveStopped, waiting)
-        XCTAssertEqual(model.body, "the plan")
-        XCTAssertEqual(model.defaultButtonTitle, "Try Again")
+        XCTAssertEqual(model.body, plan)
+        XCTAssertEqual(model.stage, .planned)
+        XCTAssertEqual(model.stoppedChange?.title, waiting.title)
+        XCTAssertEqual(model.stoppedChange?.tryAgainButton, "Try Again")
 
         model.show(finished: AssistToolOutcome.refused("Another sentence."))
         XCTAssertNil(model.saveStopped)

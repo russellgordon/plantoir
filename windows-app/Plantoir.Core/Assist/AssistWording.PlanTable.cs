@@ -9,8 +9,8 @@ namespace Plantoir.Core.Assist;
 /// </summary>
 /// <remarks>
 /// <para><see cref="PublishPlan.Describe"/> says each change as "“Bananas”
-/// will become visible." and each page an unpublish keeps as "“Ohm's Law”
-/// stays visible, because …"; the menu's table (<see cref="PlanTable"/>) shows
+/// will be published." and each page an unpublish keeps as "“Ohm's Law”
+/// stays published, because …"; the menu's table (<see cref="PlanTable"/>) shows
 /// the same piece in a cell, without the page's name. ONE member for each, so
 /// the card and the table are made of the same pieces and cannot drift. The
 /// pieces moved here out of inline literals in <c>Describe()</c> byte for byte
@@ -28,17 +28,17 @@ public static partial class AssistWording
 {
     // ---- The plan's one-page pieces ---------------------------------------------
 
-    /// <summary>"will become visible" — a page a publish shows.</summary>
-    public const string PlanWillBecomeVisible = "will become visible";
+    /// <summary>"will be published" — a page a publish shows.</summary>
+    public const string PlanWillBecomeVisible = "will be published";
 
-    /// <summary>"will become hidden" — a page an unpublish takes down.</summary>
-    public const string PlanWillBecomeHidden = "will become hidden";
+    /// <summary>"will be hidden" — a page an unpublish takes down.</summary>
+    public const string PlanWillBecomeHidden = "will be hidden";
 
     /// <summary>A plan in which no page would change.</summary>
     public const string PlanNothingWouldChange = "No page's visibility would change.";
 
     /// <summary>
-    /// "will become visible, with the same date as “Unit 4, Day 24”" — once for
+    /// "will be published, with the same date as “Unit 4, Day 24”" — once for
     /// each class whose date the page takes, in the plan's order.
     /// </summary>
     public static string PlanWillBecomeVisibleWithTheDateOf(IReadOnlyList<string> classes) =>
@@ -54,8 +54,8 @@ public static partial class AssistWording
         : withTheDatesOf.Count == 0 ? PlanWillBecomeVisible
         : PlanWillBecomeVisibleWithTheDateOf(withTheDatesOf);
 
-    /// <summary>"stays visible, because " and a reason that ends with its own full stop.</summary>
-    public static string PlanStaysVisibleBecause(string reason) => $"stays visible, because {reason}";
+    /// <summary>"stays published, because " and a reason that ends with its own full stop.</summary>
+    public static string PlanStaysVisibleBecause(string reason) => $"stays published, because {reason}";
 
     // Private, so the contract's reverse walk (public static only) never sees it.
     private static string WithTheSameDateAs(IReadOnlyList<string> classes) =>
@@ -68,7 +68,7 @@ public static partial class AssistWording
     public const string MenuPlanChangeColumn = "What changes";
 
     /// <summary>A page already the way it was asked to be.</summary>
-    public const string MenuPlanAlreadyVisible = "already visible";
+    public const string MenuPlanAlreadyVisible = "already published";
 
     /// <summary>A page already the way it was asked to be.</summary>
     public const string MenuPlanAlreadyHidden = "already hidden";
@@ -93,7 +93,7 @@ public static partial class AssistWording
     public const string MenuPlanSummaryOnePage = "1 page would change.";
 
     /// <summary>
-    /// The line above the table: "8 pages would change, 8 already visible."
+    /// The line above the table: "8 pages would change, 8 already published."
     /// Counts the pages that change and the pages already the way asked; the
     /// pages an unpublish keeps are rows of their own, with their reason.
     /// </summary>
@@ -103,7 +103,7 @@ public static partial class AssistWording
         if (changing == 1 && already == 0) return MenuPlanSummaryOnePage;
         string word = changing == 1 ? "page" : "pages";
         if (already == 0) return $"{changing} {word} would change.";
-        return publishing ? $"{changing} {word} would change, {already} already visible."
+        return publishing ? $"{changing} {word} would change, {already} already published."
                           : MenuPlanSummaryHiding(changing, already);
     }
 
@@ -118,14 +118,14 @@ public static partial class AssistWording
     public static string MenuPlanShowAlready(int count, bool publishing)
     {
         if (count == 1) return publishing ? MenuPlanShowAlreadyOnePage : MenuPlanShowAlreadyOnePageHiding;
-        return publishing ? $"Show the {count} pages already visible" : MenuPlanShowAlreadyHiding(count);
+        return publishing ? $"Show the {count} pages already published" : MenuPlanShowAlreadyHiding(count);
     }
 
     /// <summary><see cref="MenuPlanShowAlready"/> for a hide plan of more than one page already hidden.</summary>
     public static string MenuPlanShowAlreadyHiding(int count) => $"Show the {count} pages already hidden";
 
     /// <summary><see cref="MenuPlanShowAlready"/> for one page already visible.</summary>
-    public const string MenuPlanShowAlreadyOnePage = "Show the page already visible";
+    public const string MenuPlanShowAlreadyOnePage = "Show the page already published";
 
     /// <summary><see cref="MenuPlanShowAlready"/> for one page already hidden.</summary>
     public const string MenuPlanShowAlreadyOnePageHiding = "Show the page already hidden";

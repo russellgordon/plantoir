@@ -116,7 +116,7 @@ public sealed class PublishFollowsLinksTests : IDisposable
         string asked = "courses/ICS3U/Concepts/index";
 
         string plan = tools.PlanPublishPages(Course, 1, pages: new[] { asked }).Summary();
-        Assert.Contains("“Concepts” will become visible", plan);   // a landing page reads as its folder
+        Assert.Contains("“Concepts” will be published", plan);   // a landing page reads as its folder
         Assert.DoesNotContain("Answer Key", plan);
 
         await tools.PublishPages(Course, 1, new Progress<ProgressNotificationValue>(_ => { }), default,
@@ -133,9 +133,9 @@ public sealed class PublishFollowsLinksTests : IDisposable
         Assert.Contains("• " + StartOfYearWording.PageNameInFolder("Concepts", "Concepts") + " — Concepts/index", bare);
         Assert.Contains("• " + StartOfYearWording.PageNameInFolder("Labs", "Labs") + " — Labs/index", bare);
         // …and given back, the folder/name fits that page alone.
-        Assert.Contains("“Labs” will become visible",
+        Assert.Contains("“Labs” will be published",
             tools.PlanPublishPages(Course, 1, pages: new[] { "Labs/index" }).Summary());
-        Assert.Contains("“Labs” will become visible", tools.PlanPublishPages(Course, 1, pages: new[] { "Labs" }).Summary());
+        Assert.Contains("“Labs” will be published", tools.PlanPublishPages(Course, 1, pages: new[] { "Labs" }).Summary());
     }
 
     /// <summary>Two pages a teacher would read by the same name are named on the plan with their folder.</summary>
@@ -149,7 +149,7 @@ public sealed class PublishFollowsLinksTests : IDisposable
         string plan = tools.PlanPublishPages(Course, 1, pages: new[] { "courses/ICS3U/section1/Notes" }).Summary();
 
         // The contract's one naming rule (startOfYear.wording.pageNameInFolder), not a second shape.
-        Assert.Contains(StartOfYearWording.PageNameInFolder("Notes", "section1") + " will become visible", plan);
+        Assert.Contains(StartOfYearWording.PageNameInFolder("Notes", "section1") + " will be published", plan);
         Assert.DoesNotContain("in Concepts", plan);
 
         // The bare name is asked about, each page named with its folder, and the
@@ -158,7 +158,7 @@ public sealed class PublishFollowsLinksTests : IDisposable
         Assert.Contains("• " + StartOfYearWording.PageNameInFolder("Notes", "section1"), asked);
         Assert.Contains("• " + StartOfYearWording.PageNameInFolder("Notes", "Concepts"), asked);
         string answered = tools.PlanPublishPages(Course, 1, pages: new[] { "“Notes” (in Concepts)" }).Summary();
-        Assert.Contains(StartOfYearWording.PageNameInFolder("Notes", "Concepts") + " will become visible", answered);
+        Assert.Contains(StartOfYearWording.PageNameInFolder("Notes", "Concepts") + " will be published", answered);
         Assert.DoesNotContain("in section1", answered);
     }
 

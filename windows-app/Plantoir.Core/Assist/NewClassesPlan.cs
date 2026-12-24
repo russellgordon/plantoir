@@ -54,8 +54,8 @@ public sealed class NewClassesPlan
 
         if (Classes.Count == 0)
         {
-            lines.Add($"Nothing to add — every {ClassPageSchemes.Say(noun, "class", "meeting")} asked for in {(unitName is null ? "" : unitName + " of ")}{CourseCode} " +
-                      $"Section {SectionNumber} already exists.");
+            lines.Add(AssistWording.NothingToAddEveryClassExists(
+                $"{(unitName is null ? "" : unitName + " of ")}{CourseCode} Section {SectionNumber}", noun));
             foreach (string problem in Problems) lines.Add("• " + problem);
             return string.Join("\n", lines);
         }

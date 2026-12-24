@@ -31,7 +31,7 @@ nonisolated extension AssistWording {
     }
 
     static func menuWhyItBecomesADraft(noun: ClassNoun = .class) -> String {
-        return "becomes a draft because it has no \(noun.singular) date"
+        return "is hidden from students because it has no \(noun.singular) date"
     }
 
     // MARK: - Roll Over…'s steps

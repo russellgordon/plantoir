@@ -341,6 +341,9 @@ public class QuestionDialogScanTests
     {
         ["sectionNotAdded"] = "Add Section says it in its own dialog, in words alone",
         ["classDatesSavedAndAnEarlierFileKept"] = "Class Dates says it in its own dialog, which stays open, in words alone",
+        ["changeNotSaved"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
+        ["anotherChangeIsStillBeingMade"] = "the dialog the change was asked from says it itself (AStepThatReportsAProblemHasNoSymbol)",
+        ["sectionNotRolledOver"] = "Roll Over's own dialog says it (AStepThatReportsAProblemHasNoSymbol)",
     };
 
     /// <summary>

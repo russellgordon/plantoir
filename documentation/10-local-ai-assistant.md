@@ -2476,7 +2476,7 @@ were:
 **Where, and why there.** `AssistPublishPlan.plan(...)`, after both
 `appendChanges` calls, through `leavingOutLinkedCurriculumPages`. The list is
 trimmed once where it is COLLECTED, because `describe()` (the assistant's card
-and reply: "N pages are already visible."), `tabulated` (the menu's rows) and
+and reply: "N pages are already published."), `tabulated` (the menu's rows) and
 its `menuPlanSummary` all read that one stored property — so the three agree
 by construction, and nothing that writes a page reads it. `changes`,
 `linked`, `noRoomForAKey` and the date moves are untouched, so which pages a

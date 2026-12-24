@@ -500,6 +500,7 @@ public sealed class NewCourseDialog : ContentDialog
     public void StageForCapture(string code, string? sections = null, bool club = false)
     {
         _codeBox.Text = code;
+        RefreshBelowTheCode();
         FollowTheCodeInTheName();
         RefreshClubRow();
         // "This is a club" ticked as a teacher ticks it, when the code alone
@@ -614,6 +615,31 @@ public sealed class NewCourseDialog : ContentDialog
             "e.g. ICS3U — or a club name like CODING. Start typing to search known course codes and names."));
         form.Children.Add(codeRow);
         form.Children.Add(BuildReferenceChoice());
+        _belowTheCode.Content = BuildBelowTheCode();
+        form.Children.Add(_belowTheCode);
+        RefreshBelowTheCode();
+        return form;
+    }
+
+    /// <summary>
+    /// Everything below the code, greyed as one until a code is typed (#1176).
+    /// A greyed <see cref="ContentControl"/> greys each control inside it and
+    /// leaves each one's own answer alone, so a control greyed for a reason of
+    /// its own is still greyed once this is live.
+    /// </summary>
+    private readonly ContentControl _belowTheCode = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        IsTabStop = false,
+    };
+
+    private void RefreshBelowTheCode() => _belowTheCode.IsEnabled = NewCourseAnswers.ACourseIsNamed(_codeBox.Text);
+
+    /// <summary>The form's parts that mean nothing before there is a code: the rest of Basics, and every part after it.</summary>
+    private StackPanel BuildBelowTheCode()
+    {
+        var form = new StackPanel { Spacing = 6 };
 
         AutomationProperties.SetAutomationId(_clubBox, "clubToggle");
         var clubRow = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
@@ -625,6 +651,7 @@ public sealed class NewCourseDialog : ContentDialog
         _codeBox.TextChanged += (_, args) =>
         {
             if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) RefreshCodeSuggestions();
+            RefreshBelowTheCode();
             FollowTheCodeInTheName(); RefreshClubRow(); PreTickTheClubBox(); RefreshGradeWarning(); RefreshReferenceChoice(); RefreshCodeValidation(); RefreshCreateEnabled();
             RefreshStartingContent(); AdoptSkeletonStructure(); RefreshStructureArea(); RefreshFontSample();
         };

@@ -1433,12 +1433,16 @@ internal static class UndoSwap
     /// <paramref name="fullPath"/>, has the Read-only attribute (ruling 216):
     /// never a file in use, a full disk, a folder that takes no new file or
     /// access denied by permissions, which clearing the checkbox cannot cure.
+    /// A deploy set for later, a website or a setting has no file, so its
+    /// <paramref name="fullPath"/> is empty and it is never read-only.
     /// </summary>
     internal static bool IsRefusedForBeingReadOnly(UndoRefusal refusal, string fullPath) =>
         refusal is { Kind: UndoRefusalKind.CouldNotWrite, DiskIsFull: false, EveryKeptNameTaken: false } && IsReadOnly(fullPath);
 
     private static bool IsReadOnly(string path)
     {
+        // Windows throws for an empty path, which would leave the step's other changes made and not put back.
+        if (path.Length == 0) return false;
         // A folder's own attribute stops nothing on Windows: Explorer sets it on folders with a look of their own.
         try { return File.GetAttributes(path) is var attributes && attributes.HasFlag(FileAttributes.ReadOnly) && !attributes.HasFlag(FileAttributes.Directory); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }

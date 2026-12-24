@@ -1057,7 +1057,7 @@ extension AssistToolRunner {
     private static let planPrepareForStartOfYearTool: AssistToolDefinition = AssistToolDefinition(
         name: "plan_prepare_for_start_of_year",
         description: "Work out what getting a section ready for the start of the year would do, changing "
-                   + "nothing. Lists every page that would go into draft and why, what stays, the links "
+                   + "nothing. Lists every page that would be hidden and why, what stays, the links "
                    + "that would lead to hidden pages, and the plan code prepare_for_start_of_year needs.",
         parameters: [
             "course": courseHelp,
@@ -1071,8 +1071,8 @@ extension AssistToolRunner {
     private static let prepareForStartOfYearTool: AssistToolDefinition = AssistToolDefinition(
         name: "prepare_for_start_of_year",
         description: "TEACHERS SAY: \"get ready for the start of the year\", \"put everything after the "
-                   + "first class into draft\", \"hide every class past Day 1\". Put every class after "
-                   + "the first into draft, with the pages only later classes use, leaving the first "
+                   + "first class into draft\", \"hide every class past Day 1\". Hide every class after "
+                   + "the first, with the pages only later classes use, leaving the first "
                    + "class, the pages it links to, Key Links and the pages it lists, folder pages and "
                    + "curriculum pages as they are. Call plan_prepare_for_start_of_year FIRST, show the "
                    + "teacher the whole plan and wait for them to agree; then pass the code the plan "

@@ -19,6 +19,13 @@ namespace Plantoir.Core.Catalogs;
 /// </summary>
 public static class NewCourseAnswers
 {
+    /// <summary>
+    /// Whether a course, or a club, has been named: until then everything in
+    /// the wizard below its code is greyed (<c>shared-rules.json</c> →
+    /// <c>wizard.belowTheCode</c>; the mac's <c>hasChosenCourse</c>; #1176).
+    /// </summary>
+    public static bool ACourseIsNamed(string typedCode) => typedCode.Trim().Length > 0;
+
     /// <summary>The teacher's Starting Content and structure answers, as the wizard holds them.</summary>
     public sealed record Choices(
         string Code,

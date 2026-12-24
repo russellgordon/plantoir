@@ -34,7 +34,8 @@ final class StartOfYearSheetModel {
         case done(StartOfYearPreparation.Done)
         case problem(String)
         /// A page could not be saved and every page was put back (#1068),
-        /// with the plan Try Again carries out.
+        /// with the plan Try Again carries out, which stays drawn behind the
+        /// alert that says so.
         case saveStopped(SaveThatStopped, StartOfYearPlan)
 
         /// Go stopped part way: the offer to restore the course (#899).
@@ -51,6 +52,9 @@ final class StartOfYearSheetModel {
     var notice: String?
 
     private(set) var stage: Stage = .reading
+
+    /// The last stop, for the alert over the sheet; nil once tried again.
+    private(set) var stoppedChange: StoppedChange?
 
     /// The day "already taught" is counted from. Injectable for tests.
     private let readToday: () -> CalendarDay
@@ -90,6 +94,17 @@ final class StartOfYearSheetModel {
     /// The title of the restore's alert, as Restore from Backup… titles it.
     var restoreHeldBackTitle: String {
         return BackupProblemTitle.restoring(course.code)
+    }
+
+    /// The plan the sheet draws: the one waiting for Go, or the one behind
+    /// the alert when Go was stopped.
+    var planShown: StartOfYearPlan? {
+        switch stage {
+        case .ready(let plan), .saveStopped(_, let plan):
+            return plan
+        default:
+            return nil
+        }
     }
 
     var title: String {
@@ -155,6 +170,7 @@ final class StartOfYearSheetModel {
     }
 
     private func carryOut(_ plan: StartOfYearPlan) async {
+        stoppedChange = nil
         stage = .working
         let outcome: StartOfYearPreparation.Outcome = await StartOfYearPreparation.carryOut(
             shownFingerprint: plan.fingerprint,
@@ -176,6 +192,7 @@ final class StartOfYearSheetModel {
         case .saveStopped(let stopped, let copy):
             copyOfTheStoppedGo = copy
             stage = .saveStopped(stopped, plan)
+            stoppedChange = StoppedChange(stopped)
         case .stoppedPartWay(let stopped):
             stage = .stoppedPartWay(stopped)
         }
@@ -367,7 +384,7 @@ struct StartOfYearSheet: View {
             // one stack before the flexible frame, which takes any height
             // the teacher adds at the top, so the buttons stay at the bottom.
             VStack(alignment: .leading, spacing: 12) {
-                if case .ready(let plan) = model.stage {
+                if let plan = model.planShown {
                     // No outer scroll view for the plan (#589): the table
                     // scrolls inside itself, and a scroll inside a scroll is
                     // the shape every list here has refused.
@@ -411,6 +428,13 @@ struct StartOfYearSheet: View {
             Text(model.restoreHeldBack ?? "")
         }
         .alertLook(.restoreHeldBackInGetReady)
+        .stoppedChangeAlert(model.stoppedChange, leave: {
+            dismiss()
+        }, tryAgain: {
+            Task { @MainActor in
+                await model.tryAgain()
+            }
+        })
         // `.contain` BEFORE the identifier, or not at all (#366, the rule of
         // #353): SwiftUI applies an identifier on a stack to every element
         // inside it, and the inner identifiers (startOfYearGo, startOfYearRestoreCourse)
@@ -447,15 +471,7 @@ struct StartOfYearSheet: View {
                 .frame(maxWidth: .infinity)
         case .problem(let sentence):
             Text(sentence)
-        case .saveStopped(let stopped, _):
-            if stopped.isForAnotherChange {
-                Text(stopped.asSentences)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("startOfYearStoppedForAnotherChange")
-            } else {
-                SaveThatStoppedFacts(stopped: stopped, identifier: "startOfYear")
-            }
-        case .ready:
+        case .ready, .saveStopped:
             // Drawn by `body`, outside the scroll view (#589).
             EmptyView()
         case .done(let done):
@@ -664,7 +680,7 @@ struct StartOfYearSheet: View {
         HStack {
             Spacer()
             switch model.stage {
-            case .ready(let plan):
+            case .ready(let plan), .saveStopped(_, let plan):
                 Button("Cancel", role: .cancel) {
                     dismiss()
                 }
@@ -726,14 +742,6 @@ struct StartOfYearSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("startOfYearRestoreCourse")
-            case .saveStopped:
-                SaveThatStoppedButtons(identifier: "startOfYear") {
-                    dismiss()
-                } tryAgain: {
-                    Task { @MainActor in
-                        await model.tryAgain()
-                    }
-                }
             case .problem:
                 Button("Done") {
                     dismiss()

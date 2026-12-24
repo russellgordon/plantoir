@@ -506,11 +506,11 @@
         "scene": "start-of-year",
         "test": "testGetReadyForTheStartOfTheYear"
       },
-      "alt": "The Get Ready for the Start of the Year sheet for ICS3U Section 2, listing the classes and pages it will put into draft, with a reason beside each.",
-      "caption": "Every class after Day 1 into draft, with the reasons, before you agree.",
+      "alt": "The Get Ready for the Start of the Year sheet for ICS3U Section 2, listing the classes and pages it will hide, with a reason beside each.",
+      "caption": "Every class after Day 1 hidden, with the reasons, before you agree.",
       "expectText": [
         "ICS3U",
-        "Draft"
+        "Hide These Pages"
       ],
       "windows": true
     },

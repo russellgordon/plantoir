@@ -233,7 +233,7 @@ mode back, and it ends every process it started.
   then photographs it and ends it. Every run uses `--state-dir`, so no
   teacher's setting or trail is touched. The preview, the progress and the
   coverage maps are REAL previews built by the launchers; the assistant's plan
-  is the app's own answer to the promise card's "Unpublish Unit 2, Day 3"
+  is the app's own answer to the promise card's "Hide Unit 2, Day 3"
   (matched in code, so no assistant has to be downloaded). Windows' `schedule`
   picture is the Schedule a deploy sheet alone, with Windows words of its own
   (`SCREENSHOTS.md` → "The one rule" says why the notification cannot be

@@ -2214,7 +2214,7 @@ nonisolated enum ActivityTrail {
         let classWord: String = "\(classes) \(noun.counted(classes))"
         let otherWord: String = other == 1 ? "1 other page" : "\(other) other pages"
         return "made ready for the start of the year \(startOfYearSource(source)) — \(classWord) and "
-             + "\(otherWord) put into draft (\(firstUsedLater) first used later, \(unseen) that nothing "
+             + "\(otherWord) hidden (\(firstUsedLater) first used later, \(unseen) that nothing "
              + "students can see links to), \(leftAsTheyWere) left as they were; backup \(backupFileName); "
              + (previewRebuilt ? "preview rebuilt" : "preview not rebuilt")
     }
@@ -2233,7 +2233,7 @@ nonisolated enum ActivityTrail {
     }
 
     /// The words for `startOfTheYearNotDone` when the write stopped PART WAY
-    /// (#899): some pages went into draft, so "nothing was changed" would be
+    /// (#899): some pages were hidden, so "nothing was changed" would be
     /// false. Counts and the backup's name only, never a page's name.
     /// One kept file is "beside its page", several "beside their pages",
     /// and none is not said (review 1, LOW 2: a put-back can fail for a file
@@ -2246,7 +2246,7 @@ nonisolated enum ActivityTrail {
             kept = ", \(keptCount) files kept beside their pages"
         }
         return "stopped part way getting ready for the start of the year \(startOfYearSource(source)) — some "
-             + "pages went into draft\(kept); offered the backup \(backupFileName)"
+             + "pages were hidden\(kept); offered the backup \(backupFileName)"
     }
 
     /// The words for `assistantNamedNoPage`: what was being done, and which

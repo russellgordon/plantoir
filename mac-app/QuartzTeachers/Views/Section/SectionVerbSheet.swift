@@ -130,7 +130,17 @@ final class SectionVerbSheetModel: Identifiable {
     let title: String
     let item: SubjectMenuRules.Item?
 
-    var stage: Stage
+    var stage: Stage {
+        didSet {
+            if stage != .working && stage != .finished {
+                stageLastRead = stage
+            }
+        }
+    }
+
+    /// The choice or the plan the teacher last read: what is drawn again
+    /// behind the alert when a change could not be saved.
+    private(set) var stageLastRead: Stage
 
     /// The page rows — hidden pages to publish, or visible ones to hide — in
     /// the order the call carries them. Setting them builds the tree of
@@ -210,12 +220,15 @@ final class SectionVerbSheetModel: Identifiable {
     var otherChanges: [FactsQuestionRow] = []
 
     /// The record that stopped a rollover, with nothing changed (#958): the
-    /// sheet then offers Try Again.
+    /// alert over the sheet then offers Try Again.
     var rollOverStoppedAt: RollOverLastStep.Stop?
 
     /// A change of several pages that could not be saved, with every page put
-    /// back (#1068): the sheet then offers Try Again.
+    /// back (#1068): the alert over the sheet then offers Try Again.
     var saveStopped: SaveThatStopped?
+
+    /// The last stop of either kind, for that alert.
+    var stoppedChange: StoppedChange?
 
     /// The plan twin of `pendingCall`, kept for Try Again.
     var planningCall: AssistToolCall?
@@ -424,10 +437,6 @@ final class SectionVerbSheetModel: Identifiable {
             default:
                 return AssistWording.menuPublishButton
             }
-        case .finished where rollOverStoppedAt != nil:
-            return AssistWording.rollOverTryAgainButton
-        case .finished where saveStopped != nil:
-            return SaveThatStopped.Wording.tryAgainButton
         case .working, .finished:
             return AssistWording.menuDoneButton
         }
@@ -471,6 +480,7 @@ final class SectionVerbSheetModel: Identifiable {
         self.title = title
         self.item = item
         self.stage = stage
+        self.stageLastRead = stage
     }
 
     // MARK: - Functions
@@ -871,6 +881,10 @@ struct SectionVerbSheet: View {
     /// Cancel, at every stage it is offered.
     var cancel: () -> Void
 
+    /// Try Again, in the alert when a change could not be saved.
+    var tryAgain: () -> Void = {
+    }
+
     /// The window's runner, read for the copy being saved before a change
     /// while the sheet waits (#351) — read here, in the sheet's own body, so
     /// the line follows it.
@@ -963,7 +977,7 @@ struct SectionVerbSheet: View {
     }
 
     /// The words of the checkbox under the plan table (#622, #654) — "Show the
-    /// 16 pages already visible" — or nil when the plan folds nothing away.
+    /// 16 pages already published" — or nil when the plan folds nothing away.
     var alreadyRightLabel: String? {
         guard let table = model.planTable, SectionVerbSheet.foldsAlreadyRight(table) else {
             return nil
@@ -1093,6 +1107,7 @@ struct SectionVerbSheet: View {
             // sizing is not, and snaps back on every change (measured) — and
             // it opens the sheet at the size above.
             .presentationSizing(.fitted)
+            .stoppedChangeAlert(model.stoppedChange, leave: cancel, tryAgain: tryAgain)
             // #475's question at Deploy, gone without an answer — the window
             // closed under it, say — is a Cancel: nothing deploys.
             .onDisappear {
@@ -1116,18 +1131,6 @@ struct SectionVerbSheet: View {
             planTable
         case .planned where model.showsItsChangesAsRows:
             changesAsRows
-        case .finished where model.rollOverStoppedAt != nil:
-            rollOverCouldNotFinish
-        case .finished where model.saveStopped != nil:
-            if let stopped = model.saveStopped {
-                if stopped.isForAnotherChange {
-                    Text(stopped.asSentences)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("sectionVerbSheetStoppedForAnotherChange")
-                } else {
-                    SaveThatStoppedFacts(stopped: stopped, identifier: "sectionVerbSheet")
-                }
-            }
         case .planned, .finished:
             CappedScrollArea(cap: SectionVerbSheet.tallestList, growsWithItsSheet: true) {
                 Text(model.body)
@@ -1536,20 +1539,6 @@ struct SectionVerbSheet: View {
                     model.goBack()
                 }
                 .accessibilityIdentifier("sectionVerbSheetBack")
-            }
-            if model.stage == .finished && model.rollOverStoppedAt != nil {
-                Button(AssistWording.rollOverDoneButton) {
-                    cancel()
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("sectionVerbSheetDone")
-            }
-            if model.stage == .finished && model.saveStopped != nil {
-                Button(SaveThatStopped.Wording.cancelButton, role: .cancel) {
-                    cancel()
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("sectionVerbSheetCancel")
             }
             defaultButton
         }
