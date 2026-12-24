@@ -19,6 +19,8 @@ The fix: a row is highlighted only once it has its node; the tries that already 
 
 ## The edit owed
 
+**Applied** on `issue/213-ab-group-keys`, 2026-12-24, over that branch's `RowInTheList` (the same two questions). What follows is as it was owed.
+
 `SidebarPane.*` is held by another writer. Apply with `git apply` (checked against this branch); it needs `SidebarTreePath.IsInTheTree`, which is here. Until it is applied the wizard test stays red.
 
 ```diff

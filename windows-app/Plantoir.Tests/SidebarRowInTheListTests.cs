@@ -146,7 +146,7 @@ public sealed class SidebarRowInTheListTests
     {
         string menus = Source("Views", "SidebarPane.Menus.cs");
         Assert.Contains("SidebarTreePath.InTheList(_roots, row => row.Children, row => Equals(row.Selection, selection), row => row.IsExpanded);", menus);
-        Assert.Contains("SidebarRow? target = RowInTheList(Workspace.Selection);", menus);
+        Assert.Contains("IsInTheTree(selection) ? RowInTheList(selection) : null;", menus);
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
         Assert.Contains("rowIsInTheList: RowInTheList(Workspace.Selection) is not null);", Between(sidebar, "internal void RefreshMinusButton(", "/// <summary>"));
         Assert.Contains("if (RowInTheList(row?.Selection) is null) return;", Between(sidebar, "private void Tree_KeyDown(", "_window.RunFromTheSidebar(item);"));

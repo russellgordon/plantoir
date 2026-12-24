@@ -148,6 +148,10 @@ public sealed class ReferenceGroupRowTests
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
         Assert.Contains("RefreshNoMatches(); // A row made again or moved lost its highlight; tried again once the rows are laid out. HighlightTheSelection();", sidebar);
         Assert.Contains("HighlightTheSelection(evenFromAHeading: true); RefreshMinusButton(_window.CurrentSituation());", sidebar);
+        // Never before the row has its node, which would leave it marked selected and never drawn so (#1165).
+        string menus = Source("Views", "SidebarPane.Menus.cs");
+        Assert.Contains("&& IsInTheTree(selection)", Between(menus, "internal void SelectRow(", "Tree.SelectedItem = row;"));
+        Assert.Contains("&& IsInTheTree(selection)", Between(menus, "private void HighlightTheSelection(", "Tree.SelectedItem = target;"));
     }
 
     /// <summary>Ruling 211.1: a selected group shows exactly what nothing selected shows, with courses in the folder and with none; never "Course Not Found".</summary>

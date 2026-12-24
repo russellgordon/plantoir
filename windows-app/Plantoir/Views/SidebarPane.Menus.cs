@@ -63,7 +63,7 @@ public sealed partial class SidebarPane
     internal void SelectRow(SidebarSelection selection)
     {
         if (!Equals(Workspace.Selection, selection)) Workspace.Selection = selection;
-        if (FindRow(_roots, selection) is { } row && !ReferenceEquals(Tree.SelectedItem, row))
+        if (FindRow(_roots, selection) is { } row && IsInTheTree(selection) && !ReferenceEquals(Tree.SelectedItem, row))
         {
             try { Tree.SelectedItem = row; }
             catch (Exception ex) { App.LogDiagnostic($"SelectRow could not highlight the row: {ex.Message}"); }
@@ -123,7 +123,7 @@ public sealed partial class SidebarPane
     private void HighlightTheSelection(bool evenFromAHeading = false)
     {
         if (_followingTheTree) return;
-        SidebarRow? target = RowInTheList(Workspace.Selection);
+        SidebarRow? target = Workspace.Selection is { } selection && IsInTheTree(selection) ? RowInTheList(selection) : null;
         var highlighted = Tree.SelectedItem as SidebarRow;
         if (ReferenceEquals(highlighted, target)) return;
         bool fromAHeading = highlighted is { Selection: null };
@@ -132,6 +132,16 @@ public sealed partial class SidebarPane
         catch (Exception ex) { App.LogDiagnostic($"HighlightTheSelection could not move the highlight: {ex.Message}"); }
         if (fromAHeading) _window.ApplyMenuEnablement();   // the commands act on the selected row again
     }
+
+    /// <summary>
+    /// Whether the selection's row can be highlighted yet. A course just made has
+    /// no nodes for its sections until it is drawn: SelectedItem would then keep
+    /// the row and never draw it as selected, and every later try would find it
+    /// "selected" already (#1165).
+    /// </summary>
+    private bool IsInTheTree(SidebarSelection selection) =>
+        SidebarTreePath.IsInTheTree(SidebarTreePath.To(_roots, row => row.Children, row => Equals(row.Selection, selection)),
+                                    Tree.RootNodes, node => node.Content, node => node.Children);
 
     /// <summary>The way to the row <see cref="RevealTheSelection"/> is bringing on screen, outermost first; null when none is.</summary>
     private IReadOnlyList<SidebarRow>? _toReveal;
