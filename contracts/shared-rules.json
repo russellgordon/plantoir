@@ -57016,7 +57016,7 @@
       ]
     },
     "savesOfSeveralPages": {
-      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
+      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences), and for a page locked or read-only and a full disk the reason and what to do, ending “ask again” (asAnAssistant in both blocks below; ruling 221.7). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
       "retry": {
         "forSeconds": 3,
         "everyMilliseconds": 250,
@@ -57069,15 +57069,60 @@
         ]
       },
       "aPageLockedOrReadOnly": {
-        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too, for an assistant has no Try Again to choose. Any other cause keeps the row, but for a full disk (aFullDisk).",
-        "sheet": ["title", "nothingChanged", "sentence"]
+        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. The section's own front page (ruling 221.6) says theFrontPage's sentence instead, which names the file as the Finder and File Explorer show it: “Front page” is Plantoir's name for it, and no file has that name. An assistant has no Try Again to choose, so it says the title, wording.nothingChanged and the sentence of asAnAssistant (ruling 221.7), a space between them, for the model and for the teacher alike. The two endings are two written sentences, never one made from the other. That the page is the front page is carried as data (on Windows through _meta too), never read out of the words wording.frontPage: a teacher may have a page of that name, and it is named as itself. cases: a page at path, made really locked or read-only, for each cause the platform has: says is the sentence, page what {page} is. Any other cause keeps the row, and asSentences for an assistant, but for a full disk (aFullDisk).",
+        "sheet": ["title", "nothingChanged", "sentence"],
+        "theFrontPage": {
+          "locked": {
+            "mac": "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+          },
+          "readOnly": {
+            "mac": "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again.",
+            "windows": "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again."
+          }
+        },
+        "asAnAssistant": {
+          "aPage": {
+            "locked": {
+              "mac": "“{page}” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            },
+            "readOnly": {
+              "mac": "“{page}” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again.",
+              "windows": "“{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."
+            }
+          },
+          "theFrontPage": {
+            "locked": {
+              "mac": "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            },
+            "readOnly": {
+              "mac": "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again.",
+              "windows": "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."
+            }
+          }
+        },
+        "cases": [
+          {"why": "A class page.", "path": "courses/ICS3U/section1/All Classes/Unit 3, Day 2.md", "says": "aPage", "page": "Unit 3, Day 2"},
+          {"why": "The section's own front page.", "path": "courses/ICS3U/section1/index.md", "says": "theFrontPage"},
+          {"why": "A page the teacher named Front page: it is named as itself.", "path": "courses/ICS3U/section1/Front page.md", "says": "aPage", "page": "Front page"},
+          {"why": "A unit's own index is not the front page.", "path": "courses/ICS3U/section1/Unit 3/index.md", "says": "aPage", "page": "index"}
+        ]
+      },
+      "aFileWithNoPermission": {
+        "note": "Ruling 221.12 (Russell, 2026-12-24), Windows only. The reason said after “Nothing was changed: ”, or in place of the system's own words, when Windows refuses a change for want of permission and the change has no sheet of its own: Roll Over from an assistant, How I Teach, curriculum mentions, and every other step or write that stops so. It replaces “change one of them”, which named nothing.",
+        "sentences": {
+          "windows": "Plantoir doesn’t have permission to change one of this course’s files."
+        }
       },
       "aFullDisk": {
-        "note": "Ruling 220.1 (Russell, 2026-12-24). When the change could not be saved because the disk is full, one sentence stands in place of the row, on the sheet: each platform's own, below. It is said wherever the disk filled: at a page (stoppedBy page), or, most often, at the Undo list, which keeps what the pages held and is written before any page (stoppedBy theList), when there is no page to name. Told by the system's error, never by its words, and carried as data to whatever shows the sheet. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too: the row's words when a page was refused, the title and nothingChanged alone when the list was. Never tried again by itself (retry.cases).",
+        "note": "Ruling 220.1 (Russell, 2026-12-24). When the change could not be saved because the disk is full, one sentence stands in place of the row, on the sheet: each platform's own, below. It is said wherever the disk filled: at a page (stoppedBy page), or, most often, at the Undo list, which keeps what the pages held and is written before any page (stoppedBy theList), when there is no page to name. Told by the system's error, never by its words, and carried as data to whatever shows the sheet. The title, wording.nothingChanged, Cancel and Try Again stay. An assistant, which has no Try Again, says the title, wording.nothingChanged and the sentence of asAnAssistant (ruling 221.7), whichever was full, and never the row. Never tried again by itself (retry.cases).",
         "sheet": ["title", "nothingChanged", "sentence"],
         "sentences": {
           "mac": "This Mac’s disk is full. Make some room, then choose Try Again.",
           "windows": "Your PC’s disk is full. Make some room, then choose Try Again."
+        },
+        "asAnAssistant": {
+          "mac": "This Mac’s disk is full. Make some room, then ask again.",
+          "windows": "Your PC’s disk is full. Make some room, then ask again."
         },
         "cases": [
           {"stoppedBy": "page", "row": true},
@@ -57124,7 +57169,7 @@
         "tryAgainButton": "Try Again",
         "asSentences": "{title} {nothingChanged} {label}: {value}."
       },
-      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged.",
+      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged. It is said for every cause but a page locked or read-only and a full disk, whose asAnAssistant is said (ruling 221.7).",
       "whatCases": [
         {
           "name": "every page of a numbered course, which has no units",
