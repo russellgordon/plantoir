@@ -6,8 +6,8 @@ import XCTest
 /// `courses/<NEW>`, then `course_code` an `editJSON` named at its new place
 /// (`undoJournal.opKinds.wholeOps`), then each scheduled publish of the
 /// course an `external` op to nil, standing apart; whole or absent. The
-/// built site outside the working folder moves after the step, only if it
-/// landed.
+/// built site outside the working folder is no op, and goes with the
+/// folder before the step is closed (#1158).
 ///
 /// Every test runs the door LIVE (`JournaledStep.modeOverride`), as U7
 /// will, with the list in a folder of its own, launchd a fake and the
@@ -44,6 +44,7 @@ final class UndoRenameCourseStepTests: XCTestCase {
     override func tearDown() async throws {
         CourseRenamer.stepIsPlanned = nil
         UndoKillPoints.hook = nil
+        UndoScheduledDeploys.runnerOverride.value = nil
         CourseActivity.reset()
         FolderRenameRun.quitIsGoingAhead = false
         UndoJournalLocation.folderOverride = nil
@@ -544,6 +545,168 @@ final class UndoRenameCourseStepTests: XCTestCase {
         try assertTheCourseAndItsSiteAreUnder("ICS3U", not: "ICS4U", "undone")
         XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: places), .redone(seq: 1))
         try assertTheCourseAndItsSiteAreUnder("ICS4U", not: "ICS3U", "redone")
+    }
+
+    // MARK: - With a deploy set for later (#1158, #1180)
+
+    /// Plantoir opened again as the app opens it, by the places the app
+    /// itself passes: none named.
+    func openAgainAsTheAppDoes() async {
+        let workingRoot: URL = root
+        let later: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+        await UndoLaunchRecovery.recover(later, resolveRoot: { _ in workingRoot })
+    }
+
+    /// The places the Edit menu passes, its web host one that is never asked.
+    func menuPlaces() -> UndoMovePlaces {
+        return UndoMovePlaces(website: FakeWebsiteHost())
+    }
+
+    /// A rename, its Undo and its Redo, of a course with a deploy set for
+    /// later, each stopped at every moment and opened again as the app does:
+    /// the course, its site, its link and its deploy for later agree, and
+    /// the list is kept. MUST FAIL with recovery, or the Edit menu, unable
+    /// to read a deploy set for later.
+    func testWithADeploySetForLaterEveryStopLeavesAllOfItTogether() async throws {
+        let points: [(rename: UndoKillPoint, undo: UndoKillPoint, redo: UndoKillPoint)] = [
+            (.beforeApplied, .beforeUndone, .beforeRedone),
+            (.whileTheBuiltSiteMoves, .whileTheBuiltSiteMoves, .whileTheBuiltSiteMoves),
+            (.afterTheBuiltSiteMoved, .afterTheBuiltSiteMoved, .afterTheBuiltSiteMoved),
+        ]
+        for point in points {
+            try await tearDown()
+            try await setUp()
+            UndoScheduledDeploys.runnerOverride.value = FakeLaunchControl()
+            let course: Course = try makeCourse()
+            try previewed(course)
+            let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+            let plistURL: URL = ScheduledDeploy.plistURL(label: label)
+            let plist: Data = try Data(contentsOf: plistURL)
+
+            UndoKillPoints.hook = { reached in reached == point.rename }
+            _ = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
+            UndoKillPoints.hook = nil
+            await openAgainAsTheAppDoes()
+            try assertTheCourseAndItsSiteAreUnder("ICS4U", not: "ICS3U", "the rename stopped at \(point.rename)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: plistURL.path), "\(point.rename)")
+
+            UndoKillPoints.hook = { reached in reached == point.undo }
+            XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: menuPlaces()), .stoppedByATest)
+            UndoKillPoints.hook = nil
+            await openAgainAsTheAppDoes()
+            try assertTheCourseAndItsSiteAreUnder("ICS3U", not: "ICS4U", "the Undo stopped at \(point.undo)")
+            XCTAssertEqual(try? Data(contentsOf: plistURL), plist, "\(point.undo)")
+
+            UndoKillPoints.hook = { reached in reached == point.redo }
+            XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: menuPlaces()), .stoppedByATest)
+            UndoKillPoints.hook = nil
+            await openAgainAsTheAppDoes()
+            try assertTheCourseAndItsSiteAreUnder("ICS4U", not: "ICS3U", "the Redo stopped at \(point.redo)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: plistURL.path), "\(point.redo)")
+            XCTAssertEqual(try steps().first?.phase, .done)
+        }
+    }
+
+    /// The Edit menu's own places: Undo Rename Course sets the deploy for
+    /// later again and names nothing as left apart; Redo takes it off. MUST
+    /// FAIL with the menu's places unable to read it.
+    func testTheEditMenusUndoSetsTheDeployForLaterAgainAndRedoTakesItOff() async throws {
+        UndoScheduledDeploys.runnerOverride.value = FakeLaunchControl()
+        let course: Course = try makeCourse()
+        let label: String = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+        let plistURL: URL = ScheduledDeploy.plistURL(label: label)
+        let plist: Data = try Data(contentsOf: plistURL)
+        _ = try await rename(course, to: "ICS4U")
+        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: menuPlaces()), .undone(seq: 1))
+        XCTAssertEqual(try? Data(contentsOf: plistURL), plist)
+        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: menuPlaces()), .redone(seq: 1))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: plistURL.path))
+    }
+
+    /// Recovery that puts the course's folder BACK, once its site was on
+    /// its way or had gone: the site and the link go back too. (A step with
+    /// something recovery cannot read is put back; the deploy for later is
+    /// that here, through places that cannot read one.) For the rename, its
+    /// Undo and its Redo. MUST FAIL with the site carried only for a step
+    /// recovery finishes.
+    func testRecoveryThatPutsTheFolderBackPutsTheSiteAndLinkBackToo() async throws {
+        for point in [UndoKillPoint.beforeApplied, .whileTheBuiltSiteMoves, .afterTheBuiltSiteMoved] {
+            for work in ["rename", "undo", "redo"] {
+                try await tearDown()
+                try await setUp()
+                UndoScheduledDeploys.runnerOverride.value = FakeLaunchControl()
+                let course: Course = try makeCourse()
+                try previewed(course)
+                _ = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(7 * 86_400))
+                var stopsAt: UndoKillPoint = point
+                if point == .beforeApplied && work == "undo" {
+                    stopsAt = .beforeUndone
+                } else if point == .beforeApplied && work == "redo" {
+                    stopsAt = .beforeRedone
+                }
+                let stopping: UndoKillPoint = stopsAt
+                if work == "rename" {
+                    UndoKillPoints.hook = { reached in reached == stopping }
+                    _ = await errorThrown(by: { _ = try await rename(course, to: "ICS4U") })
+                } else {
+                    _ = try await rename(course, to: "ICS4U")
+                    if work == "undo" {
+                        UndoKillPoints.hook = { reached in reached == stopping }
+                        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: menuPlaces()), .stoppedByATest)
+                    } else {
+                        XCTAssertEqual(journal().undoNewest(resolveRoot: { _ in self.root }, places: menuPlaces()), .undone(seq: 1))
+                        UndoKillPoints.hook = { reached in reached == stopping }
+                        XCTAssertEqual(journal().redoNewest(resolveRoot: { _ in self.root }, places: menuPlaces()), .stoppedByATest)
+                    }
+                }
+                UndoKillPoints.hook = nil
+                let folderNow: URL = root
+                let later: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+                await UndoRecovery.recoverAndRederive(
+                    later, resolveRoot: { _ in folderNow }, places: UndoAppPreferences()
+                )
+                let isBackUnder: String = work == "undo" ? "ICS4U" : "ICS3U"
+                let other: String = work == "undo" ? "ICS3U" : "ICS4U"
+                try assertTheCourseAndItsSiteAreUnder(isBackUnder, not: other, "the \(work) stopped at \(stopping) and put back")
+            }
+        }
+    }
+
+    /// Two deploys set for later, the rename stopped before each of its
+    /// changes in turn, and Plantoir opened again once their moments have
+    /// gone by: the course and its site are together under one code and the
+    /// list is kept. MUST FAIL with a deploy whose moment has gone by
+    /// stopping the rest from going back.
+    func testAMomentGoneByNeverStopsTheRestGoingBack() async throws {
+        var stops: Int = 0
+        for index in 0...6 {
+            try await tearDown()
+            try await setUp()
+            let course: Course = try makeCourse()
+            try previewed(course)
+            _ = try scheduleADeploy(section: 1, at: Date().addingTimeInterval(86_400))
+            _ = try scheduleADeploy(section: 2, at: Date().addingTimeInterval(86_400))
+            UndoKillPoints.hook = { reached in reached == .beforeSwap(index) }
+            var wasStopped: Bool = true
+            do {
+                _ = try await rename(course, to: "ICS4U")
+                wasStopped = false
+            } catch {
+                stops += 1
+            }
+            UndoKillPoints.hook = nil
+            if !wasStopped {
+                continue
+            }
+            let later: Date = Date().addingTimeInterval(3 * 86_400)
+            let places: UndoAppPlaces = UndoAppPlaces(schedules: UndoScheduledDeploys(runner: FakeLaunchControl(), now: { later }))
+            let workingRoot: URL = root
+            let list: UndoJournal = UndoJournal(folderURL: listFolder, processIsAlive: { _ in false })
+            await UndoRecovery.recoverAndRederive(list, resolveRoot: { _ in workingRoot }, places: places)
+            try assertTheCourseAndItsSiteAreUnder("ICS3U", not: "ICS4U", "stopped before change \(index)")
+            XCTAssertNotEqual(try journal().read().records[1]?.phase, .interrupted, "change \(index)")
+        }
+        XCTAssertGreaterThanOrEqual(stops, 3, "the rename was not stopped between its changes")
     }
 
     // MARK: - Off the main actor, and claimed while it works (#899 pm-5)

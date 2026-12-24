@@ -227,7 +227,7 @@ nonisolated enum UndoCheck {
         direction: UndoDirection,
         root: URL,
         journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         keptOriginal: ((_ path: String, _ sha: String) -> Data?)? = nil,
         keptOriginalUsed: ((UndoKeptOriginalUse) -> Void)? = nil,
         leavesApart: Bool = false,
@@ -1081,7 +1081,7 @@ nonisolated enum UndoSwap {
     static func swap(
         _ targets: [UndoSwapTarget],
         label: String,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         root: URL? = nil,
         keepingTheOriginalsOf keptPaths: Set<String> = [],
         unlocksPlantoirsOwn: Bool = false,
@@ -2715,7 +2715,7 @@ nonisolated extension UndoJournal {
     func undoNewest(
         judged: UndoJudgedStep = .notJudged,
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) -> UndoOutcome {
         return move(.backward, judged: judged, resolveRoot: resolveRoot, places: places)
     }
@@ -2730,7 +2730,7 @@ nonisolated extension UndoJournal {
     func undoNewestAndRederive(
         judged: UndoJudgedStep = .notJudged,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) async -> UndoOutcome {
         await UndoRecovery.recoverAndRederive(self, resolveRoot: resolveRoot, places: places)
         let outcome: UndoOutcome = undoNewest(judged: judged, resolveRoot: resolveRoot, places: places)
@@ -2745,7 +2745,7 @@ nonisolated extension UndoJournal {
     func redoNewestAndRederive(
         judged: UndoJudgedStep = .notJudged,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) async -> UndoOutcome {
         await UndoRecovery.recoverAndRederive(self, resolveRoot: resolveRoot, places: places)
         let outcome: UndoOutcome = redoNewest(judged: judged, resolveRoot: resolveRoot, places: places)
@@ -2759,7 +2759,7 @@ nonisolated extension UndoJournal {
     func redoNewest(
         judged: UndoJudgedStep = .notJudged,
         resolveRoot: (UndoWorkingFolder) -> URL? = UndoReach.root,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) -> UndoOutcome {
         return move(.forward, judged: judged, resolveRoot: resolveRoot, places: places)
     }

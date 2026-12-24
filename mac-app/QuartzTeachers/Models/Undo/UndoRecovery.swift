@@ -68,7 +68,7 @@ nonisolated enum UndoRecovery {
         _ writer: UndoJournalWriter,
         trySwapsNow: Bool = true,
         resolveRoot: (UndoWorkingFolder) -> URL?,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         leavingStepsThatRederive: Bool = true,
         settlingStepsLeftHere: Bool = false,
         settlingMovesGivenUpHere: Bool = false
@@ -234,7 +234,7 @@ nonisolated enum UndoRecovery {
     static func recoverAndRederive(
         _ journal: UndoJournal,
         resolveRoot: @escaping @Sendable (UndoWorkingFolder) -> URL?,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         settlingStepsLeftHere: Bool = false
     ) async -> Int {
         var settled: [UndoRecoveryResult] = []
@@ -826,7 +826,7 @@ nonisolated enum UndoRecovery {
             let place: URL = UndoPlacePath.url(root: root, relative: path)
             let wanted: UndoOpState = goingForward ? .after : .before
             let now: UndoOpState = UndoCheck.replacementPairState(
-                removal: pair.removal, creation: pair.creation, root: root, places: UndoAppPreferences(), journal: journal
+                removal: pair.removal, creation: pair.creation, root: root, places: UndoAppPlaces(), journal: journal
             )
             if now != wanted {
                 continue
@@ -923,7 +923,7 @@ nonisolated enum UndoRecovery {
     static func fileStates(
         of step: UndoStep,
         root: URL,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         journal: UndoJournal? = nil
     ) -> [(path: String, state: UndoOpState)] {
         var order: [String] = []
@@ -1110,7 +1110,7 @@ nonisolated enum UndoRecovery {
         _ record: UndoStepRecord,
         root: URL,
         writer: UndoJournalWriter,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         foldersPutBack: Int = 0,
         swapRefused: inout Bool,
         leftFor: inout UndoRefusal?

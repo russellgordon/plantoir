@@ -544,7 +544,7 @@ nonisolated enum JournaledWrite {
     static func perform(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences(),
+        places: UndoExternalPlaces = UndoAppPlaces(),
         whenItCannotBegin: (Error) -> Void = { _ in }
     ) -> JournaledWriteOutcome {
         var hasContentOp: Bool = false
@@ -743,7 +743,7 @@ nonisolated enum JournaledWrite {
     static func performAndRederive(
         ops draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) async -> JournaledWriteOutcome {
         // A step that died part way and keeps a file true by a rule is
         // settled AND re-derived first: the recovery inside the begin below
@@ -765,7 +765,7 @@ nonisolated enum JournaledWrite {
     static func beginOps(
         _ draft: UndoOpsDraft,
         in journal: UndoJournal,
-        places: UndoExternalPlaces = UndoAppPreferences()
+        places: UndoExternalPlaces = UndoAppPlaces()
     ) throws -> Int {
         if !UndoOneWorkingFolder.namesOnlyPathsInside(ops: draft.allOps, paths: []) {
             throw UndoJournalError.namesTwoWorkingFolders

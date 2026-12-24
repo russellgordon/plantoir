@@ -1621,7 +1621,7 @@ extension JournaledStep {
         /// Where the step's `external` ops read and write: the app's
         /// preferences and, given the action's launchd runner, its deploys set
         /// for later (`UndoAppPlaces`).
-        var places: any UndoExternalPlaces = UndoAppPreferences()
+        var places: any UndoExternalPlaces = UndoAppPlaces()
 
         /// Each JSON file planned MEMBER BY MEMBER (U4a: `course_config.json`),
         /// by its key: the `editJSON` ops' key paths and values, in order. The
