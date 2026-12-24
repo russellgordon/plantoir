@@ -1363,13 +1363,13 @@ public sealed partial class SectionDetailView : UserControl
                     Content = new TextBlock { Text = said, TextWrapping = TextWrapping.Wrap },
                     CloseButtonText = "OK",
                 });
-            if (outcome is TodaysClassOnTheFrontPage.Outcome.ShownWithWhatItHeldKept kept)
+            if (outcome is TodaysClassOnTheFrontPage.Outcome.ShownOverAnotherChange landed)
             {
-                var alert = TodaysClassOnTheFrontPage.KeptAlertFor(offer, kept);
+                var alert = TodaysClassOnTheFrontPage.AnotherChangeAlertFor(offer, landed, noun, ReferenceCourse.ShownCode(_course), _sectionNumber);
                 await alert.PressedAsync(await ShowAlertAsync(alert.Shows), ShowAlertAsync, FolderActions.OpenFolder);
             }
             // The page shows the class either way.
-            return outcome is TodaysClassOnTheFrontPage.Outcome.Written or TodaysClassOnTheFrontPage.Outcome.ShownWithWhatItHeldKept;
+            return outcome is TodaysClassOnTheFrontPage.Outcome.Written or TodaysClassOnTheFrontPage.Outcome.ShownOverAnotherChange;
         }
         catch (Exception ex) { App.LogDiagnostic($"Today's class: {ex.Message}"); return false; }
     }

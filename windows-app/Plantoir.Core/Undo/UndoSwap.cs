@@ -83,6 +83,9 @@ internal abstract record UndoSwapResult
         /// closed <c>failed</c> (W2b's review, LOW 1; <c>rule.recovery</c>).
         /// </summary>
         internal bool LeftPartWay { get; init; }
+
+        /// <summary>The full path of each original that could not be put back, left hidden beside its page (#1068).</summary>
+        internal IReadOnlyList<string> KeptOriginals { get; init; } = [];
     }
     /// <summary>A test (or the harness) stopped it at a kill point, leaving everything as a process that died there would.</summary>
     internal sealed record StoppedByATest : UndoSwapResult;
@@ -248,6 +251,8 @@ internal static class UndoSwap
         int swapsMade = 0;
         // The swaps left apart (#899 Win-28): never set, so never set back.
         var leftApartAt = new HashSet<int>();
+        // The originals a reversal could not put back, by full path (#1068).
+        var notPutBack = new List<string>();
         // A tree's own: the folder it built beside its place (-new), and the
         // teacher's folder it took out, renamed aside (-orig).
         var stagedFolders = new string?[count];
@@ -372,7 +377,11 @@ internal static class UndoSwap
                     // Looked at before it is shown, so an original that stays
                     // kept stays Hidden throughout.
                     AtThePlace there = LookAtThePlace(target);
-                    if (seams?.PutBackFailsAt?.Invoke(index) == true || there == AtThePlace.SomethingElse) whole = false;
+                    if (seams?.PutBackFailsAt?.Invoke(index) == true || there == AtThePlace.SomethingElse)
+                    {
+                        whole = false;
+                        notPutBack.Add(original.Path);
+                    }
                     else
                     {
                         // Shown again before it is the page again; hidden
@@ -380,11 +389,16 @@ internal static class UndoSwap
                         // it is never renamed onto the page: it stays Hidden
                         // under its kept name, left for recovery, so a page
                         // is never left Hidden (part two, review 1, LOW 1).
-                        if (!ShowTheKeptFile(original, seams?.ShowingTheKeptFileFailsAt?.Invoke(index) == true)) whole = false;
+                        if (!ShowTheKeptFile(original, seams?.ShowingTheKeptFileFailsAt?.Invoke(index) == true))
+                        {
+                            whole = false;
+                            notPutBack.Add(original.Path);
+                        }
                         else if (RenameWithRetries(original.Path, target.FullPath, replace: there == AtThePlace.WhatTheSwapWrote, seams) != 0)
                         {
                             whole = false;
                             HideTheKeptFile(original);
+                            notPutBack.Add(original.Path);
                         }
                     }
                 }
@@ -607,7 +621,7 @@ internal static class UndoSwap
             {
                 bool reversed = Reverse();
                 Tidy();
-                return new UndoSwapResult.Refused(refusal) { LeftPartWay = !reversed || refusal.LeftAFolderPartWay };
+                return new UndoSwapResult.Refused(refusal) { LeftPartWay = !reversed || refusal.LeftAFolderPartWay, KeptOriginals = notPutBack };
             }
         }
 

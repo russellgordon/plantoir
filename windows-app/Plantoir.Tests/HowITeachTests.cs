@@ -326,6 +326,8 @@ public class HowITeachTests : IDisposable
     {
         void Same(string key, string here) => Assert.Equal(Wording[key]!.ToString(), here);
         Same("howITeachAlreadyWritten", AssistWording.HowITeachAlreadyWritten("{course}"));
+        Same("howITeachAnotherChange", AssistWording.HowITeachAnotherChange);
+        Same("howITeachOtherVersionKept", AssistWording.HowITeachOtherVersionKept("{kept}"));
         Same("howITeachBriefing", AssistWording.HowITeachBriefing("{course}"));
         Same("howITeachChangedSincePlanned", AssistWording.HowITeachChangedSincePlanned("{course}"));
         Same("howITeachCutShort", AssistWording.HowITeachCutShort("{course}", "{path}"));

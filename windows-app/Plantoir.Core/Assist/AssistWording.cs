@@ -844,6 +844,10 @@ public static partial class AssistWording
     public static string HowITeachAlreadyWritten(string course) =>
         $"Nothing was saved: {course} already has a How I Teach page, and a teacher's own page is never replaced without their agreement. Use plan_write_how_i_teach, show the teacher what it says, and pass the mark it gives as replacing only if they agree to replace their page.";
 
+    /// <summary>The answer when another program saved the page in the same instant (#1068), in place of <see cref="HowITeachSaved"/>.</summary>
+    public const string HowITeachAnotherChange =
+        "Another change reached the How I Teach page as it was saved. The page holds the new text. The likely cause is Obsidian, or a sync service. Open the page in Obsidian to check it.";
+
     public static string HowITeachBriefing(string course) =>
         $"These courses have a How I Teach page — the teacher's own account of how the course is taught. Read it with read_how_i_teach before drafting or revising anything in that course, and keep to it:\n  {course}";
 
@@ -880,6 +884,9 @@ public static partial class AssistWording
 
     public const string HowITeachNeedsWords =
         "Nothing was saved: the page's text is empty. Pass the words of the page as text.";
+
+    /// <summary>Follows <see cref="HowITeachAnotherChange"/> when the two versions differ.</summary>
+    public static string HowITeachOtherVersionKept(string kept) => $"The other version is kept beside it as {kept}.";
 
     public static string HowITeachPlanCreates(string course, string path) =>
         $"This would save a new How I Teach page for {course} at {path}, set so it is never put on the website. Show the teacher the whole text and wait for them to agree before calling write_how_i_teach.";
