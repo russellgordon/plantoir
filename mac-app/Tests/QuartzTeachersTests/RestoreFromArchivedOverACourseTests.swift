@@ -315,6 +315,90 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
         XCTAssertFalse(archivedFileNames().contains(item.fileURL.lastPathComponent))
     }
 
+    /// A section holding a folder archives leave out: the folder is kept
+    /// beside the backups, and the trail says so, after the line naming the
+    /// copy made of the section. Nothing is shown.
+    func testAFolderArchivesLeaveOutInTheReplacedSectionIsKeptAndOnTheTrail() async throws {
+        let (workspace, item) = try await sectionArchivedThenMadeAgain()
+        let head: URL = courseURL.appendingPathComponent("section1/.git/HEAD")
+        try FileManager.default.createDirectory(at: head.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("mine\n".utf8).write(to: head)
+
+        await pressRestore(item, in: workspace)
+
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertNil(workspace.backupProblem)
+        XCTAssertEqual(text(dayOne), "then 1\n")
+        let backups: URL = coursesURL.appendingPathComponent("_backups/ICS3U", isDirectory: true)
+        var keptFolders: [String] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: backups.path) {
+            if name.hasPrefix("ICS3U not in the archive ") {
+                keptFolders.append(name)
+            }
+        }
+        XCTAssertEqual(keptFolders.count, 1, "\(keptFolders)")
+        let kept: String = try XCTUnwrap(keptFolders.first)
+        XCTAssertEqual(text(backups.appendingPathComponent(kept + "/section1/.git/HEAD")), "mine\n")
+
+        let copy: String = try XCTUnwrap(archivedFileNames().first)
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        let restoredLine: String = "ICS3U/1 · put the section back from \(item.fileURL.lastPathComponent), from Archived; "
+            + "that archive is used up; the section as it was is in Archived as \(copy)"
+        let keptLine: String = "ICS3U/1 · a one-section restore kept 1 folder backups leave out, from inside the section, "
+            + "instead of removing it; it is in courses/_backups/ICS3U/\(kept)"
+        let restoredAt: Range<String.Index> = try XCTUnwrap(trail.range(of: restoredLine), trail)
+        let keptAt: Range<String.Index> = try XCTUnwrap(trail.range(of: keptLine), trail)
+        XCTAssertLessThan(restoredAt.lowerBound, keptAt.lowerBound)
+    }
+
+    /// Nothing left out was there: the section's own line, and no other.
+    func testASectionWithNothingLeftOutHasNoKeptLine() async throws {
+        let (workspace, item) = try await sectionArchivedThenMadeAgain()
+        await pressRestore(item, in: workspace)
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(trail.contains("put the section back from \(item.fileURL.lastPathComponent), from Archived"), trail)
+        XCTAssertFalse(trail.contains("a one-section restore kept"), trail)
+    }
+
+    // MARK: - Tests: the list's prune
+
+    /// A step never wholly made whose archive cannot go back to Archived:
+    /// the archive stays where it is, never deleted, and the trail says so.
+    /// Once it can be moved, the next prune puts it back.
+    func testAnArchiveThatCannotGoBackIsNeverDeleted() async throws {
+        let (workspace, item) = try await archivedThenMadeAgain()
+        await pressRestore(item, in: workspace)
+        XCTAssertNil(workspace.restoreProblem)
+        var restoreStep: UndoStep? = nil
+        var held: String? = nil
+        for (_, record) in try UndoJournal(folderURL: listFolder).read().records {
+            for op in record.step.ops {
+                if let moved = UndoHeldByZip.archiveMoved(by: op) {
+                    restoreStep = record.step
+                    held = moved.to
+                }
+            }
+        }
+        let step: UndoStep = try XCTUnwrap(restoreStep)
+        let heldURL: URL = root.appendingPathComponent(try XCTUnwrap(held))
+        let archived: URL = item.fileURL.deletingLastPathComponent()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: heldURL.path))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: archived.path)
+        UndoHeldByZip.releaseZipsInTheHeldPlace(of: step, root: root, neverWhollyMade: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: archived.path)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: heldURL.path), "the archive was deleted")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        let line: String = "ICS3U · recording a change met an error putting an archive back in Archived (restoreFromArchive): "
+        XCTAssertTrue(trail.contains(line), trail)
+        XCTAssertTrue(trail.contains(". The archive is left where it is."), trail)
+
+        UndoHeldByZip.releaseZipsInTheHeldPlace(of: step, root: root, neverWhollyMade: true)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: heldURL.path))
+        XCTAssertTrue(archivedFileNames().contains(item.fileURL.lastPathComponent), "its archive is listed again")
+    }
+
     // MARK: - Tests: a course kept for reference (ruling 213.2)
 
     func testEveryFromArchivedReferenceCase() async throws {

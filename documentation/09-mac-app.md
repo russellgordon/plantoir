@@ -25631,7 +25631,16 @@ which was work Plantoir could do.
 - **A section** (`restoreOverTheSectionThere`): the same, by the one-section
   swap, both sides held zips as for the assistant's window. Its course must be
   in the sidebar: else Restore is grey at every door and the Archived page
-  says which course to restore first (`isASectionWithoutItsCourse`).
+  says which course to restore first (`isASectionWithoutItsCourse`). The trail
+  names the copy made of the section first
+  (`ActivityTrail.restoredASectionFromArchivedLine`), then says where a folder
+  archives leave out, such as `.git`, was kept. Nothing is shown for that: the
+  words for it name a backup as the cause.
+- **A folder of that name that is not a listed course** is still refused, as
+  `leftAsItWas` with the system's own reason for a name already taken.
+- **The list's prune never deletes the archive of a restore that was never
+  wholly made.** When it cannot be moved back to Archived it stays in the held
+  place, and the trail says so (`action met an error`, once per launch).
 - **A course kept for reference** never replaces one: it comes back beside it
   under the next free name, folder and `reference_copy_number` both
   (`ReferenceStaging.claimTheNextFreeName(passingOverAFolderThere:)`,

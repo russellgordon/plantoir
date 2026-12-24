@@ -1941,6 +1941,14 @@ nonisolated enum ActivityTrail {
         return nil
     }
 
+    /// The words for `sectionRestored` when Restore in Archived put a section
+    /// in the place of the one that was there (#1162): the archive's file
+    /// name, and the copy made of the section first. File names, never a page.
+    static func restoredASectionFromArchivedLine(archiveFileName: String, copyFileName: String) -> String {
+        return "put the section back from \(archiveFileName), from Archived; that archive is used up; "
+             + "the section as it was is in Archived as \(copyFileName)"
+    }
+
     /// The words for `sectionRestored` when Restore from Backup… put ONE
     /// section back (#897 C): the backup's file name, the archive made of the
     /// whole course first, and how many shared pages made since the backup

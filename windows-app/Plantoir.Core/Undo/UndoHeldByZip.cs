@@ -388,7 +388,7 @@ internal static class UndoHeldByZip
         {
             if (AnArchiveItsMoveHolds(op) is { } archive)
             {
-                ReleaseAnArchive(archive, root, namedOnTheList, neverWhollyMade, namedByANewerStep);
+                ReleaseAnArchive(archive, step, root, namedOnTheList, neverWhollyMade, namedByANewerStep);
                 continue;
             }
             UndoReplaceContents.ReleaseZipsInTheHeldPlace(op, root, namedOnTheList, step, neverWhollyMade, namedByANewerStep);
@@ -440,8 +440,11 @@ internal static class UndoHeldByZip
         && IsInTheHeldPlace(to) && !IsInTheHeldPlace(from) && from.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
             ? (from, to, sha) : null;
 
-    /// <summary>That archive, once its step leaves the list: back in Archived when the step was never wholly made, else deleted with it; only while it is that very file, and never while another step names it.</summary>
-    private static void ReleaseAnArchive((string From, string HeldAt, string Sha) archive, string root, IReadOnlySet<string>? namedOnTheList,
+    /// <summary>The archives this process has said it could not put back, so each is said once: the prune runs again at every change.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> ArchivesSaid = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>That archive, once its step leaves the list: back in Archived when the step was never wholly made, else deleted with it; only while it is that very file, and never while another step names it. One that cannot be moved back stays where it is, said on the trail once in this process.</summary>
+    private static void ReleaseAnArchive((string From, string HeldAt, string Sha) archive, UndoStep step, string root, IReadOnlySet<string>? namedOnTheList,
                                          bool neverWhollyMade, Func<string, bool>? namedByANewerStep)
     {
         if (!IsAPlainRelativePath(archive.HeldAt) || !IsAPlainRelativePath(archive.From)) return;
@@ -455,9 +458,16 @@ internal static class UndoHeldByZip
             using (FileStream reading = File.OpenRead(held)) sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(reading));
             if (sha != archive.Sha) return;
             if (!neverWhollyMade) File.Delete(held);
-            else if (!File.Exists(from) && !Directory.Exists(from)) File.Move(held, from);
+            else File.Move(held, from);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            if (!neverWhollyMade || !ArchivesSaid.TryAdd(held, true)) return;
+            string words = Scripting.ActivityTrail.ActionMetAnErrorWords(UndoRecovery.RecordingAChange, "putting an archive back in Archived",
+                step.ActionKey, Scripting.ActivityTrail.ErrorKind(error), "The archive is left where it is.");
+            if (step.Course is { } course) Scripting.ActivityTrail.Note(Scripting.ActivityTrail.Event.ActionMetAnError, words, course, (int)(step.Section ?? 0));
+            else Scripting.ActivityTrail.Note(Scripting.ActivityTrail.Event.ActionMetAnError, words);
+        }
     }
 
     /// <summary>Renames that very zip (<paramref name="identity"/>) in the held place at <paramref name="from"/> back to <paramref name="to"/>, when nothing is there; anything else is left as it is (the mac's <c>putBack</c>).</summary>

@@ -287,6 +287,67 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         }
     }
 
+    private List<string> TrailLines() =>
+        File.Exists(Path.Combine(_root, "activity.txt")) ? File.ReadAllLines(Path.Combine(_root, "activity.txt")).ToList() : [];
+
+    /// <summary>A folder archives leave out in the section that is replaced is kept beside the backups, and the trail says so after the line naming the copy made of the section; nothing is handed back to be shown.</summary>
+    [Fact]
+    public async Task AFolderArchivesLeaveOutInTheReplacedSectionIsKeptAndOnTheTrail()
+    {
+        ArchivedItem item = ArchiveTheSection(andMakeItAgain: true);
+        string git = Path.Combine(Place, "section1", ".git");
+        Directory.CreateDirectory(git);
+        File.WriteAllText(Path.Combine(git, "HEAD"), "mine");
+
+        CourseRestorer.FromArchived back = await CourseRestorer.RestoreFromArchived(item, Courses, TheCourses());
+
+        Assert.Null(back.Restored);
+        Assert.Equal(Archived, Contents());
+        string kept = Assert.Single(Directory.GetDirectories(Path.Combine(Courses, "_backups", Code), "ICS3U not in the archive *"));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(kept, "section1", ".git", "HEAD")));
+        List<string> lines = TrailLines();
+        int restored = lines.FindIndex(line => line.Contains(ActivityTrail.RestoredASectionFromArchivedLine(
+            Path.GetFileName(item.FilePath), Assert.Single(InArchived())), StringComparison.Ordinal));
+        int keptLine = lines.FindIndex(line => line.Contains("a one-section restore kept 1 folder backups leave out", StringComparison.Ordinal)
+            && line.Contains(Path.GetFileName(kept), StringComparison.Ordinal));
+        Assert.True(restored >= 0 && keptLine > restored, string.Join("\n", lines));
+    }
+
+    /// <summary>Nothing left out was there: the section's own line, and no other.</summary>
+    [Fact]
+    public async Task ASectionWithNothingLeftOutHasNoKeptLine()
+    {
+        ArchivedItem item = ArchiveTheSection(andMakeItAgain: true);
+        await CourseRestorer.RestoreFromArchived(item, Courses, TheCourses());
+        Assert.Contains(TrailLines(), line => line.Contains("put the section back from " + Path.GetFileName(item.FilePath) + ", from Archived", StringComparison.Ordinal));
+        Assert.DoesNotContain(TrailLines(), line => line.Contains("a one-section restore kept", StringComparison.Ordinal));
+    }
+
+    /// <summary>A section's restore asks the refusals of a whole course before its copy is made (the mac's <c>restoreOverWhatIsThere</c>): a publish under way refuses it, and nothing changes.</summary>
+    [Fact]
+    public async Task ASectionsRestoreAsksTheRefusalsOfAWholeCourse()
+    {
+        ArchivedItem item = ArchiveTheSection(andMakeItAgain: true);
+        using (CourseActivity.BeginPublish(Folder, Code, 1))
+        {
+            var refused = await Assert.ThrowsAsync<CourseRestorer.RestoreException>(() => CourseRestorer.RestoreFromArchived(item, Courses, TheCourses()));
+            Assert.Equal(CourseRestorer.RefusalSentence(CourseRestorer.WholeCourseRefusal.Busy, Folder, Code), refused.Message);
+        }
+        Assert.Equal(Now, Contents());
+        Assert.Equal(Path.GetFileName(item.FilePath), Assert.Single(InArchived()));
+        Assert.Single(TrailLines(), line => line.Contains("asked before the archive", StringComparison.Ordinal));
+    }
+
+    /// <summary>A folder of that name that is no course in the sidebar: refused in words that are true of it, never "already in Courses &amp; Clubs".</summary>
+    [Fact]
+    public void AFolderThatIsNotAListedCourseIsRefusedInWordsThatAreTrue()
+    {
+        ArchivedItem item = ArchiveIt();
+        var refused = Assert.Throws<CourseRestorer.RestoreException>(() => CourseRestorer.Restore(item, Courses, [], List()));
+        Assert.Equal(RestoreWholeCourseWording.LeftAsItWas(Code, new System.ComponentModel.Win32Exception(183).Message), refused.Message);
+        Assert.Equal(Now, Contents());
+    }
+
     // ---- A course kept for reference (ruling 213 number 2) ----------------------------
 
     private static string ReferenceSettings(string code, int year, int? copyNumber) =>

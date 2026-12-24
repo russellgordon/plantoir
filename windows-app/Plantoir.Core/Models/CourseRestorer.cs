@@ -108,8 +108,10 @@ public static class CourseRestorer
                 return;
             }
             if (Directory.Exists(courseDir))
-                throw new RestoreException(
-                    $"{item.CourseCode} is already in Courses & Clubs. Remove it first if you want the archived copy back.");
+                // A folder of that name which is not a course in the sidebar (a listed one moves to Archived first,
+                // #1162): the system's own reason (ERROR_ALREADY_EXISTS), for there is no course to remove.
+                throw new RestoreException(RestoreWholeCourseWording.LeftAsItWas(item.CourseCode,
+                    new System.ComponentModel.Win32Exception(183).Message));
             // The same lease and refusals as a restore from Backups (873-6a), asked
             // before the unpack and again just before the step.
             // #949 S3 review M1 (the mac's noteArchivedCourseLeftAsItWas, u7-4 fix 2): a whole-course
@@ -272,17 +274,22 @@ public static class CourseRestorer
     /// that is there archived, then ONE step, <c>restoreFromArchive</c>, swaps
     /// the section's folder by the one staged swap and moves the archive out
     /// of Archived. The settings' section list and the pages outside the
-    /// section are left as they are.
+    /// section are left as they are. The refusals of a whole course are asked
+    /// before the copy and after it, as there. The trail says which copy was
+    /// made and where a folder archives leave out is kept.
     /// </summary>
-    internal static async Task RestoreOverTheSectionThere(ArchivedItem item, int section, Course course, string coursesDirectory,
+    /// <returns>The folders archives leave out that were in the section it replaced, and where they are kept.</returns>
+    internal static async Task<LeftOutFoldersKept> RestoreOverTheSectionThere(ArchivedItem item, int section, Course course, string coursesDirectory,
         UndoForThisProcess? undo, bool theArchiveOffThisThread)
     {
         string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
         string code = course.Code;
         string courseDir = Path.Combine(coursesDirectory, code);
+        string archiveName = Path.GetFileName(item.FilePath);
         SectionSwapHooks hooks = SectionSwapHooks.Real;
         using var holding = CourseActivity.BeginRestore(workingFolder, code);
         using var lease = Assist.WorkLease.Take(workingFolder, code, Assist.WorkLease.Building);
+        RefuseIfAnyApplies(workingFolder, code, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, archiveName);
         var staging = new RestoreStaging(coursesDirectory);
         try
         {
@@ -291,9 +298,10 @@ public static class CourseRestorer
             // Laid out as the course is: the swap reads the section's folder by its name.
             string payload = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(unpacked))!;
             if (!Directory.Exists(Path.Combine(payload, folderName))) Directory.Move(unpacked, Path.Combine(payload, folderName));
-            _ = theArchiveOffThisThread
+            string copy = theArchiveOffThisThread
                 ? await Task.Run(() => CourseArchiver.SafetyCopyOfASection(course, section, coursesDirectory))
                 : CourseArchiver.SafetyCopyOfASection(course, section, coursesDirectory);
+            RefuseIfAnyApplies(workingFolder, code, staging.Folder, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, archiveName);
             RestoreRecord record = SectionRecord(new BackupItem(code, item.ArchivedAt, item.FilePath), section, RestoreRecord.AssistantRoute);
             record.From = "archived";
             staging.Record = record;
@@ -308,9 +316,10 @@ public static class CourseRestorer
             Func<UndoListForARestore> theList = undo is null
                 ? UndoListForARestore.OfThisProcess(coursesDirectory)
                 : () => new UndoListForARestore(undo.Journal, undo.Trail, UndoDoor.FinishWait);
+            LeftOutFoldersKept leftOutKept;
             try
             {
-                SwapSectionHoldingTheList(section, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging, hooks,
+                leftOutKept = SwapSectionHoldingTheList(section, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging, hooks,
                     keepingWhatWasReplaced: null, theList, thenInsideTheLock: () => { }, ownStep: () => step.Seq);
             }
             catch (WayBackDidNotFinish)
@@ -328,6 +337,10 @@ public static class CourseRestorer
             }
             step.Close(null);
             CourseArchiver.DiscardBuilds(coursesDirectory, code, section);
+            ActivityTrail.Note(ActivityTrail.Event.SectionRestored,
+                ActivityTrail.RestoredASectionFromArchivedLine(archiveName, Path.GetFileName(copy)), code, section);
+            ActivityTrail.NoteSectionRestoreKeptFiles(leftOutKept.KeptAt, leftOutKept.InsideTheSection.Count, code, section);
+            return leftOutKept;
         }
         finally
         {

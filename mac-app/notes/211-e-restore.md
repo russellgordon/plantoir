@@ -56,11 +56,17 @@ Pinned on both by `RestoreFromArchivedOverACourseTests`, every row.
 ## Set aside, one line each, not built
 
 - An archive of a course you teach whose folder name a reference course has, or
-  whose folder is there but is not a listed course, is still refused in today's words.
+  whose folder is there but is not a listed course, is still refused; the latter
+  now in words that are true ("ICS3U was left as it was, because the restore could
+  not finish:" and the system's reason), never "already in Courses & Clubs".
 - An archived section whose folder is there but whose number is not in the
   settings is swapped, and the settings' list is left as it is.
 - Folders a backup leaves out (such as `.git`) in a replaced section are kept
-  and named on the trail only, not in a sheet.
+  and said on the trail only. The words `leftOutKeptOne` and `leftOutKeptMany`
+  say "Backups leave out ... so it was not put back", which is not true of a
+  restore from Archived. For the owner, a proposed sentence: "The folder “.git”
+  that was in Section 1 is kept in “ICS3U not in the archive ...” beside your
+  backups, because Archived leaves it out."
 - An archived section of a course kept for reference is refused as today.
 - An archived section's Restore is grey too while its course is previewed or deployed.
 - A backup's Restore on the Mac refuses, rather than greys, during a preview or deploy.

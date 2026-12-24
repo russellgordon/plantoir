@@ -1779,6 +1779,15 @@ public static class ActivityTrail
     }
 
     /// <summary>
+    /// The words for <c>section restored</c> when Restore in Archived put a
+    /// section in the place of the one that was there (#1162, the mac's
+    /// <c>restoredASectionFromArchivedLine</c> word for word): the archive's
+    /// file name, and the copy made of the section first.
+    /// </summary>
+    public static string RestoredASectionFromArchivedLine(string archiveFileName, string copyFileName) =>
+        $"put the section back from {archiveFileName}, from Archived; that archive is used up; the section as it was is in Archived as {copyFileName}";
+
+    /// <summary>
     /// The words for <c>section restored</c> from Restore from Backup…'s
     /// "Restore Section N" (#911, the mac's <c>restoredOneSectionFromTheMenuLine</c>
     /// word for word): the backup's file name, the archive made of the whole

@@ -449,8 +449,16 @@ nonisolated enum UndoHeldByZip {
     static func releaseZipsInTheHeldPlace(
         of step: UndoStep, root: URL, neverWhollyMade: Bool = false, namedOnTheList: Set<String> = []
     ) {
+        // The archives a step never wholly made had taken there: the
+        // teacher's, so never deleted, even when one could not be moved back.
+        var teachersArchives: Set<String> = []
         for op in step.ops {
-            releaseAnArchive(movedBy: op, root: root, neverWhollyMade: neverWhollyMade, namedOnTheList: namedOnTheList)
+            releaseAnArchive(
+                movedBy: op, of: step, root: root, neverWhollyMade: neverWhollyMade, namedOnTheList: namedOnTheList
+            )
+            if neverWhollyMade, let moved = archiveMoved(by: op) {
+                teachersArchives.insert(moved.to)
+            }
         }
         for op in step.ops {
             var held: [(zip: String, identity: UndoFileIdentity)] = []
@@ -484,6 +492,9 @@ nonisolated enum UndoHeldByZip {
                 }
             }
             for zip in held where isInTheHeldPlace(zip.zip) && !isNamed(zip.zip, in: namedOnTheList, root: root) {
+                if teachersArchives.contains(zip.zip) {
+                    continue
+                }
                 let zipPath: String = UndoPlacePath.join(root: root.path, relative: zip.zip)
                 if UndoFileIdentity.read(atPath: zipPath) == .file(zip.identity) {
                     try? FileManager.default.removeItem(atPath: zipPath)
@@ -511,9 +522,10 @@ nonisolated enum UndoHeldByZip {
     /// Lets go of the archive a step moved into the held place (#1162): put
     /// back in Archived when the step was never wholly made, deleted for
     /// good otherwise; only that very archive, and never one a step on the
-    /// list names.
+    /// list names. One that cannot be moved back stays where it is, and the
+    /// activity record says so once per launch.
     private static func releaseAnArchive(
-        movedBy op: UndoOp, root: URL, neverWhollyMade: Bool, namedOnTheList: Set<String>
+        movedBy op: UndoOp, of step: UndoStep, root: URL, neverWhollyMade: Bool, namedOnTheList: Set<String>
     ) {
         guard let moved = archiveMoved(by: op), !isNamed(moved.to, in: namedOnTheList, root: root) else {
             return
@@ -524,8 +536,17 @@ nonisolated enum UndoHeldByZip {
         }
         if neverWhollyMade {
             let archiveURL: URL = UndoPlacePath.url(root: root, relative: moved.from)
-            if !FileManager.default.fileExists(atPath: archiveURL.path) {
-                try? FileManager.default.moveItem(at: heldURL, to: archiveURL)
+            do {
+                try FileManager.default.moveItem(at: heldURL, to: archiveURL)
+            } catch {
+                let line: String = ActivityTrail.actionMetAnErrorLine(
+                    action: JournaledStep.recordingAChange, step: "putting an archive back in Archived",
+                    about: step.action?.key, errorKind: ActivityTrail.errorKind(error),
+                    next: "The archive is left where it is."
+                )
+                UndoErrorsSaid.noteOnce(
+                    key: heldURL.path + "#putting an archive back", line: line, course: step.course, section: step.section
+                )
             }
             return
         }

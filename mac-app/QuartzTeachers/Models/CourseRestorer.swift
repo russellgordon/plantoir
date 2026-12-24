@@ -12,7 +12,6 @@ enum CourseRestorer {
 
     /// Why a restore could not go ahead, in words a teacher can act on.
     enum Problem: LocalizedError {
-        case courseAlreadyPresent(String)
         case courseMissing(String)
         case sectionMissingFromBackup(String, Int)
         /// The backup holds no copy of the course (#785 night-1): the backup
@@ -86,8 +85,6 @@ enum CourseRestorer {
 
         var errorDescription: String? {
             switch self {
-            case .courseAlreadyPresent(let code):
-                return "\(code) is already in Courses & Clubs. Remove it first if you want the archived copy back."
             case .courseMissing(let code):
                 return RestoreWholeCourseWording.sectionNeedsItsCourse(course: code)
             case .sectionMissingFromBackup(let code, let number):
@@ -380,7 +377,13 @@ enum CourseRestorer {
         }
 
         if fileManager.fileExists(atPath: courseURL.path) {
-            throw Problem.courseAlreadyPresent(item.courseCode)
+            // A folder of that name which is not a course in the sidebar (a
+            // listed one moves to Archived first, #1162): the system's own
+            // reason, for there is no course to remove.
+            let thereAlready: CocoaError = CocoaError(.fileWriteFileExists)
+            throw Problem.courseLeftAsItWas(
+                item.courseCode, thereAlready.localizedDescription, newcomersKeptAt: nil
+            )
         }
         let archiveName: String = item.fileURL.lastPathComponent
         // Held against a second restore of the same course in the same
@@ -577,13 +580,16 @@ enum CourseRestorer {
     /// Puts an archived section back in the place of the one that is there
     /// (ruling 213.1), whose copy the caller has just made in Archived: the
     /// one-section restore's one staged swap, as ONE Undo step. The course's
-    /// settings already list the section, so nothing else changes.
+    /// settings already list the section, so nothing else changes. Returns the
+    /// folders archives leave out that were in the section it replaced, and
+    /// where they are kept, for the activity record.
+    @discardableResult
     static func restoreOverTheSectionThere(
         _ sectionNumber: Int,
         from item: ArchivedItem,
         coursesDirectoryURL: URL,
         hooks: SectionSwapHooks = SectionSwapHooks.real
-    ) throws {
+    ) throws -> LeftOutFoldersKept {
         let fileManager: FileManager = FileManager.default
         let courseURL: URL = coursesDirectoryURL.appendingPathComponent(item.courseCode)
         if let displayCode = keptForReferenceOnDisk(courseAt: courseURL) {
@@ -663,6 +669,7 @@ enum CourseRestorer {
         discardBuiltSite(
             forSection: sectionNumber, courseCode: item.courseCode, coursesDirectoryURL: coursesDirectoryURL
         )
+        return leftOutKept
     }
 
     /// The number a reference course gets when it comes back from Archived

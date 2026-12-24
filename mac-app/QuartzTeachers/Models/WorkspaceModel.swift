@@ -2873,14 +2873,26 @@ class WorkspaceModel {
                 if there.course.isKeptForReference {
                     throw ReferenceCourseIsFrozen(displayCode: there.course.displayCode)
                 }
-                _ = try await CourseArchiver.archivingSection(
+                let copy: URL = try await CourseArchiver.archivingSection(
                     there.section, of: there.course, coursesDirectoryURL: coursesDirectoryURL
                 )
                 if refusedAfterTheCopy(item) {
                     return
                 }
-                try CourseRestorer.restoreOverTheSectionThere(
+                let kept: CourseRestorer.LeftOutFoldersKept = try CourseRestorer.restoreOverTheSectionThere(
                     there.section, from: item, coursesDirectoryURL: coursesDirectoryURL
+                )
+                ActivityTrail.note(
+                    .sectionRestored,
+                    ActivityTrail.restoredASectionFromArchivedLine(
+                        archiveFileName: archiveName, copyFileName: copy.lastPathComponent
+                    ),
+                    course: item.courseCode,
+                    section: there.section
+                )
+                ActivityTrail.noteSectionRestoreKeptFiles(
+                    keptAt: kept.keptAt, folders: kept.insideTheSection.count,
+                    course: item.courseCode, section: there.section
                 )
             } else {
                 return
