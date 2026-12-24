@@ -20738,7 +20738,7 @@
         "zipHoldsNoCourse": "{zip} does not hold a course. Choose a backup or an archive of a whole course, or a folder.",
         "zipHoldsSeveralCourses": "{zip} holds more than one course. Choose a backup or an archive of one course.",
         "zipIsFarLargerThanACourse": "{zip} would unpack to far more than any course holds, so nothing was taken from it.",
-        "zipNeedsMoreRoom": "There is not enough free space on this Mac to bring in {zip}, which unpacks to {size}. Make some room and try again.",
+        "zipNeedsMoreRoom": "There is not enough free space on this Mac to bring in {zip}. Make some room and try again.",
         "chooserMessage": "Choose the folder you kept last year's classes in, or a backup or archive of a course.",
         "importForReferenceMenuItem": "Import for Reference…",
         "rule": "{course} is the code a TEACHER reads - ICS4U, never the folder name; {folder} is the folder they chose, by its own name, because 'that folder' means nothing once the chooser has closed. The calm note about the pages being locked (referenceCourses.wording.pagesAreLocked) is shown in this sheet too, where the teacher is deciding rather than after the fact. No row and no progress line names the size of a course being copied, from a folder, a backup or an archive (Russell, 2026-12-07: 'Remove it too.'): a row says courseSectionsAndPages, on both apps.",

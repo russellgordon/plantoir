@@ -39,7 +39,7 @@ public static class ReferenceImport
         ["zipHoldsSeveralCourses"] = "{zip} holds more than one course. Choose a backup or an archive of one course.",
         ["zipIsFarLargerThanACourse"] = "{zip} would unpack to far more than any course holds, so nothing was taken from it.",
         // "this Mac" there, this machine's own word here (specialNames.platformWording.machine).
-        ["zipNeedsMoreRoom"] = "There is not enough free space on this PC to bring in {zip}, which unpacks to {size}. Make some room and try again.",
+        ["zipNeedsMoreRoom"] = "There is not enough free space on this PC to bring in {zip}. Make some room and try again.",
         ["chooserMessage"] = "Choose the folder you kept last year's classes in, or a backup or archive of a course.",
         ["importForReferenceMenuItem"] = "Import for Reference…",
         ["noCoursesThere"] = "There are no courses in {folder}. Choose the folder you kept that year's classes in.",
@@ -87,7 +87,7 @@ public static class ReferenceImport
     public static string ZipHoldsNoCourse(string zip) => Say("zipHoldsNoCourse", ("zip", BackupItem.NameAsShown(zip)));
     public static string ZipHoldsSeveralCourses(string zip) => Say("zipHoldsSeveralCourses", ("zip", BackupItem.NameAsShown(zip)));
     public static string ZipIsFarLargerThanACourse(string zip) => Say("zipIsFarLargerThanACourse", ("zip", BackupItem.NameAsShown(zip)));
-    public static string ZipNeedsMoreRoom(string zip, string size) => Say("zipNeedsMoreRoom", ("zip", BackupItem.NameAsShown(zip)), ("size", size));
+    public static string ZipNeedsMoreRoom(string zip) => Say("zipNeedsMoreRoom", ("zip", BackupItem.NameAsShown(zip)));
     public static string ChooserMessage => Wording["chooserMessage"];
     public static string ImportForReferenceMenuItem => Wording["importForReferenceMenuItem"];
 

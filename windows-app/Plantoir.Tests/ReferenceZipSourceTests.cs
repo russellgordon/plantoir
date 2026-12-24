@@ -206,13 +206,13 @@ public sealed class ReferenceZipSourceTests : IDisposable
     }
 
     [Fact]
-    public void AZipWithNothingInItHoldsNoCourseAndOneWithNoRoomSaysWhatItNeeds()
+    public void AZipWithNothingInItHoldsNoCourseAndOneWithNoRoomSaysSo()
     {
         string empty = AZip("empty", _ => { });
         Assert.Equal(ReferenceImport.ZipHoldsNoCourse("empty.zip"), Open(empty).Refusal);
         string course = Make("backupOfALiveCourse");
         string? refusal = Open(course, free: 1_000).Refusal;
-        Assert.StartsWith(ReferenceImport.Wording["zipNeedsMoreRoom"].Split("{zip}")[0], refusal);
+        Assert.Equal(ReferenceImport.ZipNeedsMoreRoom(Path.GetFileName(course)), refusal);
         Assert.DoesNotContain("{", refusal!);
     }
 

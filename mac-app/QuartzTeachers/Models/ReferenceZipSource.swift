@@ -201,14 +201,12 @@ nonisolated enum ReferenceZipSource {
     }
 
     /// The sentence for a size refusal.
-    static func sentence(for trouble: SizeTrouble, zip zipName: String, unpackedBytes: Int64) -> String {
+    static func sentence(for trouble: SizeTrouble, zip zipName: String) -> String {
         switch trouble {
         case .tooManyFiles, .farLargerThanACourse:
             return ReferenceImportWording.zipIsFarLargerThanACourse(zip: zipName)
         case .needsMoreRoom:
-            return ReferenceImportWording.zipNeedsMoreRoom(
-                zip: zipName, size: ReferenceImportWording.size(unpackedBytes)
-            )
+            return ReferenceImportWording.zipNeedsMoreRoom(zip: zipName)
         }
     }
 
@@ -255,7 +253,7 @@ nonisolated enum ReferenceZipSource {
             sameDisk: ReferenceZipSource.areOnTheSameDisk(parentURL, copiedTo)
         ) {
             return .refused(ReferenceZipSource.sentence(
-                for: trouble, zip: zipName, unpackedBytes: totals.uncompressedBytes
+                for: trouble, zip: zipName
             ))
         }
 

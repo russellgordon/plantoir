@@ -288,7 +288,8 @@ final class NoBackupShowsASizeTests: XCTestCase {
                 "Views/Wizard/ImportCoursesForReferenceSheet.swift",
                 ["courseSummary(", "copiedSoFar(", "ByteCountFormatter", "ReferenceImportWording.size("]
             ),
-            ("Models/ReferenceImportWording.swift", ["func courseSummary", "func copiedSoFar"]),
+            ("Models/ReferenceImportWording.swift", ["func courseSummary", "func copiedSoFar", ", which unpacks to"]),
+            ("Models/ReferenceZipSource.swift", ["ReferenceImportWording.size("]),
             ("Models/ReferenceReplaceWording.swift", ["size:", "ReferenceImportWording.size"]),
             ("Models/ReferenceReplacer.swift", ["size: size", "ReferenceImportWording.size(counted"]),
         ]

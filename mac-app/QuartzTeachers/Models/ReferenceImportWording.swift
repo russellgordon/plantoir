@@ -90,10 +90,10 @@ nonisolated enum ReferenceImportWording {
     }
 
     /// This Mac has not the room to unpack the zip and copy the course in.
-    static func zipNeedsMoreRoom(zip: String, size: String) -> String {
+    static func zipNeedsMoreRoom(zip: String) -> String {
         let zip: String = BackupItem.nameAsShown(zip)
-        return "There is not enough free space on this Mac to bring in \(zip), which unpacks to "
-            + "\(size). Make some room and try again."
+        return "There is not enough free space on this Mac to bring in \(zip). "
+            + "Make some room and try again."
     }
 
     /// Said in the chooser, and as the menu item's help: what can be chosen.
@@ -452,9 +452,8 @@ nonisolated enum ReferenceImportWording {
     // MARK: - Sizes
 
     /// A size written the way Finder counts it: "489 MB", "1.2 GB", "84 KB".
-    /// Said only where a rule needs it (the room a zip needs to unpack, and
-    /// Copy a Page); no trail line uses it, and no row of this sheet shows a
-    /// course's size.
+    /// Said only by Copy a Page; no trail line uses it, and nothing said about
+    /// an import names a size.
     static func size(_ bytes: Int64) -> String {
         let formatter: ByteCountFormatter = ByteCountFormatter()
         formatter.countStyle = .file

@@ -136,7 +136,7 @@ public static class ReferenceZipSource
             string openedOn = Path.GetDirectoryName(opened)!;
             SizeTrouble? trouble = SizeTroubleOf(entries.Count, unpacked, Total(entries.Select(entry => entry.CompressedLength)),
                 freeSpace(openedOn), freeSpace(coursesDirectory), sameDisk: SameDisk(openedOn, coursesDirectory));
-            if (trouble is SizeTrouble.NeedsMoreRoom) return ReferenceImport.ZipNeedsMoreRoom(zipName, ReferenceImport.Size(unpacked));
+            if (trouble is SizeTrouble.NeedsMoreRoom) return ReferenceImport.ZipNeedsMoreRoom(zipName);
             if (trouble is not null) return ReferenceImport.ZipIsFarLargerThanACourse(zipName);
             if (entries.Count == 0) return ReferenceImport.ZipHoldsNoCourse(zipName);
             if (!NamesStayInside(entries.Select(entry => entry.FullName).ToList()) || entries.Any(entry => IsALink(entry.ExternalAttributes)))

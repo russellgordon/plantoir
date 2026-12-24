@@ -101,7 +101,7 @@ final class ReferenceCreationTests: XCTestCase {
             importWording["zipIsFarLargerThanACourse"] as? String
         )
         XCTAssertEqual(
-            ReferenceImportWording.zipNeedsMoreRoom(zip: "{zip}", size: "{size}"),
+            ReferenceImportWording.zipNeedsMoreRoom(zip: "{zip}"),
             importWording["zipNeedsMoreRoom"] as? String
         )
         XCTAssertEqual(ReferenceImportWording.chooserMessage, importWording["chooserMessage"] as? String)
