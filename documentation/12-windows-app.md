@@ -1122,7 +1122,14 @@ table's column header, and a `ListView` exposes none; that is the limit). The
 tick rules are `TickTable`'s, called rather than copied (`TickTable.TickWithSpace`,
 `Status`, `ItemWithTheFocus`, extracted for this; the later-classes, Publish
 Pages… and Start of Year tables use the same three): Space on its way down, a
-held Space's repeats swallowed, the row's `ItemStatus` ticked / not ticked. The
+held Space's repeats swallowed, the row's `ItemStatus` ticked / not ticked. Each
+row is a `TickRow` (#777), a `ListViewItem` whose automation peer is also a
+toggle on the row's own box: Narrator reads an `ItemStatus` on arrival but said
+only "Space" when it changed, and Microsoft's ListItem page requires the Toggle
+pattern of a list item that can be checked apart from being selected. The row
+raises the toggle state's property-changed event, once per change, and no
+notification beside it. Its spoken name is `SectionProblemsWording.SpokenName`:
+kind, page title, what is wrong, path last. The
 builder was NOT generalised — this table's first column is a box with no title,
 its Problem cell carries a button and its headers sort — which is a deviation
 from the plan, made so the three existing tables' builder did not change. A
