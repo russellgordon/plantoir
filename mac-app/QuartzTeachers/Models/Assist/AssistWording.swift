@@ -1257,9 +1257,9 @@ nonisolated enum AssistWording {
     }
 
     /// Why a linked class stays visible when an unpublish reached it (#201):
-    /// the clause that finishes "“Unit 2, Day 4” stays visible, because …".
+    /// the clause that finishes "“Unit 2, Day 4” stays published, because …".
     ///
-    /// Said in the plan's "N linked pages stay visible:" list rather than
+    /// Said in the plan's "N linked pages stay published:" list rather than
     /// counted, beside the other pages that stay, because each of those is
     /// named with its reason and a class is one more page a student can still
     /// reach. **Only about a class students can SEE**: one already hidden is
@@ -1278,19 +1278,19 @@ nonisolated enum AssistWording {
     }
 
     // The plan's one-page pieces (#524). `AssistPublishPlan.describe()` says
-    // each change as "“Bananas” will become visible." and each page an
-    // unpublish keeps as "“Ohm's Law” stays visible, because …"; the Section
+    // each change as "“Bananas” will be published." and each page an
+    // unpublish keeps as "“Ohm's Law” stays published, because …"; the Section
     // menu's plan table shows the same piece in a cell, without the page's
     // name. One member for each, so the card and the table cannot drift.
     // Moved here from inline literals in `describe()` byte for byte: the card
     // did not change (measured before and after, documentation/09-mac-app.md
     // → "The plan as a table (#524)").
 
-    /// "will become visible" — a page a publish shows.
-    static let planWillBecomeVisible: String = "will become visible"
+    /// "will be published" — a page a publish shows.
+    static let planWillBecomeVisible: String = "will be published"
 
-    /// "will become hidden" — a page an unpublish takes down.
-    static let planWillBecomeHidden: String = "will become hidden"
+    /// "will be hidden" — a page an unpublish takes down.
+    static let planWillBecomeHidden: String = "will be hidden"
 
     /// One of the two above, then ", with the same date as “Unit 4, Day 24”"
     /// once for each class whose date the page takes — in the plan's order,
@@ -1303,10 +1303,10 @@ nonisolated enum AssistWording {
         return piece
     }
 
-    /// "stays visible, because " and a reason that ends with its own full
+    /// "stays published, because " and a reason that ends with its own full
     /// stop (`AssistPublishKept.Reason.finishing(noun:)`).
     static func planStaysVisibleBecause(_ reason: String) -> String {
-        return "stays visible, because \(reason)"
+        return "stays published, because \(reason)"
     }
 
     /// A plan in which no page would change.
@@ -1316,7 +1316,7 @@ nonisolated enum AssistWording {
     // the cells only the table has. The card says the same facts in its own
     // sentences; these are said about one page, beside its name.
 
-    /// The line above the table: "8 pages would change, 8 already visible."
+    /// The line above the table: "8 pages would change, 8 already published."
     /// Counts the pages that change and the pages already the way asked;
     /// the pages an unpublish keeps are rows of their own, with their reason.
     static func menuPlanSummary(changing: Int, already: Int, publishing: Bool) -> String {
@@ -1327,7 +1327,7 @@ nonisolated enum AssistWording {
         if already == 0 {
             return "\(changing) \(word) would change."
         }
-        return "\(changing) \(word) would change, \(already) already \(publishing ? "visible" : "hidden")."
+        return "\(changing) \(word) would change, \(already) already \(publishing ? "published" : "hidden")."
     }
 
     static let menuPlanPageColumn: String = "Page"
@@ -1335,16 +1335,16 @@ nonisolated enum AssistWording {
     static let menuPlanChangeColumn: String = "What changes"
 
     /// A page that is already the way it was asked to be.
-    static let menuPlanAlreadyVisible: String = "already visible"
+    static let menuPlanAlreadyVisible: String = "already published"
     static let menuPlanAlreadyHidden: String = "already hidden"
 
     /// The checkbox under the plan table (#622; a disclosure until #654),
     /// unticked to begin with: ticking it adds the pages already the way they were asked to be to
-    /// the same table. "Show the 16 pages already visible", "Show the 2
-    /// pages already hidden", "Show the page already visible". The summary
+    /// the same table. "Show the 16 pages already published", "Show the 2
+    /// pages already hidden", "Show the page already published". The summary
     /// above the table counts the same pages.
     static func menuPlanShowAlready(count: Int, publishing: Bool) -> String {
-        let state: String = publishing ? "visible" : "hidden"
+        let state: String = publishing ? "published" : "hidden"
         if count == 1 {
             return "Show the page already \(state)"
         }

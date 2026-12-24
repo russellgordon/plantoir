@@ -65,7 +65,7 @@ public static partial class AssistWording
         "Every recorded date is spoken for, so another meeting cannot be dated until more dates are recorded.";
 
     public static string LinkedClassStaysVisibleForAMeeting(string page) =>
-        $"“{page}” stays visible, because it is a meeting of its own.";
+        $"“{page}” stays published, because it is a meeting of its own.";
 
     public static string LinkedClassWasLeftAloneForAMeeting(IReadOnlyList<string> classes) =>
         $"{PublishPlan.Listing(classes)} is a meeting of its own, so it stays as it is — publish it when you get to that meeting.";

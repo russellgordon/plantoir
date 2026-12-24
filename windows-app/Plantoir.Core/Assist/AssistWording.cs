@@ -797,7 +797,7 @@ public static partial class AssistWording
     /// not mentioned.
     /// </summary>
     public static string LinkedClassStaysVisible(string page) =>
-        $"\u201c{page}\u201d stays visible, because it is a class of its own.";
+        $"\u201c{page}\u201d stays published, because it is a class of its own.";
 
     // MARK: - What a page links to (#305 / mac #167)
 

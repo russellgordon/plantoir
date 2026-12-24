@@ -668,7 +668,7 @@ final class MarketingScreenshots: MarketingScreenshotCase {
         let pasteboard: NSPasteboard = NSPasteboard.general
         let previousClipboard: String? = pasteboard.string(forType: .string)
         pasteboard.clearContents()
-        pasteboard.setString("Unpublish Unit 2, Day 3", forType: .string)
+        pasteboard.setString("Hide Unit 2, Day 3", forType: .string)
 
         input.click()
         settle(1.0)

@@ -963,7 +963,7 @@ struct SectionVerbSheet: View {
     }
 
     /// The words of the checkbox under the plan table (#622, #654) — "Show the
-    /// 16 pages already visible" — or nil when the plan folds nothing away.
+    /// 16 pages already published" — or nil when the plan folds nothing away.
     var alreadyRightLabel: String? {
         guard let table = model.planTable, SectionVerbSheet.foldsAlreadyRight(table) else {
             return nil

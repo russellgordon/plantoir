@@ -84,7 +84,7 @@ public class PublishPlanNamingContractTests : IDisposable
         else
         {
             foreach (var named in expect["planNames"]!.AsArray())
-                Assert.True(plan.Contains(named + " will become visible", StringComparison.Ordinal),
+                Assert.True(plan.Contains(named + " will be published", StringComparison.Ordinal),
                     $"{name}: the plan does not name {named}: {plan}");
         }
 

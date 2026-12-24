@@ -9065,7 +9065,7 @@ widening the sheet mid-flow (it stayed 560 until v1.8.6; since #621 the
 TEACHER may widen it, and the sheet never widens itself); twenty rows before scrolling
 (above); the table on the assistant window's Go/Cancel card (a narrow chat
 bubble; it stays text, Russell's ruling 3); "will be hidden" for the column
-(the card's shipped "will become hidden" is kept, ruling 6).
+(the card's "will become hidden" was kept then, ruling 6; ruling 132 made it "will be hidden", and "visible" "published").
 
 Windows: the layout is visual, so it went as a `windows` issue, not a
 contract case; the 16 keys reach Windows through `assist-wording.json`.

@@ -69,7 +69,7 @@ Nothing is downloaded until you press that button. You can carry on working whil
 
 ```text wrap
 Publish tomorrow's class
-Unpublish Unit 2, Day 3
+Hide Unit 2, Day 3
 What would students see in this section right now?
 Add the next class page
 Undo that

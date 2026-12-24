@@ -56,6 +56,7 @@ final class PublishPlanTableTests: XCTestCase {
             "section1/All Classes/_DUPLICATE ME willBecomeVisible",
         ])
         XCTAssertEqual(table.summary, AssistWording.menuPlanSummary(changing: 4, already: 1, publishing: true))
+        XCTAssertTrue(outcome.forTheCard.contains("1 page is already published."), outcome.forTheCard)
         XCTAssertTrue(table.notes.isEmpty, "\(table.notes)")
 
         let cardLines: [String] = outcome.forTheCard.components(separatedBy: "\n")
@@ -138,6 +139,8 @@ final class PublishPlanTableTests: XCTestCase {
             AssistPublishPlan.stayingVisibleLine(title: "Ohm", reason: reason, noun: .class)
         ), outcome.forTheCard)
         XCTAssertEqual(table.summary, AssistWording.menuPlanSummary(changing: 1, already: 0, publishing: false))
+        // Ruling 132: the state is "published", in the card's own lines too.
+        XCTAssertTrue(outcome.forTheCard.contains("1 linked page stays published:"), outcome.forTheCard)
     }
 
     /// A class linking twenty hidden pages: the card lists fifteen changes
