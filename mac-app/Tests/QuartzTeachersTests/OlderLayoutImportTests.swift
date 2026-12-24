@@ -503,11 +503,12 @@ final class OlderLayoutImportTests: XCTestCase {
         )
 
         // Something really on the shelf: then "You already have…" is true.
+        // In a sheet of several; a sheet of one asks instead (#1002).
         let shelf: [ReferenceCourseRule.Shelved] = [
             ReferenceCourseRule.Shelved(displayCode: "ICD2O", schoolYear: 2023, folderName: "ICD2O-2023"),
         ]
         let alreadyKept: [String: String] = ImportCoursesForReferenceSheet.troubleByCourse(
-            courses: [first], ticked: [first.id], years: years, onTheShelf: shelf
+            courses: [first, second], ticked: [first.id], years: years, onTheShelf: shelf
         )
         XCTAssertEqual(
             alreadyKept[first.id],
@@ -920,7 +921,7 @@ final class OlderLayoutImportTests: XCTestCase {
 
     /// A sheet row for an older-layout class, measured from nothing but its
     /// name — enough for the rule that picks a row's sentence.
-    private static func row(_ folderName: String) -> ReferenceImportSource.FoundCourse {
+    static func row(_ folderName: String) -> ReferenceImportSource.FoundCourse {
         let names: OlderCourseLayout.NameFacts = OlderCourseLayout.nameFacts(of: folderName)
         return ReferenceImportSource.FoundCourse(
             folderName: folderName,

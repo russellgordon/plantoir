@@ -59,6 +59,10 @@ public static class RefusedForAnotherChange
     public static string RemoveCourse(string course, bool listIsBusy) =>
         $"{course} could not be removed {Ending(course, listIsBusy)}";
 
+    /// <summary><c>replaceReferenceCourse</c> (#826): <paramref name="course"/> as the sidebar shows it.</summary>
+    public static string ReplaceReferenceCourse(string course, bool listIsBusy) =>
+        $"{course} could not be replaced {Ending(course, listIsBusy)}";
+
     /// <summary><c>removeGroup</c> (#827): <paramref name="group"/> is the made group's name.</summary>
     public static string RemoveGroup(string group, bool listIsBusy) =>
         $"{group} could not be removed {Ending(group, listIsBusy)}";

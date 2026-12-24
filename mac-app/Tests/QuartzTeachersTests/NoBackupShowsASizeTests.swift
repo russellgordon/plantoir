@@ -322,8 +322,8 @@ final class NoBackupShowsASizeTests: XCTestCase {
         let referenceCourses: [String: Any] = try XCTUnwrap(sharedRules["referenceCourses"] as? [String: Any])
         let replacing: [String: Any] = try XCTUnwrap(referenceCourses["replacing"] as? [String: Any])
         let replacingWording: [String: Any] = try XCTUnwrap(replacing["wording"] as? [String: Any])
-        let beingReplaced: String = try XCTUnwrap(replacingWording["beingReplacedValue"] as? String)
-        XCTAssertFalse(beingReplaced.contains("{size}"), "replacing.wording.beingReplacedValue still carries a size")
+        let alreadyThere: String = try XCTUnwrap(replacingWording["alreadyThereValue"] as? String)
+        XCTAssertFalse(alreadyThere.contains("{size}"), "replacing.wording.alreadyThereValue still carries a size")
         let replacingRule: String = try XCTUnwrap(replacingWording["rule"] as? String)
         XCTAssertFalse(replacingRule.contains("{size}"), "replacing.wording.rule still explains {size}")
 

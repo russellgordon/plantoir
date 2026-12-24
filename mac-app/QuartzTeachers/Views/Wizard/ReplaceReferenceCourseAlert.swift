@@ -1,45 +1,49 @@
 import SwiftUI
 
-/// The warning before a reference course is replaced (#572, second piece),
-/// shared by the three doors that offer Replace It…: the New Course wizard,
-/// Keep a Copy for Reference… and a one-course import.
+/// The question asked when a reference course being brought in has a name that
+/// is taken: Keep Both, Stop or Replace, the Finder's way (#1002). Shared by
+/// the three doors that bring one in: the New Course wizard, Keep a Copy for
+/// Reference… and a one-course import. Each asks it when its own button is
+/// pressed, never while the teacher is still typing (Russell, 2026-12-23,
+/// ruling 82).
 ///
-/// A sheet since #834 (Russell: "This dialog reads as a wall of text"): the
-/// title asks, one sentence says the new course takes the old one's place,
-/// and the facts are rows (what is being replaced, the day it was kept, the
-/// backup's name and how to undo). No button is the default, so Return does
-/// nothing; Cancel answers Escape and Replace takes no key (#973,
-/// `FactsQuestionSheet`). Nothing is made, backed up or moved until Replace
-/// is pressed.
+/// The question sheet with its facts as rows (#834, ruling 92). No button is
+/// the default, so Return does nothing; Stop answers Escape and Command-Period
+/// (`FactsQuestionSheet`). Nothing is made, backed up or moved until Keep Both
+/// or Replace is pressed.
 struct ReplaceReferenceCourseAlert: ViewModifier {
 
     // MARK: - Stored properties
 
-    /// The warning on screen, or nil.
-    @Binding var warning: ReferenceReplacer.Warning?
+    /// The question on screen, or nil.
+    @Binding var nameIsTaken: ReferenceReplacer.NameIsTaken?
 
-    /// Called with the folder of the course to replace, once Replace is
-    /// pressed.
-    let onReplace: (String) -> Void
+    /// Called with the answer, once Keep Both or Replace is pressed. Stop
+    /// calls nothing: the window that asked stays as it was.
+    let onAnswer: (ReferenceReplacer.Answer) -> Void
 
     // MARK: - Functions
 
     func body(content: Content) -> some View {
         content
-            .factsQuestionSheet(item: $warning) { (shown: ReferenceReplacer.Warning) in
+            .factsQuestionSheet(item: $nameIsTaken) { (shown: ReferenceReplacer.NameIsTaken) in
                 FactsQuestionSheet(
                     question: shown.question,
                     identifier: "replaceReferenceCourse",
+                    otherGoAhead: {
+                        nameIsTaken = nil
+                        onAnswer(.keepBoth)
+                    },
                     goAhead: {
-                        warning = nil
-                        onReplace(shown.folderName)
+                        nameIsTaken = nil
+                        onAnswer(.replace(folderName: shown.folderName))
                     },
                     cancel: {
-                        // Only this warning's own answer clears it: a
+                        // Only this question's own answer clears it: a
                         // dismissal settles the question that was showing,
                         // never a newer one (#973).
-                        if warning?.id == shown.id {
-                            warning = nil
+                        if nameIsTaken?.id == shown.id {
+                            nameIsTaken = nil
                         }
                     }
                 )
@@ -49,11 +53,11 @@ struct ReplaceReferenceCourseAlert: ViewModifier {
 
 extension View {
 
-    /// The warning before a reference course is replaced.
+    /// The question asked when a reference course's name is taken.
     func replaceReferenceCourseAlert(
-        _ warning: Binding<ReferenceReplacer.Warning?>,
-        onReplace: @escaping (String) -> Void
+        _ nameIsTaken: Binding<ReferenceReplacer.NameIsTaken?>,
+        onAnswer: @escaping (ReferenceReplacer.Answer) -> Void
     ) -> some View {
-        return modifier(ReplaceReferenceCourseAlert(warning: warning, onReplace: onReplace))
+        return modifier(ReplaceReferenceCourseAlert(nameIsTaken: nameIsTaken, onAnswer: onAnswer))
     }
 }

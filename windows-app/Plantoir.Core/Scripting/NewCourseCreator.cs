@@ -163,9 +163,12 @@ public sealed class NewCourseCreator
     /// the hidden folder, <see cref="ReferenceCreation.Finish"/>. No
     /// <c>course created</c> line: that one names the code alone, which beside
     /// a live course of the same code would read as that course.
+    /// <paramref name="answer"/> is what the teacher answered when the name was
+    /// taken (#1002), or null when nothing was asked.
     /// </summary>
     public async Task CreateReferenceCourse(JObject configuration, int? schoolYear, string workspacePath,
-        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved, string? madeGroupId = null)
+        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved, string? madeGroupId = null,
+        ReferenceReplacer.Answer? answer = null, ReferenceReplacer.World? replaceWorld = null)
     {
         PreparationProblem = null;
         MadeReferenceFolderName = null;
@@ -178,7 +181,7 @@ public sealed class NewCourseCreator
         try
         {
             prepared = ReferenceCreation.Prepare(configuration, schoolYear, Workspace.CoursesDirectory(workspacePath),
-                existingFolderNames, shelved, madeGroupId);
+                existingFolderNames, shelved, madeGroupId, answer);
         }
         catch (ReferenceCreation.NotMade notMade)
         {
@@ -202,7 +205,7 @@ public sealed class NewCourseCreator
             WhenSetupHasEnded?.Invoke();
             finishing = true;   // Finish takes the hidden folder away itself, however it ends
             var made = await Task.Run(() => ReferenceCreation.Finish(prepared, succeeded, stopped, transcript, Undo, UndoDoorOfATest,
-                stopWasAsked: () => Runner.WasStoppedByUser || Runner.WasCancelled));
+                stopWasAsked: () => Runner.WasStoppedByUser || Runner.WasCancelled, replaceWorld: replaceWorld));
             MadeReferenceFolderName = made.FolderName;
         }
         catch (ReferenceCreation.NotMade notMade)

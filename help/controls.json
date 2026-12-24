@@ -1755,13 +1755,6 @@
    },
    "windows": null
   },
-  "referenceCourseReplaceItButton": {
-   "label": "Replace It\u2026",
-   "mac": {
-    "wording": "ReferenceReplaceWording.replaceButton"
-   },
-   "windows": null
-  },
   "setSchoolYearSheetSchoolYearPopUp": {
    "label": "School year",
    "mac": {
@@ -1972,10 +1965,10 @@
    },
    "windows": null
   },
-  "replaceReferenceCourseQuestionBeingReplacedRow": {
-   "label": "Being replaced",
+  "replaceReferenceCourseQuestionAlreadyThereRow": {
+   "label": "Already there",
    "mac": {
-    "wording": "ReferenceReplaceWording.beingReplacedLabel"
+    "wording": "ReferenceReplaceWording.alreadyThereLabel"
    },
    "windows": null
   },
@@ -1986,17 +1979,31 @@
    },
    "windows": null
   },
-  "replaceReferenceCourseQuestionBackedUpFirstAsRow": {
-   "label": "Backed up first as",
+  "replaceReferenceCourseQuestionBackedUpAsRow": {
+   "label": "Backed up as",
    "mac": {
     "wording": "ReferenceReplaceWording.backedUpLabel"
    },
    "windows": null
   },
-  "replaceReferenceCourseQuestionToUndoRow": {
-   "label": "To undo",
+  "replaceReferenceCourseQuestionKeepBothAddsRow": {
+   "label": "Keep Both adds",
    "mac": {
-    "wording": "ReferenceReplaceWording.toUndoLabel"
+    "wording": "ReferenceReplaceWording.keepBothAddsLabel"
+   },
+   "windows": null
+  },
+  "replaceReferenceCourseQuestionKeepBothButton": {
+   "label": "Keep Both",
+   "mac": {
+    "wording": "ReferenceReplaceWording.keepBothButton"
+   },
+   "windows": null
+  },
+  "replaceReferenceCourseQuestionStopButton": {
+   "label": "Stop",
+   "mac": {
+    "wording": "ReferenceReplaceWording.stopButton"
    },
    "windows": null
   },

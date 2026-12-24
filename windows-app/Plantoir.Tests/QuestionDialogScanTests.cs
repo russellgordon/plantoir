@@ -138,6 +138,7 @@ public class QuestionDialogScanTests
     {
         ["MainWindow.xaml.cs"] = 1,                // the quit question with two or more kinds of work under way (#992, ruling 207)
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant
+        ["Views/SidebarPane.Reference.cs"] = 1,    // a reference course's name is taken: Keep Both, Stop or Replace (#1002), for all three doors
         ["Views/SidebarPane.xaml.cs"] = 2,         // Restore from Backup, one section and the whole course
     };
 

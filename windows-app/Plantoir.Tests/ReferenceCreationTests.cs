@@ -135,20 +135,21 @@ public sealed class ReferenceCreationTests : IDisposable
             List<ReferenceCourse.Shelved> shelved = row["shelved"]!.AsArray()
                 .Select(one => new ReferenceCourse.Shelved((string)one!["displayCode"]!, (int?)one["schoolYear"], (string)one["folderName"]!)).ToList();
 
-            string? problem = ReferenceCreation.CourseCodeProblem(typed, existing, (bool)row["keepsForReference"]!, year, shelved);
+            string? problem = ReferenceCreation.CourseCodeProblem(typed, existing, (bool)row["keepsForReference"]!);
 
             string? expected = (string?)row["expect"] switch
             {
                 null => null,
                 "alreadyTaken" => CourseCodeValidator.AlreadyExists(code),
-                "codeAlreadyInThatYear" => ReferenceCourse.CodeAlreadyInThatYear(code, SchoolYear.Label(year!.Value)),
-                "codeAlreadyWithNoYear" => ReferenceCourse.CodeAlreadyWithNoYear(code),
                 // The code rule's own sentence for a code with nothing else against it.
                 "keptForPlantoir" or "charactersThatAreNotAllowed" =>
                     CourseCodeValidator.Problem(typed, Array.Empty<string>()) ?? "the code rule no longer refuses this code",
                 var unknown => throw new Xunit.Sdk.XunitException($"a new answer in the contract: {unknown}"),
             };
             Assert.Equal(expected, problem);
+            // Nothing is said of a name that is taken; it is asked about once Create Reference Course is pressed (#1002).
+            Assert.Equal((bool?)row["asks"] ?? false,
+                (bool)row["keepsForReference"]! && ReferenceCourse.NameTaken(typed, ReferenceCreation.PlaceFor(year, null), shelved) is not null);
             if ((string?)row["folderName"] is { } folder)
                 Assert.Equal(folder, ReferenceCourse.ProposedFolderName(typed, year, existing));
         }
@@ -304,6 +305,46 @@ public sealed class ReferenceCreationTests : IDisposable
         Assert.Equal(ReferenceCourse.CodeAlreadyInThatYear("ICS3U", "2026–27"), creator.PreparationProblem);
         Assert.False(File.Exists(SeenBySetup));
         Assert.Contains($"could not create ICS3U for reference — {creator.PreparationProblem}", Trail(), StringComparison.Ordinal);
+        AssertNothingWasLeftBehind();
+    }
+
+    /// <summary>The teacher answered Keep Both: setup runs, and the course arrives with its number (#1002).</summary>
+    [Fact]
+    public async Task KeepBothGoesThroughTheCreatorToTheShelf()
+    {
+        Setup(0);
+        NewCourseCreator creator = Creator();
+        await creator.CreateReferenceCourse(Configuration(), 2026, Workspace, ["ICS3U", "ICS3U-2026"],
+            [new ReferenceCourse.Shelved("ICS3U", 2026, "ICS3U-2026")], answer: new ReferenceReplacer.Answer.KeepBoth());
+
+        Assert.Null(creator.PreparationProblem);
+        Assert.Equal("ICS3U 2", ReferenceCourse.KeptOnDisk(Path.Combine(Courses, creator.MadeReferenceFolderName!)));
+        Assert.False(Directory.Exists(Landed));   // in a folder of its own, not the other's
+    }
+
+    /// <summary>The teacher answered Replace: setup's course takes the old one's place; a setup that fails leaves the old one as it was.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task ReplaceGoesThroughTheCreatorToTheOldCoursesPlace(int exitCode)
+    {
+        Setup(0);
+        await Create(Creator());
+        string page = Path.Combine(Landed, "section1", "index.md");
+        ReferenceLock.Clear(Landed);
+        File.WriteAllText(page, "# Old\n");
+        ReferenceLock.Lock(Landed);
+        Setup(exitCode);
+        NewCourseCreator creator = Creator();
+        await creator.CreateReferenceCourse(Configuration(), 2026, Workspace, ["ICS3U", "ICS3U-2026"],
+            [new ReferenceCourse.Shelved("ICS3U", 2026, "ICS3U-2026")], answer: new ReferenceReplacer.Answer.Replace("ICS3U-2026"),
+            replaceWorld: new ReferenceReplacer.World { ObsidianHoldsIt = _ => false, Undo = creator.Undo });
+
+        bool made = exitCode == 0;
+        Assert.Equal(made ? null : ReferenceCreation.Say("couldNotBeMade", "ICS3U"), creator.PreparationProblem);
+        Assert.Equal(made ? "ICS3U-2026" : null, creator.MadeReferenceFolderName);
+        Assert.Equal(made ? "# Section 1" : "# Old", File.ReadAllText(page).Trim());
+        Assert.Equal(made, Trail().Contains("replaced ICS3U-2026 on the reference shelf (", StringComparison.Ordinal));
         AssertNothingWasLeftBehind();
     }
 

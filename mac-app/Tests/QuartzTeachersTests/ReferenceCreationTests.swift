@@ -167,10 +167,7 @@ final class ReferenceCreationTests: XCTestCase {
         let shelved: [ReferenceCourseRule.Shelved] = [
             ReferenceCourseRule.Shelved(displayCode: "ICS3U", schoolYear: 2026, folderName: "ICS3U-2026-OLD"),
         ]
-        XCTAssertNil(ReferenceCreation.shelfTrouble(
-            typed: "ICS3U", schoolYear: 2026, shelved: shelved,
-            madeGroup: ReferenceShelf.MadeGroup(id: "g-00000001", name: "From colleagues")
-        ))
+        XCTAssertNil(ReferenceCourseRule.takenName(placing: "ICS3U", in: .made("g-00000001"), among: shelved))
         let prepared: ReferenceCreation.Prepared = try ReferenceCreation.prepare(
             configuration: ["course_code": "ICS3U", "section_numbers": [1]], schoolYear: 2026,
             coursesDirectoryURL: coursesDirectoryURL, existingFolderNames: ["ICS3U"], shelved: shelved,
@@ -232,17 +229,17 @@ final class ReferenceCreationTests: XCTestCase {
             let problem: String? = ReferenceCreation.courseCodeProblem(
                 typed: typed,
                 existingFolderNames: existing,
-                keepsForReference: keeps,
-                schoolYear: year,
-                shelved: shelved
+                keepsForReference: keeps
             )
+            let taken: ReferenceCourseRule.TakenName? = ReferenceCourseRule.takenName(
+                placing: typed, in: ReferenceShelf.Place.forYear(year), among: shelved
+            )
+            XCTAssertEqual(taken != nil, (testCase["asks"] as? Bool) ?? false, "codeCheck asks: \(testCase)")
             let code: String = CourseCodeRule.normalized(typed)
             var expected: String?
             switch testCase["expect"] as? String {
             case "alreadyTaken":
                 expected = CourseCodeRule.Trouble.alreadyTaken(code).sentence
-            case "codeAlreadyInThatYear", "codeAlreadyWithNoYear":
-                expected = ReferenceCourseRule.Trouble.codeAlreadyInThatYear(code: code, schoolYear: year).sentence
             case "keptForPlantoir":
                 expected = CourseCodeRule.Trouble.keptForPlantoir(code).sentence
             case "charactersThatAreNotAllowed":
@@ -310,7 +307,7 @@ final class ReferenceCreationTests: XCTestCase {
             coursesDirectoryURL: coursesDirectoryURL,
             existingFolderNames: ["ICS3U", "ICS3U-2026"],
             shelved: shelved,
-            replacing: "ICS3U-2026"
+            answer: .replace(folderName: "ICS3U-2026")
         )) { error in
             XCTAssertEqual(error.localizedDescription, ReferenceReplaceWording.alreadyBeingReplaced(folder: "ICS3U-2026"))
         }

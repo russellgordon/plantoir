@@ -126,6 +126,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/ProblemsAcknowledgements.cs"] = (3, "notAStep: folder-problem acknowledgements (plan 7: not steps)"),
         ["Plantoir.Core/Models/ReferenceCopier.cs"] = (5, "notAStep: what is done to the copy in its staged folder; the landing is one step (#827, ReferenceShelfStore.LandAsOneStep)"),
         ["Plantoir.Core/Models/ReferenceLock.cs"] = (3, W8 + " (a reference course's locks, lifted and put back inside the step that changes it, plan 2.6)"),
+        ["Plantoir.Core/Models/ReferenceReplacer.cs"] = (2, "notAStep: puts back a course an older Plantoir on a Mac moved aside, before the courses are listed, and deletes the left-out zip of a replace that was not made; the replace itself is one replaceReferenceCourse step (#826)"),
         ["Plantoir.Core/Models/ReferenceShelfStore.cs"] = (1, "notAStep: makes courses/.internal, the folder of the shelf's lock; every change to the shelf's file is a step (#827)"),
         ["Plantoir.Core/Models/ReferenceStaging.cs"] = (6, W8),
         ["Plantoir.Core/Models/ReferenceZipSource.cs"] = (6, "notAStep: a backup or archive zip opened into a folder of its own in the system's temporary folder, for the import to read, with the file beside it that says it is in use, and removed when it ends (#823); the course's landing is one step"),

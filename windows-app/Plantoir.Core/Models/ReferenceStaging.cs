@@ -150,6 +150,12 @@ public static class ReferenceStaging
         ReleaseLease(coursesDirectory, folderName);
     }
 
+    /// <summary>Whether this app holds the claim on that folder name now (#826: the settle of an unfinished replace).</summary>
+    internal static bool IsClaimedInThisApp(string coursesDirectory, string folderName)
+    {
+        lock (Gate) return Claimed.Contains(ClaimKey(coursesDirectory, folderName));
+    }
+
     /// <summary>Unlocks, then removes, a staging folder. True when it is gone.</summary>
     public static bool Remove(string staging)
     {

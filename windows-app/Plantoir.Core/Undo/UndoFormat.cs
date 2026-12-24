@@ -486,9 +486,10 @@ internal sealed record UndoStep
     /// <c>opKinds.wholeOps</c>: no other op of the step names a whole op's
     /// places (a move's two, a tree's folder or anything inside it) or its
     /// target. A step that breaks it is one this version cannot read: a
-    /// barrier, never undone in a guessed order. The one exception: an edit a
-    /// move carries (<see cref="UndoOp.MoveCarries"/>), after the move; one
-    /// inside the move's <c>from</c>, or before it, is still a barrier.
+    /// barrier, never undone in a guessed order. The two exceptions: an edit a
+    /// move carries (<see cref="UndoOp.MoveCarries"/>), after the move (one
+    /// inside the move's <c>from</c>, or before it, is still a barrier); and a
+    /// replacement pair (<see cref="UndoReplacementPair"/>).
     /// </summary>
     internal static bool WholeOpsStandAlone(IReadOnlyList<UndoOp> ops)
     {
@@ -505,6 +506,11 @@ internal sealed record UndoStep
                 // and written after it, is the one op that may share a
                 // move's place (opKinds.wholeOps' order; #899 W8-2).
                 if (other > index && UndoOp.MoveCarries(op, second)) continue;
+                // A replacement pair: a removeTree and the createTree right
+                // after it at the same path are one place (the second
+                // exception; #899 u7-7a). Only its two ops may share it.
+                if (other == index + 1 && UndoReplacementPair.Is(op, second)) continue;
+                if (index == other + 1 && UndoReplacementPair.Is(second, op)) continue;
                 foreach (string mine in op.PathsNamed)
                 {
                     foreach (string theirs in second.PathsNamed)

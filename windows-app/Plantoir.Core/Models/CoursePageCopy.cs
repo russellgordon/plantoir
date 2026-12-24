@@ -586,6 +586,9 @@ public static class CoursePageCopy
     internal static Outcome Copy(Plan plan, Request request, Session session, Func<bool>? isDeploying,
                                  Plantoir.Core.Undo.UndoForThisProcess? undo, Plantoir.Core.Undo.UndoDoor? door)
     {
+        // Counted as reading from the source for the whole pass, so a replace
+        // of that reference course waits (#826, the mac's CopyPageSheet).
+        using IDisposable reading = PageCopySourceReads.Begin(request.Source.DirectoryPath);
         var outcome = new Outcome();
         var destination = request.Destination;
         if (isDeploying?.Invoke() == true)

@@ -672,6 +672,12 @@ public static class ActivityTrail
         UnfinishedImportForReferenceTidiedAway,
         /// <summary>The teacher pressed Stop: the course in hand was not kept, and was removed.</summary>
         CourseImportForReferenceStopped,
+        /// <summary>A course on the Reference Courses shelf was replaced (#826): its folder, code and group, where the new one came from, what the old one held and its backup's file name.</summary>
+        ReferenceCourseReplaced,
+        /// <summary>A replace that did not happen: the course, the sentence the teacher was shown, and a count, never a page's name.</summary>
+        ReferenceCourseCouldNotBeReplaced,
+        /// <summary>A replace left part way, settled when the working folder was read: put back, or its old copy tidied away.</summary>
+        UnfinishedReplaceOfAReferenceCoursePutRight,
         /// Copy a Page from This Course… finished (#247 / mac #207): ONE line at
         /// the end of a copy, in every outcome — the course the pages came from
         /// by folder name, the course and folder they landed in, the counts, and
@@ -1177,6 +1183,9 @@ public static class ActivityTrail
         Event.ZipCouldNotBeReadForReference => "zip could not be read for reference",
         Event.UnfinishedImportForReferenceTidiedAway => "unfinished import for reference tidied away",
         Event.CourseImportForReferenceStopped => "course import for reference stopped",
+        Event.ReferenceCourseReplaced => "reference course replaced",
+        Event.ReferenceCourseCouldNotBeReplaced => "reference course could not be replaced",
+        Event.UnfinishedReplaceOfAReferenceCoursePutRight => "unfinished replace of a reference course put right",
         Event.PagesCopiedFromAnotherCourse => "pages copied from another course",
         Event.BackupsDeleted => "backups deleted",
         Event.BackupsMovedForSpace => "backups moved to the Trash for space",
