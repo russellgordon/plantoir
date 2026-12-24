@@ -874,7 +874,7 @@ public static class CourseRestorer
 #endif
 
     /// <summary>The whole-course restore's busy refusal: its title, while a preview or deploy of the course uses its folders.</summary>
-    public static string BusyTitle(string courseCode) => $"{courseCode} is busy right now";
+    public static string BusyTitle(string courseCode) => AlertTitles.CourseBusyNow(courseCode);
 
     /// <summary>The whole-course restore's busy refusal: what it says under <see cref="BusyTitle"/>.</summary>
     public const string BusyMessage =

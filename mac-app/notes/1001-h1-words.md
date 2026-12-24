@@ -54,12 +54,27 @@ assistants. Windows' tool titles are "Hide pages" and "Plan hiding pages". The t
   `startOfYear.wording.writeFailed` (#1068's writer has it), the unreadable backup of a section restore
   (`AssistSectionRestore`), and the Mac's detail after `start_of_year` ("The course was backed up first, as “…”").
 - **25A, 25E:** the computer's own report goes to the activity record with the event that was there (`actionMetAnError`).
+  25E on the Mac: `UnitWordRenamer.carryOut` says it when the step is refused because a place could not be written to (a page,
+  its folder, the Undo list), in the system's alert over the sheet (`unitWordNotRenamed`, Cancel and Try Again). Windows says
+  it for its record and, now, for a refused step that could write nothing beside a page. A page changed since the plan, or
+  one that cannot be read just now, still says what the door says (on the Mac the system's words); it is recorded on the Mac.
   A save refused because another change is under way keeps its own ruled sentence (Round 18) on every surface: checking
   the working folder would be the wrong advice.
 - **25D:** `cannotTellBecauseUnreadable` is now the whole sentence, on one line, in `deploy.sh`, `deploy.ps1`, `deploy.py`.
   Sharing unit plans says "Nothing was shared."; Windows' gate for an assistant's change leaves that sentence out, since
   neither was asked for. These two are the accepted words with only what did not happen changed. The odd-value refusal
   ("its settings say something other than true or false") is not on the page and is as it was.
+- **F4, titles that were in code:** the report that could not be saved, the two after a course is renamed
+  (`problemMessages.afterRenamingACourse`) and "{course} is already being revised." on both; eleven Windows alone shows
+  (`problemMessages.titlesOnWindowsAlone`, `AlertTitles.cs`). Only the full stop is new; "can't" and "couldn't" keep their
+  straight apostrophes (F3 is not this packet's). A test on each platform looks in the source for a title that is a sentence
+  without its full stop (`AlertLookTests`, `AlertTitleFullStopTests`). Left, as no alert's title: Windows' banner "Your
+  scheduled deploy did not go out" and its twin, the Mac's window notices "This folder is not ready" and "The assistant could
+  not start", "Unit Plans Can’t Be Shown", "The Map Can’t Be Shown" (empty tabs), and fragments.
+- **25D and a share:** `deploy.sh` checks the settings before it reads its options, so a share through it says "Nothing was
+  deployed."; "Nothing was shared." is `share_plan.py`'s own (L1, as before the branch).
+- **26G** is never said on Windows, whose `TimetableMemory.Read` answers nothing for a damaged file (L2, as before the branch).
+- **19C** names Settings ▸ Other Assistants, so #903 must be in the same release (L5).
 - **F6:** `refusalsOfOne` is apart from `refusals`, whose keys are the marker words an app reads. The activity record's
   and the build log's own "(s)" lines are left: neither is a sentence on the page.
 - **19C:** the Settings page the Windows help names is #903's, not built yet; the ledger row went.
@@ -74,8 +89,10 @@ assistants. Windows' tool titles are "Hide pages" and "Plan hiding pages". The t
   TheWordsDroppedOn1217Tests, SubjectMenuLayoutTests, FixWithAssistantContractTests, NewCourseClaimTests, OnlineOnlyAskedFirstTests,
   ReferenceMarkerAgreementTests, ReferenceRefusalTests, RemovalQuestionsContractTests, UndoNewCourseStepTests,
   UndoUnitWordRenameStepTests, UnitWordRenameContractTests, TimetableMemoryTests, RefusedForAnotherChangeTests, SaveThatStoppedTests,
-  PlanShareWindowContractTests, DuplicateClassTests; window class StartOfYearRestoreOfferUiTests.
-- Must-fail rows: `vm-tools/guest/h1-mustfail.json`, 14, not run.
+  PlanShareWindowContractTests, DuplicateClassTests, AlertTitleFullStopTests, QuestionDialogScanTests, ReportOfferTests,
+  ProblemReportSaveTests, SameWordsAsTheMacTests, BackupsShownTests, ModelTests, FolderRenameRefusalTests, UndoClassDatesStepTests;
+  window classes StartOfYearRestoreOfferUiTests, MenuGreysUnderADialogUiTests.
+- Must-fail rows: `vm-tools/guest/h1-mustfail.json`, 20; 15 to 17 are Windows', 18 to 20 the Mac's.
 
 ## Run
 

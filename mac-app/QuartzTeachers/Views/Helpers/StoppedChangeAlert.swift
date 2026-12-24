@@ -36,10 +36,28 @@ struct StoppedChange: Identifiable, Equatable {
         leaveButton = AssistWording.rollOverDoneButton
         tryAgainButton = AssistWording.rollOverTryAgainButton
     }
+
+    /// Words given as they are, with Cancel and Try Again.
+    private init(title: String, paragraphs: [String]) {
+        self.title = title
+        self.paragraphs = paragraphs
+        leaveButton = SaveThatStopped.Wording.cancelButton
+        tryAgainButton = SaveThatStopped.Wording.tryAgainButton
+    }
+
+    // MARK: - Functions
+
+    /// A course's word for a unit, not renamed because a place could not be
+    /// written to (ruling 211.25E).
+    static func unitWordNotRenamed() -> StoppedChange {
+        return StoppedChange(
+            title: UnitWordRenameWording.notRenamedTitle, paragraphs: [UnitWordRenameWording.notRenamedWhatToDo]
+        )
+    }
 }
 
 /// The alert itself: one for the Section menu's sheets, Roll Over, the links
-/// checklist and Get Ready for the Start of the Year.
+/// checklist, Get Ready for the Start of the Year and Rename of the unit word.
 struct StoppedChangeAlert: ViewModifier {
 
     // MARK: - Types
@@ -80,7 +98,7 @@ struct StoppedChangeAlert: ViewModifier {
             } message: {
                 Text((said?.paragraphs ?? []).joined(separator: "\n\n"))
             }
-            .alertLook(.changeNotSaved, .anotherChangeIsStillBeingMade, .sectionNotRolledOver)
+            .alertLook(.changeNotSaved, .anotherChangeIsStillBeingMade, .sectionNotRolledOver, .unitWordNotRenamed)
             .onChange(of: stopped, initial: true) {
                 if let stopped {
                     said = stopped

@@ -1017,7 +1017,7 @@ public sealed partial class SidebarPane : UserControl
         var keptByWindow = outcome.Kept.Except(keptBySession).ToList();
         if (askedFor == 1 && outcome.Kept.Count == 1 && KeptSentence(outcome.Kept[0], askedIn) is { } keptNow)
         {
-            await ShowError("This backup is kept", keptNow);
+            await ShowError(AlertTitles.BackupKept, keptNow);
             return;
         }
         var keptLines = keptByWindow.Select(k =>
@@ -1026,7 +1026,7 @@ public sealed partial class SidebarPane : UserControl
             .Concat(SessionKeptLines(keptBySession, madeBySessions))
             .ToList();
         if (keptLines.Count > 0)
-            await ShowError("These backups are kept", string.Join("\n", keptLines));
+            await ShowError(AlertTitles.BackupsKept, string.Join("\n", keptLines));
     }
 
     /// <summary>
@@ -1566,14 +1566,14 @@ public sealed partial class SidebarPane : UserControl
         // Never while a Rename folder of the course is under way (#899 W8b-19a2).
         if (askedIn is not null && CourseActivity.FolderRenameRefusal(askedIn, windowCourse.Code) is { } renaming)
         {
-            await ShowError("That couldn't be scheduled", renaming);
+            await ShowError(AlertTitles.NotScheduled, renaming);
             return;
         }
         // The sheet works from the SAVED settings (#357 / mac #335): what it
         // shows, what it refuses and what it sets. Unreadable: refuse.
         if (SavedSettings.Read(windowCourse) is not { } course)
         {
-            await ShowError("That couldn't be scheduled", SavedSettings.CouldNotBeReadToDeploy(windowCourse.Code));
+            await ShowError(AlertTitles.NotScheduled, SavedSettings.CouldNotBeReadToDeploy(windowCourse.Code));
             return;
         }
         var initial = existing ?? DateTime.Today.AddDays(1).AddHours(6).AddMinutes(30);
@@ -1706,7 +1706,7 @@ public sealed partial class SidebarPane : UserControl
         catch (DeployLaterRefusedForAnotherChangeException another) { failure = another.Message; }
         if (failure is not null)
         {
-            await ShowError("That couldn't be scheduled", failure);
+            await ShowError(AlertTitles.NotScheduled, failure);
             return;
         }
         Refresh();   // the clock appears
@@ -1738,7 +1738,7 @@ public sealed partial class SidebarPane : UserControl
         catch (DeployLaterRefusedForAnotherChangeException another) { problem = another.Message; }
         if (problem is not null)
         {
-            await ShowError("That couldn't be cancelled", problem);
+            await ShowError(AlertTitles.NotCancelled, problem);
             return;
         }
         // Redraw so the clock goes with it.
@@ -2083,7 +2083,7 @@ public sealed partial class SidebarPane : UserControl
 
         var dialog = new ContentDialog
         {
-            Title = $"{course.Code} is backed up",
+            Title = AlertTitles.BackedUp(course.Code),
             Content = "The copy was saved to the Backups group at the bottom of the sidebar.\n\n" +
                       "Restoring it later brings the whole course back to exactly this moment. " +
                       "Anything you add from now on won't be in this backup.",
@@ -3128,21 +3128,21 @@ public sealed partial class SidebarPane : UserControl
         if (Workspace.WorkspacePath is { } unitWordIn
             && SectionAdder.WaitsForTheUnitWord(unitWordIn, course) is { } unitWord)
         {
-            await ShowError($"{course.Code} is busy right now", unitWord);
+            await ShowError(AlertTitles.CourseBusyNow(course.Code), unitWord);
             return;
         }
         // A Rename folder of the course first, at the click (#899 W8b-19a2).
         if (Workspace.WorkspacePath is { } renamingIn
             && CourseActivity.FolderRenameRefusal(renamingIn, course.Code) is { } renaming)
         {
-            await ShowError($"{course.Code} is busy right now", renaming);
+            await ShowError(AlertTitles.CourseBusyNow(course.Code), renaming);
             return;
         }
         if (Workspace.WorkspacePath is { } folder
             && (CourseActivity.IsPreviewingOrPublishing(folder, course.Code)
                 || CourseActivity.IsBeingDeployedElsewhere(folder, course.Code)))   // another program's deploy too (ruling 209.19)
         {
-            await ShowError($"{course.Code} is busy right now",
+            await ShowError(AlertTitles.CourseBusyNow(course.Code),
                 "Adding a section rewrites the course's folders and files, and a " +
                 "preview or deploy of this course is still using them. Try again when it finishes.");
             return;
@@ -3195,26 +3195,26 @@ public sealed partial class SidebarPane : UserControl
         // review, MEDIUM 2; the mac's rename): Round 15's sentence.
         if (CourseRenamer.UnitWordRenameRefusal(folder, course.Code) is { } unitWord)
         {
-            await ShowError("Course is busy", unitWord);
+            await ShowError(AlertTitles.CourseBusy, unitWord);
             return;
         }
         // A Rename folder of the course first, at the click (#899 W8b-19a2).
         if (CourseActivity.FolderRenameRefusal(folder, course.Code) is { } renaming)
         {
-            await ShowError("Course is busy", renaming);
+            await ShowError(AlertTitles.CourseBusy, renaming);
             return;
         }
         if (CourseActivity.IsPreviewingOrPublishing(folder, course.Code)
             || CourseActivity.IsBeingDeployedElsewhere(folder, course.Code))   // another program's deploy too (ruling 209.19)
         {
-            await ShowError("Course is busy", $"{course.Code} is previewing or deploying right now. Stop that first, then rename.");
+            await ShowError(AlertTitles.CourseBusy, $"{course.Code} is previewing or deploying right now. Stop that first, then rename.");
             return;
         }
         // Until #468 an assistant's hold was told "is previewing or deploying"
         // here too — the wrong cause. Each now in its own words.
         if (CourseActivity.AssistHoldRefusal(folder, course.Code, CourseActivity.StructuralWork.Rename) is { } held)
         {
-            await ShowError("Course is busy", held);
+            await ShowError(AlertTitles.CourseBusy, held);
             return;
         }
 

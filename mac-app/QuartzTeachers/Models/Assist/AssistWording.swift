@@ -2426,7 +2426,7 @@ nonisolated enum AssistWording {
     /// re-check behind the greyed menu, since a session can start between the
     /// menu opening and the click. Windows' title for its own second-session refusal.
     static func courseIsAlreadyBeingRevised(course: String) -> String {
-        return "\(course) is already being revised"
+        return "\(course) is already being revised."
     }
 
     /// The message under `courseIsAlreadyBeingRevised`. Key

@@ -166,7 +166,7 @@ final class CourseRenamerTests: XCTestCase {
             newCode: "ICS4U", stoppedScheduledSections: [1], unstoppedScheduledSections: []
         )
         let notice: CourseRenamer.Notice = try! XCTUnwrap(CourseRenamer.noticeAfterRenaming(one))
-        XCTAssertEqual(notice.title, "Deploying on a schedule was turned off")
+        XCTAssertEqual(notice.title, "Deploying on a schedule was turned off.")
         XCTAssertTrue(notice.message.hasPrefix("Section 1 of ICS4U was set to deploy on its own."), notice.message)
 
         let several = CourseRenamer.Outcome(
@@ -187,7 +187,7 @@ final class CourseRenamerTests: XCTestCase {
             newCode: "ICS4U", stoppedScheduledSections: [], unstoppedScheduledSections: [2]
         )
         let notice: CourseRenamer.Notice = try! XCTUnwrap(CourseRenamer.noticeAfterRenaming(outcome))
-        XCTAssertEqual(notice.title, "A scheduled deploy may still run")
+        XCTAssertEqual(notice.title, "A scheduled deploy may still run.")
         XCTAssertTrue(notice.message.contains("may still try to deploy under the old name"), notice.message)
     }
 

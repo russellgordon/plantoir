@@ -134,9 +134,9 @@ public static class UnitWordRenamer
         Rename(plan, course, coursesDirectory, null, null);
 
     /// <summary>
-    /// The rename refused because its record could not be read or written
-    /// (ruling 211.25E): the teacher reads what to do, and the computer's own
-    /// report goes in the activity record.
+    /// The rename refused because its record could not be read or written, or
+    /// nothing could be written beside a page (ruling 211.25E): the teacher
+    /// reads what to do, and the report goes in the activity record.
     /// </summary>
     private static UnitWordRenameProblem RecordNotWritten(string courseCode, string report)
     {
@@ -230,6 +230,10 @@ public static class UnitWordRenamer
             if (error is UndoStepAnotherChangeException another)
                 throw new UnitWordRenameProblem(RefusedForAnotherChange.Said(
                     RefusedForAnotherChange.UnitWord(course.Code, another.ListIsBusy)), 0, 0, false);
+            // A page that is read-only keeps its own sentence, which names the cause.
+            if (error is UndoStepRefusedException { Refusal.Kind: UndoRefusalKind.CouldNotWrite }
+                && error.Message != UndoActionStep.NoPermissionToChangeAFile)
+                throw RecordNotWritten(course.Code, error.Message);
             if (error is UndoStepRefusedException or UndoStepNotMadeException)
                 throw new UnitWordRenameProblem(error.Message, 0, 0, false);
             throw;

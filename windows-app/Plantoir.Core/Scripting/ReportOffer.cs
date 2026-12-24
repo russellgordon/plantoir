@@ -27,6 +27,8 @@ public static class ReportOffer
     public const string SavedTitle = "Your report is saved.";
     /// <summary>Nothing to put in a report (ruling 220.16; <c>problemMessages</c>, <c>nothingToReportYet</c>).</summary>
     public const string NothingToReportYetTitle = "Nothing to report yet";
+    /// <summary>The save itself failed (<c>problemMessages</c>, <c>reportCouldNotBeSaved</c>).</summary>
+    public const string CouldNotBeSavedTitle = "The report could not be saved.";
     public const string DoneButton = "Done";
     public const string ShowInFileExplorerButton = "Show in File Explorer";
 

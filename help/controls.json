@@ -3631,13 +3631,13 @@
    }
   },
   "problemReportCouldNotBeSavedTitle": {
-   "label": "The report could not be saved",
+   "label": "The report could not be saved.",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift"
    },
    "windows": {
-    "label": "The report could not be saved",
-    "file": "windows-app/Plantoir/MainWindow.xaml.cs"
+    "label": "The report could not be saved.",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }
   },
   "problemReportSaveReportButton": {

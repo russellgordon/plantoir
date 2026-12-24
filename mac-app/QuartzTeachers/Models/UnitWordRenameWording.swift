@@ -97,13 +97,16 @@ nonisolated enum UnitWordRenameWording {
         return "Plantoir is part way through renaming to “\(target)”. Finish that first — press Rename with “\(target)” — and then rename again."
     }
 
-    /// The note of a rename under way could not be written, so nothing was
-    /// tried — a rename with no note is one that cannot be recognised if it
-    /// stops. Its own sentence, because "renamed 0 of 3 and could not rename
-    /// Unit 1, Day 1" would blame a page nothing had touched.
+    /// Nothing was renamed, because a place could not be written to (ruling
+    /// 211.25E). The computer's own report goes in the activity record.
     static func problemRecordNotWritten() -> String {
-        return "Nothing was renamed, because the working folder could not be written to. Check that it is available, then try again."
+        return notRenamedTitle + " " + notRenamedWhatToDo
     }
+
+    /// The accepted sentence in two parts, as an alert says it: the title,
+    /// then the smaller text under it (ruling 219.1).
+    static let notRenamedTitle: String = "Nothing was renamed, because the working folder could not be written to."
+    static let notRenamedWhatToDo: String = "Check that it is available, then try again."
 
     /// Links the rename could not follow because their page could not be
     /// written. Said, because the teacher was shown a count and would

@@ -109,7 +109,7 @@
     "couldBeWellAfterTheClassForAMeeting" : "which could be well after the meeting it was meant for.",
     "couldNotBuildBeforeDeploying" : "{course} Section {section} could not be built, so nothing was sent to students. The output is in that section's window in Plantoir.",
     "couldNotUndo" : "Earlier, you {change}, and you have asked me to undo that — but I have not changed anything, because those 2 pages have been edited since. Putting my old copy back would throw away that newer work.",
-    "courseIsAlreadyBeingRevised" : "{course} is already being revised",
+    "courseIsAlreadyBeingRevised" : "{course} is already being revised.",
     "courseIsBeingBuilt" : "Plantoir is building the {course} website right now, for a preview or a deploy, so nothing was changed. Ask again once it has finished.",
     "courseIsBeingBuiltElsewhere" : "{course} is being previewed or deployed somewhere else on this computer right now — by an assistant working from another app, another copy of Plantoir, or a scheduled deploy that is running. Both would build the same pages in the same place, so doing it here as well would spoil both. Try again once that has finished.",
     "courseIsBeingCopied" : "A copy of {course} is being saved in Plantoir. Wait for that to finish, then ask again.",

@@ -271,6 +271,38 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         Assert.False(refused.ChangedTheCourse);
         Assert.Equal(earlier, File.ReadAllBytes(RecordFile));
         Assert.True(File.Exists(OldDayOne));
+        Assert.Contains("the word for a unit was not renamed: ", File.ReadAllText(TrailPath));
+    }
+
+    /// <summary>
+    /// A folder of pages that takes no new file: the accepted sentence (ruling
+    /// 211.25E), the step's own report in the activity record, and nothing changed.
+    /// </summary>
+    [Fact]
+    public void AFolderThatCannotBeWrittenSaysTheAcceptedSentenceAndIsRecorded()
+    {
+        Course course = MakeCourse();
+        UndoForThisProcess list = List();
+        var folder = new DirectoryInfo(ClassFolder);
+        var deny = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+            System.Security.AccessControl.FileSystemRights.CreateFiles, System.Security.AccessControl.AccessControlType.Deny);
+        var rules = folder.GetAccessControl();
+        rules.AddAccessRule(deny);
+        folder.SetAccessControl(rules);
+        UnitWordRenameProblem refused;
+        try { refused = Assert.Throws<UnitWordRenameProblem>(() => Rename(course, list)); }
+        finally
+        {
+            rules.RemoveAccessRule(deny);
+            folder.SetAccessControl(rules);
+        }
+
+        Assert.Equal(UnitWordRenameWording.ProblemRecordNotWritten, refused.Message);
+        Assert.False(refused.ChangedTheCourse);
+        Assert.Equal(DayOne, File.ReadAllText(OldDayOne));
+        Assert.Equal(ConfigBefore, File.ReadAllText(ConfigFile));
+        Assert.Equal(0, RenamedLines());
+        Assert.Contains("the word for a unit was not renamed: ", File.ReadAllText(TrailPath));
     }
 
     /// <summary>

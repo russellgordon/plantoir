@@ -245,7 +245,11 @@ public sealed class TimetableMemory
             // applyRememberTimetable): the section's timetable file, its
             // folder made by the swap, all or none.
             if (!PlanInto(step, workspacePath, courseCode, sectionNumber, dates, source, today))
+            {
+                ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, "the class dates could not be saved: no dates, or dates not to be believed",
+                                   courseCode, sectionNumber);
                 return TimetableWriteOutcome.NotSaved;
+            }
             step.Make();
             return TimetableWriteOutcome.Saved;
         }

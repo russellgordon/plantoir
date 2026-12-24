@@ -336,7 +336,7 @@ public static partial class AssistWording
         $"Available once you finish revising with {assistant}";
 
     /// <summary>The title of the refusal a door gives at click time while the course is held.</summary>
-    public static string CourseIsAlreadyBeingRevised(string course) => $"{course} is already being revised";
+    public static string CourseIsAlreadyBeingRevised(string course) => $"{course} is already being revised.";
 
     /// <summary>The message under <see cref="CourseIsAlreadyBeingRevised"/> when an outside session holds it.</summary>
     public static string FinishTheClaudeSessionFirst(string assistant) =>

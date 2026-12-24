@@ -66,11 +66,11 @@ public class SameWordsAsTheMacTests
     public void TheReportThatCouldNotBeSavedSaysTheMacsSentence()
     {
         string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "App", "ProblemReportCommands.swift"));
-        Match said = Regex.Match(mac, @"""The report could not be saved""\s+alert\.informativeText = """"""\s+(.*?)\s+""""""", RegexOptions.Singleline);
+        Match said = Regex.Match(mac, @"alert\.messageText = couldNotBeSavedTitle\s+alert\.informativeText = """"""\s+(.*?)\s+""""""", RegexOptions.Singleline);
         Assert.True(said.Success, "the Mac's alert is not where it was");
         string sentence = Regex.Replace(said.Groups[1].Value, @"\\\r?\n\s*", "");
         string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
-        Assert.Matches(@"Title = ""The report could not be saved"",\s+Content = """ + Regex.Escape(sentence) + @""",", windows);
+        Assert.Matches(@"Title = ReportOffer\.CouldNotBeSavedTitle,\s+Content = """ + Regex.Escape(sentence) + @""",", windows);
     }
 
     /// <summary>The caption under a club's Short label, held to the Mac's own source too.</summary>

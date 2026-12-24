@@ -118,6 +118,7 @@ enum ProblemReportPresenter {
     static let savedTitle: String = "Your report is saved."
     /// Windows' words too (ruling 220.16; `shared-rules.json` → `problemMessages`).
     static let nothingToReportYetTitle: String = "Nothing to report yet"
+    static let couldNotBeSavedTitle: String = "The report could not be saved."
     static let doneButton: String = "Done"
     static let showInFinderButton: String = "Show in Finder"
 
@@ -362,7 +363,7 @@ enum ProblemReportPresenter {
     static func showCouldNotSave() {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .reportCouldNotBeSaved)
-        alert.messageText = "The report could not be saved"
+        alert.messageText = couldNotBeSavedTitle
         alert.informativeText = """
             Nothing was written. Try saving it somewhere else — your Desktop is \
             usually a safe choice.

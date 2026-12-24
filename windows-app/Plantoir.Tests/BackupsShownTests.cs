@@ -62,7 +62,7 @@ public sealed class BackupsShownTests
 
         string backUpNow = MethodIn(Source("SidebarPane.xaml.cs"), "private async Task BackUpCourse(Course course)");
         AssertInOrder(backUpNow, "await ShowError(alert.Title, alert.Message, waitForTheSlot: true);",
-                      "is backed up", "await ShowWhenTheSlotIsFree(dialog);");
+                      "AlertTitles.BackedUp(course.Code)", "await ShowWhenTheSlotIsFree(dialog);");
         Assert.DoesNotContain("ShowDialogSafelyAsync(", backUpNow);
 
         // Told only once it was answered.
