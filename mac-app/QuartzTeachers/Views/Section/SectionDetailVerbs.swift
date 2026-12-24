@@ -116,7 +116,7 @@ extension SectionDetailView {
             return false
         }
         if let folder = workspace.workspaceURL,
-           CourseActivity.coursePublishIsRunning(folderPath: folder.path, courseCode: course.code) {
+           CourseActivity.courseIsBeingDeployedAtThePress(folderPath: folder.path, courseCode: course.code) {
             return false
         }
         return true

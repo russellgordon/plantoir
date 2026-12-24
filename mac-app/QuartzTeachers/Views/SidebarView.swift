@@ -1196,12 +1196,13 @@ struct SidebarView: View {
         }
     }
 
-    /// Whether a deploy of this course is running from this app.
+    /// Whether a deploy of this course is running, from this app or from
+    /// another program (#1152).
     func isBeingDeployed(_ course: Course) -> Bool {
         guard let folder = workspace.workspaceURL else {
             return false
         }
-        return CourseActivity.coursePublishIsRunning(folderPath: folder.path, courseCode: course.code)
+        return CourseActivity.courseIsBeingDeployed(folderPath: folder.path, courseCode: course.code)
     }
 
     /// Why the course is busy — previewing or publishing, in any window
@@ -1923,12 +1924,16 @@ struct SidebarView: View {
     func sectionVerbItem(
         _ title: String, _ item: SubjectMenuRules.Item, course: Course, sectionNumber: Int, row: SidebarSelection
     ) -> some View {
+        let changesPages: Bool = item != .openInBrowser && item != .stopShowingDeployedFolder
         return Button(title) {
             select(row)
             workspace.sectionVerbRequest = SectionVerbRequest(
                 item: item, courseCode: course.code, sectionNumber: sectionNumber
             )
         }
+        // What changes the course's pages waits for a deploy of it, as the
+        // Section menu's items do (#1152, ruling 202).
+        .disabled(changesPages && isBeingDeployed(course))
         .accessibilityIdentifier("\(item.rawValue)-\(course.code)-section\(sectionNumber)")
     }
 

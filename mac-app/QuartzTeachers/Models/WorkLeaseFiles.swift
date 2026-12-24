@@ -559,6 +559,19 @@ nonisolated enum WorkLeaseFiles {
         return false
     }
 
+    /// Whether one of these leases is a deploy that holds the section, or
+    /// any section when `section` is nil (#1152). Unlike `aDeployHolds`,
+    /// which chooses a sentence, a lease that names no sections counts for
+    /// every section, because it refuses work on every one.
+    static func aDeployIsRunning(among holdings: [Holding], section: Int?) -> Bool {
+        for holding in holdings {
+            if holding.kind.lowercased() == WorkLeaseFiles.publishKind && holding.holds(section: section) {
+                return true
+            }
+        }
+        return false
+    }
+
     /// What an outside assistant's change meets among the other programs'
     /// leases (#433).
     ///

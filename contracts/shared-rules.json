@@ -9836,7 +9836,33 @@
       ],
       "onlyWhenFresh": "The LIST, not the band: an offer older than the course's newest change (app-rules.json -> buildFreshness, hidden entries skipped) may be wrong, so Review… and the menu item open the list saying a preview is needed first. The line itself stays until it is answered or a later build changes the offer. The per-row re-read is the second guard, not the first (plan-review finding 15).",
       "onlyWhenSomethingNew": "The line shows only when the offer holds a page the teacher has not already answered (file-formats.json -> linksChecklistAnswered). Publish and the band's Dismiss answer it; the list's Not Now answers nothing, so the line stays (Russell 2026-12-23, R43-61). A page joining the offer brings the line back, with the teacher's earlier unticks remembered.",
-      "onDemand": "The menu item in the section's menu opens the list whenever an offer exists, band or no band; with a stale offer it says a preview is needed first (wording.needsAPreviewFirst). The band's Review… opens it by the same rule, and is greyed in every case the menu bar's item is greyed for this section: while any section of the course is being deployed by this app, from any window or by the assistant with no window; while a folder of the course, the course itself or its word for a unit is being renamed; while the course is being restored from a backup; and while an Undo or a Redo is moving part of it. One rule answers both (mac: SubjectMenuRules.startOfYearGroupWaits). Dismiss is not greyed.",
+      "deployCases": [
+        {
+          "name": "Nothing is running.",
+          "thisAppDeploysSection": null,
+          "leasesElsewhere": [],
+          "waits": false
+        },
+        {
+          "name": "This app deploys another section of the course.",
+          "thisAppDeploysSection": 2,
+          "leasesElsewhere": [],
+          "waits": true
+        },
+        {
+          "name": "An outside assistant's deploy of the course: it holds a build and a publish lease.",
+          "thisAppDeploysSection": null,
+          "leasesElsewhere": [ "build", "publish" ],
+          "waits": true
+        },
+        {
+          "name": "Another program is only building the course, which is not a deploy.",
+          "thisAppDeploysSection": null,
+          "leasesElsewhere": [ "build" ],
+          "waits": false
+        }
+      ],
+      "onDemand": "The menu item in the section's menu opens the list whenever an offer exists, band or no band; with a stale offer it says a preview is needed first (wording.needsAPreviewFirst). The band's Review… opens it by the same rule, and is greyed in every case the menu bar's item is greyed for this section: while any section of the course is being deployed, by this app (from any window, or by the assistant with no window) or by another program, known by its live publish lease on the course (#1152; deployCases); while a folder of the course, the course itself or its word for a unit is being renamed; while the course is being restored from a backup; and while an Undo or a Redo is moving part of it. One rule answers both (mac: SubjectMenuRules.startOfYearGroupWaits). Dismiss is not greyed.",
       "never": "No line in the band for a course kept for reference, which has no offer."
     },
     "answered": "Publish and the band's Dismiss both record the set of places offered and which were left unticked, in the app's own file (linksChecklistAnswered) - never the build's. Two windows or two copies of the app writing it: the last one wins, which is acceptable because the worst outcome is being offered the same checklist once more (plan-review note 13). Since #385 `leftUnticked` holds only rows whose OWN tick the teacher left off: a row left only because the row it comes under was left is not remembered as unticked, so it comes back ticked the next time that row is ticked (followingARow.answered).",

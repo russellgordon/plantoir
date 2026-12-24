@@ -140,7 +140,7 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
             "the list no longer has opened("
         )
         try FolderRenameRefusesLinksAndGetReadyTests.assert(
-            "courseIsRenamingAFolder(", comesBefore: "coursePublishIsRunning(", in: openedBody
+            "courseIsRenamingAFolder(", comesBefore: "courseIsBeingDeployedAtThePress(", in: openedBody
         )
         try FolderRenameRefusesLinksAndGetReadyTests.assert(
             "courseIsRenamingAFolder(", comesBefore: "ActivityTrail.note(", in: openedBody
