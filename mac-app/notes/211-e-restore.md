@@ -135,3 +135,20 @@ UnitWordRenameRefusesAtTheClickTests, RestoreTrailTests, ModelTests,
 RemoveAndRestoreAskNothingTests, WholeCourseRestoreInTheBackgroundTests,
 PicturesMissingReportTests, PictureNamesWindowsAllowsTests, SafetyCopyHeldFileTests.
 Window: RemoveAndRestoreAskNothingUiTests, WholeCourseRestoreUiTests.
+
+## What was run
+
+- Mac, main Mac, own classes only: 369 tests in 28 classes, 1 failure, not this
+  piece's: `OneSectionRestoreTests.testTheListNamesTheSameFilesTheirOwnersDo`
+  (the product's list has `.cloudflare_sites/section2.address.json`, the test's
+  does not; neither file is changed here). Debug build succeeded.
+- Seen red: the first ten rows of `211-e-mustfail.json` applied together, 11
+  tests failed, but row 5 as it was then did not bite. It was replaced and row 11
+  added; those two were then seen red. Row 12 (a folder name taken) and the four
+  Windows rows have not been run.
+- Three passes under the lock, not two: the first stopped at the base's
+  window test that did not compile.
+- `help/build_help.py --check`: 0 failures.
+- Not run: the whole Mac suite, any window test, `verify.sh`, anything on
+  Windows. Nothing was looked at on screen, so the new sheet and the question
+  without its sentence are unseen.
