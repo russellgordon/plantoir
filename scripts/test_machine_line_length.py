@@ -141,6 +141,9 @@ class TheCapHolds(unittest.TestCase):
             "PLANTOIR_PREFLIGHT_CHANGES: " + json.dumps({"sha256": "f" * 64}),
             # #1011: which section's site has landed, and nothing else.
             "PLANTOIR_SITE_LANDED: " + json.dumps({"course": long_code, "section": 99}),
+            # #870: one folder's place in the course, at the longest a path can be.
+            "PLANTOIR_FOLDER_NOT_OPENED: " + json.dumps({"course": long_code, "section": 99,
+                                                         "folder": "F" * 1024}),
             # #674: counts and a reason, never a page or a name.
             "PLANTOIR_DOWNLOADED: " + json.dumps({"kind": "phet", "course": long_code, "section": 99,
                                                   "downloaded": 99999, "bytes": 99999999999, "seconds": 99999.9}),

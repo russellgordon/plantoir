@@ -11581,6 +11581,75 @@ def ensure_node_dependencies(output_dir: Path, force_npm_install: bool) -> None:
             print(f"🔗 Added {len(added)} library file(s) beside the native modules in the dependencies.")
 
 
+FOLDER_NOT_OPENED_MARKER = "PLANTOIR_FOLDER_NOT_OPENED:"
+
+
+def folder_that_cannot_be_opened(course_dir: Path, section_number: int, excluded_items: dict) -> str | None:
+    """
+    The place in the course, with "/" between names, of the first folder this
+    section's website is made from that cannot be opened, or None
+    (contracts/shared-rules.json -> folderNotOpened.whichFolders, #870).
+
+    Asked of the course folder rather than of the settings' lists: a folder
+    just copied in, which is how one arrives with somebody else's permissions,
+    is in no list yet, and the preflight cannot discover it either.
+    """
+    section_name = f"section{section_number}"
+    left_out = {"": set(excluded_items.get("shared") or []) | {"node_modules", "merged_output"},
+                section_name: set(excluded_items.get("per_section") or [])}
+    waiting = [""]
+    while waiting:
+        place = waiting.pop()
+        folders = []
+        try:
+            with os.scandir(course_dir / place) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        folders.append(entry.name)
+        except OSError:
+            if _its_parent_still_lists(course_dir / place):
+                return place
+            continue
+        inside = []
+        for name in sorted(folders):
+            if _is_hidden(name) or name in left_out.get(place, ()):
+                continue
+            if place == "" and _is_section_folder(name) and name != section_name:
+                continue
+            inside.append(f"{place}/{name}" if place else name)
+        # The next one taken is the last one added.
+        waiting.extend(reversed(inside))
+    return None
+
+
+def _its_parent_still_lists(folder: Path) -> bool:
+    """Whether a folder that could not be opened is there. The error does not
+    say: inside the mac's website builder a closed folder answers "No such
+    file or directory" as often as "Permission denied" (measured, #870)."""
+    try:
+        return folder.name in os.listdir(folder.parent)
+    except OSError:
+        return True
+
+
+def _stop_when_a_folder_cannot_be_opened(course_dir: Path, course_code: str, section_number: int,
+                                         excluded_items: dict, host_os: str) -> None:
+    """A build for deploying goes no further with a folder it cannot open:
+    copying passes over one without a word, and the deploy would take its
+    pages off the website (#870, ruling 209.23)."""
+    place = folder_that_cannot_be_opened(course_dir, section_number, excluded_items)
+    if place is None:
+        return
+    words = contracts.section("shared-rules", "folderNotOpened", "words")
+    print("\n❌ " + words["reason"].replace("{folder}", place.split("/")[-1]))
+    advice = words["advice"].get(host_os)
+    if advice:
+        print("   " + advice)
+    print(machine_line.text(FOLDER_NOT_OPENED_MARKER,
+                            {"course": course_code, "section": section_number, "folder": place}), flush=True)
+    sys.exit(1)
+
+
 def build_section_site(
     course_code: str,
     section_number: int,
@@ -11591,6 +11660,7 @@ def build_section_site(
 
     port: int = 8081,
     report_preflight_changes: str | None = None,
+    host_os: str = "unknown",
 ):
     # A serving run claims its address before it builds anything, and stops
     # in words if another live preview holds it (#835). In the builder only:
@@ -11664,10 +11734,6 @@ def build_section_site(
     if not course_dir.exists():
         print(f"❌ Course folder '{course_code}' not found in {base_dir}")
         return
-    if not (course_dir / section_name).exists():
-        print(f"❌ Section folder '{section_name}' not found in {course_dir}")
-        print("   Tip: run setup.sh again and include this section number in your timetable sections.")
-        return
     if not config_file.exists():
         print(f"❌ course_config.json not found in {course_dir}")
         return
@@ -11679,6 +11745,18 @@ def build_section_site(
     # file: a Save landing mid-build must not give one site two settings.
     build_settings = BuildSettings.read_from(config_file)
     config = build_settings.config
+
+    # Before the section's folder is asked for, which a closed one may answer
+    # as not there, and before the preflight changes anything in the course.
+    # Every --build-only run, not only one marked --for-deploy: a deploy set
+    # for later and the deploys' own rebuilds carry no mark.
+    if build_only:
+        _stop_when_a_folder_cannot_be_opened(course_dir, course_code, section_number,
+                                             config.get("excluded_items") or {}, host_os)
+    if not (course_dir / section_name).exists():
+        print(f"❌ Section folder '{section_name}' not found in {course_dir}")
+        print("   Tip: run setup.sh again and include this section number in your timetable sections.")
+        return
 
     # Validate the requested section number against timetable sections
     allowed_sections = get_allowed_section_numbers(config)
@@ -12597,6 +12675,7 @@ def main():
             build_only=args.build_only,
             port=args.port,
             report_preflight_changes=args.report_preflight_changes,
+            host_os=args.host_os,
         )
     except KeyboardInterrupt:
         # Stop in the app (the ^C it types into the console) and Ctrl-C at a
