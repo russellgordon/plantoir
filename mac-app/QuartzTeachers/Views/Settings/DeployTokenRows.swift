@@ -99,7 +99,7 @@ struct DeployTokenRows: View {
                             .controlSize(.small)
                     } else if isConnected {
                         Image(systemName: "checkmark")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(StatusColour.finished.style)
                             .accessibilityHidden(true)
                     }
                     StatusColour.sentence(panel.statusLine(), wornAs: statusNeedsAttention ? .warning : nil)
