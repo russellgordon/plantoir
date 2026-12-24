@@ -1435,13 +1435,14 @@ public sealed partial class CourseSettingsView : UserControl
         Form.Children.Add(notesRow);
 
         // -------- Class Pages --------
-        // A part of its own between Overall and Deploying, the mac's.
+        // A part of its own between Overall and Deploying, the mac's; Meeting
+        // Pages in a club (#1031).
         // The club's three settings, LOCKED — a label and the value, no
         // control — and only those the course RECORDED (#274, #387; mac #376).
         var clubRows = ClubSettingsRows.Shown(Config);
         if (clubRows.Count > 0)
         {
-            Form.Children.Add(FormBuilders.SectionHeaderWithCaption("Class Pages", null));
+            Form.Children.Add(FormBuilders.SectionHeaderWithCaption(ClassPageSchemes.Say(Config.ClassNoun, "Class Pages", "Meeting Pages"), null));
             var group = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
             AutomationProperties.SetAutomationId(group, "clubLockedRows");
             foreach (var row in clubRows)

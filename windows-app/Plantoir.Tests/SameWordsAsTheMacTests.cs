@@ -23,7 +23,8 @@ public class SameWordsAsTheMacTests
     [InlineData("folderListRemove", "Views/FormBuilders.cs", @"var remove = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
     [InlineData("deployAt", "../Plantoir.Core/Assist/ScheduledDeploy.cs", @"public const string DeployAtLabel = ""WORDS"";")]
     [InlineData("newCourseSheetAdvanced", "Views/NewCourseDialog.cs", @"Header = ""WORDS"",")]
-    [InlineData("courseSettingsClassPagesPart", "Views/CourseSettingsView.xaml.cs", @"if \(clubRows\.Count > 0\)\s+\{\s+Form\.Children\.Add\(FormBuilders\.SectionHeaderWithCaption\(""WORDS"", null\)\);")]
+    [InlineData("courseSettingsClassPagesPart", "Views/CourseSettingsView.xaml.cs", @"if \(clubRows\.Count > 0\)\s+\{\s+Form\.Children\.Add\(FormBuilders\.SectionHeaderWithCaption\(ClassPageSchemes\.Say\(Config\.ClassNoun, ""WORDS"", ")]
+    [InlineData("courseSettingsMeetingPagesPart", "Views/CourseSettingsView.xaml.cs", @"SectionHeaderWithCaption\(ClassPageSchemes\.Say\(Config\.ClassNoun, ""Class Pages"", ""WORDS""\), null\)\);")]
     [InlineData("back", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewBackButton""")]
     [InlineData("forward", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewForwardButton""")]
     [InlineData("reload", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewReloadButton""")]
@@ -56,8 +57,8 @@ public class SameWordsAsTheMacTests
             Assert.True(at >= 0, words + " is gone");
             return at;
         }
-        Assert.True(At("LabeledRow(\"Explain the map on the page\", notesToggle)") < At("SectionHeaderWithCaption(\"Class Pages\", null)"), "Class Pages is inside the overall settings");
-        Assert.True(At("SectionHeaderWithCaption(\"Class Pages\", null)") < At("SectionHeaderWithCaption(\"Deploying\", null)"), "Class Pages is after Deploying");
+        Assert.True(At("LabeledRow(\"Explain the map on the page\", notesToggle)") < At("SectionHeaderWithCaption(ClassPageSchemes.Say(Config.ClassNoun, \"Class Pages\""), "Class Pages is inside the overall settings");
+        Assert.True(At("SectionHeaderWithCaption(ClassPageSchemes.Say(Config.ClassNoun, \"Class Pages\"") < At("SectionHeaderWithCaption(\"Deploying\", null)"), "Class Pages is after Deploying");
     }
 
     /// <summary>The report alert's sentence is in neither shared table: held to the Mac's own source.</summary>
