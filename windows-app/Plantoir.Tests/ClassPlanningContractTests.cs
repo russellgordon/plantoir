@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Mcp;
 
 namespace Plantoir.Tests;
 
@@ -425,6 +426,77 @@ public class ClassPlanningContractTests
             Assert.True(expect == PublishPlan.UnitNamed(c["title"]!.ToString(), naming),
                 $"wholeUnit “{c["title"]}” ({naming.Scheme}, {naming.Word}): expected {expect?.ToString() ?? "null"}.");
         }
+    }
+
+    /// <summary>
+    /// <c>publishingAClassByItsDate</c> (ruling 222.4): every class of the day
+    /// is planned, through the Section menu's own tool and the table its
+    /// dialog draws; then published, and the dates read from the files. MUST
+    /// FAIL with only the first class planned, and with two refused.
+    /// </summary>
+    [Fact]
+    public async Task PublishingAClassByItsDate_MatchesContract()
+    {
+        var doc = ContractLoader.LoadJson("class-planning.json");
+        var cases = doc["publishingAClassByItsDate"]!["cases"]!.AsArray();
+        Assert.Equal(5, cases.Count);
+        foreach (var c in cases)
+        {
+            string name = c!["name"]!.ToString();
+            string day = c["day"]!.ToString();
+            string folder = Directory.CreateTempSubdirectory("contract-by-date").FullName;
+            try
+            {
+                var naming = new ClassPageNaming(c["unitWord"]?.ToString(), ClassPageSchemes.Reading(c["classPageScheme"]?.ToString()));
+                ScratchCourse(folder, naming, new JsonArray(), timetable: null);
+                var workspace = new AssistWorkspace(folder, new FakeLauncher(), undo: new UndoHistory()) { Surface = AssistSurface.Menu };
+                string courseDir = Path.Combine(folder, "courses", "ICS3U");
+                var files = new Dictionary<string, string>();
+                void Write(JsonNode page, string place, string visibleKey, string dateKey)
+                {
+                    string title = page["title"]!.ToString();
+                    var links = (page["links"]?.AsArray() ?? new JsonArray()).Select(link => $"[[{link}]]");
+                    files[title] = Path.Combine(courseDir, place, title + ".md");
+                    Directory.CreateDirectory(Path.GetDirectoryName(files[title])!);
+                    File.WriteAllText(files[title],
+                        $"---\ntitle: {title}\n{visibleKey}: {(page["visible"]!.GetValue<bool>() ? "true" : "false")}\n" +
+                        $"{dateKey}: {page["date"]}T07:00:00.000-0400\n---\n\n{string.Join(" ", links)}\n");
+                }
+                foreach (var page in c["classes"]!.AsArray()) Write(page!, Path.Combine("section1", "All Classes"), "publish", "created");
+                foreach (var page in c["pages"]!.AsArray()) Write(page!, "Concepts", "publishForSection1", "createdSection1");
+
+                var course = workspace.Course("ICS3U");
+                var tools = new PlantoirTools(workspace);
+                var answer = tools.PlanPublishClassOn("ICS3U", 1, day);
+                var table = AssistToolAnswer.FromResult(answer.Detail(), answer.Meta).PlanTable;
+
+                if (c["expectNoClassThatDay"]?.GetValue<bool>() == true)
+                {
+                    Assert.Null(table);
+                    Assert.Throws<AssistRefusal>(() => workspace.ClassesOn(course, 1, DateOnly.Parse(day, System.Globalization.CultureInfo.InvariantCulture)));
+                    continue;
+                }
+
+                var named = workspace.ClassesOn(course, 1, DateOnly.Parse(day, System.Globalization.CultureInfo.InvariantCulture))
+                    .Select(path => Path.GetFileNameWithoutExtension(path)).ToList();
+                Assert.True(Titles(c["expectNamed"]!).SequenceEqual(named), $"{name}: named {string.Join(" | ", named)}");
+                Assert.True(table is not null, $"{name}: no plan: {answer.Summary()}");
+                var changing = table!.Rows.Where(row => row.Change == PlanTable.Change.WillBecomeVisible)
+                    .Select(row => row.Title).ToList();
+                Assert.True(Titles(c["expectWillBePublished"]!).SequenceEqual(changing), $"{name}: plans {string.Join(" | ", changing)}");
+
+                await tools.PublishClassOn("ICS3U", 1, day, new Progress<ModelContextProtocol.ProgressNotificationValue>(_ => { }),
+                                           default, preview: false);
+                foreach (string title in changing)
+                    Assert.True(File.ReadAllText(files[title]).Contains(": true\n", StringComparison.Ordinal), $"{name}: {title} is still hidden");
+                foreach (var (title, date) in c["expectDates"]!.AsObject())
+                    Assert.True(File.ReadAllText(files[title]).Contains($"createdSection1: {date}T", StringComparison.Ordinal),
+                        $"{name}: {title} does not have {date}");
+            }
+            finally { try { Directory.Delete(folder, recursive: true); } catch { } }
+        }
+
+        static List<string> Titles(JsonNode list) => list.AsArray().Select(title => title!.ToString()).ToList();
     }
 
     /// <summary><c>insertion.numberedPosition</c>: the frozen unit/atDay read into one number.</summary>

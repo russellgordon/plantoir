@@ -106,6 +106,40 @@ public sealed class ClubNounTests : IDisposable
     }
 
     /// <summary>
+    /// Two meetings on one day (ruling 222.4), the first linking to the second
+    /// and to a hidden third: the card lists both, leaves only the third as it
+    /// is, and never says class to the club's teacher. The answer is the
+    /// club's own. MUST FAIL with the third said in the class form.
+    /// </summary>
+    [Fact]
+    public async Task TwoMeetingsOnOneDayAreBothPlannedInTheClubsWord()
+    {
+        var tools = Club("meeting");
+        string meetings = Path.Combine(_folder, "courses", "ICS3U", "section1", "All Classes");
+        void Meeting(string title, string date, string body) => File.WriteAllText(Path.Combine(meetings, title + ".md"),
+            $"---\ntitle: {title}\npublish: false\ncreated: {date}T07:00:00.000-0400\n---\n\n{body}\n");
+        Meeting("Week 1", "2025-09-18", "Today: [[Week 2]] and [[Week 3]]");
+        Meeting("Week 2", "2025-09-18", "Later that day");
+        Meeting("Week 3", "2025-10-02", "Next");
+
+        var plan = tools.PlanPublishClassOn("ICS3U", 1, "2025-09-18");
+
+        Assert.True(plan.Meta?[AssistToolAnswer.IsPlanKey]?.GetValue<bool>());
+        Assert.Contains("“Week 1” ", TeacherCopy(plan));
+        Assert.Contains("“Week 2” ", TeacherCopy(plan));
+        Assert.Contains(AssistWording.LinkedClassWasLeftAloneForAMeeting(new[] { "Week 3" }), TeacherCopy(plan));
+        Assert.DoesNotMatch(SaysClass, TeacherCopy(plan));
+
+        var published = await tools.PublishClassOn("ICS3U", 1, "2025-09-18",
+            new Progress<ModelContextProtocol.ProgressNotificationValue>(_ => { }), default, preview: false);
+
+        Assert.Equal(AssistWording.PublishedTheClassOnForAMeeting("2025-09-18"), TeacherCopy(published));
+        Assert.Contains("publish: true", File.ReadAllText(Path.Combine(meetings, "Week 1.md")));
+        Assert.Contains("publish: true", File.ReadAllText(Path.Combine(meetings, "Week 2.md")));
+        Assert.Contains("publish: false", File.ReadAllText(Path.Combine(meetings, "Week 3.md")));
+    }
+
+    /// <summary>
     /// #1031: the dates read back and recorded, and a day with no page, in a
     /// club's own word on the teacher's copy; the model's is the ordinary
     /// course's, byte for byte.
