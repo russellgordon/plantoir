@@ -148,6 +148,19 @@ def is_a_folder_kept_by_undo(name: str) -> bool:
     return _FOLDER_KEPT_BY_UNDO.fullmatch(folded(name)) is not None
 
 
+def is_in_what_undo_keeps(relative_path: str) -> bool:
+    """
+    Whether a FILE's path relative to the course folder is a copy Undo keeps,
+    or is anywhere inside a folder Undo keeps. The "— Edited" fingerprint's
+    rule 3 asks it (`section_fingerprint.py`, ruling 218.4).
+    """
+    parts = relative_path.replace("\\", "/").split("/")
+    for folder_name in parts[:-1]:
+        if is_a_folder_kept_by_undo(folder_name):
+            return True
+    return is_a_copy_kept_by_undo(parts[-1])
+
+
 def is_how_i_teach_or_its_version(name: str) -> bool:
     """The page itself, or a version of it kept by Undo: what the build's
     How I Teach sentence and marker speak of."""
