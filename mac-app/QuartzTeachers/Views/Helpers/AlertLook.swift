@@ -15,6 +15,7 @@ import SwiftUI
 nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
 
     case quitWhileWorkIsUnderWay
+    case quitWhileAPasswordIsChanging
     case deleteTheNewWebsiteToo
     case newWebsiteWasNotDeleted
     case closeObsidianBeforeUndoOrRedo
@@ -63,6 +64,7 @@ nonisolated enum ProblemMessage: String, CaseIterable, Sendable {
     case todaysClassQuestion
     case frontPageNotChanged
     case anotherChangeReachedTheFrontPage
+    case previewDidNotAppear
     case cannotPreviewYet
     case cannotDeployYet
     case whatARepairDid

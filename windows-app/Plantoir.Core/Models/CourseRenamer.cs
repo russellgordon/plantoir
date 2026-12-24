@@ -13,6 +13,9 @@ public static class CourseRenamer
     /// <summary>The action key of Rename Course's one step (<c>renameCourse</c>, #899 Win-26).</summary>
     internal const string RenameCourseActionKey = "renameCourse";
 
+    /// <summary>The title when a course could not be renamed, the mac's words too (ruling 220.16; <c>problemMessages</c>, <c>couldNotRename</c>).</summary>
+    public const string CouldNotRenameTitle = "Could not rename course";
+
     public sealed record Outcome(
         string NewCode,
         IReadOnlyList<int> StoppedScheduledSections,

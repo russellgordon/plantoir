@@ -520,8 +520,9 @@ extension AppDelegate {
     /// from the list after it is added: Quit Anyway none, Cancel Escape.
     @MainActor
     static func quitAlert(about workUnderWay: String) -> NSAlert {
+        let changesAPassword: Bool = QuitConfirmation.aPasswordIsChanging()
         let alert: NSAlert = NSAlert()
-        alert.wearLook(of: .quitWhileWorkIsUnderWay)
+        alert.wearLook(of: changesAPassword ? .quitWhileAPasswordIsChanging : .quitWhileWorkIsUnderWay)
         alert.messageText = QuitConfirmation.title(about: workUnderWay)
         alert.informativeText = QuitConfirmation.explanation()
         // A row for each thing when several kinds of work are under way

@@ -4690,7 +4690,7 @@
      "revisitAfter": [],
      "opensFrom": [
       "alert: what to include (NSAlert, ProblemReportCommands.askWhatToInclude)",
-      "alert: there is nothing to report yet (NSAlert)",
+      "alert: nothing to report yet (NSAlert)",
       "alert: the report could not be saved (NSAlert)"
      ],
      "assistant": false,

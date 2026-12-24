@@ -1161,7 +1161,13 @@ struct SectionDetailView: View {
             } message: {
                 Text(previewAlertMessage)
             }
-            .alertLook(.todaysClassQuestion, .frontPageNotChanged, .anotherChangeReachedTheFrontPage, .cannotPreviewYet)
+            .alertLook(
+                .todaysClassQuestion,
+                .frontPageNotChanged,
+                .anotherChangeReachedTheFrontPage,
+                .previewDidNotAppear,
+                .cannotPreviewYet
+            )
             .alert("Cannot Deploy Yet", isPresented: deployRefusalBinding) {
                 // Never for a missing account or token (#1129): Deploy is
                 // greyed for those, and the banner says why.

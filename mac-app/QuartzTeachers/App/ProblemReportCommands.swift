@@ -116,6 +116,8 @@ enum ProblemReportPresenter {
         Save the report first. Plantoir will then help you send it.
         """
     static let savedTitle: String = "Your report is saved"
+    /// Windows' words too (ruling 220.16; `shared-rules.json` → `problemMessages`).
+    static let nothingToReportYetTitle: String = "Nothing to report yet"
     static let doneButton: String = "Done"
     static let showInFinderButton: String = "Show in Finder"
 
@@ -346,7 +348,7 @@ enum ProblemReportPresenter {
     static func showNothingYet() {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .nothingToReportYet)
-        alert.messageText = "There is nothing to report yet"
+        alert.messageText = nothingToReportYetTitle
         alert.informativeText = """
             Plantoir keeps a note of the things it does for you, and it has not \
             done anything yet. Try what went wrong once more, then make the \
