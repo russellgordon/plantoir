@@ -316,7 +316,13 @@ final class UndoSweepFindingsTests: XCTestCase {
             "add_next_class", with: ["duplicate": "Unit 1, Day 1"], on: made.runner
         )
 
-        XCTAssertTrue(outcome.summary.hasPrefix("Nothing was changed"), outcome.summary)
+        // The list is no page, so there is none to name: the contract's title
+        // and `nothingChanged` alone (#1068, `undo.savesOfSeveralPages`).
+        let rules: [String: Any] = try XCTUnwrap(UndoContractReplay.undoBlock()["savesOfSeveralPages"] as? [String: Any])
+        let wording: [String: String] = try XCTUnwrap(rules["wording"] as? [String: String])
+        let title: String = try XCTUnwrap(wording["duplicated"])
+        let nothingChanged: String = try XCTUnwrap(wording["nothingChanged"])
+        XCTAssertEqual(outcome.summary, title + " " + nothingChanged)
         XCTAssertFalse(outcome.summary.contains("is waiting on that day"), outcome.summary)
         XCTAssertEqual(UndoActionStepsTests.pages(of: made.course), before)
     }
