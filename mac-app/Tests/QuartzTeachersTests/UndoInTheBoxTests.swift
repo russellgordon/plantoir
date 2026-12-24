@@ -92,6 +92,28 @@ final class UndoInTheBoxTests: XCTestCase {
         }
     }
 
+    /// What the Class Dates box is given.
+    @Observable
+    final class Dates {
+
+        // MARK: - Stored properties
+
+        var typed: String = ""
+    }
+
+    struct DatesPage: View {
+
+        // MARK: - Stored properties
+
+        @Bindable var dates: Dates
+
+        // MARK: - Body
+
+        var body: some View {
+            ClassDatesTextBox(text: $dates.typed, accessibilityName: "Dates", identifier: "datesBox")
+        }
+    }
+
     // MARK: - Stored properties
 
     static let courseName: Box = Box(key: "course_name", holds: "Robotics")
@@ -798,6 +820,129 @@ final class UndoInTheBoxTests: XCTestCase {
 
     func testUndoInTheFooterThenQuit() throws {
         try checkUndoThenQuit(UndoInTheBoxTests.footer)
+    }
+
+    // MARK: - Undo never asks for text that is gone (#1155)
+
+    /// One box, in a window of its own.
+    struct OneBoxPage: View {
+
+        // MARK: - Stored properties
+
+        @State var name: String = ""
+
+        // MARK: - Body
+
+        var body: some View {
+            TextField("", text: $name)
+                .borderedTextField()
+                .frame(width: 300)
+        }
+    }
+
+    /// The one box of a window, once it is drawn.
+    func theOnlyBox(in window: NSWindow) throws -> NSView {
+        try wait("the box is drawn", until: { return !boxes(in: window.contentView).isEmpty })
+        return try XCTUnwrap(boxes(in: window.contentView).first)
+    }
+
+    /// Runs the main actor's other work until `isTrue`, so that a closed
+    /// window is really let go of.
+    func waitForRelease(_ what: String, until isTrue: @escaping () -> Bool) async throws {
+        let end: Date = Date().addingTimeInterval(10)
+        while Date() < end {
+            if isTrue() {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTFail("never happened: " + what)
+    }
+
+    /// Opens a window, types in its box, and closes it with the keyboard
+    /// still in the box. Hands back who can say whether the window is gone.
+    func closeAWindowBeingTypedIn() throws -> () -> Bool {
+        let window: NSWindow = shown(OneBoxPage(), size: NSSize(width: 400, height: 200))
+        let field: NSView = try theOnlyBox(in: window)
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.insertText("ics3u.school.ca", replacementRange: editor.selectedRange())
+        window.orderOut(nil)
+        window.close()
+        return { [weak window] in
+            return window == nil
+        }
+    }
+
+    /// SwiftUI's fields share one field editor in every window. The typing of
+    /// a box whose window went with the edit unfinished is not the next box's
+    /// to undo.
+    func testABoxHasNoUndoOfTheTypingInAClosedWindow() async throws {
+        let isGone: () -> Bool = try closeAWindowBeingTypedIn()
+        try await waitForRelease("the first window is let go of", until: isGone)
+
+        let window: NSWindow = shown(OneBoxPage(), size: NSSize(width: 400, height: 200))
+        defer {
+            window.makeFirstResponder(nil)
+            window.orderOut(nil)
+            window.close()
+        }
+        let field: NSView = try theOnlyBox(in: window)
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor: NSTextView = try XCTUnwrap(window.firstResponder as? NSTextView)
+        XCTAssertEqual(editor.undoManager?.canUndo, false, "there is something to undo before the first letter")
+        try type("Robotics", into: editor)
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, "")
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, "")
+    }
+
+    /// The footer changed by something else while it is being typed in: the
+    /// typing is gone, so neither Undo nor Redo has any of it.
+    func checkTheFooterSetByCode(thenChoose action: String, line: UInt = #line) throws {
+        let footer: Box = UndoInTheBoxTests.footer
+        let course: Course = try makeClub()
+        let window: NSWindow = settingsForm(of: course)
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let editor: NSTextView = try typeTwiceAndUndoOnce(in: footer, of: course, in: window)
+        course.configuration.footerHTML = "x"
+        try wait("the box shows the new footer", until: { return editor.string == "x" })
+        choose(action, in: editor)
+        XCTAssertEqual(editor.string, "x", "the box", line: line)
+        XCTAssertEqual(course.configuration.footerHTML, "x", "the form", line: line)
+
+        try type("yz", into: editor)
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, "x", "what is typed after it can be undone", line: line)
+    }
+
+    func testUndoAfterTheFooterIsSetByCode() throws {
+        try checkTheFooterSetByCode(thenChoose: "undo")
+    }
+
+    func testRedoAfterTheFooterIsSetByCode() throws {
+        try checkTheFooterSetByCode(thenChoose: "redo")
+    }
+
+    /// The Class Dates box, whose text view is Plantoir's own.
+    func testUndoAfterTheDatesBoxIsSetByCode() throws {
+        let dates: Dates = Dates()
+        let window: NSWindow = shown(DatesPage(dates: dates), size: NSSize(width: 400, height: 200))
+        defer {
+            window.orderOut(nil)
+            window.close()
+        }
+        let editor: NSTextView = try XCTUnwrap(try theOnlyBox(in: window) as? NSTextView)
+        XCTAssertTrue(window.makeFirstResponder(editor))
+        try type("2027-02-01", into: editor)
+        dates.typed = "x"
+        try wait("the box shows the new dates", until: { return editor.string == "x" })
+        choose("undo", in: editor)
+        XCTAssertEqual(editor.string, "x")
     }
 
     // MARK: - New Course
