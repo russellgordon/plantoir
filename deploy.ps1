@@ -844,6 +844,107 @@ function Stop-WhileThisSectionDeploys([string]$Course, [string]$Section, [string
 # --logout, which deploy nothing; --help has already exited.
 if (-not $RESET_TOKEN) { Stop-WhileThisSectionDeploys $COURSE_CODE ([string]$SECTION_NUM) 'deploy' }
 
+# >>> WORK LEASE BLOCK >>>
+# ---- This run holds its section while it works (#956, #962 / mac #829) ----
+# deploy.sh's block, in PowerShell: a run that deploys one section writes a
+# build and a publish lease for its own process (contracts/file-formats.json
+# -> workLease; the rule and its cases are contracts/shared-rules.json ->
+# workLeases.launcherLeases) and gives both back in the finally at the end of
+# this script, which every exit, error and Ctrl+C below passes through. A run
+# that is ended outright gives nothing back; its leases then name a process
+# that is gone, and every reader ignores them at once. When a Plantoir window's
+# deploy or its assistant server started that run, it removes the two files
+# itself; for Undo's upload of one page and a scheduled deploy they stay.
+#
+# Taken whoever starts it. The Plantoir that started this run reads them as its
+# own (WorkLease.HolderIsOwn), and when that Plantoir has ended they are another
+# program's, so the window builds and deploys nothing until this run ends too.
+#
+# Taking them and giving them back each write a line on the trail, left out
+# while the Plantoir that started this run is running (it hands its process id
+# in PLANTOIR_LEASES_HELD_BY): its own "started deploy" line is that deploy's
+# record. When it has ended by the time they are given back, the second line is
+# written after all.
+$script:WORK_LEASES_TAKEN = @()
+$script:WORK_LEASE_FOLDERS_MADE = @()
+$script:WORK_LEASE_PLACE = ''
+$script:WORK_LEASE_APP = $null
+
+# A start as WorkLease.StartMoment writes it: seconds since 1970, a dot, six digits.
+function Get-StartMoment([DateTime]$Started) {
+  $ticks = $Started.ToUniversalTime().Ticks - 621355968000000000
+  $rest = $ticks % 10000000
+  return ('{0}.{1:D6}' -f [long](($ticks - $rest) / 10000000), [long](($rest - $rest % 10) / 10))
+}
+
+# The program HELD_BY names, as its id and start, or $null when none is running.
+# The start tells it from a later program that was handed the same id.
+function Get-PlantoirThatStartedThisRun([string]$HeldBy) {
+  $id = 0
+  if ($HeldBy -notmatch '^[0-9]+$' -or -not [int]::TryParse($HeldBy, [ref]$id) -or $id -le 0) { return $null }
+  $app = Get-Process -Id $id -ErrorAction SilentlyContinue
+  if (-not $app) { return $null }
+  $started = ''
+  try { if ($app.HasExited) { return $null } } catch {}
+  try { $started = Get-StartMoment $app.StartTime } catch {}
+  return ('{0} {1}' -f $id, $started)
+}
+
+# A failure never stops the deploy: the guard above is what refuses an overlap.
+function Enter-WorkLeases([string]$Course, [string]$Section, [string]$HeldBy) {
+  $courses = Join-Path $ScriptDir 'courses'
+  if ($Course -match '[\\/]' -or -not (Test-Path -LiteralPath $courses -PathType Container)) { return }
+  try {
+    # A start that cannot be read means no lease, rather than one that would be
+    # judged on its name alone.
+    $me = Get-Process -Id $PID
+    $start = Get-StartMoment $me.StartTime
+    $moment = [DateTime]::UtcNow.ToString('o', [Globalization.CultureInfo]::InvariantCulture)
+    $body = (@($PID, $me.ProcessName, $moment, $start, '', ("sections {0}={1}" -f $Section, $moment)) -join "`n") + "`n"
+    $internal = Join-Path $courses '.internal'
+    $activity = Join-Path $internal 'activity'
+    foreach ($folder in @($internal, $activity)) {
+      if ([IO.Directory]::Exists($folder)) { continue }
+      $null = [IO.Directory]::CreateDirectory($folder)
+      $script:WORK_LEASE_FOLDERS_MADE = @($folder) + $script:WORK_LEASE_FOLDERS_MADE
+    }
+    foreach ($kind in @('build', 'publish')) {
+      $lease = Join-Path $activity ("{0}.{1}.{2}.lease" -f $Course, $kind, $PID)
+      $beside = $lease + '.writing'
+      try {
+        [IO.File]::WriteAllText($beside, $body, (New-Object System.Text.UTF8Encoding($false)))
+        # One an ended run with this same id left behind.
+        if ([IO.File]::Exists($lease)) { [IO.File]::Delete($lease) }
+        [IO.File]::Move($beside, $lease)
+        $script:WORK_LEASES_TAKEN += $lease
+      } catch { try { [IO.File]::Delete($beside) } catch {} }
+    }
+  } catch {}
+  if ($script:WORK_LEASES_TAKEN.Count -eq 0) { return }
+  $script:WORK_LEASE_PLACE = '{0}/{1}' -f $Course, $Section
+  $script:WORK_LEASE_APP = Get-PlantoirThatStartedThisRun $HeldBy
+  if (-not $script:WORK_LEASE_APP) {
+    # activityTrail.mustRecord -> "task started" -> launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection
+    Write-TrailLine ("{0} {1} a deploy running outside Plantoir is holding this section while it works" -f $script:WORK_LEASE_PLACE, [char]0x00B7)
+  }
+}
+
+function Exit-WorkLeases {
+  foreach ($lease in $script:WORK_LEASES_TAKEN) { try { [IO.File]::Delete($lease) } catch {} }
+  $script:WORK_LEASES_TAKEN = @()
+  # Only the folders this run made, innermost first, and only when empty.
+  foreach ($folder in $script:WORK_LEASE_FOLDERS_MADE) { try { [IO.Directory]::Delete($folder) } catch {} }
+  $script:WORK_LEASE_FOLDERS_MADE = @()
+  if (-not $script:WORK_LEASE_PLACE) { return }
+  $app = $script:WORK_LEASE_APP
+  if (-not $app -or (Get-PlantoirThatStartedThisRun ($app -split ' ')[0]) -cne $app) {
+    # activityTrail.mustRecord -> "task finished" -> launcherLineWhenItLetsItsSectionGo
+    Write-TrailLine ("{0} {1} the deploy running outside Plantoir has ended, and this section is free again" -f $script:WORK_LEASE_PLACE, [char]0x00B7)
+  }
+  $script:WORK_LEASE_PLACE = ''
+}
+# <<< WORK LEASE BLOCK <<<
+
 # Where a --to-folder value publishes, resolved ONCE against the working
 # folder (#304), or $null when it cannot be told. A plain relative name
 # ("out site", "Sites\x") is taken from the working folder, as deploy.sh
@@ -985,7 +1086,10 @@ function Invoke-BuildFirstWhenAsked([string]$Python) {
   $previewExtra = @()
   if ($NON_INTERACTIVE) { $previewExtra += '--non-interactive' }
   if ($REPORT_PREFLIGHT_CHANGES) { $previewExtra += @('--report-preflight-changes', $REPORT_PREFLIGHT_CHANGES) }
-  & ".\preview.bat" $COURSE_CODE $SECTION_NUM "--build-only" @previewExtra
+  # preview.ps1 itself, never preview.bat: on Ctrl+C (the app's Cancel) cmd.exe
+  # asks "Terminate batch job (Y/N)?" and waits for an answer nobody gives, so
+  # this script never reached its finally and its leases stayed (#962, measured).
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptDir 'preview.ps1') $COURSE_CODE $SECTION_NUM "--build-only" @previewExtra
   if ($LASTEXITCODE -eq 3) {
     # Passed straight through, because 3 means one thing: a question went
     # unanswered. A caller that saw 1 here would tell the teacher their
@@ -1281,6 +1385,13 @@ if (-not (Test-Path -LiteralPath $COURSE_DIR_HOST)) {
   }
   exit 1
 }
+
+# From here to the end of the script this run holds its section (the WORK LEASE
+# BLOCK above); the finally on the last lines gives it back on every way out.
+# After the refusal above, so a mistyped course takes nothing, and not for
+# --reset-token or --logout, which deploy nothing.
+try {
+if (-not $RESET_TOKEN) { Enter-WorkLeases $COURSE_CODE ([string]$SECTION_NUM) $env:PLANTOIR_LEASES_HELD_BY }
 
 # BEGIN Built site looked for
 # The one page (#1071 D4c) needs no built site, so none is looked for (deploy.sh's same skip).
@@ -1929,3 +2040,4 @@ if ($NATIVE_RUNTIME) {
   exit $nativeExit
 }
 # END Native deploy run
+} finally { Exit-WorkLeases }

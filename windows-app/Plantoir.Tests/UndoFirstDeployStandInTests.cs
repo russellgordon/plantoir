@@ -257,6 +257,28 @@ public sealed class UndoFirstDeployStandInTests : IDisposable
         Assert.Equal("held", File.ReadAllText(marker).Trim());
     }
 
+    /// <summary>
+    /// The upload's <c>deploy.ps1</c> is told that this Plantoir started it
+    /// (#962), so it does not write on the trail that a deploy is running
+    /// outside Plantoir.
+    /// </summary>
+    [Fact]
+    public void TheUploadIsToldWhichPlantoirStartedIt()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        Directory.CreateDirectory(_builds);
+        string said = Path.Combine(Path.GetDirectoryName(_builds)!, "started-by.txt");
+        string stub = Path.Combine(Path.GetDirectoryName(_builds)!, "stub-says-who.cmd");
+        File.WriteAllText(stub, "@echo off\r\n>\"" + said + "\" echo %PLANTOIR_LEASES_HELD_BY%\r\nexit /b 0\r\n");
+        var host = new UndoWebsiteHostOverHttps(() => "", new UndoWebsiteSecrets(target => null),
+                                                launcher: new UndoOnePageLauncher("cmd.exe", ["/d", "/c", stub], (destination, refusal) => { }));
+        UndoOnePage page = UndoOnePage.For(Netlify, _scribe.FullPath("A", "."), folder => _builds)!;
+        Assert.True(page.Make());
+        try { host.StandIn("netlify", "s-1", page); }
+        finally { page.Remove(); }
+        Assert.Equal(Environment.ProcessId.ToString(), File.ReadAllText(said).Trim());
+    }
+
     // ---- #1071 D4c2: the one page is recorded, and Redo judges by it ---------------
 
     /// <summary>As the Edit menu's Redo: read ahead (nothing stood in) before the lock, then the door.</summary>

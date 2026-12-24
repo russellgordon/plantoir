@@ -304,6 +304,33 @@ public class PreviewWaitWakesOnTheRunTests : IDisposable
         Assert.True(runner.WaitUntilFinished().IsCompleted, "a run that ended long ago is still waited for");
     }
 
+    /// <summary>
+    /// A window whose handler fails while the run's last output is shown: the
+    /// run is over all the same, and nobody is left waiting for it.
+    /// </summary>
+    [Fact]
+    public async Task ARunWhoseLastOutputCannotBeShownStillEnds()
+    {
+        var runner = new ScriptRunner();
+        // The unfinished escape is held back, and shown only by the finish.
+        runner.StageAsRunningForCapture(Array.Empty<TaskMilestone>(), "building\n\u001b[");
+        Task<bool> waiting = runner.WaitUntilFinished();
+        bool hasFailed = false;
+        runner.PropertyChanged += (sender, change) =>
+        {
+            if (change.PropertyName != nameof(ScriptRunner.Transcript) || hasFailed) return;
+            hasFailed = true;
+            throw new InvalidOperationException("the view failed");
+        };
+
+        Assert.Throws<InvalidOperationException>(() => runner.FinishRunNumber(runner.CurrentRunNumber, 0));
+
+        Assert.True(hasFailed);
+        Assert.False(runner.IsRunning);
+        Assert.True(waiting.IsCompleted, "the run ended and its wait did not");
+        Assert.True(await waiting);
+    }
+
     /// <summary>A handler of one run's end starts a run that cannot start: its wait says so, not how the last one ended.</summary>
     [Fact]
     public async Task ARunThatCannotStartFromAHandlerIsNotAnsweredWithTheLastRunsEnd()

@@ -362,6 +362,7 @@ internal static class NamedGapLedger
     /// A held case must still be decided opposite to <c>expect</c>, and the
     /// number met must equal the entries; every other case is decided exactly.
     /// </summary>
+    internal const string DeployHeldElsewhereCases = "shared-rules.json → returningToASectionMidDeploy.heldElsewhere.cases";
     internal const string LeaseLivenessCases = "shared-rules.json → workLeases.liveness.cases";
 
     /// <summary>
@@ -616,8 +617,6 @@ internal static class NamedGapLedger
     private const string Reason920 = "the invented sample names on the surname and website-address sheets (the mac's #891) are #920's piece of v2.0.0, with the colour pickers and the switch; until it lands Windows' sheets carry the older example names, which name nothing a teacher acts on";
     private const string Reason921 = "Settings ▸ Deploying, the tokens checked before they are saved and the Cloudflare token's end date (the mac's #696), are #921's piece of v2.0.0; until it lands Windows shows no end date and warns of none, so its older words for the TTL step are the true ones, and it records, says and explains none of the pane's events, problems or refusals";
     private const string Reason936 = "PhET simulations and the kept-downloads folder (the mac's #674) are #936's piece of v2.0.0; until it lands Windows reads no PLANTOIR_DOWNLOADED: line, explains no stop for a simulation (the raw output is shown) and has no Science simulation row on the Problems tab";
-    // The same hold, after the mac's stack 13 (956defd43, #800, #829, #897 piece B, #904).
-    private const string Reason829 = "a lease whose start is in WHOLE seconds, compared on whole seconds (the one deploy.sh writes since the mac's #829), is #956's piece of v2.0.0 (Windows' issue for the mac's #829, now closed); until it lands nothing on Windows writes such a lease (deploy.ps1 takes none yet, and this app's own leases carry the start to the microsecond), so no hold here is read as gone this way";
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
     private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
@@ -903,8 +902,8 @@ internal static class NamedGapLedger
              "GitHub #696, the paste rule (deployTokens.paste), in deploy.ps1's shape"),
         Owed(SectionProblemKinds, 936, V200, Reason936, "phetSimulationsNotReady"),
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
-        Owed(LeaseLivenessCases, 956, V200, Reason829,
-             "#829: a deploy typed in Terminal - bash, its start in whole seconds - is alive while that bash runs"),
+        Owed(DeployHeldElsewhereCases, 868, V200, Reason868Sections,
+             "another program deploys a SIBLING section, and its leases say so", "another program previews a sibling section"),
         // Stack 14 (dev 39d83a0a7), folded into the same hold on 2026-11-18.
         Owed(ActivityTrailEvents, 901, V200, Reason901, "site leaves off files no published page uses"),
         Owed(FailureExplanationCases, 901, V200, Reason901,

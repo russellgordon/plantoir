@@ -17188,7 +17188,8 @@ Every rule, on 26 such lines at 10,000 and at 100,000 characters (the best
 of three), now grows by at most 10.7 times, which is linear. One shape is not,
 and is older than this work: `Authorization:` followed by spaces and nothing
 else, in `basicAuthHeader` (2,000 spaces 0.08 s, 8,000 1.6 to 2.0 s, measured
-by the review of #942's batch). No product line has it, so it is left.
+by the review of #942's batch). No product line has it, so it was
+left then; #1141 closed it, below.
 
 The email rule could start a match at every character of a long run of
 address characters and read the rest of the run again from each; it now
@@ -17388,6 +17389,63 @@ words (`password: "two words"`), as before; a label whose quotes are escaped
 not read (an identifier, not a credential); and a compact JSON line whose
 `Bearer …` value is followed by a labelled one, because the two header rules
 still read to the next space, as before.
+
+**One very long value no longer switches a rule off (#1141).** The system's
+matcher has a fixed amount of room to remember where it has been. A value that
+runs unbroken for about 200,000 to 290,000 characters fills it, and it then
+stops for the whole text. `stringByReplacingMatches` returns what it had done
+so far and says nothing, so a secret ABOVE the long value went and every one
+below it was written out. Nine of the rules did it at 400,000 characters (both
+home folders, the three label rules, the three account rules and `userFlag`),
+`labelledSecret` also on a long run with no label at all.
+
+`LogRedactor.applying` now asks the matcher to report (`.reportCompletion`,
+whose `.internalError` flag is the only sign), and returns `nil` when it gave
+up. Then `removingLinesNoRuleCouldFinish` tries each line of the original text
+against every rule, replaces each line that some rule cannot finish with
+`[removed: token]`, and all the rules start again on what is left. Two details
+keep it certain:
+- The whole LINE goes, not only its long run, because rules read across spaces
+  (`-u 'a name:pass …'`, a two-word account name): what stands beside the run
+  cannot be judged without it. So the line's label and its time are lost too.
+- A line that ends with a label (`… token:`) takes the value on the line below
+  with it (`textLeft`); without its label nothing would say what that value is.
+  The line's last 1,000 characters are read for the label with each run of
+  blanks counted as one (the review's L1: `Authorization:`, 1,200 spaces and
+  `Basic` hid the label), and only the first 100 lines with writing on them
+  below it, since a value ends where its line ends.
+
+If the rules still cannot finish, no one line is to blame (a label, then
+hundreds of thousands of blank lines). The whole text is then replaced by
+`[removed: token]`. No pattern changed for this.
+
+Measured with the old and the new file compiled alone: all 80 short contract
+cases right in both; 60,000 generated texts of 3 to 14 pieces, line breaks
+among them, byte for byte the same; the first nine `longValueCases` all red
+before and green now, and the one for L1 red on the first version of this fix. Time, best of seven: a report of 6.9 million characters with
+secrets on each line 3.76 s before and 3.65 s now; 4.8 million with nothing to
+remove 3.01 and 2.97 s; one line of 100,000 characters 0.049 and 0.048 s. Only
+a text with such a line costs more: every line is tried again, about twice the
+time. Ten such lines at the top of 9.5 million characters took 41 s when all
+the text below was read for each (the review's L2), and take 7.9 s now.
+
+Rejected: a limit on a value's length in the pattern (`\S{1,n}`), which leaves
+the rest of the value in the text, and which nine patterns would need; writing
+the patterns so that they use no room, which cannot be done for the home-folder
+rules' groups and would have to be proved again for every later rule; and
+applying every rule line by line always, which loses a value written on the
+line below its label.
+
+**Two rules that read a run of blanks again from every place in it (#1141).**
+`basicAuthHeader` on `Authorization:` and `accountIdentifier` on `account id`
+grew with the square of the number of blanks after the label: 2,000 took 0.08
+s, 8,000 1.3 s, 16,000 5.5 s. The cause is `\s*[:=]?\s*`, where one run can be
+split anywhere. Written `\s*(?:[:=]\s*)?` it reads the same lines and has one
+way to do it; the account part of the three label rules' refusals had the same
+fault. 16,000 blanks now take 0.007 s. All 80 short cases, the 60,000 texts
+above and 60,000 more made of blanks, quotes and these labels come out byte for
+byte as before. Two `longValueCases` with a time limit, and two shapes in
+`testNoRuleTakesLongerThanLinearTime`, hold it.
 
 `ruleOrder.cases` has a third line, `password: teacher@school.example`: the
 pinned order says a password was removed, and an order with `emailAddress`

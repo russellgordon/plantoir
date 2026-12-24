@@ -73,8 +73,7 @@ public sealed class FolderRenameShownTests : IDisposable
     [Fact]
     public void AnotherProgramsCopyLeaseIsNamedACopy()
     {
-        using var other = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c pause")
-        { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        using var other = StrangerProcess.Start();
         try
         {
             string activity = Path.Combine(Workspace.CoursesDirectory(_folder), ".internal", "activity");

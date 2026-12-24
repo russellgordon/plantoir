@@ -372,7 +372,7 @@ public sealed class UndoDeployPreflightTests : IDisposable
         Assert.Contains("Missing value for --report-preflight-changes", output, StringComparison.Ordinal);
     }
 
-    /// <summary>(13) The rebuild deploy.ps1 makes itself, through the real preview.bat, is given the file as one argument; with no file it is as before.</summary>
+    /// <summary>(13) The rebuild deploy.ps1 makes itself, by starting preview.ps1, is given the file as one argument; with no file it is as before.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -380,11 +380,10 @@ public sealed class UndoDeployPreflightTests : IDisposable
     {
         string received = Path.Combine(_root, "preview-args.txt");
         ARecorder("preview.ps1", received, exitCode: 7);
-        File.Copy(Path.Combine(ContractLoader.RepositoryRoot, "preview.bat"), Path.Combine(_root, "preview.bat"));
         string harness = Path.Combine(_root, "harness.ps1");
         File.WriteAllText(harness,
             "$COURSE_CODE = 'ICS3U'; $SECTION_NUM = '1'; $NON_INTERACTIVE = $true\n"
-            + $"$REPORT_PREFLIGHT_CHANGES = {Quoted(given ? AReportPath : "")}\n"
+            + $"$ScriptDir = {Quoted(_root)}\n$REPORT_PREFLIGHT_CHANGES = {Quoted(given ? AReportPath : "")}\n"
             + "function Get-WhyBuildBeforeDeploying { return 'toolchain' }\n"
             + PartOfDeployPs1("function Invoke-BuildFirstWhenAsked", "\n}\n")
             + $"Set-Location -LiteralPath {Quoted(_root)}\nInvoke-BuildFirstWhenAsked 'python'\n", new UTF8Encoding(true));

@@ -542,6 +542,48 @@ final class SharedRulesContractTests: XCTestCase {
         XCTAssertEqual(String(decoding: decoded, as: UTF8.self), "example-user:example-password")
     }
 
+    /// One very long value does not keep a secret elsewhere in the text
+    /// (#1141, `problemReportRedaction.longValueCases`). Its text is written
+    /// as a count, since it is hundreds of thousands of characters long.
+    func testALongValueKeepsNoSecretElsewhereInTheText() throws {
+        let section: [String: Any] = try SharedRulesContractTests.section("problemReportRedaction")
+        let longValues: [String: Any] = try XCTUnwrap(section["longValueCases"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(longValues["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for testCase in cases {
+            let why: String = try XCTUnwrap(testCase["why"] as? String)
+            let template: String = try XCTUnwrap(testCase["input"] as? String)
+            let repeated: [String: Any] = try XCTUnwrap(testCase["repeated"] as? [String: Any])
+            let piece: String = try XCTUnwrap(repeated["text"] as? String)
+            let times: Int = try XCTUnwrap(repeated["times"] as? Int)
+            XCTAssertTrue(template.contains("{long}"), why)
+            var input: String = template.replacingOccurrences(of: "{long}", with: String(repeating: piece, count: times))
+            if let blanks: Int = testCase["blanks"] as? Int {
+                input = input.replacingOccurrences(of: "{blanks}", with: String(repeating: " ", count: blanks))
+            }
+            XCTAssertFalse(input.contains("{blanks}"), "blanks not filled: \(why)")
+
+            // Messages name the case only: the text is far too long to print.
+            let startedAt: Date = Date()
+            let redacted: String = LogRedactor.redacting(input)
+            let seconds: Double = Date().timeIntervalSince(startedAt)
+            if let secondsAtMost: Double = testCase["secondsAtMost"] as? Double {
+                XCTAssertLessThanOrEqual(seconds, secondsAtMost, "too slow: \(why)")
+            }
+            for secret in try XCTUnwrap(testCase["gone"] as? [String]) {
+                XCTAssertTrue(input.contains(secret), "\(secret) is not in the input: \(why)")
+                XCTAssertFalse(redacted.contains(secret), "\(secret) was left in: \(why)")
+            }
+            for kept in try XCTUnwrap(testCase["stays"] as? [String]) {
+                XCTAssertTrue(redacted.contains(kept), "\(kept.debugDescription) was lost: \(why)")
+            }
+            if try XCTUnwrap(testCase["longValueGoes"] as? Bool) {
+                XCTAssertFalse(redacted.contains(String(repeating: piece, count: 20)), "the long value was left in: \(why)")
+            }
+            XCTAssertTrue(LogRedactor.redacting(redacted) == redacted, "redacting again changed it: \(why)")
+        }
+    }
+
     /// A redaction case's `input`, with its template filled from
     /// `assembledFrom` when it has one (`problemReportRedaction.assembledInput`,
     /// #844). A case without `assembledFrom` comes back as it stands.

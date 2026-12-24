@@ -85,7 +85,21 @@ public sealed class LauncherRunner : ILauncherRunner
         finally
         {
             lock (RunningGate) { RunningNow.Remove(running); }
+            RemoveTheLeasesOfAnEndedRun(process, workingFolder);
         }
+    }
+
+    /// <summary>
+    /// A launcher ended outright could not remove its own lease files (#962).
+    /// Called while its handle is open, so no other program has its id yet.
+    /// </summary>
+    private static void RemoveTheLeasesOfAnEndedRun(Process process, string workingFolder)
+    {
+        try
+        {
+            if (process.HasExited) Plantoir.Core.Assist.MachineWork.SweepLeasesOf(process.Id, new[] { workingFolder });
+        }
+        catch (InvalidOperationException) { /* it was never started */ }
     }
 
     // ---- Leaving mid-build (#289) -----------------------------------------
@@ -183,7 +197,8 @@ public sealed class LauncherRunner : ILauncherRunner
         }
         catch (OperationCanceledException)
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+            // Waited for, so its lease files can go; the bound is for a program Windows cannot end.
+            try { if (!process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(15_000); } } catch { }
             task.Finished(ActivityTrail.StoppedBeforeItFinished);
             return new LaunchOutcome(false, "This was stopped before it finished.");
         }

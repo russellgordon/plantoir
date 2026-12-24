@@ -3772,6 +3772,217 @@
         "why": "#942 (rule labelledSecret): the value runs to the next space, through every field of a JSON object written with no spaces. A pattern that stopped at the next field was tried in this batch and kept the secret (`token=[removed: token],\"value\":\"xq7Kp2mZ\"}`, measured)."
       }
     ],
+    "longValueCases": {
+      "rule": "A credential the rules would take out of a short text goes from a text that also holds a very long value. Each `input` is a template: `{long}` is `repeated.text` written `repeated.times` times, filled by the test before redacting; a case with `blanks` also has `{blanks}`, that many spaces. A case with `secondsAtMost` is redacted once within that many seconds: a bound far above what a rule needs that reads the text once, and far below what one needs that reads it again from every character. The redacted text holds none of the strings in `gone` and every string in `stays`; where `longValueGoes` is true it does not hold `repeated.text` written twenty times in a row either. The whole redacted text is not compared: a rule that finishes takes only the value and keeps its label, and a rule whose matcher gives up on a line may replace that whole line with the token placeholder, so two platforms may differ in what else they lose. Redacting the redacted text once more changes nothing, in every case.",
+      "why": "#1141, measured on the mac: its pattern matcher gives up on a value that runs unbroken for a few hundred thousand characters, says nothing unless asked, and leaves every match after that point in the text, so a real token further down was written out. Nine of the rules can do it, the home-folder and account rules among them, and `labelledSecret` does it on a long run with no label at all. A run is stored as a count because the text is hundreds of thousands of characters long.",
+      "cases": [
+        {
+          "why": "The case in the issue: one label's value is very long, and the same rule has a secret above it and one below.",
+          "input": "api_key=example-first\ntoken={long}\npassword: example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": "x,",
+            "times": 200000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-first",
+            "example-last"
+          ],
+          "stays": [
+            "api_key=",
+            "password: ",
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "No label at all on the long run. There is nothing in it to take, and it still stopped the rule.",
+          "input": "{long}\npassword: example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": false,
+          "gone": [
+            "example-last"
+          ],
+          "stays": [
+            "password: ",
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The Bearer rule.",
+          "input": "Bearer {long}\nBearer example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-last"
+          ],
+          "stays": [
+            "Bearer [removed: token]\nBuilt 12 pages"
+          ]
+        },
+        {
+          "why": "The home-folder rule: an account name further down.",
+          "input": "/Users/{long}\n/Users/example-name/Documents\nBuilt 12 pages",
+          "repeated": {
+            "text": "n",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-name"
+          ],
+          "stays": [
+            "/Users/person/Documents\nBuilt 12 pages"
+          ]
+        },
+        {
+          "why": "The account rule.",
+          "input": "--account {long}\n--account 0a1b2c3d4e5f60718293a4b5c6d7e8f9\nBuilt 12 pages",
+          "repeated": {
+            "text": "0",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "0a1b2c3d4e5f60718293a4b5c6d7e8f9"
+          ],
+          "stays": [
+            "--account [removed: account id]\nBuilt 12 pages"
+          ]
+        },
+        {
+          "why": "Two long values, so finding one is not enough.",
+          "input": "token={long}\npassword: example-middle\nsecret={long}\napi_key: example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-middle",
+            "example-last"
+          ],
+          "stays": [
+            "password: ",
+            "api_key: ",
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The long line ends with a label and its value is on the line below. A line removed whole takes its label with it, so it must take that value too.",
+          "input": "{long} token:\nexample-below\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": false,
+          "gone": [
+            "example-below"
+          ],
+          "stays": [
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The same, where another rule than the label's is the one that gives up.",
+          "input": "/Users/{long}/ password:\nexample-below\nBuilt 12 pages",
+          "repeated": {
+            "text": "n",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [
+            "example-below"
+          ],
+          "stays": [
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The label at the end of the long line is stretched by more than a thousand spaces, so a rule that reads only the line's last characters has to shorten the blanks first.",
+          "input": "{long} Authorization:{blanks}Basic\nexample-below\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "blanks": 1200,
+          "longValueGoes": false,
+          "gone": [
+            "example-below"
+          ],
+          "stays": [
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The label stands on the line above the long value. Redacted once more, the label must not take the placeholder for a value.",
+          "input": "password:\n{long}\nBuilt 12 pages",
+          "repeated": {
+            "text": "x",
+            "times": 400000
+          },
+          "longValueGoes": true,
+          "gone": [],
+          "stays": [
+            "password:\n",
+            "[removed: token]\nBuilt 12 pages"
+          ]
+        },
+        {
+          "why": "A header's name and a very long run of spaces. The Basic rule could split that run in two at any place, so its time grew with the square of the length (about a minute for this text on the mac, measured); it now has one way to read it.",
+          "input": "Authorization:{long}x\npassword: example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": " ",
+            "times": 50000
+          },
+          "longValueGoes": false,
+          "secondsAtMost": 10,
+          "gone": [
+            "example-last"
+          ],
+          "stays": [
+            "password: ",
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "The same fault in the account identifier rule, and in the part of the three label rules that looks for an account identifier.",
+          "input": "account id{long}x\npassword: account id{long}x\npassword: example-last\nBuilt 12 pages",
+          "repeated": {
+            "text": " ",
+            "times": 50000
+          },
+          "longValueGoes": false,
+          "secondsAtMost": 10,
+          "gone": [
+            "example-last"
+          ],
+          "stays": [
+            "password: ",
+            "Built 12 pages"
+          ]
+        },
+        {
+          "why": "No one line is too long: a label, hundreds of thousands of blank lines, then its value. Losing the whole text is allowed here; keeping the value is not.",
+          "input": "token:{long}example-below\npassword: example-last",
+          "repeated": {
+            "text": "\n",
+            "times": 400000
+          },
+          "longValueGoes": false,
+          "gone": [
+            "example-below",
+            "example-last"
+          ],
+          "stays": []
+        }
+      ]
+    },
     "note": "What is taken OUT of a problem report before it is written to disk, and - just as important - what is KEPT. Redaction happens as the file is written, never as it is sent: a report that is only safe when it leaves by the right button leaks the first time somebody opens the folder it sits in, and writing it safe is what lets a teacher open the file and see for themselves what they are about to send. The rules lean towards removing too much, because removing a build hash by mistake costs a moment of puzzlement while a surviving token costs the teacher their account - but the KEPT cases below are load-bearing, and a redactor that swallows them produces reports nobody can diagnose from. There is no way to switch this off in a development build: a redactor that is off while it is being worked on is a redactor nobody has run.",
     "placeholders": {
       "account": "[removed: account id]",
@@ -24983,19 +25194,37 @@
     },
     "ownDescendants": {
       "issue": "#962",
-      "rule": "A live lease is this program's OWN, and never in its way, when its holder is this program or a process this program started: directly, or through another process it started, and so on up. Asked of the process table when the leases are read, by walking from the holder to its parent until the parent is this program (own), or there is no parent left to ask, or the parent is the system's first process (a stranger). A parent that started AFTER its child is not the parent, because the id was handed on, and the holder is a stranger. Anything the table does not answer is a stranger. It applies wherever other programs' leases are read: the Deploy button (returningToASectionMidDeploy.heldElsewhere), declining, a scheduled deploy's wait, an outside assistant's changes, the update gate.",
-      "why": "deploy.sh takes a build and a publish lease of its own whoever starts it (launcherLeases), beside the ones the app holds for the same deploy, so the app must read its own launcher's as its own. A Plantoir that is ended leaves its launcher running (#439). On the mac the system hands that process to its first process (id 1) at once, so it is nobody's child any more and its leases grey Deploy with no further step. Another copy of Plantoir reading the same folder counts both as another program's, as it should.",
+      "rule": "A live lease is this program's OWN, and never in its way, when its holder is this program, or is a launcher for which this program is the FIRST Plantoir program met going up from it: its parent, or the parent of a script between them, and so on up. Another Plantoir program is always another holder, even one this program started, and so is every launcher that other program started. Asked of the process table when the leases are read, by walking from the holder to its parent until the parent is this program (own), or is another Plantoir program (another holder), or there is no parent left to ask, or the parent is the system's first process (a stranger). A holder that is itself another Plantoir program is another holder before any walk. A parent that started AFTER its child is not the parent, because the id was handed on, and the holder is a stranger. Anything the table does not answer is a stranger, the NAME of a process included: one whose name cannot be read could be a Plantoir program. It applies wherever other programs' leases are read: the Deploy button (returningToASectionMidDeploy.heldElsewhere), declining, a scheduled deploy's wait, an outside assistant's changes, the update gate.",
+      "why": "deploy.sh takes a build and a publish lease of its own whoever starts it (launcherLeases), beside the ones the app holds for the same deploy, so the app must read its own launcher's as its own. A Plantoir that is ended leaves its launcher running (#439). On the mac the system hands that process to its first process (id 1) at once, so it is nobody's child any more and its leases grey Deploy with no further step. Another copy of Plantoir reading the same folder counts both as another program's, as it should. The FIRST Plantoir program, and not any ancestor, since the Windows half of #962: there the window's assistant is a child process, plantoir-mcp, and its build lease is what stops the window building the same course at the same time. Counting every descendant's lease as the window's own would let two builds into one folder. On the mac that assistant works inside the app's own process, and no way was found for a second Plantoir to be the app's child, so nothing changes there.",
       "onWindows": "Windows does not hand an orphan on: a process keeps the id of a parent that has ended, and that id can be given to another process. So the parent's start must be compared with the child's (the case 'the parent's id belongs to a later process'), and a parent that no longer exists makes the holder a stranger.",
-      "casesShape": "processes is the process table: id, parent and started (seconds). A process that is not listed is one the table does not answer for. me is this program's id and holder the lease's. own is the answer.",
+      "casesShape": "processes is the process table: id, parent, started (seconds) and plantoir, whether its name is a Plantoir program's (plantoirPrograms); null is a process whose name the table does not give. A process that is not listed is one the table does not answer for at all. me is this program's id and holder the lease's. own is the answer.",
+      "plantoirPrograms": {
+        "names": [
+          "Plantoir",
+          "plantoir-mcp"
+        ],
+        "rule": "A process is a Plantoir program when the NAME the process table gives for it is one of names, compared without regard to case, after leaving off a final .exe where a platform keeps one. It is the name a lease's second line records (file-formats.json -> workLease) and liveness compares: the program file's own name, on the mac the table's command name (sysctl KERN_PROC, what `ps -o ucomm` prints), on Windows Process.ProcessName. Both platforms use the whole list. The window, a scheduled run and the mac's --mcp-stdio process are all Plantoir; Windows' assistant server is plantoir-mcp.",
+        "why": "The name can be read for any process, in the same question as its parent and start, and the program file is never renamed: a beta's file is Plantoir too. Something else that happened to have the name would be read as another holder, which only makes this program wait. Not the path, which is another one for every copy of Plantoir and cannot always be read, and not the lease's kind, which a launcher and an assistant share."
+      },
       "cases": [
-        {"name": "a launcher this program started", "me": 100, "holder": 200, "processes": [{"id": 100, "parent": 1, "started": 10}, {"id": 200, "parent": 100, "started": 20}], "own": true},
-        {"name": "a launcher started by a script this program started", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10}, {"id": 200, "parent": 100, "started": 20}, {"id": 300, "parent": 200, "started": 20}], "own": true, "why": "The start is compared with the parent's, and two in the same second are in order enough."},
-        {"name": "a deploy typed in Terminal", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10}, {"id": 250, "parent": 1, "started": 5}, {"id": 300, "parent": 250, "started": 20}], "own": false},
-        {"name": "a launcher left running after its Plantoir was ended, which now belongs to the system's first process", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 50}, {"id": 1, "parent": 0, "started": 1}, {"id": 300, "parent": 1, "started": 20}], "own": false},
-        {"name": "a launcher left running whose parent no longer exists", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 50}, {"id": 300, "parent": 200, "started": 20}], "own": false},
-        {"name": "the parent's id belongs to a later process, which is this program", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 50}, {"id": 300, "parent": 100, "started": 20}], "own": false, "why": "A leftover launcher whose Plantoir had this id before. Read without the starts, a new Plantoir handed the same id would take a stranger's deploy for its own."},
-        {"name": "another copy of Plantoir", "me": 100, "holder": 400, "processes": [{"id": 100, "parent": 1, "started": 10}, {"id": 400, "parent": 1, "started": 20}], "own": false},
-        {"name": "the program that started this one", "me": 200, "holder": 100, "processes": [{"id": 100, "parent": 1, "started": 10}, {"id": 200, "parent": 100, "started": 20}], "own": false, "why": "Down only: a program does not own what started it."}
+        {"name": "a launcher this program started", "me": 100, "holder": 200, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": false}], "own": true},
+        {"name": "a launcher started by a script this program started", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": false}, {"id": 300, "parent": 200, "started": 20, "plantoir": false}], "own": true, "why": "The start is compared with the parent's, and two in the same second are in order enough."},
+        {"name": "a deploy typed in Terminal", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 250, "parent": 1, "started": 5, "plantoir": false}, {"id": 300, "parent": 250, "started": 20, "plantoir": false}], "own": false},
+        {"name": "a launcher left running after its Plantoir was ended, which now belongs to the system's first process", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 50, "plantoir": true}, {"id": 1, "parent": 0, "started": 1, "plantoir": false}, {"id": 300, "parent": 1, "started": 20, "plantoir": false}], "own": false},
+        {"name": "a launcher left running whose parent no longer exists", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 50, "plantoir": true}, {"id": 300, "parent": 200, "started": 20, "plantoir": false}], "own": false},
+        {"name": "the parent's id belongs to a later process, which is this program", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 50, "plantoir": true}, {"id": 300, "parent": 100, "started": 20, "plantoir": false}], "own": false, "why": "A leftover launcher whose Plantoir had this id before. Read without the starts, a new Plantoir handed the same id would take a stranger's deploy for its own."},
+        {"name": "another copy of Plantoir", "me": 100, "holder": 400, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 400, "parent": 1, "started": 20, "plantoir": true}], "own": false},
+        {"name": "the program that started this one", "me": 200, "holder": 100, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": true}], "own": false, "why": "Down only: a program does not own what started it."},
+        {"name": "an assistant's server this program started", "me": 100, "holder": 200, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": true}], "own": false, "why": "Windows' window starts plantoir-mcp itself. Its build is another program's build, whatever kind of lease says so."},
+        {"name": "a launcher that the assistant's server started, asked by the window", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": true}, {"id": 300, "parent": 200, "started": 30, "plantoir": false}], "own": false},
+        {"name": "the same launcher, asked by the assistant's server", "me": 200, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": true}, {"id": 300, "parent": 200, "started": 30, "plantoir": false}], "own": true},
+        {"name": "a launcher the server started through a script, asked by the window", "me": 100, "holder": 400, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": true}, {"id": 300, "parent": 200, "started": 30, "plantoir": false}, {"id": 400, "parent": 300, "started": 31, "plantoir": false}], "own": false, "why": "The walk stops at the server, however far up this program is."},
+        {"name": "an outside assistant's server below this program, with a terminal between", "me": 100, "holder": 400, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 300, "parent": 100, "started": 20, "plantoir": false}, {"id": 400, "parent": 300, "started": 30, "plantoir": true}], "own": false, "why": "The holder is itself a Plantoir program, so what is above it does not matter."},
+        {"name": "a process between them whose name cannot be read", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": null}, {"id": 300, "parent": 200, "started": 30, "plantoir": false}], "own": false, "why": "It could be a Plantoir program."},
+        {"name": "a holder whose name cannot be read", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 300, "parent": 100, "started": 30, "plantoir": null}], "own": false},
+        {"name": "a script between them whose id was handed to a later process", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}, {"id": 200, "parent": 100, "started": 50, "plantoir": false}, {"id": 300, "parent": 200, "started": 20, "plantoir": false}], "own": false, "why": "The starts are compared at every step, not only at the one that reaches this program."},
+        {"name": "this program was handed the id of the script's parent, which had ended", "me": 100, "holder": 300, "processes": [{"id": 100, "parent": 1, "started": 50, "plantoir": true}, {"id": 200, "parent": 100, "started": 20, "plantoir": false}, {"id": 300, "parent": 200, "started": 30, "plantoir": false}], "own": false, "why": "The starts are compared at every step, not only between the holder and its parent."},
+        {"name": "this program itself", "me": 100, "holder": 100, "processes": [{"id": 100, "parent": 1, "started": 10, "plantoir": true}], "own": true, "why": "The id is compared before the name: this program's own name is a Plantoir program's too. Settled before any walk."}
       ]
     },
     "declining": {

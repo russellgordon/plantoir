@@ -57,4 +57,27 @@ public class MachineWorkTests : IDisposable
         Assert.Equal(new[] { mine }, removed);
         Assert.True(File.Exists(theirs), "Another program's lease was swept: that is live work.");
     }
+
+    /// <summary>A folder that cannot be listed (a drive pulled out) stops neither the caller nor the next folder's sweep.</summary>
+    [Fact]
+    public void AFolderThatCannotBeListedDoesNotStopTheSweep()
+    {
+        string unreadable = Path.Combine(_folder, "unreadable");
+        string unreadableActivity = Path.Combine(unreadable, "courses", ".internal", "activity");
+        Directory.CreateDirectory(unreadableActivity);
+        string mine = Path.Combine(Activity, "ICS3U.preview.111.lease");
+        File.WriteAllText(mine, "x");
+        bool wasAsked = false;
+
+        var removed = MachineWork.SweepLeasesOf(111, new[] { unreadable, _folder }, (folder, pattern) =>
+        {
+            if (folder != unreadableActivity) return Directory.EnumerateFiles(folder, pattern);
+            wasAsked = true;
+            throw new IOException("The device is not ready.");
+        });
+
+        Assert.True(wasAsked);
+        Assert.Equal(new[] { mine }, removed);
+        Assert.False(File.Exists(mine));
+    }
 }

@@ -385,6 +385,8 @@ final class ProblemReportTests: XCTestCase {
         "a password of words with no @",
         "a home folder followed by words",
         "labels",
+        "a header's name and blanks",
+        "an account label and blanks",
     ]
 
     /// One of `slowShapes`, about `length` characters long.
@@ -404,6 +406,10 @@ final class ProblemReportTests: XCTestCase {
             return "https://a:b " + String(repeating: "c ", count: length / 2)
         case "a home folder followed by words":
             return "/Users/a " + String(repeating: "b ", count: length / 2) + "x"
+        case "a header's name and blanks":
+            return "Authorization:" + String(repeating: " ", count: length) + "x"
+        case "an account label and blanks":
+            return "account id" + String(repeating: " ", count: length) + "x"
         default:
             return String(repeating: "token: ", count: length / 7)
         }

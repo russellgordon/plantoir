@@ -225,6 +225,7 @@ of each run. `WaitUntilFinishedOrKill`'s bound is the caller's and stays.
 A run is over for a wait only once everybody has been told, the window of a
 served preview included (`WhenAServedRunEndsByItself`): `IsRunning` goes false
 before that, so a wait asked for in between is handed the same task (#1142).
+A handler that throws while the last output is shown does not stop the run ending.
 
 Each run has a number. The reader finishes a run, at the end of its output;
 the exit watcher only closes the console once the script has ended, so the last
@@ -1628,12 +1629,12 @@ problem — **nobody answers a question at 6 a.m.**
   any path nobody has walked.
 
   **It used to stop at the deploy launcher.** `deploy` shells out to
-  `preview.bat --build-only` when the built site is stale, and at the time
+  `preview.ps1 --build-only` when the built site is stale, and at the time
   neither `preview.ps1` nor `preview.sh` took the flag — so `preview.ps1`'s
   "Continue anyway?" could still be asked of nobody, in the narrow case where a
   section has been archived out of `course_config.json` while its scheduled
   deploy still exists. `-NonInteractive` does not reach it either, because
-  `preview.bat` starts a new `powershell.exe`. That was GitHub issue #124, and
+  the rebuild is a new `powershell.exe`. That was GitHub issue #124, and
   **both launchers take the flag as of 2026-09-09**, refusing with the same
   exit 3 — `preview.sh` here, `preview.ps1` on the Windows side the same day.
   The mac drives its refusal for real in

@@ -213,29 +213,63 @@ final class WorkLeaseLivenessTests: XCTestCase {
     // MARK: - A launcher this app started (#962)
 
     /// `workLeases.ownDescendants.cases`: the walk from a lease's holder up
-    /// to this program, over the process table each case gives.
+    /// to this program, over the process table each case gives. Asked of the
+    /// one reader of the leases, with a lease file of the holder's, because
+    /// it settles a holder that is this program before any walk.
     func testOwnDescendantsAreTheContracts() throws {
         let block: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["workLeases", "ownDescendants"])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 8, "Cases went missing from the contract.")
+        XCTAssertGreaterThanOrEqual(cases.count, 18, "Cases went missing from the contract.")
+        let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesDirectoryURL)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for item in cases {
             let name: String = try XCTUnwrap(item["name"] as? String)
             var table: [Int32: ProcessLiveness.Parentage] = [:]
-            for process in try XCTUnwrap(item["processes"] as? [[String: Int]], name) {
-                let id: Int = try XCTUnwrap(process["id"], name)
+            for process in try XCTUnwrap(item["processes"] as? [[String: Any]], name) {
+                let id: Int = try XCTUnwrap(process["id"] as? Int, name)
                 table[Int32(id)] = ProcessLiveness.Parentage(
-                    parent: Int32(try XCTUnwrap(process["parent"], name)),
-                    seconds: try XCTUnwrap(process["started"], name),
-                    microseconds: 0
+                    parent: Int32(try XCTUnwrap(process["parent"] as? Int, name)),
+                    seconds: try XCTUnwrap(process["started"] as? Int, name),
+                    microseconds: 0,
+                    isPlantoirProgram: process["plantoir"] as? Bool
                 )
             }
-            let own: Bool = ProcessLiveness.descends(
-                Int32(try XCTUnwrap(item["holder"] as? Int, name)),
-                from: Int32(try XCTUnwrap(item["me"] as? Int, name)),
-                parentageOf: { pid in return table[pid] }
+            let holder: Int32 = Int32(try XCTUnwrap(item["holder"] as? Int, name))
+            let lease: URL = directory.appendingPathComponent(
+                WorkLeaseFiles.fileName(courseCode: "ICS3U", kind: "build", pid: holder)
             )
+            let moment: String = ProcessLiveness.leaseMomentText(Date())
+            try Data("\(holder)\nbash\n\(moment)\n".utf8).write(to: lease)
+            let heldByOthers: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(
+                courseCode: "ICS3U",
+                coursesDirectory: coursesDirectoryURL,
+                ownPID: Int32(try XCTUnwrap(item["me"] as? Int, name)),
+                ownerIsAlive: { _, _, _ in return true },
+                isStartedBy: { pid, owner in
+                    return ProcessLiveness.descends(pid, from: owner, parentageOf: { asked in return table[asked] })
+                }
+            )
+            try FileManager.default.removeItem(at: lease)
+            let own: Bool = heldByOthers.isEmpty
             XCTAssertEqual(own, try XCTUnwrap(item["own"] as? Bool, name), name)
         }
+    }
+
+    /// How a process is known to be a Plantoir program
+    /// (`workLeases.ownDescendants.plantoirPrograms`): by the name the
+    /// process table gives, which for the app these tests run in is one.
+    func testAPlantoirProgramIsKnownByItsName() throws {
+        let block: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["workLeases", "ownDescendants", "plantoirPrograms"])
+        XCTAssertEqual(ProcessLiveness.plantoirProgramNames, try XCTUnwrap(block["names"] as? [String]))
+        XCTAssertEqual(ProcessLiveness.isPlantoirProgram(name: "plantoir"), true)
+        XCTAssertEqual(ProcessLiveness.isPlantoirProgram(name: "PLANTOIR-MCP"), true)
+        XCTAssertEqual(ProcessLiveness.isPlantoirProgram(name: "bash"), false)
+        XCTAssertNil(ProcessLiveness.isPlantoirProgram(name: ""), "A name that is not there says nothing.")
+
+        let thisApp: ProcessLiveness.Parentage = try XCTUnwrap(ProcessLiveness.parentage(ofProcess: getpid()))
+        XCTAssertEqual(thisApp.isPlantoirProgram, true)
+        let launchd: ProcessLiveness.Parentage = try XCTUnwrap(ProcessLiveness.parentage(ofProcess: 1))
+        XCTAssertEqual(launchd.isPlantoirProgram, false)
     }
 
     /// The real thing, with real processes and a real lease file: a deploy

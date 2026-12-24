@@ -305,6 +305,9 @@ internal sealed class UndoOnePageLauncher
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+        // As every launcher (#962): without it this app's own upload is written
+        // on the trail as a deploy running outside Plantoir.
+        LauncherEnvironment.Apply(start);
         string launcher = Path.Combine(page.WorkingFolder, "deploy.ps1");
         foreach (string argument in _before) start.ArgumentList.Add(argument == LauncherMark ? launcher : argument);
         foreach (string argument in LauncherArguments(page, destination, cloudflareAccount)) start.ArgumentList.Add(argument);

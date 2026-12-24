@@ -2350,7 +2350,7 @@ does not build uploads the old site. Closed in 1.9.3 (#749):
 - **One rebuild, four reasons.** deploy.sh has two rebuild blocks (toolchain,
   then preview), and prints each failure line in both. `deploy.ps1` has ONE,
   `Invoke-BuildFirstWhenAsked`: the reason first, then that reason's two
-  lines (preview, toolchain, pages or clock), then the ONE `preview.bat
+  lines (preview, toolchain, pages or clock), then the ONE `preview.ps1
   --build-only`, the wait and the checks, since a build-only build answers
   every reason. `TheRebuildLinesAreDeploySHsWordForWord` takes deploy.sh's
   copies `Distinct().Single()` for that reason, and pins all four pairs.
