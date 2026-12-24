@@ -213,7 +213,8 @@ public static partial class CourseArchiver
     /// asks (<see cref="BackupHolds.HeldPaths"/>), and goes at a later pruning
     /// once it is free. When that cannot be told, nothing is deleted, and the
     /// trail says so (ruling 209.24N). The process an assistant talks to
-    /// deletes nothing: it cannot see what the app's windows hold. The app deletes for it (<see cref="PruneEveryCourse"/>).
+    /// deletes nothing: it cannot see what the app's windows hold.
+    /// The app deletes for it (<see cref="PruneEveryCourse"/>).
     /// </summary>
     /// <param name="now">
     /// The clock the plausibility check measures against. Nothing in the app

@@ -136,6 +136,10 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     address goes back to the last good one, while its box keeps what was typed,
     marked (`CustomDomainEntry`, #1154). One that was already wrong in the file
     is marked from the start and nothing is written for it (ruling 209.4).
+    So that it is seen, Advanced opens by itself for such a section, once for
+    each time the section is chosen (`ChosenSection.OpensAdvanced`;
+    `advancedOpens`), and the custom domain banner's button chooses its own
+    section (`MainWindow.OpenCourseSettings`).
     Closing Advanced ends each domain's edit and drops what was refused
     (`DropWhatIsHalfTypedInTheDomains`, ruling 209.24D).
   - **Leaving ends the edit as Enter does** (`leaving`): `WriteWhatIsBeingTyped`

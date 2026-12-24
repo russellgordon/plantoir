@@ -43,6 +43,16 @@ public sealed class CustomDomainEntry
         _isRefused = MarksTheBox(text, editHasEnded: wasMarked);
     }
 
+    /// <summary>
+    /// The setting was put right with something typed in the box. Emptied, as
+    /// when the teacher goes to another app, what it held before is no longer
+    /// what is left as it was found.
+    /// </summary>
+    public void SettingIsNow(string setting)
+    {
+        if (_typed is not null && setting.Length == 0) _settingBefore = "";
+    }
+
     /// <summary>Enter, or the box left. A value left as it was found has not been changed: the box shows the setting again.</summary>
     public void EditEnded()
     {

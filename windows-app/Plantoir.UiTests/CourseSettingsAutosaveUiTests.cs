@@ -294,7 +294,7 @@ public class CourseSettingsAutosaveUiTests
         using var app = new DrivenApp(coursesDir => WriteWithDomain(coursesDir, "ics3u"));
         string path = ConfigPath(app), opened = Bytes(path);
         app.SelectCourse(Code);
-        app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
+        // Advanced is not opened here: it opened by itself.
         Assert.Equal("ics3u", Shown(app, field));
         IsMarked(app, field, true, "as the page opens");
 
@@ -308,6 +308,29 @@ public class CourseSettingsAutosaveUiTests
 
         TypeIn(app, field, "cs.school.ca");
         IsMarked(app, field, false, "with a good one");
+    }
+
+    /// <summary>Ruling 209.4: the custom domain banner's button opens Course Settings on the section it is about, its Advanced open and its domain marked.</summary>
+    [UiFact]
+    public void TheCustomDomainBannerOpensItsOwnSectionWithTheMark()
+    {
+        const string field = "customDomainField-section2-netlify";
+        using var app = new DrivenApp(coursesDir =>
+        {
+            WriteWithDomain(coursesDir, "cs.school.ca");
+            string path = Path.Combine(coursesDir, Code, "course_config.json");
+            var config = JsonNode.Parse(File.ReadAllText(path))!;
+            config["section_numbers"] = new JsonArray(1, 2);
+            config["custom_domains"]!["sections"]!["section2"] = new JsonObject { ["netlify"] = "ics3u" };
+            File.WriteAllText(path, config.ToJsonString());
+            string sites = Path.Combine(coursesDir, Code, ".netlify_sites");
+            Directory.CreateDirectory(sites);
+            File.WriteAllText(Path.Combine(sites, "section2.json"), "{}");
+        });
+        app.SelectSection(Code, 2);
+        app.Find("customAddressOpenCourseSettings", "Open Course Settings").AsButton().Invoke();
+        Assert.Equal("ics3u", Shown(app, field));
+        IsMarked(app, field, true, "as the banner opens it");
     }
 
     /// <summary>Ruling 209.24D: closing Advanced drops a domain left half typed, with nothing said and nothing written; opened again, the box shows the setting.</summary>

@@ -204,10 +204,47 @@ public sealed partial class SettingsAutosaveTests
         Assert.Equal("ics3u", found.Shown(""));
         Assert.True(found.IsMarked(""));
 
+        // The same when the setting was emptied on the way to another app, the keyboard still in the box.
+        var away = new CustomDomainEntry();
+        away.Take("my site", "ics3u");
+        away.SettingIsNow("");
+        away.Take("ics3u", "");
+        away.EditEnded();
+        Assert.Equal("ics3u", away.Shown(""));
+        Assert.True(away.IsMarked(""));
+
         // Advanced closed (ruling 209.24D): what was typed goes, and the box is as its setting is.
         found.Drop();
         Assert.Equal("", found.Shown(""));
         Assert.False(found.IsMarked(""));
+    }
+
+    /// <summary>
+    /// Ruling 209.4: when Advanced opens by itself is the contract's. MUST FAIL
+    /// with it left closed, or opened again over the teacher.
+    /// </summary>
+    [Fact]
+    public void WhenAdvancedOpensByItselfIsTheContracts()
+    {
+        JsonArray cases = DomainRule["advancedOpens"]!["cases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        var wrong = new List<string>();
+        foreach (JsonNode? one in cases)
+        {
+            var sections = new JObject();
+            foreach (var (section, domain) in one!["domains"]!.AsObject())
+                sections["section" + section] = new JObject { ["netlify"] = domain!.ToString() };
+            Open(new JObject { ["deploy_target"] = "netlify", [Domains] = new JObject { ["sections"] = sections } });
+            var chosen = new ChosenSection();
+            bool open = false;
+            foreach (JsonNode? step in one["steps"]!.AsArray())
+            {
+                if (step!["shows"] is not { } shows) open = false;
+                else if (chosen.OpensAdvanced((int)shows, _course.Configuration)) open = true;
+                if (open != (bool)step["open"]!) wrong.Add($"{one["name"]}: {step.ToJsonString()}");
+            }
+        }
+        Assert.True(wrong.Count == 0, string.Join(" | ", wrong));
     }
 
     /// <summary>
@@ -384,6 +421,10 @@ public sealed partial class SettingsAutosaveTests
         // Ruling 209.24D: closing Advanced drops what is half typed.
         Assert.Contains("_showsAdvanced = false;\n            DropWhatIsHalfTypedInTheDomains();", View);
         Assert.Equal(3, Regex.Matches(View, @"EndTheDomainsEdit\(domain\);|EndTheDomainsEdit\(drawn\?\.Domain\);").Count);
+        // Ruling 209.4: Advanced opens by itself, before the section is drawn, and the banner opens its own section.
+        Assert.Contains("if (_chosenSection.OpensAdvanced(section, Config)) _showsAdvanced = true;\n        BuildSectionBlock(_sectionArea, section);", View);
+        Assert.Contains("if (section is { } chosen) _chosenSection.Choose(chosen);", View);
+        Assert.Contains("domain.Holds.SettingIsNow(domain.Setting());", View);
         // The section's box goes, and what was refused in it.
         Assert.Contains("EndTheSectionsEdits();\n        _domainEntries.Clear();", View);
         Assert.Contains("putRight: PutRight", View);

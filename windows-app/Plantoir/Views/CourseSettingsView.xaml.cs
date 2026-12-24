@@ -59,6 +59,7 @@ public sealed partial class CourseSettingsView : UserControl
         _headings.TakeTheMarkedRowsOf(earlier._headings);
         _myProgress?.Draw();
         if (earlier._chosenSection.Among(Config.SectionNumbers) is { } section) _chosenSection.Choose(section);
+        _chosenSection.HasAskedAsMuchAs(earlier._chosenSection);
         if (earlier._chosenSection.Among(earlier._sectionsListed) == _chosenSection.Among(Config.SectionNumbers))
         {
             foreach (var (field, holds) in earlier._domainEntries) _domainEntries[field] = holds;
@@ -67,11 +68,13 @@ public sealed partial class CourseSettingsView : UserControl
         TakeOverThePlanningTab(earlier);
     }
 
-    public CourseSettingsView(MainWindow window, Course course)
+    /// <param name="section">The section to open on, when the custom domain banner sent the teacher here (ruling 209.4).</param>
+    public CourseSettingsView(MainWindow window, Course course, int? section = null)
     {
         InitializeComponent();
         _window = window;
         _course = course;
+        if (section is { } chosen) _chosenSection.Choose(chosen);
         HeaderCode.Text = course.Code;
         ShowTheName();
         ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
@@ -424,7 +427,12 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     private void PutRight(string key, JObject lastGood)
     {
-        if (!Config.PutRightAtTheEndOfAnEdit(key, lastGood)) return;
+        bool changed = Config.PutRightAtTheEndOfAnEdit(key, lastGood);
+        foreach (TypedField field in _typedFields.Values.ToList())
+        {
+            if (field.Key == key && field.Domain is { } domain) domain.Holds.SettingIsNow(domain.Setting());
+        }
+        if (!changed) return;
         foreach (TypedField field in _typedFields.Values.ToList())
         {
             if (field.Key == key) ShowWhatIsKept(field);
@@ -1615,7 +1623,7 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>The section "Settings for" names, kept while the form is drawn again.</summary>
     private readonly ChosenSection _chosenSection = new();
 
-    /// <summary>Advanced stays as the teacher left it when another section is chosen.</summary>
+    /// <summary>Advanced stays as the teacher left it when another section is chosen, but opens by itself for a custom domain that cannot be an address (<see cref="ChosenSection.OpensAdvanced"/>).</summary>
     private bool _showsAdvanced;
 
     /// <summary>The sections "Settings for" lists, in its order.</summary>
@@ -1739,6 +1747,7 @@ public sealed partial class CourseSettingsView : UserControl
         if (_settingsFor is not null) _settingsFor.SelectedIndex = _sectionsListed.ToList().IndexOf(section);
         _previews?.MarkChosen(section);
         _sectionArea.Children.Clear();
+        if (_chosenSection.OpensAdvanced(section, Config)) _showsAdvanced = true;
         BuildSectionBlock(_sectionArea, section);
     }
 
@@ -1793,7 +1802,7 @@ public sealed partial class CourseSettingsView : UserControl
 
         BuildFontRows(area, section);
 
-        // Advanced: the custom domain, collapsed by default. One field per
+        // Advanced: the custom domain, closed at first unless one is wrong. One field per
         // destination that can have a domain (never local_folder — a
         // domain is something a browser visits, and a folder is not).
         // Mirrors the mac's SectionSettingsView (row 307).
