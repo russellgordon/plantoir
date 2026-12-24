@@ -145,7 +145,7 @@ public sealed class UndoDuplicateClassStepTests : IDisposable
 
             var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyDuplicateClass(plan));
 
-            Assert.Equal("Nothing was changed: Plantoir doesn’t have permission to change one of them.", refused.Message);
+            Assert.Equal("The page was not duplicated. Nothing was changed. Could not be saved: Unit 2, Day 1.", refused.Message);
             Assert.Equal(before, WindowsActionsOnTheMacFixture.EveryFileBut(section, ListFolder));
             Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
             Assert.Empty(_history.Entries);
@@ -211,9 +211,9 @@ public sealed class UndoDuplicateClassStepTests : IDisposable
             workspace.ApplyDuplicateClass(plan, new AtTheStage("Copying", () => File.WriteAllText(later, byHand))));
 
         // Said as what it is (W7b2-2 review 1, L4): nothing was changed, the
-        // page named as changed by another program, never "couldn’t be read"
+        // page named as the one that could not be saved (#1068), never "couldn’t be read"
         // or a plain "saved".
-        Assert.Equal("Nothing was changed: “Unit 2, Day 1.md” was changed by another program while it was being saved.", refused.Message);
+        Assert.Equal("The page was not duplicated. Nothing was changed. Could not be saved: Unit 2, Day 1.", refused.Message);
 
         Assert.Equal(byHand, File.ReadAllText(later));
         Assert.False(File.Exists(Page("Unit 1, Day 4")), "a class was renamed");

@@ -45,6 +45,9 @@ public sealed record StartOfYearOutcome(
     /// is still what the assistants say today.
     /// </summary>
     public StartOfYearStoppedPartWay? StoppedPartWay { get; init; }
+
+    /// <summary>Set only when a page could not be saved and every page was put back (#1068): the sheet says so and offers Try Again.</summary>
+    public SaveThatStopped? SaveStopped { get; init; }
 }
 
 /// <summary>
@@ -247,7 +250,7 @@ public sealed partial class AssistWorkspace
             // keeps embedding the class just put into draft.
             step.KeepsTheFrontPageTrue(section, index);
             try { if (File.Exists(index)) frontBefore = File.ReadAllText(index); } catch { }
-            MakeTheUndoStep(step);
+            MakeTheUndoStep(step, tryingAgain: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -258,7 +261,13 @@ public sealed partial class AssistWorkspace
             // W8c-2a): part way is its own outcome, every other write error
             // changed nothing.
             if (error is not UndoStepLeftPartWayException partWay)
-                return NotDone("writeFailed", NothingWasChanged(error));
+            {
+                // Every page put back: said as such, with the page in the way
+                // and Try Again (#1068, drawing 26).
+                var notMade = SaveThatStopped.For(error, new SaveThatStopped.Change.MadeReady(course.Code, section),
+                                                  course.Configuration.ClassNoun, _folder, ProgramsOfATest);
+                return NotDone("writeFailed", notMade?.AsSentences ?? NothingWasChanged(error)) with { SaveStopped = notMade };
+            }
             string backupName = Path.GetFileName(backup);
             ActivityTrail.Note(ActivityTrail.Event.StartOfYearNotDone,
                 ActivityTrail.StartOfYearStoppedPartWayLine(where, partWay.KeptOriginals.Count, backupName),

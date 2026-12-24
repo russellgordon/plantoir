@@ -259,7 +259,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
 
         var refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
 
-        Assert.StartsWith("Nothing was changed: ", refusal.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The pages you ticked were not published. Nothing was changed.", refusal.Message, StringComparison.Ordinal);
         AssertNoPageChanged();
         Assert.False(File.Exists(Answered));
         Assert.False(File.Exists(Kept));
@@ -370,7 +370,7 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         var cannotTell = new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CannotTellNow, worksheet), "could not be read just now");
 
         Assert.Equal(unreadable, workspace.RefusalForAPressThatStopped(new IOException("held"), sheet, planning: true).Message);
-        Assert.StartsWith("Nothing was changed: ", workspace.RefusalForAPressThatStopped(cannotTell, sheet, planning: false).Message, StringComparison.Ordinal);
+        Assert.StartsWith("The pages you ticked were not published. Nothing was changed.", workspace.RefusalForAPressThatStopped(cannotTell, sheet, planning: false).Message, StringComparison.Ordinal);
         using (new FileStream(_pages["Worksheet"], FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Equal(unreadable, workspace.RefusalForAPressThatStopped(cannotTell, sheet, planning: false).Message);
     }
@@ -429,6 +429,6 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
 
         Assert.DoesNotMatch(@"[^\w.]Save\(", press);
         Assert.DoesNotContain("LaterClassesKept.Keep(", press, StringComparison.Ordinal);
-        Assert.Contains("catch (AssistRefusal refusal) { return refusal.ForTheTeacher; }", dialog, StringComparison.Ordinal);
+        Assert.Contains("catch (AssistRefusal refusal) { return refusal.SaveStopped is { } stopped ? (null, stopped) : (refusal.ForTheTeacher, null); }", dialog, StringComparison.Ordinal);
     }
 }

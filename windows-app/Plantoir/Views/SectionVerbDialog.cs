@@ -1626,6 +1626,27 @@ internal sealed class SectionVerbDialog
         _dialog.DefaultButton = ContentDialogButton.Primary;
     }
 
+    /// <summary>
+    /// A change of several pages could not be saved and every page was put
+    /// back (#1068; page four, drawing 25): what was not done, that nothing
+    /// was changed, and the page in the way. Try Again is the default button,
+    /// and Cancel closes.
+    /// </summary>
+    private void ShowThatTheSaveStopped(SaveThatStopped stopped, JsonObject change)
+    {
+        _stage = Stage.Stopped;
+        _changeThatStopped = change;
+        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbSaveStopped");
+        body.MinWidth = 420;
+        SetContent(body);
+        _dialog.Title = stopped.Title;   // Working puts the item's own back
+        _dialog.PrimaryButtonText = SaveThatStopped.TryAgainButton;
+        DialogButtons.EnablePrimary(_dialog, true);
+        _dialog.SecondaryButtonText = "";
+        _dialog.CloseButtonText = SaveThatStopped.CancelButton;
+        _dialog.DefaultButton = ContentDialogButton.Primary;
+    }
+
     private void ShowResult(string said)
     {
         _stage = Stage.Result;
@@ -1737,6 +1758,7 @@ internal sealed class SectionVerbDialog
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
         if (_rollOver is not null && answer.RollOverStoppedAt is { } stop) ShowThatItStopped(stop);
         else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
+        else if (answer.SaveStopped is { } save) ShowThatTheSaveStopped(save, call);
         else ShowResult(answer.Summary);
     }
 

@@ -716,7 +716,7 @@ public class RolloverWebsiteTests : IDisposable
         using (new FileStream(dayOne, FileMode.Open, FileAccess.Read, FileShare.Read))
             said = await ReDate();
 
-        Assert.Contains("Nothing was changed: ", said);
+        Assert.Contains("The classes were not re-dated. Nothing was changed. Could not be saved: Unit 1, Day 1.", said);
         Assert.DoesNotContain("couldn’t be read", said);
     }
 

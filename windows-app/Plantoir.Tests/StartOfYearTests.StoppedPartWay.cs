@@ -156,9 +156,11 @@ public partial class StartOfYearTests
                     Assert.DoesNotContain("nothing was changed", trail, StringComparison.Ordinal);
                     AnswerAsTheCaseSays(name, stopCase["then"]!.ToString(), stop);
                     break;
-                case "writeFailed":
+                case "saveStopped":
                     Assert.Null(outcome.StoppedPartWay);
-                    Assert.StartsWith("Nothing was changed", outcome.Message, StringComparison.Ordinal);
+                    SaveThatStopped notSaved = outcome.SaveStopped ?? throw new Xunit.Sdk.XunitException($"{name}: not its own outcome: {outcome.Message}");
+                    Assert.Equal($"{Code} Section 1 was not made ready for the start of the year.", notSaved.Title);
+                    Assert.Equal(notSaved.AsSentences, outcome.Message);
                     Assert.Contains("did not get ready for the start of the year from the app — nothing was changed (writeFailed)", trail, StringComparison.Ordinal);
                     Assert.DoesNotContain("stopped part way", trail, StringComparison.Ordinal);
                     Assert.Null(stopCase["then"]);

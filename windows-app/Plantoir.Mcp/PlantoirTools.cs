@@ -2689,6 +2689,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             ? Answering(refusal.ForTheTeacher, refusal.Message) : Answering(refusal.Message);
         if (workspace.SpeaksFromTheMenu && refusal.BackupStopped is { } stopped)
             (answer.Meta ??= new JsonObject())[AssistToolAnswer.BackupStoppedKey] = stopped.ToJson();
+        if (workspace.SpeaksFromTheMenu && refusal.SaveStopped is { } save)
+            (answer.Meta ??= new JsonObject())[AssistToolAnswer.SaveStoppedKey] = save.ToJson();
         return answer;
     }
 

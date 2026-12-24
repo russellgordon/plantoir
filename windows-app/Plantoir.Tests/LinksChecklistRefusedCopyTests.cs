@@ -220,7 +220,7 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.True(tryAt >= 0, "no try before the checklist's Publish");
         string between = code.Substring(tryAt, publish - tryAt);
         Assert.DoesNotContain("}", between, StringComparison.Ordinal);
-        string catchLine = "catch (AssistRefusal refusal) { return refusal.ForTheTeacher; }";
+        string catchLine = "catch (AssistRefusal refusal) { return refusal.SaveStopped is { } stopped ? (null, stopped) : (refusal.ForTheTeacher, null); }";
         int caught = code.IndexOf(catchLine, publish, StringComparison.Ordinal);
         Assert.True(caught > publish, "no catch of the refusal after the checklist's Publish");
         string afterPublish = code.Substring(publish, caught - publish);

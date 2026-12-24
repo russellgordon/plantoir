@@ -196,6 +196,9 @@ public sealed partial class AssistWorkspace
         return new AssistRefusal(stopped.AsText) { BackupStopped = stopped };
     }
 
+    /// <summary>How long a step that was refused is made again by itself (#1068); a test gives less.</summary>
+    internal SavePatience Patience { get; init; } = SavePatience.AFewSeconds;
+
     /// <summary>Who holds a file, said by a test; null in the product, where Windows is asked.</summary>
     internal Plantoir.Core.Undo.IProgramUsingAFile? ProgramsOfATest { get; init; }
 
@@ -2196,7 +2199,7 @@ public sealed partial class AssistWorkspace
             }
             finally { PlanningThrough = null; }
 
-            MakeTheUndoStep(step);
+            MakeTheUndoStep(step, tryingAgain: true);
             if (changed.Count > 0)
                 progress?.Report($"Changed {changed.Count} page{(changed.Count == 1 ? "" : "s")}.");
             NoteSettingsLeftAsTheyWere(act, declined.Count, course.Code, section);
@@ -2207,6 +2210,9 @@ public sealed partial class AssistWorkspace
             // Part way only when the door left a file holding the new content
             // (its earlier content kept beside it); otherwise nothing was
             // written, and "Nothing was changed" is true (#550, W7a).
+            // Every page put back: which pages, and the one in the way (#1068).
+            if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
+                throw RefusalForASaveThatStopped(error, ThePagesOf(plan, course, section), "the pages you named", course, section);
             StoppedWhileWriting(error is UndoStepLeftPartWayException, error);
             throw;
         }
@@ -2498,7 +2504,7 @@ public sealed partial class AssistWorkspace
             }
             finally { PlanningThrough = null; }
 
-            changedAnything = MakeTheUndoStep(step);
+            changedAnything = MakeTheUndoStep(step, tryingAgain: true);
             recording.Done();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -2506,6 +2512,14 @@ public sealed partial class AssistWorkspace
             // Part way only when the door left a file holding the new content
             // (its earlier content kept beside it); otherwise nothing was
             // written, and "Nothing was changed" is true (#550, W7a).
+            // Every page put back: the unit, and the page in the way (#1068).
+            if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
+            {
+                string wholeUnit = $"{course.Configuration.UnitWord} {unit}";
+                var asked = new SaveThatStopped.WhatWasAsked(wholeUnit, false);
+                throw RefusalForASaveThatStopped(error, publishing ? new SaveThatStopped.Change.Published(asked) : new SaveThatStopped.Change.Hidden(asked),
+                                                 wholeUnit, course, section);
+            }
             StoppedWhileWriting(error is UndoStepLeftPartWayException, error);
             throw;
         }
@@ -3954,7 +3968,7 @@ public sealed partial class AssistWorkspace
             tries++;
             try
             {
-                MakeTheUndoStep(step);
+                MakeTheUndoStep(step, tryingAgain: true);
                 break;
             }
             catch (UndoStepRefusedException refused)
@@ -4121,6 +4135,9 @@ public sealed partial class AssistWorkspace
             // paragraphs, the course's own class word (#899 Win-36).
             if (error is UndoStepAnotherChangeException another && !isARollover)
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
+            // Every page put back: the classes' dates are as they were (#1068).
+            if (!isARollover)
+                throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.ReDated(), "the section's class dates", course, section);
             // A rollover puts its bring-in back first (#949 S7b3b).
             throw RefusalForARolloverThatStopped(error, "the section's class dates", course.Code, section, released, plan.Changing);
         }
@@ -5112,7 +5129,7 @@ public sealed partial class AssistWorkspace
             // Today's in-memory undo keeps no entry of its own for this (the
             // mac's rule: `makeRoomForClasses` records none there either), so
             // the menu's trail line is told when a file was written (#489, M1).
-            if (MakeTheUndoStep(step)) NoteAChangeWithNoUndoEntry();
+            if (MakeTheUndoStep(step, tryingAgain: true)) NoteAChangeWithNoUndoEntry();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -5122,7 +5139,7 @@ public sealed partial class AssistWorkspace
             // Refused for another change: Round 27 item 2's two paragraphs (#899 Win-36).
             if (error is UndoStepAnotherChangeException another)
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.MakeRoomForClasses(nouns, section, course.Code, another.ListIsBusy));
-            throw RefusalForAStepThatStopped(error, "the classes you made room among", section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.MadeRoom(), "the classes you made room among", course, section);
         }
         return room.Reply(this, plan, course, section, backup);
     }
@@ -5471,7 +5488,7 @@ public sealed partial class AssistWorkspace
             // written over the lesson.
             if (!room.CreatedPaths.Contains(newPath, StringComparer.OrdinalIgnoreCase))
             {
-                MakeTheRoomAlone(step, section);
+                MakeTheRoomAlone(step, course, section);
                 ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
                     "did not copy a class — the page the copy would have become still held a lesson, " +
                     "and other classes may already have moved", course.Code, section);
@@ -5491,7 +5508,7 @@ public sealed partial class AssistWorkspace
             // safe: the blank the room planned here is `publish: false`.
             if (PageFrontmatter.Visibility(copied, section) != PageVisibility.Hidden)
             {
-                MakeTheRoomAlone(step, section);
+                MakeTheRoomAlone(step, course, section);
                 ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
                     "did not copy a class — the copy could not be made certainly hidden, and a copy " +
                     "of a published lesson must never arrive where students can read it", course.Code, section);
@@ -5502,7 +5519,7 @@ public sealed partial class AssistWorkspace
             }
 
             step.Write(newPath, copied);
-            bool changed = MakeTheUndoStep(step);
+            bool changed = MakeTheUndoStep(step, tryingAgain: true);
             // Recorded ONLY when nothing else moved. Left unsettled otherwise,
             // so the scope abandons it, and the menu's trail line is told that
             // a file was written with no entry (#489, M1).
@@ -5514,7 +5531,7 @@ public sealed partial class AssistWorkspace
             // All or none: "Nothing was changed" unless the door left a page
             // holding the new content, said as part way (the mac's
             // saidWhenTheStepStopped, "the classes and the copy").
-            throw RefusalForAStepThatStopped(error, "the classes and the copy", section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), "the classes and the copy", course, section);
         }
 
         string said = ClassChangeWording.CopiedTo(plan.SourceTitle, plan.NewTitle, plan.NewDate);
@@ -5538,17 +5555,17 @@ public sealed partial class AssistWorkspace
     /// The copy is refused once the room is planned: the room alone is made,
     /// in the same step (the mac's <c>duplicateStep.make()</c> before its
     /// refusal), and noted as a change with no undo entry when it wrote a file.
-    /// A step that stops says so with "the classes" (the mac's words there).
+    /// A step that stops says the page was not duplicated (#1068); one left part way says "the classes".
     /// </summary>
-    private void MakeTheRoomAlone(UndoActionStep step, int section)
+    private void MakeTheRoomAlone(UndoActionStep step, Course course, int section)
     {
         try
         {
-            if (MakeTheUndoStep(step)) NoteAChangeWithNoUndoEntry();
+            if (MakeTheUndoStep(step, tryingAgain: true)) NoteAChangeWithNoUndoEntry();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw RefusalForAStepThatStopped(error, "the classes", section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), "the classes", course, section);
         }
     }
 
@@ -5825,14 +5842,14 @@ public sealed partial class AssistWorkspace
                 if (step.Exists(path)) continue;       // checked again: the plan may be minutes old
                 step.Write(path, ClassSkeleton(created, plan.Naming.IsNumbered ? null : plan.Unit, plan.Classes.Count, tail));
             }
-            MakeTheUndoStep(step);
+            MakeTheUndoStep(step, tryingAgain: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // All or none: "Nothing was changed" unless the door left a page
             // holding the new content, said as part way (the mac's
             // saidWhenTheStepStopped, "the classes you asked for").
-            throw RefusalForAStepThatStopped(error, "the classes you asked for", section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Added(), "the classes you asked for", course, section);
         }
         recording.Done();
 
@@ -6232,8 +6249,9 @@ public sealed partial class AssistWorkspace
     /// exactly what <see cref="Save"/> used to: each file's text before and
     /// after, the front page as the door re-derived it included.
     /// </summary>
+    /// <param name="tryingAgain">A change of several pages (#1068): the whole step is made again for a few seconds when a page could not be saved.</param>
     /// <returns>Whether the step changed any file, the re-derived front page included.</returns>
-    internal bool MakeTheUndoStep(UndoActionStep step, IReadOnlyList<string>? frontPages = null)
+    internal bool MakeTheUndoStep(UndoActionStep step, IReadOnlyList<string>? frontPages = null, bool tryingAgain = false)
     {
         bool changedAny = false;
         var changes = step.ChangedFiles;
@@ -6244,7 +6262,8 @@ public sealed partial class AssistWorkspace
             try { if (File.Exists(page)) text = File.ReadAllText(page); } catch { }
             frontBefore.Add((page, text));
         }
-        step.Make();
+        if (tryingAgain) Patience.Make(step.Make);
+        else step.Make();
         foreach (var (path, before, after, beforeBytes) in changes)
         {
             changedAny = true;
@@ -6337,6 +6356,9 @@ public sealed class AssistRefusal(string message, string? forTheTeacher = null) 
 
     /// <summary>The facts of a copy that could not be saved before a change (#1043), which the menu's sheet shows; null for any other refusal.</summary>
     public BackupStopped? BackupStopped { get; init; }
+
+    /// <summary>A change of several pages that could not be saved, every page put back (#1068), which the menu's sheet shows with Try Again; null for any other refusal.</summary>
+    public SaveThatStopped? SaveStopped { get; init; }
 }
 
 /// <summary>How an operation ended, and where the backup went.</summary>
