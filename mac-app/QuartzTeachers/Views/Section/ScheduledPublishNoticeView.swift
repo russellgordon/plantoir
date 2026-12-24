@@ -57,9 +57,14 @@ struct ScheduledPublishNoticeView: View {
     /// The sentence itself, which lives in `ScheduledPublishOutcome` because
     /// both apps say one thing about one problem.
     var sentence: String {
-        return ScheduledPublishOutcome.sentence(
+        let whatHappened: String = ScheduledPublishOutcome.sentence(
             for: outcome, course: course, section: sectionNumber
         )
+        // The first run after an update says how much longer it took (#836).
+        if let longer = LongerScheduledDeploy.afterwardsSentence(for: outcome) {
+            return whatHappened + " " + longer
+        }
+        return whatHappened
     }
 
     // MARK: - Body

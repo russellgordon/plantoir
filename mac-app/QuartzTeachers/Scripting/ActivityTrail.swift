@@ -1223,6 +1223,11 @@ nonisolated enum ActivityTrail {
         /// could not finish and went ahead with the tools as they were.
         /// Never written for the ordinary run that finds nothing to do.
         case scheduledDeployGotItsFolderReady = "scheduled deploy got its folder ready"
+        /// Get Ready Now or Try Again, on the line that says the next
+        /// scheduled deploy will take longer (#836). Carries the course, the
+        /// section and which button; how it ended is `builderWarmUpFinished`
+        /// or `builderWarmUpDidNotFinish`.
+        case getReadyNowPressed = "get ready now pressed"
         /// A section's deploy set for later was set again while that
         /// section's run was still working (GitHub #439, #409). Setting it
         /// again ends the run's app, but the deploy it had started goes on and

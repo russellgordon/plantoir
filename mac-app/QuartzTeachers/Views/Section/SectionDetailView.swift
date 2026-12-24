@@ -670,6 +670,9 @@ struct SectionDetailView: View {
                     dismiss: dismissScheduledPublishNotice
                 )
             }
+            // The next scheduled deploy will take longer, because Plantoir
+            // was updated (#836).
+            longerScheduledDeployNotice
             // While this section's deployed folder is open in the browser,
             // with Stop (#850).
             deployedFolderNotice

@@ -2076,6 +2076,9 @@ enum ScheduledDeploy {
         // check (#1094).
         let runsFolderLegs: LockedValue<[String: String]> = LockedValue([:])
         var runsReportFile: URL?
+        // How the folder's tools were brought up to date, for how much longer
+        // this run took after an update (#836).
+        var toolsCopy: ScheduledRunFolderRefresh.Report?
         if let section, let jobLabel = ScheduledDeploy.label(fromScriptPath: script) {
             let runsWorkingFolder: URL = workingFolderURL(forCourseDirectory: section.courseDirectory)
             runsReportFile = PreviewSettingsStep.newReportFile(forWorkingFolder: runsWorkingFolder)
@@ -2133,6 +2136,7 @@ enum ScheduledDeploy {
                 let refresh: ScheduledRunFolderRefresh.Report = ScheduledRunFolderRefresh.bringUpToDate(
                     workingFolder: workingFolderURL(forCourseDirectory: section.courseDirectory)
                 )
+                toolsCopy = refresh
                 if let line = ScheduledRunFolderRefresh.trailLine(for: refresh) {
                     ActivityTrail.note(
                         .scheduledDeployGotItsFolderReady, line,
@@ -2204,9 +2208,26 @@ enum ScheduledDeploy {
         // and a second answer to "where are the helpers" is how the first one
         // drifts.
         process.environment = HelperPrograms.environment()
+        let wrapperStarted: Date = Date()
         do {
             try process.run()
             process.waitUntilExit()
+            // How much longer this run took because Plantoir had been updated
+            // (#836), first, so the notice a teacher is looking at says it as
+            // near to at once as it can.
+            if let section, let label {
+                ScheduledPublishOutcome.addSecondsLonger(
+                    LongerScheduledDeploy.secondsLonger(
+                        toolsCopy: toolsCopy,
+                        log: textOfLog(at: logURL(label: label), fromByteOffset: logSizeBeforeRunning) ?? ""
+                    ),
+                    writtenSince: wrapperStarted,
+                    inHomeFolder: RealHome.forFiles,
+                    course: section.courseCode,
+                    section: section.sectionNumber,
+                    folderID: folderIDForRun(label: label, section: section)
+                )
+            }
             // #1071 D6: the run is one step on its working folder's list,
             // and the Schedule Deploy step that set it leaves the list.
             // The step is recorded inside `stamp` when the run stamps, so

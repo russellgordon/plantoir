@@ -252,6 +252,37 @@ class ThePrepareMode(unittest.TestCase):
         self.assertNotIn("create", asked)
         turn = self.home / "Library" / "Application Support" / "Plantoir" / "getting-ready.turn"
         self.assertFalse(turn.exists(), "the turn is handed back")
+        # The builder it got ready is written down, and how long it took said
+        # (#836).
+        name = lines[-1][len(the_rules()["readyLine"]):]
+        self.assertEqual((self.place / "ready-for.txt").read_text(), name + "\n")
+        self.assertRegex(out, r"(?m)^PLANTOIR_BUILDER_BUILT: \d+$")
+
+    def test_a_builder_already_there_is_written_down_too(self):
+        """Any launcher that finds the builder records it (#836), so a preview
+        or a deploy ends the line about a longer scheduled deploy."""
+        (self.fake / "image").write_text("")
+        run = self.prepare()
+        out, err = run.communicate(timeout=60)
+        self.assertEqual(run.returncode, 0, out + err)
+        self.assertTrue((self.place / "ready-for.txt").read_text().startswith("teaching-quartz:src-"))
+        self.assertNotIn("PLANTOIR_BUILDER_BUILT:", out)
+        self.assertEqual([item.name for item in self.place.glob("ready-for.txt.*")], [])
+
+    def test_a_builder_that_could_not_be_built_is_not_written_down(self):
+        docker = Path(self.path.split(":")[0]) / "docker"
+        docker.write_text(FAKE_DOCKER.replace('echo build >> "$FAKE/builds"; : > "$FAKE/image"; exit 0', "exit 1"))
+        run = self.prepare()
+        out, err = run.communicate(timeout=60)
+        self.assertNotEqual(run.returncode, 0, out + err)
+        self.assertFalse((self.place / "ready-for.txt").exists())
+        self.assertNotIn("PLANTOIR_BUILDER_BUILT:", out)
+
+    def test_every_launcher_records_and_times_the_builder(self):
+        for launcher, calls in (("setup.sh", 2), ("preview.sh", 2), ("deploy.sh", 3)):
+            text = (REPOSITORY_ROOT / launcher).read_text(encoding="utf-8")
+            self.assertEqual(text.count('note_the_builder_is_ready "$IMAGE"'), calls, launcher)
+            self.assertEqual(text.count('echo "PLANTOIR_BUILDER_BUILT: $((SECONDS - build_started))"'), 1, launcher)
 
     def test_every_sequence_builds_once(self):
         """A second launcher that arrives mid-build waits, then builds nothing

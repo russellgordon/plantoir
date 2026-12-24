@@ -952,6 +952,24 @@ give_back_the_ready_turn() {
   fi
   READY_TURN_IS_OURS=""
 }
+# The website builder named here is on this Mac: write its name down where the
+# app reads which builder is ready (contracts/app-rules.json ->
+# builderWarmUp.record, #836). Every launcher does it, whoever started it, so
+# the app's line about a longer scheduled deploy goes after any preview or
+# deploy. Moved into place whole, and only when the name changed, so the app's
+# watch on the folder hears of a change once. Never stops the run.
+note_the_builder_is_ready() {
+  local record="${HOME%/}/Library/Application Support/Plantoir/getting-ready/ready-for.txt"
+  [[ "$1" == teaching-quartz:src-* ]] || return 0
+  if [[ "$(cat "$record" 2>/dev/null || true)" == "$1" ]]; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$record")" 2>/dev/null || return 0
+  if printf '%s\n' "$1" 2>/dev/null > "$record.$$"; then
+    mv -f "$record.$$" "$record" 2>/dev/null || rm -f "$record.$$"
+  fi
+  return 0
+}
 # <<< GETTING-READY TURN BLOCK <<<
 take_the_ready_turn
 
@@ -1717,6 +1735,7 @@ prune_superseded_images() {
 build_image_if_missing() {
   if docker image inspect "$IMAGE" >/dev/null 2>&1; then
     echo "✅ Website builder is ready."
+    note_the_builder_is_ready "$IMAGE"
     return 0
   fi
   if [[ -z "$BUILD_CONTEXT" ]]; then
@@ -1738,8 +1757,13 @@ build_image_if_missing() {
     # export-scripts layer.
     build_cmd=(env DOCKER_BUILDKIT=1 docker build)
   fi
+  local build_started="$SECONDS"
   if "${build_cmd[@]}" --progress=plain -t "$IMAGE" "$BUILD_CONTEXT"; then
     echo "✅ Website builder built."
+    # Read by a scheduled run from its own log, never shown to a teacher
+    # (contracts/shared-rules.json -> firstScheduledDeployAfterAnUpdate.theTime).
+    echo "PLANTOIR_BUILDER_BUILT: $((SECONDS - build_started))"
+    note_the_builder_is_ready "$IMAGE"
     prune_superseded_images "$IMAGE"
   else
     echo "❌ Could not build the website builder."

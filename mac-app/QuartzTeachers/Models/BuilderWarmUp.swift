@@ -26,7 +26,7 @@ import Observation
 /// **Keyed on the recipe, not the version** (implementation review N2). The
 /// launcher's own `--builder-tag` names the image for the recipe as it
 /// stands — the same hash every launcher uses — and a finished run writes
-/// that name down. So a development build whose version never changes still
+/// that name down (the launcher does, so any launcher's run counts, #836). So a development build whose version never changes still
 /// gets a new recipe ready, and a release that changed no recipe does not
 /// start the builder for nothing.
 ///
@@ -78,10 +78,43 @@ final class BuilderWarmUp {
     /// The launcher's flag that names the builder for the recipe.
     nonisolated static let tagFlag: String = "--builder-tag"
 
-    /// True while the background run is under way; the sidebar's status line
-    /// follows it. Set only once the run is certain to start, so an offline
-    /// launch never flashes it.
-    private(set) var isGettingReady: Bool = false
+    /// Whether the builder for the recipe this app carries is on this Mac, as
+    /// far as Plantoir knows (#836). The line about a longer scheduled deploy
+    /// follows it, in every window.
+    private(set) var readiness: Readiness = .notKnownYet
+
+    /// The builder's name for the recipe this app carries, once the launcher
+    /// has said it.
+    @ObservationIgnored private var recipe: String = ""
+
+    /// Runs the launcher with a flag. The tests pass a pretend one.
+    @ObservationIgnored private let runLauncher: @Sendable (String) async -> LauncherOutcome
+
+    /// Where the launchers write down the builder that is ready.
+    @ObservationIgnored private let recordURL: URL
+
+    /// Tells this when the record changed, whoever's launcher wrote it.
+    @ObservationIgnored private var recordWatch: FolderChanges?
+
+    // MARK: - Computed properties
+
+    /// True while a run is under way, the background one or the teacher's
+    /// own; the sidebar's status line follows it.
+    var isGettingReady: Bool {
+        return readiness == .gettingReadyByItself || readiness == .gettingReadyForTheTeacher
+    }
+
+    // MARK: - Initializer
+
+    init(
+        recordURL: URL = BuilderWarmUp.recordURL(),
+        runLauncher: @escaping @Sendable (String) async -> LauncherOutcome = { (flag: String) async -> LauncherOutcome in
+            return await BuilderWarmUp.runTheLauncher(flag: flag)
+        }
+    ) {
+        self.recordURL = recordURL
+        self.runLauncher = runLauncher
+    }
 
     // MARK: - Functions
 
@@ -114,7 +147,8 @@ final class BuilderWarmUp {
             .appendingPathComponent("getting-ready", isDirectory: true)
     }
 
-    /// Where a finished warm-up writes down the builder it got ready.
+    /// Where every launcher writes down the builder it found or built
+    /// (`note_the_builder_is_ready`, #836).
     nonisolated static func recordURL(inHomeFolder homeFolder: URL = RealHome.forFiles) -> URL {
         return folder(inHomeFolder: homeFolder).appendingPathComponent("ready-for.txt")
     }
@@ -184,43 +218,95 @@ final class BuilderWarmUp {
         if before != .start {
             return
         }
+        // Any launcher may write the record from now on: a preview, a deploy,
+        // a scheduled run, the assistant's server (#836).
+        let watch: FolderChanges = FolderChanges(folder: recordURL.deletingLastPathComponent())
+        watch.start { [weak self] in
+            self?.readTheRecordAgain()
+        }
+        recordWatch = watch
         Task { @MainActor in
-            let tag: String = await BuilderWarmUp.recipeTag()
-            let ready: Bool = BuilderWarmUp.isReady(forRecipe: tag, recordURL: BuilderWarmUp.recordURL())
-            let network: NetworkState = ready ? .online : await BuilderWarmUp.currentNetwork()
-            let decision: Decision = BuilderWarmUp.decide(Facts(
-                isAnAppLaunch: isAnApp, carriesTheRecipe: carries, readyForThisRecipe: ready, network: network
-            ))
-            if case .skip(let reason, let noteOnTheTrail) = decision {
-                if noteOnTheTrail {
-                    ActivityTrail.note(
-                        .builderWarmUpSkipped,
-                        "did not get this Mac ready to build websites in the background: \(reason) — it will be done at the first preview"
-                    )
-                }
-                return
+            await warmUp(network: BuilderWarmUp.currentNetwork)
+        }
+    }
+
+    /// The background run, once this is known to be an app launch that
+    /// carries the recipe: learns the recipe's name, and gets its builder
+    /// ready unless it is ready already or the network says no.
+    func warmUp(network currentNetwork: @Sendable () async -> NetworkState) async {
+        let tag: String = await recipeTag()
+        recipe = tag
+        let ready: Bool = BuilderWarmUp.isReady(forRecipe: tag, recordURL: recordURL)
+        let network: NetworkState = ready ? .online : await currentNetwork()
+        let decision: Decision = BuilderWarmUp.decide(Facts(
+            isAnAppLaunch: true, carriesTheRecipe: true, readyForThisRecipe: ready, network: network
+        ))
+        if case .skip(let reason, let noteOnTheTrail) = decision {
+            readiness = ready ? .ready : .notReady
+            // A launcher may have written it while the network was asked.
+            readTheRecordAgain()
+            if noteOnTheTrail {
+                ActivityTrail.note(
+                    .builderWarmUpSkipped,
+                    "did not get this Mac ready to build websites in the background: \(reason) — it will be done at the first preview"
+                )
             }
-            isGettingReady = true
+            return
+        }
+        ActivityTrail.note(
+            .builderWarmUpStarted,
+            "started getting this Mac ready to build websites, in the background, for \(tag.isEmpty ? "this recipe" : tag)"
+        )
+        await getReady(as: .gettingReadyByItself, orElse: .notReady)
+    }
+
+    /// Get Ready Now, and Try Again (#836): the same run, with the teacher
+    /// there. The network is not asked first, since the run itself says
+    /// whether it could. Pressed in two windows at once, it runs once.
+    func getReadyForTheTeacher() async {
+        if isGettingReady {
+            return
+        }
+        readTheRecordAgain()
+        if readiness == .ready {
+            return
+        }
+        await getReady(as: .gettingReadyForTheTeacher, orElse: .couldNotFinish)
+    }
+
+    /// The record on disk may have changed. While a run of this app's own is
+    /// under way its ending decides, so nothing is concluded here.
+    func readTheRecordAgain() {
+        if isGettingReady || recipe.isEmpty {
+            return
+        }
+        if BuilderWarmUp.isReady(forRecipe: recipe, recordURL: recordURL) {
+            readiness = .ready
+        }
+    }
+
+    /// Runs the launcher and says on the trail how it ended.
+    private func getReady(as running: Readiness, orElse unfinished: Readiness) async {
+        readiness = running
+        let started: Date = Date()
+        let outcome: LauncherOutcome = await runLauncher(BuilderWarmUp.launcherFlag)
+        let seconds: Int = Int(Date().timeIntervalSince(started).rounded())
+        if outcome.status == 0, let built = BuilderWarmUp.value(after: BuilderWarmUp.readyLinePrefix, in: outcome.output) {
+            // The launcher wrote the record itself, before this line.
+            recipe = built
+            readiness = .ready
             ActivityTrail.note(
-                .builderWarmUpStarted,
-                "started getting this Mac ready to build websites, in the background, for \(tag.isEmpty ? "this recipe" : tag)"
+                .builderWarmUpFinished,
+                "this Mac is ready to build websites (got ready in the background in \(seconds)s)"
             )
-            let started: Date = Date()
-            let outcome: LauncherOutcome = await BuilderWarmUp.runTheLauncher(flag: BuilderWarmUp.launcherFlag)
-            let seconds: Int = Int(Date().timeIntervalSince(started).rounded())
-            if outcome.status == 0, let built = BuilderWarmUp.value(after: BuilderWarmUp.readyLinePrefix, in: outcome.output) {
-                BuilderWarmUp.record(built)
-                ActivityTrail.note(
-                    .builderWarmUpFinished,
-                    "this Mac is ready to build websites (got ready in the background in \(seconds)s)"
-                )
-            } else {
-                ActivityTrail.note(
-                    .builderWarmUpDidNotFinish,
-                    "did not finish getting this Mac ready in the background (\(outcome.why), after \(seconds)s) — it will be done at the first preview"
-                )
-            }
-            isGettingReady = false
+        } else {
+            readiness = unfinished
+            // Another launcher may have got it ready meanwhile.
+            readTheRecordAgain()
+            ActivityTrail.note(
+                .builderWarmUpDidNotFinish,
+                "did not finish getting this Mac ready in the background (\(outcome.why), after \(seconds)s) — it will be done at the first preview"
+            )
         }
     }
 
@@ -256,25 +342,16 @@ final class BuilderWarmUp {
         }
     }
 
-    nonisolated private static func record(_ tag: String) {
-        let url: URL = recordURL()
-        try? FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        try? (tag + "\n").write(to: url, atomically: true, encoding: .utf8)
-    }
-
     /// The name of the builder for the recipe this app carries, asked of the
     /// launcher itself (`setup.sh --builder-tag`, which starts nothing), after
     /// laying out the folder. Empty when it cannot be asked, which counts as
     /// "not ready".
-    @concurrent
-    nonisolated private static func recipeTag() async -> String {
-        let outcome: LauncherOutcome = await runTheLauncher(flag: tagFlag)
+    private func recipeTag() async -> String {
+        let outcome: LauncherOutcome = await runLauncher(BuilderWarmUp.tagFlag)
         if outcome.status != 0 {
             return ""
         }
-        return value(after: tagLinePrefix, in: outcome.output) ?? ""
+        return BuilderWarmUp.value(after: BuilderWarmUp.tagLinePrefix, in: outcome.output) ?? ""
     }
 
     /// Lays out the folder (the launcher and a mirror of the recipe) and runs
@@ -335,6 +412,16 @@ final class BuilderWarmUp {
 /// The plain values `BuilderWarmUp` decides over and reports with, kept out
 /// of the class so its sections are the four the house style names.
 extension BuilderWarmUp {
+
+    /// `firstScheduledDeployAfterAnUpdate.facts.builder`, by its own names.
+    enum Readiness: String, CaseIterable, Sendable {
+        case notKnownYet
+        case ready
+        case gettingReadyByItself
+        case gettingReadyForTheTeacher
+        case notReady
+        case couldNotFinish
+    }
 
     /// What the network allows, as the decision sees it.
     enum NetworkState: String, Sendable {
