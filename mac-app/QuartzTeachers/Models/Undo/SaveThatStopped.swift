@@ -177,6 +177,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
     /// The pages asked for, as the title names them: a whole unit by its own
     /// name, one page by its own, and otherwise the pages ticked or named.
+    /// On the main actor, where the class pages are read.
+    @MainActor
     static func whatWasAsked(
         for pageFiles: [URL], classes: [ClassPageSummary], unitWord: String, fromASheet: Bool
     ) -> WhatWasAsked {
@@ -194,6 +196,7 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     }
 
     /// The one unit whose classes are exactly the pages asked for.
+    @MainActor
     private static func theWholeUnit(_ asked: Set<String>, classes: [ClassPageSummary]) -> Int? {
         var unitAsked: Int?
         var classesAsked: Int = 0
