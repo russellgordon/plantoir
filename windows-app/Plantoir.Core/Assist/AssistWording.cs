@@ -1028,9 +1028,9 @@ public static partial class AssistWording
 
     public const string NothingToDo = "I am not sure what to do with that.";
 
-    // MARK: - Help ▸ Publishing and Deploying… (#488; the mac's #457 batch B)
+    // MARK: - Help ▸ Publishing and Deploying (#488; the mac's #457 batch B)
 
-    /// <summary>The Help menu item's own title, and its dialog's.</summary>
+    /// <summary>The Help menu item's title; it opens Help's own page (#991).</summary>
     public const string PublishingAndDeployingTitle = "Publishing and Deploying";
 
     // MARK: - Open in Obsidian from the assistant (#690; the mac's #610)
