@@ -9,6 +9,8 @@ year's marker and is finished by Try Again. The leg used to call every such
 stop a failure and, two lines on, to pass "said stopped only once the address
 had stopped answering" though stopped was never said (2026-12-24).
 
+The same leg's header checks (#1173) are held here too, against a stand-in curl.
+
     python3 scripts/test_verify_deploy_stop.py
 """
 import json
@@ -148,6 +150,92 @@ class StopLegTests(unittest.TestCase):
     def test_no_copy_listed_fails(self):
         text = self.run_leg("0 deleted 522 404 none", listed='{"result": []}')
         self.assertIn("NO Cloudflare listed no copy of the plans", text)
+
+
+# One line of $WORK/main or $WORK/missing per look: the status, the share's id
+# and the X-Robots-Tag ("-" for none). The last line goes on being the answer.
+HEADER_HARNESS = r'''
+set -u
+WORK="$1"; PLANS_URL="@MAIN@"; PLANS_SEEN=""; PLANS_SHARE_OPEN=0ld1d
+MEASURED=()
+ok() { echo "OK $1"; }
+no() { echo "NO $1"; }
+sleep() { :; }
+curl() {
+  local url which=main status share robots
+  for url in "$@"; do :; done
+  [ "$url" = "$PLANS_URL" ] || which=missing
+  read -r status share robots <"$WORK/$which"
+  if [ "$(wc -l <"$WORK/$which")" -gt 1 ]; then tail -n +2 "$WORK/$which" >"$WORK/rest"; mv "$WORK/rest" "$WORK/$which"; fi
+  [ "$status" = 000 ] && return 28
+  printf 'HTTP/2 %s \r\n' "$status"
+  [ "$share" = - ] || printf 'X-Plantoir-Share: %s\r\n' "$share"
+  [ "$robots" = - ] || printf 'x-robots-tag: %s\r\n' "$robots"
+  printf '\r\n'
+}
+'''.replace("@MAIN@", MAIN)
+
+ROBOTS = "noindex, nofollow"
+
+
+@unittest.skipUnless(shutil.which("bash") and sys.platform != "win32", "needs bash")
+class HeaderChecksTests(unittest.TestCase):
+    """The leg's own calls, run as they are written in the script."""
+
+    def look(self, label, main, missing=("404 abc " + ROBOTS,)):
+        source = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
+        found = re.search(r"^# BEGIN plans_expect_header$.*?^# END plans_expect_header$", source, re.S | re.M)
+        self.assertIsNotNone(found, "the header check's markers moved")
+        calls = re.findall(r'^ +plans_expect_header "' + re.escape(label) + '.*$', source, re.M)
+        self.assertEqual(len(calls), 1, f"the leg's call for {label!r} moved")
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "main").write_text("\n".join(main) + "\n")
+            (Path(folder) / "missing").write_text("\n".join(missing) + "\n")
+            script = (HEADER_HARNESS + found.group(0) + "\n" + calls[0]
+                      + '\necho "SEEN $PLANS_SEEN"\nprintf "MEASURED %s\\n" ${MEASURED[@]+"${MEASURED[@]}"}\n')
+            done = subprocess.run(["bash", "-c", script, "leg", folder], capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.stderr, "")
+            return done.stdout
+
+    def test_answers_that_name_the_share_pass_at_once(self):
+        text = self.look("open: every answer", ["200 abc " + ROBOTS])
+        self.assertIn("OK open: every answer carries the share's own id\nSEEN abc\n", text)
+        self.assertNotIn("look 1", text)
+
+    def test_an_answer_that_was_not_the_workers_is_asked_again_and_written_down(self):
+        for first in ("522 - -", "404 - -", "000 - -"):
+            with self.subTest(first=first):
+                status = first.split()[0]
+                text = self.look("open: every answer", ["200 abc " + ROBOTS], [first, "404 abc " + ROBOTS])
+                self.assertIn("OK open: every answer", text)
+                self.assertIn(f"{MAIN}no-such-page answered {status} with x-plantoir-share 'none'", text)
+                text = self.look("open: X-Robots-Tag", [first, "200 abc " + ROBOTS])
+                self.assertIn("OK open: X-Robots-Tag is sent", text)
+                self.assertIn(f"{MAIN} answered {status} with x-robots-tag 'none'", text)
+
+    def test_a_worker_that_does_not_name_itself_fails(self):
+        named, unnamed = "abc " + ROBOTS, "- " + ROBOTS
+        for main, missing in ((unnamed, unnamed), (unnamed, named), (named, unnamed)):
+            with self.subTest(main=main, missing=missing):
+                text = self.look("open: every answer", ["200 " + main], ["404 " + missing])
+                self.assertIn("NO open: an answer without the share's own id", text)
+                self.assertNotIn("OK ", text)
+
+    def test_two_answers_from_two_shares_fail(self):
+        text = self.look("open: every answer", ["200 abc " + ROBOTS], ["404 def " + ROBOTS])
+        self.assertIn("NO open: an answer without the share's own id", text)
+
+    def test_no_or_another_robots_header_fails(self):
+        for answer in ("200 abc -", "200 abc noindex"):
+            with self.subTest(answer=answer):
+                self.assertIn("NO open: no X-Robots-Tag", self.look("open: X-Robots-Tag", [answer]))
+
+    def test_the_protected_answer_must_come_from_the_new_share(self):
+        label = "protected: the 401 comes from"
+        self.assertIn("OK " + label, self.look(label, ["401 0ld1d " + ROBOTS, "401 abc " + ROBOTS]))
+        for answer in ("401 0ld1d " + ROBOTS, "401 - " + ROBOTS):
+            with self.subTest(answer=answer):
+                self.assertIn("NO protected: the 401 does not carry", self.look(label, [answer]))
 
 
 if __name__ == "__main__":

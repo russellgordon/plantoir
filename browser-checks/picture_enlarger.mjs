@@ -243,11 +243,15 @@ async function runEngine(name, engine, base) {
     await page.goto(base + PAGE, { waitUntil: "load", timeout: 60000 })
     await button.waitFor(QUICKLY)
     let reached = false
-    for (let tabs = 0; tabs < 80 && !reached; tabs += 1) {
+    // Once round everything the keyboard can stop at, and no fixed number: in
+    // Chrome each link in the sidebar comes before the picture, and a whole
+    // course has over 200 of them.
+    const stops = await page.locator("a[href], button, input, select, textarea, summary, iframe, [tabindex]").count()
+    for (let tabs = 0; tabs < stops + 5 && !reached; tabs += 1) {
       await page.keyboard.press("Tab")
       reached = await large.evaluate((image) => document.activeElement === image)
     }
-    check(reached, "Tab never reaches the picture")
+    check(reached, `Tab never reaches the picture, in ${stops + 5} presses`)
     if (reached) {
       await large.scrollIntoViewIfNeeded()
       await atRest(page)
@@ -287,6 +291,11 @@ async function runEngine(name, engine, base) {
       image.blur()
       return takes
     })
+    // The picture is hidden at the end of the 0.3 s a box takes to fold, which
+    // starts as the page marks the picture; so that is waited for, by name.
+    await page.waitForFunction((image) => image.hasAttribute("data-pl-enlarges"), await folded.elementHandle(), QUICKLY)
+      .catch(() => problems.push("a picture in a folded box is never offered to be enlarged"))
+    await folded.evaluate((image) => Promise.allSettled(image.getAnimations().map((animation) => animation.finished)))
     check(!(await takesTheKeyboard()), "a picture in a folded box is a Tab stop though nobody can see it")
     await page.locator("article .callout.is-collapsible .callout-title").click(QUICKLY)
     await page.getByRole("button", { name: "A picture in a folded box", exact: true }).click(QUICKLY)

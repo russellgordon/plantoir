@@ -123,6 +123,8 @@ var builder = Host.CreateApplicationBuilder();
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
 
 builder.Services.AddSingleton(workspace);
+var assistantHasGone = new CancellationTokenSource();
+var changesInTurn = new ChangesInTurn(workspace, assistantHasGone.Token);
 builder.Services.AddMcpServer(options =>
     {
         options.ServerInfo = new Implementation { Name = "plantoir", Version = "0.1.0" };
@@ -135,7 +137,10 @@ builder.Services.AddMcpServer(options =>
     .WithToolsFromAssembly()
     // Nothing writes to a course kept for reference (#241), asked BEFORE the
     // tool is dispatched: ReferenceWriteGate.
+    // Changes one at a time, everything else at once (#1096): the library
+    // starts every call side by side. ChangesInTurn.
     .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellation) =>
+        await changesInTurn.Answer(context.Params?.Name, async () =>
     {
         var arguments = context.Params?.Arguments is { } given
             ? new Dictionary<string, System.Text.Json.JsonElement>(given) : null;
@@ -159,8 +164,8 @@ builder.Services.AddMcpServer(options =>
         }
         var topBefore = workspace.TopOfTheUndoList;
         // #990: the window names the menu its item is in, in the call's _meta,
-        // so the copy saved before it names Section or Classes. One call at a
-        // time on the menu's server, and back to Section after it.
+        // so the copy saved before it names Section or Classes. These four are
+        // this call's alone (#1096), and forgotten after it.
         workspace.MenuOfTheChange = AssistWorkspace.MenuNamed(
             AssistWorkspace.MetaText(context.Params?.Meta, AssistWorkspace.MenuMetaKey));
         // #1027: the selected section's course, for a sentence with no course of its own.
@@ -187,10 +192,16 @@ builder.Services.AddMcpServer(options =>
             workspace.IsTryingAgain = false;
             workspace.MenuDomainsOfTheCall = null;
         }
-        return PlantoirTools.AfterCall(workspace, topBefore, result);
-    }));
+        return PlantoirTools.AfterCall(workspace, topBefore, result, ChangesInTurn.WaitsItsTurn(context.Params?.Name));
+    }, cancellation)));
 
-try { await builder.Build().RunAsync(); }
+var host = builder.Build();
+// Its last message read and its side closed: a change still waiting is not
+// made (#1096). The library itself cancels nothing, and waits for them all.
+_ = host.Services.GetRequiredService<ITransport>().MessageReader.Completion.ContinueWith(
+    _ => assistantHasGone.Cancel(), TaskScheduler.Default);
+
+try { await host.RunAsync(); }
 finally
 {
     LauncherRunner.StopEverythingItStarted();

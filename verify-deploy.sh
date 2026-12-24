@@ -2975,9 +2975,6 @@ plan_status() {  # plan_status <url> [credential] -> the HTTP status, or 000
     curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1" 2>/dev/null
   fi
 }
-plan_header() {  # plan_header <url> <header name> -> its value, without the credential
-  curl -s -D - -o /dev/null --max-time 20 "$1" 2>/dev/null | tr -d '\r' | awk -v h="$(printf '%s' "$2" | tr 'A-Z' 'a-z')" -F': ' 'tolower($1) == h { print $2; exit }'
-}
 plans_api() {  # plans_api <path> -> the JSON; the token goes to curl on stdin
   local token
   token=$(security find-generic-password -s "containerized-quartz-cloudflare" -w 2>/dev/null)
@@ -2993,6 +2990,50 @@ plans_expect() {  # plans_expect <label> <want> <url> [credential]
   done
   if [ "$got" = "$2" ]; then ok "$1 answers $2"; else no "$1 answered $got, not $2"; fi
 }
+# BEGIN plans_expect_header
+plan_answer() {  # plan_answer <url> <header name> -> "<HTTP status, or 000> <the header's value>", without the credential
+  curl -s -D - -o /dev/null --max-time 20 "$1" 2>/dev/null | tr -d '\r' | awk -v h="$(printf '%s' "$2" | tr 'A-Z' 'a-z')" '
+    /^HTTP\// { code = $2; value = ""; next }
+    { colon = index($0, ":"); if (colon && tolower(substr($0, 1, colon - 1)) == h) { value = substr($0, colon + 1); sub(/^ +/, "", value) } }
+    END { print (code == "" ? "000" : code) " " value }'
+}
+# Asked again for as long as plans_expect asks (#1173). Four real runs went red
+# on an answer with no share id seconds after a FIRST share, one of them with
+# no X-Robots-Tag either, though the share's own proof and six checks here had
+# just passed. The worker sets both on every answer it makes, so those answers
+# were not the worker's: a new Cloudflare project has answered 522 seconds
+# after it went live (#869). What the four were was not written down, so each
+# answer that was not the wanted one now goes into the Result block with its
+# status. A worker that does not name itself never does, and still fails.
+plans_expect_header() {  # plans_expect_header <pass> <fail> <header> <want> <url>...
+  # <want>: the value itself; "" for any value, the same from every url; or
+  # "!<value>" for any but that one. The value is left in PLANS_SEEN.
+  local pass="$1" fail="$2" header="$3" want="$4" url answer value good missed="" try
+  shift 4
+  for try in $(seq 1 15); do
+    [ "$try" = 1 ] || sleep 2
+    PLANS_SEEN=""; good=true
+    for url in "$@"; do
+      answer=$(plan_answer "$url" "$header"); value="${answer#* }"
+      [ -n "$PLANS_SEEN" ] || PLANS_SEEN="$value"
+      if [ -z "$value" ] || [ "$value" != "$PLANS_SEEN" ]; then good=false; fi
+      case "$want" in
+        "") ;;
+        "!"*) [ "$value" != "${want#!}" ] || good=false ;;
+        *) [ "$value" = "$want" ] || good=false ;;
+      esac
+      if [ "$good" = false ]; then
+        missed="$url answered ${answer%% *} with $header '${value:-none}'"
+        MEASURED+=("$pass, look $try (#1173): $missed")
+        break
+      fi
+    done
+    if [ "$good" = true ]; then ok "$pass"; return 0; fi
+  done
+  no "$fail: $missed"
+  return 1
+}
+# END plans_expect_header
 plans_share() {  # plans_share <logfile> <flags...>
   local log="$1"; shift
   : >"$log"
@@ -3163,12 +3204,11 @@ else
     plans_expect "open: the answer key, left out" 404 "${PLANS_URL}unit/pdfs/Quiz%201%20-%20Solutions.pdf"
     plans_expect "open: a missing path" 404 "${PLANS_URL}no-such-page"
     plans_expect "open: /_worker.js" 404 "${PLANS_URL}_worker.js"
-    [ "$(plan_header "$PLANS_URL" x-robots-tag)" = "noindex, nofollow" ] && ok "open: X-Robots-Tag is sent" || no "open: no X-Robots-Tag"
+    plans_expect_header "open: X-Robots-Tag is sent" "open: no X-Robots-Tag" x-robots-tag "noindex, nofollow" "$PLANS_URL"
     # Each share's worker names itself on every answer, which is how the
     # share's own proof tells its deployment from the one before (#709 M1).
-    PLANS_SHARE_OPEN=$(plan_header "$PLANS_URL" x-plantoir-share)
-    [ -n "$PLANS_SHARE_OPEN" ] && [ "$(plan_header "${PLANS_URL}no-such-page" x-plantoir-share)" = "$PLANS_SHARE_OPEN" ] \
-      && ok "open: every answer carries the share's own id" || no "open: an answer without the share's own id"
+    plans_expect_header "open: every answer carries the share's own id" "open: an answer without the share's own id" x-plantoir-share "" "$PLANS_URL" "${PLANS_URL}no-such-page"
+    PLANS_SHARE_OPEN="$PLANS_SEEN"
     [ "$(curl -s --max-time 20 "${PLANS_URL}robots.txt" | tr -d '\r')" = "$(printf 'User-agent: *\nDisallow: /')" ] \
       && ok "open: robots.txt is the two lines" || no "open: robots.txt is not the two lines"
     plans_api "$PLANS_NAME" | python3 -c 'import json,sys; c=json.load(sys.stdin)["result"]["deployment_configs"]; sys.exit(0 if c["production"]["fail_open"] is False and c["preview"]["fail_open"] is False else 1)' \
@@ -3189,9 +3229,7 @@ else
       plans_expect "protected: /$path without the password" 401 "${PLANS_URL}$path"
       plans_expect "protected: /$path with a wrong password" 401 "${PLANS_URL}$path" "$PLANS_USER:wrong-password"
     done
-    _protected_share=$(plan_header "$PLANS_URL" x-plantoir-share)
-    [ -n "$_protected_share" ] && [ "$_protected_share" != "$PLANS_SHARE_OPEN" ] \
-      && ok "protected: the 401 comes from the new share's deployment" || no "protected: the 401 does not carry the new share's id"
+    plans_expect_header "protected: the 401 comes from the new share's deployment" "protected: the 401 does not carry the new share's id" x-plantoir-share "!$PLANS_SHARE_OPEN" "$PLANS_URL"
     plans_expect "protected: the list of plans with the password" 200 "$PLANS_URL" "$PLANS_USER:$PLANS_PASS"
     plans_expect "protected: the answer key, included" 200 "${PLANS_URL}unit/pdfs/Quiz%201%20-%20Solutions.pdf" "$PLANS_USER:$PLANS_PASS"
     plans_expect "protected: /_worker.js with the password" 404 "${PLANS_URL}_worker.js" "$PLANS_USER:$PLANS_PASS"
