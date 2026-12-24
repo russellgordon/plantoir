@@ -23,6 +23,7 @@ Run with:
     python3 -B scripts/test_make_undo_traces.py
 """
 import json
+import random
 import re
 import unicodedata
 import unittest
@@ -776,6 +777,96 @@ class ContractCaseTests(unittest.TestCase):
                     continue
                 self.assertEqual(undo, case["undo"])
                 self.assertEqual(redo, case["redo"])
+
+    def test_a_made_shelf_file_comes_back_to_its_bytes(self):
+        # #1143: file-formats.json -> referenceShelf.writing.newFile. However
+        # many changes follow the one that made the file, undoing them leaves
+        # the bytes that one wrote, which is what its own Undo asks for.
+        with open(REPO / "contracts" / "file-formats.json", encoding="utf-8") as handle:
+            new_file = json.load(handle)["referenceShelf"]["writing"]["newFile"]
+        start = new_file["start"].encode("utf-8")
+        shelf = "courses/.internal/reference-shelf.json"
+
+        def ops_between(before, after):
+            ops = []
+            for key in sorted(set(before) | set(after)):
+                if before.get(key) == after.get(key):
+                    continue
+                if key in ("placements", "archivedGroups") and key in before and key in after:
+                    for name in sorted(set(before[key]) | set(after[key])):
+                        op = {"kind": "editJSON", "path": shelf, "keyPath": [key, name]}
+                        if name in before[key]:
+                            op["before"] = before[key][name]
+                        if name in after[key]:
+                            op["after"] = after[key][name]
+                        if op.get("before") != op.get("after"):
+                            ops.append(op)
+                    continue
+                op = {"kind": "editJSON", "path": shelf, "keyPath": [key]}
+                if key in before:
+                    op["before"] = before[key]
+                if key in after:
+                    op["after"] = after[key]
+                ops.append(op)
+            return ops
+
+        def made(after):
+            data = start
+            for op in ops_between(json.loads(start), after):
+                data = traces.json_bytes_moved(op, False, data)
+            return data
+
+        group = {"id": "g-1", "name": "From colleagues"}
+        firsts = [
+            {"version": 1, "groups": [group], "placements": {}},
+            {"version": 1, "groups": [], "placements": {}, "noYearGroupName": "Example courses"},
+            {"version": 1, "groups": [group], "placements": {"ICS3U-2025": "g-1"}},
+        ]
+        for first, case in zip(firsts, new_file["cases"]):
+            self.assertEqual(made(first).decode("utf-8"), case["expectText"].replace("{id}", "g-1"), case["name"])
+
+        chance = random.Random(1143)
+        for _ in range(600):
+            state = json.loads(json.dumps(chance.choice(firsts)))
+            data = made(state)
+            written = data
+            done = []
+            for number in range(chance.randint(1, 7)):
+                after = json.loads(json.dumps(state))
+                kind = chance.choice(["new", "rename", "remove", "move", "out", "noYear", "archive"])
+                folder = chance.choice(["ICS3U-2025", "MPM2D-2025", "SCH3U-2025"])
+                if kind == "new":
+                    after["groups"].append({"id": "g-n%d" % number, "name": "Group %d" % number})
+                elif kind == "rename" and after["groups"]:
+                    after["groups"][0]["name"] = "Renamed %d/\u00e9" % number
+                elif kind == "remove" and after["groups"]:
+                    gone = after["groups"].pop(0)["id"]
+                    after["placements"] = {name: place for name, place in after["placements"].items() if place != gone}
+                elif kind == "move" and after["groups"]:
+                    after["placements"][folder] = after["groups"][-1]["id"]
+                elif kind == "out":
+                    after["placements"].pop(folder, None)
+                elif kind == "noYear":
+                    if "noYearGroupName" in after:
+                        del after["noYearGroupName"]
+                    else:
+                        after["noYearGroupName"] = "Example courses"
+                elif kind == "archive":
+                    if "archivedGroups" in after:
+                        del after["archivedGroups"]
+                    else:
+                        after["archivedGroups"] = {"%s_%d.zip" % (folder, number): group}
+                ops = ops_between(state, after)
+                for op in ops:
+                    data = traces.json_bytes_moved(op, False, data)
+                    self.assertIsNotNone(data, op)
+                done.append(ops)
+                state = after
+            for ops in reversed(done):
+                for op in reversed(ops):
+                    data = traces.json_bytes_moved(op, True, data)
+                    self.assertIsNotNone(data, op)
+            self.assertEqual(data, written)
 
     def test_edit_json_cases(self):
         # The bytes of an editJSON move (the hard review of U2b, LOW a).

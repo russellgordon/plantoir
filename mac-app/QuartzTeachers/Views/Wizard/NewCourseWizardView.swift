@@ -27,8 +27,11 @@ struct NewCourseWizardView: View {
     /// then on it is theirs. Wizard state only: what is written is the four
     /// words below and the numbered scheme, never an `is_club` flag, which
     /// could disagree with them.
-    @State var isClubCourse: Bool = false
-    @State var clubChoiceIsTheTeachers: Bool = false
+    ///
+    /// This is the teacher's OWN tick, nil until they touch the box. Whether
+    /// the box is ticked is `isClubCourse`, worked out from this and the code
+    /// each time it is asked, never a copy kept in step (#1146).
+    @State var teachersClubChoice: Bool? = nil
 
     /// The club's words, each editable before Create and none switchable
     /// afterwards (Russell, 2026-09-24). `classFolderName` is the entry of
@@ -210,7 +213,7 @@ struct NewCourseWizardView: View {
         perSectionFolders: [String] = WizardDefaults.perSectionFolders,
         perSectionFiles: [String] = WizardDefaults.perSectionFiles,
         gradedFolders: [String] = ["Tasks"],
-        isClubCourse: Bool = false,
+        isClubCourse: Bool? = nil,
         classFolderName: String = ClubVocabulary.course.classFolder,
         unitWord: String = ClassPageTerm.standard,
         frontPageHeading: String = ClubVocabulary.course.frontPageHeading,
@@ -238,8 +241,7 @@ struct NewCourseWizardView: View {
         _perSectionFolders = State(initialValue: perSectionFolders)
         _perSectionFiles = State(initialValue: perSectionFiles)
         _gradedFolders = State(initialValue: gradedFolders)
-        _isClubCourse = State(initialValue: isClubCourse)
-        _clubChoiceIsTheTeachers = State(initialValue: isClubCourse)
+        _teachersClubChoice = State(initialValue: isClubCourse)
         _classFolderName = State(initialValue: classFolderName)
         _unitWord = State(initialValue: unitWord)
         _frontPageHeading = State(initialValue: frontPageHeading)
@@ -247,6 +249,42 @@ struct NewCourseWizardView: View {
     }
 
     // MARK: - Computed properties
+
+    /// Whether "This is a club" is ticked (`ClubCodeRule.isTicked`).
+    var isClubCourse: Bool {
+        return ClubCodeRule.isTicked(
+            code: courseCode, teachersChoice: teachersClubChoice, cameForReference: cameForReference
+        )
+    }
+
+    /// The code box's binding: every change goes through `changeCourseCode`.
+    var courseCodeBinding: Binding<String> {
+        return Binding(
+            get: {
+                return courseCode
+            },
+            set: { newCode in
+                changeCourseCode(to: newCode)
+            }
+        )
+    }
+
+    /// "This is a club"'s binding. A tick of the teacher's own is theirs from
+    /// then on, whatever the code becomes.
+    var clubBinding: Binding<Bool> {
+        return Binding(
+            get: {
+                return isClubCourse
+            },
+            set: { newValue in
+                let wasAClub: Bool = isClubCourse
+                teachersClubChoice = newValue
+                if isClubCourse != wasAClub {
+                    clubBoxChanged()
+                }
+            }
+        )
+    }
 
     /// The five lists as the structure editor is showing them now.
     var currentStructure: WizardStructure.Lists {
@@ -895,30 +933,6 @@ struct NewCourseWizardView: View {
                     courseCodeSuggestionsManuallyDismissed = false
                 }
             }
-            .onChange(of: courseCode) {
-                // Typing invalidates an Escape-driven dismissal — a
-                // teacher who closed the popup and kept typing should
-                // see it reopen against what they're typing now.
-                courseCodeSuggestionsManuallyDismissed = false
-                // …and starts the walk over. Keeping a highlight across
-                // a re-filter would leave it pointing at a row that has
-                // moved or gone, so Return would take something the
-                // teacher never looked at.
-                highlightedCourseCode = nil
-                // The club choice follows the code until the teacher
-                // touches it (#267).
-                if !clubChoiceIsTheTeachers && isClubCourse != ClubCodeRule.isClub(courseCode) {
-                    isClubCourse = ClubCodeRule.isClub(courseCode)
-                }
-            }
-            .onChange(of: isClubCourse) { _, isAClubNow in
-                applyClubChoice(isAClubNow)
-                // A club takes no ready-made pages, so it is never kept for
-                // reference (#572).
-                if isAClubNow {
-                    keepsForReference = false
-                }
-            }
             // The structure editor must show what will actually be
             // created, in both directions — so the toggle adopts and
             // gives up, rather than only adopting.
@@ -1160,7 +1174,7 @@ struct NewCourseWizardView: View {
                     // the field the trailing column at the same width.
                     LabeledContent(WizardWording.panelWords(isClub: isClubCourse).codeLabel) {
                         CourseCodePickerView(
-                            courseCode: $courseCode,
+                            courseCode: courseCodeBinding,
                             isFocused: $courseCodeFieldIsFocused,
                             onEscape: {
                                 let listWasShown: Bool = courseCodeSuggestionsAreShown
@@ -1180,10 +1194,6 @@ struct NewCourseWizardView: View {
                             onMoveHighlight: moveCourseCodeHighlight,
                             onCommitHighlight: commitCourseCodeHighlight
                         )
-                        .onChange(of: courseCode) {
-                            takeOutASuggestedName()
-                            adoptSkeletonStructure()
-                        }
                     }
                     if let problem = courseCodeProblem {
                         // The stopping red every problem that holds the
@@ -1300,15 +1310,7 @@ struct NewCourseWizardView: View {
                     // Shown for EVERY code, not only a club-looking one:
                     // the rule only decides where it starts (#267).
                     VStack(alignment: .leading, spacing: 4) {
-                        Toggle(WizardWording.clubToggleLabel, isOn: Binding(
-                            get: {
-                                return isClubCourse
-                            },
-                            set: { newValue in
-                                clubChoiceIsTheTeachers = true
-                                isClubCourse = newValue
-                            }
-                        ))
+                        Toggle(WizardWording.clubToggleLabel, isOn: clubBinding)
                         .accessibilityIdentifier("clubToggle")
                         ExampleCaption(WizardWording.clubToggleCaption)
                     }
@@ -1751,11 +1753,48 @@ struct NewCourseWizardView: View {
         return proxy[row].maxY
     }
 
+    /// The one place the code changes, typed or picked from the popup, and
+    /// everything that follows from it. Never an `.onChange(of: courseCode)`:
+    /// SwiftUI drops that action when the text changes twice in one drawing
+    /// ("tried to update multiple times per frame"), and "chem" then left the
+    /// club box and the folder lists where "ch" had them (#1146).
+    func changeCourseCode(to newCode: String) {
+        if newCode == courseCode {
+            return
+        }
+        let wasAClub: Bool = isClubCourse
+        courseCode = newCode
+        // Typing invalidates an Escape-driven dismissal — a teacher who
+        // closed the popup and kept typing should see it reopen against what
+        // they're typing now.
+        courseCodeSuggestionsManuallyDismissed = false
+        // …and starts the walk over. Keeping a highlight across a re-filter
+        // would leave it pointing at a row that has moved or gone, so Return
+        // would take something the teacher never looked at.
+        highlightedCourseCode = nil
+        takeOutASuggestedName()
+        if isClubCourse != wasAClub {
+            clubBoxChanged()
+        } else {
+            adoptSkeletonStructure()
+        }
+    }
+
+    /// The club box went on or off, by the code or by the teacher: the words
+    /// and folders follow it (`applyClubChoice`), and a club, which takes no
+    /// ready-made pages, is never kept for reference (#572).
+    func clubBoxChanged() {
+        applyClubChoice(isClubCourse)
+        if isClubCourse {
+            keepsForReference = false
+        }
+    }
+
     /// A row picked from `CourseCodeSuggestionsOverlay` — sets the code
     /// exactly like finishing typing one by hand, then drops focus so
     /// the popup closes.
     func selectCourseCodeSuggestion(_ entry: CourseCatalogEntry) {
-        courseCode = entry.code
+        changeCourseCode(to: entry.code)
         courseCodeFieldIsFocused = false
         highlightedCourseCode = nil
     }
@@ -2197,8 +2236,9 @@ struct NewCourseWizardView: View {
             fontsSectionsMap[key] = fontChoice.dictionaryRepresentation
         }
 
-        // The structure written to disk is the one the skeleton chose,
-        // whether or not the code field's onChange has run — a config that
+        // The structure written to disk is the one the skeleton chose for
+        // the code being written, even for a panel opened with a code in it,
+        // where nothing has changed the code yet (tests do that) — a config that
         // disagreed with the pages about to be installed would leave empty
         // folders beside them.
         var chosenSharedFolders: [String] = sharedFolders

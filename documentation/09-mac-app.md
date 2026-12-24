@@ -10922,7 +10922,23 @@ lose to the detail pane; do not reach for it.
 
 The New Course wizard shows **This is a club** under Basics for every code. It
 starts ticked for a code `ClubCodeRule` calls a club (CODING yes, ICS3U and a
-BC code no) and follows the code until the teacher touches it. Ticking it:
+BC code no) and follows the code until the teacher touches it.
+
+**The tick is worked out, never a copy (#1146).** `isClubCourse` is
+`ClubCodeRule.isTicked`, from the code and the teacher's own choice
+(`teachersClubChoice`, nil until they touch the box); in New Reference Course…
+it never follows the code (#1144). It was a stored copy moved by
+`.onChange(of: courseCode)`, and SwiftUI drops that action when the text changes
+twice in one drawing ("tried to update multiple times per frame"): in 11 of 50
+runs typed letter by letter off screen, "chem" left the box off and the folder
+lists where they were. So everything that follows from a new code runs in
+`NewCourseWizardView.changeCourseCode(to:)`, the code box's binding and the
+popup's pick alike. Rejected: a wait or a retry; waiting for each key to be
+drawn did not cure it. `ReferencePanelTypingTests` holds it, with a source check
+that no `onChange` of the code or the tick comes back, since the fault showed
+only some of the time.
+
+Ticking it:
 
 - fills a club's words through `ClubFill.applying` (pure, `Models/ClubFill.swift`
   — a SwiftUI `@State` has no backing store off screen): class folder
@@ -12788,6 +12804,9 @@ Russell's ruling of 2026-11-12:
   the taken-code refusal, which turns the same toggle on.
 - **New Reference Course…** on the Reference Courses heading's menu, which
   opens the same wizard with the toggle already on.
+  Opened this way, typing never moves the toggle or "This is a club" (#1144):
+  "chem", typed to find SCH3U, reads as a club's code, and ticking the club box
+  turns the toggle off, so an ordinary course would be made.
 - **Import Courses for Reference…**, which now also takes a backup or an
   archive zip, a colleague's included. There is no separate "Restore as
   Reference Course…".
@@ -24683,7 +24702,7 @@ A change to a file of the working folder that belongs to no course (today `cours
 
 ### U4c-3: the-shelf-changes-are-steps
 
-New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again each change `courses/.internal/reference-shelf.json` as ONE step with no course (U4c-2's planner), made by `menu` under the action keys `newReferenceGroup`, `renameReferenceGroup`, `moveToReferenceGroup`, `removeReferenceGroup` and `startReferenceGroupsAgain`. `ReferenceShelfStore.change(inCoursesDirectory:madeBy:_:)` still decides under the shelf's `flock` from the file read fresh, then plans the write (`planWrite`: a file not there is `writeNew`; otherwise one `editJSON` per top-level member moved, `groups` as one list, and `placements` by folder, `["placements", "<folder>"]`, so an Undo of one course's move never takes back another's; a file the member rule cannot move is written whole) and calls `make()` BEFORE the lock is let go (`HeldLock`): the order is always the shelf's lock, then the list's. Checked by grep: nothing reachable from a list lock calls `ReferenceShelfStore`, and the arrival and removal doors (`recordArrival`, `forgetRemoved`) still write plainly through `change` with no maker, so they take no list lock (rows 8 to 10 and U5 make them steps). Start the Groups Again's move aside is one `move` op (a folder at the path, its folder's move). New Group chosen from a course's Move to Group submenu makes the group and moves the course in ONE change and so one step (a teacher chose one command); its `didChange` is posted once, where it was posted once per half. A change that writes nothing makes no step. Every sentence, alert and trail line is unchanged. Proved by `UndoReferenceShelfStepTests` and the five recorded steps in `undo-action-steps.json` (their action traces made by `make_undo_traces.py`).
+New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again each change `courses/.internal/reference-shelf.json` as ONE step with no course (U4c-2's planner), made by `menu` under the action keys `newReferenceGroup`, `renameReferenceGroup`, `moveToReferenceGroup`, `removeReferenceGroup` and `startReferenceGroupsAgain`. `ReferenceShelfStore.change(inCoursesDirectory:madeBy:_:)` still decides under the shelf's `flock` from the file read fresh, then plans the write (`planWrite`: a file not there is `writeNew`, spelled as the member rule spells members (`newFileBytes`, #1143: a made file is undone only while its bytes are exactly those written, and the Undo of a later change puts members back in that spelling, so any other layout left the first change refused and the list cleared; judging the made file by its JSON values was rejected, since it would take away a file somebody else had changed); otherwise one `editJSON` per top-level member moved, `groups` as one list, and `placements` by folder, `["placements", "<folder>"]`, so an Undo of one course's move never takes back another's; a file the member rule cannot move is written whole) and calls `make()` BEFORE the lock is let go (`HeldLock`): the order is always the shelf's lock, then the list's. Checked by grep: nothing reachable from a list lock calls `ReferenceShelfStore`. The arrival and removal doors (`landAsOneStep`, `forgetRemoved`, `planArrival`, `planGroupRemoval`) plan their change with the same `planWrite` into the step that lands or removes the course, under the same shelf lock (U4c-9 and u7 made them steps; at U4c-3 they still wrote plainly). Start the Groups Again's move aside is one `move` op (a folder at the path, its folder's move). New Group chosen from a course's Move to Group submenu makes the group and moves the course in ONE change and so one step (a teacher chose one command); its `didChange` is posted once, where it was posted once per half. A change that writes nothing makes no step. Every sentence, alert and trail line is unchanged. Proved by `UndoReferenceShelfStepTests` and the five recorded steps in `undo-action-steps.json` (their action traces made by `make_undo_traces.py`).
 
 ### U4c-9: a-reference-course-lands-as-one-step
 

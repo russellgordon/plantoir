@@ -12238,7 +12238,7 @@
       ]
     },
     "clubToggle": {
-      "note": "“This is a club” in the New Course wizard (#267). Russell, 2026-09-24: a club starts with empty folders and a first “Week 1” page; it has NO curriculum coverage page and no Curriculum folder (coverage can be turned on later in Course Settings); its words are editable in the wizard and NOT switchable afterwards; the defaults are the `club` words below. The choice is shown for EVERY code and starts ticked for a code ClubCodeRule calls a club (course-management.json), until the teacher touches it. Nothing called is_club is written: the course is a club because of what IS written — class_page_scheme \"numbered\", unit_word, class_folder, front_page_heading and class_noun (file-formats.json) — plus use_skeleton and prepopulate_example_content false and the three curriculum keys false. A club takes no skeleton and no ready-made pages because both are Unit/Day pages, which a numbered course does not read as class pages; setup_course.py refuses to pour either into a numbered course as a second net. Mac: WizardWording, ClubVocabulary and ClubFill.applying (Models/ClubFill.swift); NewCourseWizardView.applyClubChoice.",
+      "note": "“This is a club” in the New Course wizard (#267). Russell, 2026-09-24: a club starts with empty folders and a first “Week 1” page; it has NO curriculum coverage page and no Curriculum folder (coverage can be turned on later in Course Settings); its words are editable in the wizard and NOT switchable afterwards; the defaults are the `club` words below. The choice is shown for EVERY code and starts ticked for a code ClubCodeRule calls a club (course-management.json), until the teacher touches it. Not in the panel opened from New Reference Course... (#1144, typingCases): there typing never moves this box. Nothing called is_club is written: the course is a club because of what IS written — class_page_scheme \"numbered\", unit_word, class_folder, front_page_heading and class_noun (file-formats.json) — plus use_skeleton and prepopulate_example_content false and the three curriculum keys false. A club takes no skeleton and no ready-made pages because both are Unit/Day pages, which a numbered course does not read as class pages; setup_course.py refuses to pour either into a numbered course as a second net. Mac: WizardWording, ClubVocabulary and ClubFill.applying (Models/ClubFill.swift); NewCourseWizardView.applyClubChoice.",
       "label": "This is a club",
       "caption": "A club meets rather than holds classes: its pages are numbered one after another, it has no curriculum, and it starts with a page for its first meeting. The words below can be changed now, but not once the club is made.",
       "panelWordsFollow": "#368: while this box is ticked the panel says the club's words below (createButton, namingHeading, namingCaption, creatingTitle, codeLabel, nameLabel, sectionMarkerCaption, gradeCaption, structureCaption, gradedFolderCaption); unticked, the course's keys of the same names in wizard (and wizard.createCourseButton for the button, gradedFolders.wording.caption for the marks list's caption, which Course Settings shows too). gradedFolderCaption is the caption under the marks tick list in Structure: the course's names the curriculum coverage map and says most courses keep Tasks, and a club has no coverage map when it is made (#368 review N3). A name field left blank gives a course or a club with no name (course-management.json -> defaultCourseName.whenEmptied). They follow the TICK BOX, never ClubCodeRule: a teacher can untick it for a club-shaped code, and the words must describe what will be made. The heading is Meetings whatever the noun picker below it says: it would change under the teacher's hand as they choose, and a club whose noun is class is still a club. The caption above says club because it is shown only beside the club choice. The code field's own label changes when typing a club code ticks the box, which is the box doing what it says.",
@@ -12617,7 +12617,54 @@
           },
           "why": "Measured for #267: the class-folder GUESS reads [\"Resources\", \"All Meetings\"] as \"Resources\". The folder is therefore recorded by name, and setup_course.py keeps the recorded name (classFolder.naming)."
         }
-      ]
+      ],
+      "typingCases": {
+        "rule": "#1144: what typing in the code box does to this box and to the one that keeps the course for reference (referenceCourses.creating). `opened` is what opened the panel: newCourse, or newReferenceCourse (New Reference Course..., where the reference box starts ticked). There typing never changes either box: teachers find a course by typing its name, and the fourth letter of chem or comp reads as a club's code. In New Course the club box follows the code as `note` says. `typed` is each text the code box holds in turn, typed in the real panel; expectClub and expectForReference are the two boxes after the last. A teacher's own tick of the club box still clears the reference box in either panel, a club taking no ready-made pages.",
+        "cases": [
+          {
+            "opened": "newReferenceCourse",
+            "typed": [
+              "chem"
+            ],
+            "expectClub": false,
+            "expectForReference": true
+          },
+          {
+            "opened": "newReferenceCourse",
+            "typed": [
+              "chem",
+              "SCH3U"
+            ],
+            "expectClub": false,
+            "expectForReference": true
+          },
+          {
+            "opened": "newReferenceCourse",
+            "typed": [
+              "MCMPR11"
+            ],
+            "expectClub": false,
+            "expectForReference": true
+          },
+          {
+            "opened": "newCourse",
+            "typed": [
+              "chem"
+            ],
+            "expectClub": true,
+            "expectForReference": false
+          },
+          {
+            "opened": "newCourse",
+            "typed": [
+              "chem",
+              "SCH3U"
+            ],
+            "expectClub": false,
+            "expectForReference": false
+          }
+        ]
+      }
     }
   },
   "workingFolderPathBar": {
@@ -20796,6 +20843,122 @@
             "trail": "reference group removed",
             "why": "The reader shows the first entry with an id and keeps a repeat aside (file-formats.json -> referenceShelf.readingCases). Removing the group takes the kept entry with that id too; before, the next reading brought it back as Twice (implementation review L2).",
             "expectArchived": []
+          }
+        ]
+      },
+      "undoSequences": {
+        "rule": "#1143: however many changes a teacher makes to the groups, Undo takes back every one, in order, from any start, a folder with no shelf file included; with no file at the start there is no file at the end. Each case: a working folder with three reference courses, ICS3U-2025 (ICS3U) and MPM2D-2025 (MPM2D) of the 2025 school year and ADA1O-REF (ADA1O) with none; `file` written at the shelf's path (null: no file); each act made through the app's own command, then Edit > Undo once per act, then Redo once per act, then Undo once per act again. Every Undo answers undone and every Redo redone. After each, the file holds the same JSON values as it did at that point the first time (no file where there was none), so a step made on a file already there is compared by values (the member rule may put a member back in another place) and the step that made the file by the file being gone. file-formats.json -> referenceShelf.writing.newFile is what makes this hold.",
+        "acts": "{newGroup: name} is New Group..., with thenMove (a course's folder) from inside that course's Move to Group submenu; {renameGroup: the title shown, to: name} is Rename Group...; {move: folder, to: a made group's name, or null for its school year} is Move to Group; {removeGroup: name} is Remove Group.",
+        "cases": [
+          {
+            "name": "no file yet: New Group, New Group",
+            "file": null,
+            "acts": [
+              {
+                "newGroup": "A"
+              },
+              {
+                "newGroup": "B"
+              }
+            ]
+          },
+          {
+            "name": "no file yet: New Group, Rename Group",
+            "file": null,
+            "acts": [
+              {
+                "newGroup": "A"
+              },
+              {
+                "renameGroup": "A",
+                "to": "C"
+              }
+            ]
+          },
+          {
+            "name": "no file yet: the no-year group named, then Other again",
+            "file": null,
+            "acts": [
+              {
+                "renameGroup": "Other",
+                "to": "Example courses"
+              },
+              {
+                "renameGroup": "Example courses",
+                "to": "Other"
+              }
+            ]
+          },
+          {
+            "name": "no file yet: the no-year group named, a group made, then Other again",
+            "file": null,
+            "acts": [
+              {
+                "renameGroup": "Other",
+                "to": "Example courses"
+              },
+              {
+                "newGroup": "A"
+              },
+              {
+                "renameGroup": "Example courses",
+                "to": "Other"
+              }
+            ]
+          },
+          {
+            "name": "no file yet: a group made around a course, the other moved in, the first moved out",
+            "file": null,
+            "acts": [
+              {
+                "newGroup": "A",
+                "thenMove": "ICS3U-2025"
+              },
+              {
+                "move": "MPM2D-2025",
+                "to": "A"
+              },
+              {
+                "move": "ICS3U-2025",
+                "to": null
+              }
+            ]
+          },
+          {
+            "name": "no file yet: New Group, then Remove Group while it is empty",
+            "file": null,
+            "acts": [
+              {
+                "newGroup": "A"
+              },
+              {
+                "removeGroup": "A"
+              }
+            ]
+          },
+          {
+            "name": "a file already there, laid out by hand: every kind of change",
+            "file": "{\"placements\":{\"ICS3U-2025\":\"g-1\"}, \"noYearGroupName\":\"Example courses\", \"groups\":[{\"name\":\"From colleagues\", \"id\":\"g-1\"}],\n\"version\":1}",
+            "acts": [
+              {
+                "newGroup": "A"
+              },
+              {
+                "renameGroup": "Example courses",
+                "to": "Other"
+              },
+              {
+                "move": "ICS3U-2025",
+                "to": "A"
+              },
+              {
+                "renameGroup": "From colleagues",
+                "to": "C"
+              },
+              {
+                "removeGroup": "C"
+              }
+            ]
           }
         ]
       },
