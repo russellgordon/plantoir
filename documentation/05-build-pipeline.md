@@ -5104,7 +5104,8 @@ Two rules follow:
    older launcher prints none. For that run the mac waits out the quiet bound
    below, looks once at whether `<section>/public/index.html` CHANGED from what
    it was before the run (never whether it is newer than a noted time: the
-   builder's clock is its own), and then asks the address.
+   builder's clock is its own), and then asks the address. Windows reads no
+   built file: after the same quiet it asks the address, once.
 1b. **Clear the web view's caches before loading, not just its cache policy.**
    A Quartz site is a single-page app: a no-cache policy governs the main HTML
    request while the scripts, styles and the content the page fetches for

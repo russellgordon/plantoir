@@ -310,6 +310,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             _unfinishedPreviewLine = "";
             HasAnnouncedQuartzLaunch = false;
             ServerStartedAt = null;
+            SiteLandedAt = null;
         }
         // Findings follow the transcript: a build-then-publish reads as one
         // job, so its folder problems do too. The half-line left over when the
@@ -1323,10 +1324,27 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     /// </summary>
     public DateTime? ServerStartedAt { get; private set; }
 
+    /// <summary>
+    /// When the website builder first said this run's site has landed: built,
+    /// checked, copied and being served (#1011); null before. The preview
+    /// opens on this.
+    /// </summary>
+    public DateTime? SiteLandedAt { get; private set; }
+
+    /// <summary>This run has said its site has landed (<see cref="Models.PreviewLanding"/>).</summary>
+    public bool HasAnnouncedSiteLanded => SiteLandedAt is not null;
+
     private void NoteThePreviewsOwnLines(string line)
     {
-        if (!line.Contains("Quartz", StringComparison.Ordinal)) return;
+        bool mayBeTheLandedLine = line.Contains(Plantoir.Core.Models.PreviewLanding.Marker, StringComparison.Ordinal);
+        if (!mayBeTheLandedLine && !line.Contains("Quartz", StringComparison.Ordinal)) return;
         string text = TranscriptBuilder.StripControlSequences(line);
+        if (mayBeTheLandedLine && !HasAnnouncedSiteLanded &&
+            Plantoir.Core.Models.PreviewLanding.SaysThisRunsSiteHasLanded(text, _runArguments))
+        {
+            SiteLandedAt = DateTime.UtcNow;
+            Notify(nameof(HasAnnouncedSiteLanded));
+        }
         if (!HasAnnouncedQuartzLaunch && text.Contains(QuartzLaunchLine, StringComparison.Ordinal))
         {
             HasAnnouncedQuartzLaunch = true;
@@ -1351,6 +1369,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     {
         nameof(IsRunning), nameof(LastExitCode), nameof(LaunchProblem), nameof(WasStoppedByUser),
         nameof(PreviewAddress), nameof(HasAnnouncedQuartzLaunch), nameof(ServerStartedAt),
+        nameof(HasAnnouncedSiteLanded),
     };
 
     /// <summary>
