@@ -38,12 +38,13 @@ lease rule of #962 (last section).
 The rule changed on this branch, so build this one, not "any descendant":
 - **Own** is a lease whose holder is this program, or a launcher for which this
   program is the first Plantoir program met going up its parents.
-  `workLeases.ownDescendants`, 15 cases; `plantoir` in a process is true, false
+  `workLeases.ownDescendants`, 18 cases; `plantoir` in a process is true, false
   or null (its name could not be read).
+- First the id: a holder that is this program is own, before its name is asked.
 - The walk, in this order for each process from the holder up: not in the table,
   another holder; its name is a Plantoir program's or cannot be read, another
   holder; no parent, or the parent is not in the table, another holder; the
-  parent started after it, another holder; the parent is this program, own;
+  parent started after it, another holder (asked at every step); the parent is this program, own;
   otherwise go on from the parent. Bounded (32 steps on the Mac).
 - The name is `Process.ProcessName` against `ownDescendants.plantoirPrograms`
   (`Plantoir`, `plantoir-mcp`), without regard to case and without `.exe`. Pin
