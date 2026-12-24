@@ -1090,8 +1090,7 @@ the two-sections test; the address avoidance removed fails the address test;
 a reader that ignores line 6 fails 5 body cases.
 
 **What was not measured.** Two copies of Plantoir side by side (no app is
-launched on this run); Windows (it reads and writes no sixth line yet: GitHub
-#868).
+launched on this run). Windows holds one section too since GitHub #868.
 
 ## A section's Problems tab, its marker and its alert (#717)
 

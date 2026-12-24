@@ -2760,9 +2760,8 @@ lease file read (`WorkLease.Others`), with parents and names from one Windows
 snapshot of the process table (`ProcessTable`) and the starts compared at every
 step. When it gives its leases back `deploy.ps1` asks again whether the Plantoir
 that started it is running, and compares that program's start as well as its id,
-because Windows hands ids on sooner. Until Windows reads a lease's sixth line
-(#868) the leases hold the whole course for another program, as every lease
-does there. As it takes the two leases and as it gives them back it touches
+because Windows hands ids on sooner. The leases hold the section they name for
+another program (#868). As it takes the two leases and as it gives them back it touches
 `%LOCALAPPDATA%\Plantoir\lease-notice\changed` (`Send-LeaseNotice`, #1152), which
 tells every open Plantoir to read the leases again; it never makes that file, since
 Plantoir does, and with none nobody is listening

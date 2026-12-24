@@ -51,5 +51,15 @@ public class CourseBeingCopiedTests
     /// <summary>Ruling 5: the decline trail line names the kind of lease in the way.</summary>
     [Fact]
     public void TheDeclineLineNamesTheKind() =>
-        Assert.Contains("copy lease", WorkLease.DeclineTrailLine("Preview", Copy(7)));
+        Assert.Contains("holds the course's copy lease", WorkLease.DeclineTrailLine("Preview", Copy(7), 1));
+
+    /// <summary>#868: and the section, when the lease in the way names the one asked about.</summary>
+    [Fact]
+    public void TheDeclineLineNamesTheSectionTheLeaseNames()
+    {
+        var other = new WorkLease.Other("ICS3U", WorkLease.Building, 7, null, Alive: true,
+            Sections: [new WorkLease.SectionEntry(2, "2026-12-24T00:00:00.0000000Z")]);
+        Assert.Contains("holds Section 2 of the course's build lease", WorkLease.DeclineTrailLine("Preview", other, 2));
+        Assert.Contains("holds the course's build lease", WorkLease.DeclineTrailLine("Preview", other with { Sections = null }, 2));
+    }
 }

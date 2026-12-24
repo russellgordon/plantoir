@@ -65,6 +65,7 @@ public class ContractTests
         Assert.Equal(wording["courseIsBusy"]!.ToString(), AssistWording.CourseIsBusy("{course}"));
         var heldAndAsked = new HashSet<string>(StringComparer.Ordinal);
         SaidAsTheContract(wording, "courseIsBeingBuiltElsewhere", AssistWording.CourseIsBeingBuiltElsewhere("{course}"), heldAndAsked);
+        Assert.Equal(wording["sectionIsBeingBuiltElsewhere"]!.ToString(), AssistWording.SectionIsBeingBuiltElsewhere("{course}", "{section}"));
         Assert.Equal(wording["deployWentOutTo"]!.ToString(), AssistWording.DeployWentOutTo("{destinations}"));
 
         Assert.Equal(wording["previewIsRebuilding"]!.ToString(), AssistWording.PreviewIsRebuilding("{course}", "{section}"));

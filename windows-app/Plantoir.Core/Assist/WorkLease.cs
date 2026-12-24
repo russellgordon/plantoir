@@ -548,9 +548,12 @@ public static class WorkLease
     /// <summary>
     /// The trail's sentence for a decline (<c>build declined, course busy
     /// elsewhere</c>): what was asked for, what the other holds, its process.
+    /// "Section N of the course" when the other's lease names the section
+    /// asked about (<c>activityTrail.mustRecord</c>, the mac's <c>declinedLine</c>).
     /// </summary>
-    public static string DeclineTrailLine(string asked, Other other) =>
-        $"{asked} declined — another program on this computer holds the course's {other.Kind} lease (process {other.Pid})";
+    /// <param name="section">The section asked about.</param>
+    public static string DeclineTrailLine(string asked, Other other, int section) =>
+        $"{asked} declined — another program on this computer holds {(other.Names(section) ? $"Section {section} of the course" : "the course")}'s {other.Kind} lease (process {other.Pid})";
 
     /// <summary>Every lease file in the folder, read, but for those a launcher of this program's own holds (<see cref="HolderIsOwn"/>).</summary>
     private static List<Other> Others(string workspacePath)
@@ -836,10 +839,37 @@ public static class WorkLease
     /// <see cref="CourseIsBeingCopied"/> when that lease is a copy being saved
     /// (bundle 6a ruling 4, the mac's sentence), otherwise the window's
     /// <see cref="CourseIsBeingBuiltElsewhere"/> or the assistant's
-    /// <see cref="CourseIsBusy"/>.
+    /// <see cref="CourseIsBusy"/>. A deploy's sentences, and the assistants',
+    /// name the course even when the lease names the section, as the mac's do;
+    /// a preview's is <see cref="PreviewDeclinedInTheWindow"/>.
     /// </summary>
     public static string DeclinedInTheWindow(string course, string kind) =>
         kind == Copying ? AssistWording.CourseIsBeingCopied(course) : AssistWording.CourseIsBeingBuiltElsewhere(course);
+
+    /// <summary>
+    /// What Cannot Preview Yet says when another program's lease has declined
+    /// a preview of <paramref name="section"/> (the mac's
+    /// <c>previewDeclinedSentence</c>): the copy sentence for a copy; a deploy
+    /// that names the section is told as this app's own is; then the section
+    /// when the lease in the way names it, and the course when it does not. Any
+    /// publish lease counts, so the order the files were read in changes nothing.
+    /// PURE: <c>previewWhileItsSectionDeploys.leaseCases</c>.
+    /// </summary>
+    /// <param name="others">The live leases other programs hold in the working folder.</param>
+    public static string PreviewDeclinedInTheWindow(string course, int section, Other inTheWay, IEnumerable<Other> others)
+    {
+        if (inTheWay.Kind == Copying) return AssistWording.CourseIsBeingCopied(course);
+        string number = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (Other other in others.Append(inTheWay))
+        {
+            if (other.Kind == Publishing && other.Names(section)
+                && string.Equals(other.Course, inTheWay.Course, StringComparison.OrdinalIgnoreCase))
+                return AssistWording.SectionIsBeingDeployed(course, number);
+        }
+        return inTheWay.Names(section)
+            ? AssistWording.SectionIsBeingBuiltElsewhere(course, number)
+            : AssistWording.CourseIsBeingBuiltElsewhere(course);
+    }
 
     public static string DeclinedForTheAssistant(string course, string kind) =>
         kind == Copying ? AssistWording.CourseIsBeingCopied(course) : AssistWording.CourseIsBusy(course);
