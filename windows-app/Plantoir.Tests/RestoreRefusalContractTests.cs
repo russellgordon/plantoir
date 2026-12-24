@@ -221,8 +221,7 @@ public sealed class RestoreRefusalContractTests : IDisposable
     [Fact]
     public void AnotherProgramsBuildLeaseTakenBeforeTheRestoreSaysCourseIsBeingBuiltElsewhere()
     {
-        using var other = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-        { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        using var other = StrangerProcess.Start();
         try
         {
             string activity = Path.Combine(Courses, ".internal", "activity");

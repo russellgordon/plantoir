@@ -451,12 +451,9 @@ public sealed class LauncherLeaseTests : IDisposable
     /// <summary>A shell started by a program that has ended since.</summary>
     private int AStranger()
     {
-        var between = Start("powershell.exe",
-            "-NoProfile -Command \"(Start-Process cmd.exe -ArgumentList '/d /k' -WindowStyle Hidden -PassThru).Id\"");
-        int id = int.Parse(between.StandardOutput.ReadLine()!);
-        _startedByOthers.Add(id);
-        between.WaitForExit();
-        return id;
+        using var stranger = StrangerProcess.Start();
+        _startedByOthers.Add(stranger.Id);
+        return stranger.Id;
     }
 
     private int AnEndedProcess()

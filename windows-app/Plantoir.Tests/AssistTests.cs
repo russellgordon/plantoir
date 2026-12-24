@@ -1071,9 +1071,7 @@ public class AssistWorkspaceTests : IDisposable
     }
 
     private static System.Diagnostics.Process StartALongRunningChild() =>
-        System.Diagnostics.Process.Start(
-            new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c pause")
-            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        StrangerProcess.Start();
 
     [Fact]
     public void AnAssistantOnOneCourseLeavesEveryOtherCourseFree()

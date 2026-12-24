@@ -220,8 +220,7 @@ public sealed class UndoLeaseTakingTests : IDisposable
 
     private Process AnotherProgramsLease(string folder, string kind)
     {
-        var child = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        var child = StrangerProcess.Start();
         _children.Add(child);
         string activity = Path.Combine(folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(activity);
