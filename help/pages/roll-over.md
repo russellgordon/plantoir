@@ -111,6 +111,8 @@ The last step lists every change Roll Over will make.
 
 First comes a table of the pages that would move. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whyColumn}}. Click a column's heading to sort by it. The pages move as they do for Re-date Classes. See [Move classes when the schedule changes](page:redate).
 
+When every page is already on its day, a sentence says so in place of the table.
+
 Under the table is one row for each other change:
 
 | Row | What it tells you |
