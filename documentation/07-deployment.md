@@ -2243,7 +2243,9 @@ and the credential item (the `windows` issue for #709).
 7. **Change Password saves, then asks** (#833, `changePasswordCases`).
    `--change-password --password-only` saves the new password and shares
    nothing; `share_plan.py --new-password-waiting` sets `newPasswordWaiting`
-   in the marker of a year with an address, and the app's dialog offers
+   in the marker of a year with an address, then the launcher saves the
+   password in the Keychain (last, so a Cancel before then puts everything
+   back: `stopPutsBack.otherPlanWork`, #1153), and the app's dialog offers
    Share Again (the default, through the tables) or Later. The marker keeps
    the flag through every share that does not PROVE the address, so the bar's
    line survives a relaunch, a failed share and a declined one. Until #833

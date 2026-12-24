@@ -47,10 +47,6 @@ struct TaskProgressView: View {
     /// or one being put back (#992).
     let cancelIsGrey: Bool
 
-    /// What the stop question says when its own sentence is not true of this
-    /// task; nil for the question's own.
-    let stopMessage: String?
-
     /// What a stopped share says when it could not be put back, in place of
     /// how the run ended (#992).
     let notPutBackNotice: PlanSharing.Notice?
@@ -116,7 +112,6 @@ struct TaskProgressView: View {
         onCancel: (() -> Void)? = nil,
         statusLines: [String] = [],
         cancelIsGrey: Bool = false,
-        stopMessage: String? = nil,
         notPutBackNotice: PlanSharing.Notice? = nil,
         reportsRenderNoteHeight: ((CGFloat) -> Void)? = nil,
         openFolderInBrowser: ((URL) -> Void)? = nil,
@@ -135,7 +130,6 @@ struct TaskProgressView: View {
         self.onCancel = onCancel
         self.statusLines = statusLines
         self.cancelIsGrey = cancelIsGrey
-        self.stopMessage = stopMessage
         self.notPutBackNotice = notPutBackNotice
         self.reportsRenderNoteHeight = reportsRenderNoteHeight
         self.openFolderInBrowser = openFolderInBrowser
@@ -498,7 +492,7 @@ struct TaskProgressView: View {
                                     .keyboardShortcut(.cancelAction)
                                     .accessibilityIdentifier(questionShown.cancelButtonIdentifier)
                                 } message: {
-                                    Text(stopMessage ?? questionShown.message)
+                                    Text(questionShown.message)
                                 }
                                 // "macOS alerts can add a suppression checkbox" (Alerts). On
                                 // this button, so it reaches this question and no other: a

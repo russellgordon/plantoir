@@ -67,7 +67,7 @@ get_plan_credential_keychain() {
   if [[ -f "$STUB/plan_item_${COURSE_CODE}" ]]; then cat "$STUB/plan_item_${COURSE_CODE}";
   elif [[ -f "$STUB/plan_item" ]]; then cat "$STUB/plan_item"; fi
 }
-set_plan_credential_keychain() { printf '%s' "$1" > "$STUB/plan_item_set"; }
+set_plan_credential_keychain() { [[ -z "${KEYCHAIN_REFUSES:-}" ]] || return 1; printf '%s' "$1" > "$STUB/plan_item_set"; }
 delete_plan_credential_keychain() { : > "$STUB/plan_item_deleted"; }
 '''
 
@@ -101,6 +101,15 @@ docker() {
       # be put back (#992).
       if [[ -n "${SHARE_WRITES:-}" ]]; then printf '%s' "$SHARE_WRITES" > "$PLAN_MARKER_HOST"; fi
       if [[ -n "${SHARE_DUE:-}" ]]; then printf '%s' '{"phase": "sending"}' > "${PLAN_MARKER_HOST%.json}.before"; fi
+      # What share_plan.py leaves of a note (#1153): a record of its own.
+      if [[ "$*" == *"--new-password-waiting"* ]]; then
+        if [[ -f "$STUB/plan_item_set" ]]; then : > "$STUB/saved_before_the_note"; fi
+        if [[ -n "${NOTE_LEAVES:-}" ]]; then
+          printf '%s' '{"phase": "asking"}' > "${PLAN_MARKER_HOST%.json}.before"
+          if [[ "$NOTE_LEAVES" == "kept" ]]; then printf earlier > "${PLAN_MARKER_HOST%.json}.before-kept"; fi
+        fi
+        echo "PLANTOIR_PLAN_PASSWORD_SAVED: SNC2D 2026 waiting"
+      fi
       return "${SHARE_RC:-${DOCKER_RC:-0}}" ;;
   esac
   return "${DOCKER_RC:-0}"
@@ -306,6 +315,64 @@ class PlansModeTests(unittest.TestCase):
             self.assertIn("--new-password-waiting", docker_args(folder))
             self.assertNotIn("--credential-file", docker_args(folder))
             self.assertNotIn(PASSWORD, docker_stdin(folder))
+
+    def test_a_new_password_is_saved_last_and_a_run_that_ends_before_saves_none(self):
+        """#1153: until the year's marker says the password waits, nothing is
+        in the Keychain, so a cancelled Change Password changes nothing."""
+        for leaves in ("yes", "kept"):
+            with self.subTest(leaves=leaves), tempfile.TemporaryDirectory() as tmp:
+                folder = a_folder(tmp)
+                markers = folder / "courses" / "SNC2D" / ".cloudflare_sites"
+                markers.mkdir()
+                flags = ["--protect", "--change-password", "--password-only", "--year", "2026"]
+                answers = f"{USERNAME}\n{PASSWORD}\n"
+                stub = folder / "stub"
+                status, out = run(folder, flags, answers, extra_env={"SHARE_RC": "130"})
+                self.assertNotEqual(status, 0, out)
+                self.assertFalse((stub / "plan_item_set").exists(), "a cancelled run saved the password")
+                self.assertNotIn("PLANTOIR_PLAN_PASSWORD_SAVED", out)
+                self.assertIn("PLANTOIR_PLAN_STEP: SNC2D handedOver", out)
+
+                status, out = run(folder, flags, answers, extra_env={"NOTE_LEAVES": leaves})
+                self.assertEqual(status, 0, out)
+                self.assertFalse((stub / "saved_before_the_note").exists())
+                self.assertTrue((stub / "plan_item_set").exists())
+                self.assertIn("PLANTOIR_PLAN_PASSWORD_SAVED: SNC2D 2026 waiting", out)
+                before = markers / "plans-2026.before"
+                if leaves == "kept":
+                    self.assertEqual(before.read_text(), "earlier")
+                else:
+                    self.assertFalse(before.exists())
+                self.assertFalse((markers / "plans-2026.before-kept").exists())
+
+    def test_a_keychain_that_refuses_takes_the_note_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_folder(tmp)
+            status, out = run(folder, ["--protect", "--change-password", "--password-only"],
+                              f"{USERNAME}\n{PASSWORD}\n", extra_env={"KEYCHAIN_REFUSES": "yes"})
+            self.assertEqual(status, 1, out)
+            self.assertIn("--new-password-not-saved", docker_args(folder))
+            self.assertNotIn("PLANTOIR_PLAN_PASSWORD_SAVED", out)
+            self.assertNotIn("Saved the username and password", out)
+
+    def test_a_stop_finished_by_the_putting_back_deletes_the_saved_password(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_folder(tmp)
+            markers = folder / "courses" / "SNC2D" / ".cloudflare_sites"
+            markers.mkdir()
+            flags = ["--put-back", "--cancelled", "--year", "2026", "--non-interactive"]
+            (markers / "plans-2026.before").write_text(json.dumps({"phase": "sending"}, indent=2))
+            self.assertEqual(run(folder, flags)[0], 0)
+            self.assertFalse((folder / "stub" / "plan_item_deleted").exists())
+            (markers / "plans-2026.before").write_text(json.dumps({"phase": "stopping"}, indent=2))
+            self.assertEqual(run(folder, flags)[0], 0)
+            self.assertTrue((folder / "stub" / "plan_item_deleted").exists())
+
+    def test_only_a_stop_and_a_change_password_say_they_are_handed_over(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_folder(tmp)
+            self.assertIn("SNC2D handedOver", run(folder, ["--stop-sharing", "--non-interactive"])[1])
+            self.assertNotIn("handedOver", run(folder, ["--non-interactive"])[1])
 
     def test_password_only_goes_only_with_change_password(self):
         with tempfile.TemporaryDirectory() as tmp:

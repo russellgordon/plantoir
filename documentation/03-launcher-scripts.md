@@ -2939,7 +2939,10 @@ all XNU compares).
   `--change-password`, or with a flag that shares or stops sharing, is
   refused. A password asked for a share is saved in the Keychain only once
   that share succeeded or gave the year an address, so a first share that
-  fails keeps none (#833, review L3); `--password-only` saves it at once.
+  fails keeps none (#833, review L3); `--password-only` saves it last, after
+  the year's marker says that it waits, so a cancelled one changes nothing
+  (#1153). `--put-back` also takes back a cancelled `--password-only`, and
+  finishes a `--stop-sharing` whose delete was already on its way.
   `--send-answer-keys-openly` (#833, review M2) lets a share with no
   password and nobody at the lists (`--non-interactive`) send the answer
   keys the lists settle in Shared, which it otherwise holds back; it is

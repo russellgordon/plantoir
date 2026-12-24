@@ -56,7 +56,6 @@ struct PlanShareConsoleSheet: View {
                 },
                 statusLines: planRunner.statusLines,
                 cancelIsGrey: planRunner.cancelIsGrey,
-                stopMessage: planRunner.stopMessage,
                 notPutBackNotice: planRunner.notPutBackNotice
             )
             HStack {

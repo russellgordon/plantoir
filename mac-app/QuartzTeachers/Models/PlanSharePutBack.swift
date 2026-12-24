@@ -17,6 +17,9 @@ nonisolated struct PlanShareBefore: Equatable {
         case sending
         /// Past the point of no return: still to be finished.
         case closing
+        /// A Stop Sharing whose delete is on its way (#1153): a Cancel that
+        /// met it finishes it, and nothing else reads it.
+        case stopping
         /// Put back.
         case putBack
     }
@@ -45,7 +48,7 @@ nonisolated struct PlanShareBefore: Equatable {
             return true
         case .putBack:
             return looksOnceMore && isTheOpening
-        case .asking:
+        case .asking, .stopping:
             return false
         }
     }
@@ -110,6 +113,9 @@ nonisolated struct PlanShareBefore: Equatable {
 
 /// How far a share or a putting back has got (stopPutsBack.steps).
 nonisolated enum PlanShareStep: String, CaseIterable {
+    /// The website builder is about to be given a Stop Sharing or a Change
+    /// Password: one stopped before this has changed nothing (#1153).
+    case handedOver
     case sending
     case tooLateToCancel
     case closingOlderCopy
@@ -143,7 +149,7 @@ nonisolated enum PlanShareStep: String, CaseIterable {
             switch step {
             case .puttingBack:
                 return true
-            case .sending, .tooLateToCancel, .closingOlderCopy:
+            case .handedOver, .sending, .tooLateToCancel, .closingOlderCopy:
                 return false
             case .newVersionWasLive:
                 continue
