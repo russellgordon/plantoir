@@ -103,8 +103,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; reads python314._pth only, and a cp311 extension is not a cp314 one), but a
 ; tree holding two Pythons is what the next reader and the next audit find.
 ; A process running from one of these folders holds its files, so nothing may
-; be deleted here while one runs: PrepareToInstall waits for that work, or ends
-; a preview's server, BEFORE this section runs (#700, installer-running-work.iss).
+; be deleted here while one runs: that work is waited for, and a preview's
+; server ended, BEFORE this section runs (#700, installer-running-work.iss).
 ; Toolchain\scripts\__pycache__ (#700): bytecode some run of the bundled
 ; scripts wrote beside them, which no version ships; measured over 1.9.0, 12
 ; .pyc files for three Pythons (cpython-311, -312 and -314) were the only
@@ -218,7 +218,7 @@ end;
 // with exit code 7, nothing deleted and nothing copied.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch);
+  Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, False);
 end;
 
 // The `app updated` trail line (#428 item 1): Plantoir writes "by its own
@@ -245,7 +245,7 @@ begin
     // page for minutes after PrepareToInstall, and a scheduled deploy can
     // start meanwhile. Still before [InstallDelete]; Abort here ends setup
     // with nothing changed.
-    if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch) <> '' then
+    if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, True) <> '' then
       Abort;
     // A scheduled run that starts during the copy waits while this is there.
     RunningWorkInstallingBegins;

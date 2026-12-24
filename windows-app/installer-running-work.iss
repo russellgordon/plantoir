@@ -19,7 +19,10 @@
 // [InstallDelete], which a hand-run wizard can reach minutes later):
 //   - a preview's serving node.exe is ENDED, with its children: a preview is
 //     not work a teacher loses (appUpdates.mayNotInstallWhile: an open preview
-//     does not hold an update), and it never exits by itself;
+//     does not hold an update), and it never exits by itself. On a hand-run
+//     install it is ended only at ssInstall, and only once nothing else is
+//     working (#781): until then the teacher can still Cancel, and a cancelled
+//     install must not have cost them their preview;
 //   - llama-server.exe on the update path is ended too: the local assistant's
 //     engine, which the app that started it has already quit;
 //   - any other process whose executable is under {app} (a build's python or
@@ -33,7 +36,10 @@
 //     (PrepareToInstall returns a message: exit code 7, nothing changed); a
 //     hand-run wizard asks Retry or Cancel instead, with no time limit, but
 //     not within RunningWorkGraceAfterEndingMs of ending something, so the
-//     python a just-ended preview leaves behind is not asked about as work.
+//     python a just-ended preview leaves behind is not asked about as work;
+//   - Install and Reopen shows a small window of its own while it waits for
+//     work (#781), so the wait is not silent, with one button, Install Later,
+//     which refuses as the time limit does. An at-quit install shows nothing.
 //
 // How processes are found: K32EnumProcesses, then OpenProcess with
 // PROCESS_QUERY_LIMITED_INFORMATION and QueryFullProcessImageNameW for the
@@ -78,11 +84,20 @@
   #define RunningWorkGraceAfterEndingMs 5000
 #endif
 
+#ifndef RunningWorkWindowAfterMs
+  // Work seen for this long before the waiting window is shown (ruled
+  // 2026-11-13: "after about 2 seconds"), so work that is about to end does
+  // not make a window blink.
+  #define RunningWorkWindowAfterMs 2000
+#endif
+
 const
   RwProcessQueryLimitedInformation = $1000;
+  RwProcessBasicInformation = 0;
   RwProcessCommandLineInformation = 60;
   RwWaitSeconds = {#RunningWorkWaitSeconds};
   RwGraceAfterEndingMs = {#RunningWorkGraceAfterEndingMs};
+  RwWindowAfterMs = {#RunningWorkWindowAfterMs};
 
   // What a teacher reads. Plain words (CLAUDE.md rule 1): no "runtime",
   // "script", "process" or "toolchain". Windows mechanics with no mac
@@ -91,6 +106,13 @@ const
   RwStillWorkingRetry =
     'Plantoir is still building or deploying a course.' + #13#10#13#10 +
     'Wait for it to finish, then click Retry. Or click Cancel to install another time.';
+  // Added to the question above when a preview is open (#781, ruled 2026-11-13).
+  RwPreviewWillBeClosed = 'A preview that is open will be closed.';
+  // The waiting window (#781, ruled 2026-11-13). Its title is the app's name.
+  RwWaitingTitle = 'Plantoir';
+  RwWaitingSentence =
+    'Plantoir will finish updating when the course it is building or deploying is done.';
+  RwWaitingInstallLater = 'Install Later';
   RwRefusedForWork =
     'Plantoir is still building or deploying a course, so the new version was not installed. ' +
     'Run this installer again once that has finished.';
@@ -124,9 +146,33 @@ function RwNtQueryInformationProcess(ProcessHandle: THandle; ProcessInformationC
 function RwGetTickCount: Cardinal;
   external 'GetTickCount@kernel32.dll stdcall';
 
+// For the waiting window (#781). A window message is read into a plain buffer,
+// never a record: MSG is laid out differently for a 32-bit and a 64-bit Setup.
+function RwMsgWaitForMultipleObjects(nCount: Cardinal; pHandles: THandle; fWaitAll: BOOL; dwMilliseconds, dwWakeMask: Cardinal): Cardinal;
+  external 'MsgWaitForMultipleObjects@user32.dll stdcall';
+function RwPeekMessage(lpMsg: AnsiString; Wnd: HWND; wMsgFilterMin, wMsgFilterMax, wRemoveMsg: Cardinal): BOOL;
+  external 'PeekMessageW@user32.dll stdcall';
+function RwTranslateMessage(lpMsg: AnsiString): BOOL;
+  external 'TranslateMessage@user32.dll stdcall';
+function RwDispatchMessage(lpMsg: AnsiString): Longint;
+  external 'DispatchMessageW@user32.dll stdcall';
+function RwGetForegroundWindow: HWND;
+  external 'GetForegroundWindow@user32.dll stdcall';
+function RwSetForegroundWindow(Wnd: HWND): BOOL;
+  external 'SetForegroundWindow@user32.dll stdcall';
+function RwGetClassName(Wnd: HWND; lpClassName: String; nMaxCount: Integer): Integer;
+  external 'GetClassNameW@user32.dll stdcall';
+function RwSetWindowPos(Wnd, WndInsertAfter: HWND; X, Y, cx, cy: Integer; uFlags: Cardinal): BOOL;
+  external 'SetWindowPos@user32.dll stdcall';
+function RwGetWindowLong(Wnd: HWND; nIndex: Integer): Longint;
+  external 'GetWindowLongW@user32.dll stdcall';
+function RwSetWindowLong(Wnd: HWND; nIndex: Integer; dwNewLong: Longint): Longint;
+  external 'SetWindowLongW@user32.dll stdcall';
+
 var
   // One look: the processes under {app} and the launchers, in parallel arrays.
   RwPids: array of Cardinal;
+  RwParents: array of Cardinal;
   RwPaths: TArrayOfString;
   RwCommandLines: TArrayOfString;
   // Processes this installer has already tried to end. One still there on the
@@ -144,6 +190,16 @@ var
   RwEndedAny: Boolean;
   RwLastEndedTick: Cardinal;
   RwGraceLogged: Boolean;
+  // Which of this look's processes belong to an open preview (RwFindPreviews),
+  // parallel to RwPids.
+  RwOfPreview: array of Boolean;
+  // The processes of a preview this setup has ended, about to go by themselves.
+  RwLeaving: array of Cardinal;
+  // The waiting window (#781): nil when it is not shown.
+  RwWaitingWindow: TSetupForm;
+  RwWaitingWindowFailed: Boolean;
+  // The teacher chose Install Later in it.
+  RwInstallLater: Boolean;
 
 function RwByte(const Buffer: AnsiString; Offset: Integer): Cardinal;
 begin
@@ -185,6 +241,23 @@ begin
   end;
 end;
 
+// The process that started this one, or 0 when that cannot be read. The answer
+// is a PROCESS_BASIC_INFORMATION, asked for at its exact size: 24 bytes in a
+// 32-bit caller, with the parent at 20, and 48 in a 64-bit one, at 40.
+function RwParentOf(Handle: THandle): Cardinal;
+var
+  Buffer: AnsiString;
+  Returned: Cardinal;
+begin
+  Result := 0;
+  Buffer := StringOfChar(#0, 64);
+  Returned := 0;
+  if RwNtQueryInformationProcess(Handle, RwProcessBasicInformation, Buffer, 24, Returned) = 0 then
+    Result := RwDword(Buffer, 20)
+  else if RwNtQueryInformationProcess(Handle, RwProcessBasicInformation, Buffer, 48, Returned) = 0 then
+    Result := RwDword(Buffer, 40);
+end;
+
 // A launcher running from a working folder (#779): powershell.exe started on
 // that folder's preview.ps1 or deploy.ps1, as preview.bat, deploy.bat and
 // Plantoir itself start them. PowerShell is outside {app}, and so for the
@@ -220,7 +293,7 @@ begin
             DirExists(Folder + '\courses');
 end;
 
-// Fill RwPids/RwPaths/RwCommandLines with every process whose executable is
+// Fill RwPids/RwParents/RwPaths/RwCommandLines with every process whose executable is
 // under AppDir, and every launcher (RwIsLauncher). False when the list of processes itself could not be had.
 function RwLookUnder(const AppDir: String): Boolean;
 var
@@ -233,6 +306,7 @@ var
 begin
   Result := False;
   SetArrayLength(RwPids, 0);
+  SetArrayLength(RwParents, 0);
   SetArrayLength(RwPaths, 0);
   SetArrayLength(RwCommandLines, 0);
   Prefix := Lowercase(AddBackslash(AppDir));
@@ -275,9 +349,11 @@ begin
       begin
         N := GetArrayLength(RwPids);
         SetArrayLength(RwPids, N + 1);
+        SetArrayLength(RwParents, N + 1);
         SetArrayLength(RwPaths, N + 1);
         SetArrayLength(RwCommandLines, N + 1);
         RwPids[N] := Pid;
+        RwParents[N] := RwParentOf(Handle);
         RwPaths[N] := Path;
         RwCommandLines[N] := RwCommandLineOf(Handle);
       end;
@@ -335,6 +411,48 @@ begin
     end;
 end;
 
+// Whether this look's process I is one that runs a preview's server: the
+// build_site.py python, or the launcher that started it. A deploy is neither.
+function RwRunsAPreview(I: Integer): Boolean;
+var
+  Name, Line: String;
+begin
+  Name := Lowercase(ExtractFileName(RwPaths[I]));
+  Line := Lowercase(RwCommandLines[I]);
+  Result := ((Name = 'python.exe') and (Pos('build_site.py', Line) > 0)) or
+            ((Name = 'powershell.exe') and (Pos('preview.ps1', Line) > 0));
+end;
+
+// Fill RwOfPreview (#781): each preview server of this look, the python and
+// the launcher that are only waiting for it, and whatever any of those started.
+// Without this a preview that is kept open would be counted as work through
+// its python, which is the same python.exe as a build's. Found by who started
+// whom; a parent that cannot be read leaves the process counted as WORK, the
+// safe direction (the teacher is asked, and nothing is ended). A server this
+// setup has already tried to end no longer makes a preview.
+procedure RwFindPreviews;
+var
+  I, J, Count: Integer;
+  Changed: Boolean;
+begin
+  Count := GetArrayLength(RwPids);
+  SetArrayLength(RwOfPreview, Count);
+  for I := 0 to Count - 1 do
+    RwOfPreview[I] := RwIsPreviewServer(RwPaths[I], RwCommandLines[I]) and (not RwAlreadyTried(RwPids[I]));
+  repeat
+    Changed := False;
+    for I := 0 to Count - 1 do
+      if not RwOfPreview[I] then
+        for J := 0 to Count - 1 do
+          if RwOfPreview[J] and (not RwOfPreview[I]) then
+            if (RwParents[I] = RwPids[J]) or ((RwParents[J] = RwPids[I]) and RwRunsAPreview(I)) then
+            begin
+              RwOfPreview[I] := True;
+              Changed := True;
+            end;
+  until not Changed;
+end;
+
 procedure RwEnd(Pid: Cardinal; const Path, Why: String);
 var
   ResultCode, N: Integer;
@@ -356,21 +474,184 @@ begin
   Result := RwEndedAny and (RwGetTickCount - RwLastEndedTick < RwGraceAfterEndingMs);
 end;
 
+// End every preview server of this look, and remember what only waited for one.
+// Returns how many were ended.
+function RwEndPreviews: Integer;
+var
+  I, N: Integer;
+begin
+  Result := 0;
+  for I := 0 to GetArrayLength(RwPids) - 1 do
+    if RwOfPreview[I] then
+    begin
+      N := GetArrayLength(RwLeaving);
+      SetArrayLength(RwLeaving, N + 1);
+      RwLeaving[N] := RwPids[I];
+    end;
+  for I := 0 to GetArrayLength(RwPids) - 1 do
+    if RwOfPreview[I] and RwIsPreviewServer(RwPaths[I], RwCommandLines[I]) then
+    begin
+      RwEnd(RwPids[I], RwPaths[I], 'a preview''s server');
+      Result := Result + 1;
+    end;
+end;
+
+// ---- The waiting window (#781) -----------------------------------------------
+
+procedure RwInstallLaterClick(Sender: TObject);
+begin
+  RwInstallLater := True;
+end;
+
+// Enter presses the one button. (Space is Windows' own; Enter on a button is
+// the message loop's work, and this window has none but RwWaitASecond.)
+procedure RwWaitingWindowKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = 13 then RwInstallLater := True;
+end;
+
+// Alt+F4 does nothing: closed, the window would leave a wait nobody can see.
+procedure RwWaitingWindowCloseQuery(Sender: TObject; var CanClose: Boolean);
+begin
+  CanClose := False;
+end;
+
+// Show the window, once. It is never put over what the teacher is doing: it
+// does not take the keyboard, and it goes directly BEHIND the window in use,
+// with a taskbar button of its own (TSetupForm gives itself no owner in a
+// silent install). With nothing but the desktop in use there is no window to
+// go behind, and going behind the desktop would hide it. No sound: a form
+// makes none, where a message box would. A window that cannot be made is
+// logged and the wait goes on as before; it is no reason to lose an update.
+procedure RwShowWaitingWindow;
+var
+  Sentence: TNewStaticText;
+  Later: TNewButton;
+  InUse: HWND;
+  ClassName: String;
+  Got: Integer;
+  Style: Longint;
+begin
+  if (RwWaitingWindow <> nil) or RwWaitingWindowFailed then Exit;
+  try
+    InUse := RwGetForegroundWindow;
+    ClassName := StringOfChar(#0, 256);
+    Got := RwGetClassName(InUse, ClassName, 256);
+    ClassName := Lowercase(Copy(ClassName, 1, Got));
+    if (ClassName = 'progman') or (ClassName = 'workerw') then InUse := 0;
+
+    RwWaitingWindow := CreateCustomForm(360, 112, True, True);
+    RwWaitingWindow.Caption := RwWaitingTitle;
+    RwWaitingWindow.BorderIcons := [];
+    RwWaitingWindow.KeyPreview := True;
+    RwWaitingWindow.OnKeyDown := @RwWaitingWindowKeyDown;
+    RwWaitingWindow.OnCloseQuery := @RwWaitingWindowCloseQuery;
+
+    Sentence := TNewStaticText.Create(RwWaitingWindow);
+    Sentence.Parent := RwWaitingWindow;
+    Sentence.AutoSize := False;
+    Sentence.WordWrap := True;
+    Sentence.Left := ScaleX(16);
+    Sentence.Top := ScaleY(16);
+    Sentence.Width := RwWaitingWindow.ClientWidth - ScaleX(2 * 16);
+    Sentence.Caption := RwWaitingSentence;
+    Sentence.AdjustHeight;
+
+    Later := TNewButton.Create(RwWaitingWindow);
+    Later.Parent := RwWaitingWindow;
+    Later.Caption := RwWaitingInstallLater;
+    Later.Width := RwWaitingWindow.CalculateButtonWidth([RwWaitingInstallLater]);
+    Later.Height := ScaleY(23);
+    Later.Left := RwWaitingWindow.ClientWidth - ScaleX(16) - Later.Width;
+    Later.Top := RwWaitingWindow.ClientHeight - ScaleY(16) - Later.Height;
+    Later.OnClick := @RwInstallLaterClick;
+    RwWaitingWindow.ActiveControl := Later;
+
+    // GWL_EXSTYLE (-20): WS_EX_NOACTIVATE ($08000000) while it is being shown,
+    // and WS_EX_APPWINDOW ($40000), which keeps its taskbar button meanwhile.
+    Style := RwGetWindowLong(RwWaitingWindow.Handle, -20) or $00040000;
+    RwSetWindowLong(RwWaitingWindow.Handle, -20, Style or $08000000);
+    RwWaitingWindow.Visible := True;
+    if (InUse <> 0) and (InUse <> RwWaitingWindow.Handle) then
+    begin
+      // SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE.
+      RwSetWindowPos(RwWaitingWindow.Handle, InUse, 0, 0, 0, 0, $13);
+      if RwGetForegroundWindow = RwWaitingWindow.Handle then RwSetForegroundWindow(InUse);
+    end;
+    // From here a click on it, or on its taskbar button, brings it forward.
+    RwSetWindowLong(RwWaitingWindow.Handle, -20, Style);
+    Log('Running work: showing the waiting window');
+  except
+    RwWaitingWindowFailed := True;
+    Log('Running work: the waiting window could not be shown: ' + GetExceptionMessage);
+  end;
+end;
+
+procedure RwHideWaitingWindow;
+begin
+  if RwWaitingWindow = nil then Exit;
+  RwWaitingWindow.Free;
+  RwWaitingWindow := nil;
+  Log('Running work: the waiting window is closed');
+end;
+
+// One second until the next look. While the window is shown its messages are
+// answered as they arrive (a plain Sleep would freeze it), and Install Later
+// ends the wait at once. Only that window's own messages are taken: Setup's
+// hidden windows are left as they were before there was one.
+procedure RwWaitASecond;
+var
+  Started, Passed: Cardinal;
+  Message: AnsiString;
+begin
+  if RwWaitingWindow = nil then
+  begin
+    Sleep(1000);
+    Exit;
+  end;
+  Started := RwGetTickCount;
+  Passed := 0;
+  while (Passed < 1000) and (not RwInstallLater) do
+  begin
+    // QS_ALLINPUT. PM_REMOVE is the 1 below.
+    RwMsgWaitForMultipleObjects(0, 0, False, 1000 - Passed, $04FF);
+    Message := StringOfChar(#0, 64);
+    while RwPeekMessage(Message, RwWaitingWindow.Handle, 0, 0, 1) do
+    begin
+      RwTranslateMessage(Message);
+      RwDispatchMessage(Message);
+    end;
+    Passed := RwGetTickCount - Started;
+  end;
+end;
+
 // '' when nothing under AppDir is still working, so files may be changed now;
 // otherwise the sentence the install is refused with. Updating: the app's own
 // update (/PLANTOIRUPDATE=1). Silent: a silent install (wait up to
 // RwWaitSeconds; no box can be answered) as against a hand-run wizard (Retry
-// or Cancel, no time limit).
-function RunningWorkRefusal(const AppDir: String; Updating, Silent: Boolean): String;
+// or Cancel, no time limit). Relaunch: Install and Reopen, the one install that
+// shows the waiting window (never at quit). PastCancelling: the teacher has no
+// page left to Cancel from (ssInstall), so an open preview may be ended; a
+// silent install has none at any point.
+function RunningWorkRefusal(const AppDir: String; Updating, Relaunch, Silent, PastCancelling: Boolean): String;
 var
-  Started, Elapsed: Cardinal;
-  I, Work, Ended: Integer;
-  Name, Line: String;
+  Started, Elapsed, OtherSince: Cardinal;
+  I, Work, Other, Ended, Previews: Integer;
+  Name, Line, Question: String;
+  OtherSeen: Boolean;
 begin
   Result := '';
   Started := RwGetTickCount;
+  OtherSince := Started;
+  OtherSeen := False;
   while True do
   begin
+    if RwInstallLater then
+    begin
+      Log('Running work: the teacher chose Install Later; refusing, nothing changed');
+      Result := RwRefusedForWork;
+      Exit;
+    end;
     if not RwLookUnder(AppDir) then
     begin
       // The list of processes could not be had at all. Go ahead: refusing
@@ -389,13 +670,24 @@ begin
           RwPlantoirAtStart[GetArrayLength(RwPlantoirAtStart) - 1] := RwPids[I];
         end;
     end;
+    RwFindPreviews;
+    // Work holds the install. Other is the part of it the waiting window
+    // speaks of: not the app still quitting, and not what an ended preview
+    // leaves behind for a moment. Previews are open ones, left alone so far.
     Work := 0;
+    Other := 0;
+    Previews := 0;
     Ended := 0;
     for I := 0 to GetArrayLength(RwPids) - 1 do
     begin
       Name := Lowercase(ExtractFileName(RwPaths[I]));
       Line := RwCommandLines[I];
-      if RwAlreadyTried(RwPids[I]) then
+      if RwOfPreview[I] then
+      begin
+        // Not work. Ended below, once nothing in this look has refused.
+        if RwIsPreviewServer(RwPaths[I], Line) then Previews := Previews + 1;
+      end
+      else if RwAlreadyTried(RwPids[I]) then
       begin
         if not RwIn(RwLogged, RwPids[I]) then
         begin
@@ -404,11 +696,7 @@ begin
           RwLogged[GetArrayLength(RwLogged) - 1] := RwPids[I];
         end;
         Work := Work + 1;
-      end
-      else if RwIsPreviewServer(RwPaths[I], Line) then
-      begin
-        RwEnd(RwPids[I], RwPaths[I], 'a preview''s server');
-        Ended := Ended + 1;
+        if not RwJustEndedSomething then Other := Other + 1;
       end
       else if Name = 'plantoir-mcp.exe' then
       begin
@@ -461,9 +749,42 @@ begin
           RwLogged[GetArrayLength(RwLogged) - 1] := RwPids[I];
         end;
         Work := Work + 1;
+        if ((Name <> 'plantoir.exe') or RwHasToken(Line, '--run-scheduled-deploy')) and
+           (not (RwIn(RwLeaving, RwPids[I]) and RwJustEndedSomething)) then
+          Other := Other + 1;
       end;
     end;
 
+    // A silent install has nothing to cancel, so its previews go now; the next
+    // look sees them gone. A hand-run one's are kept while there is work, or a
+    // page left to Cancel from.
+    if Silent then Ended := Ended + RwEndPreviews;
+
+    if Silent and Updating and Relaunch then
+    begin
+      if Other = 0 then
+      begin
+        OtherSeen := False;
+        RwHideWaitingWindow;
+      end
+      else if not OtherSeen then
+      begin
+        OtherSeen := True;
+        OtherSince := RwGetTickCount;
+      end
+      else if RwGetTickCount - OtherSince >= RwWindowAfterMs then
+        RwShowWaitingWindow;
+    end;
+
+    if (Work = 0) and (Previews > 0) and (not Silent) then
+    begin
+      if not PastCancelling then
+      begin
+        Log('Running work: only a preview is open; it stays open until the copying begins');
+        Exit;
+      end;
+      Ended := RwEndPreviews;
+    end;
     if (Work = 0) and (Ended = 0) then
     begin
       Log('Running work: nothing under ' + AppDir + ' is running; going ahead');
@@ -493,7 +814,13 @@ begin
       end
       else
       begin
-        if SuppressibleMsgBox(RwStillWorkingRetry, mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
+        Question := RwStillWorkingRetry;
+        if Previews > 0 then
+        begin
+          Log('Running work: asking, with a preview open beside the work');
+          Question := Question + #13#10#13#10 + RwPreviewWillBeClosed;
+        end;
+        if SuppressibleMsgBox(Question, mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
         begin
           Log('Running work: the teacher chose Cancel; refusing, nothing changed');
           Result := RwRefusedForWork;
@@ -505,7 +832,7 @@ begin
     end;
     // Look again: what was ended must be seen gone, and work that started
     // while this waited (a scheduled deploy firing) is seen by the next look.
-    Sleep(1000);
+    RwWaitASecond;
   end;
 end;
 
@@ -620,9 +947,15 @@ end;
 // start of CurStepChanged(ssInstall): '' to go ahead, or the refusal (which
 // PrepareToInstall returns, for exit code 7, and ssInstall turns into Abort,
 // exit code 3). Every refusal, silent or hand-run, leaves the marker.
-function RunningWorkBeforeChangingFiles(Updating, Relaunch: Boolean): String;
+// PastCancelling: True only from ssInstall. The waiting window is there only
+// while this waits, never while files are copied.
+function RunningWorkBeforeChangingFiles(Updating, Relaunch, PastCancelling: Boolean): String;
 begin
-  Result := RunningWorkRefusal(ExpandConstant('{app}'), Updating, {#RunningWorkSilent});
+  try
+    Result := RunningWorkRefusal(ExpandConstant('{app}'), Updating, Relaunch, {#RunningWorkSilent}, PastCancelling);
+  finally
+    RwHideWaitingWindow;
+  end;
   if Result <> '' then
   begin
     RunningWorkWriteRefusalMarker(RwReasonOf(Result));

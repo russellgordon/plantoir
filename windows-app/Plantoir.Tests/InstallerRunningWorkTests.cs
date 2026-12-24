@@ -133,7 +133,7 @@ public sealed class InstallerRunningWorkTests
     public void PrepareToInstallReturnsTheChecksRefusal()
     {
         string body = Body(Installer, "function PrepareToInstall(var NeedsRestart: Boolean): String;");
-        Assert.Contains("Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch);", body);
+        Assert.Contains("Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, False);", body);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class InstallerRunningWorkTests
     {
         string body = Body(Installer, "procedure CurStepChanged(CurStep: TSetupStep);");
         int install = body.IndexOf("if CurStep = ssInstall then", StringComparison.Ordinal);
-        int check = body.IndexOf("if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch) <> '' then", StringComparison.Ordinal);
+        int check = body.IndexOf("if RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, True) <> '' then", StringComparison.Ordinal);
         int abort = body.IndexOf("Abort;", StringComparison.Ordinal);
         int marker = body.IndexOf("DeleteFile(UpdatedByItselfMarker)", StringComparison.Ordinal);
         Assert.True(install >= 0 && check > install && abort > check && marker > abort,
@@ -172,7 +172,7 @@ public sealed class InstallerRunningWorkTests
         Assert.Equal(Lines(InstallDeleteSection(Installer)), Lines(InstallDeleteSection(harness)));
         // And the harness calls the include the way installer.iss does.
         Assert.Contains("#include RunningWorkInclude", harness);
-        Assert.Contains("Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch);", Body(harness, "function PrepareToInstall(var NeedsRestart: Boolean): String;"));
+        Assert.Contains("Result := RunningWorkBeforeChangingFiles(IsUpdate, WantsRelaunch, False);", Body(harness, "function PrepareToInstall(var NeedsRestart: Boolean): String;"));
         Assert.Matches(new Regex(@"AppId=\{\{D7A92D73-E5AF-4D50-978A-D127394C485D\}"), harness);   // never Plantoir's
     }
 
@@ -192,15 +192,114 @@ public sealed class InstallerRunningWorkTests
     [Fact]
     public void WorkIsWaitedForAndAPreviewIsEnded()
     {
-        string body = Body(Include, "function RunningWorkRefusal(const AppDir: String; Updating, Silent: Boolean): String;");
-        Assert.Contains("else if RwIsPreviewServer(RwPaths[I], Line) then", body);
-        // Ended only in the preview, engine and already-tried branches: one RwEnd for each of the first two.
-        Assert.Equal(2, Regex.Matches(body, @"RwEnd\(").Count);
+        string body = Body(Include, RefusalHeader);
+        // Two things are ever ended: the engine here, and a preview's server in RwEndPreviews.
+        Assert.Single(Regex.Matches(body, @"RwEnd\("));
+        string previews = Body(Include, "function RwEndPreviews: Integer;");
+        Assert.Contains("if RwOfPreview[I] and RwIsPreviewServer(RwPaths[I], RwCommandLines[I]) then", previews);
+        Assert.Single(Regex.Matches(previews, @"RwEnd\("));
+        Assert.Equal(3, Regex.Matches(Include, @"RwEnd\(").Count);   // those two, and the procedure itself
         Assert.Contains("if Elapsed >= RwWaitSeconds then", body);
         Assert.Contains("Result := RwRefusedForWork;", body);
-        Assert.Contains("SuppressibleMsgBox(RwStillWorkingRetry, mbError, MB_RETRYCANCEL, IDCANCEL)", body);
-        Assert.Contains("Sleep(1000);", body);   // and looks again
+        Assert.Contains("SuppressibleMsgBox(Question, mbError, MB_RETRYCANCEL, IDCANCEL)", body);
+        Assert.Contains("RwWaitASecond;", body);   // and looks again
         Assert.Matches(new Regex(@"#define RunningWorkWaitSeconds 600\b"), File.ReadAllText(Path.Combine(WindowsApp, "installer-running-work.iss")));
+    }
+
+    private const string RefusalHeader =
+        "function RunningWorkRefusal(const AppDir: String; Updating, Relaunch, Silent, PastCancelling: Boolean): String;";
+
+    // MARK: - #781: a preview the teacher could still keep is never ended, and a wait is never silent
+
+    /// <summary>
+    /// A hand-run install ends a preview only at <c>ssInstall</c> (nothing left
+    /// to cancel from; the two calls' last argument is pinned above) and only
+    /// when nothing else is working, so a Cancel at the box keeps it too.
+    /// </summary>
+    [Fact]
+    public void AHandRunInstallEndsAPreviewOnlyOnceNothingCanBeCancelled()
+    {
+        string body = Body(Include, RefusalHeader);
+        Assert.Matches(new Regex(@"if \(Work = 0\) and \(Previews > 0\) and \(not Silent\) then\s+begin\s+"
+                                 + @"if not PastCancelling then\s+begin\s+Log\([^\n]*\);\s+Exit;\s+end;\s+Ended := RwEndPreviews;\s+end;"), body);
+        Assert.Contains("if Silent then Ended := Ended + RwEndPreviews;", body);
+        Assert.Equal(2, Regex.Matches(body, "RwEndPreviews").Count);
+        // The silent ending comes after every refusal made on sight, so an update
+        // refused at once has closed nothing.
+        Assert.True(body.IndexOf("if Silent then Ended", StringComparison.Ordinal) > body.LastIndexOf("Result := RwRefusedReopened;", StringComparison.Ordinal));
+    }
+
+    /// <summary>What only waits for an open preview is not work: its python and its launcher, found by who started whom.</summary>
+    [Fact]
+    public void WhatOnlyWaitsForAPreviewIsNotAskedAbout()
+    {
+        string find = Body(Include, "procedure RwFindPreviews;");
+        Assert.Contains("RwIsPreviewServer(RwPaths[I], RwCommandLines[I]) and (not RwAlreadyTried(RwPids[I]))", find);
+        Assert.Contains("(RwParents[I] = RwPids[J]) or ((RwParents[J] = RwPids[I]) and RwRunsAPreview(I))", find);
+        string runs = Body(Include, "function RwRunsAPreview(I: Integer): Boolean;");
+        Assert.Contains("Pos('build_site.py', Line)", runs);
+        Assert.Contains("Pos('preview.ps1', Line)", runs);
+        Assert.DoesNotContain("deploy.ps1", runs);
+        // A parent that cannot be read is nobody's: the process stays work.
+        Assert.Contains("Result := 0;", Body(Include, "function RwParentOf(Handle: THandle): Cardinal;"));
+    }
+
+    /// <summary>The words ruled on 2026-11-13, exactly.</summary>
+    [Fact]
+    public void TheRuledWordsAreSaidWhereTheyWereRuled()
+    {
+        Assert.Contains("RwPreviewWillBeClosed = 'A preview that is open will be closed.';", Include);
+        Assert.Contains("'Plantoir will finish updating when the course it is building or deploying is done.';", Include);
+        Assert.Contains("RwWaitingInstallLater = 'Install Later';", Include);
+        string body = Body(Include, RefusalHeader);
+        Assert.Matches(new Regex(@"Question := RwStillWorkingRetry;\s+if Previews > 0 then\s+begin\s+Log\([^\n]*\);\s+"
+                                 + @"Question := Question \+ #13#10#13#10 \+ RwPreviewWillBeClosed;\s+end;"), body);
+        string window = Body(Include, "procedure RwShowWaitingWindow;");
+        Assert.Contains("Sentence.Caption := RwWaitingSentence;", window);
+        Assert.Contains("Later.Caption := RwWaitingInstallLater;", window);
+        // One button, and nothing else to press or close.
+        Assert.Single(Regex.Matches(window, @"TNewButton\.Create"));
+        Assert.Contains("RwWaitingWindow.BorderIcons := [];", window);
+        Assert.Contains("CanClose := False;", Body(Include, "procedure RwWaitingWindowCloseQuery(Sender: TObject; var CanClose: Boolean);"));
+    }
+
+    /// <summary>Only Install and Reopen shows the window (never an at-quit install), after two seconds of OTHER work.</summary>
+    [Fact]
+    public void TheWaitingWindowIsForInstallAndReopenOnly()
+    {
+        string body = Body(Include, RefusalHeader);
+        Assert.Matches(new Regex(@"if Silent and Updating and Relaunch then\s+begin\s+if Other = 0 then"), body);
+        Assert.Contains("else if RwGetTickCount - OtherSince >= RwWindowAfterMs then\n        RwShowWaitingWindow;", body);
+        Assert.Single(Regex.Matches(body, "RwShowWaitingWindow;"));
+        Assert.Contains("if ((Name <> 'plantoir.exe') or RwHasToken(Line, '--run-scheduled-deploy')) and", body);
+        Assert.Matches(new Regex(@"#define RunningWorkWindowAfterMs 2000\b"), File.ReadAllText(Path.Combine(WindowsApp, "installer-running-work.iss")));
+        // Gone before any file is copied, whatever ended the wait.
+        Assert.Matches(new Regex(@"finally\s+RwHideWaitingWindow;\s+end;"),
+                       Body(Include, "function RunningWorkBeforeChangingFiles(Updating, Relaunch, PastCancelling: Boolean): String;"));
+    }
+
+    /// <summary>Never on top, never taking the keyboard, no sound; and answered while it waits.</summary>
+    [Fact]
+    public void TheWaitingWindowTakesNothingFromTheTeacher()
+    {
+        string window = Body(Include, "procedure RwShowWaitingWindow;");
+        Assert.DoesNotContain("fsStayOnTop", Include);
+        Assert.DoesNotContain("ShowModal", Include);
+        Assert.DoesNotContain("Beep", Include);
+        Assert.DoesNotContain("MsgBox", window);
+        int quiet = window.IndexOf("Style or $08000000", StringComparison.Ordinal);
+        int shown = window.IndexOf("RwWaitingWindow.Visible := True;", StringComparison.Ordinal);
+        int behind = window.IndexOf("RwSetWindowPos(RwWaitingWindow.Handle, InUse, 0, 0, 0, 0, $13);", StringComparison.Ordinal);
+        Assert.True(quiet >= 0 && shown > quiet && behind > shown, "shown without taking the keyboard, then put behind the window in use");
+        Assert.Contains("RwPeekMessage(Message, RwWaitingWindow.Handle, 0, 0, 1)", Body(Include, "procedure RwWaitASecond;"));
+    }
+
+    /// <summary>Install Later refuses exactly as the time limit does, so the marker and the reopening are the same.</summary>
+    [Fact]
+    public void InstallLaterRefusesAsTheTimeLimitDoes()
+    {
+        Assert.Matches(new Regex(@"if RwInstallLater then\s+begin\s+Log\([^\n]*\);\s+Result := RwRefusedForWork;\s+Exit;\s+end;"), Body(Include, RefusalHeader));
+        Assert.Contains("RwInstallLater := True;", Body(Include, "procedure RwInstallLaterClick(Sender: TObject);"));
     }
 
     /// <summary>
@@ -241,7 +340,7 @@ public sealed class InstallerRunningWorkTests
         int end = source.IndexOf("  // What the reopened app is told", StringComparison.Ordinal);
         Assert.True(start > 0 && end > start);
         var sentences = Regex.Matches(source[start..end], @"'([^']*)'").Select(m => m.Groups[1].Value).ToList();
-        Assert.True(sentences.Count >= 4);
+        Assert.True(sentences.Count >= 8);
         string[] banned = { "toolchain", "script", "docker", "container", "runtime", "process", "node", "python", "wrangler", "lease", "task", "scheduler" };
         foreach (string sentence in sentences)
             foreach (string word in banned)
@@ -265,7 +364,7 @@ public sealed class InstallerRunningWorkTests
     [Fact]
     public void EveryRefusalWritesItsMarker()
     {
-        string body = Body(Include, "function RunningWorkBeforeChangingFiles(Updating, Relaunch: Boolean): String;");
+        string body = Body(Include, "function RunningWorkBeforeChangingFiles(Updating, Relaunch, PastCancelling: Boolean): String;");
         int refused = body.IndexOf("if Result <> '' then", StringComparison.Ordinal);
         int marker = body.IndexOf("RunningWorkWriteRefusalMarker(RwReasonOf(Result));", StringComparison.Ordinal);
         int updating = body.IndexOf("if Updating then", StringComparison.Ordinal);
@@ -292,7 +391,7 @@ public sealed class InstallerRunningWorkTests
     [Fact]
     public void APlantoirOpenedDuringTheWaitRefusesAtOnceAndNoSecondCopyIsStarted()
     {
-        string wait = Body(Include, "function RunningWorkRefusal(const AppDir: String; Updating, Silent: Boolean): String;");
+        string wait = Body(Include, RefusalHeader);
         Assert.Contains("(not RwIn(RwPlantoirAtStart, RwPids[I])) then", wait);
         Assert.Contains("Result := RwRefusedReopened;", wait);
         string reopen = Body(Include, "procedure RunningWorkReopenAfterRefusal(const Refusal: String; Relaunch: Boolean; const ReturnTo: String);");
@@ -312,7 +411,7 @@ public sealed class InstallerRunningWorkTests
     [Fact]
     public void TheLogNamesNoCommandLine()
     {
-        string wait = Body(Include, "function RunningWorkRefusal(const AppDir: String; Updating, Silent: Boolean): String;");
+        string wait = Body(Include, RefusalHeader);
         foreach (Match log in Regex.Matches(wait, @"Log\((.*)\);"))
             Assert.DoesNotContain("Line", log.Groups[1].Value);
     }
