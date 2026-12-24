@@ -19,6 +19,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     private readonly SynchronizationContext? _ui;
     private ConPtyProcess? _process;
+    private string _runFolder = "";
     private Thread? _readerThread;
     private Thread? _exitThread;
     // Which run is current (#1016 review): bumped by every start, and carried
@@ -286,6 +287,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         HasBeenServing = false;
         WhenAServedRunEndsByItself = null;
         _runArguments = arguments.ToArray();
+        _runFolder = workingDirectory;
         // IsBetweenPhases is cleared only once this run is running, or has
         // failed to start (#1009's review): cleared here, the next line's
         // notification would read as the run having ENDED between the build
@@ -752,6 +754,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         }
         LastExitCode = exitCode;
         IsRunning = false;
+        // A launcher ended outright could not remove its own lease files (#962).
+        // Before the handle goes: while it is open no other program has this id.
+        if (_process is { HasExited: true } ended) Plantoir.Core.Assist.MachineWork.SweepLeasesOf(ended.ProcessId, new[] { _runFolder });
         _process?.Dispose();
         _process = null;
         NoteTaskFinished(exitCode);

@@ -36,6 +36,10 @@ Must-fail rows: `win-1jk-mustfail.json` in the tools repository (written, not ru
   it is refused before anything is taken.
 - The tests' copy of `deploy.ps1` has the calls that clear a saved token taken out, so
   `--reset-token` never touches this computer's Credential Manager.
+- Cancel (WL3, WL4): documentation 03, "A cancelled deploy on Windows". The test had a
+  fault of its own beside the launcher's: its stand-in build waited in one unbounded
+  `WaitOne`, which PowerShell cannot end on ^C (measured), and its own two-minute bound
+  met the suite's two-minute hang guard, so it could never report a result.
 - Owed before a release: `verify-deploy.ps1` (a real deploy; not run here).
 
 ## The second redactor round

@@ -2745,6 +2745,18 @@ because Windows hands ids on sooner. Until Windows reads a lease's sixth line
 (#868) the leases hold the whole course for another program, as every lease
 does there. Pinned by `LauncherLeaseTests`, which runs the real `deploy.ps1`.
 
+**A cancelled deploy on Windows.** The app's Cancel sends ^C through the pseudo-console
+and ends the run two seconds later if it is still going (`ScriptRunner.CancelByUser`).
+Measured in a Windows 11 VM on 2026-12-23: while `deploy.ps1` was building the site
+again through `preview.bat`, ^C ended the build and then `cmd.exe` asked "Terminate
+batch job (Y/N)?" and waited, so `deploy.ps1` never reached its `finally`, was ended
+two seconds later, and both lease files stayed. So `deploy.ps1` starts `preview.ps1`
+itself. A run that still has to be ended outright cannot remove its files, so whoever
+started it does once it has ended, by its process id and while its handle is open:
+`ScriptRunner` for the window, `LauncherRunner` for the assistant's server
+(`MachineWork.SweepLeasesOf`). A run typed in a terminal, or a scheduled one, that is
+ended outright still leaves its two files; every reader takes them as gone.
+
 #### Before building, preview.sh makes sure this Mac can reach the builder (#234)
 
 Between finding the address and announcing it, `preview.sh`
@@ -3243,7 +3255,7 @@ and what was measured.
       follows the new owner and leaves that chain out, so a deploy in it
       would be let through (failing open). Every real chain has a live
       parent (the app's console, `plantoir-mcp`, a wrapper waiting on
-      `Start-Process`, `deploy.ps1` waiting on `preview.bat`), so this was
+      `Start-Process`, `deploy.ps1` waiting on `preview.ps1`), so this was
       written down rather than guarded (#467 implementation review, L2).
     - What the app, `plantoir-mcp`, the wrapper and the `.bat` files start is
       always `-File "<absolute path>"`, so every deploy a teacher can start

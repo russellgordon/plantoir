@@ -297,6 +297,67 @@ public sealed class LauncherLeaseTests : IDisposable
     }
 
     /// <summary>
+    /// A run Control-C cannot end is terminated after the app's grace, and the
+    /// app then removes that run's lease files, never another program's (#962).
+    /// </summary>
+    [Fact]
+    public async Task TheAppRemovesTheLeasesOfADeployItHadToEnd()
+    {
+        string activity = AFolderWhoseDeployCannotBeCancelled();
+        var runner = new ScriptRunner();
+        runner.Run("deploy.ps1", new[] { Course, "1" }, _folder);
+        await UntilItHoldsItsLeases(activity);
+        string another = WriteLease(_folder, Course, WorkLease.Publishing, AStranger());
+
+        await runner.CancelByUser();
+        await runner.WaitUntilFinished().WaitAsync(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(1, runner.FallbackTerminations);   // Control-C did not end it
+        Assert.Equal(new[] { another }, Directory.GetFiles(activity));
+    }
+
+    /// <summary>The same for a deploy the assistant's server started and stopped.</summary>
+    [Fact]
+    public async Task TheAssistantsServerRemovesTheLeasesOfADeployItStopped()
+    {
+        string activity = AFolderWhoseDeployCannotBeCancelled();
+        string another = WriteLease(_folder, Course, WorkLease.Publishing, AStranger());
+        using var stop = new CancellationTokenSource();
+        var run = new Plantoir.Mcp.LauncherRunner().Run("deploy", new[] { Course, "1" }, _folder, progress: null, stop.Token);
+        await UntilItHoldsItsLeases(activity);
+
+        stop.Cancel();
+        await run.WaitAsync(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(new[] { another }, Directory.GetFiles(activity));
+    }
+
+    private const string HoldsItsLeases = "holds-its-leases";
+
+    /// <summary>A stand-in <c>deploy.ps1</c> that takes the two leases and then waits where Control-C cannot reach it.</summary>
+    private string AFolderWhoseDeployCannotBeCancelled()
+    {
+        string activity = Path.Combine(_folder, "courses", ".internal", "activity");
+        Directory.CreateDirectory(activity);
+        File.WriteAllText(Path.Combine(_folder, "deploy.ps1"),
+            $"foreach ($kind in 'build', 'publish') {{ [IO.File]::WriteAllText(\"{activity}\\{Course}.$kind.$PID.lease\", 'x') }}\r\n" +
+            $"[IO.File]::WriteAllText('{Path.Combine(_folder, HoldsItsLeases)}', '')\r\n" +
+            "$null = (New-Object Threading.ManualResetEvent $false).WaitOne()\r\n");
+        return activity;
+    }
+
+    private async Task UntilItHoldsItsLeases(string activity)
+    {
+        var there = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watcher = new FileSystemWatcher(_folder, HoldsItsLeases);
+        watcher.Created += (_, _) => there.TrySetResult();
+        watcher.EnableRaisingEvents = true;
+        if (File.Exists(Path.Combine(_folder, HoldsItsLeases))) there.TrySetResult();
+        await there.Task.WaitAsync(TimeSpan.FromMinutes(1));
+        Assert.True(Directory.GetFiles(activity).Length >= 2, "the stand-in took no leases");
+    }
+
+    /// <summary>
     /// Ended outright it gives nothing back, and its leases read as gone at
     /// once. Started by a program that has ended, they are another program's
     /// for as long as it runs (#439's leftover run).
@@ -321,8 +382,8 @@ public sealed class LauncherLeaseTests : IDisposable
     /// <summary>
     /// The real <c>deploy.ps1</c>, copied to a working folder of its own with a
     /// built site. The runtime it is handed has no Python, so it builds again
-    /// first, through a stand-in <c>preview.bat</c> that says it has started and
-    /// waits to be let go.
+    /// first, through the real <c>preview.bat</c>'s neighbour: a stand-in
+    /// <c>preview.ps1</c> that says it has started and waits to be let go.
     /// </summary>
     private sealed class Deploy
     {
@@ -369,12 +430,14 @@ public sealed class LauncherLeaseTests : IDisposable
         /// <summary>The stand-in build and the built site; answers the folder that stands for the app's data folder.</summary>
         private string Prepare()
         {
-            string standIn = Path.Combine(_root, "stand-in.ps1");
-            File.WriteAllText(standIn,
+            // The wait is taken in turns because PowerShell cannot end a single
+            // unbounded WaitOne on Control-C; a real build's programs do end on it.
+            File.WriteAllText(Path.Combine(Folder, "preview.ps1"),
                 $"$go = [Threading.EventWaitHandle]::OpenExisting('{_goOnName}')\r\nWrite-Host 'STAND-IN BUILDS'\r\n" +
-                $"$null = $go.WaitOne()\r\nexit {(BuildFails ? 1 : 0)}\r\n");
-            File.WriteAllText(Path.Combine(Folder, "preview.bat"),
-                $"@powershell -NoProfile -ExecutionPolicy Bypass -File \"{standIn}\"\r\n@exit /b %ERRORLEVEL%\r\n");
+                $"while (-not $go.WaitOne(200)) {{ }}\r\nexit {(BuildFails ? 1 : 0)}\r\n");
+            // The real one, so that a deploy.ps1 that went through it would stop
+            // at cmd.exe's "Terminate batch job (Y/N)?" here as it does for a teacher.
+            File.Copy(Path.Combine(RepoRoot, "preview.bat"), Path.Combine(Folder, "preview.bat"));
             string localData = Path.Combine(_root, "local");
             string site = Path.Combine(localData, "Plantoir", "builds",
                 FolderContainers.FolderIdentifier(Folder), Course, "section1", "public");
@@ -415,7 +478,9 @@ public sealed class LauncherLeaseTests : IDisposable
                 Assert.True(_builds.Task.Wait(TimeSpan.FromMinutes(2)), "deploy.ps1 did not build:\n" + Output);
                 int held = LeaseFiles().Count;
                 terminal.WriteInput(new byte[] { 3 });
-                return (held, terminal.WaitForExit(120_000));
+                // Under the suite's two-minute hang guard, so a run that
+                // does not end is reported by this test and not cut off.
+                return (held, terminal.WaitForExit(60_000));
             }
             finally
             {

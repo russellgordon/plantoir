@@ -841,7 +841,8 @@ if (-not $RESET_TOKEN) { Stop-WhileThisSectionDeploys $COURSE_CODE ([string]$SEC
 # workLeases.launcherLeases) and gives both back in the finally at the end of
 # this script, which every exit, error and Ctrl+C below passes through. A run
 # that is ended outright gives nothing back; its leases then name a process
-# that is gone, and every reader ignores them at once.
+# that is gone, and every reader ignores them at once. When Plantoir or its
+# assistant server started that run, it removes the two files itself.
 #
 # Taken whoever starts it. The Plantoir that started this run reads them as its
 # own (WorkLease.HolderIsOwn), and when that Plantoir has ended they are another
@@ -1072,7 +1073,10 @@ function Invoke-BuildFirstWhenAsked([string]$Python) {
   # (GitHub issue #124). Any later flag is one more line here.
   $previewExtra = @()
   if ($NON_INTERACTIVE) { $previewExtra += '--non-interactive' }
-  & ".\preview.bat" $COURSE_CODE $SECTION_NUM "--build-only" @previewExtra
+  # preview.ps1 itself, never preview.bat: on Ctrl+C (the app's Cancel) cmd.exe
+  # asks "Terminate batch job (Y/N)?" and waits for an answer nobody gives, so
+  # this script never reached its finally and its leases stayed (#962, measured).
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptDir 'preview.ps1') $COURSE_CODE $SECTION_NUM "--build-only" @previewExtra
   if ($LASTEXITCODE -eq 3) {
     # Passed straight through, because 3 means one thing: a question went
     # unanswered. A caller that saw 1 here would tell the teacher their
