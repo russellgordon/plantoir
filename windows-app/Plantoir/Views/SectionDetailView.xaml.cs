@@ -1489,26 +1489,18 @@ public sealed partial class SectionDetailView : UserControl
                 return false;
             }
 
-            // Busy checks again, then decided again for the day ASKED.
-            bool busy = IsDeploying || CourseActivity.IsBuildingElsewhere(folder, _course.Code);
-            if (busy)
-                ActivityTrail.Note(ActivityTrail.Event.LeftTheFrontPageAsItWas,
-                    $"{_course.Code}/{_sectionNumber} · left the front page as it was — it changed while the teacher was asked: {offer.Show} offered, it showed {offer.Shows}");
-            TodaysClassOnTheFrontPage.Outcome outcome = busy ? new TodaysClassOnTheFrontPage.Outcome.NoLongerOffered()
-                               : workspace.ShowTodaysClass(_course.Code, _sectionNumber, askedOn, offer);
-            string? said = outcome switch
+            // Each try: busy checks again, then decided again for the day ASKED.
+            TodaysClassOnTheFrontPage.Offering asked = offer;
+            TodaysClassOnTheFrontPage.Outcome TryOnce()
             {
-                TodaysClassOnTheFrontPage.Outcome.NoLongerOffered => TodaysClassOnTheFrontPage.NoLongerOffered(noun),
-                TodaysClassOnTheFrontPage.Outcome.CouldNotSave => TodaysClassOnTheFrontPage.CouldNotSave(offer.Shows),
-                _ => null,
-            };
-            if (said is not null)
-                await ShowDialogSafelyAsync(new ContentDialog
-                {
-                    Title = TodaysClassOnTheFrontPage.NotChangedTitle,
-                    Content = new TextBlock { Text = said, TextWrapping = TextWrapping.Wrap },
-                    CloseButtonText = "OK",
-                });
+                bool busy = IsDeploying || CourseActivity.IsBuildingElsewhere(folder, _course.Code);
+                if (!busy) return workspace.ShowTodaysClass(_course.Code, _sectionNumber, askedOn, asked);
+                ActivityTrail.Note(ActivityTrail.Event.LeftTheFrontPageAsItWas,
+                    $"{_course.Code}/{_sectionNumber} · left the front page as it was — it changed while the teacher was asked: {asked.Show} offered, it showed {asked.Shows}");
+                return new TodaysClassOnTheFrontPage.Outcome.NoLongerOffered();
+            }
+            var outcome = await TodaysClassOnTheFrontPage.ShowWithTryAgainAsync(
+                asked, noun, ReferenceCourse.ShownCode(_course), _sectionNumber, TryOnce, ShowAlertAsync);
             if (outcome is TodaysClassOnTheFrontPage.Outcome.ShownOverAnotherChange landed)
             {
                 var alert = TodaysClassOnTheFrontPage.AnotherChangeAlertFor(offer, landed, noun, ReferenceCourse.ShownCode(_course), _sectionNumber);

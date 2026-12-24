@@ -18780,7 +18780,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 
 ### What Windows has built: W7b2-6, Show on Front Page as one step (#899, #949)
 
-- Show on Front Page's outcomes: a refusal before anything changed is `CouldNotSave` (its sentence, "The front page could not be saved, so it still shows {shown}.", is true: all or none). Another program's save in the same instant is `ShownOverAnotherChange` (#1068, below). A step the door left part way answers by what the page shows now: `Written` when it names the class, else `CouldNotSave`. Every other trail line is unchanged.
+- Show on Front Page's outcomes: a refusal before anything changed is `CouldNotSave` (its alert's "Still shows" is true: all or none). Another program's save in the same instant is `ShownOverAnotherChange` (#1068, below). A step the door left part way answers by what the page shows now: `Written` when it names the class, else `CouldNotSave`. Every other trail line is unchanged.
 - Today's in-memory undo (`UndoHistory`, Undo Last Change) was never told of this write and still is not: the step is made directly (`step.Make()`), not through `MakeTheUndoStep`, so Undo Last Change behaves as before.
 - Windows reads the page back only after a step left part way (the mac's `show` re-reads it after every write).
 
@@ -18791,7 +18791,14 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
   - A kept original equal to the page, or to what Plantoir read, is removed. Any other loses its Hidden attribute and is renamed `<name> (kept by Undo).md`, then `(kept by Undo) 2` and on, never over anything, with the "undo kept a page under a visible name" trail line first.
   - The step is closed `applied`: one step on Edit > Undo. `UndoActionStep.RaceLanding` says what was kept.
 - **Show on Front Page** shows ONE alert, `AnotherChangeAlertFor`, put together as `class-planning.json` → `whenAnotherChangeArrives` says and only rendered by `SectionDetailView.ShowAlertAsync`. `OK` closes and is the default. `Open Folder` (`keptOnWindows.showKept`, the path bar's action) is there only when a page was kept; it opens the front page's folder, never the page. A page gone by the press is said with `keptOnWindows.keptGone` and no folder is opened.
+- **The likely cause** in that alert is `keptOnWindows.likelyCauseValue`, which names OneDrive; the mac's `wording.likelyCauseValue` names iCloud Drive (ruling 213.5).
 - **The kept How I Teach page** is kept off the website by the shared Python (`howITeachPage.keptByUndo`).
+
+### What Windows has built: the front page that could not be changed (#1068, ruling 213.6)
+
+- `class-planning.json` → `todaysClassOnTheFrontPage.whenItCouldNotBeSaved`: "The front page was not changed.", the page, what it still shows and the likely cause, with Try Again (the default) and Done (Escape). `TodaysClassOnTheFrontPage.ShowWithTryAgainAsync` holds the loop and `SectionDetailView` gives it one try (the busy checks and `ShowTodaysClass`, so each press writes its own trail line) and `ShowAlertAsync`. It ends before the preview's lease is taken, so a later try is still in time for that preview.
+- An alert that cannot be shown counts as Done.
+- `noLongerOffered` is an `AlertDescription` too, under the same title, with OK.
 
 ### What Windows has built: W7b2-7, a sheet's answer record as one step (#899, #949)
 

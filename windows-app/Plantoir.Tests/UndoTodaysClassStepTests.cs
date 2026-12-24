@@ -143,6 +143,107 @@ public sealed class UndoTodaysClassStepTests : IDisposable
         Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
     }
 
+    /// <summary>The rows of <c>tryAgainCases</c>, by name.</summary>
+    public static TheoryData<string> TryAgainCases()
+    {
+        var names = new TheoryData<string>();
+        foreach (JsonNode? row in FrontPageRule["tryAgainCases"]!.AsArray()) names.Add(row!["name"]!.ToString());
+        return names;
+    }
+
+    private static JsonNode FrontPageRule => ContractLoader.LoadJson("class-planning.json")["todaysClassOnTheFrontPage"]!;
+
+    /// <summary>
+    /// Try Again (<c>tryAgainCases</c>; #1068, ruling 213.6): each press
+    /// writes for real, shows the alert the contract names and leaves its own
+    /// trail line; Done, or a press that did not fail, ends it.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TryAgainCases))]
+    public async Task TryAgainAsksForTheSameClassOnceMore(string name)
+    {
+        JsonNode? row = null;
+        foreach (JsonNode? candidate in FrontPageRule["tryAgainCases"]!.AsArray())
+            if (candidate!["name"]!.ToString() == name) row = candidate;
+        JsonArray tries = row!["tries"]!.AsArray();
+        string trail = Path.Combine(_root, "trail.txt");
+        ActivityTrail.SetCustomLogPathForTesting(trail);
+        try
+        {
+            byte[] before = File.ReadAllBytes(FrontPage);
+            bool refuses = false;
+            AssistWorkspace workspace = Open(new UndoSeams { StagingWriteFailsAt = index => refuses && index == 0 });
+            var offer = Offered(workspace);
+            int pressed = 0;
+            var alertAfterTry = new List<string?>();
+            TodaysClassOnTheFrontPage.Outcome TryOnce()
+            {
+                string kind = tries[pressed]!.ToString();
+                pressed++;
+                alertAfterTry.Add(null);
+                refuses = kind == "refused";
+                if (kind == "changedMeanwhile")
+                {
+                    string page = File.ReadAllText(offer.ShowPath);
+                    string hidden = page.Replace("publish: true", "publish: false", StringComparison.Ordinal);
+                    Assert.NotEqual(page, hidden);
+                    File.WriteAllText(offer.ShowPath, hidden, new UTF8Encoding(false));
+                }
+                return workspace.ShowTodaysClass(Course, 1, Morning, offer);
+            }
+            Task<TodaysClassOnTheFrontPage.AlertButton?> Press(TodaysClassOnTheFrontPage.AlertDescription alert)
+            {
+                bool couldNotSave = alert == TodaysClassOnTheFrontPage.CouldNotSaveAlert(offer, Course, 1);
+                if (!couldNotSave) Assert.Equal(TodaysClassOnTheFrontPage.NoLongerOfferedAlert(ClassNoun.Class), alert);
+                alertAfterTry[^1] = couldNotSave ? "whenItCouldNotBeSaved" : "noLongerOffered";
+                return Task.FromResult<TodaysClassOnTheFrontPage.AlertButton?>(
+                    couldNotSave && pressed < tries.Count ? TodaysClassOnTheFrontPage.AlertButton.Action : TodaysClassOnTheFrontPage.AlertButton.Close);
+            }
+
+            await TodaysClassOnTheFrontPage.ShowWithTryAgainAsync(offer, ClassNoun.Class, Course, 1, TryOnce, Press);
+
+            Assert.Equal(tries.Count, pressed);
+            var expectedAlerts = new List<string?>();
+            foreach (JsonNode? alert in row["expectAlerts"]!.AsArray()) expectedAlerts.Add(alert?.ToString());
+            Assert.Equal(expectedAlerts, alertAfterTry);
+
+            var said = new List<string>();
+            foreach (string line in File.ReadAllLines(trail))
+                if (line.Contains("left the front page as it was", StringComparison.Ordinal)
+                    || line.Contains("put today's class on the front page", StringComparison.Ordinal)) said.Add(line);
+            JsonArray expectedTrail = row["expectTrail"]!.AsArray();
+            Assert.Equal(expectedTrail.Count, said.Count);
+            for (int i = 0; i < said.Count; i++) Assert.Contains(expectedTrail[i]!.ToString(), said[i], StringComparison.Ordinal);
+
+            Assert.Contains("![[" + row["expectShows"] + "]]", File.ReadAllText(FrontPage), StringComparison.Ordinal);
+            if (row["expectShows"]!.ToString() != offer.Show)
+            {
+                // Nothing went in: the page is as it was and Undo has nothing to take back.
+                Assert.Equal(before, File.ReadAllBytes(FrontPage));
+                Assert.Empty(WindowsActionsOnTheMacFixture.AppliedBegins(ListFolder));
+            }
+        }
+        finally { ActivityTrail.SetCustomLogPathForTesting(null); }
+    }
+
+    /// <summary>An alert that could not be shown tries nothing more.</summary>
+    [Fact]
+    public async Task AnAlertThatCouldNotBeShownTriesNothingMore()
+    {
+        int tried = 0;
+        var outcome = await TodaysClassOnTheFrontPage.ShowWithTryAgainAsync(
+            new TodaysClassOnTheFrontPage.Offering("Unit 2, Day 5", "Unit 2, Day 4", FrontPage), ClassNoun.Class, Course, 1,
+            () =>
+            {
+                tried++;
+                if (tried == 1) return new TodaysClassOnTheFrontPage.Outcome.CouldNotSave();
+                return new TodaysClassOnTheFrontPage.Outcome.Written();   // a second try ends it, so the test cannot run on
+            },
+            _ => Task.FromResult<TodaysClassOnTheFrontPage.AlertButton?>(null));
+        Assert.IsType<TodaysClassOnTheFrontPage.Outcome.CouldNotSave>(outcome);
+        Assert.Equal(1, tried);
+    }
+
     /// <summary>
     /// Another program's save that could be put back is: the front page is
     /// wholly theirs, nothing of Plantoir's is beside it, and the teacher is

@@ -18532,8 +18532,13 @@ follows the class (#275), every other byte as it was. Then it reads the file
 back. The outcomes: `.shown` ("put today's class on the front page"),
 `.alreadyRight` (the page now shows today's class; nothing written),
 `.noLongerOffered` (anything else changed; nothing written, and the teacher is
-told `noLongerOffered` under "The Front Page Was Not Changed"), `.couldNotSave`
-(said with `couldNotSave`). Not Today is recorded in
+told `noLongerOffered` under "The front page was not changed."), `.couldNotSave`
+(the same title, the page, what it still shows and the likely cause, with Try
+Again, the default, and Done; `whenItCouldNotBeSaved`, #1068, ruling 213.6).
+Try Again is `answerTodaysClass` with the same offer, so the guards, the rule
+and the trail line all run again. That one alert is shown BEFORE the preview
+starts (`afterThePreviewAlert`, `frontPageToTryAgain`): a try made after it
+would change the page behind a preview already being built. Not Today is recorded in
 `.publish_state/section<N>.front-page-not-today.json` (`file-formats.json` →
 `frontPageNotToday`) — per section, calendar day and class, so a class
 published later the same day is a new question and the record expires by
