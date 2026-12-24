@@ -142,9 +142,11 @@ struct PlanShareBar: View {
         }
         .onChange(of: PlanShareWatcher.shared.noticesCleared) {
             lookAgain()
+            planRunner.lookAgain()
         }
         .onChange(of: PlanShareLaterTries.shared.triesEnded) {
             lookAgain()
+            planRunner.lookAgain()
         }
         .sheet(isPresented: Binding(
             get: { planRunner.isShowingSheet },

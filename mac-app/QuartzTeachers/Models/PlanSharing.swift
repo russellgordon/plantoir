@@ -321,6 +321,16 @@ nonisolated enum PlanSharing {
         return notice
     }
 
+    /// The same, from a school year's marker as it is now; nil without one.
+    static func sheetNotice(courseDirectory: URL, year: Int) -> Notice? {
+        for marker in markers(courseDirectory: courseDirectory) {
+            if marker.year == year {
+                return sheetNotice(for: marker)
+            }
+        }
+        return nil
+    }
+
     /// Whether a stretch of output says a run ended with an address open or
     /// not checked: a Stop Sharing not confirmed, or a password an address
     /// opened without.

@@ -147,14 +147,41 @@ final class PlanShareRunner {
 
     /// Whether the new version is proved: the share is finished from here,
     /// by a putting back as well, and never taken back.
+    ///
+    /// The file beside the marker says so before the launcher's line can be
+    /// read, and a putting back that finishes a share takes seconds to print
+    /// it. The file is this run's own only once the share sends, or while a
+    /// share is put back: before that it may be an earlier share's.
     var isPastTakingBack: Bool {
-        return runner.planShareSteps.contains(.tooLateToCancel)
+        if runner.planShareSteps.contains(.tooLateToCancel) {
+            return true
+        }
+        if !isPuttingBack && !runner.planShareSteps.contains(.sending) {
+            return false
+        }
+        return phaseInTheFile == .closing
+    }
+
+    private var phaseInTheFile: PlanShareBefore.Phase? {
+        guard let course = lastCourse else {
+            return nil
+        }
+        return PlanShareBefore.read(courseDirectory: course.directoryURL, year: year)?.phase
     }
 
     /// Cancel is grey while things are put back, and from the moment the new
     /// version is proved.
     var cancelIsGrey: Bool {
         return isPuttingBack || isPastTakingBack || theSharePutsBack
+    }
+
+    /// Whether a later try has this sheet's course now: the sheet's Try Again
+    /// is grey meanwhile, as the share bar's is.
+    var aLaterTryHasTheCourse: Bool {
+        guard let course = lastCourse else {
+            return false
+        }
+        return PlanShareLaterTries.shared.courseFolder == course.directoryURL.path
     }
 
     /// The stop question's sentence where its own is not true.
@@ -167,7 +194,12 @@ final class PlanShareRunner {
         if stopping != .notPutBack {
             return nil
         }
-        return PlanSharing.notPutBackNotice(askedForProtection: stoppedShareAskedForProtection, inTheSheet: true)
+        // When the website builder could not be used, its own words follow the
+        // notice and give the cause (`TaskProgressView`).
+        return PlanSharing.notPutBackNotice(
+            askedForProtection: stoppedShareAskedForProtection, inTheSheet: true,
+            cloudflareIsTheCause: TaskProgressView.builderTrouble(of: runner) == nil
+        )
     }
 
     // MARK: - Functions
@@ -304,10 +336,7 @@ final class PlanShareRunner {
     /// A share stopped by a quit just after its point of no return is not
     /// finished then, which can take over a minute: the next opening does it.
     private var isLeftForTheNextOpening: Bool {
-        guard isForAQuit, let course = lastCourse else {
-            return false
-        }
-        return PlanShareBefore.read(courseDirectory: course.directoryURL, year: year)?.phase == .closing
+        return isForAQuit && phaseInTheFile == .closing
     }
 
     /// Whether Quit Anyway has a share to put back before Plantoir goes. A
@@ -402,6 +431,36 @@ final class PlanShareRunner {
         putBack(
             course: course, folder: folder, year: year, cloudflareAccountID: lastAccountID, showsTheSheet: true
         )
+    }
+
+    /// Reads the year's files again after a later try or a look, for a sheet
+    /// still open on a share that could not be put back, or on an address
+    /// that was still open. Once that is no longer so the sheet closes by
+    /// itself, as it does after a putting back.
+    func lookAgain() {
+        if runner.isRunning || isPuttingBack {
+            return
+        }
+        guard let course = lastCourse else {
+            return
+        }
+        if stopping == .notPutBack {
+            if noteWhatIsNotPutBack() {
+                return
+            }
+            stopping = .no
+        } else if runner.planStillOpenNotice != nil {
+            runner.planStillOpenNotice = PlanSharing.sheetNotice(courseDirectory: course.directoryURL, year: year)
+            if runner.planStillOpenNotice != nil {
+                return
+            }
+        } else {
+            return
+        }
+        // That run's ending is no longer anything to tell: without this the
+        // sheet would say "Something went wrong" as it closes.
+        runner.lastExitCode = nil
+        isShowingSheet = false
     }
 
     private func runThePuttingBack() {

@@ -27,6 +27,15 @@ Branch `issue/992-1087-share-puts-back`.
 - **Help** (4a, 5a): `share-plan.md`, `quitting.md`. "Check that this computer is online…" is quoted through its `{{say:}}` token, because Help's own check refuses a retyped sentence. Two sentences of `quitting.md` that said a deploy hides a preview were taken out; no words were ruled for the rows.
 - HIG: Alerts, as read live for page ten the same day.
 
+## After the review (2026-12-23, started 21:10, hard stop 22:40)
+
+Review: `vm-tools/briefs/2026-12-23-night-review-992-1087.md`.
+
+- M1: `isPastTakingBack` also reads the year's `.before`, but only while the run is a putting back or has printed `sending`: before that the file may be an earlier share's.
+- M2 and its #1087 twin: `PlanShareRunner.lookAgain`, called by the share bar when `triesEnded` or `noticesCleared` moves. The ended run's exit code is forgotten as the sheet closes, or it would say "Something went wrong" on its way out. Try Again is grey through `aLaterTryHasTheCourse`.
+- L2: `FailureExplainer` lifts `putBackAfterStopping`. L3: with the website builder in trouble the sheet leaves out the Cloudflare line and shows `BuilderTroubleView` under the notice. L4: `ScriptRunner.isRecordedOnlyIfItSucceeds`. L5: the untrue sentence is out of `quitting.md`.
+- Left: L1 (what a quit says of a try nobody asked for: no words, and Russell's question).
+
 ## What Windows must copy (4b-2)
 
 Nothing in `windows-app/` was changed. The contract merges as one tree, so Windows' own tests go red until the first item is done.
@@ -40,4 +49,5 @@ Nothing in `windows-app/` was changed. The contract merges as one tree, so Windo
 7. **Quit, with sharing:** `shareMessage`; Quit Anyway ends the process tree, then `-PutBack -Cancelled -DoNotWait`, before the app closes; never at a sign-out.
 8. `stopPutsBack.laterTries` (5 cases): at the folder's opening and every three minutes, before each look; the bar greyed for that course meanwhile.
 9. `share_plan.py` (ruling 204) and `test_share_plan.py` come across unchanged; `refusals.notAnsweringYet` is now `words.putBackAfterStopping`, printed after the putting back. A failed share whose `.before` still says `sending` shows the not-put-back words in its dialog.
-10. Tests to mirror: `PlanSharePutBackTests`, `QuitConfirmationTests` (`testSharingUnitPlansIsAskedAboutInTheContractsWords`, `testTheAlertHoldsARowForEachThing`).
+10. **From the review.** "Past taking back" is the printed step OR the file's phase `closing`, the file counting only while something is put back or after `sending`. An open dialog follows a later try and a look: it reads the file and the marker again, and closes by itself once nothing is left to tell, without showing a failure as it goes; its Try Again is grey while a later try has the course. The failure explainer lifts `words.putBackAfterStopping`. When the website builder could not be used, the not-put-back dialog leaves out `notPutBackAdvice` and shows the builder's own words. A later try after a failed one is recorded only if it succeeds. In `quitting.md` one untrue sentence is gone (shared Help).
+11. Tests to mirror: `PlanSharePutBackTests` (the last section, "what is still true", for item 10), `QuitConfirmationTests` (`testSharingUnitPlansIsAskedAboutInTheContractsWords`, `testTheAlertHoldsARowForEachThing`).

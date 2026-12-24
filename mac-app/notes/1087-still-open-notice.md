@@ -18,4 +18,5 @@ Windows cannot share unit plans yet, so this lands with that work.
 3. `scripts/share_plan.py` and its tests come across unchanged; a C# marker reader must know `provedProtected`.
 4. The look: GET only, no redirects followed, no saved credentials; the marker compared byte for byte before it is written; one round at a time; it stops with its window's folder; never in the test suite. "No such name" is the resolver's WSAHOST_NOT_FOUND, not WSATRY_AGAIN.
 5. The sidebar: the section row's warning on the course row, with `courseRowMark` as tooltip and Narrator name. The dialog: title, text, Show Details, Done, Try Again.
-6. Tests to mirror: `PlanAddressLookTests`, and in `PlanSharingTests` `testEveryCourseRowMarkCase`, `testTheSheetSaysTheNoticeAndNotThatSomethingWentWrong`, `testTheSheetIsNamedForTheRunOnlyWhenAnAddressIsStillOpen`.
+6. An open dialog closes by itself once a look clears its notice, and its Try Again is grey while a later try has the course: item 10 of `992-a-stop-puts-back.md`.
+7. Tests to mirror: `PlanAddressLookTests`, and in `PlanSharingTests` `testEveryCourseRowMarkCase`, `testTheSheetSaysTheNoticeAndNotThatSomethingWentWrong`, `testTheSheetIsNamedForTheRunOnlyWhenAnAddressIsStillOpen`.

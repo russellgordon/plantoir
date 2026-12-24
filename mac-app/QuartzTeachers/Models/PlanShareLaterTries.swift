@@ -22,6 +22,10 @@ final class PlanShareLaterTries {
     /// Moves when a try ends, so the share bar reads its files again.
     private(set) var triesEnded: Int = 0
 
+    /// The before files whose last try failed: until one succeeds, the tries
+    /// after it are not on the trail.
+    @ObservationIgnored private var failedLastTime: Set<URL> = []
+
     /// The latest round, which the next one waits for: never two at once,
     /// whichever windows are open.
     @ObservationIgnored private var latestRound: Task<Void, Never>?
@@ -72,6 +76,8 @@ final class PlanShareLaterTries {
             return
         }
         let planRunner: PlanShareRunner = PlanShareRunner()
+        let beforeFile: URL = PlanShareBefore.url(courseDirectory: course.directoryURL, year: year)
+        planRunner.runner.isRecordedOnlyIfItSucceeds = failedLastTime.contains(beforeFile)
         courseFolder = course.directoryURL.path
         let hasStarted: Bool = planRunner.putBack(
             course: course, folder: folder, year: year, cloudflareAccountID: cloudflareAccountID, showsTheSheet: false
@@ -79,6 +85,11 @@ final class PlanShareLaterTries {
         if hasStarted {
             _ = await planRunner.runner.waitUntilFinished()
             planRunner.finished()
+            if planRunner.runner.lastExitCode == 0 {
+                failedLastTime.remove(beforeFile)
+            } else {
+                failedLastTime.insert(beforeFile)
+            }
         }
         courseFolder = nil
         triesEnded += 1

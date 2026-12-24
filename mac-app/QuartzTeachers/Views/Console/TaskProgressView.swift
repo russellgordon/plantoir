@@ -176,6 +176,11 @@ struct TaskProgressView: View {
     /// that reason: its words then take the place of "Something went wrong"
     /// (#969). Nil for every other ending.
     var builderTrouble: BuilderTrouble? {
+        return TaskProgressView.builderTrouble(of: runner)
+    }
+
+    /// The same for any runner, for a sheet that says more beside it.
+    static func builderTrouble(of runner: ScriptRunner) -> BuilderTrouble? {
         guard !runner.isRunning, !runner.isBetweenPhases, let exitCode = runner.lastExitCode, exitCode != 0 else {
             return nil
         }
@@ -505,6 +510,9 @@ struct TaskProgressView: View {
                         }
                     } else if let notPutBackNotice {
                         PlanNotPutBackSummary(notice: notPutBackNotice)
+                        if let builderTrouble {
+                            BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
+                        }
                     } else if let builderTrouble {
                         BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
                         if hidesSiteLink, let allLegs {

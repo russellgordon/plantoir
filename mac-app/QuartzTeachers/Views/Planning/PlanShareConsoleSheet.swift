@@ -70,7 +70,9 @@ struct PlanShareConsoleSheet: View {
                     Button(PlanSharingWording.tryAgain) {
                         tryAgain()
                     }
-                    .keyboardShortcut(.defaultAction)
+                    // Grey while a later try has the course, as the share
+                    // bar's is: it could not start.
+                    .defaultButton(isEnabled: !planRunner.aLaterTryHasTheCourse)
                     .accessibilityIdentifier("planShareSheetTryAgain")
                 } else {
                     Button("Done") {
