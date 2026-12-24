@@ -109,8 +109,8 @@ question and comes back with every choice kept on Stop, and on a refused Replace
 
 - Another window lands a course of the same code after Keep Both is pressed and
   before the arrival (minutes, in the wizard): two courses could both be "ICS3U 2".
-- A course with no school year reads "…already exists in Reference Courses for
-  Other." The ruled words with the sidebar's own name for the group.
+- A course with no school year read "…already exists in Reference Courses for
+  Other."; it says "…in Reference Courses, in Other." since ruling 209.24J.
 
 ## Proof
 

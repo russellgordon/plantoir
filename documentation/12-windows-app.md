@@ -7099,6 +7099,14 @@ Replace. It takes the new course already staged and claimed.
   the same one) and its dates (a copy can carry them). `ReferenceReplacer.Replace`
   asks it once more before the backup and before the swap, since the wizard's
   setup takes minutes; the mac's act asks the name alone there.
+- **A file open in another program is named** (ruling 209.14, `openFile`). Only
+  when the swap is refused as in use, `OpenFilesIn` opens each file of the old
+  course for reading with no sharing: a sharing violation is an open file.
+  `HeldFiles.IsHeld` would find none, since it asks for delete access and the
+  reference lock refuses that. A file Windows hides by its attribute
+  (`Thumbs.db`) is "a file in it"; `.merged_output` and the staged copy are not
+  looked in. With no open file found, `couldNotReplace` stays.
+  The trail's lines never carry the file's name (`NotReplaced.ForTheTrail`).
 - **Stop works until the swap.** `Replace` asks once more after the backup and its
   checks, the last moment at which nothing of the old course has been touched.
 - **The import's summary names the group the question named**, a teacher's own

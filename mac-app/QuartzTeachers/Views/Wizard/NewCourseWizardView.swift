@@ -2143,6 +2143,7 @@ struct NewCourseWizardView: View {
             if case .replace(let folderName, let folderNumber) = answer,
                let refusal = ReferenceReplacer.refusal(
                    toReplace: folderName,
+                   course: code,
                    folderNumber: folderNumber,
                    inTheWayNow: taken,
                    coursesDirectoryURL: coursesDirectoryURL,

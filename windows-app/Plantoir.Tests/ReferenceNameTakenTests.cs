@@ -194,7 +194,7 @@ public sealed class ReferenceNameTakenTests : IDisposable
     [Fact]
     public void ADayThatCannotBeReadHasNoRow()
     {
-        FactsQuestion question = ReferenceReplaceWording.Question("ICS3U", "2025–26", 3, 40, keptOn: null, Old, "ICS3U 2");
+        FactsQuestion question = ReferenceReplaceWording.Question("ICS3U", "2025–26", inNoYear: false, 3, 40, keptOn: null, Old, "ICS3U 2");
         Assert.Equal(new[] { ReferenceReplaceWording.AlreadyThereLabel, ReferenceReplaceWording.BackedUpLabel, ReferenceReplaceWording.KeepBothAddsLabel },
             question.Rows.Select(row => row.Label));
         Assert.Equal("3 sections, 40 pages", question.Rows[0].Value);
@@ -211,7 +211,7 @@ public sealed class ReferenceNameTakenTests : IDisposable
         Assert.Null(ReferenceShelfStore.RenameGroup(ReferenceShelf.Place.ForYear(null), "Older courses", Courses, list));
 
         FactsQuestion question = ReferenceReplacer.QuestionAbout(new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses)!.Question;
-        Assert.Equal(ReferenceReplaceWording.Title("ICS3U", "Older courses"), question.Title);
+        Assert.Equal(Said("titleInNoYear", ("course", "ICS3U"), ("group", "Older courses")), question.Title);
 
         string source = Path.Combine(_root, "last-year");
         WriteCourse(Path.Combine(source, "ICS3U"), "# New\n", "");
@@ -221,6 +221,21 @@ public sealed class ReferenceNameTakenTests : IDisposable
         Assert.Equal("Older courses", outcome.Replaced!.Group);
         Assert.Equal(Said("replacedNote", ("course", "ICS3U"), ("group", "Older courses"), ("folder", Old)),
             ReferenceReplaceWording.ReplacedNote(outcome.Replaced.ShownCode, outcome.Replaced.Group, outcome.Replaced.FolderName));
+    }
+
+    /// <summary>"in Other" for the group with no school year alone: a group the teacher made keeps "for" (ruling 209.24J).</summary>
+    [Theory]
+    [InlineData(false, "titleInNoYear", "Other")]
+    [InlineData(true, "title", "Robotics")]
+    public void ACourseWithNoSchoolYearIsInItsGroup(bool made, string key, string group)
+    {
+        ReferenceLock.Clear(OldPlace);
+        WriteCourse(OldPlace, "# Old\n", ", \"kept_for_reference\": true");
+        ReferenceLock.Lock(OldPlace);
+        if (made)
+            File.WriteAllText(ReferenceShelfStore.FilePath(Courses), "{\"groups\":[{\"id\":\"g1\",\"name\":\"Robotics\"}],\"placements\":{\"" + Old + "\":\"g1\"}}");
+        FactsQuestion question = ReferenceReplacer.QuestionAbout(new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses)!.Question;
+        Assert.Equal(Said(key, ("course", "ICS3U"), ("group", group)), question.Title);
     }
 
     /// <summary>A course the window still lists but that has gone from the disk, or is a course being taught again, is not in the way.</summary>
@@ -339,8 +354,8 @@ public sealed class ReferenceNameTakenTests : IDisposable
     [MemberData(nameof(Doors))]
     public void ACourseNoLongerInTheWayIsNotReplaced(string door)
     {
-        AssertNothingChanged(door, ReplaceIt, [], Said("notTheCourseInTheWay", ("folder", Old)));
-        AssertNothingChanged(door, ReplaceIt, [new ReferenceCourse.Shelved("ICS3U", 2025, "ICS3U-other")], Said("notTheCourseInTheWay", ("folder", Old)));
+        AssertNothingChanged(door, ReplaceIt, [], Said("notTheCourseInTheWay", ("course", "ICS3U")));
+        AssertNothingChanged(door, ReplaceIt, [new ReferenceCourse.Shelved("ICS3U", 2025, "ICS3U-other")], Said("notTheCourseInTheWay", ("course", "ICS3U")));
     }
 
     /// <summary>
@@ -356,7 +371,7 @@ public sealed class ReferenceNameTakenTests : IDisposable
         ReferenceReplacer.NameIsTaken asked = ReferenceReplacer.QuestionAbout(taken, Courses)!;
         Assert.NotNull(asked.Folder);
         var answer = new ReferenceReplacer.Answer.Replace(asked.FolderName, asked.Folder);
-        Assert.Null(ReferenceReplacer.RefusalAtThePress(answer, taken, Courses, World(List())));
+        Assert.Null(ReferenceReplacer.RefusalAtThePress("ICS3U", answer, taken, Courses, World(List())));
 
         DateTime made = Directory.GetCreationTimeUtc(OldPlace);
         ReferenceLock.Clear(OldPlace);
@@ -365,8 +380,8 @@ public sealed class ReferenceNameTakenTests : IDisposable
         Directory.SetCreationTimeUtc(OldPlace, made);
         ReferenceLock.Lock(OldPlace);
 
-        string sentence = Said("notTheCourseInTheWay", ("folder", Old));
-        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress(answer, taken, Courses, World(List())));
+        string sentence = Said("notTheCourseInTheWay", ("course", "ICS3U"));
+        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress("ICS3U", answer, taken, Courses, World(List())));
         AssertNothingChanged(door, answer, [TheOldOne], sentence);
     }
 
@@ -388,7 +403,7 @@ public sealed class ReferenceNameTakenTests : IDisposable
 
         var refused = Assert.Throws<ReferenceCreation.NotMade>(() => ReferenceCreation.Finish(prepared, setupSucceeded: true, wasStopped: false,
             ReferenceCreation.PagesInstalledMarker, list, replaceWorld: World(list)));
-        Assert.Equal(Said("notTheCourseInTheWay", ("folder", Old)), refused.Message);
+        Assert.Equal(Said("notTheCourseInTheWay", ("course", "ICS3U")), refused.Message);
         Assert.Equal("# Another\n", File.ReadAllText(OldPage));
         Assert.Empty(Steps());
         Assert.False(Directory.Exists(prepared.Staging));
@@ -468,14 +483,14 @@ public sealed class ReferenceNameTakenTests : IDisposable
     public void AtThePressACourseThatIsNotInTheWayIsSaidSo()
     {
         ReferenceReplacer.World world = World(List());
-        string sentence = Said("notTheCourseInTheWay", ("folder", Old));
+        string sentence = Said("notTheCourseInTheWay", ("course", "ICS3U"));
         var answer = (ReferenceReplacer.Answer.Replace)ReplaceIt;
-        Assert.Null(ReferenceReplacer.RefusalAtThePress(answer, new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses, world));
-        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress(answer, null, Courses, world));
-        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress(answer, new ReferenceCourse.TakenName("ICS3U-other", "ICS3U 2"), Courses, world));
+        Assert.Null(ReferenceReplacer.RefusalAtThePress("ICS3U", answer, new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses, world));
+        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress("ICS3U", answer, null, Courses, world));
+        Assert.Equal(sentence, ReferenceReplacer.RefusalAtThePress("ICS3U", answer, new ReferenceCourse.TakenName("ICS3U-other", "ICS3U 2"), Courses, world));
         _obsidianHoldsIt = true;
         Assert.Equal(Said("openInObsidian", ("course", "ICS3U")),
-            ReferenceReplacer.RefusalAtThePress(answer, new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses, world));
+            ReferenceReplacer.RefusalAtThePress("ICS3U", answer, new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses, world));
     }
 
     /// <summary>While another replace, or an import, holds its name.</summary>
@@ -529,9 +544,9 @@ public sealed class ReferenceNameTakenTests : IDisposable
         string wizard = View("NewCourseDialog.cs");
         Assert.Contains("ReferenceReplacer.ShelvedOnDisk(coursesDirectory, DateOnly.FromDateTime(DateTime.Now)), group,\n                answer, SidebarPane.ReplaceWorld());", wizard);
         // Replace is asked again at each press, before anything is made, of the shelf as the disk holds it.
-        Assert.Contains("ReferenceReplacer.RefusalAtThePress(replace, taken, coursesDirectory, world)", wizard);
-        Assert.Contains("ReferenceReplacer.RefusalAtThePress(chosen, inTheWayNow, coursesDirectory, world)", shelf);
-        Assert.Contains("ReferenceReplacer.RefusalAtThePress(replace, inTheWayNow, coursesDirectory, world)", shelf);
+        Assert.Contains("ReferenceReplacer.RefusalAtThePress(asked.Code, replace, taken, coursesDirectory, world)", wizard);
+        Assert.Contains("ReferenceReplacer.RefusalAtThePress(shown, chosen, inTheWayNow, coursesDirectory, world)", shelf);
+        Assert.Contains("ReferenceReplacer.RefusalAtThePress(CourseCodeValidator.Normalize(only.Course.CourseCode), replace, inTheWayNow, coursesDirectory, world)", shelf);
         Assert.Contains("Task.Run(() => ReferenceReplacer.ShelvedOnDisk(coursesDirectory, today));", shelf);
     }
 }

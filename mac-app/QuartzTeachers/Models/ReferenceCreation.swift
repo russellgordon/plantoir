@@ -146,8 +146,8 @@ enum ReferenceCreation {
         case onTheShelfAlready(ReferenceCourseRule.Trouble, sentence: String)
         case folderAlreadyExists(String)
         /// Replace was answered about a course that is not the one in the way
-        /// any more (`replacing.twoAtOnce`).
-        case notTheCourseInTheWay(String)
+        /// any more (`replacing.twoAtOnce`). The code shown.
+        case notTheCourseInTheWay(course: String)
         /// A replace met another replace of the same course (#899 night-5;
         /// Russell's words, round 6 Q1).
         case alreadyBeingReplaced(String)
@@ -165,8 +165,8 @@ enum ReferenceCreation {
                 return sentence
             case .folderAlreadyExists(let folderName):
                 return ReferenceCopier.Problem.folderAlreadyExists(folderName).errorDescription
-            case .notTheCourseInTheWay(let folderName):
-                return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
+            case .notTheCourseInTheWay(let course):
+                return ReferenceReplaceWording.notTheCourseInTheWay(course: course)
             case .alreadyBeingReplaced(let folderName):
                 return ReferenceReplaceWording.alreadyBeingReplaced(folder: folderName)
             case .couldNotBeMade(let code):
@@ -294,7 +294,7 @@ enum ReferenceCreation {
                 folderName: askedFolder, folderNumber: askedNumber,
                 inTheWayNow: inTheWay?.folderName, coursesDirectoryURL: coursesDirectoryURL
             ) {
-                let problem: Problem = .notTheCourseInTheWay(askedFolder)
+                let problem: Problem = .notTheCourseInTheWay(course: code)
                 ReferenceCreation.noteNotMade(code: code, folderName: nil, because: problem)
                 throw problem
             }
@@ -505,7 +505,7 @@ enum ReferenceCreation {
                 ReferenceCreation.failureTrailLine(
                     code: prepared.displayCode,
                     folderName: prepared.folderName,
-                    reason: error.localizedDescription
+                    reason: ReferenceReplacer.sentenceForTheTrail(error)
                 )
             )
             throw error

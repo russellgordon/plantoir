@@ -176,11 +176,18 @@ final class ReferenceReplacerTests: XCTestCase {
         XCTAssertEqual(ReferenceReplaceWording.couldNotBackUp(course: "{course}"), wording["couldNotBackUp"] as? String)
         XCTAssertEqual(ReferenceReplaceWording.couldNotReplace(course: "{course}"), wording["couldNotReplace"] as? String)
         XCTAssertEqual(
+            ReferenceReplaceWording.fileIsOpen(course: "{course}", file: "{file}"), wording["fileIsOpen"] as? String
+        )
+        XCTAssertEqual(ReferenceReplaceWording.aFileIsOpen(course: "{course}"), wording["aFileIsOpen"] as? String)
+        XCTAssertEqual(
+            ReferenceReplaceWording.titleInNoYear(course: "{course}", group: "{group}"), wording["titleInNoYear"] as? String
+        )
+        XCTAssertEqual(
             ReferenceReplaceWording.backupIsIncomplete(course: "{course}", folder: "{folder}"),
             wording["backupIsIncomplete"] as? String
         )
         XCTAssertEqual(
-            ReferenceReplaceWording.notTheCourseInTheWay(folder: "{folder}"), wording["notTheCourseInTheWay"] as? String
+            ReferenceReplaceWording.notTheCourseInTheWay(course: "{course}"), wording["notTheCourseInTheWay"] as? String
         )
         XCTAssertEqual(
             ReferenceReplaceWording.alreadyBeingReplaced(folder: "{folder}"), wording["alreadyBeingReplaced"] as? String
@@ -467,7 +474,7 @@ final class ReferenceReplacerTests: XCTestCase {
             )
             XCTFail("A course no longer in the way was replaced.")
         } catch {
-            XCTAssertEqual(error.localizedDescription, ReferenceReplaceWording.notTheCourseInTheWay(folder: "ICS3U-2025"))
+            XCTAssertEqual(error.localizedDescription, ReferenceReplaceWording.notTheCourseInTheWay(course: "ICS3U"))
         }
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
         XCTAssertFalse(FileManager.default.fileExists(atPath: stagingURL.path))
@@ -483,7 +490,7 @@ final class ReferenceReplacerTests: XCTestCase {
             try ReferenceReplacerTests.replacingRules()["sequence"] as? [String: Any]
         )
         let cases: [[String: Any]] = try XCTUnwrap(rules["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 12, "The contract's cases did not load.")
+        XCTAssertGreaterThanOrEqual(cases.count, 14, "The contract's cases did not load.")
         for testCase in cases {
             try await run(sequenceCase: testCase)
         }
@@ -494,6 +501,7 @@ final class ReferenceReplacerTests: XCTestCase {
         let name: String = try XCTUnwrap(testCase["name"] as? String)
         let expect: [String: Any] = try XCTUnwrap(testCase["expect"] as? [String: Any])
         let failAt: String? = testCase["failAt"] as? String
+        let openFile: String? = testCase["openFile"] as? String
         let busy: String? = testCase["busy"] as? String
         let obsidian: String? = testCase["obsidian"] as? String
         let live: Bool = testCase["live"] as? Bool ?? false
@@ -574,6 +582,11 @@ final class ReferenceReplacerTests: XCTestCase {
                     return index == 1
                 }
             }
+            if failAt == "takeOutOld" {
+                UndoKillPoints.fileInUseAtSwap = { index in
+                    return index == 0
+                }
+            }
             defer {
                 UndoKillPoints.fileInUseAtSwap = nil
             }
@@ -584,6 +597,18 @@ final class ReferenceReplacerTests: XCTestCase {
                 throw error
             }
             recorder.steps.append("replaceAsOneStep")
+        }
+        // macOS renames a folder while a file in it is open, so what another
+        // program has open is said here; `FilesOpenElsewhere` has its own test.
+        world.openFiles = { folderURL in
+            if failAt == "takeOutOld" && folderURL == old {
+                return [openFile ?? ""]
+            }
+            // Open in the new course's hidden copy: never reported (L1).
+            if failAt == "takeInNew" && folderURL == staging {
+                return ["section1/index.md"]
+            }
+            return []
         }
         world.removeTree = { folderURL in
             var step: String = "remove"
@@ -610,6 +635,13 @@ final class ReferenceReplacerTests: XCTestCase {
             )
         } catch let problem as ReferenceReplacer.Problem {
             said = problem.wordingKey
+            if let openFile {
+                XCTAssertEqual(
+                    problem.localizedDescription,
+                    ReferenceReplaceWording.fileIsOpen(course: "ICS3U", file: (openFile as NSString).lastPathComponent),
+                    name
+                )
+            }
         }
         ReferenceStaging.giveBack("ICS3U-2025", inCoursesDirectory: coursesDirectoryURL)
 
@@ -675,6 +707,106 @@ final class ReferenceReplacerTests: XCTestCase {
         }
         ReferenceLock.clearLock(at: rootURL)
         try? FileManager.default.removeItem(at: rootURL)
+    }
+
+    // MARK: - A file open in another program
+
+    /// Every `openFile` case: which sentence, and which file it names; the
+    /// trail's sentence never names one.
+    func testAnOpenFileIsNamedAsTheContractSays() throws {
+        let rules: [String: Any] = try ReferenceReplacerTests.replacingRules()
+        let wording: [String: Any] = try XCTUnwrap(rules["wording"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap((rules["openFile"] as? [String: Any])?["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 6, "The contract's cases did not load.")
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            if testCase["hiddenOnWindows"] != nil {
+                continue
+            }
+            let key: String = try XCTUnwrap(testCase["said"] as? String)
+            let problem: ReferenceReplacer.Problem = ReferenceReplacer.whyWhenInUse(
+                course: "ICS3U",
+                open: try XCTUnwrap(testCase["open"] as? [String])
+            )
+            XCTAssertEqual(problem.wordingKey, key, name)
+            let sentence: String = try XCTUnwrap(wording[key] as? String)
+                .replacingOccurrences(of: "{course}", with: "ICS3U")
+                .replacingOccurrences(of: "{file}", with: testCase["file"] as? String ?? "")
+            XCTAssertEqual(problem.localizedDescription, sentence, name)
+            let trailKey: String = key == "couldNotReplace" ? key : "aFileIsOpen"
+            let trailSentence: String = try XCTUnwrap(wording[trailKey] as? String)
+                .replacingOccurrences(of: "{course}", with: "ICS3U")
+            XCTAssertEqual(ReferenceReplacer.sentenceForTheTrail(problem), trailSentence, name)
+        }
+    }
+
+    /// The system's own list, asked for real: a file a second program holds
+    /// is found by its path inside the folder, only while it is held.
+    func testAFileAnotherProgramHoldsIsFound() async throws {
+        try prepareWorkingFolder()
+        let handoutURL: URL = oldURL.appendingPathComponent("Lessons").appendingPathComponent("Unité 2 Handout.docx")
+        ReferenceLock.clearLock(at: oldURL)
+        try Data("something".utf8).write(to: handoutURL)
+        ReferenceLock.lock(courseDirectory: oldURL)
+        let world: ReferenceReplacer.World = ReferenceReplacer.World()
+        let before: [String] = await world.openFiles(oldURL)
+        XCTAssertEqual(before, [])
+
+        let holder: Process = Process()
+        holder.executableURL = URL(fileURLWithPath: "/bin/sh")
+        // Opens it, says so, and holds it until its own input ends.
+        holder.arguments = ["-c", "exec 3<\"$1\"; echo open; read line", "sh", handoutURL.path]
+        let itsInput: Pipe = Pipe()
+        let itsOutput: Pipe = Pipe()
+        holder.standardInput = itsInput
+        holder.standardOutput = itsOutput
+        try holder.run()
+        _ = try itsOutput.fileHandleForReading.read(upToCount: 5)
+        let during: [String] = await world.openFiles(oldURL)
+        try itsInput.fileHandleForWriting.close()
+        holder.waitUntilExit()
+
+        XCTAssertEqual(during.count, 1, "\(during)")
+        XCTAssertEqual(
+            during.first?.precomposedStringWithCanonicalMapping, "Lessons/Unité 2 Handout.docx"
+        )
+        let after: [String] = await world.openFiles(oldURL)
+        XCTAssertEqual(after, [])
+    }
+
+    /// The door says the file's name; neither the replace's line on the
+    /// trail nor the door's carries it.
+    func testTheTrailNeverNamesTheOpenFile() async throws {
+        try prepareWorkingFolder()
+        let live: Course = Course(
+            code: "ICS3U", directoryURL: liveURL,
+            configuration: try CourseConfiguration(contentsOf: liveURL.appendingPathComponent("course_config.json"))
+        )
+        let old: URL = oldURL
+        var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+        world.swap = { _ in
+            throw JournaledStepError.refused(.fileIsInUse(path: "courses/ICS3U-2025"), fileName: "ICS3U-2025")
+        }
+        world.openFiles = { folderURL in
+            return folderURL == old ? ["section1/Unit 2 Handout.docx"] : []
+        }
+        do {
+            _ = try await ReferenceCopier.keepACopy(
+                of: live, replacing: "ICS3U-2025", schoolYear: 2025, coursesDirectoryURL: coursesDirectoryURL,
+                shelved: ReferenceReplacerTests.shelf, world: world
+            )
+            XCTFail("It was replaced.")
+        } catch {
+            XCTAssertEqual(
+                error.localizedDescription,
+                ReferenceReplaceWording.fileIsOpen(course: "ICS3U", file: "Unit 2 Handout.docx")
+            )
+        }
+        XCTAssertTrue(trail.contains("could not replace ICS3U-2025"), trail)
+        XCTAssertTrue(trail.contains("could not keep a copy of ICS3U"), trail)
+        XCTAssertTrue(trail.contains(ReferenceReplaceWording.aFileIsOpen(course: "ICS3U")), trail)
+        XCTAssertFalse(trail.contains("Handout"), trail)
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
     }
 
     /// Two replaces of one course at once: the second is refused at its
@@ -866,7 +998,7 @@ final class ReferenceReplacerTests: XCTestCase {
             answer: .replace(folderName: "ICS3U-2025")
         )) { error in
             XCTAssertEqual(
-                error.localizedDescription, ReferenceReplaceWording.notTheCourseInTheWay(folder: "ICS3U-2025")
+                error.localizedDescription, ReferenceReplaceWording.notTheCourseInTheWay(course: "ICS3U")
             )
         }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path).sorted(), before)
@@ -908,7 +1040,7 @@ final class ReferenceReplacerTests: XCTestCase {
             from: source.rootURL, replaceWorld: ReferenceReplacerTests.quietWorld(), progress: { _ in }
         )
         XCTAssertEqual(gone, [.notImported(
-            course: "ICS3U", reason: ReferenceReplaceWording.notTheCourseInTheWay(folder: "ICS3U-2024")
+            course: "ICS3U", reason: ReferenceReplaceWording.notTheCourseInTheWay(course: "ICS3U")
         )])
 
         let results: [ReferenceImporter.Outcome] = await ReferenceImporter.importCourses(

@@ -43,8 +43,8 @@ enum ReferenceCopier {
         case folderAlreadyExists(String)
         case couldNotCopy(String)
         /// Replace was pressed for a course that is no longer the one in the
-        /// way: it was moved to another school year, or removed.
-        case notTheCourseInTheWay(String)
+        /// way: it was moved to another group, or removed. The code shown.
+        case notTheCourseInTheWay(course: String)
         /// Replace was pressed while the same course is already being
         /// replaced in another window or another copy of Plantoir (#899
         /// night-5; Russell's words, round 6 Q1).
@@ -58,8 +58,8 @@ enum ReferenceCopier {
                 return "There is already a course folder called \(folderName). Choose a different name."
             case .couldNotCopy(let reason):
                 return "The copy could not be made: \(reason)"
-            case .notTheCourseInTheWay(let folderName):
-                return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
+            case .notTheCourseInTheWay(let course):
+                return ReferenceReplaceWording.notTheCourseInTheWay(course: course)
             case .alreadyBeingReplaced(let folderName):
                 return ReferenceReplaceWording.alreadyBeingReplaced(folder: folderName)
             }
@@ -179,7 +179,7 @@ enum ReferenceCopier {
                 placing: course.displayCode, inYear: schoolYear, among: shelved
             )
             if inTheWay?.folderName != folderName {
-                throw Problem.notTheCourseInTheWay(folderName)
+                throw Problem.notTheCourseInTheWay(course: course.displayCode)
             }
             switch ReferenceStaging.claim(folderName, inCoursesDirectory: coursesDirectoryURL) {
             case .claimed:
@@ -225,7 +225,7 @@ enum ReferenceCopier {
                 ReferenceCopier.failureTrailLine(
                     copiedFrom: course.displayCode,
                     folderName: folderName,
-                    reason: error.localizedDescription
+                    reason: ReferenceReplacer.sentenceForTheTrail(error)
                 )
             )
             throw error
@@ -233,7 +233,7 @@ enum ReferenceCopier {
     }
 
     /// The trail line for a copy that was not made, and why — the reason is
-    /// the sentence the sheet showed the teacher.
+    /// the sentence the sheet showed the teacher, without an open file's name.
     static func failureTrailLine(copiedFrom source: String, folderName: String, reason: String) -> String {
         return "could not keep a copy of \(source) for reference as \(folderName) — \(reason)"
     }

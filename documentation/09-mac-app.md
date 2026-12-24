@@ -13198,9 +13198,21 @@ busy, which would leave a grey button in a question with no reason beside it.
    for #351).
 5. Rename the old course aside to `.plantoir-replacing-ICS3U-2025`.
 6. Rename the new course to `ICS3U-2025`. If that fails, the old course is
-   renamed back BEFORE the staged one is removed (`couldNotReplace`); if that
+   renamed back BEFORE the staged one is removed (`couldNotReplace`, or the
+   open file's sentence, below); if that
    fails too, `couldNotPutBackYet`, and the next reading puts it back.
 7. Remove the aside folder, unlocked first, and the built site.
+
+**A file open in another program** (ruling 209.14, `openFile`). When the swap
+is refused as in use, `FilesOpenElsewhere` asks the system which files of the
+old course another program has open, and `whyWhenInUse` names the first that is
+not hidden (`fileIsOpen`), says "a file in it" for a hidden one
+(`aFileIsOpen`), never looks in the staged copy, and keeps `couldNotReplace` when none is open:
+`UndoRefusal.fileIsInUse` is given for every error that is not a full disk or a
+permission, so it proves nothing by itself. macOS renames a folder while a file
+in it is open, so the sentence is rare on a Mac, and the file named may then not
+be what refused the swap. The trail's lines always say
+"a file in it" (`sentenceForTheTrail`): a file's name can be its title.
 
 Nothing on a failure path deletes the old course. Every case, with the steps
 run and what is on disk afterwards, is `sequence.cases`, and
