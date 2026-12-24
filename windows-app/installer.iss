@@ -51,9 +51,11 @@ UninstallDisplayIcon={app}\Plantoir.exe
 ; first, before the folder, and lets Next work only while "I accept the
 ; agreement" is chosen. It is never shown under /SILENT or /VERYSILENT (Inno
 ; skips the page unless the install is a normal, visible one), so Plantoir's
-; own update passes it by: a teacher already on 1.x is updated silently and
-; never asked (Russell, 2026-11-19, ruling 5). A newer installer run by hand
-; is a visible install, so it shows the page again and asks again.
+; own update passes it by: a teacher already on 1.x is updated silently, and
+; Plantoir's own Licence Agreement step asks them when they next open it
+; (#1018; Russell, 2026-12-23, ruling 116, in place of ruling 5 of
+; 2026-11-19). A newer installer run by hand is a visible install, so it
+; shows the page again and asks again.
 ; The page's words are in [Messages]; InitializeWizard clears its default
 ; choice and gives the pair its Tab stop. documentation/12-windows-app.md,
 ; "The Licence Agreement page".
@@ -235,6 +237,18 @@ begin
   Result := ExpandConstant('{localappdata}\Plantoir\installed-by-its-own-updater.txt');
 end;
 
+// contracts/toolchain.json, windowsNodeVcRuntime.agreeing (#1018): the record
+// that this Windows account agreed, and which words it agreed to. The step in
+// the app writes the same (LicenceAgreement.cs); LicenceAgreementTests holds
+// the two equal.
+const
+  LicenceTermsVersion = '2026-11-19';
+
+function LicenceAgreedRecord: String;
+begin
+  Result := ExpandConstant('{localappdata}\Plantoir\licence-agreed.txt');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -260,6 +274,15 @@ begin
   begin
     RunningWorkInstallingEnds;
     RunningWorkInstalledCleanly;
+  end;
+  // The teacher agreed on the Licence Agreement page (#1018), so Plantoir's
+  // own step never asks them: the record LicenceAgreement.HasAgreed looks for,
+  // written before [Run] opens Plantoir. Only an install whose page was SHOWN
+  // counts; a silent one (Plantoir's own update included) asked nobody.
+  if (CurStep = ssPostInstall) and (not WizardSilent) and WizardForm.LicenseAcceptedRadio.Checked then
+  begin
+    ForceDirectories(ExpandConstant('{localappdata}\Plantoir'));
+    SaveStringToFile(LicenceAgreedRecord, LicenceTermsVersion, False);
   end;
   if (CurStep = ssPostInstall) and IsUpdate then
   begin

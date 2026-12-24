@@ -311,9 +311,12 @@ public sealed class DrivenApp : IDisposable
     /// <param name="isAWorkingFolder">False: the folder is remembered but never
     /// set up, so it holds only what <paramref name="beforeLaunch"/> puts there
     /// and the app opens over it at the same page (#996).</param>
+    /// <param name="hasAgreed">False: this teacher has not agreed to the
+    /// Licence Agreement (#1018), so <see cref="Window"/> is that step, and no
+    /// other window is waited for.</param>
     public DrivenApp(Action<string> buildCourses, Action<string>? beforeLaunch = null, bool waitUntilReady = true,
                      bool restoreWindows = false, IEnumerable<string>? extraArguments = null, bool opensAFolder = true,
-                     bool isAWorkingFolder = true)
+                     bool isAWorkingFolder = true, bool hasAgreed = true)
     {
         _test = HeldKeys.CallingTest();
         // A key left down by whatever ran before (a run that crashed, a
@@ -386,6 +389,10 @@ public sealed class DrivenApp : IDisposable
         }
         beforeLaunch?.Invoke(WorkspacePath);
 
+        // A run's state folder is a Windows account that never agreed, so the
+        // Licence Agreement step would stand in front of every test (#1018).
+        if (hasAgreed) LicenceAgreement.RecordAgreement(stateDir);
+
         // Over whatever beforeLaunch put there (a setting a test seeds, #514):
         // the folder is always this harness's, and so is the no-restore unless
         // the test asked to restore (#558).
@@ -457,6 +464,11 @@ public sealed class DrivenApp : IDisposable
             // the id we set never reaches the automation tree — measured, not
             // assumed. `addCourseButton` is our own, on a plain Button, and is
             // there only in the ready state.
+            if (!hasAgreed)
+            {
+                _ = Find("licenceAgreementContinue", "the Licence Agreement step");
+                return;
+            }
             bool showsTheCourses = opensAFolder && isAWorkingFolder;
             _ = showsTheCourses ? Find("addCourseButton", "the course list")
                                 : Find("chooseFolderButton", "the first screen, with no working folder open");
