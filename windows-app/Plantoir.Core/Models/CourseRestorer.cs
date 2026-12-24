@@ -19,6 +19,17 @@ public static class CourseRestorer
     public sealed class EarlierRestoreNotTidiedException(string courseCode) : RestoreException(RestoreWholeCourseWording.EarlierRestoreNotTidied(courseCode));
 
     /// <summary>
+    /// Restore in Archived: a folder with the course's name is there and is
+    /// not a listed course (#1162, ruling 217 number 3; the mac's
+    /// <c>Problem.folderInTheWay</c>). Nothing was changed.
+    /// <see cref="Folder"/> is what the alert's Show in File Explorer shows.
+    /// </summary>
+    public sealed class FolderInTheWayException(string courseCode, string folder) : RestoreException(RestoreWholeCourseWording.FolderInTheWay(courseCode))
+    {
+        public string Folder { get; } = folder;
+    }
+
+    /// <summary>
     /// The backup file itself would not unpack (#912 W9, the mac's
     /// <c>CourseRestorer.Problem.backupWillNotUnpack</c>, #785 MP2): damaged,
     /// or not finished downloading. Its message stays the archive's sentence
@@ -108,10 +119,12 @@ public static class CourseRestorer
                 return;
             }
             if (Directory.Exists(courseDir))
+            {
                 // A folder of that name which is not a course in the sidebar (a listed one moves to Archived first,
-                // #1162): the system's own reason (ERROR_ALREADY_EXISTS), for there is no course to remove.
-                throw new RestoreException(RestoreWholeCourseWording.LeftAsItWas(item.CourseCode,
-                    new System.ComponentModel.Win32Exception(183).Message));
+                // #1162): said by name, with what to do (ruling 217 number 3).
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.FolderInTheWay, item.CourseCode, Path.GetFileName(item.FilePath));
+                throw new FolderInTheWayException(item.CourseCode, courseDir);
+            }
             // The same lease and refusals as a restore from Backups (873-6a), asked
             // before the unpack and again just before the step.
             // #949 S3 review M1 (the mac's noteArchivedCourseLeftAsItWas, u7-4 fix 2): a whole-course
@@ -177,23 +190,29 @@ public static class CourseRestorer
     public static async Task<FromArchived> RestoreFromArchived(ArchivedItem item, string coursesDirectory, IReadOnlyList<Course> courses)
     {
         RestoreSwap.Restored? restored = null;
+        LeftOutFoldersKept? leftOutOfTheSection = null;
         string? archivedFirst = null;
         string landedAs = item.CourseCode;
         if (CourseToMoveToArchived(item, courses) is { } current)
             (restored, archivedFirst) = await RestoreOverTheCourseThere(item, current, coursesDirectory, undo: null, theArchiveOffThisThread: true);
         else if (SectionToMoveToArchived(item, courses) is { } itsCourse)
-            await RestoreOverTheSectionThere(item, item.SectionNumber!.Value, itsCourse, coursesDirectory, undo: null, theArchiveOffThisThread: true);
+            leftOutOfTheSection = await RestoreOverTheSectionThere(item, item.SectionNumber!.Value, itsCourse, coursesDirectory, undo: null, theArchiveOffThisThread: true);
         else if (item.SectionNumber is null && IsKeptForReference(item))
             landedAs = RestoreAReferenceCourse(item, coursesDirectory, undo: null, door: null);
         else
             Restore(item, coursesDirectory, courses);
         if (item.SectionNumber is null)
             ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup, RestoredFromArchivedTrailLine(item, coursesDirectory, archivedFirst, landedAs));
-        return new FromArchived(landedAs, restored);
+        return new FromArchived(landedAs, restored, leftOutOfTheSection);
     }
 
-    /// <summary>What Restore in Archived did: the folder the course is in now, to be selected, and what a restore over a course kept.</summary>
-    public sealed record FromArchived(string CourseCode, RestoreSwap.Restored? Restored);
+    /// <summary>
+    /// What Restore in Archived did: the folder the course is in now, to be
+    /// selected; what a restore over a course kept; and, after a restore over
+    /// a section, the folders archives leave out that were in it (ruling 217
+    /// number 2), which are to be said when there are any.
+    /// </summary>
+    public sealed record FromArchived(string CourseCode, RestoreSwap.Restored? Restored, LeftOutFoldersKept? LeftOutOfTheSection);
 
     /// <summary>The course whose section a Restore in Archived takes the place of (<c>fromArchivedSectionCases</c>), or null.</summary>
     internal static Course? SectionToMoveToArchived(ArchivedItem item, IReadOnlyList<Course> courses)
@@ -1808,7 +1827,7 @@ public static class CourseRestorer
     /// none was kept); whether everything picked moved, so the set-aside copy
     /// may go; and each kept item's path inside the section, parts joined by <c>/</c>.
     /// </summary>
-    internal sealed record LeftOutFoldersKept(string? KeptAt, bool EverythingMoved, IReadOnlyList<string> InsideTheSection)
+    public sealed record LeftOutFoldersKept(string? KeptAt, bool EverythingMoved, IReadOnlyList<string> InsideTheSection)
     {
         public static LeftOutFoldersKept Nothing { get; } = new(null, true, []);
     }

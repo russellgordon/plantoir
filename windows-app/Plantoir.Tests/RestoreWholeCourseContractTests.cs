@@ -471,6 +471,14 @@ public class RestoreWholeCourseContractTests : IDisposable
         Assert.Equal(Filled("earlierRestoreNotTidied", ""), said.Message);
     }
 
+    /// <summary>A restore from Archived stopped by a folder with the course's name (#1162, ruling 217 number 3): title and message.</summary>
+    [Fact]
+    public void AFolderInTheWayIsSaidInTheContractsWords()
+    {
+        Assert.Equal(Filled("folderInTheWayTitle", ""), RestoreWholeCourseWording.FolderInTheWayTitle(Code));
+        Assert.Equal(Filled("folderInTheWay", ""), RestoreWholeCourseWording.FolderInTheWay(Code));
+    }
+
     // ---- The space check (spaceCases, 873-6b)
 
     /// <summary>The <c>spaceCases</c> keys the arithmetic reads; any other key fails its row (lesson 5).</summary>
@@ -644,6 +652,7 @@ public class RestoreWholeCourseContractTests : IDisposable
         var said = SaidKeys().Concat(LockKeys()).Select(row => (string)row[0]).ToHashSet(StringComparer.Ordinal);
         said.Add("anotherRestoreUnderWay");
         said.UnionWith(["earlierRestoreNotTidiedTitle", "earlierRestoreNotTidied", "doneButton"]);
+        said.UnionWith(["folderInTheWayTitle", "folderInTheWay"]);   // AFolderInTheWayIsSaidInTheContractsWords
         said.Add("notEnoughSpace");
         said.Add("ranOutOfSpace");
         // Said by the settle at the next reading since 873-4b, 873-4c and 873-5 (RestoreSettleTests.TheSentencesAreTheContracts).

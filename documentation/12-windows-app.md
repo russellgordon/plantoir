@@ -19531,7 +19531,10 @@ The account and the reasons are `09-mac-app.md`, "Restoring over what is
 there". Here `CourseRestorer.RestoreFromArchived` is the one door: it answers
 with the folder the course came back in and what was kept, and its callers
 select that and say it. `CourseActivity.ASectionWithoutItsCourse` and
-`RestoreFromArchivedWaits` grey Restore at every door.
+`RestoreFromArchivedWaits` grey Restore at every door. The folders Archived
+leaves out that were in a replaced section are `FromArchived.LeftOutOfTheSection`,
+said by `SidebarPane.SayWhatArchivedLeftOut` (ruling 217 number 2); a folder with
+the course's name is `CourseRestorer.FolderInTheWayException` (number 3).
 
 ## Removing and restoring ask nothing (#1002 a, the mac's)
 
