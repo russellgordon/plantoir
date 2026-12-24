@@ -3,6 +3,7 @@ runs, long sentences and contract sentences typed by hand."""
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -132,13 +133,13 @@ class WordCheckTests(unittest.TestCase):
 
     def test_a_long_quoted_run_is_refused_unless_exempted(self) -> None:
         self.passes("The button says “Keep it”.\n")
-        self.refused("The sheet says “the section was sent away”.\n", "quotes a run of more than three words")
+        self.refused("The notice says “the section was sent away”.\n", "quotes a run of more than three words")
         self.fixture.replace(
             "help/tone.json",
             '"quotes": []',
             '"quotes": [{"phrase": "“the section was sent away”", "pages": ["second-look"], "why": "fixture"}]',
         )
-        self.passes("The sheet says “the section was sent away”.\n")
+        self.passes("The notice says “the section was sent away”.\n")
 
     def test_a_long_sentence_is_a_warning(self) -> None:
         sentence = " ".join(["word"] * 30) + ".\n"
@@ -246,6 +247,98 @@ class MachineWordTests(unittest.TestCase):
         self.assertEqual(machine_word("windows"), "PC")
         self.assertEqual(machine_word("mac"), "Mac")
         self.assertEqual(fill_machine("on this {{machine}}", "windows"), "on this PC")
+
+
+class SheetWordTests(unittest.TestCase):
+    """Ruling 222.17: what opens over the window is {{sheet}}, a sheet in a
+    Mac's Help and a dialog in a PC's, never a typed word."""
+
+    def setUp(self) -> None:
+        self.fixture = Fixture()
+
+    def tearDown(self) -> None:
+        self.fixture.close()
+
+    SHEET_REFUSAL = 'says "sheet": write {{sheet}}'
+    DIALOG_REFUSAL = 'says "dialog": write {{sheet}}'
+
+    def refused(self, body: str, refusal: str) -> None:
+        self.fixture.page("second-look", body)
+        code, output = self.fixture.run("--check")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("help/pages/second-look.md", output)
+        self.assertIn(refusal, output)
+
+    def passes(self, body: str) -> None:
+        self.fixture.page("second-look", body)
+        code, output = self.fixture.run("--check")
+        self.assertEqual(code, 0, output)
+
+    def test_a_bare_sheet_in_a_paragraph_and_a_heading_is_refused(self) -> None:
+        self.refused("A sheet opens.\n", self.SHEET_REFUSAL)
+        self.refused("## The sheets\n\nWords.\n", self.SHEET_REFUSAL)
+
+    def test_a_bare_sheet_in_a_description_and_an_alt_line_is_refused(self) -> None:
+        self.fixture.page("second-look", "Words.\n")
+        self.fixture.replace("help/pages/second-look.md", "description: ", "description: The sheet in full. ")
+        code, output = self.fixture.run("--check")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn(self.SHEET_REFUSAL, output)
+        self.refused("{{picture:second-look-1}}\nalt: The sheet, with its two buttons.\n", self.SHEET_REFUSAL)
+
+    def test_a_bare_dialog_outside_a_windows_run_is_refused(self) -> None:
+        self.refused("A dialog opens.\n", self.DIALOG_REFUSAL)
+        self.refused("{{mac}}\nA dialog opens.\n{{/mac}}\n", self.DIALOG_REFUSAL)
+
+    def test_a_bare_sheet_in_a_windows_run_is_refused(self) -> None:
+        self.refused("{{windows}}\nA sheet opens.\n{{/windows}}\n", 'says "sheet" in a {{windows}} run')
+
+    def test_the_token_and_each_run_in_its_own_word_pass(self) -> None:
+        self.passes(
+            "A {{sheet}} opens, and then two more {{sheets}}.\n\n"
+            "{{mac}}\nThe sheet slides down from the title bar.\n{{/mac}}\n\n"
+            "{{windows}}\nThe dialog has a Close button.\n{{/windows}}\n"
+        )
+
+    def test_an_exempted_phrase_passes_on_its_page_alone(self) -> None:
+        tone = json.loads(self.fixture.read("help/tone.json"))
+        tone["exemptions"].append({"phrase": "Google Sheet", "pages": ["second-look"], "why": "A product's name."})
+        self.fixture.write("help/tone.json", json.dumps(tone, ensure_ascii=False))
+        self.passes("Name a Google Sheet.\n")
+        self.fixture.page("first-steps", "Name a Google Sheet.\n")
+        code, output = self.fixture.run("--check")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn(self.SHEET_REFUSAL, output)
+
+    def test_the_token_is_sheet_in_the_web_copy_in_a_description_and_an_alt_line(self) -> None:
+        self.fixture.page(
+            "second-look",
+            "A {{sheet}} opens. Both {{sheets}} close.\n",
+        )
+        self.fixture.replace("help/pages/second-look.md", "description: ", "description: What the {{sheet}} asks. ")
+        self.fixture.replace("help/pages/first-steps.md", "alt: The fixture window with", "alt: The {{sheet}}, with its two buttons, over")
+        out = self.fixture.path("out-web")
+        code, output = self.fixture.run("--web", str(out))
+        self.assertEqual(code, 0, output)
+        page = (out / "second-look.html").read_text(encoding="utf-8")
+        self.assertIn("A sheet opens. Both sheets close.", page)
+        self.assertIn("What the sheet asks.", page)
+        self.assertNotIn("{{sheet", page)
+        self.assertNotIn("dialog", page)
+        first = (out / "first-steps.html").read_text(encoding="utf-8")
+        self.assertIn("The sheet, with its two buttons, over", first)
+        self.assertNotIn("{{sheet", first)
+
+    def test_each_platform_has_its_word(self) -> None:
+        from helpbook.tokens import fill_machine, sheet_word
+
+        self.assertEqual(sheet_word("sheet", "mac"), "sheet")
+        self.assertEqual(sheet_word("sheet", "web"), "sheet")
+        self.assertEqual(sheet_word("sheet", "windows"), "dialog")
+        self.assertEqual(sheet_word("sheets", "mac"), "sheets")
+        self.assertEqual(sheet_word("sheets", "windows"), "dialogs")
+        self.assertEqual(fill_machine("the {{sheet}} on this {{machine}}", "windows"), "the dialog on this PC")
+        self.assertEqual(fill_machine("two {{sheets}}", "mac"), "two sheets")
 
 
 if __name__ == "__main__":

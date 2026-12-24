@@ -34,7 +34,7 @@ Inside the working folder is a folder named `courses`, and each of your courses 
 {{picture:working-folder-1}}
 alt: Plantoir's window with no working folder open, showing the words Choose Your Working Folder and the Choose Folder… button.
 
-3. If the folder is empty, Plantoir asks whether to set it up as your working folder. Press {{control:workingFolderPickerSetUpThisFolder}}. When that is done, the {{control:newCourseOrClub}} sheet opens by itself.
+3. If the folder is empty, Plantoir asks whether to set it up as your working folder. Press {{control:workingFolderPickerSetUpThisFolder}}. When that is done, the {{control:newCourseOrClub}} {{sheet}} opens by itself.
 
 ## Change to another folder
 

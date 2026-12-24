@@ -44,12 +44,12 @@ So the list of class dates must be right before you begin.
 
 1. In the sidebar, select the section.
 2. Choose {{menu:classDates}} and give the section's new list of class days. The new list replaces the old one, and the plan there says what it replaces. See [Give Plantoir your class dates](page:class-dates).
-3. Choose {{menu:reDateClasses}} from the menu bar. A sheet opens, works for a moment, and then shows the plan.
+3. Choose {{menu:reDateClasses}} from the menu bar. A {{sheet}} opens, works for a moment, and then shows the plan.
 
 {{picture:redate-1}}
-alt: The Re-date Classes sheet showing its plan as a table of pages with their dates now and their new dates, and the Re-date button.
+alt: The Re-date Classes {{sheet}} showing its plan as a table of pages with their dates now and their new dates, and the Re-date button.
 
-4. Read the plan before you agree. Above the table, the sheet says which dates the classes run from and to, and how many pages would move. The table has a row for each page that would change. When there are more dates than classes, the sheet also gives the dates left over. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whyColumn}}.
+4. Read the plan before you agree. Above the table, the {{sheet}} says which dates the classes run from and to, and how many pages would move. The table has a row for each page that would change. When there are more dates than classes, the {{sheet}} also gives the dates left over. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whyColumn}}.
 5. Press {{control:reDateButton}}. Plantoir saves a copy of the course first, and then moves the pages. To change nothing, press {{control:cancel}} instead.
 6. Read the answer and press {{control:ok}}. It counts the classes that were re-dated and, separately, the pages they use.
 7. Preview the section and look it over. Then deploy it. Students see no change until the section is deployed.
@@ -77,7 +77,7 @@ The copy saved before the change is in Plantoir's list of backups. See [Back up 
 
 ## If it does not work
 
-- **The class dates sheet opens first.** The section has no dates on file. The sheet says:
+- **The class dates {{sheet}} opens first.** The section has no dates on file. The {{sheet}} says:
   {{say:assist-wording#wording.datesToReDate}}
   Give the dates, and Re-date Classes carries on.
 - **The answer says every page is already on its day.** Nothing needed to move. Check that you gave the new dates first.

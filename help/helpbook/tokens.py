@@ -19,7 +19,9 @@ fails the build instead of leaving Help wrong:
 - `{{key:<id>}}`     a shortcut: a menu id's key from the golden, or
                      help/controls.json -> keys;
 - `{{count:<name>}}` a number counted from support/ (counts.py);
-- `{{machine}}`      the reader's computer: "Mac" or "PC" (#898).
+- `{{machine}}`      the reader's computer: "Mac" or "PC" (#898);
+- `{{sheet}}`        what opens over the window: "sheet" or "dialog"; and
+                     `{{sheets}}`, "sheets" or "dialogs" (ruling 222.17).
 """
 
 from __future__ import annotations
@@ -51,10 +53,53 @@ def machine_word(platform: str) -> str:
     return MACHINE_WORDS.get(platform, MACHINE_WORDS["mac"])
 
 
+# The word for what opens over the window and asks or shows something, by
+# the platform a passage is rendered for (ruling 222.17): a Mac's Help says
+# "sheet" and a PC's says "dialog", from one text. The web copy reads as the
+# Mac book does, as it does for {{machine}}. One entry for each form of the
+# word a page writes; a page never types either word itself
+# (checks.check_sheet_word).
+SHEET_WORDS: Dict[str, Dict[str, str]] = {
+    "sheet": {"mac": "sheet", "web": "sheet", "windows": "dialog"},
+    "sheets": {"mac": "sheets", "web": "sheets", "windows": "dialogs"},
+}
+
+# The tokens that take no argument: {{machine}}, {{sheet}} and {{sheets}}.
+PLAIN_TOKENS: Tuple[str, ...] = ("machine",) + tuple(sorted(SHEET_WORDS))
+
+
+def sheet_word(name: str, platform: str) -> str:
+    words: Dict[str, str] = SHEET_WORDS[name]
+    return words.get(platform, words["mac"])
+
+
+def plain_token_word(name: str, platform: str) -> str:
+    """The word a token with no argument stands for on one platform."""
+    if name == "machine":
+        return machine_word(platform)
+    return sheet_word(name, platform)
+
+
 def fill_machine(text: str, platform: str) -> str:
-    """Fills {{machine}} in text that takes no other token: a page's
-    description and a picture's alt line."""
-    return text.replace(MACHINE_TOKEN, machine_word(platform))
+    """Fills the tokens that take no argument ({{machine}}, {{sheet}},
+    {{sheets}}) in text that takes no other token: a page's description and a
+    picture's alt line."""
+    for name in PLAIN_TOKENS:
+        text = text.replace("{{" + name + "}}", plain_token_word(name, platform))
+    return text
+
+
+def blank_plain_tokens(text: str) -> str:
+    """Text that takes only the tokens with no argument, as the word checks
+    read it: each token becomes an ordinary word, so that a sentence still
+    reads as one and a typed "Mac", "sheet" or "dialog" is the only one
+    left to find."""
+    for name in PLAIN_TOKENS:
+        text = text.replace("{{" + name + "}}", PLAIN_TOKEN_READ_AS[name])
+    return text
+
+
+PLAIN_TOKEN_READ_AS: Dict[str, str] = {"machine": "computer", "sheet": "window", "sheets": "windows"}
 
 
 def read_json(path: Path) -> Any:
@@ -611,8 +656,8 @@ class Registries:
 
     def render_inline(self, token: str, platform: str, file: str, line: int, problems: Problems) -> str:
         """The HTML for one inline token; a failure renders as nothing."""
-        if token.strip() == "machine":
-            return html.escape(machine_word(platform))
+        if token.strip() in PLAIN_TOKENS:
+            return html.escape(plain_token_word(token.strip(), platform))
         if ":" not in token:
             problems.fail(file, line, "unknown token `{{" + token + "}}`")
             return ""

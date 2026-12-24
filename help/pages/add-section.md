@@ -33,7 +33,7 @@ When you pick up another class of a subject you already teach, add a section to 
 3. Check {{control:addSectionSheetSectionNumber}}. Plantoir has filled in a suggested number. Type another, or use the stepper beside the field, so that it matches your timetable.
 
 {{picture:add-section-1}}
-alt: The sheet that adds a section, with the Section number field and the Add Section button.
+alt: The {{sheet}} that adds a section, with the Section number field and the Add Section button.
 
 4. Press {{control:addSectionSheetAddSectionButton}}. The new section appears under the course in the sidebar.
 

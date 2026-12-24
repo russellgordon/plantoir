@@ -29,7 +29,7 @@ Publishing and hiding change your course, not the website students read. Student
 ## Publish pages
 
 1. In the sidebar, select the section.
-2. Choose {{menu:publishPages}} from the menu bar. A sheet lists the pages that are hidden in this section, and says:
+2. Choose {{menu:publishPages}} from the menu bar. A {{sheet}} lists the pages that are hidden in this section, and says:
    {{say:assist-wording#wording.menuPickPagesToPublish}}
 3. Tick the pages to publish, in the {{control:pageColumn}} column. Classes come first, grouped by unit, and the other pages follow, grouped by folder. To tick a whole unit or folder, tick the box beside its name. The {{control:folderColumn}} and {{control:dateColumn}} columns say where and when each page belongs. To find a page, type part of its name in the {{control:findAPage}} field.
 
@@ -39,20 +39,20 @@ Publishing and hiding change your course, not the website students read. Student
 > A class that belongs to no unit is under {{control:pageGroupOtherClasses}}. When a course numbers its classes without units, they are all under {{control:pageGroupAllClasses}}. In a club, these are {{control:pageGroupOtherMeetings}} and {{control:pageGroupAllMeetings}}.
 
 {{picture:publish-pages-1}}
-alt: The Publish Pages sheet with its list of hidden pages, two of them ticked, and the Continue button.
+alt: The Publish Pages {{sheet}} with its list of hidden pages, two of them ticked, and the Continue button.
 
-4. Press {{control:continueButton}}. The sheet now shows the plan: a count of the pages that would change, and a table of them. The {{control:whatChangesColumn}} column says what happens to each page. The plan can hold more pages than you ticked, because the pages a class links to are published with it. Pages that are already as they should be are folded away behind a checkbox.
+4. Press {{control:continueButton}}. The {{sheet}} now shows the plan: a count of the pages that would change, and a table of them. The {{control:whatChangesColumn}} column says what happens to each page. The plan can hold more pages than you ticked, because the pages a class links to are published with it. Pages that are already as they should be are folded away behind a checkbox.
 
 {{picture:publish-pages-2}}
-alt: The plan in the Publish Pages sheet, listing each page that would change and what changes, with the Publish button.
+alt: The plan in the Publish Pages {{sheet}}, listing each page that would change and what changes, with the Publish button.
 
-5. Read the plan, then press {{control:publishButton}}. Plantoir saves a copy of the course first, and then publishes the pages. Until it starts work, {{control:cancel}} closes the sheet and nothing is changed.
+5. Read the plan, then press {{control:publishButton}}. Plantoir saves a copy of the course first, and then publishes the pages. Until it starts work, {{control:cancel}} closes the {{sheet}} and nothing is changed.
 6. Read the answer and press {{control:ok}}.
 7. Deploy the section when you want students to see the pages. See [Deploy a section](page:deploy).
 
 ## Hide pages
 
-Choose {{menu:hidePages}} and follow the same steps. The list holds the pages that are published in this section, and the last button is {{control:hideButton}}. The sheet says:
+Choose {{menu:hidePages}} and follow the same steps. The list holds the pages that are published in this section, and the last button is {{control:hideButton}}. The {{sheet}} says:
 
 {{say:assist-wording#wording.menuPickPagesToHide}}
 
@@ -116,7 +116,7 @@ An assistant that was asked to publish or hide pages gives the same reason and t
 
 ## If it does not work
 
-- **The sheet says every page is already published**, or that no page is published. There is nothing to tick.
+- **The {{sheet}} says every page is already published**, or that no page is published. There is nothing to tick.
 - **{{control:continueButton}} is greyed.** No page is ticked yet. Space ticks the selected row.
 - **A page stays exactly as it is.** Its settings are written in a way Plantoir cannot add to. Open the page in Obsidian and set it there: see [Which classes see a page](page:page-settings).
 - **Students still cannot see the page.** The section has not been deployed since you published it.

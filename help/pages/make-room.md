@@ -25,15 +25,15 @@ Make Room for Classes puts one or more new class pages in front of a class that 
 ## Steps
 
 1. In the sidebar, select the section.
-2. Choose {{menu:makeRoomForClasses}} from the menu bar. A sheet opens and says:
+2. Choose {{menu:makeRoomForClasses}} from the menu bar. A {{sheet}} opens and says:
    {{say:assist-wording#wording.menuMakeRoomAt}}
 3. Choose the class from the pop-up menu. It lists the section's numbered classes, and starts on the first one.
 4. Set how many classes to make room for, from 1 to 10.
 
 {{picture:make-room-1}}
-alt: The Make Room for Classes sheet, with the pop-up menu of classes, the number of classes to make room for, and the Continue button.
+alt: The Make Room for Classes {{sheet}}, with the pop-up menu of classes, the number of classes to make room for, and the Continue button.
 
-5. Press {{control:continueButton}}. The sheet shows the plan as a table, with a row for each page that changes. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whatChangesColumn}}.
+5. Press {{control:continueButton}}. The {{sheet}} shows the plan as a table, with a row for each page that changes. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whatChangesColumn}}.
 6. Read the plan. Click a column's heading to sort by it. A page that is renamed is listed under its old name, and {{control:whatChangesColumn}} gives its new name. A new class page is marked as new. It can have the same name as the page it goes in front of, because that page is listed under its old name. For a page that only moves to a later day, {{control:whatChangesColumn}} is empty. Under the table, a line counts the links that would be updated, when there are any.
 
 {{picture:make-room-2}}
@@ -65,7 +65,7 @@ The copy of the course that Plantoir saves before it makes room is also in its l
 
 ## If it does not work
 
-- **The class dates sheet opens first.** The section has no dates on file. The sheet says:
+- **The class dates {{sheet}} opens first.** The section has no dates on file. The {{sheet}} says:
   {{say:assist-wording#wording.datesToMakeRoom}}
   Give the dates, and Make Room for Classes carries on. See [Give Plantoir your class dates](page:class-dates).
 - **{{menu:makeRoomForClasses}} is greyed.** The course is kept for reference. Or a section of the course is being deployed, the course is being backed up, renamed or restored, or another command from the Section or Classes menu is still running. Let that finish.
