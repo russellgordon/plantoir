@@ -8097,10 +8097,33 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
 
     #1128: `![words|400](Media/clip.mp4)` the same way. Quartz turns that
     picture into a video in a step of its own, with the words in its `alt`.
+
+    #940 (ruling 209.24L): a screen reader hears the words typed, without the
+    size, or the file's name when none were typed. Quartz named neither.
     """
     return _replace_in_quartz_file(
         ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
-        (('''                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
+        (('''const videoExtensionRegex = new RegExp(/\\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
+''',
+          r'''const videoExtensionRegex = new RegExp(/\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
+
+// Plantoir (#940): what a screen reader calls a video of the teacher's own,
+// safe inside a double-quoted attribute. The words typed, without a size, or
+// the file's name when there are none.
+const plantoirVideoLabel = (typed: string | null | undefined, file: string): string => {
+  let label = (typed ?? "").replace(/(?:^|\|)\s*\d+(?:x\d+)?\s*$/, "").trim()
+  if (label === "") {
+    label = file.slice(file.lastIndexOf("/") + 1)
+    try {
+      label = decodeURIComponent(label)
+    } catch {
+      // A "%" that is only a "%" in the file's name.
+    }
+  }
+  return label.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+}
+'''),
+         ('''                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
                     return {
                       type: "html",
                       value: `<video src="${url}" controls></video>`,
@@ -8116,7 +8139,7 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
                       : ""
                     return {
                       type: "html",
-                      value: `<video src="${url}"${sized} controls></video>`,
+                      value: `<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp)}"${sized} controls></video>`,
                     }
 '''),
          ('''                const newNode: Html = {
@@ -8132,10 +8155,10 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
                   : ""
                 const newNode: Html = {
                   type: "html",
-                  value: `<video controls src="${node.url}"${sized}></video>`,
+                  value: `<video controls src="${node.url}" aria-label="${plantoirVideoLabel(node.alt, node.url)}"${sized}></video>`,
                 }
 ''')),
-        "a video of the teacher's own keeps the full width whatever size is typed")
+        "a video of the teacher's own keeps the full width whatever size is typed, and has no name for a screen reader")
 
 
 PICTURE_EMBED_SIZE_MARKER = "PLANTOIR-PICTURE-SIZE"

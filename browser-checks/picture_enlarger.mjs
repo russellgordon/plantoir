@@ -11,7 +11,8 @@
 //    picture, an icon in a sentence, one shown nearly at its own size, and a
 //    picture that is a link, are left as they were (the link is followed);
 //  * a click opens it at its own size in a modal dialog named by its
-//    description (a plain fixed word when it has none), the keyboard on Close;
+//    description (a plain fixed word when it has none, another than the one
+//    the picture has on the page), the keyboard on Close;
 //    a double-click opens it too, and leaves it open;
 //  * the page behind does not move: not as it opens (with a scroll bar that
 //    takes room, too), not under the wheel, not as it closes;
@@ -53,7 +54,7 @@ const LARGE = "The whole window"
 const MIDDLING = "plantoir-enlarger-middling.png"
 // The words, from where the site takes them.
 const WORDS = JSON.parse(readFileSync(new URL("../contracts/shared-rules.json", import.meta.url), "utf-8")).pictureEnlarger?.words
-  ?? { close: "Close", noDescription: "Picture" }
+  ?? { close: "Close", enlarge: "Enlarge picture", noDescription: "Picture" }
 const QUICKLY = { timeout: 5000 }
 
 // { chromium, webkit }: each { type, launch } or null, with why one is missing.
@@ -161,6 +162,10 @@ async function runEngine(name, engine, base) {
     if (!cursor) return { name, problems: ["a picture shown smaller than it is has no magnifying-glass pointer: nothing opens it"] }
     const button = page.getByRole("button", { name: LARGE, exact: true })
     check(await button.count() === 1, "a screen reader is not told that the picture opens, by its own description")
+    await middling.scrollIntoViewIfNeeded()
+    check(await page.getByRole("button", { name: WORDS.enlarge, exact: true }).waitFor(QUICKLY).then(() => true, () => false),
+      `a picture with no description is not named "${WORDS.enlarge}" on the page`)
+    await large.scrollIntoViewIfNeeded()
     check((await large.boundingBox()).width === 600, `the picture typed 600 wide is ${(await large.boundingBox()).width} on the page`)
     check((await middling.boundingBox()).width === 400, `the picture typed 400 wide is ${(await middling.boundingBox()).width} on the page`)
     for (const [which, picture] of [["a small picture shown whole", small], ["a picture that is a link", linked],
