@@ -159,8 +159,9 @@ final class ReferenceGroupRowTests: XCTestCase {
         let group: ReferenceShelfGroup = try XCTUnwrap(workspace.selectedReferenceGroup)
         await workspace.removeReferenceGroup(group, runner: FakeLaunchControl())
         XCTAssertNil(workspace.selection)
-        let records: [UndoStepRecord] = try UndoJournal(folderURL: listFolder.appendingPathComponent("list")).read().records
-        XCTAssertEqual(records.last?.step.action?.key, "removeReferenceGroup")
+        let records: [Int: UndoStepRecord] = try UndoJournal(folderURL: listFolder.appendingPathComponent("list")).read().records
+        let newest: Int = try XCTUnwrap(records.keys.max())
+        XCTAssertEqual(records[newest]?.step.action?.key, "removeReferenceGroup")
     }
 
     /// The window's real sidebar: the group's row takes the selection both
