@@ -16,7 +16,8 @@ public sealed class UndoAndLockedFilesTests : IDisposable
     private const string Handout = "courses/TST1O/Media/Course outline.pdf";
     private const string Settings = "courses/TST1O/course_config.json";
     private const string Hidden = "courses/TST1O/.obsidian/app.json";
-    private const string Style = "courses/TST1O/section1/custom.scss";
+    private const string Style = "courses/TST1O/.publish_state/site.css";
+    private const string Script = "courses/TST1O/Media/sketch.js";
 
     private static readonly byte[] Before = Encoding.UTF8.GetBytes("before\n");
     private static readonly byte[] After = Encoding.UTF8.GetBytes("after\n");
@@ -71,7 +72,7 @@ public sealed class UndoAndLockedFilesTests : IDisposable
         return EditUndoWording.WhatToSay(outcome, backward, judged, FileHolders.NoneOrCannotTell, folder) is { } said ? said.Title + " " + said.Message : null;
     }
 
-    /// <summary><c>lockedFiles.whoseFileCases</c>. MUST FAIL with a PDF counted as Plantoir's.</summary>
+    /// <summary><c>lockedFiles.whoseFileCases</c>. MUST FAIL with a teacher's script counted as Plantoir's.</summary>
     [Fact]
     public void WhoseAFileIsFollowsTheContractsList()
     {
@@ -82,6 +83,9 @@ public sealed class UndoAndLockedFilesTests : IDisposable
             string path = testCase!["path"]!.GetValue<string>();
             Assert.True(testCase["whose"]!.GetValue<string>() == (UndoLockedFile.IsTheTeachersOwn(path) ? "teacher" : "plantoir"), path);
         }
+        var names = new List<string>();
+        foreach (JsonNode? name in Undo["lockedFiles"]!["plantoirsOwnFiles"]!["names"]!.AsArray()) names.Add(name!.GetValue<string>());
+        Assert.Equal(names, UndoLockedFile.PlantoirsOwnFileNames);
     }
 
     /// <summary>Plantoir's own file, read-only, is made writable: the Undo and the Redo go ahead. MUST FAIL with it left to stop them.</summary>
@@ -133,7 +137,39 @@ public sealed class UndoAndLockedFilesTests : IDisposable
             Lock(file);
             Assert.Equal(Words("editRedoPageReadOnlyOnWindows", name), Said(folder.List.Door().Redo(), false, folder.Folder));
             Assert.True(IsLocked(file));
+            Unlock(file);
+            Assert.Equal(UndoOutcomeKind.Redone, folder.List.Door().Redo().Kind);
+            Assert.Equal(After, File.ReadAllBytes(file));
         }
+    }
+
+    /// <summary>
+    /// A script the teacher can see, brought in by a step and read-only
+    /// since, is theirs: the Undo that would take it away stops and names it
+    /// (the review of 220-D, MEDIUM 1). MUST FAIL with it made writable and removed.
+    /// </summary>
+    [Fact]
+    public void ATeachersOwnScriptIsNeverUnlockedAndRemoved()
+    {
+        EditUndoFolder folder = Step("script", Script, added: true);
+        Lock(folder.Full(Script));
+        Assert.Equal(Words("editUndoPageReadOnlyOnWindows", "sketch.js"), Said(folder.List.Door().Undo(), true, folder.Folder));
+        Assert.True(IsLocked(folder.Full(Script)));
+        Assert.Equal(After, File.ReadAllBytes(folder.Full(Script)));
+    }
+
+    /// <summary>A file that could not be made read-only again is given to the trail (LOW 3). MUST FAIL with nothing said.</summary>
+    [Fact]
+    public void AFileThatCouldNotBeMadeReadOnlyAgainIsRecorded()
+    {
+        var lines = new List<string>();
+        string file = UndoDoor.FullPath(_root, Hidden);
+        Write(file, After);
+        UndoLockedFile.LockAgain(new UndoSwapTarget(file, Hidden, After, Before), lines.Add);
+        Assert.True(IsLocked(file));
+        Assert.Empty(lines);
+        UndoLockedFile.LockAgain(new UndoSwapTarget(UndoDoor.FullPath(_root, Settings), Settings, After, Before), lines.Add);
+        Assert.Equal("Undo met an error making a file read-only again (" + Settings + "). The file is left writable.", Assert.Single(lines));
     }
 
     /// <summary>

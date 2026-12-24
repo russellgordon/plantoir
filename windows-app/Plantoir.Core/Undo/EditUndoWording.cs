@@ -332,8 +332,8 @@ internal static class EditUndoWording
 
     /// <summary>
     /// The in-use sentence: the program by name when Windows named one, else
-    /// "another program"; a teacher's own page or folder by its name (Round 39
-    /// number 2), any other file as "one of this course's files" (Round 38).
+    /// "another program"; a teacher's own page, folder, PDF, picture or other
+    /// file by its name (Round 39 number 2, <see cref="UndoLockedFile"/>), any other file as "one of this course's files" (Round 38).
     /// </summary>
     private static EditUndoSaid InUse(bool backward, string action, string? program, string path)
     {

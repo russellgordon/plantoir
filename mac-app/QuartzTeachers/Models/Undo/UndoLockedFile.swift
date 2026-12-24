@@ -8,15 +8,17 @@ nonisolated enum UndoLockedFile {
 
     // MARK: - Stored properties
 
-    /// The extensions of the files Plantoir keeps for itself in a course
-    /// (its stylesheets, scripts and records), never named to a teacher.
-    static let plantoirsOwnExtensions: [String] = ["css", "scss", "js", "mjs", "ts", "json"]
+    /// The visible files that are Plantoir's own, by name
+    /// (`lockedFiles.plantoirsOwnFiles`). Besides these only what a leading
+    /// dot hides is: a file's ending never decides, so a teacher's own
+    /// script or stylesheet is theirs.
+    static let plantoirsOwnFileNames: [String] = ["course_config.json"]
 
     // MARK: - Functions
 
     /// Whether a path is one the teacher can see and knows by its name (the
     /// review of Mac A, M1; `lockedFiles.whoseFileCases`): a page, a folder,
-    /// a picture, a video or any other file of theirs, with no part hidden
+    /// a picture, a script or any other file of theirs, with no part hidden
     /// by a leading dot. A place that is not a file (a setting, a website)
     /// and a file Plantoir keeps for itself are never named.
     static func isTheTeachersOwn(_ path: String) -> Bool {
@@ -32,9 +34,8 @@ nonisolated enum UndoLockedFile {
                 return false
             }
         }
-        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()
-        for plantoirsOwn in plantoirsOwnExtensions {
-            if fileExtension == plantoirsOwn {
+        for plantoirsOwn in plantoirsOwnFileNames {
+            if last.lowercased() == plantoirsOwn {
                 return false
             }
         }
@@ -84,10 +85,16 @@ nonisolated enum UndoLockedFile {
         return setLocked(false, on: file)
     }
 
-    /// Locks a file again, as it was before `unlock`.
-    @discardableResult
-    static func lockAgain(_ file: URL) -> Bool {
-        return setLocked(true, on: file)
+    /// Locks a file again, as it was before `unlock`. One that could not be
+    /// locked leaves a line on the activity trail, naming it by `path`.
+    static func lockAgain(_ file: URL, path: String) {
+        if setLocked(true, on: file) || ReferenceLock.isLocked(file) {
+            return
+        }
+        let line: String = ActivityTrail.actionMetAnErrorLine(
+            action: "Undo", step: "locking a file again", about: path, errorKind: nil, next: "The file is left unlocked."
+        )
+        ActivityTrail.note(.actionMetAnError, line)
     }
 
     /// True when the lock was changed. Every other flag stays as it is.

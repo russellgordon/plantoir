@@ -208,6 +208,18 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
                      Whole(EditUndoWording.WhatToSay(page, true, Judged(true, name: null))));
     }
 
+    /// <summary>Round 39 number 2 with <c>undo.lockedFiles</c>: any file of the teacher's own in use is named, with its ending. MUST FAIL with "one of this course's files" said.</summary>
+    [Theory]
+    [InlineData("Course outline.pdf")]
+    [InlineData("IMG_0042.JPG")]
+    [InlineData("clip.mp4")]
+    [InlineData("sketch.js")]
+    public void AnyFileOfTheTeachersOwnInUseIsNamed(string name)
+    {
+        Assert.Equal($"Plantoir could not undo Publish Pages, because another program is using “{name}”. Close any program that has it open, then choose Edit > Undo again.",
+                     Whole(EditUndoWording.WhatToSay(Violation("courses/TST1O/Media/" + name), true, Judged(true))));
+    }
+
     /// <summary>Round 39 number 2's rules: a page not shown in use (access denied, no holder; only Plantoir) keeps Round 33's sentence.</summary>
     [Fact]
     public void ATeachersOwnPageNotShownInUseKeepsRound33()

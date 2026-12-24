@@ -13,7 +13,8 @@ final class UndoAndLockedFilesTests: XCTestCase {
     static let picture: String = "courses/TST1O/Media/Course outline.pdf"
     static let settings: String = "courses/TST1O/course_config.json"
     static let hidden: String = "courses/TST1O/.obsidian/app.json"
-    static let style: String = "courses/TST1O/section1/custom.scss"
+    static let style: String = "courses/TST1O/.publish_state/site.css"
+    static let script: String = "courses/TST1O/Media/sketch.js"
 
     var scratchURL: URL = URL(fileURLWithPath: NSTemporaryDirectory())
 
@@ -82,8 +83,8 @@ final class UndoAndLockedFilesTests: XCTestCase {
         return EditUndoWording.whatToSay(outcome, direction, judged: judged, workingFolder: root)?.sentence
     }
 
-    /// `lockedFiles.whoseFileCases`: whose a file is. MUST FAIL with a PDF
-    /// counted as Plantoir's.
+    /// `lockedFiles.whoseFileCases`: whose a file is. MUST FAIL with a
+    /// teacher's script counted as Plantoir's.
     func testWhoseAFileIsFollowsTheContractsList() throws {
         let block: [String: Any] = try XCTUnwrap(try UndoContractReplay.undoBlock()["lockedFiles"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(block["whoseFileCases"] as? [[String: Any]])
@@ -93,6 +94,8 @@ final class UndoAndLockedFilesTests: XCTestCase {
             let whose: String = try XCTUnwrap(testCase["whose"] as? String)
             XCTAssertEqual(UndoLockedFile.isTheTeachersOwn(path) ? "teacher" : "plantoir", whose, path)
         }
+        let list: [String: Any] = try XCTUnwrap(block["plantoirsOwnFiles"] as? [String: Any])
+        XCTAssertEqual(UndoLockedFile.plantoirsOwnFileNames, try XCTUnwrap(list["names"] as? [String]))
     }
 
     /// Plantoir's own file, locked, is unlocked: the Undo and the Redo go
@@ -163,7 +166,45 @@ final class UndoAndLockedFilesTests: XCTestCase {
             let refusedRedo: UndoOutcome = made.journal.redoNewest(resolveRoot: { _ in made.root })
             XCTAssertEqual(said(refusedRedo, .forward, root: made.root), try words("editRedoPageLocked", page: name))
             XCTAssertTrue(isLocked(path, in: made.root), "\(path) was unlocked")
+            try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: made.root.appendingPathComponent(path).path)
+            guard case .redone = made.journal.redoNewest(resolveRoot: { _ in made.root }) else {
+                XCTFail("the Redo did not go ahead once the file was unlocked")
+                continue
+            }
+            XCTAssertEqual(text(path, in: made.root), "after\n")
         }
+    }
+
+    /// A script the teacher can see, brought in by a step and locked since,
+    /// is theirs: the Undo that would take it away stops and names it (the
+    /// review of 220-D, MEDIUM 1). MUST FAIL with it unlocked and removed.
+    func testATeachersOwnScriptIsNeverUnlockedAndRemoved() throws {
+        let place: (root: URL, journalFolder: URL) = try UndoContractReplay.scratch(under: scratchURL, named: "script")
+        let journal: UndoJournal = UndoJournal(folderURL: place.journalFolder)
+        let script: String = UndoAndLockedFilesTests.script
+        let added: UndoFileChange = UndoFileChange(relativePath: script, before: nil, after: Data("draw();\n".utf8))
+        _ = JournaledWrite.perform(UndoContractReplay.draft(changes: [added], root: place.root, action: "rollOver"), in: journal)
+        try lock(script, in: place.root)
+        let outcome: UndoOutcome = journal.undoNewest(resolveRoot: { _ in place.root })
+        XCTAssertEqual(said(outcome, .backward, root: place.root), try words("editUndoPageLocked", page: "sketch.js"))
+        XCTAssertTrue(isLocked(script, in: place.root), "the teacher's script was unlocked")
+        XCTAssertEqual(text(script, in: place.root), "draw();\n")
+    }
+
+    /// A file that could not be locked again leaves one line on the
+    /// activity trail (LOW 3). MUST FAIL with nothing written.
+    func testAFileThatCouldNotBeLockedAgainIsRecorded() throws {
+        let storeBefore: ProblemReportStore = ActivityTrail.store
+        defer { ActivityTrail.store = storeBefore }
+        ActivityTrail.store = ProblemReportStore(folderURL: scratchURL.appendingPathComponent("trail", isDirectory: true))
+        try UndoContractReplay.write("{}\n", to: UndoAndLockedFilesTests.hidden, in: scratchURL)
+        let file: URL = scratchURL.appendingPathComponent(UndoAndLockedFilesTests.hidden)
+        UndoLockedFile.lockAgain(file, path: UndoAndLockedFilesTests.hidden)
+        XCTAssertFalse(ActivityTrail.store.activityText(includingPrompts: false).contains("met an error"))
+        UndoLockedFile.lockAgain(scratchURL.appendingPathComponent("gone.json"), path: UndoAndLockedFilesTests.settings)
+        XCTAssertTrue(ActivityTrail.store.activityText(includingPrompts: false).contains(
+            "Undo met an error locking a file again (\(UndoAndLockedFilesTests.settings)). The file is left unlocked."
+        ))
     }
 
     /// An Undo that unlocks Plantoir's own file and is then stopped by the

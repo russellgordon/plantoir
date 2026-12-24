@@ -1326,7 +1326,7 @@ nonisolated enum UndoSwap {
             if case .file = targets[index].change, UndoItem.read(at: file).data != targets[index].expected {
                 return
             }
-            UndoLockedFile.lockAgain(file)
+            UndoLockedFile.lockAgain(file, path: targets[index].relativePath)
         }
 
         /// Puts back every swap already made, newest first. False when any

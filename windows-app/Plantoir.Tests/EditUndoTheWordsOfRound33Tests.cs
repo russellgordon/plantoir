@@ -122,11 +122,11 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
     [Fact]
     public void ASettingsChangeSaysWhatItSaidBefore()
     {
-        var notWritten = Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, "settings.json") { DiskIsFull = true });
+        var notWritten = Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, "preference:DeployTokenExpiry") { DiskIsFull = true });
         Assert.Null(EditUndoWording.WhatToSay(notWritten, true, Judged(true, name: null)));
         // Not shown in use: Round 39 number 1's plain fallback, with "this change".
         Assert.Equal("Plantoir could not redo this change. Choose Edit ▸ Redo again.",
-                     Whole(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, "settings.json")), false, Judged(false, name: null))));
+                     Whole(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, "preference:DeployTokenExpiry")), false, Judged(false, name: null))));
     }
 
     [Theory]

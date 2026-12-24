@@ -224,9 +224,10 @@ internal static class UndoSwap
     /// <param name="unlocksPlantoirsOwn">Given by an Undo or a Redo only, as <paramref name="leaveApart"/> is (ruling 220.5): a
     /// file of Plantoir's own whose Read-only attribute refused its change is made writable and the change tried once more; put
     /// back, it is read-only again (<see cref="UndoLockedFile"/>).</param>
+    /// <param name="note">Given the trail's words when such a file could not be made read-only again.</param>
     internal static UndoSwapResult Swap(IReadOnlyList<UndoSwapTarget> targets, string label, string? root, UndoSeams? seams = null,
                                         IUndoExternalPlaces? places = null, IReadOnlySet<string>? keepingTheOriginalsOf = null,
-                                        Action<string>? leaveApart = null, bool unlocksPlantoirsOwn = false)
+                                        Action<string>? leaveApart = null, bool unlocksPlantoirsOwn = false, Action<string>? note = null)
     {
         // Every staged file's handle is let go however the swap ends, a test's
         // kill point included, as a process that died there would let it go.
@@ -236,7 +237,7 @@ internal static class UndoSwap
         UndoSwapResult? result = null;
         try
         {
-            result = SwapStaged(targets, label, root, seams, places, staged, originals, keepingTheOriginalsOf, foldersMade, leaveApart, unlocksPlantoirsOwn);
+            result = SwapStaged(targets, label, root, seams, places, staged, originals, keepingTheOriginalsOf, foldersMade, leaveApart, unlocksPlantoirsOwn, note);
             return result;
         }
         finally
@@ -254,7 +255,7 @@ internal static class UndoSwap
     private static UndoSwapResult SwapStaged(IReadOnlyList<UndoSwapTarget> targets, string label, string? root, UndoSeams? seams,
                                              IUndoExternalPlaces? places, UndoStagedFile?[] staged, UndoStagedFile?[] originals,
                                              IReadOnlySet<string>? keepingTheOriginalsOf, List<string> foldersMade,
-                                             Action<string>? leaveApart = null, bool unlocksPlantoirsOwn = false)
+                                             Action<string>? leaveApart = null, bool unlocksPlantoirsOwn = false, Action<string>? note = null)
     {
         int count = targets.Count;
         int swapsMade = 0;
@@ -332,7 +333,7 @@ internal static class UndoSwap
         void LockAgain(int index)
         {
             if (unlocked.Remove(index) && Holds(UndoCurrent.Read(targets[index].FullPath), targets[index].Expected))
-                UndoLockedFile.LockAgain(targets[index].FullPath);
+                UndoLockedFile.LockAgain(targets[index], note);
         }
 
         // True when every swap already made was reversed. False when one could

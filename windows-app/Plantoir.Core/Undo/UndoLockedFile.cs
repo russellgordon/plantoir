@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Undo;
 
@@ -13,13 +14,18 @@ namespace Plantoir.Core.Undo;
 /// </summary>
 internal static class UndoLockedFile
 {
-    /// <summary>The endings of the files Plantoir keeps for itself in a course (its stylesheets, scripts and records), never named to a teacher.</summary>
-    private static readonly string[] PlantoirsOwnEndings = [".css", ".scss", ".js", ".mjs", ".ts", ".json"];
+    /// <summary>
+    /// The visible files that are Plantoir's own, by name
+    /// (<c>lockedFiles.plantoirsOwnFiles</c>). Besides these only what a
+    /// leading dot hides is: a file's ending never decides, so a teacher's
+    /// own script or stylesheet is theirs.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> PlantoirsOwnFileNames = [RestoreSwap.SettingsFileName];
 
     /// <summary>
     /// Whether a path is one the teacher can see and knows by its name
     /// (<c>lockedFiles.whoseFileCases</c>): a page, a folder, a picture, a
-    /// video or any other file of theirs, with no part hidden by a leading
+    /// script or any other file of theirs, with no part hidden by a leading
     /// dot. A place that is not a file (a setting, a website) and a file
     /// Plantoir keeps for itself are never named.
     /// </summary>
@@ -32,9 +38,9 @@ internal static class UndoLockedFile
         {
             if (part.StartsWith('.')) return false;
         }
-        foreach (string ending in PlantoirsOwnEndings)
+        foreach (string name in PlantoirsOwnFileNames)
         {
-            if (parts[^1].EndsWith(ending, StringComparison.OrdinalIgnoreCase)) return false;
+            if (string.Equals(parts[^1], name, StringComparison.OrdinalIgnoreCase)) return false;
         }
         return true;
     }
@@ -51,8 +57,17 @@ internal static class UndoLockedFile
         return SetReadOnly(target.FullPath, false);
     }
 
-    /// <summary>Makes the file read-only again, as it was before <see cref="Unlock"/>.</summary>
-    internal static bool LockAgain(string fullPath) => SetReadOnly(fullPath, true);
+    /// <summary>Makes the file read-only again, as it was before <see cref="Unlock"/>. One that could not be is given to <paramref name="note"/>, for the trail.</summary>
+    internal static void LockAgain(UndoSwapTarget target, Action<string>? note)
+    {
+        if (SetReadOnly(target.FullPath, true)) return;
+        try
+        {
+            if (File.GetAttributes(target.FullPath).HasFlag(FileAttributes.ReadOnly)) return;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        note?.Invoke(ActivityTrail.ActionMetAnErrorWords("Undo", "making a file read-only again", target.RelativePath, null, "The file is left writable."));
+    }
 
     /// <summary>Whether any folder the path is in is a course kept for reference, asked of the settings file on the disk.</summary>
     private static bool IsInACourseKeptForReference(string relativePath, string root)
