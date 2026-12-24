@@ -156,6 +156,27 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Assert.Null(TimetableMemory.Read(app.WorkspacePath, Code, 1));
     }
 
+    /// <summary>With the source box left empty, a sheet's dates say so, and which way round the teacher said they are.</summary>
+    [UiFact]
+    public void ASheetsDatesSayTheyCameFromASheetAndWhichWayRoundTheyAre()
+    {
+        using var app = new DrivenApp(WriteTheCourse, extraArguments: new[] { AnswersFrom, AnswerFile });
+        var dialog = Open(app);
+        Choose(dialog, "A Google Sheet");
+        Fill(app, "sectionScheduleGoogleSheetField", "https://docs.google.com/spreadsheets/d/abc123/edit");
+        TheSheetAnswers("08/09/2026", "10/09/2026");
+        Press(app, "SecondaryButton");
+
+        AutomationElement? dayFirst = Retry.WhileNull(() => app.OpenDialog()?.FindFirstDescendant(
+            cf => cf.ByName("Day First (8 September)").And(cf.ByControlType(ControlType.Button))), Patience).Result;
+        Assert.True(dayFirst is not null, "the dialog did not ask which way round the dates are");
+        app.ClickMiddleOf(dayFirst!);
+        Assert.True(Comes(() => Says(app, "Where they came from: a Google Sheet, day first.")), "the plan does not say the dates came from a Google Sheet, day first");
+        Press(app, "PrimaryButton");
+        Assert.True(Comes(() => app.OpenDialog() is null), "Remember These Dates did not close the dialog");
+        Assert.Equal("a Google Sheet, day first", TimetableMemory.Read(app.WorkspacePath, Code, 1)?.Source);
+    }
+
     [UiFact]
     public void ASheetNoLongerAskedForIsNotUsedWhenItAnswers()
     {

@@ -81,7 +81,6 @@ public sealed class SectionScheduleDialog : ContentDialog
     private readonly TextBox _sourceBox = new()
     {
         PlaceholderText = "e.g. timetable.xlsx, block H, or pasted by hand",
-        Text = "pasted by hand",
     };
 
     private readonly StackPanel _orderingPanel = new() { Spacing = 8, Visibility = Visibility.Collapsed };
@@ -122,6 +121,12 @@ public sealed class SectionScheduleDialog : ContentDialog
 #endif
 
     private IReadOnlyList<DateOnly>? _parsedDates;
+
+    /// <summary>What was read, which knows where it came from when the teacher does not say.</summary>
+    private ScheduleReading? _reading;
+
+    /// <summary>The file's name as Plantoir put it in the source box; the teacher's own words there are never changed.</summary>
+    private string _filesName = "";
     private ColumnOrdering? _chosenOrdering;
 
     /// <summary>What was remembered for the section when the dates were read: what they would replace.</summary>
@@ -410,14 +415,19 @@ public sealed class SectionScheduleDialog : ContentDialog
         _filePanel.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
         _sheetPanel.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
 
-        if (index == 0 && string.IsNullOrWhiteSpace(_sourceBox.Text))
-            _sourceBox.Text = "pasted by hand";
-        else if (index == 1 && !string.IsNullOrWhiteSpace(_pickedFilePath))
-            _sourceBox.Text = Path.GetFileName(_pickedFilePath);
-        else if (index == 2 && string.IsNullOrWhiteSpace(_sourceBox.Text))
-            _sourceBox.Text = "Google Sheet";
-
+        NameTheFile(index == 1 ? Path.GetFileName(_pickedFilePath) : null);
         ResetParsed();
+    }
+
+    /// <summary>
+    /// A chosen file's name stands in the source box, to add to ("block H").
+    /// It goes when the dates come another way. Words the teacher typed stay.
+    /// </summary>
+    private void NameTheFile(string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(_sourceBox.Text) && _sourceBox.Text != _filesName) return;
+        _filesName = name ?? "";
+        _sourceBox.Text = _filesName;
     }
 
     private void ResetParsed()
@@ -449,7 +459,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         {
             _pickedFilePath = file.Path;
             _chosenFileLabel.Text = file.Name;
-            _sourceBox.Text = file.Name;
+            NameTheFile(file.Name);
             ResetParsed();
         }
     }
@@ -578,8 +588,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 RefreshButtons();
                 string csv = await SheetsLines(csvUri);
                 if (askedFor != _askedFor) return false;
-                var lines = csv.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-                outcome = SectionScheduleSource.Read(lines, "Google Sheet", "Google Sheet", _chosenOrdering, _course.Configuration.ClassNoun);
+                outcome = SectionScheduleSource.ReadGoogleSheet(csv, _chosenOrdering, _course.Configuration.ClassNoun);
             }
 
             if (outcome is ScheduleOutcome.Question q)
@@ -594,6 +603,7 @@ public sealed class SectionScheduleDialog : ContentDialog
 
             if (outcome is ScheduleOutcome.Dates d)
             {
+                _reading = d.Reading;
                 _parsedDates = d.Reading.Dates;
                 if (_parsedDates.Count == 0)
                 {
@@ -628,7 +638,7 @@ public sealed class SectionScheduleDialog : ContentDialog
     }
 
     /// <summary>Where the dates came from, as it is remembered and as the plan says it.</summary>
-    private string WhereTheyCameFrom => string.IsNullOrWhiteSpace(_sourceBox.Text) ? "the teacher" : _sourceBox.Text.Trim();
+    private string WhereTheyCameFrom => _reading?.CameFrom(_sourceBox.Text) ?? _sourceBox.Text.Trim();
 
     /// <summary>What Remember These Dates would do with the dates read.</summary>
     private void ShowThePlan()
