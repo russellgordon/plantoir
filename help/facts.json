@@ -16,6 +16,26 @@
    "value": "45",
    "read": "2026-11-01",
    "source": "documentation/07-deployment.md: each section is its own site, so one deploy of a three-section course is 45 credits"
+  },
+  "claudeCodeAccounts": {
+   "value": "Pro, Max, Ultra, Team, Enterprise or Console",
+   "read": "2026-12-24",
+   "source": "https://code.claude.com/docs/en/setup, Authenticate: \"Claude Code requires a Pro, Max, Ultra, Team, Enterprise, or Console account.\""
+  },
+  "claudeCodePlanWithout": {
+   "value": "free claude.ai plan",
+   "read": "2026-12-24",
+   "source": "https://code.claude.com/docs/en/setup, Authenticate: \"The free claude.ai plan does not include Claude Code access.\""
+  },
+  "codexPlans": {
+   "value": "Free, Go, Plus, Pro, Business, Enterprise and Edu",
+   "read": "2026-12-24",
+   "source": "https://learn.chatgpt.com/docs/pricing (developers.openai.com/codex/pricing sends readers there): every ChatGPT plan it lists offers Codex. For Free and Go it says \"subject to rollout\"."
+  },
+  "copilotCliPlans": {
+   "value": "all plans",
+   "read": "2026-12-24",
+   "source": "https://docs.github.com/en/copilot/get-started/plans: \"All plans include Copilot CLI and the Copilot app.\" Copilot Free is only for people with no access through an organization."
   }
  }
 }

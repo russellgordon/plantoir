@@ -1,0 +1,49 @@
+# Ids Help still waits for (v2.0.0)
+
+For whoever integrates Help. The ids below name things that are not on
+`int/69-tenth-window`, so the checker would refuse them today. Add each one to
+its registry when its branch has merged, then delete its row. Until then a page
+describes the thing in its own words, and `help/moving/` holds a line for it.
+
+## `batch/win-3d-5` (#1129, #923 to #926; holds `batch/mac-3d-1-2` whole)
+
+New ids for `controls.json`:
+
+| Id | Label | `mac` source |
+|---|---|---|
+| `deployTokensAddToken` | Add Token… | `shared-rules#deployTokens.words.addButton` |
+| `deployTokensTokenRow` | Token | `shared-rules#deployTokens.words.tokenLabel` |
+| `deployTokensTryAgain` | Try Again | `shared-rules#deployTokens.words.tryAgainButton` |
+| `deployingPartAccountRow` | Account | `shared-rules#deployTokens.accountRow.label` |
+| `deployingPartAccountConnected` | Cloudflare, connected | `shared-rules#deployTokens.accountRow.connected` |
+| `customAddressNotValidButton` | Course Settings | `shared-rules#deployTokens.customAddressNotValid.button` (its wording is proposed, not ruled) |
+
+Labels that branch changes, with its own edits to `controls.json` (take them):
+
+| Id | Label now | Label then |
+|---|---|---|
+| `deployTokensCheckAndSave` | Check and Save | Save |
+| `deployingPartAccountIDNotSetYet` | Not set yet | Not set up |
+| `plantoirSettingsCloudflareAccountID` | Cloudflare Account ID | Account ID |
+
+Sentences that branch removes, so no page may cite them:
+`shared-rules#deployTokens.words.problemSitesNotChecked`,
+`app-rules#publishingDestinations.sentences.accountIDCanWait`.
+
+## `issue/915-a-new-address` (#915)
+
+| Id | Label | `mac` source |
+|---|---|---|
+| `rollOverAddressWord` | A short word to tell the new website from the old one | `assist-wording#wording.menuRollOverWordLabel` |
+
+Sentence that branch adds, citable with `{{say:}}` once merged:
+`assist-wording#wording.menuRollOverWordUsed`. (`menuRollOverStudentsWillOpen`
+holds a placeholder: describe it.) Sentence it removes, so no page may cite it:
+`assist-wording#wording.menuRollOverANewWebsiteWouldReuseItsAddress`.
+
+## `issue/1089-a-sidebar-row-marks` (#1089)
+
+The marks are drawings with words beside them, and need no menu id. If a page
+names one, add it to `controls.json` from `app-rules#sidebarRowMarks.words`:
+`deploying`, `buildingThePreview`, `previewOpen`. (`deployedToday` and
+`deployedOnAnotherDay` hold placeholders: describe them.)

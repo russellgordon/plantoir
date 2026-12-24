@@ -4,8 +4,8 @@
  "look": "Type \"Helvetica Neue\", Helvetica, Arial, sans-serif for titles (bold) and text; monospace for code only; no display face, no web font. LIGHT: --paper #FCFDFB, --paper-deep #F1F5EF, --card #FFFFFF, --rule #D9E2D6, --ink #1E2721, --ink-soft #566259, --green #1F7A3A, --green-deep #0F4A27; neutral light shadows. DARK: the site's dark values today except the two greens, which are Fern: --green-deep #7FB069, --green #9CC788. Pictures follow the reader's appearance; annotations red #d0312d in both.",
  "voice": "Documentation, not marketing: one task a page, steps in order, what you see after each, what to do when it goes wrong. Written by Fable from an Opus fact sheet; reviewed adversarially for accuracy, clarity, simple language and tone.",
  "anchorRule": "One anchor a page, written <a name=\"<anchor>\"></a> before the title; the file is <anchor>.html; a Help button opens a PAGE, never a place inside one (measured 2026-11-13: every anchor on a page resolves to its first).",
- "pageCount": 102,
- "sceneCount": 193,
+ "pageCount": 105,
+ "sceneCount": 200,
  "pictureFilesMac": 388,
  "readingTimeTotalMinutes": 272,
  "landingPage": {
@@ -1392,6 +1392,73 @@
      ]
     },
     {
+     "anchor": "roll-over",
+     "title": "Roll over to a new class",
+     "question": "How do I use a section again for a new class?",
+     "about": "Classes > Roll Over… (#897, #957): new dates, the website address, the custom domain, the last step, and taking it back.",
+     "steps": [
+      "Give the section its new class dates first (link class-dates)",
+      "Select the section, then Classes > Roll Over…",
+      "Choose A new address or The same address, when it is asked",
+      "Say what happens to a custom domain, when there is one",
+      "Read the last step and press Roll Over",
+      "Preview, then deploy"
+     ],
+     "pictures": [
+      {
+       "shows": "The choice of website address for the new class",
+       "labels": [
+        "A new address",
+        "The same address"
+       ],
+       "scene": "roll-over-1"
+      },
+      {
+       "shows": "The last step before a section is rolled over",
+       "labels": [
+        "Website",
+        "Published pages",
+        "Scheduled deploy",
+        "Roll Over"
+       ],
+       "scene": "roll-over-2"
+      },
+      {
+       "shows": "The question asked after Undo when the new website had been deployed",
+       "labels": [
+        "Keep Website",
+        "Delete Website"
+       ],
+       "scene": "roll-over-3"
+      }
+     ],
+     "scenes": 3,
+     "readMinutes": 4,
+     "notes": "Title and place proposed (2026-12-24, #839); the teacher has not ruled on them. The short word for a new address waits on #915.",
+     "id": "roll-over",
+     "section": "Through the term",
+     "status": "new",
+     "factSheets": [
+      "vm-tools/briefs/2026-12-24-help-MAP.md"
+     ],
+     "batch": "help-v2-8",
+     "waitsOn": [
+      "#915"
+     ],
+     "revisitAfter": [
+      "#957"
+     ],
+     "opensFrom": [],
+     "assistant": false,
+     "needsPictures": true,
+     "sceneIds": [
+      "roll-over-1",
+      "roll-over-2",
+      "roll-over-3"
+     ],
+     "indexed": true
+    },
+    {
      "anchor": "start-of-year",
      "title": "Get ready for the start of the year",
      "question": "How do I take last year's classes out of view before a new class starts?",
@@ -1946,6 +2013,54 @@
        "scene": "working-folder-2"
       }
      ]
+    },
+    {
+     "anchor": "right-click-menus",
+     "title": "The menus on a sidebar row",
+     "question": "What can I do by right-clicking a course or a section?",
+     "about": "What each sidebar row offers when it is right-clicked (#1014). An item that cannot be used is left out there, and dimmed in the menu bar.",
+     "steps": [
+      "Right-click a row in the sidebar",
+      "Choose an item; each is in the menu bar as well"
+     ],
+     "pictures": [
+      {
+       "shows": "The menu that opens on a course row in the sidebar",
+       "labels": [
+        "A course",
+        "Back Up Now"
+       ],
+       "scene": "right-click-menus-1"
+      },
+      {
+       "shows": "The menu that opens on a section row in the sidebar",
+       "labels": [
+        "A section",
+        "Publish Pages…"
+       ],
+       "scene": "right-click-menus-2"
+      }
+     ],
+     "scenes": 2,
+     "readMinutes": 2,
+     "notes": "Title and place proposed (2026-12-24, #839); the teacher has not ruled on them. Revise With goes in an {{assistant}} run: the web copy leaves it out (#804).",
+     "id": "right-click-menus",
+     "section": "Courses and sections",
+     "status": "new",
+     "factSheets": [
+      "vm-tools/briefs/2026-12-24-help-MAP.md"
+     ],
+     "batch": "help-v2-2",
+     "waitsOn": [],
+     "revisitAfter": [],
+     "opensFrom": [],
+     "assistant": false,
+     "needsPictures": true,
+     "sceneIds": [
+      "right-click-menus-1",
+      "right-click-menus-2"
+     ],
+     "indexed": true
     }
    ]
   },
@@ -4166,6 +4281,56 @@
    "title": "When something goes wrong",
    "purpose": "What to check, in the order it usually helps.",
    "pages": [
+    {
+     "anchor": "undo",
+     "title": "Undo and redo",
+     "question": "How do I take back something I did in Plantoir?",
+     "about": "Edit > Undo and Edit > Redo (#899): what they take back, what they do not, and what happens to a website already deployed (#1071).",
+     "steps": [
+      "Open the working folder the change was made in, and bring its window to the front",
+      "Edit > Undo; the item names the action",
+      "Edit > Redo puts it back",
+      "If a website still shows what was undone, answer the offer to deploy"
+     ],
+     "pictures": [
+      {
+       "shows": "The Edit menu open, with Undo naming the last action",
+       "labels": [
+        "Undo names the action",
+        "Redo"
+       ],
+       "scene": "undo-1"
+      },
+      {
+       "shows": "The question asked after an Undo when the website still shows what was undone",
+       "labels": [
+        "Deploy",
+        "Cancel"
+       ],
+       "scene": "undo-2"
+      }
+     ],
+     "scenes": 2,
+     "readMinutes": 3,
+     "notes": "Title and place proposed (2026-12-24, #839); the teacher has not ruled on them. This page owns the sentence about Undo and a deployed website; other pages link here. Never the length or age of the list.",
+     "id": "undo",
+     "section": "When something goes wrong",
+     "status": "new",
+     "factSheets": [
+      "vm-tools/briefs/2026-12-24-help-MAP.md"
+     ],
+     "batch": "help-v2-5",
+     "waitsOn": [],
+     "revisitAfter": [],
+     "opensFrom": [],
+     "assistant": false,
+     "needsPictures": true,
+     "sceneIds": [
+      "undo-1",
+      "undo-2"
+     ],
+     "indexed": true
+    },
     {
      "anchor": "missing-page",
      "title": "A page is missing from the site",

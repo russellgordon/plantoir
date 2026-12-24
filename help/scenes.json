@@ -2036,6 +2036,326 @@
    "setup": "SCH3U's preview of Reference, Solubility Rules",
    "windows": null,
    "raw": false
+  },
+  "quick-start-1": {
+   "page": "quick-start",
+   "shows": "The working folder chooser on an empty folder",
+   "labels": [
+    "Choose Folder\u2026",
+    "Set Up This Folder"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "quick-start-2": {
+   "page": "quick-start",
+   "shows": "New Course or Club open by itself, with the line at the foot of the sidebar while this Mac is got ready",
+   "labels": [
+    "Getting this Mac ready"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "quick-start-3": {
+   "page": "quick-start",
+   "shows": "New Course or Club with a course code typed and its suggested names",
+   "labels": [
+    "Course code",
+    "Pre-populate course with example content"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "quick-start-4": {
+   "page": "quick-start",
+   "shows": "New Course or Club, Deploying part, set to a folder",
+   "labels": [
+    "Deploy to: A folder on this Mac",
+    "Choose\u2026"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "quick-start-5": {
+   "page": "quick-start",
+   "shows": "Section 1 selected, its preview showing the class site",
+   "labels": [
+    "1. Section 1",
+    "2. Preview",
+    "3. Deploy"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "quick-start-6": {
+   "page": "quick-start",
+   "shows": "The Deploy classes dated later? sheet for a new ready-made course's section",
+   "labels": [
+    "Ticked: deployed",
+    "Unticked: hidden"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "quick-start-7": {
+   "page": "quick-start",
+   "shows": "The finished deploy to a folder, with Open in Browser",
+   "labels": [
+    "Deployed to a folder",
+    "Open in Browser"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "quick-start-8": {
+   "page": "quick-start",
+   "shows": "The browser showing the folder's site",
+   "labels": [
+    "The site, served from the folder"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "undo-1": {
+   "page": "undo",
+   "shows": "The Edit menu open, with Undo naming the last action",
+   "labels": [
+    "Undo names the action",
+    "Redo"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "undo-2": {
+   "page": "undo",
+   "shows": "The question asked after an Undo when the website still shows what was undone",
+   "labels": [
+    "Deploy",
+    "Cancel"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "roll-over-1": {
+   "page": "roll-over",
+   "shows": "The choice of website address for the new class",
+   "labels": [
+    "A new address",
+    "The same address"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "roll-over-2": {
+   "page": "roll-over",
+   "shows": "The last step before a section is rolled over",
+   "labels": [
+    "Website",
+    "Published pages",
+    "Scheduled deploy",
+    "Roll Over"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "roll-over-3": {
+   "page": "roll-over",
+   "shows": "The question asked after Undo when the new website had been deployed",
+   "labels": [
+    "Keep Website",
+    "Delete Website"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "right-click-menus-1": {
+   "page": "right-click-menus",
+   "shows": "The menu that opens on a course row in the sidebar",
+   "labels": [
+    "A course",
+    "Back Up Now"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "right-click-menus-2": {
+   "page": "right-click-menus",
+   "shows": "The menu that opens on a section row in the sidebar",
+   "labels": [
+    "A section",
+    "Publish Pages\u2026"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "open-in-browser-1": {
+   "page": "open-in-browser",
+   "shows": "The notice in the section window while its deployed folder is open in the browser",
+   "labels": [
+    "Stop"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "open-in-browser-2": {
+   "page": "open-in-browser",
+   "shows": "A section's site open in the browser",
+   "labels": [
+    "The site"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "set-up-assistant-1": {
+   "page": "set-up-assistant",
+   "shows": "The Other Assistants pane of Settings",
+   "labels": [
+    "Set Up\u2026"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "set-up-assistant-2": {
+   "page": "set-up-assistant",
+   "shows": "The question asked before an assistant is downloaded",
+   "labels": [
+    "Download and Set Up"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "set-up-assistant-3": {
+   "page": "set-up-assistant",
+   "shows": "An assistant that is set up, in the Other Assistants pane",
+   "labels": [
+    "Remove\u2026"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "handouts-with-assistant-1": {
+   "page": "handouts-with-assistant",
+   "shows": "An assistant asked for a handout",
+   "labels": [
+    "The request"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "waiting_on": "#859",
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "handouts-with-assistant-2": {
+   "page": "handouts-with-assistant",
+   "shows": "The finished handout and its answer key",
+   "labels": [
+    "Handout",
+    "Answer key"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "waiting_on": "#859",
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "subject-computer-studies-1": {
+   "page": "subject-computer-studies",
+   "shows": "A page of ICS3U with a Python program students can run",
+   "labels": [
+    "Run",
+    "Output"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "subject-computer-studies-2": {
+   "page": "subject-computer-studies",
+   "shows": "A page of ICD2O with a program shown in colour",
+   "labels": [
+    "Code in colour"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
+  },
+  "subject-computer-studies-3": {
+   "page": "subject-computer-studies",
+   "shows": "A page of ICS4U with a long block of text that wraps",
+   "labels": [
+    "Wrapped text"
+   ],
+   "expectText": [],
+   "awaiting_capture": true,
+   "setup": "",
+   "windows": null,
+   "raw": false
   }
  }
 }
