@@ -208,9 +208,9 @@ struct FactsQuestionSheet: View {
                         goAhead()
                     } label: {
                         Text(question.action)
-                            .frame(maxWidth: hasThreeButtons ? nil : .infinity)
+                            .frame(maxWidth: goingAheadIsAsWideAsItsWords ? nil : .infinity)
                     }
-                    .fixedSize(horizontal: hasThreeButtons, vertical: false)
+                    .fixedSize(horizontal: goingAheadIsAsWideAsItsWords, vertical: false)
                     .defaultButton(isEnabled: true)
                     .accessibilityIdentifier("\(identifier)GoAhead")
                 } else {
