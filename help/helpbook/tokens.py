@@ -41,9 +41,8 @@ SWIFT_SOURCES = Path("mac-app") / "QuartzTeachers"
 
 
 # The word for the reader's computer, by the platform a passage is rendered
-# for (#898). The build has no Windows form yet: the Mac book and the web copy
-# both say "Mac", and "PC" is filled only inside a {{windows}} run. A Windows
-# form of the build passes "windows" as its platform and gets "PC" from here.
+# for (#898): "Mac" in the Mac book and the web copy, "PC" in the Windows form
+# (#886) and inside a {{windows}} run of the web copy.
 MACHINE_TOKEN = "{{machine}}"
 MACHINE_WORDS: Dict[str, str] = {"mac": "Mac", "web": "Mac", "windows": "PC"}
 

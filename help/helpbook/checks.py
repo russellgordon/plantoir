@@ -96,6 +96,8 @@ def check_scenes(source: HelpSource) -> None:
             problems.fail(file, None, scene_id + " names page " + repr(scene.get("page")) + ", which is not in the outline")
         elif scene_id not in page.scene_ids:
             problems.fail(file, None, scene_id + " is not in the sceneIds of page " + page.id)
+        if scene.get("windows") is not None and scene.get("windows") is not True:
+            problems.fail(file, None, scene_id + ": windows is null, or true once its two Windows pictures are in help/pictures/windows/")
         waiting_on = scene.get("waiting_on")
         if waiting_on is not None and re.match(r"^#\d+$", str(waiting_on)) is None:
             problems.fail(file, None, scene_id + ": waiting_on is \"#<issue>\" or absent")

@@ -16660,8 +16660,7 @@ which is still open. The `windows` issue for #833 lists them.
 format, `outline.json`, the checks and the builder (`help/build_help.py`,
 standard library only, Python 3.9 syntax), owned by the Mac's #839 and
 explained in `help/README.md`. Windows' Help is built in pieces, in the order
-the v2.0.0 run's plan review set (its "amended split", which #886 records);
-886a is the only one landed.
+the v2.0.0 run's plan review set (its "amended split", which #886 records).
 
 ### 886a: the Help build and its tests work on Windows, and the suite runs them
 
@@ -16746,12 +16745,7 @@ already runs it on the real `help/` in the gate.
 
 ### What follows 886a, and what each waits for
 
-- **886b**, after the Mac's pages branch merged (it has, by 86ae77e53):
-  `--windows` and `--release-windows` in the shared builder, on the pages'
-  `{{machine}}` token; a token with no Windows column renders a visible
-  placeholder and is counted, never failed, so a Mac merge cannot red
-  Windows' build; `{{say:}}` fills `{machine}` and the word check reads the
-  rendered Windows HTML.
+- **886b** is built: the next section.
 - **886c**, after #790's 790b (`GuardedSite`, its proxied environment and
   the headless probe): the Help window, `Help.Open(pageId, from)`, Help ▸
   Plantoir Help and F1, the bundle target and its prerequisite, the trail
@@ -16762,6 +16756,26 @@ already runs it on the real `help/` in the gate.
 - **886e**: Help buttons on dialogs from the outline's `opensFrom`.
 - **886f**, last before the cut: Windows' own pictures at 200%, and Help's
   lines in the one Narrator sitting.
+
+### 886b: the Windows form of Help, carried beside Plantoir.exe
+
+`build_help.py --windows` writes every page in Windows' words
+(`help/README.md` → "The Windows form"), and `Plantoir.csproj` runs it with
+the runtime's own Python: `BuildPlantoirHelp` after a build, when Help's
+sources, the contracts or the mac's menu golden changed, into `$(TargetDir)Help`,
+and `PublishPlantoirHelp` after every publish, into the publish folder. The
+installer and the zip take that folder whole, so both carry it and
+`installer.iss` names no Help file. With no runtime fetched the build leaves
+it out, as it does the runtime, and `publish.ps1` refuses the bundle. Its
+`-Sign` first asks `--release-windows`, before the long build, so a signed
+release cannot carry a page with a missing name, a Mac word or a page still
+being written. The menu bar's paths and keys on the pages are held to
+`MainWindow.Menus.cs` and `SubjectMenuLayout` by `HelpMenuWordsTests`; a menu
+item renamed here is renamed in `help/menu-paths.json` in the same commit.
+Rejected: committing the built folder (it would go stale silently); building
+it only in `publish.ps1` (a developer's build would then have no Help to
+open); failing the app's build on a missing name (a page written on the mac
+would stop every Windows build).
 
 ## The launchers refuse an overlapping build (#828, mac #729), and #835's scheduled-deploy words (#854, #868)
 

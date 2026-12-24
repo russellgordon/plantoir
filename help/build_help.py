@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Builds Plantoir Help from help/: checks it, writes the Mac Help book, writes
-the web copy, or serves a built web copy. help/README.md explains the format.
+the web copy, writes the Windows app's Help, or serves a built web copy. help/README.md explains the format.
 
     /usr/bin/python3 -I -B help/build_help.py --check
     /usr/bin/python3 -I -B help/build_help.py --mac <out>/Plantoir.help [--app-version 2.0.0]
     /usr/bin/python3 -I -B help/build_help.py --web <out>
     /usr/bin/python3 -I -B help/build_help.py --release-web <out>
+    /usr/bin/python3 -I -B help/build_help.py --windows <out>
+    /usr/bin/python3 -I -B help/build_help.py --release-windows <out>
     /usr/bin/python3 -I -B help/build_help.py --serve <out>
 
 Every command but --serve runs every check first and exits 1 on any failure;
@@ -35,6 +37,7 @@ from helpbook.problems import HelpError, Problems  # noqa: E402
 from helpbook.render import HelpSource, PageRenderer, pages_in_form  # noqa: E402
 from helpbook.serve import serve  # noqa: E402
 from helpbook.web import build_web, web_page_ids  # noqa: E402
+from helpbook.windowsbook import build_windows, render_windows, what_windows_owes  # noqa: E402
 
 
 def parse_arguments(arguments: List[str]) -> argparse.Namespace:
@@ -44,6 +47,8 @@ def parse_arguments(arguments: List[str]) -> argparse.Namespace:
     commands.add_argument("--mac", metavar="OUT", help="write the Help book (…/Plantoir.help)")
     commands.add_argument("--web", metavar="OUT", help="write the web copy")
     commands.add_argument("--release-web", metavar="OUT", help="write the web copy, refusing any stub or placeholder")
+    commands.add_argument("--windows", metavar="OUT", help="write the Windows app's Help folder")
+    commands.add_argument("--release-windows", metavar="OUT", help="write the Windows app's Help folder, refusing any name with no Windows words, any Mac word and any stub")
     commands.add_argument("--serve", metavar="OUT", help="serve a built web copy on 127.0.0.1 and print the address")
     parser.add_argument("--app-version", default="0", help="the app's version, for the book's Info.plist")
     # For the tests: another help folder and repository (fixtures).
@@ -67,8 +72,9 @@ def print_findings(problems: Problems) -> None:
 
 def check_windows_pages(source: HelpSource) -> None:
     """Renders the pages that are for Windows and not for the Mac, and keeps
-    nothing: no Windows form is built yet (#886), and a page no form renders
-    would have its tokens, links and pictures checked by nobody."""
+    nothing: it is how report_windows_gaps, which is about the passages the
+    PAGES mark as Windows', hears of a gap on one. The whole Windows form is
+    rendered after it (helpbook/windowsbook.py), with its own list of gaps."""
     renderer = PageRenderer(source, "windows", pages_in_form(source, "windows"))
     for page in source.pages:
         if page.words_platform == "windows":
@@ -77,8 +83,9 @@ def check_windows_pages(source: HelpSource) -> None:
 
 def report_windows_gaps(source: HelpSource) -> None:
     """A token in a Windows passage whose Windows column is empty is a warning
-    while no reader sees the passage (a run is hidden on the web copy, and the
-    Windows form is not built), and a failure on a page the web copy shows."""
+    while no reader sees the passage (a run is hidden on the web copy, and
+    --release-windows refuses the gap), and a failure on a page the web copy
+    shows."""
     shown_files: List[str] = []
     for page in source.pages:
         if page.words_platform == "windows" and page.in_form("web"):
@@ -117,6 +124,9 @@ def main(arguments: Optional[List[str]] = None) -> int:
         web_renderer.render_all()
         check_windows_pages(source)
         report_windows_gaps(source)
+        # Rendered whatever is being built, so a page can never ship to one
+        # platform with the other platform's form of it broken (#886).
+        windows_renderer, windows_gaps = render_windows(source)
         source.registries.report_unused(problems)
         # What only the web copy may not say stops --web and --release-web, and
         # is a warning elsewhere, so the Xcode build is never failed by it.
@@ -147,6 +157,9 @@ def main(arguments: Optional[List[str]] = None) -> int:
         + str(len(problems.failures)) + " failures"
     )
     print(summary)
+    windows_owed: List[str] = what_windows_owes(source, windows_renderer, windows_gaps)
+    if options.mac is None and len(windows_owed) > 0:
+        print("Windows' Help: " + str(len(windows_owed)) + " things to finish before a release (--release-windows lists them)")
     if problems.has_failures():
         return 1
 
@@ -157,6 +170,10 @@ def main(arguments: Optional[List[str]] = None) -> int:
             print(build_web(source, web_renderer, Path(options.web).resolve(), release=False))
         elif options.release_web is not None:
             print(build_web(source, web_renderer, Path(options.release_web).resolve(), release=True))
+        elif options.windows is not None:
+            print(build_windows(source, windows_renderer, Path(options.windows).resolve(), []))
+        elif options.release_windows is not None:
+            print(build_windows(source, windows_renderer, Path(options.release_windows).resolve(), windows_owed))
     except HelpError as error:
         print("FAILED: " + str(error))
         return 1
