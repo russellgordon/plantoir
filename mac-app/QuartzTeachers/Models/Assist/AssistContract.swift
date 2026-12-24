@@ -858,6 +858,11 @@ enum AssistContract {
             "menuHideButton": AssistWording.menuHideButton,
             "menuReDateButton": AssistWording.menuReDateButton,
             "menuMakeRoomButton": AssistWording.menuMakeRoomButton,
+            // Make Room's table (#1151).
+            "menuMakeRoomNewPage": AssistWording.menuMakeRoomNewPage,
+            "menuMakeRoomBecomes": AssistWording.menuMakeRoomBecomes("{page}"),
+            "menuMakeRoomLinks": AssistWording.menuMakeRoomLinks(2),
+            "menuMakeRoomLinksOneLink": AssistWording.menuMakeRoomLinks(1),
             "menuCancelButton": AssistWording.menuCancelButton,
             "menuDoneButton": AssistWording.menuDoneButton,
             // The Section menu's plan table (#524): the line above it, its
