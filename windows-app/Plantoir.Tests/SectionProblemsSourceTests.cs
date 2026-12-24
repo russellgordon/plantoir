@@ -183,7 +183,7 @@ public sealed class SectionProblemsSourceTests
         Assert.DoesNotContain("SectionProblems.ReloadA", sidebar);
         int rowStart = sidebar.IndexOf("public sealed class SidebarRow", StringComparison.Ordinal);
         string row = sidebar[rowStart..sidebar.IndexOf("public sealed partial class SidebarPane", rowStart, StringComparison.Ordinal)];
-        Assert.Contains("PublishStopped is not null || HasProblems ? Visibility.Visible : Visibility.Collapsed;", row);
+        Assert.Contains("PublishStopped is not null || HasProblems || PlansStillOpen is not null ? Visibility.Visible : Visibility.Collapsed;", row);
         Assert.Contains("$\"problemsBadge-{CourseCode}-section{SectionNumber}\"", row);
         string xaml = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml"));
         // The row's help text holds the warning's words (and, on a course, the work under way: #899 19b review 1, LOW 5).

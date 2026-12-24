@@ -1,0 +1,312 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Plantoir.Core.Models;
+
+/// <summary>
+/// One school year's record of what is shared, <c>plans-&lt;year&gt;.json</c>
+/// (<c>unitPlanning.share.markerFile</c>), as <c>share_plan.py</c> wrote it.
+/// The bar shows what it says and nothing it remembers itself.
+/// </summary>
+public sealed record PlanShareMarker(int Year, JsonObject Data)
+{
+    // MARK: - Computed properties
+
+    public string YearLabel => PlanSharing.YearLabel(Year);
+    public string Address => Text("address");
+    public bool IsProtected => Truth("protected");
+
+    /// <summary>Whether the teacher last asked for a password, proved or not.</summary>
+    public bool AskedForProtection => Text("asked") == "protected" || IsProtected;
+
+    public bool FailClosed => Truth("failClosed");
+    public int AnswerKeysLeftOut => Number("answerKeysLeftOut");
+    public bool NewPasswordWaiting => Truth("newPasswordWaiting");
+    public PlanShareBar Bar => PlanSharing.Bar(Data, null);
+
+    /// <summary>When it was last shared, in this computer's time; null when the marker does not say.</summary>
+    public DateTime? LastShared =>
+        DateTimeOffset.TryParse(Text("lastShared"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset when)
+            ? when.LocalDateTime : null;
+
+    /// <summary>Whether a notice says the plans may still be open.</summary>
+    public bool MayStillBeOpen => Bar is PlanShareBar.Stopping or PlanShareBar.StopNotChecked or PlanShareBar.StillOpen;
+
+    // MARK: - Functions
+
+    public string Text(string key) => Data[key] is JsonValue value && value.TryGetValue(out string? text) ? text ?? "" : "";
+    public bool Truth(string key) => Data[key] is JsonValue value && value.TryGetValue(out bool answer) && answer;
+    public int Number(string key) => Data[key] is JsonValue value && value.TryGetValue(out int number) ? number : 0;
+
+    /// <summary>The marker in a file's bytes; null when it is none, or has no address yet.</summary>
+    public static PlanShareMarker? From(byte[] contents, int year)
+    {
+        if (PlanSharing.ObjectIn(contents) is not { } data) return null;
+        var marker = new PlanShareMarker(year, data);
+        return marker.Address.Length == 0 ? null : marker;
+    }
+}
+
+/// <summary>A banner on the share bar, and what the dialog says when a share ends the same way.</summary>
+/// <param name="TryAgain">What its Try Again does; null for no such button.</param>
+/// <param name="IsCaution">Whether it wears the caution's symbol: all but the one that says Plantoir is waiting.</param>
+public sealed record PlanShareNotice(string Title, IReadOnlyList<string> Lines, PlanShareChoice? TryAgain, bool IsCaution);
+
+/// <summary>The files a share leaves, read; and the notices, questions and lines drawn from them.</summary>
+public static partial class PlanSharing
+{
+    // MARK: - Stored properties
+
+    private static readonly Regex MarkerName = new(@"^plans-([0-9]{4})\.json\z", RegexOptions.CultureInvariant);
+
+    // MARK: - The files
+
+    /// <summary>
+    /// "2026-27", with a plain hyphen (<c>schoolYear</c>): it is the label in
+    /// the address, not <see cref="SchoolYear.Label"/>'s with its en dash.
+    /// </summary>
+    public static string YearLabel(int year) => $"{Written(year)}-{((year + 1) % 100).ToString("D2", CultureInfo.InvariantCulture)}";
+
+    public static string MarkerPath(string courseFolder, int year) =>
+        Path.Combine(courseFolder, MarkerFolderName, $"plans-{year.ToString(CultureInfo.InvariantCulture)}.json");
+
+    /// <summary>As <see cref="ReadSharing"/>, byte for byte.</summary>
+    public static byte[] ReadSharingBytes(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var contents = new MemoryStream();
+        stream.CopyTo(contents);
+        return contents.ToArray();
+    }
+
+    internal static byte[]? BytesOrNull(string path)
+    {
+        try { return ReadSharingBytes(path); }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    internal static JsonObject? ObjectIn(byte[] contents)
+    {
+        try
+        {
+            if (JsonNode.Parse(contents) is not JsonObject found) return null;
+            _ = found.Count;   // a key written twice throws here, not in a reader
+            return found;
+        }
+        catch (Exception problem) when (problem is JsonException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Every school year this course shares, newest first. Only
+    /// <c>plans-&lt;four digits&gt;.json</c>: one a reference copy moved aside
+    /// is no year still shared.
+    /// </summary>
+    public static IReadOnlyList<PlanShareMarker> Markers(string courseFolder)
+    {
+        var found = new List<PlanShareMarker>();
+        string[] files;
+        try { files = Directory.GetFiles(Path.Combine(courseFolder, MarkerFolderName)); }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { return found; }
+        foreach (string file in files)
+        {
+            Match name = MarkerName.Match(Path.GetFileName(file));
+            if (!name.Success || BytesOrNull(file) is not { } contents) continue;
+            int year = int.Parse(name.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (PlanShareMarker.From(contents, year) is { } marker) found.Add(marker);
+        }
+        found.Sort((one, other) => other.Year.CompareTo(one.Year));
+        return found;
+    }
+
+    /// <summary>
+    /// Writes a whole marker by a temporary file beside it and a replace, so a
+    /// reader never meets half of one. False when it could not be.
+    /// </summary>
+    internal static bool WriteMarker(string path, JsonObject marker)
+    {
+        string temporary = Path.Combine(Path.GetDirectoryName(path)!, "." + Path.GetFileName(path) + ".app.tmp");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(temporary, marker.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporary, path, overwrite: true);
+            return true;
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(temporary); }
+            catch (Exception left) when (left is IOException or UnauthorizedAccessException) { }
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Writes the places the teacher settled into the year's marker before the
+    /// share's question is answered (<c>rememberedChoices</c>): every other key
+    /// stays as found. False when it could not be written, and the share must
+    /// then not be told yes.
+    /// </summary>
+    public static bool WriteChoices(string courseFolder, PlanShareTables tables)
+    {
+        if (tables.Lists.Year <= 0) return false;
+        string path = MarkerPath(courseFolder, tables.Lists.Year);
+        JsonObject marker = new();
+        if (File.Exists(path))
+        {
+            if (BytesOrNull(path) is not { } contents || ObjectIn(contents) is not { } found) return false;
+            marker = found;
+        }
+        var previous = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (marker["documents"] is JsonObject earlier)
+        {
+            foreach (var (place, where) in earlier)
+            {
+                if (where is JsonValue value && value.TryGetValue(out string? text)) previous[place] = text;
+            }
+        }
+        var choices = new JsonObject();
+        foreach (var (place, where) in tables.ChoicesToWrite(previous)) choices[place] = where;
+        marker["documents"] = choices;
+        return WriteMarker(path, marker);
+    }
+
+    // MARK: - What the bar says
+
+    /// <summary>
+    /// A school year's banner, or null (#1087). An earlier year is never shared
+    /// again, so its banner has no Try Again that would.
+    /// </summary>
+    public static PlanShareNotice? Notice(PlanShareMarker marker, bool isStoppingNow, bool isEarlierYear)
+    {
+        if (isStoppingNow)
+            return new PlanShareNotice(PlanSharingWording.StoppingTitle, new[] { PlanSharingWording.StoppingMessage }, null, IsCaution: false);
+        return marker.Bar switch
+        {
+            PlanShareBar.Stopping => new PlanShareNotice(PlanSharingWording.StopUnconfirmedTitle,
+                new[] { PlanSharingWording.StopUnconfirmedMessage, PlanSharingWording.StopUnconfirmedAdvice }, PlanShareChoice.Stop, true),
+            PlanShareBar.StopNotChecked => new PlanShareNotice(PlanSharingWording.StopUnconfirmedTitle,
+                new[] { PlanSharingWording.StopNotCheckedMessage, PlanSharingWording.StopUnconfirmedAdvice }, PlanShareChoice.Stop, true),
+            PlanShareBar.StillOpen => new PlanShareNotice(PlanSharingWording.StillOpenTitle,
+                new[] { PlanSharingWording.StillOpenMessage, PlanSharingWording.StillOpenAdvice },
+                isEarlierYear ? null : PlanShareChoice.ShareAgain, true),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// What the dialog says when a run ends with an address still open
+    /// (<c>stillOpenSheet</c>), or null: the banner's words, but the line that
+    /// names Try Again, whose button is right there.
+    /// </summary>
+    public static PlanShareNotice? SheetNotice(string courseFolder, int year)
+    {
+        foreach (PlanShareMarker marker in Markers(courseFolder))
+        {
+            if (marker.Year != year) continue;
+            if (Notice(marker, isStoppingNow: false, isEarlierYear: false) is not { } notice) return null;
+            if (notice.TryAgain != PlanShareChoice.Stop) return notice;
+            return notice with { Lines = new[] { notice.Lines[0], PlanSharingWording.KeepsChecking } };
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// What is said while a stopped share could not be put back: the cause and
+    /// the advice in the dialog, on the bar only what may be open. Its Try
+    /// Again puts it back, so it names no choice. Cloudflare is not the cause
+    /// when the launcher itself could not start, whose own words follow.
+    /// </summary>
+    public static PlanShareNotice NotPutBackNotice(bool askedForProtection, bool inTheSheet, bool cloudflareIsTheCause = true)
+    {
+        var lines = new List<string> { askedForProtection ? PlanSharingWording.NotPutBackPassword : PlanSharingWording.NotPutBackOpen };
+        if (inTheSheet)
+        {
+            if (cloudflareIsTheCause) lines.Add(PlanSharingWording.NotPutBackAdvice);
+            lines.Add(PlanSharingWording.NotPutBackKeepsTrying);
+        }
+        else
+        {
+            lines.Add(PlanSharingWording.NotPutBackKeepsTryingInTheTab);
+        }
+        return new PlanShareNotice(PlanSharingWording.NotPutBackTitle, lines, null, IsCaution: true);
+    }
+
+    /// <summary>Whether the bar says that the last share did not finish: one put back that nobody cancelled.</summary>
+    public static bool SaysTheLastShareDidNotFinish(PlanShareBefore? before) =>
+        before is { Phase: PlanSharePhase.PutBack, WasCancelled: false };
+
+    /// <summary><c>courseRowMark</c>: the newest school year that may still be open, or null.</summary>
+    public static int? NewestYearStillOpen(IEnumerable<PlanShareMarker> markers)
+    {
+        int? newest = null;
+        foreach (PlanShareMarker marker in markers)
+        {
+            if (marker.MayStillBeOpen && marker.Year > (newest ?? 0)) newest = marker.Year;
+        }
+        return newest;
+    }
+
+    /// <summary>What a flood of requests does to a protected address; null for one open to anyone.</summary>
+    public static string? FloodSentence(PlanShareMarker marker) =>
+        !marker.IsProtected ? null : marker.FailClosed ? PlanSharingWording.FloodClosed : PlanSharingWording.FloodOpen;
+
+    /// <summary><c>warningCases</c>: whether the public-address question comes before this choice's share.</summary>
+    public static bool Warns(bool? markerAskedForProtection, PlanShareChoice choice) => choice switch
+    {
+        PlanShareChoice.RemovePassword => true,
+        PlanShareChoice.ShareOpen => markerAskedForProtection is null,
+        _ => false,
+    };
+
+    /// <summary>The lines under the dialog's title while a share runs or is put back (<c>stopPutsBack.steps</c>).</summary>
+    public static IReadOnlyList<string> StatusLines(IReadOnlyList<PlanShareStep> steps, bool isPuttingBack)
+    {
+        if (isPuttingBack)
+        {
+            return steps.Contains(PlanShareStep.NewVersionWasLive)
+                ? new[] { PlanSharingWording.PuttingBack, PlanSharingWording.PuttingBackMinute }
+                : new[] { PlanSharingWording.PuttingBack };
+        }
+        if (steps.Contains(PlanShareStep.ClosingOlderCopy)) return new[] { PlanSharingWording.ClosingOlderCopy };
+        if (steps.Contains(PlanShareStep.Sending)) return new[] { PlanSharingWording.SendingThePlans };
+        return Array.Empty<string>();
+    }
+
+    // MARK: - The questions
+
+    /// <summary><c>warningSheet</c>: the answer-key row only when a key sits in Shared.</summary>
+    public static FactsQuestion WarningQuestion(int shared, int heldBack, int keysInShared)
+    {
+        var rows = new List<FactsQuestionRow>
+        {
+            new(PlanSharingWording.CrawlerRowLabel, PlanSharingWording.CrawlerRowValue),
+            new(PlanSharingWording.DocumentsRowLabel, PlanSharingWording.DocumentsRowValue
+                .Replace("{shared}", Written(shared)).Replace("{heldBack}", Written(heldBack))),
+        };
+        if (keysInShared > 0)
+            rows.Add(new(PlanSharingWording.AnswerKeysRowLabel, PlanSharingWording.AnswerKeysRowValue.Replace("{n}", Written(keysInShared))));
+        rows.Add(new(PlanSharingWording.PasswordRowLabel, PlanSharingWording.PasswordRowValue));
+        return new FactsQuestion(PlanSharingWording.CrawlerWarningTitle, PlanSharingWording.CrawlerWarningMessage, rows,
+                                 PlanSharingWording.ShareAnyway, StopQuestionWording.CancelButton);
+    }
+
+    /// <summary><c>changePasswordCases</c>: the earlier-years row only while an earlier year is still shared.</summary>
+    public static FactsQuestion NewPasswordQuestion(bool earlierYearShared)
+    {
+        var rows = new List<FactsQuestionRow>
+        {
+            new(PlanSharingWording.AskedForNowLabel, PlanSharingWording.AskedForNowValue),
+            new(PlanSharingWording.WhatChangesItLabel, PlanSharingWording.WhatChangesItValue),
+        };
+        if (earlierYearShared) rows.Add(new(PlanSharingWording.EarlierYearsLabel, PlanSharingWording.EarlierYearsValue));
+        return new FactsQuestion(PlanSharingWording.NewPasswordSavedTitle, PlanSharingWording.NewPasswordSavedMessage, rows,
+                                 PlanSharingWording.ShareAgain, PlanSharingWording.Later);
+    }
+
+    public static string Written(int number) => number.ToString(CultureInfo.InvariantCulture);
+}

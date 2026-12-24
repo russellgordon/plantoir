@@ -580,7 +580,6 @@ internal static class NamedGapLedger
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
     private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
     private const string Reason823 = "making a course straight onto the reference shelf and importing a backup or archive zip are #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";
-    private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
     private const string Reason826 = "replacing a reference course is #826's piece of v2.0.0, not built here yet";
     private const string Reason827 = "the groups a teacher makes on the reference shelf are #827's piece of v2.0.0, not built here yet";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
@@ -654,8 +653,6 @@ internal static class NamedGapLedger
         Owed(PlanAUnitButtons, 884, V200, Reason884, "copilot"),
         Owed(ActivityTrailEvents, 811, V200, Reason811,
              "looked at a section's curriculum coverage", "asked to make a section's coverage map again"),
-        Owed(ActivityTrailEvents, 824, V200, Reason824,
-             "unit plans shared", "unit plan share refused", "unit plan sharing stopped", "unit plan password changed"),
 
         // ---- step 0: assist-wording.json → wording. #828's
         // deployRefusedWhileItsSectionIsBeingBuilt and #854's two sentences
@@ -664,11 +661,6 @@ internal static class NamedGapLedger
 
         // ---- step 0: app-rules.json → credentials and launcher flags
         // (#828's --for-deploy landed with 828a)
-        // #992 and #1087 (2026-12-23): what windows-app/notes/824-share-puts-back.md
-        // still owes. The launcher, the credential requests, stopPutsBack,
-        // barCases and planPutBackCases are read since 2026-12-24.
-        Owed(StoppedShareRules, 824, V200, Reason824,
-             "interruptionCases", "watchedAddresses", "lookAgain", "courseRowMark", "stillOpenSheet"),
 
         // ---- step 0: shared-rules.json → deployWhileItsSectionDeploys, and
         // the launcher runner's rows: none held open. #828's fifteen

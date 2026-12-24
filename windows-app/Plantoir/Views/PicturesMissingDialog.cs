@@ -137,7 +137,7 @@ internal static class PicturesMissingDialog
     }
 
     /// <summary>The WinRT clipboard: plain text, flushed so it stays after Plantoir quits; throws while another program holds it.</summary>
-    private sealed class WindowsClipboard : IClipboardWriter
+    internal sealed class WindowsClipboard : IClipboardWriter
     {
         public void Write(string text)
         {

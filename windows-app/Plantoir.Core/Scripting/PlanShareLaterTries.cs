@@ -37,17 +37,19 @@ public sealed class PlanShareLaterTries
 
     /// <summary>
     /// A round now, and another after each <paramref name="rest"/>, until the
-    /// window's folder closes. #1087's look at addresses still open goes after
-    /// each round, and never at a year still due.
+    /// window's folder closes. <paramref name="look"/>, #1087's look at
+    /// addresses still open (<see cref="PlanShareWatcher"/>), goes after each round.
     /// </summary>
     public async Task Watch(string workingFolder, Func<IReadOnlyList<Course>> courses, Func<string> cloudflareAccountID,
-                            CancellationToken closed, Func<CancellationToken, Task>? rest = null)
+                            CancellationToken closed, Func<CancellationToken, Task>? rest = null,
+                            Func<IReadOnlyList<Course>, Task>? look = null)
     {
         bool isTheOpening = true;
         while (!closed.IsCancellationRequested)
         {
             await Round(workingFolder, courses(), cloudflareAccountID(), isTheOpening, closed);
             isTheOpening = false;
+            if (look is not null) await look(courses());
             try
             {
                 await (rest ?? RestBetweenRounds)(closed);

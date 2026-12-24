@@ -1,0 +1,358 @@
+using System.Reflection;
+using System.Text.Json.Nodes;
+using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #824: what a teacher sees of a share of unit plans, against
+/// <c>shared-rules.json</c> → <c>unitPlanning.share</c>: its words, its two
+/// tables, its questions and its notices.
+/// </summary>
+public sealed class PlanShareWindowContractTests : IDisposable
+{
+    // MARK: - Stored properties
+
+    private readonly string _course = Directory.CreateTempSubdirectory("plantoir-824-window").FullName;
+
+    private static JsonNode Share => ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!;
+
+    // MARK: - Functions
+
+    public void Dispose() => Directory.Delete(_course, recursive: true);
+
+    private static T Named<T>(string name) where T : struct, Enum => Enum.Parse<T>(char.ToUpperInvariant(name[0]) + name[1..]);
+
+    private static string? TextOrNull(JsonNode? node) => node?.GetValue<string>();
+
+    /// <summary>The contract writes the Mac's word for the machine; here it is "this computer".</summary>
+    private static string OnWindows(string words) => words.Replace("this Mac", "this computer");
+
+    private void WriteMarker(int year, string json)
+    {
+        string path = PlanSharing.MarkerPath(_course, year);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, json);
+    }
+
+    private static PlanShareDocument Document(string place, string? answerKey = null, string start = "shared") =>
+        PlanShareDocument.From(new JsonObject
+        {
+            ["place"] = place, ["name"] = place.Split('/')[^1], ["unit"] = "unit-1", ["unitOrder"] = 1, ["folder"] = "pdfs", ["kind"] = "PDF",
+            ["answerKey"] = answerKey, ["movable"] = true, ["start"] = start,
+        }.ToJsonString())!;
+
+    private static PlanShareTables Tables(IEnumerable<PlanShareDocument> documents, bool isProtected = false)
+    {
+        PlanShareLists? lists = PlanShareLists.Read($"{PlanShareLists.BeginMarker} 2026 protected:{(isProtected ? "yes" : "no")} tick:no ownFiles:7", null);
+        foreach (PlanShareDocument document in documents)
+        {
+            lists = PlanShareLists.Read(PlanShareLists.DocumentMarker + " " + new JsonObject
+            {
+                ["place"] = document.Place, ["name"] = document.Name, ["unit"] = document.Unit, ["unitOrder"] = document.UnitOrder,
+                ["folder"] = document.Folder, ["kind"] = document.Kind, ["answerKey"] = document.AnswerKey, ["movable"] = document.Movable,
+                ["start"] = PlanShareDocument.NameOf(document.Start),
+            }.ToJsonString(), lists);
+        }
+        lists = PlanShareLists.Read(PlanShareLists.EndMarker, lists);
+        Assert.True(lists!.IsComplete);
+        return new PlanShareTables(lists);
+    }
+
+    // MARK: - The words
+
+    [Fact]
+    public void EveryWordIsTheContracts()
+    {
+        JsonObject words = Share["words"]!.AsObject();
+        foreach (var (key, value) in words)
+        {
+            if (value is not JsonValue || value.GetValueKind() != System.Text.Json.JsonValueKind.String || key == "rule") continue;
+            FieldInfo? field = typeof(PlanSharingWording).GetField(char.ToUpperInvariant(key[0]) + key[1..]);
+            Assert.True(field is not null, "no word here for " + key);
+            string expected = OnWindows(value.GetValue<string>()).Replace("{machine}", "this computer");
+            Assert.True(expected == (string)field!.GetRawConstantValue()!, key);
+        }
+        Assert.Equal(Share["refusals"]!["oldCopyStillThere"]!.ToString(), PlanSharingWording.OldCopyStillThere);
+        Assert.Equal(Share["openShareLists"]!["sheetTitle"]!.ToString(), PlanSharingWording.ListsSheetTitle);
+        Assert.Equal(Share["openShareLists"]!["byName"]!.ToString(), PlanSharingWording.ListsByName);
+        Assert.Equal(Share["openShareLists"]!["shareButton"]!.ToString(), PlanSharingWording.ListsShareButton);
+    }
+
+    [Fact]
+    public void EveryWordOfTheTablesIsTheContracts()
+    {
+        foreach (var (key, value) in Share["wordsForTheTables"]!.AsObject())
+        {
+            if (key == "rule" || value is not JsonValue || value.GetValueKind() != System.Text.Json.JsonValueKind.String) continue;
+            FieldInfo? field = typeof(PlanShareTableWording).GetField(char.ToUpperInvariant(key[0]) + key[1..]);
+            Assert.True(field is not null, "no word here for " + key);
+            Assert.True(value.ToString() == (string)field!.GetRawConstantValue()!, key);
+        }
+    }
+
+    [Fact]
+    public void AYearIsWrittenAsTheAddressWritesIt()
+    {
+        foreach (JsonNode? row in Share["schoolYear"]!["cases"]!.AsArray())
+            Assert.Equal(row!["label"]!.ToString(), PlanSharing.YearLabel(row["year"]!.GetValue<int>()));
+    }
+
+    // MARK: - The tables
+
+    [Fact]
+    public void TheLauncherAsksWhatOnlyTheTablesAnswer()
+    {
+        JsonNode lists = Share["openShareLists"]!;
+        Assert.Equal(lists["markers"]!["begin"]!.ToString(), PlanShareLists.BeginMarker);
+        Assert.Equal(lists["markers"]!["document"]!.ToString(), PlanShareLists.DocumentMarker);
+        Assert.Equal(lists["markers"]!["end"]!.ToString(), PlanShareLists.EndMarker);
+        Assert.True(PlanShareLists.IsTheListsQuestion(lists["question"]!.ToString()));
+        Assert.True(PlanShareLists.IsTheListsQuestion(lists["questionProtected"]!.ToString()));
+        Assert.False(PlanShareLists.IsTheListsQuestion("Username for the unit plans: "));
+        PlanShareTables tables = Tables(new[] { Document("u/pdfs/A.pdf") }, isProtected: true);
+        Assert.Equal((2026, true, 7), (tables.Lists.Year, tables.Lists.IsProtected, tables.Lists.OwnFiles));
+    }
+
+    [Fact]
+    public void AFilterShowsWhatTheContractSays()
+    {
+        JsonNode rules = Share["filterCases"]!;
+        List<PlanShareDocument> documents = rules["documents"]!.AsArray().Select(row => new PlanShareDocument(
+            row!["place"]!.ToString(), row["name"]!.ToString(), row["unit"]!.ToString(), 1, "", row["kind"]!.ToString(),
+            TextOrNull(row["answerKey"]), true, PlanShareTable.Shared)).ToList();
+        foreach (JsonNode? row in rules["cases"]!.AsArray())
+        {
+            IEnumerable<string> shown = documents
+                .Where(document => PlanShareTables.Matches(document, row!["query"]!.ToString(), TextOrNull(row["unit"]), row["keysOnly"]!.GetValue<bool>()))
+                .Select(document => document.Name);
+            Assert.Equal(row!["matches"]!.AsArray().Select(name => name!.ToString()), shown);
+        }
+    }
+
+    [Fact]
+    public void TheHeadersAndTheSentenceCountAsTheContractSays()
+    {
+        JsonNode counts = Share["countCases"]!;
+        foreach (JsonNode? row in counts["cases"]!.AsArray())
+            Assert.Equal(row!["header"]!.ToString(), PlanShareTables.Header(
+                Named<PlanShareTable>(row["table"]!.ToString()), row["shown"]!.GetValue<int>(), row["total"]!.GetValue<int>()));
+        foreach (JsonNode? row in counts["shareCountsCases"]!.AsArray())
+            Assert.Equal(row!["sentence"]!.ToString(), PlanShareTables.ShareCounts(row["shared"]!.GetValue<int>(), row["heldBack"]!.GetValue<int>()));
+    }
+
+    [Fact]
+    public void AMoveActsOnlyOnTheRowsThatShow()
+    {
+        PlanShareTables tables = Tables(new[] { Document("u/pdfs/Quiz 10.pdf"), Document("u/pdfs/Quiz 2.pdf"), Document("u/pdfs/Key.pdf", "hint", "notShared") });
+        Assert.Equal(new[] { "Quiz 2.pdf", "Quiz 10.pdf" }, tables.Showing(PlanShareTable.Shared).Select(document => document.Name));
+        tables.Query = "10";
+        Assert.Equal("1 moved to Not shared.", tables.Move(new[] { "u/pdfs/Quiz 10.pdf", "u/pdfs/Quiz 2.pdf" }, PlanShareTable.NotShared));
+        Assert.Null(tables.Move(new[] { "u/pdfs/Quiz 2.pdf" }, PlanShareTable.NotShared));
+        tables.Query = "";
+        Assert.Equal((1, 2, 0), (tables.SharedCount, tables.HeldBackCount, tables.AnswerKeysInShared));
+        Assert.Equal("1 moved to Shared.", tables.Move(new[] { "u/pdfs/Key.pdf" }, PlanShareTable.Shared));
+        Assert.Equal(1, tables.AnswerKeysInShared);
+        PlanShareDocument key = tables.Lists.Documents[2];
+        Assert.True(tables.Warns(key));
+        Assert.Equal(PlanShareTableWording.NoteOpenKey, tables.Note(key));
+    }
+
+    [Fact]
+    public void AChoiceIsRememberedInTheYearsMarker()
+    {
+        foreach (JsonNode? row in Share["rememberedChoices"]!["cases"]!.AsArray())
+        {
+            JsonObject? before = row!["before"] as JsonObject;
+            WriteMarker(2026, before is null ? "{\"kept\": 5}" : "{\"kept\": 5, \"documents\": " + before.ToJsonString() + "}");
+            PlanShareTables tables = Tables(row["listed"]!.AsArray().Select(place => Document(
+                place!.ToString(), start: before?[place.ToString()]?.ToString() ?? "shared")));
+            foreach (var (place, where) in row["moved"]!.AsObject())
+                Assert.NotNull(tables.Move(new[] { place }, Named<PlanShareTable>(where!.ToString())));
+
+            Assert.True(PlanSharing.WriteChoices(_course, tables), row["name"]!.ToString());
+            JsonObject after = JsonNode.Parse(File.ReadAllText(PlanSharing.MarkerPath(_course, 2026)))!.AsObject();
+            Assert.Equal(5, after["kept"]!.GetValue<int>());
+            Assert.True(JsonNode.DeepEquals(row["after"], after["documents"]), row["name"] + ": " + after["documents"]!.ToJsonString());
+        }
+    }
+
+    [Fact]
+    public void AMarkerThatCannotBeReadIsNotWrittenOver()
+    {
+        WriteMarker(2026, "{ half of a mark");
+        Assert.False(PlanSharing.WriteChoices(_course, Tables(new[] { Document("u/pdfs/A.pdf") })));
+        Assert.Equal("{ half of a mark", File.ReadAllText(PlanSharing.MarkerPath(_course, 2026)));
+    }
+
+    // MARK: - The questions
+
+    [Fact]
+    public void ThePublicAddressIsWarnedOfWhenTheContractSays()
+    {
+        foreach (JsonNode? row in Share["warningCases"]!["cases"]!.AsArray())
+            Assert.True(row!["warn"]!.GetValue<bool>() == PlanSharing.Warns(row["marker"]?.GetValue<bool>(), Named<PlanShareChoice>(row["choice"]!.ToString())),
+                        row.ToJsonString());
+        JsonObject words = Share["words"]!.AsObject();
+        foreach (JsonNode? row in Share["warningSheet"]!["cases"]!.AsArray())
+        {
+            FactsQuestion question = PlanSharing.WarningQuestion(
+                row!["shared"]!.GetValue<int>(), row["heldBack"]!.GetValue<int>(), row["keysInShared"]!.GetValue<int>());
+            Assert.Equal(row["rows"]!.AsArray().Select(key => words[key!.ToString()]!.ToString()), question.Rows.Select(fact => fact.Label));
+            Assert.Equal(row["documentsRow"]!.ToString(), question.Rows[1].Value);
+            if (row["answerKeysRow"] is { } keys) Assert.Equal(keys.ToString(), question.Rows[2].Value);
+        }
+    }
+
+    [Fact]
+    public void AnEarlierYearIsNamedOnlyWhileOneIsShared()
+    {
+        Assert.Equal(2, PlanSharing.NewPasswordQuestion(earlierYearShared: false).Rows.Count);
+        Assert.Equal(PlanSharingWording.EarlierYearsLabel, PlanSharing.NewPasswordQuestion(earlierYearShared: true).Rows[2].Label);
+    }
+
+    [Fact]
+    public void APasswordIsCheckedAsItIsTyped()
+    {
+        JsonNode rules = Share["credential"]!["passwordCheck"]!;
+        foreach (JsonNode? row in rules["cases"]!.AsArray())
+        {
+            string typed = row!["typed"]!.GetValue<string>();
+            PlanPasswordCheck.Problem? expected = TextOrNull(row["problem"]) is { } name ? Named<PlanPasswordCheck.Problem>(name) : null;
+            Assert.True(expected == PlanPasswordCheck.ProblemIn(typed), row.ToJsonString());
+            Assert.True(row["canContinue"]!.GetValue<bool>() == PlanPasswordCheck.CanBeUsed(typed), row.ToJsonString());
+        }
+        foreach (var (name, paragraphs) in rules["words"]!.AsObject())
+            Assert.Equal(paragraphs!.AsArray().Select(words => words!.ToString()), PlanPasswordCheck.Words(Named<PlanPasswordCheck.Problem>(name)));
+    }
+
+    // MARK: - The notices
+
+    private static string MarkerShown(string bar) => bar switch
+    {
+        "stopping" => "{\"address\": \"https://x.pages.dev/\", \"state\": \"stopping\", \"stillOpen\": [\"https://x.pages.dev/\"]}",
+        "stopNotChecked" => "{\"address\": \"https://x.pages.dev/\", \"state\": \"stopping\"}",
+        "stillOpen" => "{\"address\": \"https://x.pages.dev/\", \"state\": \"sending\", \"asked\": \"protected\", \"stillOpen\": [\"https://a.x.pages.dev/\"]}",
+        "unfinished" => "{\"address\": \"https://x.pages.dev/\", \"state\": \"sending\"}",
+        "protected" => "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\", \"protected\": true}",
+        _ => "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\"}",
+    };
+
+    [Fact]
+    public void ACoursesRowIsMarkedForItsNewestYearStillOpen()
+    {
+        foreach (JsonNode? row in Share["courseRowMark"]!["cases"]!.AsArray())
+        {
+            foreach (int year in new[] { 2025, 2026 })
+            {
+                File.Delete(PlanSharing.MarkerPath(EnsureTheFolder(), year));
+                if (row!["markers"]![year.ToString()] is { } bar) WriteMarker(year, MarkerShown(bar.ToString()));
+            }
+            var watcher = new PlanShareWatcher();
+            watcher.Read(_course);
+            string? expected = TextOrNull(row!["year"]) is { } label ? $"The {label} unit plans may still be open. See the Planning tab." : null;
+            Assert.True(expected == watcher.CourseRowMark(_course), row.ToJsonString());
+        }
+    }
+
+    private string EnsureTheFolder()
+    {
+        Directory.CreateDirectory(Path.Combine(_course, PlanSharing.MarkerFolderName));
+        return _course;
+    }
+
+    [Fact]
+    public void ARunThatEndsWithAnAddressOpenSaysTheNoticesWords()
+    {
+        // stillOpenSheet names the words; the test holds them to their keys.
+        string rule = Share["stillOpenSheet"]!["rule"]!.ToString();
+        Assert.Contains("words.keepsChecking after a Stop Sharing and words.stillOpenAdvice after a password", rule);
+
+        WriteMarker(2026, MarkerShown("stopping"));
+        PlanShareNotice stopped = PlanSharing.SheetNotice(_course, 2026)!;
+        Assert.Equal(PlanSharingWording.StopUnconfirmedTitle, stopped.Title);
+        Assert.Equal(new[] { PlanSharingWording.StopUnconfirmedMessage, PlanSharingWording.KeepsChecking }, stopped.Lines);
+        Assert.Equal((PlanShareChoice.Stop, true), (stopped.TryAgain!.Value, stopped.IsCaution));
+
+        WriteMarker(2026, MarkerShown("stillOpen"));
+        PlanShareNotice open = PlanSharing.SheetNotice(_course, 2026)!;
+        Assert.Equal(new[] { PlanSharingWording.StillOpenMessage, PlanSharingWording.StillOpenAdvice }, open.Lines);
+        Assert.Equal(PlanShareChoice.ShareAgain, open.TryAgain);
+        // An earlier year is never shared again.
+        Assert.Null(PlanSharing.Notice(PlanSharing.Markers(_course)[0], isStoppingNow: false, isEarlierYear: true)!.TryAgain);
+
+        WriteMarker(2026, MarkerShown("open"));
+        Assert.Null(PlanSharing.SheetNotice(_course, 2026));
+    }
+
+    [Fact]
+    public void WhatAnInterruptionLeavesIsWhatTheBarShows()
+    {
+        foreach (JsonNode? row in Share["interruptionCases"]!["cases"]!.AsArray())
+        {
+            JsonNode left = row!["marker"]!;
+            var marker = new JsonObject
+            {
+                ["state"] = TextOrNull(left["state"]), ["protected"] = left["protected"]!.GetValue<bool>(),
+                ["address"] = left["address"]!.GetValue<bool>() ? "https://x.pages.dev/" : null,
+            };
+            PlanSharePhase? before = row["then"]!.ToString() switch
+            {
+                "asBefore" => PlanSharePhase.Sending,
+                "finished" => PlanSharePhase.Closing,
+                _ => null,
+            };
+            Assert.True(Named<PlanShareBar>(row["bar"]!.ToString()) == PlanSharing.Bar(marker, before), row["name"]!.ToString());
+        }
+    }
+
+    /// <summary>The parts of stopPutsBack the runner keeps: the record, its phases, the rounds and the three outcomes.</summary>
+    [Fact]
+    public void TheRecordTheRoundsAndTheOutcomesAreTheContracts()
+    {
+        JsonNode putsBack = Share["stopPutsBack"]!;
+        Assert.Equal(PlanShareLaterTries.EveryMinutes, putsBack["laterTries"]!["everyMinutes"]!.GetValue<int>());
+        Assert.Equal(putsBack["beforeFile"]!["path"]!.ToString().Replace("<CODE>", "SNC2D").Replace("<year>", "2026"),
+                     PlanShareBefore.PathFor(Path.Combine("courses", "SNC2D"), 2026).Replace('\\', '/'));
+        Assert.Equal(Enum.GetNames<PlanSharePhase>().OrderBy(name => name, StringComparer.Ordinal),
+                     putsBack["beforeFile"]!["phases"]!.AsObject().Select(phase => char.ToUpperInvariant(phase.Key[0]) + phase.Key[1..])
+                         .OrderBy(name => name, StringComparer.Ordinal));
+        Assert.Equal(new[] { "marker", "notPutBack", "nothingToPutBack", "putBack" },
+                     putsBack["outcomes"]!.AsObject().Select(outcome => outcome.Key).OrderBy(name => name, StringComparer.Ordinal));
+        Assert.Equal(new[] { PlanSharingWording.NotPutBackPassword, PlanSharingWording.NotPutBackAdvice, PlanSharingWording.NotPutBackKeepsTrying },
+                     PlanSharing.NotPutBackNotice(askedForProtection: true, inTheSheet: true).Lines);
+        Assert.Equal(new[] { PlanSharingWording.NotPutBackOpen, PlanSharingWording.NotPutBackKeepsTryingInTheTab },
+                     PlanSharing.NotPutBackNotice(askedForProtection: false, inTheSheet: false).Lines);
+    }
+
+    // MARK: - The trail
+
+    [Theory]
+    [InlineData("PLANTOIR_PLAN_SHARED: AP+CALC 2026 https://x-abcd1234.pages.dev/ protected:yes failClosed:yes answerKeys:in units:3 oldCopies:0 documents:5 heldBack:2",
+        "unit plans shared", "AP CALC · unit plans for 2026-27 shared to Cloudflare Pages, 3 units, with a password, the plans close if flooded, 5 document(s) shared and 2 held back")]
+    [InlineData("PLANTOIR_PLAN_REFUSED: SNC2D notConfirmed", "unit plan share refused",
+        "SNC2D · unit plans not shared: the teacher chose not to share them after reading the lists of files")]
+    [InlineData("PLANTOIR_PLAN_STOPPED: SNC2D 2026 https://x-abcd1234.pages.dev/ unconfirmed", "unit plan sharing stopped",
+        "SNC2D · stopped sharing the 2026-27 unit plans (not confirmed, so the address may still work)")]
+    [InlineData("PLANTOIR_PLAN_PASSWORD_SAVED: SNC2D 2026 waiting", "unit plan password changed",
+        "SNC2D · new password saved for the 2026-27 unit plans, not in use until they are shared again")]
+    public void AMachineLineIsReadIntoTheTrail(string line, string trailEvent, string words)
+    {
+        var (found, said) = PlanShareReport.From(line)!.Value;
+        Assert.Equal(words, said);
+        Assert.DoesNotContain("abcd1234", said);
+        string trail = Path.Combine(_course, "activity.txt");
+        ActivityTrail.SetCustomLogPathForTesting(trail);
+        try { ActivityTrail.Note(found, said); }
+        finally { ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
+        Assert.Contains(trailEvent, File.ReadAllText(trail));
+    }
+
+    [Theory]
+    [InlineData("PLANTOIR_PLAN_STOPPED: ../x 2026 none deleted")]
+    [InlineData("PLANTOIR_PLAN_STOPPED: SNC2D 2026 none vanished")]
+    [InlineData("PLANTOIR_PLAN_REFUSED: SNC2D somethingNew")]
+    [InlineData("Sharing SNC2D's unit plans")]
+    public void AnotherLineLeavesNothingOnTheTrail(string line) => Assert.Null(PlanShareReport.From(line));
+}

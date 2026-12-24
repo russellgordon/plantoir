@@ -46,6 +46,40 @@ public sealed class PlanSharePutBackTests
         Assert.True(share.CancelIsGrey);
     }
 
+    /// <summary>The launcher replaces and deletes the record while Plantoir reads it: a reader never stands in its way.</summary>
+    [Fact]
+    public void ARecordBeingReadCanStillBeReplacedAndDeleted()
+    {
+        string course = Directory.CreateTempSubdirectory("plantoir-824-read").FullName;
+        try
+        {
+            string record = PlanShareBefore.PathFor(course, 2026);
+            Directory.CreateDirectory(Path.GetDirectoryName(record)!);
+            File.WriteAllText(record, "{\"phase\": \"asking\"}");
+            // As share_plan.py holds it for an instant: open to write, shared with everyone.
+            using (var writer = new FileStream(record, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+            {
+                Assert.Equal(PlanSharePhase.Asking, PlanShareBefore.Read(course, 2026)?.Phase);
+                Assert.NotNull(PlanSharing.ReadSharingBytes(record));
+            }
+        }
+        finally
+        {
+            Directory.Delete(course, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TooLateIsNotForgottenWhenTheRecordCannotBeRead()
+    {
+        PlanSharePhase? phase = PlanSharePhase.Closing;
+        var share = new PlanShareProgress(PlanShareChoice.ShareOpen, () => phase);
+        share.Note("PLANTOIR_PLAN_STEP: SNC2D sending");
+        Assert.True(share.CancelIsGrey);
+        phase = null;
+        Assert.True(share.CancelIsGrey);
+    }
+
     [Fact]
     public void APuttingBackGreysCancelAndSaysWhenItFinishesTheWorkInstead()
     {

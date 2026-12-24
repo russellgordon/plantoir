@@ -339,6 +339,55 @@ public sealed class PlanShareRunnerTests : IDisposable
         Assert.Equal(new[] { Held(Shares) }, Calls());
     }
 
+    // MARK: - What is left to tell
+
+    [Fact]
+    public async Task AStopThatWasNotConfirmedSaysSoUntilALookSeesItClosed()
+    {
+        string marker = PlanSharing.MarkerPath(_course, 2026);
+        WriteTheLauncher(
+            "Set-Content -LiteralPath (Join-Path $at 'courses\\" + Code + "\\.cloudflare_sites\\plans-2026.json') -Value '{\"address\": \"https://x.pages.dev/\", \"state\": \"stopping\"}'\n" +
+            "Write-Host 'PLANTOIR_PLAN_STOPPED: " + Code + " 2026 none unconfirmed'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.Stop, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(PlanSharingWording.StopUnconfirmedTitle, runner.StillOpen?.Title);
+            runner.LookAgain();
+            Assert.False(runner.HasNothingToTell, "the marker still says it may be open");
+            File.Delete(marker);
+            runner.LookAgain();
+            Assert.True(runner.HasNothingToTell);
+        });
+        Assert.Contains("(not confirmed, so the address may still work)", File.ReadAllText(_trail));
+    }
+
+    [Fact]
+    public async Task AShareDeclinedAtTheTablesLeavesNothingToTell()
+    {
+        WriteTheLauncher("Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed'\nexit 0\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ShareProtected, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.True(runner.HasNothingToTell);
+        });
+    }
+
+    [Theory]
+    [InlineData("waiting", true)]
+    [InlineData("notShared", false)]
+    public async Task ANewPasswordOffersToShareAgainOnlyWhileThePlansAreShared(string how, bool offers)
+    {
+        WriteTheLauncher("Write-Host 'PLANTOIR_PLAN_PASSWORD_SAVED: " + Code + " 2026 " + how + "'\nexit 0\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.Start(_work, PlanShareChoice.ChangePassword, includeAnswerKeys: false));
+            await runner.Settled;
+            Assert.Equal(offers, runner.OwesTheNewPasswordQuestion);
+        });
+    }
+
     [Fact]
     public async Task ALauncherThatCannotStartGivesTheCourseBack()
     {

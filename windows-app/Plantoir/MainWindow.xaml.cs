@@ -318,6 +318,8 @@ public sealed partial class MainWindow : Window
         SidebarPane.CopyMarkChanged += ActivityChanged;
         SidebarPane.CopyMarkChanged += RestorePaneChanged;
         SidebarPane.CopyMarkChanged += RowWorkChanged;
+        // #1087: a course's plans may still be open, or have been seen closed.
+        Plantoir.Core.Models.PlanShareWatcher.Shared.Changed += RowWorkChanged;
 
         Closed += (_, _) =>
         {
@@ -363,6 +365,7 @@ public sealed partial class MainWindow : Window
             SidebarPane.CopyMarkChanged -= ActivityChanged;
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
             SidebarPane.CopyMarkChanged -= RowWorkChanged;
+            Plantoir.Core.Models.PlanShareWatcher.Shared.Changed -= RowWorkChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
@@ -486,7 +489,9 @@ public sealed partial class MainWindow : Window
             // opening began it.
             await ToolchainReadiness.Ensure(folder, BundledToolchain.Root);
             await Plantoir.Core.Scripting.PlanShareLaterTries.Shared.Watch(
-                folder, () => Workspace.Courses, () => Workspace.Settings.CloudflareAccountId, closed);
+                folder, () => Workspace.Courses, () => Workspace.Settings.CloudflareAccountId, closed,
+                look: courses => Plantoir.Core.Models.PlanShareWatcher.Shared.Round(
+                    folder, courses, new Plantoir.Core.Models.PlanAddressAskingOverHttps(Workspace.Settings.CloudflareAccountId), closed));
         }
         catch (Exception ex) { App.LogDiagnostic($"the watch for stopped shares ended: {ex.Message}"); }
     }
@@ -751,6 +756,7 @@ public sealed partial class MainWindow : Window
                     try
                     {
                         TakeTheGuidanceQuestionDown();
+                        Views.PlanShareDialog.GiveWay(Content.XamlRoot);
                         for (int look = 0; look < 20 && DialogGate.IsOpen(Content.XamlRoot); look++) await Task.Delay(50);
                         var (title, message) = QuitConfirmation.Question(underWay);
                         var rows = QuitConfirmation.Rows(underWay);
@@ -781,6 +787,9 @@ public sealed partial class MainWindow : Window
                         quit = await dialog.ShowAsync() == ContentDialogResult.Primary;
                     }
                     finally { _quitQuestionUp = false; }
+                    // The share of unit plans went on under the question; its
+                    // dialog shows again, on the step it is on now.
+                    if (!quit) Views.PlanShareDialog.ComeBack(Content.XamlRoot);
                     ActivityTrail.Note(ActivityTrail.Event.QuitAskedAboutWorkUnderWay, QuitConfirmation.TrailLine(underWay, quit));
                     if (!quit)
                     {

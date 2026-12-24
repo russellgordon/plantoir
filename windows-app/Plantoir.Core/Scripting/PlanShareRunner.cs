@@ -73,11 +73,6 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     public const string LauncherName = "deploy.ps1";
 
-    // The launcher's last line of each kind of run (unitPlanning.share.markers).
-    private const string SharedPrefix = "PLANTOIR_PLAN_SHARED:";
-    private const string StoppedPrefix = "PLANTOIR_PLAN_STOPPED:";
-    private const string PasswordSavedPrefix = "PLANTOIR_PLAN_PASSWORD_SAVED:";
-
     private static readonly object s_gate = new();
     private static readonly List<PlanShareRunner> s_sharesUnderWay = new();
 
@@ -97,6 +92,30 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     /// <summary>The last start did not begin because the course was in use: <c>unitPlanning.share.words.courseBusy</c>.</summary>
     public bool CourseWasBusy { get; private set; }
+
+    /// <summary>The documents the launcher listed, before its question about them.</summary>
+    public PlanShareLists? Lists { get; private set; }
+
+    /// <summary>
+    /// What the run ended with still open (<c>stillOpenSheet</c>); null when
+    /// nothing is, and again once a look has seen it closed.
+    /// </summary>
+    public PlanShareNotice? StillOpen { get; private set; }
+
+    /// <summary>What could not be put back asked for a password: what is said may be open depends on it.</summary>
+    public bool WhatIsNotPutBackAskedForProtection { get; private set; }
+
+    /// <summary>A Change Password saved a new password for plans that are shared: Share Again is offered.</summary>
+    public bool OwesTheNewPasswordQuestion => Ending == PlanShareEnding.Finished && Choice == PlanShareChoice.ChangePassword && _newPasswordWaits;
+
+    /// <summary>Nothing of the run is left to tell a teacher: whatever shows it closes by itself.</summary>
+    public bool HasNothingToTell =>
+        Ending is PlanShareEnding.NothingChanged or PlanShareEnding.PutBack || _wasDeclined && Ending == PlanShareEnding.Finished || _isTold;
+
+    private bool _saysAnAddressMayBeOpen;
+    private bool _newPasswordWaits;
+    private bool _wasDeclined;
+    private bool _isTold;
 
     private PlanShareStopping _stopping = PlanShareStopping.No;
 
@@ -145,6 +164,15 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
 
     /// <summary>Whether Cancel is grey.</summary>
     public bool CancelIsGrey => Stopping is PlanShareStopping.EndingTheRun or PlanShareStopping.PuttingBack || _progress.CancelIsGrey;
+
+    /// <summary>What is being done, under the dialog's title (<c>stopPutsBack.steps</c>).</summary>
+    public IReadOnlyList<string> StatusLines => PlanSharing.StatusLines(
+        Steps, isPuttingBack: !IsPastTakingBack
+            && (Stopping is PlanShareStopping.EndingTheRun or PlanShareStopping.PuttingBack || _progress.ThisRunPutsBack));
+
+    /// <summary>Whether a later try has this course now, so that Try Again could not start.</summary>
+    public bool ALaterTryHasTheCourse =>
+        Work is { } work && string.Equals(PlanShareLaterTries.Shared.CourseFolder, work.CourseFolder, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Done once nothing more follows the last start; never fails because a run did.</summary>
     public Task Settled => _settled;
@@ -204,6 +232,31 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         if (!TakeTheCourse(work, IsAShare ? Choice : PlanShareChoice.ShareAgain)) return false;
         _putsBackACancel = PlanShareBefore.Read(work.CourseFolder, work.Year)?.WasCancelled ?? false;
         return RunToTheEnd(StartThePuttingBack);
+    }
+
+    /// <summary>
+    /// A later try or a look has been at the course (#992 M2, #1087): what the
+    /// last run left to tell is read from the files again, and once nothing is
+    /// left of it whatever shows it closes, never saying what is no longer true.
+    /// </summary>
+    public void LookAgain()
+    {
+        if (IsUnderWay || Work is not { } work) return;
+        if (Ending == PlanShareEnding.NotPutBack)
+        {
+            if (PhaseInTheRecord == PlanSharePhase.Sending) return;
+        }
+        else if (StillOpen is not null)
+        {
+            StillOpen = PlanSharing.SheetNotice(work.CourseFolder, work.Year);
+            if (StillOpen is not null) return;
+        }
+        else
+        {
+            return;
+        }
+        _isTold = true;
+        Notify(nameof(HasNothingToTell));
     }
 
     /// <summary>
@@ -316,6 +369,8 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         Work = work;
         Choice = choice;
         Ending = null;
+        StillOpen = null;
+        _isTold = false;
         _wasCancelled = false;
         _isForAQuit = false;
         _beginsAgainForTheQuit = false;
@@ -367,6 +422,10 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         PlanShareWork work = Work!;
         _isPuttingBack = isAPuttingBack;
         _saidItFinished = false;
+        _saysAnAddressMayBeOpen = false;
+        _newPasswordWaits = false;
+        _wasDeclined = false;
+        Lists = null;
         _recordAtTheStart = RecordText();
         _progress = new PlanShareProgress(Choice, work.CourseFolder, work.Year) { IsPuttingBack = isAPuttingBack };
         Runner.Run(LauncherName, arguments, work.WorkingFolder);
@@ -454,6 +513,12 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         }
         finally
         {
+            if (Work is { } work)
+            {
+                StillOpen = _saysAnAddressMayBeOpen ? PlanSharing.SheetNotice(work.CourseFolder, work.Year) : null;
+                WhatIsNotPutBackAskedForProtection = PlanShareBefore.Read(work.CourseFolder, work.Year)?.AskedForProtection ?? false;
+                PlanShareWatcher.Shared.Read(work.CourseFolder);
+            }
             Ending = ending;
             Runner.IsBetweenPhases = false;
             Stopping = ending == PlanShareEnding.NotPutBack ? PlanShareStopping.NotPutBack : PlanShareStopping.No;
@@ -468,11 +533,16 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     {
         string itsLast = Choice switch
         {
-            PlanShareChoice.Stop => StoppedPrefix,
-            PlanShareChoice.ChangePassword => PasswordSavedPrefix,
-            _ => SharedPrefix,
+            PlanShareChoice.Stop => PlanShareReport.StoppedPrefix,
+            PlanShareChoice.ChangePassword => PlanShareReport.PasswordSavedPrefix,
+            _ => PlanShareReport.SharedPrefix,
         };
         if (line.StartsWith(itsLast, StringComparison.Ordinal)) _saidItFinished = true;
+        if (PlanShareReport.From(line) is { } found) ActivityTrail.Note(found.Event, found.Line);
+        if (PlanShareReport.SaysAnAddressMayBeOpen(line)) _saysAnAddressMayBeOpen = true;
+        if (PlanShareReport.Words(PlanShareReport.PasswordSavedPrefix, line) is { Length: 3 } saved) _newPasswordWaits = saved[2] == "waiting";
+        if (PlanShareReport.Words(PlanShareReport.RefusedPrefix, line) is { Length: 2 } refused) _wasDeclined = refused[1] == "notConfirmed";
+        Lists = PlanShareLists.Read(line, Lists);
         if (!_progress.Note(line)) return;
         Notify(nameof(Steps));
         Notify(nameof(CancelIsGrey));
@@ -484,7 +554,7 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
         if (Work is not { } work) return null;
         try
         {
-            return File.ReadAllText(PlanShareBefore.PathFor(work.CourseFolder, work.Year));
+            return PlanSharing.ReadSharing(PlanShareBefore.PathFor(work.CourseFolder, work.Year));
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
         {

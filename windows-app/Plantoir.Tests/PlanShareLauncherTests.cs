@@ -123,6 +123,10 @@ public sealed class PlanShareLauncherTests : IDisposable
     private const string PasswordSavedLine = "PLANTOIR_PLAN_PASSWORD_SAVED: SNC2D 2026 waiting";
     private static readonly string[] NewAnswers = { "planner", " two spaces " };
 
+    /// <summary>As the real one: the line is printed for the call that writes the note, never for the one that takes it back.</summary>
+    private const string SaysItIsSavedWhenAsked =
+        "echo %*| findstr /c:\"--new-password-waiting\" >nul && echo " + PasswordSavedLine;
+
     private string WritesTheRecord(string phase) => ">\"" + _before + "\" echo {\"phase\": \"" + phase + "\"}\n";
 
     // MARK: - What --plans may be given
@@ -196,7 +200,7 @@ public sealed class PlanShareLauncherTests : IDisposable
     public void APasswordThatCannotBeSavedTakesTheNoteBack()
     {
         var (exit, output) = RunShare("--protect --change-password --password-only",
-            WritesTheRecord("asking") + "echo " + PasswordSavedLine + "\nexit /b 0", NewAnswers, canSave: false);
+            WritesTheRecord("asking") + SaysItIsSavedWhenAsked + "\nexit /b 0", NewAnswers, canSave: false);
 
         Assert.Equal(1, exit);
         string[] calls = File.ReadAllLines(_arguments);
@@ -266,6 +270,28 @@ public sealed class PlanShareLauncherTests : IDisposable
         Assert.DoesNotContain("two spaces", File.ReadAllText(_arguments));
         Assert.DoesNotContain("two spaces", output);
         Assert.Equal("planner: two spaces ", File.ReadAllText(_secret));
+    }
+
+    [Fact]
+    public void APasswordFileAnEarlierRunLeftIsCleared()
+    {
+        string left = Path.Combine(_root, "Plantoir", "plan_cred.abc123");
+        string newer = Path.Combine(_root, "Plantoir", "plan_cred.def456");
+        Directory.CreateDirectory(left);
+        Directory.CreateDirectory(newer);
+        Directory.SetLastWriteTimeUtc(left, DateTime.UtcNow.AddMinutes(-20));
+        File.WriteAllText(_secret, "planner:password");
+        Assert.Equal(0, RunShare("--protect", "exit /b 0").Exit);
+        Assert.False(Directory.Exists(left));
+        Assert.True(Directory.Exists(newer), "a share still running may be reading it");
+    }
+
+    /// <summary>What stops --put-back starting beside a share that is still ending.</summary>
+    [Fact]
+    public void APlansRunStopsWhileAnotherShareOfTheCourseIsEnding()
+    {
+        string launcher = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "deploy.ps1"));
+        Assert.Matches(@"(?m)^if \(\$PLANS_MODE\) \{ Stop-WhileThesePlansShare \$COURSE_CODE \}\r?$", launcher);
     }
 
     [Theory]

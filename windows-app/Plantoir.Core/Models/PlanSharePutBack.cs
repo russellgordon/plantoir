@@ -32,7 +32,7 @@ public enum PlanShareAfterCancel { NothingRuns, PutBack, CannotBePressed }
 /// back, and the bar's status: <c>unitPlanning.share</c>, the mac's
 /// <c>PlanSharing</c> (#709, #824, #992, #1153).
 /// </summary>
-public static class PlanSharing
+public static partial class PlanSharing
 {
     /// <summary>The course's folder of website records.</summary>
     public const string MarkerFolderName = ".cloudflare_sites";
@@ -42,6 +42,20 @@ public static class PlanSharing
     /// so the course reads as busy and no section's own deploy is refused by it.
     /// </summary>
     public const int LeaseSection = 0;
+
+    /// <summary>
+    /// The text of a file under <see cref="MarkerFolderName"/>, opened so that
+    /// it can be replaced or deleted meanwhile: <c>share_plan.py</c> and
+    /// <c>deploy.ps1</c> do both to the year's marker and record, at the
+    /// moments an open dialog reads them, and a refusal would end a share
+    /// there. Every read of either file here goes through this.
+    /// </summary>
+    public static string ReadSharing(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
 
     /// <summary>What a choice does, for the quit question and for Cancel.</summary>
     public static PlanWork WorkOf(PlanShareChoice choice) => choice switch
@@ -167,7 +181,7 @@ public sealed record PlanShareBefore(PlanSharePhase Phase, bool WasCancelled, bo
     {
         try
         {
-            return From(File.ReadAllText(PathFor(courseFolder, year)));
+            return From(PlanSharing.ReadSharing(PathFor(courseFolder, year)));
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
         {
@@ -235,6 +249,9 @@ public sealed class PlanShareProgress
     // A new array for each step, never one changed in place.
     private volatile PlanShareStep[] _steps = Array.Empty<PlanShareStep>();
     private volatile bool _isPuttingBack;
+    // Once too late, too late for the rest of the run: a record that cannot be
+    // read for a moment never brings Cancel back.
+    private volatile bool _wasPastTakingBack;
 
     public PlanShareProgress(PlanShareChoice choice, Func<PlanSharePhase?> phaseInTheFile)
     {
@@ -274,10 +291,12 @@ public sealed class PlanShareProgress
     {
         get
         {
-            if (_steps.Contains(PlanShareStep.TooLateToCancel)) return true;
+            if (_wasPastTakingBack || _steps.Contains(PlanShareStep.TooLateToCancel)) return true;
             PlanShareStep itsOwnFrom = IsAShare ? PlanShareStep.Sending : PlanShareStep.HandedOver;
             if (!IsPuttingBack && !_steps.Contains(itsOwnFrom)) return false;
-            return _phaseInTheFile() == (IsAShare ? PlanSharePhase.Closing : PlanSharePhase.Stopping);
+            if (_phaseInTheFile() != (IsAShare ? PlanSharePhase.Closing : PlanSharePhase.Stopping)) return false;
+            _wasPastTakingBack = true;
+            return true;
         }
     }
 
