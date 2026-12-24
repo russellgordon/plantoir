@@ -92,19 +92,30 @@ public static class MachineWork
     /// <summary>
     /// After a KILL, the lease files the killed process can no longer delete:
     /// <c>*.&lt;pid&gt;.lease</c> only, never <c>*.lease</c> — another
-    /// program's lease is live work. Returns what was removed.
+    /// program's lease is live work. Returns what was removed. Never throws: it
+    /// runs while a run is ending, and a file left behind is ignored by every
+    /// reader, but a run whose ending stopped here would be waited for for ever.
     /// </summary>
-    public static IReadOnlyList<string> SweepLeasesOf(int pid, IEnumerable<string> folders)
+    public static IReadOnlyList<string> SweepLeasesOf(int pid, IEnumerable<string> folders) =>
+        SweepLeasesOf(pid, folders, Directory.EnumerateFiles);
+
+    /// <summary>The same with the listing handed in, so a test can have one that fails.</summary>
+    internal static IReadOnlyList<string> SweepLeasesOf(int pid, IEnumerable<string> folders,
+                                                        Func<string, string, IEnumerable<string>> filesIn)
     {
         var removed = new List<string>();
         foreach (string folder in folders)
         {
-            string dir = Path.Combine(Workspace.CoursesDirectory(folder), ".internal", "activity");
-            if (!Directory.Exists(dir)) continue;
-            foreach (string file in Directory.EnumerateFiles(dir, $"*.{pid}.lease"))
+            try
             {
-                try { File.Delete(file); removed.Add(file); } catch (Exception) { }
+                string dir = Path.Combine(Workspace.CoursesDirectory(folder), ".internal", "activity");
+                if (!Directory.Exists(dir)) continue;
+                foreach (string file in filesIn(dir, $"*.{pid}.lease"))
+                {
+                    try { File.Delete(file); removed.Add(file); } catch (Exception) { }
+                }
             }
+            catch (Exception) { /* the folder cannot be listed: a drive pulled out, no permission */ }
         }
         return removed;
     }

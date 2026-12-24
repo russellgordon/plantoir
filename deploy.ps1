@@ -852,8 +852,9 @@ if (-not $RESET_TOKEN) { Stop-WhileThisSectionDeploys $COURSE_CODE ([string]$SEC
 # workLeases.launcherLeases) and gives both back in the finally at the end of
 # this script, which every exit, error and Ctrl+C below passes through. A run
 # that is ended outright gives nothing back; its leases then name a process
-# that is gone, and every reader ignores them at once. When Plantoir or its
-# assistant server started that run, it removes the two files itself.
+# that is gone, and every reader ignores them at once. When a Plantoir window's
+# deploy or its assistant server started that run, it removes the two files
+# itself; for Undo's upload of one page and a scheduled deploy they stay.
 #
 # Taken whoever starts it. The Plantoir that started this run reads them as its
 # own (WorkLease.HolderIsOwn), and when that Plantoir has ended they are another

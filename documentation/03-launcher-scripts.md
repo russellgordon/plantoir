@@ -2773,8 +2773,10 @@ ends it, so `MultiDestinationDeployRunner` never counts a cancelled leg as deplo
 whatever it exited with. A run that still has to be ended outright cannot remove its files, so whoever
 started it does once it has ended, by its process id and while its handle is open:
 `ScriptRunner` for the window, `LauncherRunner` for the assistant's server
-(`MachineWork.SweepLeasesOf`). A run typed in a terminal, or a scheduled one, that is
-ended outright still leaves its two files; every reader takes them as gone.
+(`MachineWork.SweepLeasesOf`, which never throws: it runs while the run's end is still
+being told). A run typed in a terminal, a scheduled one, or Undo's upload of one page
+(`UndoOnePageLauncher`) that is ended outright still leaves its two files; every reader
+takes them as gone.
 
 #### Before building, preview.sh makes sure this Mac can reach the builder (#234)
 

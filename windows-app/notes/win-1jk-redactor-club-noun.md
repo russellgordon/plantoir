@@ -47,3 +47,35 @@ Must-fail rows: `win-1jk-mustfail.json` in the tools repository (written, not ru
   `secondsAtMost` took 2.8 and 5.3 s on the old patterns in VM A.
 - `RegexOptions.CultureInvariant`: a Turkish Windows would otherwise miss labels in
   capitals.
+
+## After the second review, with `fix/int64-windows` merged in (written, not built)
+- N1: the cut-out of `deploy.ps1` in `UndoDeployPreflightTests` sets `$ScriptDir`. No
+  other test runs a cut-out that uses it.
+- N2: `MachineWork.SweepLeasesOf` never throws. In `ScriptRunner` the sweep comes before
+  `IsRunning = false` (N6), inside #1142's `try`.
+- `FinishRun` ends the run even when showing its last output throws: before, `IsRunning`
+  stayed true and an unbounded wait never ended.
+- N4 not built: a Cancel in the moment between the launcher's own end and the run's end
+  still reads as a stopped deploy. It needs the runner to record whether the process had
+  ended when Cancel was pressed. It fails safely (the section stays "Edited").
+- Must-fail rows 19 to 21 are new (not run).
+
+### To measure in a VM (N3; nothing built for it)
+Does a cancelled Cloudflare upload stop at `cmd.exe`'s "Terminate batch job (Y/N)?"
+as `preview.bat` did? `deploy.py` starts `wrangler.cmd`; use a stand-in, no account.
+1. A working folder with a section already built and current, so that no build runs first,
+   and a stand-in `wrangler.cmd` first on the PATH that `deploy.py` really finds (print
+   the path it resolved: `deploy.ps1` puts the bundled one in front). The stand-in runs
+   `node -e "console.log('STAND-IN UPLOADS'); setInterval(()=>{},1000)"` and then
+   `echo AFTER`. A made-up token and account in the environment, never a saved one.
+2. Start `deploy.ps1` for the Cloudflare destination through `ScriptRunner` (the pseudo-console),
+   wait for "STAND-IN UPLOADS", then `CancelByUser`. Five times.
+3. Write down for each: whether "Terminate batch job" is in the output; the milliseconds
+   from Cancel to the run's end; `FallbackTerminations` (1 = ended outright after two
+   seconds); the exit code; whether `deploy.py` printed its own line for a cancel; which
+   lease files were there when the process ended, before the app's sweep; and which of
+   powershell, python, cmd and node are still running five seconds later.
+4. The same five with the stand-in's `node` line started directly in place of
+   `wrangler.cmd`, for comparison.
+5. The same for `npm.cmd install` (`build_site.py`, when packages are missing), with a
+   stand-in `npm.cmd` that waits in the same way.

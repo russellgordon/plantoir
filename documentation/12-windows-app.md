@@ -224,6 +224,7 @@ of each run. `WaitUntilFinishedOrKill`'s bound is the caller's and stays.
 A run is over for a wait only once everybody has been told, the window of a
 served preview included (`WhenAServedRunEndsByItself`): `IsRunning` goes false
 before that, so a wait asked for in between is handed the same task (#1142).
+A handler that throws while the last output is shown does not stop the run ending.
 
 Each run has a number. The reader finishes a run, at the end of its output;
 the exit watcher only closes the console once the script has ended, so the last
