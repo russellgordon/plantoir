@@ -3492,7 +3492,7 @@ public sealed partial class AssistWorkspace
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn, courseCode, section);
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
-        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages);
+        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages, _folder);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
         AssistRefusal refusal = RefusalForAStepThatStopped(said, what, section);
@@ -4003,7 +4003,7 @@ public sealed partial class AssistWorkspace
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
-            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing) : null;
+            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing, _folder) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
@@ -4182,7 +4182,7 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error) when (error is not AssistRefusal)
         {
-            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, []);
+            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, [], _folder);
             if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
