@@ -102,3 +102,8 @@ Window: RemoveAndRestoreAskNothingUiTests, WholeCourseRestoreUiTests.
 - Not run: the whole Mac suite, any window test, `verify.sh`, anything on
   Windows. Nothing was looked at on screen, so the new sheet and the question
   without its sentence are unseen.
+- After int/73 was merged: 428 tests in 32 classes, 1 failure, int/73's own:
+  `AccessibilityNamesTests.testTheSheetsControlsAndTablesAreNamed`
+  (`sectionVerbSheetRollOverWebsite` in `SectionVerbSheetRollOver.swift`, a file
+  this branch does not change). `OneSectionRestoreTests` passes. Debug build
+  succeeded. Must-fail rows 17 to 20 (the sidebars) have not been run.
