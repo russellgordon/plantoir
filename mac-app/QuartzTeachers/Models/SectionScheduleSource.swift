@@ -98,6 +98,25 @@ nonisolated enum SectionScheduleSource {
             return result
         }
 
+        // MARK: - Functions
+
+        /// Where these came from, in the teacher's words where they gave any
+        /// (`schedule-rules.json` → `whereTheyCameFrom`).
+        ///
+        /// When they answered the ordering question, that answer is written in
+        /// too. Months later "a Google Sheet, day first" explains a date somebody
+        /// is squinting at; "a Google Sheet" leaves them guessing all over again.
+        func cameFrom(inTheTeachersWords words: String) -> String {
+            var described: String = words.trimmingCharacters(in: .whitespacesAndNewlines)
+            if described.isEmpty {
+                described = suggestedSource
+            }
+            if let ordering = chosenOrdering, !described.lowercased().contains(ordering.note) {
+                described += ", \(ordering.note)"
+            }
+            return described
+        }
+
         // MARK: - Initializer
 
         init(dates: [CalendarDay], suggestedSource: String, chosenOrdering: ColumnOrdering? = nil) {

@@ -98,19 +98,9 @@ The sheet says of {{control:newCourseSheetStructurePart}} that the defaults are 
 - **{{control:foldersWhoseWorkCountsForMarks}}** names the folders that hold marked work. See [The folders Plantoir treats specially](page:special-folders).
 - **{{control:newCourseSheetUseGroveSpecificTerminology}}** is an option for one school. It uses that school's own terms, with pages named Grove Time and SIC Drop-In Sessions in place of Extra Help. It also adds a College Board Curriculum folder.
 
-{{mac}}
 ## Footer and Advanced
 
 {{control:newCourseSheetFooterPart}} is a box for the footer of the website's pages, written as HTML. {{control:newCourseSheetAdvanced}} folds down to {{control:languageAndRegion}}, which is used for dates and for the words on your website's own pages.
-{{/mac}}
-
-{{windows}}
-## Footer
-
-{{control:newCourseSheetFooterPart}} is a box for the footer of the website's pages, written as HTML.
-
-{{control:languageAndRegion}} is a row of {{control:newCourseSheetBasicsPart}}, at the top. It is used for dates and for the words on your website's own pages.
-{{/windows}}
 
 ## A code that is already there
 

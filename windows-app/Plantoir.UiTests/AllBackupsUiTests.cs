@@ -153,6 +153,37 @@ public class AllBackupsUiTests
     }
 
     /// <summary>
+    /// The sidebar's own menu on a backup: Restore… is there, and while a copy of the course is being made
+    /// it is left out of the menu as it opens, not shown greyed.
+    /// </summary>
+    [UiFact]
+    public void ABackupsRowInTheSidebarLeavesRestoreOutWhileACopyIsMade()
+    {
+        using var app = new DrivenApp(WriteCoursesAndBackups);
+        var group = app.Find("backupsGroup", "the Backups group");
+        if (group.Patterns.ExpandCollapse.IsSupported
+            && group.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            group.Patterns.ExpandCollapse.Pattern.Expand();
+
+        string[] MenuOfTheRow()
+        {
+            app.RightClickMiddleOf(app.Find("backup-" + Names[1], "the backup's sidebar row"));
+            var shown = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))),
+                                        TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
+            Assert.True(shown is not null, "the backup's row opened no menu");
+            string[] names = shown!.Parent.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem)).Select(item => item.Name).ToArray();
+            Keyboard.Type(VirtualKeyShort.ESCAPE);
+            Assert.True(Retry.WhileFalse(() => app.Desktop.FindFirstDescendant(cf => cf.ByName("Show in File Explorer").And(cf.ByControlType(ControlType.MenuItem))) is null,
+                                         TimeSpan.FromSeconds(5)).Result, "Escape did not close the menu");
+            return names;
+        }
+
+        Assert.Contains("Restore…", MenuOfTheRow());
+        using (WorkLease.Take(app.WorkspacePath, "ICS3U", WorkLease.Copying))
+            Assert.DoesNotContain("Restore…", MenuOfTheRow());
+    }
+
+    /// <summary>
     /// #873-9b (lane H's fourth review, LOW 1): while a copy of the course is being made (its copying lease held,
     /// what <c>RestoreWaits</c> reads), Restore… on its backup in All Backups is left out, as the backup row's own
     /// menu leaves it out (#1014). The lease is a real one, held by THIS process.

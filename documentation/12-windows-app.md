@@ -9513,7 +9513,7 @@ pinned:
 
 **A first write that fails says the mac's "Nothing was changed: {reason}"**
 (`AssistWorkspace.NothingWasChanged`, with "Plantoir doesn’t have permission
-to change one of them." for a permission). That covers a re-date and a
+to change one of this course’s files." for a permission, ruling 221.12). That covers a re-date and a
 roll-over, and since the director's ruling on review F8 it covers a publish or
 hide too: page list, whole unit and `publish_class_on`. Those had said
 `PublishStoppedPartWay` for every `IOException`, which is false when nothing

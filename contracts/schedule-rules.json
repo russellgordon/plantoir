@@ -160,5 +160,61 @@
       }
     ],
     "note": "The gid a Sheets address carries, from either the query or the part after the #."
+  },
+  "whereTheyCameFrom": {
+    "cases": [
+      {
+        "answered": null,
+        "expect": "pasted by hand",
+        "readFrom": "typed",
+        "teachersWords": ""
+      },
+      {
+        "answered": "dayThenMonth",
+        "expect": "pasted by hand, day first",
+        "readFrom": "typed",
+        "teachersWords": ""
+      },
+      {
+        "answered": null,
+        "expect": "a Google Sheet",
+        "readFrom": "googleSheet",
+        "teachersWords": "  "
+      },
+      {
+        "answered": "monthThenDay",
+        "expect": "a Google Sheet, month first",
+        "readFrom": "googleSheet",
+        "teachersWords": ""
+      },
+      {
+        "answered": null,
+        "expect": "timetable.csv",
+        "readFrom": "file",
+        "teachersWords": ""
+      },
+      {
+        "answered": "dayThenMonth",
+        "expect": "timetable.csv, block H, day first",
+        "readFrom": "file",
+        "teachersWords": " timetable.csv, block H "
+      },
+      {
+        "answered": "dayThenMonth",
+        "expect": "my calendar, Day First",
+        "readFrom": "googleSheet",
+        "teachersWords": "my calendar, Day First",
+        "why": "The teacher has said it already, in any letter case, so it is not said twice."
+      }
+    ],
+    "note": "What is remembered, and what the plan says, about where a list of dates came from. The teacher's own words when there are any; otherwise the words for the way in that was used: suggested.typed, suggested.googleSheet, or the file's own name (timetable.csv in the cases). When the teacher was asked which way round the dates are, their answer is added: orderingNotes. answered is null when nobody was asked.",
+    "orderingNotes": {
+      "dayThenMonth": "day first",
+      "monthThenDay": "month first"
+    },
+    "suggested": {
+      "googleSheet": "a Google Sheet",
+      "typed": "pasted by hand"
+    }
   }
 }

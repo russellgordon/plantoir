@@ -227,6 +227,7 @@ public static class FormBuilders
         panel.Children.Add(list);
         var empty = new TextBlock { Text = "None", Opacity = 0.7, FontSize = 12, Margin = new Thickness(8, 4, 0, 4) };
 
+        var addButton = new Button { Content = new FontIcon { Glyph = Glyphs.Add, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
         var removeButton = new Button { Content = new FontIcon { Glyph = Glyphs.Remove, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
         var neededAsDrawn = new HashSet<string>(StringComparer.Ordinal);
 
@@ -239,6 +240,45 @@ public static class FormBuilders
 
         string Display(string item) =>
             hidesMarkdownExtension && item.EndsWith(".md", StringComparison.Ordinal) ? item[..^3] : item;
+
+        // A removal draws every row again, so the keyboard's row is gone. It
+        // goes back to the table, or to + when the table is left empty.
+        void KeepTheKeyboardHere()
+        {
+            list.UpdateLayout();
+            if (!list.Focus(FocusState.Programmatic)) addButton.Focus(FocusState.Programmatic);
+        }
+
+        // A row's own menu, the mac's: Rename… where renaming is offered, then
+        // Remove behind a divider, left out for what the course needs while −
+        // stays greyed (specialNames.neededItemsAreGreyed). It acts on the row
+        // it was opened on, selected or not; Shift+F10 and the Menu key open it
+        // on the row with the keyboard. A row that can do neither has no menu.
+        MenuFlyout? RowMenu(string item, string display)
+        {
+            bool canRemove = !neededAsDrawn.Contains(item);
+            if (onRenameRequested is null && !canRemove) return null;
+            var menu = new MenuFlyout();
+            if (onRenameRequested is not null)
+            {
+                var rename = new MenuFlyoutItem { Text = "Rename…" };
+                AutomationProperties.SetAutomationId(rename, $"rowMenuRename:{title}:{display}");
+                rename.Click += (_, _) => onRenameRequested(item);
+                menu.Items.Add(rename);
+            }
+            if (canRemove)
+            {
+                if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+                var remove = new MenuFlyoutItem { Text = "Remove" };
+                AutomationProperties.SetAutomationId(remove, $"rowMenuRemove:{title}:{display}");
+                bool removed = false;
+                remove.Click += (_, _) => { removed = true; Remove(item); };
+                // Closed comes last, after the menu has given the keyboard back to a row that is gone.
+                menu.Closed += (_, _) => { if (removed) KeepTheKeyboardHere(); };
+                menu.Items.Add(remove);
+            }
+            return menu;
+        }
 
         void Rebuild()
         {
@@ -291,13 +331,14 @@ public static class FormBuilders
                 var entry = new ListViewItem { Content = row, MinHeight = 32, Padding = new Thickness(8, 0, 4, 0) };
                 AutomationProperties.SetAutomationId(entry, $"row:{title}:{display}");
                 AutomationProperties.SetName(entry, display);
+                entry.ContextFlyout = RowMenu(item, display);
                 list.Items.Add(entry);
                 if (item == selected) list.SelectedItem = entry;
             }
             GreyRemove();
         }
 
-        // The one removal path, for − and Delete alike. Asked AGAIN at the
+        // The one removal path, for −, Delete and the row's menu alike. Asked AGAIN at the
         // moment of acting: a row is drawn once and acted on much later, and
         // the answer moves underneath it (removing a graded folder from one
         // list changes whether the last one in ANOTHER list may go). A row
@@ -306,6 +347,11 @@ public static class FormBuilders
         void RemoveSelected()
         {
             if (!list.IsEnabled || Selected() is not { } item) return;
+            Remove(item);
+        }
+
+        void Remove(string item)
+        {
             if (protectionWhenActedOn?.Invoke(item) is { IsBlocked: true })
             {
                 Rebuild();
@@ -320,7 +366,6 @@ public static class FormBuilders
         }
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        var addButton = new Button { Content = new FontIcon { Glyph = Glyphs.Add, FontSize = 12 }, MinWidth = 28, MinHeight = 24, Padding = new Thickness(0) };
         ToolTipService.SetToolTip(addButton, hidesMarkdownExtension ? "Add new file…" : "Add new folder…");
         ToolTipService.SetToolTip(removeButton, "Remove the selected row");
         AutomationProperties.SetAutomationId(addButton, "add:" + title);
@@ -336,8 +381,28 @@ public static class FormBuilders
         {
             if (args.Key != Windows.System.VirtualKey.Delete || !list.IsEnabled) return;
             args.Handled = true;
-            if (removeButton.IsEnabled) RemoveSelected();
+            if (!removeButton.IsEnabled) return;
+            RemoveSelected();
+            KeepTheKeyboardHere();
         };
+
+        // A double-click renames, where renaming is offered (the mac's
+        // primaryAction). One on the row's own buttons is theirs.
+        if (onRenameRequested is not null)
+        {
+            list.DoubleTapped += (_, args) =>
+            {
+                if (!list.IsEnabled) return;
+                for (var at = args.OriginalSource as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+                {
+                    if (at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return;
+                    if (at is not ListViewItem { Content: Grid { Tag: string item } }) continue;
+                    args.Handled = true;
+                    onRenameRequested(item);
+                    return;
+                }
+            };
+        }
 
         // + asks for a name in a flyout anchored to it, with the rules the add
         // field always had: .md appended to a file, Media refused, duplicates ignored.

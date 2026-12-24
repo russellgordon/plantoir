@@ -192,7 +192,7 @@ public sealed partial class AssistWorkspace
     /// way has said since #165.
     /// </summary>
     internal static string ReasonItStopped(Exception error) => error is UnauthorizedAccessException
-        ? "Plantoir doesn’t have permission to change one of them."
+        ? UndoActionStep.NoPermissionToChangeAFile
         : error.Message;
 
     /// <summary>

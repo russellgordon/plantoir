@@ -127,7 +127,12 @@ public class MenuBarReachUiTests
         var schedule = MenuBar.Dialog(app, "Section > Schedule Deploy…");
         Assert.Equal("Schedule a deploy", schedule.Name);
         // #547: the battery line is RENDERED, as its own text under the opening.
-        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, DrivenApp.TextsUnder(schedule));
+        List<string> said = DrivenApp.TextsUnder(schedule);
+        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, said);
+        // As on the Mac: the label, what becomes of it on a PC asleep then, and what goes out.
+        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.DeployAtLabel, said);
+        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.WhenAsleepAtThatTime(Plantoir.Core.Models.CourseConfiguration.DefaultMayRunLateDays), said);
+        Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.WhatYouWriteGoesOutWithIt, said);
         MenuBar.CloseDialog(app);
     }
 }

@@ -11,8 +11,10 @@ namespace Plantoir.Core.Assist;
 /// <c>SaveThatStopped</c>): what was not done, that nothing was changed, and
 /// the page that stood in the way, with the one program using it when Windows
 /// names one, or why, whenever Plantoir knows: a read-only page, a full disk,
-/// or another change still being made (rulings 216, 220.1 and 220.2). In the contract as <c>shared-rules.json</c> →
-/// <c>undo.savesOfSeveralPages</c>. Never a hidden file, never the system's words.
+/// or another change still being made (rulings 216, 220.1 and 220.2). The section's
+/// front page is named as File Explorer shows it, and an assistant, which has no
+/// Try Again, is told what to do as well (rulings 221.6 and 221.7). In the contract
+/// as <c>shared-rules.json</c> → <c>undo.savesOfSeveralPages</c>. Never a hidden file, never the system's words.
 /// </summary>
 /// <param name="Title">What was not done; with <see cref="IsForAnotherChange"/>, that change's own sentence, which says why as well.</param>
 /// <param name="Row">The page, or null when there is none a teacher can see.</param>
@@ -95,6 +97,17 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public const string FrontPage = "Front page";
     /// <summary><c>aFullDisk.sentences.windows</c> (ruling 220.1).</summary>
     public const string TheDiskIsFull = "Your PC’s disk is full. Make some room, then choose Try Again.";
+    /// <summary><c>aFullDisk.asAnAssistant.windows</c> (ruling 221.7).</summary>
+    public const string TheDiskIsFullAskAgain = "Your PC’s disk is full. Make some room, then ask again.";
+    /// <summary><c>aPageLockedOrReadOnly.theFrontPage.readOnly.windows</c> (ruling 221.6).</summary>
+    public const string TheFrontPageIsReadOnly =
+        "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again.";
+    /// <summary><c>aPageLockedOrReadOnly.asAnAssistant.theFrontPage.readOnly.windows</c>.</summary>
+    public const string TheFrontPageIsReadOnlyAskAgain =
+        "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again.";
+    /// <summary><c>aPageLockedOrReadOnly.asAnAssistant.aPage.readOnly.windows</c>.</summary>
+    public const string APageIsReadOnlyAskAgain =
+        "“{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again.";
     public const string CancelButton = "Cancel";
     public const string TryAgainButton = "Try Again";
 
@@ -102,6 +115,9 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
 
     /// <summary>The page itself has the Read-only attribute (ruling 216).</summary>
     public bool PageIsReadOnly { get; init; }
+
+    /// <summary>The page is the section's own front page, told from its place: a teacher may have a page really called Front page (ruling 221.6).</summary>
+    public bool PageIsTheFrontPage { get; init; }
 
     /// <summary>The disk was full, at the page or at the Undo list, which is written before any page: then there is no row (ruling 220.1).</summary>
     public bool DiskIsFull { get; init; }
@@ -115,12 +131,19 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
 
     // ---- Computed properties ---------------------------------------------------------
 
-    /// <summary>For a full disk, and for a read-only page, what it is and how to put it right: the sheet says it in place of the row. Null otherwise.</summary>
+    /// <summary>For a full disk, and for a read-only page, what it is and how to put it right: the sheet says it in place of the row, and its last words are the sheet's Try Again. Null otherwise.</summary>
     public string? HowToPutItRight => DiskIsFull ? TheDiskIsFull
-        : PageIsReadOnly && Row is not null ? AssistWording.RollOverPageReadOnlyOnWindows(Row.Value) : null;
+        : !PageIsReadOnly || Row is null ? null
+        : PageIsTheFrontPage ? TheFrontPageIsReadOnly : AssistWording.RollOverPageReadOnlyOnWindows(Row.Value);
+
+    /// <summary>The same reason for an assistant, which has no Try Again (ruling 221.7): sentences of their own, ending "ask again".</summary>
+    public string? HowToPutItRightAndAskAgain => DiskIsFull ? TheDiskIsFullAskAgain
+        : !PageIsReadOnly || Row is null ? null
+        : PageIsTheFrontPage ? TheFrontPageIsReadOnlyAskAgain : APageIsReadOnlyAskAgain.Replace("{page}", Row.Value, StringComparison.Ordinal);
 
     /// <summary>The same facts for an assistant, which has no sheet.</summary>
     public string AsSentences => IsForAnotherChange ? RefusedForAnotherChange.Said(Title)
+        : HowToPutItRightAndAskAgain is { } whatToDo ? $"{Title} {NothingChanged} {whatToDo}"
         : Row is null ? $"{Title} {NothingChanged}" : $"{Title} {NothingChanged} {Row.Label}: {Row.Value}.";
 
     /// <summary>The same as the standard sheet.</summary>
@@ -162,6 +185,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         return new SaveThatStopped(change.TitleFor(noun), RowFor(path, program))
         {
             PageIsReadOnly = PageName(path) is not null && UndoSwap.IsRefusedForBeingReadOnly(refused.Refusal, full),
+            PageIsTheFrontPage = IsTheFrontPage(path),
             DiskIsFull = refused.TheListHadNoRoom || refused.Refusal.DiskIsFull,
         };
     }
@@ -178,15 +202,23 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     /// <summary>A page as Obsidian shows it, without <c>.md</c>; null for any other file and for a page in a hidden folder.</summary>
     private static string? PageName(string path)
     {
-        string[] parts = path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        string[] parts = PartsOf(path);
         if (parts.Length == 0 || !parts[^1].EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return null;
         foreach (string part in parts)
         {
             if (part.StartsWith('.')) return null;
         }
-        if (parts[^1] == "index.md" && parts.Length > 1 && IsASectionFolder(parts[^2])) return FrontPage;
-        return parts[^1][..^3];
+        return IsTheFrontPage(path) ? FrontPage : parts[^1][..^3];
     }
+
+    /// <summary>Whether a step's path is a section's own front page.</summary>
+    private static bool IsTheFrontPage(string path)
+    {
+        string[] parts = PartsOf(path);
+        return parts.Length > 1 && parts[^1] == "index.md" && IsASectionFolder(parts[^2]);
+    }
+
+    private static string[] PartsOf(string path) => path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
 
     private static bool IsASectionFolder(string name) =>
         name.StartsWith("section", StringComparison.Ordinal)
@@ -241,6 +273,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         {
             sent["label"] = Row.Label;
             sent["value"] = Row.Value;
+            if (PageIsTheFrontPage) sent[FrontPageKey] = true;
         }
         // Beside the row or without one: a full disk usually has no page to name.
         if (IsForAnotherChange) sent["cause"] = AnotherChangeCause;
@@ -258,10 +291,14 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         return new SaveThatStopped(title, row)
         {
             PageIsReadOnly = row is not null && cause == ReadOnlyCause,
+            PageIsTheFrontPage = row is not null && sent[FrontPageKey] is JsonValue isIt && isIt.TryGetValue(out bool isTheFrontPage) && isTheFrontPage,
             DiskIsFull = cause == DiskIsFullCause,
             IsForAnotherChange = cause == AnotherChangeCause,
         };
     }
+
+    /// <summary><see cref="PageIsTheFrontPage"/> as <c>_meta</c> spells it: sent only when true.</summary>
+    private const string FrontPageKey = "isTheFrontPage";
 
     /// <summary><see cref="PageIsReadOnly"/> as <c>_meta</c> and the contract spell it.</summary>
     private const string ReadOnlyCause = "readOnly";
