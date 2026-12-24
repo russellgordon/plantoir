@@ -462,4 +462,39 @@ public sealed class UndoRedoGreyedChangedSinceTests : IDisposable
         Assert.NotEmpty(_host.Threads());
         Assert.DoesNotContain(window.ThreadId, _host.Threads());
     }
+
+    // ---- #1096: the host answers on another thread ------------------------------------
+
+    /// <summary>Which folder is in front is the window's to say, on the interface thread: the host's answer never asks it.</summary>
+    [Fact]
+    public async Task TheHostsAnswerNeverAsksWhichFolderIsInFront()
+    {
+        DeployedAndUndone("d-later");
+        _list = new UndoForThisProcess(_scribe.JournalFolder, null);
+        int asked = 0;
+        var menu = new EditUndoMenu(() => { Interlocked.Increment(ref asked); return FolderA; }, _ => _list,
+                                    website: () => _host, asksTheHostForRedo: true);
+        _host.Holds = true;
+        await menu.Refresh();
+        await _host.Reached(0);
+        int askedByTheWindow = Volatile.Read(ref asked);
+        _host.LetGo(0);
+        await menu.HostAnswered();
+        Assert.Equal(askedByTheWindow, Volatile.Read(ref asked));
+        Assert.False(RedoOf(menu).IsEnabled, "the answer was applied all the same");
+    }
+
+    /// <summary>A newer answer is applied to what the list alone said, never on top of the older answer.</summary>
+    [Fact]
+    public async Task ANewerAnswerTakesAnOlderOnesGreyingAway()
+    {
+        DeployedAndUndone("d-later");
+        EditUndoMenu menu = Menu();
+        await Judged(menu);
+        Assert.False(RedoOf(menu).IsEnabled);
+        Show("d-old");
+        menu.NoteCameToTheFront();
+        await Judged(menu);
+        Assert.True(RedoOf(menu).IsEnabled);
+    }
 }

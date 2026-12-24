@@ -28,27 +28,50 @@ public sealed class AssistModelStore
 {
     public AssistModelTier Tier { get; }
 
-    public AssistModelStoreState State { get; private set; }
+    public AssistModelStoreState State { get { lock (_gate) return _state; } }
 
     /// <summary>How far a download has got — 0 outside <see cref="AssistModelStoreState.Downloading"/>.</summary>
-    public double FractionComplete { get; private set; }
-    public long ReceivedBytes { get; private set; }
-    public long TotalBytes { get; private set; }
+    public double FractionComplete { get { lock (_gate) return _fractionComplete; } }
+    public long ReceivedBytes { get { lock (_gate) return _receivedBytes; } }
+    public long TotalBytes { get { lock (_gate) return _totalBytes; } }
 
     /// <summary>Set only in <see cref="AssistModelStoreState.Failed"/>.</summary>
-    public string? FailureReason { get; private set; }
+    public string? FailureReason { get { lock (_gate) return _failureReason; } }
 
     /// <summary>Raised after every state change, so a view can redraw without polling.</summary>
     public event Action? Changed;
 
     private readonly LocalModel _model;
+
+    /// <summary>
+    /// Round everything below (#1096): a download ends on the thread pool and
+    /// is stopped from the interface. Never held while a listener is told, a
+    /// line is written on the trail, or a file is touched.
+    /// </summary>
+    private readonly object _gate = new();
+    private AssistModelStoreState _state;
+    private double _fractionComplete;
+    private long _receivedBytes;
+    private long _totalBytes;
+    private string? _failureReason;
+
+    /// <summary>The download under way, by its own way to be stopped; null when there is none. One that is not this any more changes nothing.</summary>
     private CancellationTokenSource? _cancellation;
+
+    /// <summary>A test's download in place of the real one.</summary>
+    internal Func<CancellationToken, Task<bool>>? DownloadsForTests { get; set; }
+
+    /// <summary>A test's act in the instant between a download's end and its being kept.</summary>
+    internal Action? BeforeTheEndIsKeptForTests { get; set; }
+
+    /// <summary>The last download begun, over once all it says has been said (for a test).</summary>
+    internal Task LatestDownload { get; private set; } = Task.CompletedTask;
 
     public AssistModelStore(AssistModelTier tier)
     {
         Tier = tier;
         _model = new LocalModel(tier);
-        State = _model.IsInstalled() ? AssistModelStoreState.Ready : AssistModelStoreState.Missing;
+        _state = _model.IsInstalled() ? AssistModelStoreState.Ready : AssistModelStoreState.Missing;
     }
 
     /// <summary>Is the model already here, and the right size?</summary>
@@ -65,18 +88,21 @@ public sealed class AssistModelStore
     {
         if (IsReady)
         {
-            State = AssistModelStoreState.Ready;
+            lock (_gate) _state = AssistModelStoreState.Ready;
             Notify();
             return;
         }
-        if (State == AssistModelStoreState.Downloading) return;
-
-        _cancellation = new CancellationTokenSource();
-        State = AssistModelStoreState.Downloading;
-        FractionComplete = 0;
-        ReceivedBytes = 0;
-        TotalBytes = Tier.DownloadBytes();
-        FailureReason = null;
+        var source = new CancellationTokenSource();
+        lock (_gate)
+        {
+            if (_state == AssistModelStoreState.Downloading) return;
+            _cancellation = source;
+            _state = AssistModelStoreState.Downloading;
+            _fractionComplete = 0;
+            _receivedBytes = 0;
+            _totalBytes = Tier.DownloadBytes();
+            _failureReason = null;
+        }
         Notify();
 
         ActivityTrail.Note(ActivityTrail.Event.AssistantModelDownloadStarted,
@@ -84,38 +110,50 @@ public sealed class AssistModelStore
 
         var progress = new Progress<LocalModel.Fetching>(state =>
         {
-            ReceivedBytes = state.Bytes;
-            TotalBytes = state.Known ? state.Total : Tier.DownloadBytes();
-            FractionComplete = state.Known ? state.Percent / 100.0 : 0;
+            lock (_gate)
+            {
+                if (_cancellation != source) return;
+                _receivedBytes = state.Bytes;
+                _totalBytes = state.Known ? state.Total : Tier.DownloadBytes();
+                _fractionComplete = state.Known ? state.Percent / 100.0 : 0;
+            }
             Notify();
         });
 
-        var token = _cancellation.Token;
-        _ = RunDownload(progress, token);
+        LatestDownload = RunDownload(progress, source);
     }
 
-    private async Task RunDownload(IProgress<LocalModel.Fetching> progress, CancellationToken token)
+    private async Task RunDownload(IProgress<LocalModel.Fetching> progress, CancellationTokenSource source)
     {
         // LocalModel.Install catches everything internally, cancellation
         // included, and answers false rather than throwing — so there is
-        // nothing here to catch. token.IsCancellationRequested is the only
-        // way to tell "the teacher stopped it" (Cancel() already handled
-        // the state) apart from "it genuinely failed" (report why).
-        bool installed = await _model.Install(progress, token).ConfigureAwait(false);
-        if (token.IsCancellationRequested) return;
+        // nothing here to catch. Whether this is still the download under
+        // way is the only way to tell "the teacher stopped it" (Cancel()
+        // already handled the state) apart from "it genuinely failed"
+        // (report why); asked and answered in one step, so a stop cannot
+        // come in between.
+        bool installed = DownloadsForTests is { } download
+            ? await download(source.Token).ConfigureAwait(false)
+            : await _model.Install(progress, source.Token).ConfigureAwait(false);
+        BeforeTheEndIsKeptForTests?.Invoke();
+        const string didNotFinish = "The download didn’t finish. Check the network and try again.";
+        lock (_gate)
+        {
+            if (_cancellation != source) return;
+            _cancellation = null;
+            _state = installed ? AssistModelStoreState.Ready : AssistModelStoreState.Failed;
+            if (!installed) _failureReason = didNotFinish;
+        }
 
         if (installed)
         {
-            State = AssistModelStoreState.Ready;
             ActivityTrail.Note(ActivityTrail.Event.AssistantModelDownloaded,
                 $"finished downloading {Tier.DisplayName()} — {Tier.DownloadDescription()}");
         }
         else
         {
-            FailureReason = "The download didn’t finish. Check the network and try again.";
-            State = AssistModelStoreState.Failed;
             ActivityTrail.Note(ActivityTrail.Event.AssistantModelDownloadFailed,
-                $"could not download {Tier.DisplayName()} — {FailureReason}");
+                $"could not download {Tier.DisplayName()} — {didNotFinish}");
         }
         Notify();
     }
@@ -123,10 +161,16 @@ public sealed class AssistModelStore
     /// <summary>Stop a download in flight — the teacher closed the window, or pressed Stop.</summary>
     public void Cancel()
     {
-        if (State != AssistModelStoreState.Downloading) return;
-        _cancellation?.Cancel();
-        _cancellation = null;
-        State = AssistModelStoreState.Missing;
+        CancellationTokenSource? stopped;
+        lock (_gate)
+        {
+            if (_state != AssistModelStoreState.Downloading) return;
+            stopped = _cancellation;
+            _cancellation = null;
+            _state = AssistModelStoreState.Missing;
+        }
+        // After the lock: what it wakes may run at once, on this thread.
+        stopped?.Cancel();
         ActivityTrail.Note(ActivityTrail.Event.AssistantModelDownloadStopped,
             $"stopped downloading {Tier.DisplayName()}");
         Notify();
@@ -174,14 +218,17 @@ public sealed class AssistModelStore
         {
             string path = LocalModel.GetModelPath(Tier);
             if (File.Exists(path)) File.Delete(path);
-            State = AssistModelStoreState.Missing;
+            lock (_gate) _state = AssistModelStoreState.Missing;
             ActivityTrail.Note(ActivityTrail.Event.AssistantModelRemoved,
                 $"removed {Tier.DisplayName()} — {Tier.DownloadDescription()} freed");
         }
         catch (Exception error)
         {
-            FailureReason = $"Could not remove it: {error.Message}";
-            State = AssistModelStoreState.Failed;
+            lock (_gate)
+            {
+                _failureReason = $"Could not remove it: {error.Message}";
+                _state = AssistModelStoreState.Failed;
+            }
         }
         Notify();
     }
