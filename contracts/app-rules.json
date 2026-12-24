@@ -2899,8 +2899,8 @@
         {
           "bothLaunchers" : "deploy.sh AND preview.sh, and the second is the one that is easy to miss. A scheduled publish BUILDS before it publishes, and the mac's launchd agent runs preview.sh --build-only directly. preview.sh has no `set -e`, so without the flag its read fails at end of input, `${_ans:-Y}` takes the DEFAULT, and the build retargets a DIFFERENT course code — which then publishes successfully against the wrong course. That is a worse failure than a refusal, because nothing looks wrong.",
           "question" : "Fix course code to '<CODE>'? [Y/n] — the guard for a code ending in a digit zero",
-          "reachedWhen" : "The course code matches three letters, a digit and a zero. DECIDED by Russell 2026-09-09 to refuse; it was deliberately unchanged before that, and the reasoning both ways is kept below because it was measured rather than guessed.",
-          "refuse" : "Say which question could not be asked, and that publishing or previewing this section once from Plantoir sorts it out.",
+          "reachedWhen" : "The course code matches three letters, a digit and a zero, and courses/<CODE> is not there (#1019, S3: a course of that very code is taken as typed, and nothing is asked). DECIDED by Russell 2026-09-09 to refuse; it was deliberately unchanged before that, and the reasoning both ways is kept below because it was measured rather than guessed.",
+          "refuse" : "Say which question could not be asked, and nothing more: doing it once from Plantoir would not answer it (#1019), and there is no course of that code to publish.",
           "rejected" : "KEEPING THE CODE AS TYPED, which was the other defensible answer and is recorded so it is not re-proposed as new: by the time a schedule exists the code came from course_config.json rather than a keyboard, so there is no typo to fix, and a genuinely wrong code still fails loudly at \"Course folder not found\". It was rejected because a silent retarget on the build leg is indistinguishable from success, and because a refusal that names the question is consistent with every other question under this flag. The cost is real and worth stating: a teacher whose course code is hand-typed in that shape — ENG10, MAT10 — cannot publish unattended until the code is changed.",
           "whatHappenedBefore" : "TWO different unattended failures, one per launcher, and a scheduled publish meets both because it builds before it publishes. `preview.sh` has no `set -e`: the read fails at end of input, the answer variable stays empty, the [Y/n] DEFAULT is taken, and the build retargets a DIFFERENT course code — announcing it with “Using corrected course code”, which nobody is there to read. `deploy.sh` has `set -euo pipefail`: the same failed read ends the script on the spot with exit 1. Measured: it prints the guard's two explanatory lines (“It looks like you entered 'ICS30'…”) and then stops — no prompt text, no error, no reason. So the shape today is “builds the wrong course, then stops mid-sentence”.",
           "where" : "launcher",
@@ -9923,6 +9923,7 @@
           "suggested"
         ],
         "answeredBy" : "nobody",
+        "askedOnlyWhen" : "There is no folder courses/<course>. A course whose own code ends in a zero is never asked about.",
         "asks" : "Fix course code to '<suggested>'? [Y/n]"
       },
       {

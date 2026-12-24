@@ -3776,6 +3776,36 @@
         { "code": "", "expectClub": false, "why": "Nothing typed yet is not a club." }
       ]
     },
+    "didYouMean": {
+      "note": "AUTHORED (#1019, M6; ruling 127). New Course offers a code typed with 0 for O, or 1 for I or L, or the reverse, corrected. The corrected code is a real course of the province chosen: one in its list, or, for Ontario, one of formerCodes. Trim and upper-case what was typed; a code that is itself real, in either province, is never questioned; otherwise compare it with each code of the same length, where every character must be the same or one of `swaps`. Offer it only when exactly ONE code fits and every changed character was meant to be the same one. The sentence and its button stand directly under the code box while the typed code is like that, above anything else said there, with the code in bold; the button puts the corrected code in the box as choosing a course from the list does. Nothing changes a code by itself, and Create Course still takes the code as typed.",
+      "swaps": [["0", "O"], ["1", "I"], ["1", "L"]],
+      "formerCodes": ["ICS2O", "MPM1D"],
+      "formerCodesWhy": "The two codes of the drawing the teacher accepted. Ontario has replaced both (ICD2O, MTH1W), so neither is in support/ontario_secondary_courses.json.",
+      "letterSentence": "Did you mean {code}, with the letter {character}?",
+      "numberSentence": "Did you mean {code}, with the number {character}?",
+      "button": "Use {code}",
+      "cases": [
+        { "typed": "ICS20", "province": "ON", "expectCode": "ICS2O", "expectSentence": "Did you mean ICS2O, with the letter O?", "expectButton": "Use ICS2O", "why": "The slip the launchers' own question about a zero was written for." },
+        { "typed": "MPMID", "province": "ON", "expectCode": "MPM1D", "expectSentence": "Did you mean MPM1D, with the number 1?", "expectButton": "Use MPM1D", "why": "The letter I for the number 1." },
+        { "typed": "mpmld", "province": "ON", "expectCode": "MPM1D", "expectSentence": "Did you mean MPM1D, with the number 1?", "expectButton": "Use MPM1D", "why": "A small L for the number 1; the code is trimmed and upper-cased first." },
+        { "typed": " icd20 ", "province": "ON", "expectCode": "ICD2O", "expectSentence": "Did you mean ICD2O, with the letter O?", "expectButton": "Use ICD2O", "why": "A course in the list." },
+        { "typed": "1CS3U", "province": "ON", "expectCode": "ICS3U", "expectSentence": "Did you mean ICS3U, with the letter I?", "expectButton": "Use ICS3U", "why": "The reverse: the number 1 for the letter I." },
+        { "typed": "C1U3M", "province": "ON", "expectCode": "CLU3M", "expectSentence": "Did you mean CLU3M, with the letter L?", "expectButton": "Use CLU3M", "why": "The reverse: the number 1 for the letter L." },
+        { "typed": "MCMPRI1", "province": "BC", "expectCode": "MCMPR11", "expectSentence": "Did you mean MCMPR11, with the number 1?", "expectButton": "Use MCMPR11", "why": "The province chosen is the one looked in." },
+        { "typed": "MCMPR1O", "province": "BC", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "MCMPR10 is no course." },
+        { "typed": "MTDRF1O", "province": "BC", "expectCode": "MTDRF10", "expectSentence": "Did you mean MTDRF10, with the number 0?", "expectButton": "Use MTDRF10", "why": "The reverse: the letter O for the number 0. No Ontario code has a 0 in it." },
+        { "typed": "ICS2O", "province": "ON", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "Typed right, though it is in formerCodes and not in the list." },
+        { "typed": "ICS3U", "province": "BC", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "A real course of either province is never questioned." },
+        { "typed": "ICS20", "province": "BC", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "The corrected code is not a course of the province chosen." },
+        { "typed": "XYZ90", "province": "ON", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "XYZ9O is no course: a custom code, as before." },
+        { "typed": "ICS3X", "province": "ON", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "Any other wrong character is not caught (ruling 127)." },
+        { "typed": "CODING", "province": "ON", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "A club's own code." },
+        { "typed": "ICS2", "province": "ON", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "Not finished yet." },
+        { "typed": "L1GBH", "province": "ON", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "LIGBH and LLGBH both fit: nothing is guessed." },
+        { "typed": "TPJI0", "province": "ON", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "TPJ1O, but by two different characters, which neither sentence says." },
+        { "typed": "", "province": "ON", "expectCode": null, "expectSentence": null, "expectButton": null, "why": "Nothing typed yet." }
+      ]
+    },
     "wordingNote": "Every problem has TWO wordings and both are teacher-facing. expectProblem is the full sentence, shown under the New Course wizard's wide field where it can afford to explain itself. expectShort is what the SIDEBAR row shows while a course is being renamed in place, where there is room for about twenty-five characters before the message is cut off mid-word \u2014 and half an explanation explains nothing. Both come off one enum in the code, so they cannot drift into two different rules.",
     "problems": [
       { "typed": "", "existing": ["ICS4U"], "expectProblem": null, "expectShort": null, "why": "An empty field is not-ready-yet, not an error. A warning that appears before the teacher has typed anything is noise." },
