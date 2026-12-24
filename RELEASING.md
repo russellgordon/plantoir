@@ -717,7 +717,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
 
        winget install --exact --id Microsoft.AzureCLI   # then open a NEW terminal
        dotnet tool install --global sign --prerelease
-       winget install --exact --id JRSoftware.InnoSetup
+       winget install --exact --id JRSoftware.InnoSetup   # Inno Setup 6.6 or later (#781); an older one is refused
 
    Per session: a plain `az login` as azure@russellgordon.ca — that user holds
    the "Artifact Signing Certificate Profile Signer" role on the

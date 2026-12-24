@@ -742,6 +742,8 @@ public class WindowRulesTests
     [InlineData(true, false, true, "AChoiceMade")]
     [InlineData(false, true, null, "AChoiceMade")]      // "I accept" chosen is a product fault even with the refusal missing
     [InlineData(true, true, null, "AChoiceMade")]
+    [InlineData(true, null, true, "AChoiceMade")]       // the refusal chosen, the acceptance unreadable (#1018)
+    [InlineData(false, null, null, "CouldNotLook")]
     public void AChoiceThatCannotBeFoundOrReadIsNeverNotChosen(bool refuseFound, bool? acceptChosen, bool? refuseChosen, string expected)
     {
         // By name: the enum is internal to the driver, and a public theory cannot take it.
@@ -801,6 +803,11 @@ public class WindowRulesTests
         Assert.Contains("var opening = WindowRules.ReadLicenceOpening(refuse is not null, acceptChosen, refuseChosen);", steps);
         Assert.Contains("if (opening == LicenceOpening.AChoiceMade)\n                throw Stopped.Product(", lines);
         Assert.Contains("if (opening == LicenceOpening.CouldNotLook)\n                throw Stopped.Driver(", lines);
+        // #1018: a look for a choice that failed is the driver's problem, not a page without the choice.
+        int looks = lines.IndexOf("private static AutomationElement? LicenceChoice(", StringComparison.Ordinal);
+        string look = lines[looks..lines.IndexOf("\n    }\n", looks, StringComparison.Ordinal)];
+        Assert.Contains("throw Stopped.Driver(", look);
+        Assert.DoesNotContain("catch { }", look);
         Assert.Contains("bool? licenceRequired = WindowRules.LicencePageRequiredFor(version.ProductVersion);", steps);
         Assert.Contains("if (licenceRequired is null)\n            throw Stopped.Driver(", steps.Replace("\r\n", "\n"));
         Assert.Contains("if (licenceRequired == true && !WindowRules.LicencePageWasSeen(pagesSeen))\n            throw Stopped.Product(", steps.Replace("\r\n", "\n"));
@@ -827,6 +834,8 @@ public class WindowRulesTests
         Assert.DoesNotContain("Outcome.Passed", branch);
         Assert.DoesNotContain("FinalWatch()", branch);
         Assert.Contains("Outcome.SelfTestInstallOnly => \"self-test-install-done\",", program);
+        // Asked for with no path, it is still the self-test (which stops), never a full rehearsal (#1018).
+        Assert.Contains("string? installOnly = Array.IndexOf(args, \"--self-test-install\") >= 0 ? \"\" : null;", program);
         Assert.DoesNotContain("SelfTestInstallOnly => 0", program);
     }
 

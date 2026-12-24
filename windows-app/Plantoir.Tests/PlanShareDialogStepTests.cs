@@ -61,7 +61,7 @@ public sealed class PlanShareDialogStepTests
         string window = AppSource("MainWindow.xaml.cs");
         string handler = window[window.IndexOf("private async void AskBeforeQuittingThroughWork(", StringComparison.Ordinal)..];
         int givesWay = handler.IndexOf("Views.PlanShareDialog.GiveWay(Content.XamlRoot);", StringComparison.Ordinal);
-        int asked = handler.IndexOf("quit = await DialogButtons.ShowAsync(dialog)", StringComparison.Ordinal);
+        int asked = handler.IndexOf("return await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;", StringComparison.Ordinal);
         int comesBack = handler.IndexOf("if (!quit) Views.PlanShareDialog.ComeBack(Content.XamlRoot);", StringComparison.Ordinal);
         Assert.True(givesWay >= 0 && givesWay < asked && asked < comesBack, $"{givesWay}, {asked}, {comesBack}");
     }

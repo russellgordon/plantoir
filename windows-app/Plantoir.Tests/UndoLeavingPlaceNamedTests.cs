@@ -38,6 +38,39 @@ public sealed class UndoLeavingPlaceNamedTests
         Assert.Equal("courses/TST1O/old/a.md", RefusedBetweenThePlanAndTheChange(redo: true, atTheSwap: true));
 
     /// <summary>
+    /// #1047, #1135 (the mac's testALinkThatLeadsNowhereCountsAsInside): a link
+    /// that leads nowhere counts as inside the working folder, at the place
+    /// itself or above it. While its folder outside is there the same link
+    /// leads out, so what is answered here is about that folder being gone and
+    /// not about a link never looked at. MUST FAIL with a link that leads
+    /// nowhere counted as outside.
+    /// </summary>
+    [Fact]
+    public void ALinkThatLeadsNowhereCountsAsInside()
+    {
+        string scratch = RunOwnedTempFolders.Create("plantoir-undo-nowhere-");
+        try
+        {
+            string root = Path.Combine(scratch, "wf");
+            string outside = Path.Combine(scratch, "outside");
+            Directory.CreateDirectory(root);
+            Directory.CreateDirectory(outside);
+            UndoKindsForTheCases.MakeAJunction(Path.Combine(root, "folder"), outside);
+            Assert.False(UndoPlaces.StaysInside(root, "folder"), "the link leads out while its folder is there");
+            Assert.False(UndoPlaces.StaysInside(root, "folder/page.md"), "a page through the link leads out while its folder is there");
+
+            Directory.Delete(outside);
+
+            Assert.True(UndoPlaces.StaysInside(root, "folder"), "the link itself");
+            Assert.True(UndoPlaces.StaysInside(root, "folder/page.md"), "a page through the link");
+        }
+        finally
+        {
+            try { Directory.Delete(scratch, recursive: true); } catch { }
+        }
+    }
+
+    /// <summary>
     /// For an Undo, a move of courses/TST1O/b.md into courses/TST1O/new,
     /// undone with <c>new</c> replaced by a junction to outside after the
     /// plan; for a Redo, a move of courses/TST1O/old/a.md to courses/TST1O/a.md,

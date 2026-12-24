@@ -463,7 +463,7 @@ public sealed class UndoSettingsStepTests : IDisposable
     public async Task TheBoxFollowsTheStoreOnlyWhenTheStoredIdChanged()
     {
         int followed = 0;
-        _settings.AccountIdFollowedTheStore += () => followed++;
+        ListeningFromNoThread.Add(() => _settings.AccountIdFollowedTheStore += () => followed++);
         TypeLetterByLetter(AValidId);
         Assert.NotNull(await _settings.CommitCloudflareAccountIdAsync());
         Assert.True(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, false));

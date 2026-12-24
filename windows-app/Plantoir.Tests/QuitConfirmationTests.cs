@@ -243,6 +243,28 @@ public class QuitConfirmationTests
         Assert.Equal("Saving a copy of SCH3U, The copy could be left unfinished", row.Spoken);
     }
 
+    /// <summary>
+    /// A Close that waited for another dialog (#1022): asked when work is still
+    /// under way, and never a quit unasked when it has ended meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task ACloseThatWaitedNeverQuitsUnasked()
+    {
+        int asked = 0;
+        Func<bool, Func<Task<bool>>> answering = quits => () => { asked++; return Task.FromResult(quits); };
+        var deploying = new QuitConfirmation.UnderWay { Deploys = Sections("ADA1O", 1) };
+        const QuitConfirmation.Reason Teacher = QuitConfirmation.Reason.TheTeacherAskedToQuit;
+
+        Assert.False(await QuitConfirmation.GoesAheadAtItsTurnAsync(new QuitConfirmation.UnderWay(), Teacher, answering(true)));
+        Assert.Equal(0, asked);
+        Assert.True(await QuitConfirmation.GoesAheadAtItsTurnAsync(deploying, Teacher, answering(true)));
+        Assert.False(await QuitConfirmation.GoesAheadAtItsTurnAsync(deploying, Teacher, answering(false)));
+        Assert.Equal(2, asked);
+
+        string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs")).Replace("\r\n", "\n");
+        Assert.Matches(@"underWay = CourseActivity\.UnderWay\(\) with \{[^}]*\};\s*return QuitConfirmation\.GoesAheadAtItsTurnAsync\(underWay, reason, AskAsync\);", window);
+    }
+
     [Fact]
     public void NoButtonIsTheDefaultCancelKeepsWorkingAndAPublishIsNamedFirst()
     {
@@ -255,10 +277,10 @@ public class QuitConfirmationTests
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
         // No default, and the focus starts on Cancel so Enter never quits (#979, measured:
         // with no default WinUI focused Quit Anyway and Enter pressed it).
-        Assert.Contains("CloseButtonText = QuitConfirmation.KeepWorking,\n                                XamlRoot = Content.XamlRoot,\n                            };\n" +
-                        "                            // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).\n" +
-                        "                            // No default, and the focus starts on Cancel, so Enter never quits (#979).\n" +
-                        "                            DialogButtons.AskWithNoDefault(dialog);",
+        Assert.Contains("CloseButtonText = QuitConfirmation.KeepWorking,\n                                    XamlRoot = Content.XamlRoot,\n                                };\n" +
+                        "                                // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).\n" +
+                        "                                // No default, and the focus starts on Cancel, so Enter never quits (#979).\n" +
+                        "                                DialogButtons.AskWithNoDefault(dialog);",
                         window.Replace("\r\n", "\n"));
         // The question names both, the deploy first; the updater's line only the deploy.
         var both = new QuitConfirmation.UnderWay { Deploys = Sections("ADA1O", 1), PreviewBuilds = Sections("ENG2D", 1) };

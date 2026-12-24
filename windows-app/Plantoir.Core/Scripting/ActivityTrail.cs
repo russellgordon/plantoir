@@ -1109,6 +1109,12 @@ public static class ActivityTrail
         /// </summary>
         PicturesRenamedForWindows,
         /// <summary>
+        /// The Licence Agreement step was answered (#1018): agreed to, or
+        /// closed without agreeing. Windows only.
+        /// <see cref="Plantoir.Core.Models.LicenceAgreement"/>.
+        /// </summary>
+        LicenceAgreementAnswered,
+        /// <summary>
         /// What a sweep of the shared Media store removed, or why it removed none
         /// (#912 W14, the mac's 785b-7 and 785b-8): a count of pictures, never a
         /// size, a folder inside the store or a picture's name. Written inside
@@ -1344,6 +1350,7 @@ public static class ActivityTrail
         Event.CourseRestoreKeptFiles => "course restore kept files",
         Event.BackupMediaNotFound => "backup Media not found",
         Event.PicturesRenamedForWindows => "pictures renamed for Windows",
+        Event.LicenceAgreementAnswered => "licence agreement answered",
         Event.SharedMediaSwept => "shared backup Media swept",
         Event.UnfinishedRestoreSettled => "unfinished restore settled",
         Event.SectionRestoreKeptFiles => "section restore kept files",

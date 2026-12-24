@@ -83,6 +83,40 @@ final class CoverageTabTests: XCTestCase {
         }
     }
 
+    /// `tabCases` again, from the disk through the store: "a curriculum folder
+    /// holding an expectation page" is laid out as one, and a course without
+    /// is given an EMPTY Curriculum folder, which must not bring the tab. Each
+    /// case has a course of its own, because the pages found in a course are
+    /// remembered for a moment. To see it fail: ask `resolvedFolders` instead
+    /// of `mappedFolders` in `SectionCoverage.reload`.
+    func testAnEmptyCurriculumFolderDoesNotBringTheTab() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try CoverageTabTests.tab()["tabCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        let store: SectionCoverage = SectionCoverage.shared
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let hasCurriculum: Bool = try XCTUnwrap(testCase["hasCurriculum"] as? Bool)
+            let recordHasMaps: Bool = try XCTUnwrap(testCase["recordHasMaps"] as? Bool)
+            let expectShown: [String] = try XCTUnwrap(testCase["expectShown"] as? [String])
+            let made: (folder: URL, course: Course) = try fixtureCourse()
+            let curriculum: URL = made.course.directoryURL.appendingPathComponent("Curriculum", isDirectory: true)
+            try? FileManager.default.removeItem(at: curriculum)
+            try FileManager.default.createDirectory(at: curriculum, withIntermediateDirectories: true)
+            made.course.configuration.sharedFolders = ["Concepts", "Curriculum"]
+            made.course.configuration.curriculumFolders = ["Curriculum"]
+            if hasCurriculum {
+                try Data("An expectation.".utf8).write(to: curriculum.appendingPathComponent("A1.1.md"))
+            }
+            if recordHasMaps {
+                try build("b1", course: made.course, withMap: true)
+            }
+            store.reload(folder: made.folder, course: made.course, sectionNumber: 1)
+            let key: String = store.key(folder: made.folder, course: made.course, sectionNumber: 1)
+            XCTAssertEqual(store.entry(key).hasCurriculum, hasCurriculum, name)
+            XCTAssertEqual(store.showsTheTab(key), expectShown.contains(SectionTab.coverage.rawValue), name)
+        }
+    }
+
     /// The preview takes the browser commands only on Website, and what a
     /// build raises waits only on Coverage.
     func testOnlyWebsiteReachesThePreviewAndOnlyCoverageHoldsTheAlerts() {
@@ -962,5 +996,57 @@ final class CoverageTabTests: XCTestCase {
             }
             XCTAssertEqual(asked, expected["askedLines"] as? Int, name)
         }
+    }
+
+    /// The `sequenceCases` whose press is abandoned while the old preview
+    /// stops, followed by what the page does when the teacher comes back: it
+    /// reads the same map again, which must leave "could not be made again"
+    /// standing; only a LATER build's own map clears it (`refresh`). To see it
+    /// fail: delete the `refreshFrom` line in `SectionCoverage.beginRefresh`.
+    func testAnAbandonedPressIsSaidUntilALaterBuildsMap() async throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try CoverageTabTests.tab()["sequenceCases"] as? [[String: Any]])
+        let store: SectionCoverage = SectionCoverage.shared
+        var abandonedCases: Int = 0
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let duringTheStop: [String] = try XCTUnwrap(testCase["duringTheStop"] as? [String])
+            let leaves: Bool = duringTheStop == ["leave"]
+            let quits: Bool = duringTheStop == ["quit"]
+            if !leaves && !quits {
+                continue
+            }
+            abandonedCases += 1
+            let expected: [String: Any] = try XCTUnwrap(testCase["expect"] as? [String: Any])
+            let expectedRefresh: String = try XCTUnwrap(expected["refresh"] as? String)
+            let made: (folder: URL, course: Course) = try fixtureCourse()
+            try build("b1", course: made.course, withMap: true)
+            store.reload(folder: made.folder, course: made.course, sectionNumber: 1)
+            let key: String = store.key(folder: made.folder, course: made.course, sectionNumber: 1)
+            let owner: UUID = UUID()
+            await SectionCoverage.makeAgain(
+                store: store, folder: made.folder, course: made.course, sectionNumber: 1,
+                owner: owner, previewIsRunning: true,
+                stop: {
+                    if leaves {
+                        store.abandonRefresh(folder: made.folder, course: made.course, sectionNumber: 1, owner: owner)
+                    } else {
+                        store.abandonEveryRefresh()
+                    }
+                },
+                start: {
+                    XCTFail("\(name): nothing starts")
+                    return false
+                }
+            )
+            XCTAssertEqual(store.entry(key).refresh.name, expectedRefresh, name)
+
+            store.reload(folder: made.folder, course: made.course, sectionNumber: 1)
+            XCTAssertEqual(store.entry(key).refresh.name, expectedRefresh, "\(name): the same map read again")
+
+            try build("b2", course: made.course, withMap: true)
+            store.reload(folder: made.folder, course: made.course, sectionNumber: 1)
+            XCTAssertEqual(store.entry(key).refresh, CoverageRefresh.none, "\(name): a later build's map")
+        }
+        XCTAssertEqual(abandonedCases, 2, "the leave and quit cases are in the contract")
     }
 }

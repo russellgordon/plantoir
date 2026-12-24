@@ -313,23 +313,38 @@ gives a view its `XamlRoot` through `Loaded`.
 **Still owed** (each waits out something an event announces; inventoried for
 #1016 with a verdict for every timed wait in `Plantoir` and `Plantoir.Core`):
 
-- **WinUI's one ContentDialog slot**, six places: the guidance question's 2 s
-  timer and the quit question's 50 ms looks (`MainWindow.Guidance.cs`,
-  `MainWindow.xaml.cs`), a script's question (`TaskProgressView`, 200 ms and
-  500 ms), and the Section menu's dialog and the folder-problem dialog (150 ms
-  retries). One
-  "the slot is free" signal raised from every dialog's `Closed` would replace
-  them all; it needs the UI suites that stack dialogs.
+- **The Section menu's dialog** (`SectionVerbDialog.Show`, ten tries 150 ms
+  apart): the one dialog that has not joined the line below.
 - **The automation hooks' 1.5 s** (`MainWindow.RunAutomationHooks`): the
   window's first `Activated` or `Loaded`. Every UI suite starts through them.
-- **Obsidian's processes ending** (`ObsidianProcesses.QuitAndWaitAsync`, 100 ms
-  within 3 s) and **a section's stop sweeps** (`PreviewStopper`, 120 ms within
-  20 s): the process's exit and the sweep's own task, with the same bounds.
-- **The course wizard's answer pump** (`NewCourseCreator.PumpAnswers`, 200 ms):
-  the transcript's change; its 600 ms settle is measured behaviour and stays.
 - **The sidebar's expansion timer** (`SidebarPane.ReassertExpansion`, 100 ms
   for about 2 s): each row's TreeView container being realised, which the
   TreeView announces, so the row can be set open then.
+
+**One line for a window's one dialog (#1022, #1126).** WinUI shows one
+ContentDialog in a window and throws for a second. A dialog that must not be
+lost because another is up goes through `DialogGate.InTurnAsync` (the line
+itself is `DialogLine`, in Core): first to wait, first shown, let in by the
+closing of the dialog before it. A turn lost to a dialog that opened in the
+same beat is kept, not counted as a try; one no longer wanted at its turn, or
+whose view or window has gone, is not shown. Refused with no dialog up, it is
+tried once more when the window has done what it already had to do, and is then
+the caller's to say. In the line: the guidance question, the quit question, a
+script's question, the report after a repair, the dialog of a share of unit
+plans. A window that closes empties its line. A script's question refused
+with no dialog up is asked again at the panel's next one-second tick, since
+nothing announces when it can be shown. The refusal of Preview Again is read
+again at its turn. The quit question reads the work under way again when its
+turn comes: with none left, Plantoir stays open and never quits unasked, since
+the teacher may just have agreed to a deploy in the dialog before it; a second
+press of Close meanwhile adds nothing. The sidebar's `ShowWhenTheSlotIsFree`
+and the section page's two waits on `WhenFreeAsync` are not in the line. The assistant's Open in
+Obsidian shows no dialog, so it waits on `WhenFreeAsync` instead.
+
+**Also woken by the thing itself:** a section's stop sweeps (`StopSweeps`, at
+most 20 s), Obsidian's processes after its windows (`ProgramsGone`, at most
+3 s), and the course wizard's answers (the run's output; its 600 ms of quiet is
+measured behaviour and stays).
 
 Kept, with the reason: cadences that ARE the behaviour (the progress
 counter, output coalescing, the question's three seconds of silence,
@@ -913,8 +928,8 @@ needs a Netlify or Cloudflare destination with no saved credential, and answerin
 would reach that service; and in the same window only the in-app assistant changes
 the selection under an open dialog (a click on the sidebar is held by the modal
 dialog), which needs the local model. `QuestionAskersTests` pins the order instead. A view asking also waits
-while any other dialog is up in its window (`DialogGate.IsOpen`), asks again
-shortly if `ShowAsync` throws all the same, and a dialog whose question went away —
+while any other dialog is up in its window (`DialogGate.InTurnAsync`), keeps its
+turn if `ShowAsync` throws all the same, and a dialog whose question went away —
 the deploy cancelled from another window, or ended — is closed. A dialog
 that closes after its view left sends nothing, whichever button it reports
 (`QuestionAskers.WhatToDo`), so the left view and the new asker can never both reach
@@ -1122,7 +1137,14 @@ table's column header, and a `ListView` exposes none; that is the limit). The
 tick rules are `TickTable`'s, called rather than copied (`TickTable.TickWithSpace`,
 `Status`, `ItemWithTheFocus`, extracted for this; the later-classes, Publish
 Pages… and Start of Year tables use the same three): Space on its way down, a
-held Space's repeats swallowed, the row's `ItemStatus` ticked / not ticked. The
+held Space's repeats swallowed, the row's `ItemStatus` ticked / not ticked. Each
+row is a `TickRow` (#777), a `ListViewItem` whose automation peer is also a
+toggle on the row's own box: Narrator reads an `ItemStatus` on arrival but said
+only "Space" when it changed, and Microsoft's ListItem page requires the Toggle
+pattern of a list item that can be checked apart from being selected. The row
+raises the toggle state's property-changed event, once per change, and no
+notification beside it. Its spoken name is `SectionProblemsWording.SpokenName`:
+kind, page title, what is wrong, path last. The
 builder was NOT generalised — this table's first column is a box with no title,
 its Problem cell carries a button and its headers sort — which is a deviation
 from the plan, made so the three existing tables' builder did not change. A
@@ -4225,17 +4247,14 @@ The guidance-skill pins (`mustSay`, `held`, `starterMacros`, `hintsStarter`, `of
   `askTitle`, `askFound` as the explanation under it, `askWhat`,
   `askYoursStays`, an Expander (`showWhatIsAdded`) over a read-only
   monospace box with the section; Add is the default (Enter), Not Now the
-  close button (Escape). ONE dialog per window: it is asked only when
-  `DialogGate.IsOpen` says none is up, and tried again on activation and
-  every 2 s while a file waits. **The quit question takes it DOWN first**
+  close button (Escape). ONE dialog per window: it waits its turn
+  (`DialogGate.InTurnAsync`), and is asked for again on activation. **The quit question takes it DOWN first**
   (WinUI throws on a second ContentDialog — plan review M8), and a question
   taken down that way, or by the window closing, is PUT BACK unanswered:
   closing a window is not a Not Now. From just before the quit question is
-  put up until it closes, the question taken down STAYS down and the re-ask
-  is the 2 s timer's (the batch 5B review's H-1: putting it back raised
-  `GuidanceChanged`, the question came back inside the quit question's
-  50 ms waits, the quit question's `ShowAsync` threw, and the close did
-  nothing). A question up at launch also makes `UpdatePrompts` and the
+  put up until it closes, the question taken down STAYS down, and Keep
+  Working asks it again (the batch 5B review's H-1: it once came back before
+  the quit question, whose `ShowAsync` threw, and the close did nothing). A question up at launch also makes `UpdatePrompts` and the
   assistant's later-classes question hold back, through the `DialogGate`
   check each already makes. A later pass that succeeds clears the notice an
   earlier failure left, as the mac's `applyGuidance` does, and the bundled
@@ -14687,11 +14706,15 @@ page's text is not.
   (Inno's own source, `Setup.WizardForm.pas`; its help: under `/SILENT` "the
   wizard and the background window are not displayed"). So Plantoir's own
   update, which runs the installer `/VERYSILENT /PLANTOIRUPDATE=1`, never
-  shows it. **A teacher already on 1.x is updated to 2.0.0 silently and is
-  not asked** (Russell, 2026-11-19, ruling 5): no page and no prompt on an
-  update, then or later. A newer installer downloaded and run by hand is a
-  visible install, so it shows the page again and asks again; only the
-  update path skips it.
+  shows it: a teacher already on 1.x is updated to 2.0.0 silently, and
+  Plantoir's own step asks them the next time they open it (#1018, below;
+  Russell's ruling 116 of 2026-12-23, in place of ruling 5 of 2026-11-19,
+  which left them unasked). A newer installer downloaded and run by hand is a
+  visible install, so it shows the page again and asks again.
+- `CurStepChanged` writes the record that this Windows account agreed
+  (`%LOCALAPPDATA%\Plantoir\licence-agreed.txt`, #1018) once the files are
+  copied, only when the page was shown (`not WizardSilent`) and "I accept the
+  agreement" is chosen, so Plantoir's own step never asks that teacher.
 - `InitializeWizard` sets `WizardForm.LicenseNotAcceptedRadio.Checked :=
   False` (and the accept radio too, for symmetry). Inno opens the page with
   "I do not accept the agreement" checked; Microsoft's Windows desktop UX
@@ -14941,8 +14964,52 @@ It inherits the root `LICENSE` (its Info.plist already says "MIT License").
 **The indemnity.** The Community terms also ask the distributor to
 "indemnify, defend, and hold harmless Microsoft" against claims about the
 program; that is Russell's own undertaking as the licence holder, recorded
-on #1010 to be confirmed with him before the v2.0.0 Windows release, and
+on #1010, accepted by him on 2026-12-23 (ruling 115 on #1018), and
 nothing in the installer or the app carries it.
+
+## The Licence Agreement step in the app (#1018)
+
+Written 2026-12-24 for [#1018](https://github.com/russellgordon/plantoir/issues/1018).
+The installer's page (above) cannot ask a teacher who unzips the portable
+copy, one whose Plantoir 1.x updated itself, or one whose Windows account is
+not the one that ran the installer. Russell ruled "Ask them to agree" (116)
+and accepted the drawings (127, prototype page four, section J). The words,
+the record and the cases are `contracts/toolchain.json` →
+`windowsNodeVcRuntime.agreeing`.
+
+**What a teacher sees.** Before any other window: the title, the installer's
+sentence with "before using Plantoir", the Microsoft part of the installer's
+page word for word, the two choices with neither made, Quit Plantoir, and
+Continue, greyed until "I accept the agreement" is chosen, and then the
+default button: Enter presses it, unless Quit Plantoir has the focus. Continue
+opens Plantoir as any launch does. Quit Plantoir, or closing the window, quits;
+nothing has been opened, and the step is there again next time.
+
+**How it is built.** `Plantoir.Core/Models/LicenceAgreement.cs` holds the
+rule, the words and the record; `Plantoir/Views/LicenceAgreementWindow.cs`
+the window. `App.OnLaunched` asks after the settings are read and before
+Undo's recovery, which may put a folder's files right; the rest of a launch
+is `App.OpenPlantoir`, which runs from Continue. The step stays open, hidden,
+until the first window is up, because the app ends with its last window.
+The notification's click handler is registered before the step, and a click
+(the one that started Plantoir included) is kept until the windows are open.
+The step's window hears the end of a session (`SessionEnding.Watch`), so a
+sign-out over it leaves the trail's "Plantoir closed" and is not read as a
+crash. The trail has one line, `licence agreement answered`.
+
+**What never waits on it.** A deploy set for later (`Program.Main` runs it
+and leaves before the app is made; drawing 42), `plantoir-mcp`, which has no
+window, and a marketing scene.
+
+**The record** is a file of its own, not a member of `settings.json`, because
+the installer writes it too. It holds the date of the terms agreed to, which
+is not compared: a later update never asks again.
+
+**Tests.** `LicenceAgreementTests` (the contract's cases and words, the
+order in `App.xaml.cs`), `InstallerLicencePageTests.AgreeingOnThePageIsRecordedForPlantoir`,
+and `LicenceAgreementUiTests` through the real window. `DrivenApp` writes the
+record for every other window test, whose state folder is a teacher who never
+agreed.
 
 ## Open in Obsidian opens the page the preview shows on Windows (#681, the mac's #518)
 
@@ -15132,7 +15199,7 @@ Obsidian was handed anything says nothing was opened (#698)"
   `DialogGate.IsOpen`): WinUI shows one ContentDialog at a time, and a second
   `ShowAsync` throws — which `ShowDialogSafelyAsync` turns into a silent Not
   Now. So the press answers `WaitingForAnAnswer` at once and runs only once
-  that dialog has closed (looked at every 300 ms on the interface thread), so
+  that dialog has closed (`DialogGate.WhenFreeAsync`, woken by its closing), so
   `wording.obsidianOpensAfterTheQuestion` is true. No trail line until the
   press actually runs. Director's ruling, 2026-10-28. The order is
   `AssistantsObsidianPress.RunAsync` (Plantoir.Core, so it is tested without a
@@ -15756,7 +15823,8 @@ the harness's logs show the order). Then:
 
 | Found under `{app}` | Updater (`/PLANTOIRUPDATE=1`) | Hand-run |
 |---|---|---|
-| a preview's server: `node.exe` whose command line has `bootstrap-cli.mjs` and the whole token `--serve` | **ended**, with its children (`taskkill /F /T /PID`) | ended |
+| a preview's server: `node.exe` whose command line has `bootstrap-cli.mjs` and the whole token `--serve` | **ended**, with its children (`taskkill /F /T /PID`), once nothing else is working (#781) | the same, and only at `ssInstall`, when the copying is about to begin |
+| what only waits for that server: its `build_site.py` python, its launcher, anything they started (#781, found by who started whom) | goes by itself once the server is ended | not asked about, and left open with the preview |
 | `llama-server.exe` | ended (the app that started it has quit) | left to the `taskkill` at `ssInstall`, as before |
 | `plantoir-mcp.exe` | **refused at once**, as `InitializeSetup` already refuses (one may be publishing in a folder the app never opened, and it serves for days) | left to the `taskkill` at `ssInstall`, as before |
 | `Plantoir.exe` | waited for when there at the first look (the app still quitting) or a scheduled run; **one opened after the first look refuses at once** | waited for only with `--run-scheduled-deploy`; a window is Restart Manager's to close, as before |
@@ -15774,6 +15842,49 @@ The second look, at `ssInstall`, refuses by `Abort`: exit **3** (measured on the
 The look repeats every second, so what was ended is seen gone and work that
 STARTS during the wait (a scheduled deploy firing) is seen and waited for too.
 
+**A preview is kept until the copying is about to begin (#781).**
+`PrepareToInstall` runs before Restart Manager's page, where the teacher can
+still Cancel, so it only looks. The preview is ended by the look at `ssInstall`,
+and there only when no work is left: the Retry/Cancel box, at either look, adds
+"A preview that is open will be closed." when one is open, and its Cancel leaves
+the preview serving. An update waits the same way: Install Later, the end of the
+ten minutes and a refusal on sight all leave the preview open, and it is ended
+only at a look that finds no other work. To do that the look must tell a preview's python from a
+build's, so it reads each process's parent (`RwParentOf`,
+`NtQueryInformationProcess(ProcessBasicInformation)`) and `RwFindPreviews`
+follows it from the server up to a `build_site.py` python and a `preview.ps1`
+launcher, and down to whatever those started. #700 rejected reading parents as
+too much trust in a process tree, and it can be wrong in two ways. A parent or a
+start time that cannot be read leaves the process counted as work, which waits
+and ends nothing. And Windows gives the id of a program that has gone to a new
+one in time, so an id alone could make a running deploy look like part of a
+preview, and it would not be waited for: a parent must therefore also have
+started before its child (`GetProcessTimes`, `RwStartedBy`). Still only the
+server itself is ever ended.
+
+**Install and Reopen shows that it is waiting (#781).** The app has quit and the
+install is `/VERYSILENT`, so up to ten minutes used to pass with nothing on the
+screen. After two seconds of work that is not the app itself quitting
+(`RunningWorkWindowAfterMs`), a small window titled "Plantoir" says "Plantoir
+will finish updating when the course it is building or deploying is done." Its
+one button, **Install Later**, refuses exactly as the time limit does: exit 7,
+nothing changed, marker `work`, the current version reopened and the update
+offered again. It is closed before any file is copied. The words, the button and
+the limits below are Russell's (2026-11-13, on #781); Windows only, since the
+mac's updater is Sparkle.
+- **Never at quit**: only with `/RELAUNCH=1`. A teacher who quit sees nothing.
+- **Never on top**: shown without taking the keyboard, then put directly behind
+  the window in use, with its own taskbar button. When only the desktop is in
+  use it stays in front of the desktop.
+- **No sound**, and no close box: closed, it would leave a wait nobody can see,
+  so Alt+F4 does nothing. Space and Enter press the button.
+- Between looks `RwWaitASecond` answers the window's messages as they arrive
+  (`MsgWaitForMultipleObjects`), so Install Later acts at once; `Sleep(1000)`
+  froze it. A window that cannot be made is logged and the wait goes on.
+- Rejected: `ShowModal` with a timer (it takes the keyboard when it opens).
+- It needs Inno Setup 6.6 or later (`CreateCustomForm` with its size); an older
+  one stops at a plain `#error`.
+
 **The hand-run wizard does not ask about a preview it has just closed.** For
 **5 s** after it ends something (`RunningWorkGraceAfterEndingMs`), the
 hand-run path looks again every second instead of showing the box; after
@@ -15786,10 +15897,9 @@ python left by itself 0.3 s later. The silent path never had this, because it
 already looks again before deciding anything (B2: nothing running 1.24 s after
 the ending). Five seconds is about four times the longest exit measured, and
 costs a teacher with a real build beside the preview only that delay before
-the same box. Rejected: not counting a preview server's PARENT as work — the
-parent is the same `python.exe` image as a deploy's, and telling them apart
-means reading a process tree the safe defaults above deliberately do not
-trust; a timer on what was ended is the smaller rule. The harness takes this
+the same box. Since #781 this is met only at `ssInstall`,
+the one place a hand-run install ends a preview; the parents that look reads
+(above) say nothing once the server they led to is gone, so the timer stays. The harness takes this
 path under `/VERYSILENT /SUPPRESSMSGBOXES` with one `#define`
 (`RunningWorkSilent=False`, never set by `installer.iss`), so the box answers
 its default, Cancel, unseen and unheard, and a box that would have been shown
@@ -15898,9 +16008,21 @@ event's `carries` in `shared-rules.json` was widened to say so. **From 1.9.3
 on the app also passes `/LOG=`** to `installer-<UTC time>.log` in its Logs
 folder, keeping that one and the one before (`AppUpdates.NextInstallerLog`);
 this helps updates FROM 1.9.3 only. The log holds paths and the image names
-it waited for, never a command line (a deploy's can name an account), and it
-is not in the problem report; if it ever joins it, `LogRedactor`'s rules
-apply.
+it waited for, never a command line (a deploy's can name an account).
+
+**The installer's log in a problem report (#781, Russell, 2026-11-13).** The
+report carries the newest one, only when it is under 30 days old, under its own
+file name, through `LogRedactor` as the trail goes, and lists it as "What the
+installer did the last time Plantoir was updated" (ruling 148) only when it is
+there. `InstallerLogForReport` counts what Inno writes once per file (a file
+entry that went as usual, a deletion) and writes "-- File entry -- (2,301)" in
+its place; an entry with any line that is not usual keeps all of them, the last
+deletion of a run is kept because a failure is the line after it, and a line it
+does not know is kept. A log alone does not make a report where there was
+nothing else to say. Windows only: the mac's updater is Sparkle.
+
+`installed-by-its-own-updater.txt` is in the same state folder as the other
+markers since #781, so a redirected copy finds its own.
 
 **What cannot be closed, and what is partly closed now.** The last look is at
 `ssInstall`, milliseconds before `[InstallDelete]`. Work that starts AFTER
@@ -16088,8 +16210,9 @@ it at every Windows cut. Results, this PC, 2026-11-12:
 | open-at-start | `Plantoir.exe` open and never quitting, `/RELAUNCH=1` | **7**, 21.1 s; no second copy started beside it; marker `work` |
 | scheduled-during-copy | a scheduled run of the harness's OWN `{app}\Plantoir.exe` started at `ssInstall`, standing down when it sees `installing.<pid>` | **0**, 2.6 s; it stood down at once, the copy completed |
 | scheduled-that-waits-breaks-it (must-fail) | the same run behaving as the first build did: WAITING while the marker is there | **5**, 6.6 s: the copy of `Plantoir.exe` met it "in use" four times, the hidden box defaulted to Abort, rollback (case B in miniature) |
-| hand-preview | the hand-run path (`RunningWorkSilent=False`), the serve shape with its python outliving the ended server by 2 s (`--linger-ms 2000`) | **0**, 3.5 s; no box asked; the python gone by itself; tree exactly version 2 |
-| hand-build-and-preview | the hand-run path, the same preview plus a build node that never ends | **7**, 6.1 s; the server ended, the box asked after the 5 s grace (Cancel, its suppressed default); the build untouched; tree byte-identical; marker `work` |
+| hand-preview | the hand-run path (`RunningWorkSilent=False`), the serve shape with its python outliving the ended server by 2 s (`--linger-ms 2000`) | **0**, 3.5 s; no box asked; the python gone by itself; tree exactly version 2. Since #781 the server is ended only after the first look (not yet run) |
+| hand-build-and-preview | the hand-run path, the same preview plus a build node that never ends | **7**, 6.1 s; the server ended, the box asked after the 5 s grace (Cancel, its suppressed default); the build untouched; tree byte-identical; marker `work`. Since #781 the box is asked at once, says the preview will be closed, and Cancel leaves it open (not yet run) |
+| hand-cancel-after-the-look, window-while-waiting, window-install-later, window-install-later-keeps-the-preview, window-not-for-quitting | #781's cases | written, not yet run |
 
 Every case also checks the markers: a refusal leaves `update-not-installed.txt`
 with its reason, a finished install leaves none, and no `installing.*` is ever

@@ -36,7 +36,10 @@ namespace Plantoir.Views;
 ///
 /// <para>Each row tells Narrator whether it is ticked
 /// (<c>AutomationProperties.ItemStatus</c>), updated on every change, so a
-/// teacher moving through the ROWS hears the state the box shows.</para>
+/// teacher moving through the ROWS hears the state the box shows. A change
+/// made while the focus stays on the row is told by the row's own toggle
+/// (<see cref="TickRow"/>, #777): Narrator reads an <c>ItemStatus</c> on
+/// arrival and said nothing when it changed.</para>
 /// </remarks>
 internal sealed class TickTable
 {
@@ -130,7 +133,7 @@ internal sealed class TickTable
                 Grid.SetColumn(cell, c + 1);
                 grid.Children.Add(cell);
             }
-            var item = new ListViewItem
+            var item = new TickRow(box)
             {
                 Content = grid,
                 MinHeight = PlanTableLayout.RowPitch,
