@@ -123,7 +123,17 @@ internal sealed class UndoScribe : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); } catch { }
+        try { Directory.Delete(_root, recursive: true); }
+        catch
+        {
+            // A reference course's locked pages (#823) refuse the delete until they are unlocked.
+            try
+            {
+                Plantoir.Core.Models.ReferenceLock.Unlock(_root);
+                Directory.Delete(_root, recursive: true);
+            }
+            catch { }
+        }
     }
 
     // ---- Pages ---------------------------------------------------------------

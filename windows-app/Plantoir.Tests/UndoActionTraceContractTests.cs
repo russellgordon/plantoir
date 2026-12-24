@@ -364,7 +364,9 @@ public sealed class UndoActionTraceContractTests
                     string kind = call.GetProperty("kind").GetString()!;
                     if (kind == "deletePage" && Directory.Exists(scribe.FullPath("A", path)))
                     {
-                        // A folder the step made, removed by hand (#899 W8-13).
+                        // A folder the step made, removed by hand (#899 W8-13);
+                        // a reference course's pages are unlocked first (#823).
+                        Plantoir.Core.Models.ReferenceLock.Unlock(scribe.FullPath("A", path));
                         Directory.Delete(scribe.FullPath("A", path), recursive: true);
                         break;
                     }
@@ -632,6 +634,8 @@ internal sealed class MeasuredStates
     private readonly UndoScribe _scribe;
     private readonly bool _ownJson;
     private readonly string[] _sameMembers = [];
+    private readonly bool _ownJsonInAFolder;
+    private readonly Dictionary<string, string> _windowsFolderOfMacFolder = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _windowsHashOfMacHash = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _macTextOfMacHash = new(StringComparer.Ordinal);
     private byte[]? _ownBefore;
@@ -643,7 +647,7 @@ internal sealed class MeasuredStates
 
     // ---- Computed properties -------------------------------------------------------
 
-    private bool IsMeasured => _ownJson || OwnFile is not null;
+    private bool IsMeasured => _ownJson || _ownJsonInAFolder || OwnFile is not null;
 
     // ---- Initializer ---------------------------------------------------------------
 
@@ -657,6 +661,7 @@ internal sealed class MeasuredStates
             _ownJson = true;
             _sameMembers = json.SameMembers;
         }
+        _ownJsonInAFolder = WindowsActionsOnTheMacFixture.WindowsOwnJsonInTheFolderMade.ContainsKey(stepName);
         if (WindowsActionsOnTheMacFixture.WindowsOwnFileInTheStep.TryGetValue(stepName, out var own)) OwnFile = own;
     }
 
@@ -702,6 +707,17 @@ internal sealed class MeasuredStates
             }
             Remember(mac, written!);
         }
+        if (_ownJsonInAFolder)
+        {
+            // A folder made that holds JSON of Windows' own (#823): checked
+            // file by file, then its hash stands for the mac's of the same folder.
+            foreach (JsonElement tree in _recorded.GetProperty("trees").EnumerateArray())
+            {
+                string path = tree.GetProperty("path").GetString()!;
+                UndoTreeReading.Tree made = WindowsActionsOnTheMacFixture.TheFolderMadeIsTheRecordedOne(where, _stepName, _scribe.FullPath("A", path), tree);
+                _windowsFolderOfMacFolder[RecordedListing(tree).Sha] = made.Listing.Sha;
+            }
+        }
         if (OwnFile is { } own)
         {
             _ownAfter = _scribe.Page("A", own.Path);
@@ -709,6 +725,17 @@ internal sealed class MeasuredStates
             JsonNode writtenDown = JsonNode.Parse(_ownAfter!)!;
             Assert.StartsWith("block ", (string?)writtenDown["source"]);
         }
+    }
+
+    /// <summary>The recorded folder's own listing, whose hash is the one a trace names it by.</summary>
+    private static UndoTreeListing RecordedListing(JsonElement tree)
+    {
+        var folders = new List<string>();
+        foreach (JsonElement folder in tree.GetProperty("folders").EnumerateArray()) folders.Add(folder.GetString()!);
+        var files = new List<(string Path, string Sha)>();
+        foreach (JsonProperty file in tree.GetProperty("files").EnumerateObject())
+            files.Add((file.Name, UndoCheck.Sha(new UTF8Encoding(false).GetBytes(file.Value.GetString()!))));
+        return new UndoTreeListing(folders, files);
     }
 
     /// <summary>An Undo or a Redo that went in moves the one file more with the step.</summary>
@@ -761,6 +788,7 @@ internal sealed class MeasuredStates
     /// </summary>
     internal string? WindowsHashFor(string? macHash, string where)
     {
+        if (macHash is not null && _windowsFolderOfMacFolder.TryGetValue(macHash, out string? windowsFolder)) return windowsFolder;
         if (!_ownJson || macHash is null) return macHash;
         Assert.True(_windowsHashOfMacHash.TryGetValue(macHash, out string? windowsHash), $"{where}: the trace names a state Windows never reached");
         return windowsHash;
