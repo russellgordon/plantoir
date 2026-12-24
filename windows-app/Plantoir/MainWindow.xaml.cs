@@ -327,6 +327,20 @@ public sealed partial class MainWindow : Window
         SidebarPane.CopyMarkChanged += RowWorkChanged;
         // #1087: a course's plans may still be open, or have been seen closed.
         Plantoir.Core.Models.PlanShareWatcher.Shared.Changed += RowWorkChanged;
+        // #1089: and each section row's one mark is worked out again when a
+        // deploy, a preview or its build begins or ends, in this copy or in
+        // another program, and when a deploy has been seen in any window.
+        var rowMarksRedraw = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
+                                            () => { if (!IsClosed) Sidebar.RefreshRowMarks(); });
+        void RowMarksChanged()
+        {
+            if (!IsClosed) rowMarksRedraw.Ask();
+        }
+        CourseActivity.PublishChanged += RowMarksChanged;
+        CourseActivity.PreviewChanged += RowMarksChanged;
+        CourseActivity.UndoHoldsChanged += RowMarksChanged;
+        Plantoir.Core.Assist.LeaseWatcher.Changed += RowMarksChanged;
+        SectionVisits.Shared.Changed += RowMarksChanged;
         // #827: the groups on the reference shelf changed, here or in another
         // window: the shelf, the Course menu and a reference course's summary
         // are drawn again in every window on the folder.
@@ -394,6 +408,11 @@ public sealed partial class MainWindow : Window
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
             SidebarPane.CopyMarkChanged -= RowWorkChanged;
             Plantoir.Core.Models.PlanShareWatcher.Shared.Changed -= RowWorkChanged;
+            CourseActivity.PublishChanged -= RowMarksChanged;
+            CourseActivity.PreviewChanged -= RowMarksChanged;
+            CourseActivity.UndoHoldsChanged -= RowMarksChanged;
+            Plantoir.Core.Assist.LeaseWatcher.Changed -= RowMarksChanged;
+            SectionVisits.Shared.Changed -= RowMarksChanged;
             ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;

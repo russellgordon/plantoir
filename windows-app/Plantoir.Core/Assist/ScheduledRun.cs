@@ -333,8 +333,8 @@ public static class ScheduledRun
                 inTheWay = WorkLease.InTheWay(WorkLease.Asker.AScheduledPublish, job.WorkingFolder, job.CourseCode, claim: null);
                 if (inTheWay is null)
                 {
-                    build = WorkLease.Take(job.WorkingFolder, job.CourseCode, WorkLease.Building);
-                    publish = WorkLease.Take(job.WorkingFolder, job.CourseCode, WorkLease.Publishing);
+                    build = WorkLease.Take(job.WorkingFolder, job.CourseCode, WorkLease.Building, job.Section);
+                    publish = WorkLease.Take(job.WorkingFolder, job.CourseCode, WorkLease.Publishing, job.Section);
                     inTheWay = WorkLease.InTheWay(WorkLease.Asker.AScheduledPublish, job.WorkingFolder, job.CourseCode, build.Claim);
                     if (inTheWay is null) break;
                     build.Dispose();

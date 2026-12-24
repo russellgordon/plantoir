@@ -1029,7 +1029,19 @@ return of focus** (a dialog of the window's own closing raises it): the
 deactivated state is ignored, as before, and the read is throttled to once in
 three seconds (`MainWindow.ReadTheProblems(throttled: true)`).
 
-**The sidebar.** ONE warning `FontIcon` per row, as on the mac: shown for a
+**The sidebar.** ONE mark per section row (#1089, `app-rules.json` →
+`sidebarRowMarks`): a `ProgressRing`, or a Fluent glyph (checkmark, warning,
+glasses, clock), in a 20 by 20 place that is always kept. Which one is
+`SectionRowMarks.For`'s to say, from the row's own facts and
+`SectionRowFactsReader` (this app's deploys, preview builds and preview leases;
+other programs' leases that name the section; the section's stamp;
+`SectionVisits`, the deploys already seen, in `section-visits.json` of the
+app's state folder). Nothing is remembered: `SidebarPane.RefreshRowMarks` reads
+it again at each notice `MainWindow` hears. So that another program's work can
+be told by section, a build, preview or publish lease of ours names its section
+on its sixth line; what a lease declines is still the whole course (#868).
+
+The warning is shown for a
 stopped scheduled deploy OR `SectionProblems.HasMarker` (memory, read on every
 reconcile and on `Changed` through `SidebarPane.RefreshProblemMarkers`); its
 tooltip, its Name and the ROW's `HelpText` say each sentence that applies

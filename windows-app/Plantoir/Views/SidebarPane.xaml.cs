@@ -103,6 +103,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
             Raise(nameof(WorkUnderWayName));
             Raise(nameof(WorkUnderWayIsShown));
             Raise(nameof(WorkUnderWayVisibility));
+            Raise(nameof(RingTurns));
             Raise(nameof(RowHelpText));
         }
     }
@@ -149,7 +150,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// looking, and until now nothing said so — a teacher who set one on
     /// Friday had no way to be reminded on Monday except by remembering. The
     /// row it belongs to is the row that says it. Raises change notification
-    /// for the two DERIVED properties the badge actually binds to, not just
+    /// for the DERIVED properties the mark actually binds to, not just
     /// this one, since `x:Bind` subscribes to the property path it names.
     /// </summary>
     public DateTime? ScheduledDeploy
@@ -160,18 +161,104 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
             if (_scheduledDeploy == value) return;
             _scheduledDeploy = value;
             Raise(nameof(ScheduledDeploy));
-            Raise(nameof(BadgeVisibility));
-            Raise(nameof(BadgeTooltip));
+            RaiseTheMark();
         }
     }
 
-    public string BadgeGlyph => Glyphs.Clock;
-    public Visibility BadgeVisibility =>
-        ScheduledDeploy is null ? Visibility.Collapsed : Visibility.Visible;
-    public string BadgeTooltip => ScheduledDeploy is { } when
+    private string SetForLaterWords => ScheduledDeploy is { } when
         ? $"Deploying automatically at {when:h:mm tt} on {when:dddd d MMMM}. " +
           "Right-click to cancel. This computer must be on and awake."
         : "";
+
+    private SectionRowFacts _happening = SectionRowFacts.Nothing;
+    /// <summary>
+    /// What is happening to this section now (#1089), read by
+    /// <see cref="SectionRowFactsReader"/>: its work, its open preview and its
+    /// last deploy. The other facts are this row's own
+    /// (<see cref="ScheduledDeploy"/>, <see cref="PublishStopped"/>,
+    /// <see cref="HasProblems"/>).
+    /// </summary>
+    public SectionRowFacts Happening
+    {
+        get => _happening;
+        set
+        {
+            // Told again even when nothing changed: the checkmark's words name
+            // the day only once the day is over.
+            bool same = _happening == value;
+            _happening = value;
+            if (!same || Mark == SectionRowMark.Deployed) RaiseTheMark();
+        }
+    }
+
+    /// <summary>The ONE mark this section's row shows: <see cref="SectionRowMarks.For"/> says which, from every fact.</summary>
+    public SectionRowMark Mark => SectionRowMarks.For(Happening with
+    {
+        DeployStoppedAt = PublishStopped?.ToUniversalTime(),
+        Problems = HasProblems,
+        SetForLater = ScheduledDeploy,
+    });
+
+    /// <summary>The mark's place, on every section's row whether a mark shows or not, so nothing moves as marks come and go.</summary>
+    public Visibility MarkPlaceVisibility => SectionNumber > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>A section's row fills its width, so its mark is at the trailing edge.</summary>
+    public HorizontalAlignment ContentAlignment => SectionNumber > 0 ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+
+    public bool MarkIsARing => SectionRowMarks.IsWork(Mark);
+    public Visibility MarkRingVisibility => MarkIsARing ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MarkGlyphVisibility => MarkIsARing || Mark == SectionRowMark.None ? Visibility.Collapsed : Visibility.Visible;
+
+    public string MarkGlyph => Mark switch
+    {
+        SectionRowMark.Deployed => Glyphs.CheckMark,
+        SectionRowMark.DeployStopped or SectionRowMark.Problems => Glyphs.Warning,
+        SectionRowMark.PreviewOpen => Glyphs.Glasses,
+        SectionRowMark.SetForLater => Glyphs.Clock,
+        _ => "",
+    };
+
+    /// <summary>What the mark means: its tooltip, its Name and the ROW's help text, so the pointer and Narrator say one phrase.</summary>
+    public string MarkWords => Mark switch
+    {
+        SectionRowMark.Deploying or SectionRowMark.BuildingThePreview => SectionRowMarkWording.Work(Mark),
+        SectionRowMark.Deployed when Happening.UnseenDeployAt is { } deployed =>
+            SectionRowMarkWording.Deployed(deployed.ToLocalTime(), DateTime.Now),
+        SectionRowMark.DeployStopped or SectionRowMark.Problems => WarningWords,
+        SectionRowMark.PreviewOpen => SectionRowMarkWording.PreviewOpen,
+        SectionRowMark.SetForLater => SetForLaterWords,
+        _ => "",
+    };
+
+    /// <summary>Null for no mark, or an empty tip would open.</summary>
+    public string? MarkTooltip => MarkWords.Length > 0 ? MarkWords : null;
+
+    /// <summary>The mark's automation id, unique across the window: the course is in it as well as the section, and which mark it is.</summary>
+    public string MarkId => Mark switch
+    {
+        SectionRowMark.DeployStopped => $"stoppedPublishBadge-{CourseCode}-section{SectionNumber}",
+        SectionRowMark.Problems => $"problemsBadge-{CourseCode}-section{SectionNumber}",
+        _ => $"{System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(Mark.ToString())}Mark-{CourseCode}-section{SectionNumber}",
+    };
+
+    /// <summary>Whether a ring turns: not while Windows' own Animation effects are off, when it stands still.</summary>
+    public bool RingTurns => WindowsSettings.AnimationsEnabled;
+
+    private static readonly Windows.UI.ViewManagement.UISettings WindowsSettings = new();
+
+    private void RaiseTheMark()
+    {
+        Raise(nameof(Mark));
+        Raise(nameof(MarkGlyph));
+        Raise(nameof(MarkIsARing));
+        Raise(nameof(MarkRingVisibility));
+        Raise(nameof(MarkGlyphVisibility));
+        Raise(nameof(MarkWords));
+        Raise(nameof(MarkTooltip));
+        Raise(nameof(MarkId));
+        Raise(nameof(RingTurns));
+        Raise(nameof(RowHelpText));
+    }
 
     private DateTime? _publishStopped;
     /// <summary>
@@ -202,7 +289,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
             if (_publishStopped == value) return;
             _publishStopped = value;
             Raise(nameof(PublishStopped));
-            RaiseTheWarning();
+            RaiseTheMark();
         }
     }
 
@@ -222,7 +309,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
             if (_hasProblems == value) return;
             _hasProblems = value;
             Raise(nameof(HasProblems));
-            RaiseTheWarning();
+            RaiseTheMark();
         }
     }
 
@@ -245,7 +332,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
 
     private string? _plansStillOpen;
 
-    /// <summary>The course a section row belongs to, for the warning's id; empty on any other row.</summary>
+    /// <summary>The course a section row belongs to, for its mark's id; empty on any other row.</summary>
     public string CourseCode { get; init; } = "";
 
     /// <summary>The section a section row is; 0 on any other row.</summary>
@@ -261,14 +348,8 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
 
     public string WarningGlyph => Glyphs.Warning;
 
-    /// <summary>
-    /// ONE warning glyph for both reasons (#734, <c>sectionMarker.rule</c>;
-    /// #717 plan review, MED 7): a stopped scheduled deploy, and problems the
-    /// section's last build found. Two near-identical glyphs with two meanings
-    /// was rejected on the mac and is not copied here.
-    /// </summary>
-    public Visibility WarningVisibility =>
-        PublishStopped is not null || HasProblems || PlansStillOpen is not null ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>A course's row only: its unit plans may still be open (#1087).</summary>
+    public Visibility WarningVisibility => PlansStillOpen is not null ? Visibility.Visible : Visibility.Collapsed;
 
     // The stopped deploy's sentence is the mac's (SidebarView.stoppedPublishTooltip),
     // word for word since #441 (v1.4.4). It names no date deliberately: the
@@ -281,34 +362,28 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         "Open this section to see what happened.";
 
     /// <summary>
-    /// What the warning says — its tooltip, its Name and the ROW's help text,
-    /// so Narrator says it on the row (a tooltip on a child icon is not read).
+    /// ONE warning for both reasons (#734, <c>sectionMarker.rule</c>; #717 plan
+    /// review, MED 7): a stopped scheduled deploy, and problems the section's
+    /// last build found. It says each sentence that applies.
     /// </summary>
-    public string WarningTooltip => string.Join(" ", new[]
+    private string WarningWords => string.Join(" ", new[]
     {
         PublishStopped is not null ? StoppedPublishWarning : "",
         HasProblems ? Plantoir.Core.Models.SectionProblemsWording.MarkerHelp : "",
-        PlansStillOpen ?? "",
     }.Where(sentence => sentence.Length > 0));
+
+    public string WarningTooltip => PlansStillOpen ?? "";
 
     /// <summary>
     /// The ROW's help text, what Narrator says on the row (a tooltip or name
-    /// on a child is not read): a section's warning (#734), and on a course
-    /// the work under way, its spinner's words (#899 W8b-19b review 1, LOW 5).
-    /// Empty when there is neither.
+    /// on a child is not read): a section's mark (#1089), and on a course its
+    /// warning and the work under way, its spinner's words (#899 W8b-19b
+    /// review 1, LOW 5). Empty when there is none.
     /// </summary>
-    public string RowHelpText => string.Join(" ", new[] { WarningTooltip, WorkUnderWayName }.Where(words => words.Length > 0));
+    public string RowHelpText => string.Join(" ", new[] { MarkWords, WarningTooltip, WorkUnderWayName }.Where(words => words.Length > 0));
 
-    /// <summary>
-    /// The warning's automation id, unique across the window: the course is
-    /// in it as well as the section (review change 3), and it names the
-    /// stopped deploy when that applies, so a test that finds that one still
-    /// does (the mac's <c>stoppedPublishBadge-</c> / <c>problemsBadge-</c>).
-    /// </summary>
-    public string WarningId => PlansStillOpen is not null ? $"plansStillOpenBadge-{Title}"
-        : PublishStopped is not null
-        ? $"stoppedPublishBadge-{CourseCode}-section{SectionNumber}"
-        : $"problemsBadge-{CourseCode}-section{SectionNumber}";
+    /// <summary>The course row's warning's own id (the mac's <c>plansStillOpenBadge-</c>).</summary>
+    public string WarningId => $"plansStillOpenBadge-{Title}";
 }
 
 public sealed partial class SidebarPane : UserControl
@@ -392,6 +467,7 @@ public sealed partial class SidebarPane : UserControl
         if (args.Item is not SidebarRow row) return;
         row.IsExpanded = true;
         RecordExpansion(row, expanded: true);
+        RefreshSectionsWork(row);
     }
 
     /// <summary>Write a group/course toggle into the window's memory.</summary>
@@ -449,6 +525,7 @@ public sealed partial class SidebarPane : UserControl
                 // The teacher folded this on purpose: remember it (row 99).
                 row.IsExpanded = false;
                 RecordExpansion(row, expanded: false);
+                RefreshSectionsWork(row);
                 return;
             }
             if (!row.IsExpanded) return;
@@ -504,7 +581,7 @@ public sealed partial class SidebarPane : UserControl
         string folder = Workspace.WorkspacePath ?? "";
         foreach (var row in _coursesGroup.Children)
         {
-            row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title, IsZipping(folder, row.Title));
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title, IsZipping(folder, row.Title)) ?? SectionsWork(row);
             row.PlansStillOpen = Workspace.Courses.FirstOrDefault(one => one.Code == row.Title) is { } course
                 ? PlanShareWatcher.Shared.CourseRowMark(course.DirectoryPath) : null;
         }
@@ -992,6 +1069,7 @@ public sealed partial class SidebarPane : UserControl
 
     private void ReconcileCourses()
     {
+        ReadWhatOthersHold();
         var byCode = new Dictionary<string, SidebarRow>();
         foreach (var row in _coursesGroup!.Children) byCode[row.Title] = row;
 
@@ -1015,9 +1093,10 @@ public sealed partial class SidebarPane : UserControl
             // freshly loaded Course, never a stale pre-reload instance.
             row.Menu = CourseMenu(course);
             string folderHere = Workspace.WorkspacePath ?? "";
-            row.WorkUnderWay = CourseActivity.WorkUnderWay(folderHere, course.Code, IsZipping(folderHere, course.Code));
             row.PlansStillOpen = PlanShareWatcher.Shared.CourseRowMark(course.DirectoryPath);
             ReconcileSections(row, course);
+            // After its sections, whose work it shows while they are folded away.
+            row.WorkUnderWay = CourseActivity.WorkUnderWay(folderHere, course.Code, IsZipping(folderHere, course.Code)) ?? SectionsWork(row);
             desired.Add(row);
         }
         ApplyDesiredOrder(_coursesGroup.Children, desired);
@@ -1069,6 +1148,7 @@ public sealed partial class SidebarPane : UserControl
             // store's memory, never the disk; the store reads the files at the
             // moments one can have changed and says so (OnProblemsChanged).
             row.HasProblems = SectionProblems.HasMarker(Workspace.WorkspacePath, course.Code, number);
+            row.Happening = WhatIsHappeningTo(course, number);
             desired.Add(row);
         }
         ApplyDesiredOrder(courseRow.Children, desired);
@@ -3168,6 +3248,8 @@ public sealed partial class SidebarPane : UserControl
             // press did after the folder moved: the notice and any failure name
             // the course, so they stay true. The vault above is registered by
             // the renamed folder's own path, so it stays before this check.
+            if (askedIn is not null)
+                SectionVisits.Shared.FollowRename(askedIn, course.Code, outcome.NewCode, course.SectionNumbers);
             bool folderMoved = TheFolderMovedUnderThisConfirmation(askedIn);
             if (!folderMoved)
             {

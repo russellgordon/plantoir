@@ -2165,8 +2165,8 @@ public sealed partial class SectionDetailView : UserControl
         // so whatever this view still holds is let go of first (873-9d3f).
         _buildWork?.Dispose();
         _previewWork?.Dispose();
-        _buildWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building);
-        _previewWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Previewing);
+        _buildWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building, _sectionNumber);
+        _previewWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Previewing, _sectionNumber, ownLease.Port);
         declinedBy = DeclinedAfterTaking(workspacePath, _buildWork.Claim, asked);
         return declinedBy is null;
     }
@@ -3126,8 +3126,8 @@ public sealed partial class SectionDetailView : UserControl
             // so no other program may be told this course is free while it
             // runs. Its own fields, not _buildWork — the stop below releases
             // the PREVIEW's build claim, which lives there.
-            deployBuild = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building);
-            deployPublish = WorkLease.Take(workspacePath, _course.Code, WorkLease.Publishing);
+            deployBuild = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building, _sectionNumber);
+            deployPublish = WorkLease.Take(workspacePath, _course.Code, WorkLease.Publishing, _sectionNumber);
             if (WorkLease.InTheWay(WorkLease.Asker.ABuild, workspacePath, _course.Code, deployBuild.Claim) is { } other)
             {
                 ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
