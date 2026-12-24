@@ -2350,10 +2350,14 @@ main address answered the new deployment 0.2 to 2.2 s after wrangler returned,
 and the second full run met the case that makes retrying all of them
 necessary: after Change Password the OLD deployment also answers 401 without a
 password, so only the new password's 200 tells the two apart, and a proof that
-stopped at the first wrong answer refused a share that was fine. A protected
-share that is not proved by 60 s is `refusals.notProtectedYet`: the marker
-records `protected: false` with `asked: protected`, so the bar does not show
-it as protected and the next Share Again asks for protection again.
+stopped at the first wrong answer refused a share that was fine. A share that
+is not proved by 60 s is put back exactly as it was before it began (ruling
+204, #992): the copy that was live is rolled back to, the older copy never
+having been deleted, or a first share's project goes. The Planning tab then
+says `words.putBackAfterStopping` until the next share, and the trail keeps
+why. Rejected: deleting the older copy and asking for a Share Again, which
+left nothing that worked. `refusals.notProtectedYet` in words is now only for
+a share that was proved and whose older copies were then not all seen closed.
 
 ### Older deployments are deleted
 
@@ -2448,7 +2452,9 @@ password, still `sending` for one with, #1087); and before a Stop Sharing with
 back exactly as it was before it began, and one stopped after it is finished
 (`stopPutsBack`, #992): beside the marker, `plans-<year>.before` holds what the
 putting back needs, and while it says `sending` the bar shows
-`words.notPutBackTitle` whatever the marker says. Otherwise the bar reads
+`words.notPutBackTitle` whatever the marker says. What could not be put back at
+once is tried again as the working folder next opens and every three minutes
+(`stopPutsBack.laterTries`, the app's `PlanShareLaterTries`). Otherwise the bar reads
 `sending` as "may be open" (`words.lastShareUnfinished`, with
 Share Again and Stop Sharing) and `stopping` as the `words.stopUnconfirmed…`
 banner with Try Again (#1087), and

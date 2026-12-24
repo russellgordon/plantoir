@@ -90,10 +90,12 @@ There is one such website for each school year. The school year changes on 1 Aug
 
 ## Stop a share that is still running
 
-While the plans are being shared, {{control:cancel}} in the sheet stops the share.
+While the plans are being shared, {{control:cancel}} in the sheet stops the share. Near the end, once the new version is in place, {{control:cancel}} is grey and the share finishes.
+
+If you stop a share, Plantoir puts the unit plans back as they were before it began. If it cannot reach Cloudflare, it says so and tries again every few minutes while it is open.
 
 {{mac}}
-Plantoir asks first, because a share stopped part way can leave the plans partly shared: choose {{control:stopShare}} to stop it, or {{control:cancel}} to let it finish. The Escape key and Command-Period press {{control:cancel}} in the sheet as well. In the question they choose {{control:cancel}}, and the Return key chooses {{control:stopShare}}.
+Plantoir asks first: choose {{control:stopShare}} to stop it, or {{control:cancel}} to let it finish. The Escape key and Command-Period press {{control:cancel}} in the sheet as well. In the question they choose {{control:cancel}}, and the Return key chooses {{control:stopShare}}.
 
 To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in the question and choose {{control:stopShare}}. Ticking it and choosing {{control:cancel}} changes nothing. From then on, {{control:cancel}}, the Escape key and Command-Period stop a share at once. To be asked again, choose {{menu:settings}}, open the {{control:plantoirSettingsDeployingPane}} pane, and turn on {{control:asksBeforeStoppingAShare}} under {{control:stopQuestionSection}}. The question about deploys has a setting of its own there.
 {{/mac}}
@@ -110,8 +112,12 @@ Press {{control:sharePlanStopSharing}}. Plantoir asks first, and names the schoo
 
 {{say:shared-rules#unitPlanning.share.words.courseBusy}}
 
-- **A share did not finish.** Plantoir says:
+- **A share did not finish.** Plantoir puts the unit plans back as they were, and says:
 
-{{say:shared-rules#unitPlanning.share.words.lastShareUnfinished}}
+{{say:shared-rules#unitPlanning.share.words.putBackAfterStopping}}
+
+- **The unit plans could not be put back.** The new version may still be open. Plantoir says:
+
+{{say:shared-rules#unitPlanning.share.words.notPutBackAdvice}}
 
 - **Stop Sharing did not work.** The address still works. Press {{control:sharePlanStopSharing}} again in a few minutes.

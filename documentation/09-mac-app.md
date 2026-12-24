@@ -1815,7 +1815,13 @@ and its Cancel holds the stop keys as the deploy's does. The title is not
 Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
 types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
 with Cancel grey, and the sheet closes by itself or says it could not
-(`notPutBackNotice`). Over a Stop Sharing or a Change Password, which nothing
+(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
+`.terminateLater`), without waiting out the address's minute; a log out, and a
+share past its point of no return, are left to the next opening.
+`PlanShareLaterTries` makes the later tries, in `PlanShareWatcher`'s rounds and
+before each look. Each run's end is settled once (`owesAnEnd`), because the
+share bar and the quit may both notice it. Over a Stop Sharing or a Change Password, which nothing
 puts back, the question keeps "The unit plans may be left partly shared until
 you share them again." (`messageForOtherPlanWork`). `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
 from the section window, `.share` from `PlanShareConsoleSheet`, `nil` for a
