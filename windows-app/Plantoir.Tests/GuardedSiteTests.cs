@@ -645,7 +645,9 @@ public static class GuardProbe
         if (!process.WaitForExit(180_000))
         {
             try { process.Kill(entireProcessTree: true); } catch { }
-            Assert.Fail("The guard probe did not finish in three minutes.");
+            // The browsers it started have gone with it, so what it said can be read to its end.
+            string said = stdout.Wait(10_000) ? stdout.Result : "(what it said could not be read)";
+            Assert.Fail("The guard probe did not finish in three minutes. It had said:\n" + said);
         }
         var lines = stdout.Result.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Length > 0).ToList();
         Assert.True(lines.Contains("END"),

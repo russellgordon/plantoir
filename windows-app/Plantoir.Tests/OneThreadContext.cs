@@ -14,7 +14,16 @@ internal sealed class OneThreadContext : SynchronizationContext, IDisposable
 
     public int ThreadId => _thread.ManagedThreadId;
 
-    public override void Post(SendOrPostCallback d, object? state) => _work.Add((d, state));
+    /// <summary>
+    /// Once the test is over nothing more is run, as a closed window's queue
+    /// takes nothing: a program still ending posts from a thread of its own,
+    /// where an exception would end the whole test run.
+    /// </summary>
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        try { _work.Add((d, state)); }
+        catch (InvalidOperationException) when (_work.IsAddingCompleted) { }
+    }
 
     public override void Send(SendOrPostCallback d, object? state) => throw new NotSupportedException("the window's thread is never waited on");
 

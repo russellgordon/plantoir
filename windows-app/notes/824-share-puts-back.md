@@ -77,6 +77,16 @@ Tests: `StandIn.Answer` sets `HandshakeRefused` for words that begin `handshakeR
 - **L9.** The three tests of the bar run: the skip went with #801's slice 6, where they have a stub assistant and one unit.
 - **Left.** L8: choices that cannot be written still answer "n" in silence, as on the Mac; it is one change for both, and needs words. L10 is the contract's.
 
+## First run of the joined branch, 2026-12-24 (f8257bde9; fixes written, not built)
+
+476 passed, 3 failed, and the test host then stopped, so some classes never ran.
+
+- **The trail** was written all along (`PlanShareRunner.NoteALine`, `PlanShareWatcher`). `PlanShareReport` now picks its event in a switch, the shape the wiring scan reads. Row 43's text moved; row 52 is new.
+- **`WindowsDefaultBrowser.cs`** writes only in a `--state-dir` run, to `browser-opened.txt` in the app's state folder. Listed with that reason.
+- **`calls.txt` in use** was the test's: `Add-Content` shares its file with no reader. The stand-in now writes shared, and the test reads shared and counts whole lines. The product waits for the first putting back's whole tree to go before it begins the next (`SettleAsync`, `ItsTreeHasGone`).
+- **The test host stopped** most likely because that failed test closed its window thread while its run went on, and the run then posted to it. `Dispose` now waits for the run to settle, and `OneThreadContext` drops what comes after its end.
+- **`ThePreviewAndThePlansEachHaveTheirOwnBrowser`** counted browsers seen to end within 30 seconds. The probe now waits for the end itself; the test's three minutes still bound it.
+
 ## Set aside
 
 - A Change Password or a Stop Sharing whose programs would not end keeps its record at `asking`, which no later try looks at. The dialog says that something went wrong.

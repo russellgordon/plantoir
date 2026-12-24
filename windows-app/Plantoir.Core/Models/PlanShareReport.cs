@@ -32,12 +32,30 @@ public static class PlanShareReport
     /// <summary>A line's place on the trail; null when it is not exactly one of the four.</summary>
     public static (ActivityTrail.Event Event, string Line)? From(string line)
     {
-        if (Words(SharedPrefix, line) is { } shared && Shared(shared) is { } sharedLine) return (ActivityTrail.Event.UnitPlansShared, sharedLine);
-        if (Words(RefusedPrefix, line) is { } refused && Refused(refused) is { } refusedLine) return (ActivityTrail.Event.UnitPlanShareRefused, refusedLine);
-        if (Words(StoppedPrefix, line) is { } stopped && Stopped(stopped) is { } stoppedLine) return (ActivityTrail.Event.UnitPlanSharingStopped, stoppedLine);
-        if (Words(PasswordSavedPrefix, line) is { } saved && PasswordSaved(saved) is { } savedLine) return (ActivityTrail.Event.UnitPlanPasswordChanged, savedLine);
+        foreach (string prefix in new[] { SharedPrefix, RefusedPrefix, StoppedPrefix, PasswordSavedPrefix })
+        {
+            if (Words(prefix, line) is not { } words) continue;
+            string? said = prefix switch
+            {
+                SharedPrefix => Shared(words),
+                RefusedPrefix => Refused(words),
+                StoppedPrefix => Stopped(words),
+                _ => PasswordSaved(words),
+            };
+            if (said is not null) return (EventFor(prefix), said);
+        }
         return null;
     }
+
+    /// <summary>The event each of the four lines is recorded as; the runner hands it to <see cref="ActivityTrail.Note"/>.</summary>
+    private static ActivityTrail.Event EventFor(string prefix) => prefix switch
+    {
+        SharedPrefix => ActivityTrail.Event.UnitPlansShared,
+        RefusedPrefix => ActivityTrail.Event.UnitPlanShareRefused,
+        StoppedPrefix => ActivityTrail.Event.UnitPlanSharingStopped,
+        PasswordSavedPrefix => ActivityTrail.Event.UnitPlanPasswordChanged,
+        _ => throw new ArgumentOutOfRangeException(nameof(prefix), prefix, "not one of the four lines"),
+    };
 
     /// <summary>Whether a line says the run ended with an address open or not checked (<c>stillOpenSheet</c>).</summary>
     public static bool SaysAnAddressMayBeOpen(string line) =>

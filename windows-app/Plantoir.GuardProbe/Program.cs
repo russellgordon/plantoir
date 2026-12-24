@@ -281,12 +281,13 @@ internal static class Program
             return controller;
         }
 
-        // The view's browser ends a moment after its last view is closed.
+        // The view's browser ends some time after its last view is closed, later
+        // on a busy computer. Waited for as long as it takes: the test that runs
+        // this probe ends it after three minutes, and shows what was said.
         static async Task Ended(Process browser)
         {
-            using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            try { await browser.WaitForExitAsync(patience.Token); Say("LOCAL ENDED"); }
-            catch (OperationCanceledException) { Say("LOCAL STILL RUNNING"); }
+            await browser.WaitForExitAsync();
+            Say("LOCAL ENDED");
         }
 
         if (localFirst) { await MakeTheLocalPages(); await MakeThePreviews(); }

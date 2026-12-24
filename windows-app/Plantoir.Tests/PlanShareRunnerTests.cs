@@ -56,7 +56,14 @@ public sealed class PlanShareRunnerTests : IDisposable
         ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
         foreach (PlanShareRunner runner in _made)
         {
-            if (runner.Runner.IsRunning) runner.Runner.Terminate();
+            // A test that failed part way leaves its run going. The window stays
+            // until that run has settled, or the course stays taken for the next test.
+            var clock = Stopwatch.StartNew();
+            while (!runner.Settled.IsCompleted && clock.Elapsed < Longest)
+            {
+                if (runner.Runner.IsRunning) runner.Runner.Terminate();
+                Task.WaitAny(new[] { runner.Settled }, 50);
+            }
         }
         _window.Dispose();
         CourseActivity.Reset();
@@ -83,27 +90,43 @@ public sealed class PlanShareRunnerTests : IDisposable
             "$before = Join-Path $at 'courses\\" + Code + "\\.cloudflare_sites\\plans-2026.before'\n" +
             "function Say-Step($step) { Write-Host \"PLANTOIR_PLAN_STEP: " + Code + " $step\" }\n" +
             "function Set-Phase($phase) { Set-Content -LiteralPath $before -Value ('{\"phase\": \"' + $phase + '\"}') }\n" +
+            // Open to a reader while it is written. Add-Content is not: it fails
+            // when a test is reading, and a test's read fails while it writes.
+            "function Write-Shared($name, $mode, $text) {\n" +
+            "  $bytes = [Text.Encoding]::ASCII.GetBytes(\"$text`r`n\")\n" +
+            "  $file = [IO.File]::Open((Join-Path $at $name), $mode, 'Write', 'ReadWrite')\n" +
+            "  try { $file.Write($bytes, 0, $bytes.Length) } finally { $file.Dispose() }\n}\n" +
             // Hidden and with a console of its own, so Control-C never reaches it: an upload that outlives its launcher.
             "function Start-Upload {\n" +
             "  $info = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', '/c ping -n 600 127.0.0.1 > nul'\n" +
             "  $info.UseShellExecute = $false; $info.CreateNoWindow = $true\n" +
             "  $upload = [Diagnostics.Process]::Start($info)\n" +
-            "  Set-Content -LiteralPath (Join-Path $at 'upload.txt') -Value $upload.Id\n}\n" +
+            "  Write-Shared 'upload.txt' 'Create' $upload.Id\n}\n" +
             "$leases = @(Get-ChildItem -LiteralPath (Join-Path $at 'courses\\.internal\\activity') -Filter '" + Code + ".*.lease' -ErrorAction SilentlyContinue |\n" +
             "  ForEach-Object { $_.Name.Split('.')[1] } | Sort-Object) -join '+'\n" +
             "$upload = 'none'\n" +
             "if (Test-Path -LiteralPath (Join-Path $at 'upload.txt')) {\n" +
             "  $id = [int](Get-Content -LiteralPath (Join-Path $at 'upload.txt'))\n" +
             "  if (Get-Process -Id $id -ErrorAction SilentlyContinue) { $upload = 'alive' } else { $upload = 'gone' }\n}\n" +
-            "Add-Content -LiteralPath (Join-Path $at 'calls.txt') -Value (($args -join ' ') + '|' + $leases + '|' + $upload)\n" +
+            "Write-Shared 'calls.txt' 'Append' (($args -join ' ') + '|' + $leases + '|' + $upload)\n" +
             "if ($args -contains '--put-back') {\n" + putBack + "} else {\n" + share + "}\n";
         File.WriteAllText(Path.Combine(_folder, "deploy.ps1"), launcher.Replace("\n", "\r\n"), new UTF8Encoding(true));
     }
 
+    /// <summary>The calls written down so far; safe while the stand-in is writing one, which counts once its line is whole.</summary>
     private string[] Calls()
     {
         string calls = Path.Combine(_folder, "calls.txt");
-        return File.Exists(calls) ? File.ReadAllLines(calls) : Array.Empty<string>();
+        if (!File.Exists(calls)) return Array.Empty<string>();
+        string[] lines = ReadShared(calls).Split("\r\n");
+        return lines[..^1];
+    }
+
+    private static string ReadShared(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(file);
+        return reader.ReadToEnd();
     }
 
     private static string Held(string arguments, string upload = "none") => $"{arguments}|build+publish|{upload}";
@@ -563,8 +586,8 @@ public sealed class PlanShareRunnerTests : IDisposable
             }
         });
         string upload = Path.Combine(_folder, "upload.txt");
-        await Until(() => File.Exists(upload) && new FileInfo(upload).Length > 0, "the upload");
-        using Process child = Process.GetProcessById(int.Parse(File.ReadAllText(upload).Trim()));
+        await Until(() => File.Exists(upload) && ReadShared(upload).EndsWith('\n'), "the upload");
+        using Process child = Process.GetProcessById(int.Parse(ReadShared(upload).Trim()));
         Assert.False(child.HasExited);
         launcher.Dispose();
         await child.WaitForExitAsync().WaitAsync(Longest);

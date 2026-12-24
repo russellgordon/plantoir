@@ -138,6 +138,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/ToolchainMirror.cs"] = (19, "notAStep: the toolchain mirror, its index and the launchers it copies into a working folder"),
         ["Plantoir.Core/Models/ToolchainReadiness.cs"] = (6, "notAStep: the toolchain mirror's copy markers"),
         ["Plantoir.Core/Models/UnitWordRenamer.cs"] = (4, W8 + " (the unit-word rename's record, written before its one step and removed, put back or kept after it since Win-17, the mac's UnitWordRenameRecordClaim; U7 drops the record. Its pages and unit_word go through the door as one renameUnitWord step since Win-17)"),
+        ["Plantoir.Core/Models/WindowsDefaultBrowser.cs"] = (1, "notAStep: in a --state-dir run only (the UI tests), the record of what Open in Browser would have opened, browser-opened.txt in the app's state folder; a teacher's own run writes nothing (#820)"),
         ["Plantoir.Core/Models/Workspace.cs"] = (1, "notAStep: names preview.ps1 as the marker of a working folder; runs nothing"),
         ["Plantoir.Core/Scripting/ActivityTrail.cs"] = (3, "notAStep: the activity trail and its 30-day trim (#1083)"),
         ["Plantoir.Core/Scripting/EndedByItself.cs"] = (2, "notAStep: a crash record beside the trail, crash-<pid>.txt, outside every course (#1084)"),
