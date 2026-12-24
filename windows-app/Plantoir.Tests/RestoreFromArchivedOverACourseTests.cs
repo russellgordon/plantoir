@@ -257,7 +257,15 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         }
         string archiveName = Path.GetFileName(item.FilePath);
         CourseRestorer.Restore(item, Courses, courses, List());
-        Assert.Equal(Archived, Contents());
+        Dictionary<string, string> there = Contents();
+        // Removing the section and adding it again each write the settings, so those are read for their
+        // section list; replacing a section that is there never writes them.
+        if (does == "addsTheSection")
+        {
+            Assert.Equal([1], JsonNode.Parse(there["course_config.json"])!["section_numbers"]!.AsArray().Select(number => number!.GetValue<int>()));
+            there["course_config.json"] = Settings;
+        }
+        Assert.Equal(Archived, there);
         List<string> left = InArchived();
         Assert.DoesNotContain(archiveName, left);
         if (does == "movesTheSectionToArchivedFirst") Assert.StartsWith("ICS3U-section1_", Assert.Single(left));
@@ -372,7 +380,7 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
         File.WriteAllText(Path.Combine(made, "section1", "index.md"), "# As archived\n");
         string backups = Path.Combine(Courses, "_backups", folder);
         Directory.CreateDirectory(backups);
-        string zip = Path.Combine(backups, folder + "_2026-09-01_10-00-00.zip");
+        string zip = Path.Combine(backups, folder + "_2026-09-01_100000.zip");
         CourseArchiver.ZipFolder(made, zip);
         return ArchivedItem.From(zip, folder)!;
     }
@@ -432,15 +440,27 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
             new CourseActivity.RestoreFromArchivedFacts(Is("busyHere"), Is("longChange"), Is("undoing"), Is("heldByASession"))));
     }
 
-    /// <summary>The menus' own reading: a restore of the course under way greys an archived row's Restore, and nothing else does.</summary>
+    /// <summary>The menus' own reading: a restore of the course under way, or another program's copy of it, greys an archived row's Restore (this app's own copy is the pane's mark, IsZipping, which every door asks beside this).</summary>
     [Fact]
     public void AnArchivedRowReadsWhatItsRestoreWaitsFor()
     {
         Assert.False(CourseActivity.StructuralHoldOn(SubjectMenuRules.Row.Archived, Folder, Code));
         using (CourseActivity.BeginRestore(Folder, Code))
             Assert.True(CourseActivity.StructuralHoldOn(SubjectMenuRules.Row.Archived, Folder, Code));
-        using (Plantoir.Core.Assist.WorkLease.Take(Folder, Code, Plantoir.Core.Assist.WorkLease.Copying))
+        // Another program's: a process's own leases never stand in its way (WorkLease.HeldBy).
+        using var other = StrangerProcess.Start();
+        string lease = Path.Combine(Courses, ".internal", "activity", $"{Code}.{Plantoir.Core.Assist.WorkLease.Copying}.{other.Id}.lease");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(lease)!);
+            File.WriteAllText(lease, $"{other.Id}\n{other.ProcessName}\n2026-10-01T10:29:00.0000000Z\n");
             Assert.True(CourseActivity.StructuralHoldOn(SubjectMenuRules.Row.Archived, Folder, Code));
+        }
+        finally
+        {
+            try { other.Kill(); other.WaitForExit(); } catch { }
+        }
+        File.Delete(lease);
         Assert.False(CourseActivity.StructuralHoldOn(SubjectMenuRules.Row.Archived, Folder, Code));
     }
 

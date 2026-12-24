@@ -142,3 +142,16 @@ Windows, the same: `CourseRestorer.cs` 3 (the staged section moved inside stagin
 the zip of a renumbered reference course made in the held place, and deleted when
 the step is not made), `UndoRestoreSectionStep.cs` 3 and `UndoRestoreBackupStep.cs`
 3 (the archive's `move` op, as the Mac's three), `UndoHeldByZip.cs` 2 (the prune).
+
+## Seven Windows failures of 2026-12-24 (VM C, a951109e2): all in the tests
+
+- `EveryCaseOfWhereAReferenceCourseComesBack` (4): the archive the test made had a
+  time no archive has (`10-00-00`, not `100000`), so it was no archive at all.
+- `EveryCaseOfWhatRestoreInArchivedDoesWithASection`: compared the settings byte for
+  byte, though removing and adding a section each write them; the pages were right.
+- `AnArchivedRowReadsWhatItsRestoreWaitsFor`: took the copy's lease in its own
+  process, which never stands in its own way. The app asks `IsZipping` for its own.
+- `EveryOtherWordingKeyIsHeldByName`: `sectionNeedsItsCourse` is said, and pinned by
+  the section test, but was not on this test's list of what is said.
+
+Corrected, not built here.
