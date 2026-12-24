@@ -1030,7 +1030,8 @@ internal sealed class SectionVerbDialog
     /// grey sentence about curriculum pages, then for Roll Over a row for each
     /// other change. With no page to move there is no table: the sentence
     /// saying so, then the rows. The table is the page plan's: read only, each
-    /// header sorts, Return is the verb's button.
+    /// header sorts, Return is the verb's button. Make Room for Classes… is
+    /// shown here too (#1151): its table, and under it the line about links.
     /// </summary>
     private void ShowEveryChange(AssistToolAnswer plan)
     {
@@ -1056,11 +1057,14 @@ internal sealed class SectionVerbDialog
             (list, var header, sizeTheColumns) = ReDateTableView(table);
             panel.Children.Add(header);
             panel.Children.Add(list);
-            var note = Secondary(Words(table.Note));
-            note.MaxWidth = double.PositiveInfinity;
-            note.IsTextSelectionEnabled = true;
-            AutomationProperties.SetAutomationId(note, "sectionVerbPlanNote0");
-            Add(note);
+            if (table.Note.Length > 0)
+            {
+                var note = Secondary(Words(table.Note));
+                note.MaxWidth = double.PositiveInfinity;
+                note.IsTextSelectionEnabled = true;
+                AutomationProperties.SetAutomationId(note, "sectionVerbPlanNote0");
+                Add(note);
+            }
         }
         if (plan.OtherChanges.Count > 0)
         {
@@ -1127,7 +1131,7 @@ internal sealed class SectionVerbDialog
         if (Application.Current.Resources.TryGetValue("CardStrokeColorDefaultBrush", out var stroke) && stroke is Brush brush)
             list.BorderBrush = brush;
         AutomationProperties.SetAutomationId(list, "sectionVerbReDateTable");
-        AutomationProperties.SetName(list, table.Sentences[^1]);
+        AutomationProperties.SetName(list, table.SaysWhatChanges ? table.Sentences[0] : table.Sentences[^1]);
 
         var rowItems = new Dictionary<int, ListViewItem>();
         foreach (var row in table.Rows)
@@ -1181,7 +1185,7 @@ internal sealed class SectionVerbDialog
                      (AssistWording.MenuPlanPageColumn, ReDateTableOrder.Column.Page),
                      (AssistWording.MenuDateNowColumn, ReDateTableOrder.Column.DateNow),
                      (AssistWording.MenuNewDateColumn, ReDateTableOrder.Column.NewDate),
-                     (AssistWording.MenuWhyColumn, ReDateTableOrder.Column.Why),
+                     (table.LastHeading, ReDateTableOrder.Column.Why),
                  })
         {
             var button = new Button
@@ -1222,9 +1226,9 @@ internal sealed class SectionVerbDialog
     private static bool ShowsAPlanTable(Item item) =>
         item is Item.PublishPages or Item.HidePages or Item.PublishClassForADate;
 
-    /// <summary>The items with a table at the plan, the re-dating's two included (#957): one width at every stage.</summary>
+    /// <summary>The items with a table at the plan, the re-dating's two (#957) and Make Room (#1151) included: one width at every stage.</summary>
     private static bool IsWide(Item item) =>
-        ShowsAPlanTable(item) || item is Item.ReDateClasses or Item.RollOverToANewYear;
+        ShowsAPlanTable(item) || item is Item.ReDateClasses or Item.RollOverToANewYear or Item.MakeRoomForClasses;
 
     /// <summary>The ContentDialog's own padding at each side of its content.</summary>
     private const double DialogPadding = PageTableLayout.DialogPadding;
@@ -1701,8 +1705,8 @@ internal sealed class SectionVerbDialog
                 return;
             }
             _planRead = answer;
-            // The table when the menu's server sent one (#548, #957); the text
-            // card for any plan without — Make Room, and a whole unit.
+            // The table when the menu's server sent one (#548, #957, #1151);
+            // the text card for any plan without, such as Add Class's copy.
             if (answer.PlanTable is { } table && ShowsAPlanTable(_item)) ShowPlanTable(table);
             else if (answer.ReDateTable is not null || answer.OtherChanges.Count > 0) ShowEveryChange(answer);
             else ShowPlan(answer.Summary);

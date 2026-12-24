@@ -121,10 +121,56 @@ public sealed class InsertPlan
     }
 
     private const int MostShown = 10;
+
+    // ---- The table (#1151) ----------------------------------------------------------
+
+    /// <summary>
+    /// The plan as the menu's table (<c>class-planning.json</c> →
+    /// <c>insertion.table</c>), or null when nothing would change: one row for
+    /// each page that would be added, renamed or given another day, under the
+    /// name it has now. By new date, a page with none last; on one date a new
+    /// page first.
+    /// </summary>
+    public ReDateTable? Tabulate(ClassNoun noun)
+    {
+        if (ChangesNothing) return null;
+        string section = SectionNumber.ToString();
+        var sentences = new List<string>
+        {
+            noun == ClassNoun.Meeting
+                ? AssistWording.WouldMakeRoomForAMeeting(Added.Count, PositionTitle, CourseCode, section)
+                : AssistWording.WouldMakeRoom(Added.Count, PositionTitle, CourseCode, section),
+        };
+        sentences.AddRange(ProblemsIn(noun));
+
+        var pages = new List<(DateOnly? NewDate, string Title, string DateNow, string Changes)>();
+        foreach (var added in Added) pages.Add((added.Date, added.Title, "", AssistWording.MenuMakeRoomNewPage));
+
+        // A move carries the name the page will HAVE, which is how a renamed
+        // page's two changes become its one row.
+        var renamedTo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rename in Enumerable.Reverse(Renames))
+        {
+            renamedTo.Add(rename.To);
+            var itsMove = Moves.FirstOrDefault(move => move.Title.Equals(rename.To, StringComparison.OrdinalIgnoreCase));
+            pages.Add((itsMove?.To ?? rename.Date, rename.From, DateOrNone(rename.Date), AssistWording.MenuMakeRoomBecomes(rename.To)));
+        }
+        foreach (var move in Moves)
+            if (!renamedTo.Contains(move.Title)) pages.Add((move.To, move.Title, DateOrNone(move.From), ""));
+
+        // LINQ's sort is stable: the order above is kept on one date.
+        var rows = pages.OrderBy(page => page.NewDate is null).ThenBy(page => page.NewDate)
+            .Select((page, position) => new ReDateTable.Row(position, page.Title, page.DateNow, DateOrNone(page.NewDate), page.Changes))
+            .ToList();
+        string links = Renames.Count > 0 && LinksToRewrite > 0 ? AssistWording.MenuMakeRoomLinks(LinksToRewrite) : "";
+        return new ReDateTable(sentences, rows, links, SaysWhatChanges: true);
+    }
+
+    private static string DateOrNone(DateOnly? date) => date is { } day ? DateText.Iso(day) : AssistWording.MenuNoDateNow;
 }
 
-/// <summary>A page that changes name, and the file it becomes.</summary>
-public sealed record Rename(string From, string To, string FromPath, string ToPath);
+/// <summary>A page that changes name, the file it becomes, and the date it has now, or null.</summary>
+public sealed record Rename(string From, string To, string FromPath, string ToPath, DateOnly? Date);
 
 /// <summary>A class that keeps its name but moves to a different day.</summary>
 public sealed record DateMove(string Title, string RelativePath, DateOnly? From, DateOnly To);

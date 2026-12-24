@@ -4857,7 +4857,7 @@ public sealed partial class AssistWorkspace
         foreach (var moving in shifted.Where(c => c.Unit == unit).OrderByDescending(c => c.Day))
         {
             string to = naming.Title(unit, moving.Day + count);
-            renames.Add(new Rename(moving.Title, to, moving.Path, Path.Combine(folder, to + ".md")));
+            renames.Add(new Rename(moving.Title, to, moving.Path, Path.Combine(folder, to + ".md"), moving.Date));
         }
 
         // Dates: the new classes take the first slots, then everything shifted
@@ -4870,7 +4870,7 @@ public sealed partial class AssistWorkspace
             if (moving.Date == to) continue;
 
             string name = moving.Unit == unit ? naming.Title(unit, moving.Day + count) : moving.Title;
-            moves.Add(new DateMove(name, Relative(moving.Path), moving.Date ?? to, to));
+            moves.Add(new DateMove(name, Relative(moving.Path), moving.Date, to));
         }
 
         return new InsertPlan
@@ -4960,7 +4960,7 @@ public sealed partial class AssistWorkspace
         {
             if (page.Day >= firstClear) break;
             string to = naming.Title(1, firstClear);
-            upward.Add(new Rename(page.Title, to, page.Path, Path.Combine(folder, to + ".md")));
+            upward.Add(new Rename(page.Title, to, page.Path, Path.Combine(folder, to + ".md"), page.Date));
             newNames[page.Title] = to;
             firstClear++;
         }

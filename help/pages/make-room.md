@@ -33,8 +33,8 @@ Make Room for Classes puts one or more new class pages in front of a class that 
 {{picture:make-room-1}}
 alt: The Make Room for Classes sheet, with the pop-up menu of classes, the number of classes to make room for, and the Continue button.
 
-5. Press {{control:continueButton}}. The sheet shows the plan in words. It says how many new classes go in and where, named the way your pages are named.
-6. Read the plan.
+5. Press {{control:continueButton}}. The sheet shows the plan. It says how many new classes go in and where, named the way your pages are named. Under that is a table with a row for each page that is new, renamed or moved.
+6. Read the plan. Click a column's heading to sort by it.
 
 {{picture:make-room-2}}
 alt: The plan for making room, with the Make Room button.

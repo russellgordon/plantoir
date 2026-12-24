@@ -9074,6 +9074,8 @@ Seams left: the copy records nothing on the old undo list (`NamedGapLedger.MenuC
 
 **The last step of Roll Over…, and Re-date's table (#957, #1118, ruling 200).** The menu's server builds the re-date table from the plan (`ReDatePlan.Tabulate`, `ReDateTable`) and a rollover's other changes from what is on disk now (`AssistWorkspace.FactsOfTheLastStep`, `RollOverLastStep.Rows`), and sends both in the answer's `_meta` beside the card, as #548's page plan does; the window never reads them out of the card's text, and an assistant's answer carries neither. `SectionVerbDialog.ShowEveryChange` draws them. A step too tall for the window scrolls whole, so no change is out of reach. Back lets the plan go and shows the step last shown. The Scheduled deploy row asks what the step itself asks (is there a website's record to set aside?), never the schedule alone.
 
+**Make Room for Classes… as a table (#1151, rulings 200, 209.9 and 209.10).** The same table (`ReDateTable` with `SaysWhatChanges`, so its last column is headed What changes), built by `InsertPlan.Tabulate` and sent and drawn the same way, from the menu only. One row for each page that would be added, renamed or given another day, under the name it has now; a renamed page that also moves is one row, joined by the name it will have (`DateMove.Title` is `Rename.To`). The sentences above are the plan's own, the line about links is under it, and there is none when no link would change. `Rename` carries the page's date for a page that is renamed and keeps its day. `DateMove.From` is null for a page with no date; it held the new date before, so the card said such a page moved from the day it was moving to. Pinned by `MakeRoomTableTests` on `class-planning.json` → `insertion.table`.
+
 **A rollover that cannot finish (#958, choice 10a).** The refusal carries the record it stopped at (`AssistRefusal.RollOverStoppedAt`, `RollOverLastStep.RecordThatStopped`), read from the path the step or the copy of the course names, never from words; the dialog then says which record, the likely cause, and offers Try Again, which plans again and carries the plan out only when it is the one that was read (`IsThePlanThatWasRead`). What stops one on this platform: a file held against CHANGE (another program shares it for reading only) refuses the one step whole: the website's record, the record of published pages or its folder, the checklist's answers, the classes kept published, a class page, the settings when a domain changes, and, only here, the remembered class dates, which are written in the same step. A file of the course held against READING is met by the copy of the course, saved before anything is written; an older Netlify record is not, because the built website is not in the copy (`CourseArchiver.ExcludedFromArchives`; the build root is outside the course). The last three kinds in the first list have no sentence of their own, so they are said as an assistant says them, with OK. A deploy set for later that will not go does not stop it: it is left on, and said. DIFFERS from an assistant's rollover: an older Netlify record of a course on Netlify that cannot be read, or cannot leave the built website, stops the menu's rollover whole, as on the mac (`StopWhenAnOlderRecordStays`), because the last step said a new address; an assistant's goes on and says the old website is kept, or that it could not tell. A CURRENT record that cannot be read, with no older one there, still goes on from the menu too, and the finished sentence says Plantoir could not tell (`RollOverCouldNotTellTests`). Tests: `RollOverLastStepTests`.
 
 Seams left for W7: the rollover from the menu records the window's entries (see the #954 entry in `windows-app/PROGRESS.md`); `SettleTheWebsiteFromTheMenu` in `PlantoirTools.cs` is the one place the menu's website half is carried out, and `ApplyReDate(isARollover: true)` the dates half.
@@ -9581,9 +9583,9 @@ shapes), a read-only table with one row for EVERY page the plan is about —
 the changes, the pages an unpublish keeps with their reason, the classes a
 publish left as they are, the pages with no room for a key, the pages already
 right — and the card's other sentences under it. The card listed 15 changes
-and then "…and N more"; the table lists all of them. Re-date Classes… and
-Make Room for Classes… keep the text card, and so does the assistant's
-Go/Cancel card. Nothing changed in what Publish does, in the model's text, or
+and then "…and N more"; the table lists all of them. Re-date Classes… (#957)
+and Make Room for Classes… (#1151) have a table of dates of their own; the
+assistant's Go/Cancel card keeps the text. Nothing changed in what Publish does, in the model's text, or
 on the trail (`ranFromAMenu`: the mac's reasoning, and its rejected count of
 pages that would change, hold here too).
 
@@ -12603,7 +12605,8 @@ own content. It applies after Choose (and applied after Publish Pages…'s
 question about classes dated later, until #726 removed that question)
 (grow-only Working, as the mac; the test asserts the picker's
 417 held at Working as well as the plan's), and to the three page items only
-(gated as `SizeTheHost` is), so Re-date and Make Room are untouched. The hold
+(gated as `SizeTheHost` is; since #957 and #1151 `SizeTheHost` itself takes in
+every item with a table, Make Room included). The hold
 is CLAMPED to what the window leaves room for — the window's height less what
 the box carries outside the host — when Working starts and again whenever the
 window changes size (`ApplyTheHold`), because `ContentDialogMaxHeight` is

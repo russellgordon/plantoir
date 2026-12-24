@@ -309,6 +309,41 @@ public class SectionVerbsUiTests
     }
 
     /// <summary>
+    /// #1151, end to end: Make Room for Classes… shows its plan as rows, each
+    /// page under the name it has now, sorted by its headers, and Make Room
+    /// does what the rows say. MUST FAIL with the text card shown.
+    /// </summary>
+    [UiFact]
+    public void MakeRoomShowsItsPlanAsATable_ThenDoesIt()
+    {
+        using var app = ACourseWithTwoClasses();
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesMakeRoomForClasses");
+        var classes = WaitFor(app, "sectionVerbClass", "the classes").AsComboBox();
+        classes.Select("Unit 1, Day 2");
+        Press(app, "PrimaryButton", "Make Room… (Continue)");
+        Assert.StartsWith("Make room for one new class at Unit 1, Day 2 in ", WaitFor(app, "sectionVerbPlan", "the sentence above the table").Name);
+        Assert.Equal("Unit 1, Day 2, 2026-09-10, " + Plantoir.Core.Assist.AssistWording.MenuMakeRoomNewPage,
+                     WaitFor(app, "sectionVerbReDateRow0", "the new page").Name);
+        Assert.Equal("Unit 1, Day 2, 2026-09-10, 2026-09-14, " + Plantoir.Core.Assist.AssistWording.MenuMakeRoomBecomes("Unit 1, Day 3"),
+                     WaitFor(app, "sectionVerbReDateRow1", "the page that is renamed").Name);
+        var last = WaitFor(app, "sectionVerbReDateSortWhy", "the last header");
+        Assert.Equal("Sort by What changes", last.Name);
+        last.AsButton().Invoke();
+        Assert.Equal("Sort by What changes, sorted ascending", WaitFor(app, "sectionVerbReDateSortWhy", "the last header").Name);
+        var dialog = MenuBar.Dialog(app, "Make Room… (plan)");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuMakeRoomButton,
+                     dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
+        Assert.Null(dialog.FindFirstDescendant(cf => cf.ByAutomationId("sectionVerbPlanNote0")));
+        CaptureTheWindowIfAsked(app, "windows-make-room-plan.png");
+        Press(app, "PrimaryButton", "Make Room… (Make Room)");
+        WaitFor(app, "sectionVerbResult", "what Make Room did");
+        MenuBar.CloseDialog(app);
+        Assert.Contains("2026-09-10", File.ReadAllText(Page(app, "Unit 1, Day 2")));
+        Assert.Contains("The second lesson.", File.ReadAllText(Page(app, "Unit 1, Day 3")));
+        Assert.Contains("2026-09-14", File.ReadAllText(Page(app, "Unit 1, Day 3")));
+    }
+
+    /// <summary>
     /// #957, end to end: a new address on a section with a custom domain asks
     /// about the domain in a step of its own, Remove it chosen; Change it opens
     /// an empty box with the cursor in it and dims Continue; Back keeps the

@@ -531,7 +531,7 @@
   },
   "make-room-2": {
    "page": "make-room",
-   "shows": "The plan for making room, with its sentence about Undo Last Change",
+   "shows": "The plan for making room, as a table of pages",
    "labels": [
     "Make Room"
    ],
