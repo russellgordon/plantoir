@@ -176,6 +176,73 @@ public class MyProgressSettingsUiTests
         FileHolds(app, """["Z"]""", "after Remove");
     }
 
+    /// <summary>
+    /// Ruling 223.17: F2 opens the one selected heading for typing, or does
+    /// nothing, and never opens Rename for the course (whose box is <c>renameField</c>).
+    /// </summary>
+    [UiFact]
+    public void F2OpensTheSelectedHeadingAndNeverRenamesTheCourse()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        app.SelectCourse(Code);
+
+        // Only the placeholders, none of them selected: the keyboard is on +.
+        AutomationElement add = app.ShowInCourseSettings("addSuccessCriteriaHeading", "+ under the headings");
+        app.BringToFront();
+        add.Focus();
+        Assert.True(Retry.WhileFalse(() => add.Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "+ has not the keyboard");
+        F2DoesNothing(app, "on +");
+
+        foreach (string heading in new[] { "A", "B" }) Add(app, heading);
+        FileHolds(app, """["A","B"]""", "with two");
+        Choose(app, "A");
+        Keyboard.Type(VirtualKeyShort.F2);
+        Type(app, "Z");
+        // In the row being typed in it does nothing.
+        Keyboard.Type(VirtualKeyShort.F2);
+        app.AssertAbsent("renameField", "a Rename dialog after F2 in a row being typed in");
+        Assert.Equal("Z", app.Find(Field, Field).AsTextBox().Text);
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        FileHolds(app, """["B","Z"]""", "after F2 and a new name");
+
+        // Two selected: Rename is for one row only.
+        Choose(app, "B");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Assert.True(Retry.WhileFalse(() => IsSelected(app, "B") && IsSelected(app, "Z"), Patience).Result, $"both are not selected; {WhereTheListStands(app)}");
+        F2DoesNothing(app, "with two selected");
+        app.RightClickMiddleOf(RowInSight(app, "B"));
+        app.Find("removeSuccessCriteriaHeadingFromTheMenu", "Remove in the menu of both");
+        F2DoesNothing(app, "in the menu of both");
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("removeSuccessCriteriaHeadingFromTheMenu", TimeSpan.Zero) is null, Patience).Result, "the menu stayed open");
+
+        // With a row's own menu open: the heading the menu is for, though another is selected.
+        Choose(app, "B");
+        app.RightClickMiddleOf(RowInSight(app, "Z"));
+        app.Find("renameSuccessCriteriaHeading", "Rename in the menu of Z");
+        Keyboard.Type(VirtualKeyShort.F2);
+        Type(app, "Y");
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        FileHolds(app, """["B","Y"]""", "after F2 in the menu of Z");
+        app.AssertAbsent("renameField", "a Rename dialog after F2 in a heading's menu");
+    }
+
+    private static bool IsSelected(DrivenApp app, string heading) =>
+        Row(app, heading).Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault;
+
+    private static void Choose(DrivenApp app, string heading)
+    {
+        app.ClickMiddleOf(RowInSight(app, heading));
+        Assert.True(Retry.WhileFalse(() => IsSelected(app, heading), Patience).Result, $"{heading} is not selected; {WhereTheListStands(app)}");
+    }
+
+    private static void F2DoesNothing(DrivenApp app, string where)
+    {
+        Keyboard.Type(VirtualKeyShort.F2);
+        app.AssertAbsent("renameField", $"a Rename dialog after F2 {where}");
+        Assert.Null(app.FindOrNull(Field, TimeSpan.Zero));
+    }
+
     private static void FromTheMenuOf(DrivenApp app, string heading, string itemId)
     {
         app.RightClickMiddleOf(RowInSight(app, heading));

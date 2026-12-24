@@ -150,7 +150,7 @@ public static class FormBuilders
     // ---- F2 in a list (ruling 222.10) ------------------------------------
 
     /// <summary>F2 where nothing can be renamed: spent, or the Course menu's F2 would rename the COURSE.</summary>
-    private static void SpendF2(object sender, KeyRoutedEventArgs args)
+    internal static void SpendF2(object sender, KeyRoutedEventArgs args)
     {
         if (args.Key == Windows.System.VirtualKey.F2) args.Handled = true;
     }
@@ -162,7 +162,7 @@ public static class FormBuilders
     /// that: a note with nothing in it to press leaves the keyboard on the
     /// popup itself.
     /// </summary>
-    private static void HearKeysIn(UIElement inside, KeyEventHandler heard)
+    internal static void HearKeysIn(UIElement inside, KeyEventHandler heard)
     {
         void Hear(UIElement element)
         {

@@ -150,6 +150,31 @@ public class ReferenceImportDiskFullTests : IDisposable
         Assert.Equal(before, ReferenceFixtures.Manifest(Path.Combine(courses, Landed)));
     }
 
+    /// <summary>Ruling 223.18: once there is room, the same choices pressed again replace the course, with the folder read again as the sheet reads it.</summary>
+    [Fact]
+    public void OnceThereIsRoomTheSameChoicesReplaceTheCourse()
+    {
+        string courses = Courses();
+        UndoForThisProcess list = List();
+        ReferenceImport.FoundCourse found = LastYears("ICS3U");
+        Assert.NotNull(Assert.Single(ReferenceImport.ImportCourses([new ReferenceImport.Request(found, 2025)],
+            courses, [], [], "Last year", null, CancellationToken.None, list)).Made);
+        // Another course than the one already there: two the same change nothing.
+        File.WriteAllText(Path.Combine(_root, "Last year", "courses", "ICS3U", "section1", "index.md"), "# Newer\n");
+        var choices = new ReferenceImport.Request(found, 2025, new ReferenceReplacer.Answer.Replace(Landed));
+
+        ReferenceImport.Outcome Import(IProgress<ReferenceImport.Progress>? progress) => Assert.Single(ReferenceImport.ImportCourses(
+            [choices], courses, ReferenceReplacer.FolderNamesOnDisk(courses), ReferenceReplacer.ShelvedOnDisk(courses, new DateOnly(2026, 9, 20)),
+            "Last year", progress, CancellationToken.None, list, replaceWorld: new ReferenceReplacer.World { ObsidianHoldsIt = _ => false, Undo = list }));
+
+        Assert.True(Import(FillingTheDiskFor("ICS3U")).TheDiskFilledForAReplace);
+        ReferenceImport.Outcome again = Import(null);
+        Assert.True(again.Made is not null, again.NotImportedBecause);
+        Assert.NotNull(again.Replaced);
+        Assert.Equal(Landed, again.Made!.FolderName);
+        Assert.Contains("# Newer", File.ReadAllText(Path.Combine(courses, Landed, "section1", "index.md")));
+    }
+
     // ---- A replace, and the message of its own (whenTheDiskFills.withReplace, ruling 221.11) ---
 
     [Fact]
