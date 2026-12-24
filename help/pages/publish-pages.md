@@ -31,7 +31,7 @@ Publishing and hiding change your course, not the website students read. Student
 1. In the sidebar, select the section.
 2. Choose {{menu:publishPages}} from the menu bar. A sheet lists the pages that are hidden in this section, and says:
    {{say:assist-wording#wording.menuPickPagesToPublish}}
-3. Tick the pages to publish, in the {{control:pageColumn}} column. Classes come first, grouped by unit, and the other pages follow, grouped by folder. To tick a whole unit or folder, tick its own box. The {{control:folderColumn}} and {{control:dateColumn}} columns say where and when each page belongs. To find a page, type part of its name in the {{control:findAPage}} field.
+3. Tick the pages to publish, in the {{control:pageColumn}} column. Classes come first, grouped by unit, and the other pages follow, grouped by folder. To tick a whole unit or folder, tick the box beside its name. The {{control:folderColumn}} and {{control:dateColumn}} columns say where and when each page belongs. To find a page, type part of its name in the {{control:findAPage}} field.
 
 {{picture:publish-pages-1}}
 alt: The Publish Pages sheet with its list of hidden pages, two of them ticked, and the Continue button.
