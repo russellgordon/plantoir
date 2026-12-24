@@ -19,6 +19,8 @@ keywords:
 - deploy ticked
 - later classes
 - next week's class
+- undo
+- take back
 description: When published classes are dated after the next class, Deploy asks about them. A ticked class goes to students, and an unticked class is hidden.
 ---
 When you deploy a section, Plantoir may first show a sheet titled {{control:laterClassesTitle}}. This page says why it appears and what each answer does.
@@ -60,14 +62,14 @@ If you untick every class, all of them are hidden and the section is still deplo
 
 ## Put an unticked class back
 
-- **Straight away:** choose {{menu:editUndo}}. The classes you unticked are published again.
+- **Straight away:** choose {{menu:editUndo}}. Actions are taken back newest first, so the first Undo takes back the deploy. Choose it again, and the classes you unticked are published again.
 - **Later:** publish the class with {{menu:publishPages}} or {{menu:publishClassForDate}}.
 
-Either way, students see the class after the section is next deployed.
+Publishing a class again changes your course, not the website. Students see the class after the section is next deployed. [Undo and redo](page:undo) says what taking back a deploy does to the website.
 
 ## When Plantoir does not ask
 
-- **A class you left ticked before.** Plantoir does not ask about it again unless its date changes.
+- **A class you left ticked before.** Plantoir does not ask about it again unless its date changes. Leaving classes ticked is an action that {{menu:editUndo}} can take back, and Plantoir then asks about them again.
 - **A class published with {{menu:publishClassForDate}}.** You named its date yourself.
 - **A scheduled deploy.** Nobody is there to answer, so it goes out as it is. See [Schedule a deploy for later](page:schedule-deploy).
 - **{{menu:publishPages}} and {{menu:publishClassForDate}}.** Publishing never asks this question. Only a deploy does.
@@ -76,5 +78,6 @@ Either way, students see the class after the section is next deployed.
 ## Related pages
 
 - [Deploy a section](page:deploy)
-- [Show or hide pages for a section](page:publish-pages)
+- [Publish or hide pages for a section](page:publish-pages)
+- [Undo and redo](page:undo)
 - [Publishing and deploying](page:publish-and-deploy)

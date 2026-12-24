@@ -65,14 +65,14 @@ Pages that only the ticked pages link to are hidden with them, and the plan list
 
 Each command works on the section that is selected. To let one section see a page and keep it from another, publish it in the first and leave it hidden in the second. [Two sections on different days](page:two-sections) works through an example.
 
-## Take the last change back
+## Take a change back
 
-Choose {{menu:editUndo}}. It takes back the newest change in this working folder.
+Choose {{menu:editUndo}} while the item names the change. The pages go back to how they were.
 
-- A page you have edited since the change is not put back, and Plantoir says why.
-- It does not change a website that is already deployed. Deploy the section again when you want its website to match.
+- **A page edited since the change.** The item is greyed, so your later work on that page is kept.
+- **A website that is already deployed.** Undo changes your course, not that website. Take back the deploy first, or deploy the section again. See [Undo and redo](page:undo).
 
-Anything older is in Plantoir's list of backups, because a copy is saved before each change. See [Back up a course and restore it](page:backups).
+A copy of the course is also saved before each change, in Plantoir's list of backups. See [Back up a course and restore it](page:backups).
 
 ## Related commands
 

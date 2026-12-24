@@ -58,6 +58,8 @@ You can publish a class for a day that is still some way off. Because you named 
 
 Choose {{menu:editUndo}}. The class and the pages published with it are hidden again.
 
+This changes your course, not a website that is already deployed. Take back the deploy first, or deploy the section again. See [Undo and redo](page:undo).
+
 ## If it does not work
 
 - **The sheet says no class is dated that day.** Choose another day. Or publish the page by its name with {{menu:publishPages}}.
