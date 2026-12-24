@@ -920,13 +920,10 @@ public class ReDateTests : IDisposable
         try
         {
             var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyReDate(plan));
-            // The contract's sentence, naming the page (#1068, rulings 127, 129 and 132).
+            // The contract's sentence, naming the page and what to do (#1068, ruling 221.7).
             var wording = ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!["wording"]!;
-            string said = wording["asSentences"]!.ToString()
-                .Replace("{title}", wording["reDated"]!.ToString().Replace("{nouns}", "classes"))
-                .Replace("{nothingChanged}", wording["nothingChanged"]!.ToString())
-                .Replace("{label}", wording["couldNotBeSaved"]!.ToString())
-                .Replace("{value}", Path.GetFileNameWithoutExtension(second));
+            string said = wording["reDated"]!.ToString().Replace("{nouns}", "classes") + " " + wording["nothingChanged"]
+                + " " + SaveThatStoppedTests.AskAgainWhenReadOnly(Path.GetFileNameWithoutExtension(second));
             Assert.Equal(said, refused.Message);
             Assert.Equal(timetableBefore, File.ReadAllBytes(timetable));
         }

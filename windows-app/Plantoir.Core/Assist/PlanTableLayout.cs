@@ -122,6 +122,17 @@ public static class PlanTableLayout
     /// <summary>The most a last step is tall before it scrolls whole, so that no row is ever out of reach.</summary>
     public static double MostTall(double windowHeight) => Math.Max(FewestRows * RowPitch, windowHeight - TitleAndButtons);
 
+    /// <summary>The least the part of a dialog that scrolls is given: two lines and a little of the next, so it is seen to go on.</summary>
+    public const double FewestToScroll = 48;
+
+    /// <summary>
+    /// The height left for the ONE part of a dialog that scrolls, when the
+    /// rest of it (<paramref name="taken"/>, spacing included) must stay on
+    /// screen: Schedule a deploy's words, and the class dates' form.
+    /// </summary>
+    public static double LeftToScroll(double windowHeight, double taken) =>
+        Math.Max(FewestToScroll, MostTall(Math.Min(windowHeight, DialogMaxHeight)) - taken);
+
     /// <summary>The rows a window taller than <see cref="DialogMaxHeight"/> adds to the table.</summary>
     public static int ExtraRows(double windowHeight) =>
         windowHeight > DialogMaxHeight ? (int)Math.Floor((windowHeight - DialogMaxHeight) / RowPitch) : 0;

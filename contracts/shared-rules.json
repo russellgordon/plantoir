@@ -1271,8 +1271,8 @@
       },
       {
         "event": "ran from a menu",
-        "carries": "the course and section, where the item is in the menus, by the menu the layout puts it in (#990, subjectMenus.layout) under the title the course's menu bar gives that menu (Meetings in place of Classes in a club, layout.titleForAMeeting), and the item by the title it is drawn with there (Add Meeting... in a club, layout.itemTitles, #1027; its ranFromAMenuCases): Section > Publish Pages..., Hide Pages..., Publish Class for a Date... or Rebuild Preview; Classes > Add Class... (#897, which replaced Add Next Class: its counts say which way, 'the next class in this unit', 'in a new unit' or 'as a copy of a class', and in a club 'the next meeting' or 'as a copy of a meeting', since a club has no units: subjectMenus.layout.itemTitles.countsCases, assist-wording.json -> addClassCounts...; the hide Deploy runs for classes dated later counts '3 classes dated later, unticked at Deploy', '3 meetings ...' in a club, untickedAtDeployCounts), Class Dates..., Re-date Classes..., Make Room for Classes... or Roll Over... (#897 piece B: its counts say which way the website went, 'website: new', 'website: kept', 'website: not deployed yet' or 'website: deploys to a folder'); or Help > Publishing and Deploying..., how it ended - carried out, changed nothing, took the last change back, took part of the last change back (an undo that put some files back and kept the entry because others were edited since, #531), cancelled at the plan, rebuilt or not rebuilt - and counts (pages ticked), never a page's title.",
-        "line": "{course}/{section} · Section ▸ Publish Pages… — {carried out|changed nothing|cancelled at the plan|…}, {N pages ticked}",
+        "carries": "the course and section, where the item is in the menus, by the menu the layout puts it in (#990, subjectMenus.layout) under the title the course's menu bar gives that menu (Meetings in place of Classes in a club, layout.titleForAMeeting), and the item by the title it is drawn with there (Add Meeting... in a club, layout.itemTitles, #1027; its ranFromAMenuCases): Section > Publish Pages..., Hide Pages..., Publish Class for a Date... or Rebuild Preview; Classes > Add Class... (#897, which replaced Add Next Class: its counts say which way, 'the next class in this unit', 'in a new unit' or 'as a copy of a class', and in a club 'the next meeting' or 'as a copy of a meeting', since a club has no units: subjectMenus.layout.itemTitles.countsCases, assist-wording.json -> addClassCounts...; the hide Deploy runs for classes dated later counts '3 classes dated later, unticked at Deploy', '3 meetings ...' in a club, untickedAtDeployCounts), Class Dates..., Re-date Classes..., Make Room for Classes... or Roll Over... (#897 piece B: its counts say which way the website went, 'website: new', 'website: kept', 'website: not deployed yet' or 'website: deploys to a folder'); or Help > Publishing and Deploying..., how it ended - carried out, changed nothing, took the last change back, took part of the last change back (an undo that put some files back and kept the entry because others were edited since, #531), cancelled at the plan, rebuilt or not rebuilt - and counts (pages ticked; since #900 Publish Pages... and Hide Pages... add ', N by a group's box' when a unit's or a folder's box ticked N of them, so a report of pages published unmeant can be read), never a page's title.",
+        "line": "{course}/{section} · Section ▸ Publish Pages… — {carried out|changed nothing|cancelled at the plan|…}, {N pages ticked}{, N by a group's box}",
         "why": "#457 batch B. The assistant's functions now run from the menu bar for a teacher who never opened the assistant, and the assistant's own trail lines are written by its conversation, which the menu does not have. Without this a page published from the menu is a page nobody can say who published. Not 'section menu item ran': Help is not in the Section menu (the plan review's note 11)."
       },
       {
@@ -3021,7 +3021,7 @@
       "why": "At any depth so a teacher who files by unit inside `Tasks` does not lose credit. Never the file name, because a page is not assessed work on account of what it is called."
     },
     "choices": {
-      "rule": "The folders the Marks checklist OFFERS: the course's `shared_folders`, then its `per_section_folders`, then every folder found inside the course folder itself \u2014 in that order, de-duplicated by exact name.",
+      "rule": "The folders the Marks checklist OFFERS: the course's `shared_folders`, then its `per_section_folders`, then every folder found inside the course folder itself \u2014 in that order, de-duplicated by exact name. A folder kept by Undo is never one of them, whichever of the three it comes from (`walk.keptByUndo`).",
       "why": "`matching` counts a folder at ANY depth, but a checklist built from the two top-level lists offers depth 1, and `absentIsNotEmpty` means the FIRST TICK FREEZES THE POOL. So anything the build counts today and this list omits loses its marks from that tick onwards, silently and permanently: a teacher who files assessed work in `Portfolios/Tasks` cannot tick it, and every expectation that folder addresses reads as never evaluated on the coverage map. The pool the first tick materialises must be built from this SAME list \u2014 a checklist that shows the walked names while the materialised value is inferred from the top-level lists alone loses the marks just as quietly, and a test covering only the visible list would not catch it.",
       "walk": {
         "maxDepth": 4,
@@ -3029,6 +3029,7 @@
         "skipped": [".merged_output", "merged_output", ".internal", ".obsidian", "node_modules", "Media", ".git"],
         "skippedWhy": "Build output, Plantoir's own bookkeeping, and `Media`. Skipped at ANY depth, and never walked INTO. `Media` is defensible either way \u2014 a teacher grading video portfolios might want it \u2014 and stays out because media is not assessed work in either app today, and differing here would change what the coverage map says. The two build-output names are skipped even where built websites are kept outside the course folder, so a folder left behind from before that move cannot turn up in the list.",
         "skippedMatching": "EXACT, case included. A teacher's own folder called `media` is offered.",
+        "keptByUndo": "A folder kept by Undo is never offered and never walked into, at any depth (#1068, ruling 220.6: “Leave kept folders out of this list.” “Plantoir should not offer a choice that does nothing.”). Its pages are never on a class website, so ticking it would count nothing, and nor would a `Tasks` inside it. The published coverage page does not name one among the folders that count either, whatever `graded_folders` holds. The two copy lists are asked the same question as the walk, because an older settings file may name such a folder. The name is decided by the one rule for a FOLDER, `keptByUndoOffTheWebsite` (`matching`, `nameCases` with `isAFolder`); there is no second rule here.",
         "hidden": "A folder whose name begins with a dot, or which the platform marks hidden, is never offered and never walked into.",
         "links": "A symbolic link or junction is not followed — but a folder is only treated as one when it genuinely has a LINK TARGET, rather than merely carrying a reparse point. The distinction is a Windows caution: the Cloud Files API documents a sync provider's unmaterialised placeholders as reparse points, so an attribute test could skip every folder in a cloud-synced working folder and put that course straight back on the top-level-only list this rule exists to fix. NOT reproduced on the machine this was written on — probing its OneDrive with Files On-Demand on found no reparse-point directories at all — so read it as a hazard the narrower test costs nothing to avoid, rather than as a measured fault.",
         "sectionFolders": "A `sectionN` folder is NOT offered, at any depth, and its children ARE walked — with the PER-SECTION exclusion scope, wherever the section folder was found. Its contents are merged into the site and its own name never appears in a page's path there, so ticking it would count nothing \u2014 while a graded folder inside it certainly does count.",
@@ -3123,7 +3124,37 @@
           "excludedItems": { "shared": ["Tasks"], "per_section": ["Handouts"] },
           "directories": ["Concepts", "Handouts", "Portfolios", "Portfolios/Tasks", "Tasks", "Tasks/Unit 1", "section1", "section1/Handouts", "section1/Tasks"],
           "expect": ["Concepts", "Handouts", "Portfolios", "Tasks"],
-          "why": "The other half of `excludedItems`, and until 2026-09-09 nothing pinned it: a filter that took the UNION of the two lists, or applied either at every depth, passed every case in this list. Three things at once. A top-level `Handouts` is OFFERED, because the per-section list is not consulted against the course's own children. `Portfolios/Tasks` is OFFERED, because the shared list is not consulted below the top level — which is #79's own words, `a nested Portfolios/Tasks still counts when a top-level Tasks has been removed, because those are different folders and only one of them was removed`. And `section1/Handouts` is not offered while `section1/Tasks` is. The `Tasks` in the answer is the one inside `Portfolios`, reached before the top-level `Tasks` is refused — which is also what makes the ORDER here worth reading." }
+          "why": "The other half of `excludedItems`, and until 2026-09-09 nothing pinned it: a filter that took the UNION of the two lists, or applied either at every depth, passed every case in this list. Three things at once. A top-level `Handouts` is OFFERED, because the per-section list is not consulted against the course's own children. `Portfolios/Tasks` is OFFERED, because the shared list is not consulted below the top level — which is #79's own words, `a nested Portfolios/Tasks still counts when a top-level Tasks has been removed, because those are different folders and only one of them was removed`. And `section1/Handouts` is not offered while `section1/Tasks` is. The `Tasks` in the answer is the one inside `Portfolios`, reached before the top-level `Tasks` is refused — which is also what makes the ORDER here worth reading." },
+
+        { "name": "a folder kept by Undo at the top of the course is not offered",
+          "sharedFolders": ["Tasks", "Tests", "Handouts"], "perSectionFolders": [],
+          "directories": ["Tasks", "Tests", "Tests (kept by Undo)", "Handouts"],
+          "expect": ["Tasks", "Tests", "Handouts"],
+          "why": "#1068, ruling 220.6, as it was drawn. Found by the walk alone." },
+
+        { "name": "nor is one that the settings file lists",
+          "sharedFolders": ["Tasks", "Tests (kept by Undo)"], "perSectionFolders": ["All Classes", "Labs (kept by Undo)"],
+          "directories": ["Tasks", "section1", "section1/All Classes"],
+          "expect": ["Tasks", "All Classes"],
+          "why": "The other source of names. Neither folder is on disk, so only the two copy lists can offer them, and a check in the walk alone leaves both on the list." },
+
+        { "name": "nor one inside another folder, and nothing inside a kept folder is offered",
+          "sharedFolders": ["Portfolios"], "perSectionFolders": [],
+          "directories": ["Portfolios", "Portfolios/Labs (kept by Undo)", "Portfolios/Labs (kept by Undo)/Tasks", "Unit 1 (kept by Undo)", "Unit 1 (kept by Undo)/Tests"],
+          "expect": ["Portfolios"],
+          "why": "Nothing in a kept folder is on the website, so `Tasks` and `Tests` inside one count nothing. Leaving out only the name, and still walking in, offers both." },
+
+        { "name": "nor one inside a section, nor one with a number",
+          "sharedFolders": [], "perSectionFolders": ["All Classes"],
+          "directories": ["Tests (kept by Undo) 2", "section1", "section1/All Classes", "section1/Tests (kept by Undo)", "section1/Tests (kept by Undo)/Quizzes"],
+          "expect": ["All Classes"],
+          "why": "Undo adds a number when the first name is taken." },
+
+        { "name": "a name that only looks like one is offered",
+          "sharedFolders": [], "perSectionFolders": [],
+          "directories": ["(kept by Undo) notes", "Tests (kept by Undo) 1"],
+          "expect": ["(kept by Undo) notes", "Tests (kept by Undo) 1"],
+          "why": "Undo gives neither name, so the build publishes both folders and their work counts." }
       ]
     },
     "removingAFolder": {
@@ -3300,7 +3331,31 @@
           "graded": ["Tasks"],
           "directories": ["Concepts", "Tasks"],
           "gesture": {"remove": {"name": "tasks", "scope": "shared"}}, "expect": "ordinary",
-          "why": "`excluded_items` matches exactly (excludedItems.matching), so excluding `tasks` leaves the folder `Tasks` walked, discovered and published. The walk after the removal must drop entries by an EXACT comparison with the removed name, the way the real walk would." }
+          "why": "`excluded_items` matches exactly (excludedItems.matching), so excluding `tasks` leaves the folder `Tasks` walked, discovered and published. The walk after the removal must drop entries by an EXACT comparison with the removed name, the way the real walk would." },
+        { "name": "F18: a pooled folder kept by Undo does not hold the floor up",
+          "sharedFolders": ["Concepts", "Tests"], "perSectionFolders": [],
+          "graded": ["Tests", "Tests (kept by Undo)"],
+          "directories": ["Concepts", "Tests", "Tests (kept by Undo)"],
+          "gesture": {"untick": "Tests"}, "expect": "refused",
+          "why": "#1068, ruling 220.6. Nothing in a kept folder is on the website, so `Tests` is the last folder that counts. The walk does not find a kept folder (`choices.walk.keptByUndo`), so the floor does not either." },
+        { "name": "F19: nor for a course never asked",
+          "sharedFolders": ["Concepts", "Tasks", "Tasks (kept by Undo)"], "perSectionFolders": [],
+          "graded": null,
+          "directories": ["Concepts", "Tasks", "Tasks (kept by Undo)", "Tasks (kept by Undo)/Old Tasks"],
+          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "refused",
+          "why": "The historical rule would infer `Tasks (kept by Undo)` and the `Old Tasks` inside it, because both names contain “task”." },
+        { "name": "F20: whether the walk found nothing is decided before the removal",
+          "sharedFolders": ["Tests", "Tests (kept by Undo)"], "perSectionFolders": [],
+          "graded": ["Tests", "Labs"],
+          "directories": ["Tests", "Tests (kept by Undo)"],
+          "gesture": {"remove": {"name": "Tests", "scope": "shared"}}, "expect": "refused",
+          "why": "Removing the last real folder leaves nothing in the walk. That is not F11's unreadable course: `Tests` was found before, so `Labs`, whose folder has been deleted, still does not count." },
+        { "name": "F21: a kept folder the settings file lists is not in the pool a course never asked is left with",
+          "sharedFolders": ["Tasks", "Tasks (kept by Undo)"], "perSectionFolders": [],
+          "graded": null,
+          "directories": ["section1"],
+          "gesture": {"remove": {"name": "Tasks", "scope": "shared"}}, "expect": "refused",
+          "why": "The lists alone, as in F11, where every pooled name counts as found. What is offered after the removal is the checklist's own list, so `Tasks (kept by Undo)` is not on it; joining the two lists without the checklist's check would allow the removal." }
       ]
     },
     "rerunningSetup": {
@@ -5738,6 +5793,16 @@
       "message": "Deploy {course} Section {section} to {destinations} at {moment}.",
       "note": "How a case is run. saved is the course_config.json keys on disk; {folder} is an existing folder the harness makes. The harness writes the first-deploy marker for every non-folder type and passes a Cloudflare Account ID that works, so the plan is SCHEDULABLE and what is compared is the plan, not a refusal (assert that first: a refusal also names destinations). Section 1 of course ICS3U. Which surface compares what: the mac's Schedule a deploy sheet, the first line of plan_scheduled_deploy's result, and Windows' ScheduledDeploy.Describe() compare their FIRST LINE WHOLE with message rendered with the case's sheet as {destinations} and the moment as that surface writes it. Windows' sidebar Schedule Deploy dialog names no moment in its first sentence (the time is picked below it): there, the first sentence must CONTAIN 'to ' + sheet (+ ' ' or '.' after it), rather than adopt message. The assistant's schedule_deploy card must CONTAIN 'to ' + card + ' at '. The schedule_deploy RESULT ('Scheduled: ... deploys to {destinations} at ...') must contain 'deploys to ' + sheet + ' at '. And the destinations a plan names equal, in order, the destinations the scheduled job is written to deploy to (the mac records them as PLANTOIR_SCHEDULED_TO).",
       "why": "#396, Russell's decision (R10, 2026-09-30): the sheet's first sentence names EVERY destination the deploy goes to, not only the primary. {destinations} is every destination, primary first then each additional in the order saved, in the words the schedule sheet has always used for one ('Netlify', 'Cloudflare Pages', a folder's path), joined 'A', 'A and B', 'A, B and C' - no comma before 'and', the same joining an immediate multi-destination deploy's result uses (deployWentOutTo). It is the list the scheduled run deploys to, read from the SAVED settings (actsUseTheSavedSettings, #335); if the settings are saved differently afterwards, the run goes where they say then (#323) and the Save says so (specialNames.settingsSaveScheduledDeployGoesWhereTheCourseDeploysNow). Each entry the file lists is named once, as the run deploys to each: the app never writes the same type twice, but a hand-edited file can, and the sentence then names both, because the run deploys to both."
+    },
+    "planClosing": {
+      "appliesOn": [
+        "mac",
+        "windows"
+      ],
+      "note": "The last two sentences of the plan, and of the Schedule a deploy sheet (a dialog on Windows), each pinned WHOLE. What becomes of a deploy whose time finds the computer asleep or switched off is one sentence for each platform, because macOS and Windows do different things. {class} is class, and meeting in a club. {window} is the course's own setting, in the words of scheduledDeployCancellation.wording.settingChoices. Windows says off or asleep, the words of its Course Settings caption (ruling 211.19A), and has just said that Plantoir does not wake the computer up.",
+      "whatGoesOut": "Anything you write between now and then goes out with it: if the section has changed since it was last built, it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.",
+      "whenAsleepThenOnTheMac": "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — which could be well after the {class} it was meant for.",
+      "whenAsleepThenOnWindows": "If it is off or asleep at that time, Windows runs the deploy when the computer next wakes instead — which could be well after the {class} it was meant for. If that is more than {window} after the time you chose, Plantoir cancels the deploy and the site stays as it is."
     },
     "wording": {
       "note": "Since #322 the two never-deployed refusals are pinned WHOLE, rendered from these templates with {course}, {section} and {destination} filled in, and compared as a whole sentence rather than by a substring: both contain 'has never been deployed to', so a Contains check cannot tell the primary's refusal from an additional destination's. {destination} is 'Netlify' or 'Cloudflare Pages' - a folder keeps no first-deploy marker and never reaches either. The runner that reads these may still classify the OTHER refusals by a phrase.",
@@ -32299,7 +32364,7 @@
         ]
       },
       "whenItCannotFinish": {
-        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle in bold, led by the red stop sign of a problem that stops (#969), the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
+        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle as the message's bold title, with no small symbol before it (rulings 219 and 221; so on Windows, where it is the dialog's own title, while the Mac still leads it with the red stop sign until its half, the system's alert, is built), the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
         "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"], "aPage": ["rollOverStoppedAtAPage", "rollOverMayBeUsingIt"]},
         "cases": [
           {"why": "The record of the website the section deploys to.", "held": "theWebsiteRecord", "record": "theOldWebsite"},
@@ -47095,7 +47160,7 @@
         ]
       },
       "stillOpenSheet": {
-        "rule": "The share's sheet when a run ends with the outcome unconfirmed (PLANTOIR_PLAN_STOPPED) or the reason stillOpenWithoutPassword (PLANTOIR_PLAN_REFUSED): in place of \"Something went wrong\", the notice's title in bold beside the caution symbol, its message, then words.keepsChecking after a Stop Sharing and words.stillOpenAdvice after a password; Show Details; Done (Escape); Try Again (the default), which does what the notice's Try Again does, with no second question (Russell, 2026-12-23, ruling 187). The sheet's title is words.stoppingSheetTitle or words.sharingSheetTitle. Any other failure is as it was. When a look clears the notice (lookAgain) while the sheet is open, the sheet closes by itself, never saying what is no longer true; its Try Again is grey while a later try (stopPutsBack.laterTries) has the course."
+        "rule": "The share's sheet when a run ends with the outcome unconfirmed (PLANTOIR_PLAN_STOPPED) or the reason stillOpenWithoutPassword (PLANTOIR_PLAN_REFUSED): in place of \"Something went wrong\", the notice's title in bold with no symbol beside it (ruling 221.3; so on Windows, while the Mac still draws the caution symbol until its half of that ruling is built; the planning bar's banner keeps its own), its message, then words.keepsChecking after a Stop Sharing and words.stillOpenAdvice after a password; Show Details; Done (Escape); Try Again (the default), which does what the notice's Try Again does, with no second question (Russell, 2026-12-23, ruling 187). The sheet's title is words.stoppingSheetTitle or words.sharingSheetTitle. Any other failure is as it was. When a look clears the notice (lookAgain) while the sheet is open, the sheet closes by itself, never saying what is no longer true; its Try Again is grey while a later try (stopPutsBack.laterTries) has the course."
       },
       "stopCases": {
         "goneInARow": 3,
@@ -56927,8 +56992,41 @@
         "reads": "cannotTell"
       }
     ],
+    "lockedFiles": {
+      "rule": "Rulings 220.4 and 220.5 (2026-12-24), both platforms: a locked file never stops an Undo or a Redo unless it is the teacher's own, and then the message names it and says how to unlock it. Locked is the Finder's Locked checkbox on a Mac, and the Read-only attribute on Windows.",
+      "theTeachersOwn": "Never unlocked. Refused, and the file itself is locked or read-only as Roll Over tells it (subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly): editUndoPageLocked or editUndoPageReadOnly on a Mac, editUndoPageReadOnlyOnWindows on Windows, and their Redo. Refused for any other cause: the sentences that stood before, \"Wait a moment\" among them. {page} is the file as the Finder shows it, without \".md\".",
+      "plantoirsOwn": "Unlocked, that one file alone, only in an Undo or a Redo the teacher asked for and only once the change of it was refused for its lock; then the same change is tried once more and nothing is said. The file is left unlocked. If the Undo or Redo is then refused for another reason and put back, that file is locked again. Never a folder, never permissions, and never a file in a course kept for reference (kept_for_reference in its course_config.json), which Plantoir locks on purpose. If it still cannot be changed: editUndoCouldNotTellWhy or its Redo, the course's settings included.",
+      "plantoirsOwnFiles": {
+        "names": [
+          "course_config.json"
+        ],
+        "why": "The whole list of the visible files that are Plantoir's own, by file name, in any case; besides these, only what is hidden by a leading dot is. Never told by a file's ending: a teacher's own .js, .json or .css file is the teacher's (\"Your own pages are never unlocked for you\")."
+      },
+      "whoseFileCasesHow": "path is inside the working folder, whose says whose file it is. The teacher's own: a file or folder with no part hidden by a leading dot, whose name is not in plantoirsOwnFiles, and that is a place in the folder: a setting or a website has a colon in the part before the first \"/\". A colon after it is part of a file's name (a Mac stores a \"/\" typed in the Finder as a colon). The same answer decides which file is unlocked and which is named.",
+      "whoseFileCases": [
+        {"path": "courses/ICS3U/section1/Classes/Unit 1, Day 3.md", "whose": "teacher", "why": "A page."},
+        {"path": "courses/ICS3U/section1/Classes", "whose": "teacher", "why": "A folder."},
+        {"path": "courses/ICS3U/Media/IMG_0042.JPG", "whose": "teacher", "why": "A picture."},
+        {"path": "courses/ICS3U/Media/Course outline.pdf", "whose": "teacher", "why": "A PDF. Windows counted it as Plantoir's before this list."},
+        {"path": "courses/ICS3U/Media/Quiz 9:10.pdf", "whose": "teacher", "why": "Quiz 9/10.pdf in the Finder, which a Mac stores with a colon."},
+        {"path": "courses/ICS3U/Media/clip.mp4", "whose": "teacher", "why": "A video."},
+        {"path": "courses/ICS3U/Media/Unit 1. Introduction.docx", "whose": "teacher", "why": "Any other file, a full stop in its name."},
+        {"path": "courses/ICS3U/course_config.json", "whose": "plantoir", "why": "The course's settings."},
+        {"path": "courses/ICS3U/section1/custom.scss", "whose": "teacher", "why": "A stylesheet the teacher can see is theirs."},
+        {"path": "courses/ICS3U/section1/SITE.CSS", "whose": "teacher", "why": "The ending never decides, in any case."},
+        {"path": "courses/ICS3U/Media/sketch.js", "whose": "teacher", "why": "A script of the teacher's, brought in by Copy a Page."},
+        {"path": "courses/ICS3U/Media/data.json", "whose": "teacher", "why": "A data file of the teacher's."},
+        {"path": "courses/ICS3U/.publish_state/site.css", "whose": "plantoir", "why": "In a hidden folder."},
+        {"path": "courses/ICS3U/.obsidian/app.json", "whose": "plantoir", "why": "In a hidden folder."},
+        {"path": "courses/ICS3U/.published-pages/section1.txt", "whose": "plantoir", "why": "In a hidden folder, whatever its ending."},
+        {"path": "courses/ICS3U/.obsidian/notes.md", "whose": "plantoir", "why": "A page's ending does not make a file in a hidden folder a page."},
+        {"path": "website:ICS3U/section1/netlify", "whose": "plantoir", "why": "A website, not a file: the colon is before the first slash."},
+        {"path": "scheduledDeploy:ICS3U-1", "whose": "plantoir", "why": "Not a file: never named, and never unlocked, because there is nothing to unlock."},
+        {"path": "", "whose": "plantoir", "why": "No place at all."}
+      ]
+    },
     "savesOfSeveralPages": {
-      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
+      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences), and for a page locked or read-only and a full disk the reason and what to do, ending “ask again” (asAnAssistant in both blocks below; ruling 221.7). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
       "retry": {
         "forSeconds": 3,
         "everyMilliseconds": 250,
@@ -56981,15 +57079,60 @@
         ]
       },
       "aPageLockedOrReadOnly": {
-        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too, for an assistant has no Try Again to choose. Any other cause keeps the row, but for a full disk (aFullDisk).",
-        "sheet": ["title", "nothingChanged", "sentence"]
+        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. The section's own front page (ruling 221.6) says theFrontPage's sentence instead, which names the file as the Finder and File Explorer show it: “Front page” is Plantoir's name for it, and no file has that name. An assistant has no Try Again to choose, so it says the title, wording.nothingChanged and the sentence of asAnAssistant (ruling 221.7), a space between them, for the model and for the teacher alike. The two endings are two written sentences, never one made from the other. That the page is the front page is carried as data (on Windows through _meta too), never read out of the words wording.frontPage: a teacher may have a page of that name, and it is named as itself. cases: a page at path, made really locked or read-only, for each cause the platform has: says is the sentence, page what {page} is. Any other cause keeps the row, and asSentences for an assistant, but for a full disk (aFullDisk).",
+        "sheet": ["title", "nothingChanged", "sentence"],
+        "theFrontPage": {
+          "locked": {
+            "mac": "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+          },
+          "readOnly": {
+            "mac": "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again.",
+            "windows": "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again."
+          }
+        },
+        "asAnAssistant": {
+          "aPage": {
+            "locked": {
+              "mac": "“{page}” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            },
+            "readOnly": {
+              "mac": "“{page}” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again.",
+              "windows": "“{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."
+            }
+          },
+          "theFrontPage": {
+            "locked": {
+              "mac": "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            },
+            "readOnly": {
+              "mac": "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again.",
+              "windows": "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."
+            }
+          }
+        },
+        "cases": [
+          {"why": "A class page.", "path": "courses/ICS3U/section1/All Classes/Unit 3, Day 2.md", "says": "aPage", "page": "Unit 3, Day 2"},
+          {"why": "The section's own front page.", "path": "courses/ICS3U/section1/index.md", "says": "theFrontPage"},
+          {"why": "A page the teacher named Front page: it is named as itself.", "path": "courses/ICS3U/section1/Front page.md", "says": "aPage", "page": "Front page"},
+          {"why": "A unit's own index is not the front page.", "path": "courses/ICS3U/section1/Unit 3/index.md", "says": "aPage", "page": "index"}
+        ]
+      },
+      "aFileWithNoPermission": {
+        "note": "Ruling 221.12 (Russell, 2026-12-24), Windows only. The reason said after “Nothing was changed: ”, or in place of the system's own words, when Windows refuses a change for want of permission and the change has no sheet of its own: Roll Over from an assistant, How I Teach, curriculum mentions, and every other step or write that stops so. It replaces “change one of them”, which named nothing.",
+        "sentences": {
+          "windows": "Plantoir doesn’t have permission to change one of this course’s files."
+        }
       },
       "aFullDisk": {
-        "note": "Ruling 220.1 (Russell, 2026-12-24). When the change could not be saved because the disk is full, one sentence stands in place of the row, on the sheet: each platform's own, below. It is said wherever the disk filled: at a page (stoppedBy page), or, most often, at the Undo list, which keeps what the pages held and is written before any page (stoppedBy theList), when there is no page to name. Told by the system's error, never by its words, and carried as data to whatever shows the sheet. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too: the row's words when a page was refused, the title and nothingChanged alone when the list was. Never tried again by itself (retry.cases).",
+        "note": "Ruling 220.1 (Russell, 2026-12-24). When the change could not be saved because the disk is full, one sentence stands in place of the row, on the sheet: each platform's own, below. It is said wherever the disk filled: at a page (stoppedBy page), or, most often, at the Undo list, which keeps what the pages held and is written before any page (stoppedBy theList), when there is no page to name. Told by the system's error, never by its words, and carried as data to whatever shows the sheet. The title, wording.nothingChanged, Cancel and Try Again stay. An assistant, which has no Try Again, says the title, wording.nothingChanged and the sentence of asAnAssistant (ruling 221.7), whichever was full, and never the row. Never tried again by itself (retry.cases).",
         "sheet": ["title", "nothingChanged", "sentence"],
         "sentences": {
           "mac": "This Mac’s disk is full. Make some room, then choose Try Again.",
           "windows": "Your PC’s disk is full. Make some room, then choose Try Again."
+        },
+        "asAnAssistant": {
+          "mac": "This Mac’s disk is full. Make some room, then ask again.",
+          "windows": "Your PC’s disk is full. Make some room, then ask again."
         },
         "cases": [
           {"stoppedBy": "page", "row": true},
@@ -57036,7 +57179,7 @@
         "tryAgainButton": "Try Again",
         "asSentences": "{title} {nothingChanged} {label}: {value}."
       },
-      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged.",
+      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged. It is said for every cause but a page locked or read-only and a full disk, whose asAnAssistant is said (ruling 221.7).",
       "whatCases": [
         {
           "name": "every page of a numbered course, which has no units",
@@ -61069,24 +61212,18 @@
       "editRedoInUseByAProgram": "Plantoir could not redo {action}, because {program} is using one of this course's files. Close {program}, then choose Edit > Redo again.",
       "editUndoInUseByAnotherProgram": "Plantoir could not undo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.",
       "editRedoInUseByAnotherProgram": "Plantoir could not redo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.",
-      "editUndoCouldNotTellWhy": "Plantoir could not undo {action}. Choose Edit > Undo again.",
-      "editRedoCouldNotTellWhy": "Plantoir could not redo {action}. Choose Edit > Redo again.",
-      "editUndoFileLocked": "Plantoir could not undo {action}, because one of this course's files is locked. Unlock it in the Finder, then choose Edit > Undo again.",
-      "editUndoFileLockedWithSteps": "Plantoir could not undo {action}, because one of this course's files is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Edit > Undo again.",
-      "editRedoFileLocked": "Plantoir could not redo {action}, because one of this course's files is locked. Unlock it in the Finder, then choose Edit > Redo again.",
-      "editRedoFileLockedWithSteps": "Plantoir could not redo {action}, because one of this course's files is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Edit > Redo again.",
-      "editUndoFileReadOnly": "Plantoir could not undo {action}, because one of this course's files is read-only. Change its permissions in the Finder, then choose Edit > Undo again.",
-      "editUndoFileReadOnlyWithSteps": "Plantoir could not undo {action}, because one of this course's files is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Edit > Undo again.",
-      "editRedoFileReadOnly": "Plantoir could not redo {action}, because one of this course's files is read-only. Change its permissions in the Finder, then choose Edit > Redo again.",
-      "editRedoFileReadOnlyWithSteps": "Plantoir could not redo {action}, because one of this course's files is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Edit > Redo again.",
+      "editUndoCouldNotTellWhy": "Plantoir could not undo {action}. Choose Edit ▸ Undo again.",
+      "editRedoCouldNotTellWhy": "Plantoir could not redo {action}. Choose Edit ▸ Redo again.",
+      "editUndoPageLocked": "Plantoir could not undo {action}, because “{page}” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Edit ▸ Undo again.",
+      "editUndoPageReadOnly": "Plantoir could not undo {action}, because “{page}” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Edit ▸ Undo again.",
+      "editUndoPageReadOnlyOnWindows": "Plantoir could not undo {action}, because “{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit ▸ Undo again.",
+      "editRedoPageLocked": "Plantoir could not redo {action}, because “{page}” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Edit ▸ Redo again.",
+      "editRedoPageReadOnly": "Plantoir could not redo {action}, because “{page}” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Edit ▸ Redo again.",
+      "editRedoPageReadOnlyOnWindows": "Plantoir could not redo {action}, because “{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit ▸ Redo again.",
       "editUndoPageInUseByAProgram": "Plantoir could not undo {action}, because {program} is using “{page}”. Close {program}, then choose Edit > Undo again.",
       "editRedoPageInUseByAProgram": "Plantoir could not redo {action}, because {program} is using “{page}”. Close {program}, then choose Edit > Redo again.",
       "editUndoPageInUseByAnotherProgram": "Plantoir could not undo {action}, because another program is using “{page}”. Close any program that has it open, then choose Edit > Undo again.",
       "editRedoPageInUseByAnotherProgram": "Plantoir could not redo {action}, because another program is using “{page}”. Close any program that has it open, then choose Edit > Redo again.",
-      "editUndoFileReadOnlyOnWindows": "Plantoir could not undo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Undo again.",
-      "editUndoFileReadOnlyWithStepsOnWindows": "Plantoir could not undo {action}, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Undo again.",
-      "editRedoFileReadOnlyOnWindows": "Plantoir could not redo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Redo again.",
-      "editRedoFileReadOnlyWithStepsOnWindows": "Plantoir could not redo {action}, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Redo again.",
       "editUndoKeptFilesDeleted": "Plantoir could not undo {action}, because the files it keeps for Undo have been deleted from this working folder. To get an earlier version back, restore the course from a backup.",
       "editRedoKeptFilesDeleted": "Plantoir could not redo {action}, because the files it keeps for Undo have been deleted from this working folder. To get an earlier version back, restore the course from a backup.",
       "keptFilesDeleted": {
@@ -61100,17 +61237,17 @@
         "why": "Round 40 number 2 of 2026-12-12-RULINGS-pm (2026-12-18), approved word for word, with {program} where the ruling names OneDrive (as inUseProgram's). WINDOWS ONLY: editUndoDeployWebsiteFileInUseByAProgram, editRedoDeployWebsiteFileInUseByAProgram, editUndoDeployWebsiteFileInUseByAnotherProgram and editRedoDeployWebsiteFileInUseByAnotherProgram are said when an Undo or Redo of a deploy to a folder (undo.deployStep.folderLeg) is stopped because another program holds a file under the deploy's destination folder. The action is always \"Deploy\". The file is not named. Round 38's rules hold: only when Windows reports the file in use or the Restart Manager finds a holder; never a service; never Plantoir itself. The Mac never says them (Round 38 number 8: no in-use case there)."
       },
       "windowsRound39": {
-        "why": "Round 39 numbers 1 and 2 of 2026-12-12-RULINGS-pm (2026-12-18), approved word for word; ruling 216 (2026-12-24) added editUndoFileReadOnlyWithStepsOnWindows and editRedoFileReadOnlyWithStepsOnWindows, said in their place only when the write was refused and the file itself has the Read-only attribute, as Roll Over asks (subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly). WINDOWS ONLY: editUndoPageInUseByAProgram, editRedoPageInUseByAProgram, editUndoPageInUseByAnotherProgram and editRedoPageInUseByAnotherProgram (a teacher's own page or folder in use, named by {page}; replaces editUndoCouldNotBeChanged on Windows for a page in use, under Round 38's rules: only when Windows reports a sharing or lock violation or the Restart Manager finds a holder other than Plantoir; never a service; never Plantoir itself), and editUndoFileReadOnlyOnWindows and editRedoFileReadOnlyOnWindows (a file that is not one of the teacher's own refused for no permission: access denied with no holder, or a write refused for permission; the Mac says editUndoFileReadOnly, \"in the Finder\"). editUndoCouldNotTellWhy and editRedoCouldNotTellWhy are said on BOTH platforms since Round 39 number 1: on Windows for a file that is not one of the teacher's own refused for a cause Windows cannot tell. The Mac keeps editUndoCouldNotBeChanged for a page (it has no in-use case). A Settings change's plain item says these with inUseSettingsChangeAction's words for {action}."
+        "why": "Round 39 numbers 1 and 2 of 2026-12-12-RULINGS-pm (2026-12-18), approved word for word. WINDOWS ONLY: editUndoPageInUseByAProgram, editRedoPageInUseByAProgram, editUndoPageInUseByAnotherProgram and editRedoPageInUseByAnotherProgram (a teacher's own page, folder or any other file of theirs in use, a PDF, a picture or a video among them (undo.lockedFiles), named by {page}; replaces editUndoCouldNotBeChanged on Windows for a page in use, under Round 38's rules: only when Windows reports a sharing or lock violation or the Restart Manager finds a holder other than Plantoir; never a service; never Plantoir itself). A file that is read-only is undo.lockedFiles' (rulings 220.4 and 220.5, 2026-12-24, in place of Round 39 number 1's read-only sentences). editUndoCouldNotTellWhy and editRedoCouldNotTellWhy are said on BOTH platforms since Round 39 number 1: on Windows for a file that is not one of the teacher's own refused for any cause but one in use or a full disk. The Mac keeps editUndoCouldNotBeChanged for a page (it has no in-use case). A Settings change's plain item says these with inUseSettingsChangeAction's words for {action}."
       },
       "inUseProgram": {
         "placeholder": "{program}",
         "obsidian": "Obsidian",
-        "why": "Round 38 number 1 of 2026-12-12-RULINGS-pm (2026-12-18), approved word for word, as narrowed by Round 38 number 8: the four sentences editUndoInUseByAProgram, editRedoInUseByAProgram, editUndoInUseByAnotherProgram and editRedoInUseByAnotherProgram are WINDOWS ONLY. On Windows a program can hold a file so that another cannot change it, and Windows names the program when its own detection truly tells (Round 37 number 7: OneDrive and the like), otherwise says \"another program\"; never a guessed name, and never \"a file in this course could not be changed\". The Mac never says them and never names a program, Obsidian included: on a Mac one program cannot stop another changing a file, so the Mac has no \"in use by another program\" case. editUndoCouldNotTellWhy and editRedoCouldNotTellWhy were Mac only by Round 38 number 8 and are said on both platforms since Round 39 number 1 (windowsRound39): the plain fallback for an Undo or Redo of a file that is not one of the teacher's own pages, folders or files (editUndoCouldNotBeChanged names those) that failed for a reason the Mac cannot tell (in practice something changed the course at the same instant). Causes the Mac can tell keep their own: a full disk says editUndoDiskFull. editUndoFileLocked, editRedoFileLocked, editUndoFileReadOnly and editRedoFileReadOnly are MAC ONLY too (Round 38 number 9; ruling 216, 2026-12-24, added their ...WithSteps forms, said in their place only when the file itself is locked, or cannot be written in a folder that can be, as Roll Over asks (subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly): a locked or read-only folder, or a read-only disk, keeps the words without steps; Windows holds them in NamedGapLedger): a file that is not one of the teacher's own that the system turned down with EPERM (locked in the Finder) or EACCES / EROFS (read-only, or no permission), as UndoSwap.refusal(forAFailedChangeOf:failure:) reads it; a teacher's own page keeps editUndoCouldNotBeChanged. A Settings change's plain item says all three with inUseSettingsChangeAction's words for {action}."
+        "why": "Round 38 number 1 of 2026-12-12-RULINGS-pm (2026-12-18), approved word for word, as narrowed by Round 38 number 8: the four sentences editUndoInUseByAProgram, editRedoInUseByAProgram, editUndoInUseByAnotherProgram and editRedoInUseByAnotherProgram are WINDOWS ONLY. On Windows a program can hold a file so that another cannot change it, and Windows names the program when its own detection truly tells (Round 37 number 7: OneDrive and the like), otherwise says \"another program\"; never a guessed name, and never \"a file in this course could not be changed\". The Mac never says them and never names a program, Obsidian included: on a Mac one program cannot stop another changing a file, so the Mac has no \"in use by another program\" case. editUndoCouldNotTellWhy and editRedoCouldNotTellWhy were Mac only by Round 38 number 8 and are said on both platforms since Round 39 number 1 (windowsRound39): the plain fallback for an Undo or Redo of a file that is not one of the teacher's own pages, folders or files (editUndoCouldNotBeChanged names those) that failed for a reason the Mac cannot tell (in practice something changed the course at the same instant). Causes the Mac can tell keep their own: a full disk says editUndoDiskFull. A file that is locked or read-only is undo.lockedFiles' (rulings 220.4 and 220.5, 2026-12-24, in place of Round 38 number 9's sentences). A Settings change's plain item says it with inUseSettingsChangeAction's words for {action}."
       },
       "inUseSettingsChangeAction": {
         "placeholder": "{action}",
         "words": "this change",
-        "why": "Round 38 number 1: a Settings change's plain \"Undo\" or \"Redo\" (an item with no action's name) says, with these words for {action}, editUndoCouldNotTellWhy, editUndoFileLocked or editUndoFileReadOnly on the Mac and editUndoInUseByAProgram or editUndoInUseByAnotherProgram on Windows. On the Mac a Settings change writes only this Mac's preferences, so it is not reached there today; the rule is the same on both platforms."
+        "why": "Round 38 number 1: a Settings change's plain \"Undo\" or \"Redo\" (an item with no action's name) says, with these words for {action}, editUndoCouldNotTellWhy on the Mac and editUndoInUseByAProgram or editUndoInUseByAnotherProgram on Windows. On the Mac a Settings change writes only this Mac's preferences, so it is not reached there today; the rule is the same on both platforms."
       },
       "editUndoDiskFull": "Plantoir could not undo {action}, because {disk} is full. Make some room, then choose Edit > Undo again.",
       "editRedoDiskFull": "Plantoir could not redo {action}, because {disk} is full. Make some room, then choose Edit > Redo again.",

@@ -26,6 +26,52 @@ public class ScheduleRulesContractTests
         }
     }
 
+    /// <summary>A file is really read, by the name the cases give it, so the name is the reader's own.</summary>
+    [Fact]
+    public void WhereTheDatesCameFrom_MatchesContract()
+    {
+        var section = ContractLoader.LoadJson("schedule-rules.json")["whereTheyCameFrom"]!.AsObject();
+        Assert.Equal(section["suggested"]!["typed"]!.ToString(), SectionScheduleSource.TypedSource);
+        Assert.Equal(section["suggested"]!["googleSheet"]!.ToString(), SectionScheduleSource.GoogleSheetSource);
+        Assert.Equal(section["orderingNotes"]!["dayThenMonth"]!.ToString(), ColumnOrdering.DayThenMonth.Note());
+        Assert.Equal(section["orderingNotes"]!["monthThenDay"]!.ToString(), ColumnOrdering.MonthThenDay.Note());
+
+        string folder = Path.Combine(Path.GetTempPath(), "came-from-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, "timetable.csv");
+        const string dates = "08/09/2026\n10/09/2026";
+        File.WriteAllText(file, dates);
+        try
+        {
+            var cases = section["cases"]!.AsArray();
+            Assert.NotEmpty(cases);
+            foreach (var one in cases)
+            {
+                ColumnOrdering? answered = one!["answered"]?.ToString() switch
+                {
+                    null => null,
+                    "dayThenMonth" => ColumnOrdering.DayThenMonth,
+                    "monthThenDay" => ColumnOrdering.MonthThenDay,
+                    var other => throw new InvalidOperationException("the contract answers " + other),
+                };
+                // Nobody asked: dates that can only be read one way.
+                string column = answered is null ? "2026-09-08\n2026-09-10" : dates;
+                File.WriteAllText(file, column);
+                string readFrom = one["readFrom"]!.ToString();
+                ScheduleOutcome outcome = readFrom switch
+                {
+                    "typed" => SectionScheduleSource.ReadTypedText(column, answered),
+                    "googleSheet" => SectionScheduleSource.ReadGoogleSheet(column, answered),
+                    "file" => SectionScheduleSource.ReadFromFile(file, answered),
+                    _ => throw new InvalidOperationException("the contract reads from " + readFrom),
+                };
+                var read = Assert.IsType<ScheduleOutcome.Dates>(outcome);
+                Assert.Equal(one["expect"]!.ToString(), read.Reading.CameFrom(one["teachersWords"]!.ToString()));
+            }
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     [Fact]
     public void RelativeDays_MatchesContract()
     {

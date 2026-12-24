@@ -399,6 +399,10 @@ public class ContractTests
         Pair("classDatesSetAside", AssistWording.ClassDatesSetAside("2569-09-08"), AssistWording.ClassDatesSetAsideForAMeeting("2569-09-08"));
         Pair("classDatesAlreadyRecorded", AssistWording.ClassDatesAlreadyRecorded(12, "{course}", "{section}"),
              AssistWording.ClassDatesAlreadyRecordedForAMeeting(12, "{course}", "{section}"));
+        Assert.Equal(wording["classDatesCameFrom"]!.ToString(), AssistWording.ClassDatesCameFrom("{source}"));
+        Assert.Equal(wording["classDatesReplace"]!.ToString(), AssistWording.ClassDatesReplace(12, "2026-09-01", "{source}"));
+        Assert.Equal(wording["classDatesReplaceNamingOne"]!.ToString(), AssistWording.ClassDatesReplace(1, "2026-09-01", "{source}"));
+        Assert.Equal(wording["classDatesReplaceWithNoDay"]!.ToString(), AssistWording.ClassDatesReplace(12, null, "{source}"));
         Pair("classDatesToRemember",
              AssistWording.ClassDatesToRemember(12, "{course}", "{section}", "2026-09-08 (Tuesday)", "2026-12-15 (Tuesday)"),
              AssistWording.ClassDatesToRememberForAMeeting(12, "{course}", "{section}", "2026-09-08 (Tuesday)", "2026-12-15 (Tuesday)"));

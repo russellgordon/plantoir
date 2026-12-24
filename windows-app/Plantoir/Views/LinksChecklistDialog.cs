@@ -184,7 +184,7 @@ public sealed class LinksChecklistDialog
     private void ShowThatTheSaveStopped(SaveThatStopped stopped)
     {
         _beforeItStopped ??= (_dialog.Title, _dialog.Content);
-        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "linksChecklistSaveStopped");
+        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "linksChecklistSaveStopped", reportsAProblem: true);
         body.MinWidth = 420;
         _dialog.Title = stopped.Title;
         _dialog.Content = body;

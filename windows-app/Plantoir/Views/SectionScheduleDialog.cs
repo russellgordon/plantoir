@@ -45,6 +45,9 @@ public sealed class SectionScheduleDialog : ContentDialog
     /// <summary>The source box's name, the mac's label for it.</summary>
     public const string WhereTheseCameFromName = "Where these came from";
 
+    /// <summary>The most a read's answer is tall before it scrolls: twelve lines, more than the longest plan.</summary>
+    private const double MostOfAnAnswer = 230;
+
     /// <summary>
     /// Set once the focus has first come into the dialog (see the constructor):
     /// from then on every focus move is the teacher's, whoever makes it.
@@ -78,7 +81,6 @@ public sealed class SectionScheduleDialog : ContentDialog
     private readonly TextBox _sourceBox = new()
     {
         PlaceholderText = "e.g. timetable.xlsx, block H, or pasted by hand",
-        Text = "pasted by hand",
     };
 
     private readonly StackPanel _orderingPanel = new() { Spacing = 8, Visibility = Visibility.Collapsed };
@@ -119,7 +121,16 @@ public sealed class SectionScheduleDialog : ContentDialog
 #endif
 
     private IReadOnlyList<DateOnly>? _parsedDates;
+
+    /// <summary>What was read, which knows where it came from when the teacher does not say.</summary>
+    private ScheduleReading? _reading;
+
+    /// <summary>The file's name as Plantoir put it in the source box; the teacher's own words there are never changed.</summary>
+    private string _filesName = "";
     private ColumnOrdering? _chosenOrdering;
+
+    /// <summary>What was remembered for the section when the dates were read: what they would replace.</summary>
+    private TimetableMemory? _replacing;
 
     private readonly IntPtr _hwnd;
 
@@ -278,10 +289,14 @@ public sealed class SectionScheduleDialog : ContentDialog
         AutomationProperties.SetName(_sourceBox, WhereTheseCameFromName);
         AutomationProperties.SetAutomationId(_sourceBox, "sectionScheduleSourceField");
 
-        var main = new StackPanel { Spacing = 14, MinWidth = 460, MaxWidth = 560 };
+        // The form scrolls; what a read says stays whole under it. A
+        // ContentDialog cuts off what does not fit, and the plan's last line is
+        // the one that says which dates would be replaced. The trailing margin
+        // keeps the scroll bar off the boxes.
+        var form = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 16, 0) };
 
         // #1027: in the course's noun, "meeting" in a club.
-        main.Children.Add(FormBuilders.DialogExplanation(ClassDatesDialogWords.Purpose(_course)));
+        form.Children.Add(FormBuilders.DialogExplanation(ClassDatesDialogWords.Purpose(_course)));
 
         if (!string.IsNullOrWhiteSpace(reason))
         {
@@ -292,7 +307,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 Opacity = 0.7,
                 TextWrapping = TextWrapping.Wrap,
             };
-            main.Children.Add(reasonBlock);
+            form.Children.Add(reasonBlock);
         }
 
         // Route Picker
@@ -300,7 +315,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         _routePicker.SelectedIndex = 0;
         _routePicker.SelectionChanged += (_, _) => OnRouteChanged();
         _routePicker.MaxColumns = 3;
-        main.Children.Add(_routePicker);
+        form.Children.Add(_routePicker);
 
         // 1. Type / Paste Panel
         _typedPanel.Children.Add(new TextBlock
@@ -311,7 +326,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         });
         _typedPanel.Children.Add(_typedBox);
         _typedBox.TextChanged += (_, _) => ResetParsed();
-        main.Children.Add(_typedPanel);
+        form.Children.Add(_typedPanel);
 
         // 2. File Panel
         _filePanel.Children.Add(new TextBlock
@@ -327,7 +342,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         chooseFileRow.Children.Add(_chosenFileLabel);
         _filePanel.Children.Add(chooseFileRow);
         _filePanel.Visibility = Visibility.Collapsed;
-        main.Children.Add(_filePanel);
+        form.Children.Add(_filePanel);
 
         // 3. Google Sheet Panel
         _sheetPanel.Children.Add(new TextBlock
@@ -353,7 +368,7 @@ public sealed class SectionScheduleDialog : ContentDialog
             TextWrapping = TextWrapping.Wrap,
         });
         _sheetPanel.Visibility = Visibility.Collapsed;
-        main.Children.Add(_sheetPanel);
+        form.Children.Add(_sheetPanel);
 
         // Source Field
         var sourceLabel = new TextBlock
@@ -362,8 +377,15 @@ public sealed class SectionScheduleDialog : ContentDialog
             FontSize = 12,
             Opacity = 0.8,
         };
-        main.Children.Add(sourceLabel);
-        main.Children.Add(_sourceBox);
+        form.Children.Add(sourceLabel);
+        form.Children.Add(_sourceBox);
+        // The plan names the source, so it follows the box while it is shown.
+        _sourceBox.TextChanged += (_, _) => ShowThePlan();
+
+        var main = new StackPanel { Spacing = 14, MinWidth = 460, MaxWidth = 560 };
+        var formScroller = new ScrollViewer { Content = form };
+        AutomationProperties.SetAutomationId(formScroller, "sectionScheduleForm");
+        main.Children.Add(formScroller);
 
         // Ordering Question
         _orderingPanel.Children.Add(_orderingPrompt);
@@ -376,9 +398,14 @@ public sealed class SectionScheduleDialog : ContentDialog
         main.Children.Add(_orderingPanel);
 
         // Status / Feedback
-        main.Children.Add(_statusBlock);
+        // A list of refused lines can be long, so past MostOfAnAnswer it scrolls too.
+        AutomationProperties.SetAutomationId(_statusBlock, "sectionSchedulePlan");
+        var statusScroller = new ScrollViewer { Content = _statusBlock, MaxHeight = MostOfAnAnswer };
+        AutomationProperties.SetAutomationId(statusScroller, "sectionSchedulePlanScroller");
+        main.Children.Add(statusScroller);
 
         Content = main;
+        DialogScroller.KeepTheRestOnScreen(this, main, formScroller);
     }
 
     private void OnRouteChanged()
@@ -388,14 +415,19 @@ public sealed class SectionScheduleDialog : ContentDialog
         _filePanel.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
         _sheetPanel.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
 
-        if (index == 0 && string.IsNullOrWhiteSpace(_sourceBox.Text))
-            _sourceBox.Text = "pasted by hand";
-        else if (index == 1 && !string.IsNullOrWhiteSpace(_pickedFilePath))
-            _sourceBox.Text = Path.GetFileName(_pickedFilePath);
-        else if (index == 2 && string.IsNullOrWhiteSpace(_sourceBox.Text))
-            _sourceBox.Text = "Google Sheet";
-
+        NameTheFile(index == 1 ? Path.GetFileName(_pickedFilePath) : null);
         ResetParsed();
+    }
+
+    /// <summary>
+    /// A chosen file's name stands in the source box, to add to ("block H").
+    /// It goes when the dates come another way. Words the teacher typed stay.
+    /// </summary>
+    private void NameTheFile(string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(_sourceBox.Text) && _sourceBox.Text != _filesName) return;
+        _filesName = name ?? "";
+        _sourceBox.Text = _filesName;
     }
 
     private void ResetParsed()
@@ -427,7 +459,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         {
             _pickedFilePath = file.Path;
             _chosenFileLabel.Text = file.Name;
-            _sourceBox.Text = file.Name;
+            NameTheFile(file.Name);
             ResetParsed();
         }
     }
@@ -451,7 +483,7 @@ public sealed class SectionScheduleDialog : ContentDialog
             return;
         }
 
-        string source = string.IsNullOrWhiteSpace(_sourceBox.Text) ? "the teacher" : _sourceBox.Text.Trim();
+        string source = WhereTheyCameFrom;
         var today = DateOnly.FromDateTime(DateTime.Now);
 
         // What TimetableMemory.Read would not believe, Write refuses; say
@@ -556,8 +588,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 RefreshButtons();
                 string csv = await SheetsLines(csvUri);
                 if (askedFor != _askedFor) return false;
-                var lines = csv.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-                outcome = SectionScheduleSource.Read(lines, "Google Sheet", "Google Sheet", _chosenOrdering, _course.Configuration.ClassNoun);
+                outcome = SectionScheduleSource.ReadGoogleSheet(csv, _chosenOrdering, _course.Configuration.ClassNoun);
             }
 
             if (outcome is ScheduleOutcome.Question q)
@@ -572,6 +603,7 @@ public sealed class SectionScheduleDialog : ContentDialog
 
             if (outcome is ScheduleOutcome.Dates d)
             {
+                _reading = d.Reading;
                 _parsedDates = d.Reading.Dates;
                 if (_parsedDates.Count == 0)
                 {
@@ -580,8 +612,8 @@ public sealed class SectionScheduleDialog : ContentDialog
                     return false;
                 }
 
-                _statusBlock.Text = ClassDatesDialogWords.Found(_parsedDates, _course, _sectionNumber);
-                _statusBlock.Foreground = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+                _replacing = TimetableMemory.Read(_workspacePath, _course.Code, _sectionNumber);
+                ShowThePlan();
                 return true;
             }
 
@@ -603,6 +635,17 @@ public sealed class SectionScheduleDialog : ContentDialog
             _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
             return false;
         }
+    }
+
+    /// <summary>Where the dates came from, as it is remembered and as the plan says it.</summary>
+    private string WhereTheyCameFrom => _reading?.CameFrom(_sourceBox.Text) ?? _sourceBox.Text.Trim();
+
+    /// <summary>What Remember These Dates would do with the dates read.</summary>
+    private void ShowThePlan()
+    {
+        if (_parsedDates is not { Count: > 0 } dates) return;
+        _statusBlock.Text = ClassDatesDialogWords.Plan(dates, WhereTheyCameFrom, _replacing, _course, _sectionNumber);
+        _statusBlock.Foreground = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
     }
 
     /// <summary>What the shared sheet holds, as Google gives it.</summary>

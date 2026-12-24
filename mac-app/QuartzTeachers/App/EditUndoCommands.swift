@@ -1300,7 +1300,7 @@ nonisolated enum EditUndoWording {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
             title: "Plantoir could not \(verb(direction)) \(action).",
-            message: "Choose Edit > \(item) again."
+            message: "Choose Edit ▸ \(item) again."
         )
     }
 
@@ -1309,76 +1309,43 @@ nonisolated enum EditUndoWording {
         return couldNotTellWhyParts(direction, action: action).sentence
     }
 
-    /// `editUndoFileLocked` or its Redo: a file locked in the Finder (EPERM;
-    /// Round 38 number 9).
-    static func fileLockedParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+    /// `editUndoPageLocked` or its Redo, as title and message: the
+    /// teacher's own file is locked in the Finder (ruling 220.4).
+    static func pageLockedParts(_ direction: UndoDirection, action: String, page: String) -> EditUndoMessage {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
-            title: "Plantoir could not \(verb(direction)) \(action), because one of this course's files is locked.",
-            message: "Unlock it in the Finder, then choose Edit > \(item) again."
-        )
-    }
-
-    /// `editUndoFileLockedWithSteps` or its Redo: the file itself is locked,
-    /// so its own Get Info unlocks it (ruling 216).
-    static func fileLockedWithStepsParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
-        let item: String = UndoMenuTitles.word(direction)
-        return EditUndoMessage(
-            title: fileLockedParts(direction, action: action).title,
+            title: "Plantoir could not \(verb(direction)) \(action), because “\(page)” is locked.",
             message: "To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. "
-                + "Then choose Edit > \(item) again."
+                + "Then choose Edit ▸ \(item) again."
         )
     }
 
-    /// The same as one sentence.
-    static func fileLocked(_ direction: UndoDirection, action: String) -> String {
-        return fileLockedParts(direction, action: action).sentence
-    }
-
-    /// `editUndoFileReadOnly` or its Redo: a read-only file or folder, or no
-    /// permission (EACCES, EROFS; Round 38 number 9).
-    static func fileReadOnlyParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
+    /// `editUndoPageReadOnly` or its Redo, as title and message: the
+    /// teacher's own file is read-only, in a folder that is not.
+    static func pageReadOnlyParts(_ direction: UndoDirection, action: String, page: String) -> EditUndoMessage {
         let item: String = UndoMenuTitles.word(direction)
         return EditUndoMessage(
-            title: "Plantoir could not \(verb(direction)) \(action), because one of this course's files is read-only.",
-            message: "Change its permissions in the Finder, then choose Edit > \(item) again."
-        )
-    }
-
-    /// `editUndoFileReadOnlyWithSteps` or its Redo: the file itself is
-    /// read-only, in a folder that is not (ruling 216).
-    static func fileReadOnlyWithStepsParts(_ direction: UndoDirection, action: String) -> EditUndoMessage {
-        let item: String = UndoMenuTitles.word(direction)
-        return EditUndoMessage(
-            title: fileReadOnlyParts(direction, action: action).title,
+            title: "Plantoir could not \(verb(direction)) \(action), because “\(page)” is read-only.",
             message: "To change that, select it in the Finder, choose File ▸ Get Info, "
                 + "and under Sharing & Permissions set your own name to Read & Write. "
-                + "Then choose Edit > \(item) again."
+                + "Then choose Edit ▸ \(item) again."
         )
-    }
-
-    /// The same as one sentence.
-    static func fileReadOnly(_ direction: UndoDirection, action: String) -> String {
-        return fileReadOnlyParts(direction, action: action).sentence
     }
 
     /// What the Mac says for a file that is not one of the teacher's own
-    /// (or a Settings change's plain item): locked or read-only when the
-    /// system said so, the plain fallback when the cause cannot be told
-    /// (Round 38 number 8: a write not told why, a file that could not be
-    /// read just now, the re-review of Mac E), Round 39 number 7's words
-    /// for a step whose kept files are gone (that `.contentMissing` case
-    /// is reached only by a Settings change's plain item: every other
-    /// step is answered earlier, by `couldNotGoAhead`), and nothing for the other
-    /// refusals (their words are Russell's to give). A Settings change's
-    /// plain item (`isAPlainItem`) writes only this Mac's preferences: a
-    /// write not told why or a read not possible now still says nothing
-    /// there, as `testASettingsChangeSaysNothing` holds.
-    /// The steps are given only when the file itself, in `workingFolder`,
-    /// is what is locked or read-only (ruling 216); a folder or a disk that
-    /// is keeps the words without them.
+    /// (or a Settings change's plain item): the plain fallback (Round 38
+    /// number 8; ruling 220.5: Plantoir unlocks its own file by itself, so
+    /// one that still cannot be changed has no cause to tell), Round 39
+    /// number 7's words for a step whose kept files are gone (that
+    /// `.contentMissing` case is reached only by a Settings change's plain
+    /// item: every other step is answered earlier, by `couldNotGoAhead`),
+    /// and nothing for the other refusals (their words are Russell's to
+    /// give). A Settings change's plain item (`isAPlainItem`) writes only
+    /// this Mac's preferences: a write not told why or a read not possible
+    /// now still says nothing there, as `testASettingsChangeSaysNothing`
+    /// holds.
     static func wordsForAFileNotTheTeachers(
-        _ refusal: UndoRefusal, _ direction: UndoDirection, action: String, isAPlainItem: Bool = false, workingFolder: URL?
+        _ refusal: UndoRefusal, _ direction: UndoDirection, action: String, isAPlainItem: Bool = false
     ) -> EditUndoMessage? {
         switch refusal {
         case .fileIsInUse:
@@ -1390,31 +1357,14 @@ nonisolated enum EditUndoWording {
                 return nil
             }
             return couldNotTellWhyParts(direction, action: action)
-        case .couldNotWrite(let path, let diskIsFull, let problem):
+        case .couldNotWrite(_, let diskIsFull, let problem):
             if diskIsFull {
                 return nil
             }
-            if let workingFolder {
-                switch refusal.problemOfTheFileItself(at: workingFolder.appendingPathComponent(path)) {
-                case .locked:
-                    return fileLockedWithStepsParts(direction, action: action)
-                case .readOnly:
-                    return fileReadOnlyWithStepsParts(direction, action: action)
-                case .notTold:
-                    break
-                }
+            if isAPlainItem && problem == .notTold {
+                return nil
             }
-            switch problem {
-            case .locked:
-                return fileLockedParts(direction, action: action)
-            case .readOnly:
-                return fileReadOnlyParts(direction, action: action)
-            case .notTold:
-                if isAPlainItem {
-                    return nil
-                }
-                return couldNotTellWhyParts(direction, action: action)
-            }
+            return couldNotTellWhyParts(direction, action: action)
         default:
             return nil
         }
@@ -1444,37 +1394,6 @@ nonisolated enum EditUndoWording {
         return URL(fileURLWithPath: path).lastPathComponent == "course_config.json"
     }
 
-    /// The extensions of the files Plantoir keeps for itself in a course
-    /// (its stylesheets, scripts and records), never named to a teacher.
-    static let plantoirsOwnExtensions: [String] = ["css", "scss", "js", "mjs", "ts", "json"]
-
-    /// Whether a path is one the teacher can see and knows by its name (the
-    /// review of Mac A, M1): a page, a folder, a picture, a video or any
-    /// other file of theirs, with no part hidden by a leading dot. A place
-    /// that is not a file (a setting, a website) and a file Plantoir keeps
-    /// for itself are never named.
-    static func isTheTeachersOwn(_ path: String) -> Bool {
-        if path.contains(":") && !path.hasPrefix("/") {
-            return false
-        }
-        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: true)
-        guard let last = parts.last else {
-            return false
-        }
-        for part in parts {
-            if part.hasPrefix(".") {
-                return false
-            }
-        }
-        let fileExtension: String = URL(fileURLWithPath: String(last)).pathExtension.lowercased()
-        for plantoirsOwn in plantoirsOwnExtensions {
-            if fileExtension == plantoirsOwn {
-                return false
-            }
-        }
-        return true
-    }
-
     /// Round 33 number 1: what a refusal other than a change since says. A
     /// full disk says so; the course's settings are "this course's
     /// settings"; any file or folder of the teacher's is named (a page
@@ -1483,9 +1402,12 @@ nonisolated enum EditUndoWording {
     /// (the trail line names it; their words are Russell's to give).
     /// Round 39 number 7: a step whose kept files are gone says so before
     /// any file is looked at (`keptFilesDeletedParts`).
-    /// Round 38 numbers 8 and 9: a file that is not the teacher's own says
-    /// what the Mac can tell (`wordsForAFileNotTheTeachers`: locked,
-    /// read-only, or the plain fallback when the cause cannot be told).
+    /// Ruling 220.4: the teacher's own file, itself locked or read-only in
+    /// `workingFolder`, says so with the steps, by the check Roll Over makes
+    /// (`problemOfTheFileItself`). Any other cause keeps "Wait a moment".
+    /// Ruling 220.5: a file that is not the teacher's own, the course's
+    /// settings included, that could not be unlocked says the plain fallback
+    /// (`wordsForAFileNotTheTeachers`).
     static func couldNotGoAhead(
         _ refusal: UndoRefusal,
         _ direction: UndoDirection,
@@ -1512,10 +1434,23 @@ nonisolated enum EditUndoWording {
             return nil
         }
         if isTheCourseSettings(path) {
+            if case .couldNotWrite(_, _, let problem) = refusal, problem != .notTold {
+                return couldNotTellWhyParts(direction, action: action)
+            }
             return settingsCouldNotBeChangedParts(direction, action: action)
         }
-        if !isTheTeachersOwn(path) {
-            return wordsForAFileNotTheTeachers(refusal, direction, action: action, workingFolder: workingFolder)
+        if !UndoLockedFile.isTheTeachersOwn(path) {
+            return wordsForAFileNotTheTeachers(refusal, direction, action: action)
+        }
+        if let workingFolder {
+            switch refusal.problemOfTheFileItself(at: workingFolder.appendingPathComponent(path)) {
+            case .locked:
+                return pageLockedParts(direction, action: action, page: pageName(path))
+            case .readOnly:
+                return pageReadOnlyParts(direction, action: action, page: pageName(path))
+            case .notTold:
+                break
+            }
         }
         return couldNotBeChangedParts(direction, action: action, page: pageName(path))
     }
@@ -1601,7 +1536,7 @@ nonisolated enum EditUndoWording {
             guard case .refused(let refusal, _) = outcome else {
                 return nil
             }
-            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction, isAPlainItem: true, workingFolder: workingFolder)
+            return wordsForAFileNotTheTeachers(refusal, direction, action: settingsChangeAction, isAPlainItem: true)
         }
         switch outcome {
         case .refused(let refusal, let clearedTheList):

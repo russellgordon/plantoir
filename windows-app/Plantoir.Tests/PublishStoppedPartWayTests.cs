@@ -138,7 +138,7 @@ public class PublishStoppedPartWayTests : IDisposable
                                                     new[] { "Unit 1" }, preview: false)).Summary();
             string byDate = (await tools.PublishClassOn("ICS3U", 1, "2026-09-08", progress, default, preview: false)).Summary();
 
-            const string because = " Nothing was changed. Could not be saved: Unit 1, Day 1.";
+            string because = " Nothing was changed. " + SaveThatStoppedTests.AskAgainWhenReadOnly("Unit 1, Day 1");
             Assert.Equal("Unit 1, Day 1 was not published." + because, named);
             Assert.Equal("Unit 1 was not published." + because, unit);
             Assert.Equal("Unit 1, Day 1 was not published." + because, byDate);

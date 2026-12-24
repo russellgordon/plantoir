@@ -248,6 +248,213 @@ public class QuestionDialogScanTests
         Assert.Contains("StartOfYearDialog.OfferAsync(folder, course, section, ShowDialogSafelyAsync,", sidebar);
     }
 
+    // ---- A message that reports a problem has no symbol (rulings 219.4 and 221.3) ----
+
+    /// <summary>Anything that draws a symbol or a picture; <c>FactsQuestionDialog.Make</c> draws Plantoir's icon beside a question.</summary>
+    private static readonly Regex ASign = new(
+        @"\b(FontIcon|SymbolIcon|ImageIcon|BitmapIcon|PathIcon|IconSourceElement|InfoBar|PlanShareNoticeView)\b|\bGlyphs\.|\bnew\s+Image\b|\bFactsQuestionDialog\.Make\b");
+
+    private static string AppSource(string file) => File.ReadAllText(Path.Combine(AppFolder, file)).Replace("\r\n", "\n");
+
+    /// <summary>From a signature to the end of what it opens: a method, an expression, a class inside a class.</summary>
+    private static string Drawn(string file, string signature)
+    {
+        string source = AppSource(file);
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{file} has no \"{signature}\"");
+        return source[start..source.IndexOf("\n    }", start, StringComparison.Ordinal)];
+    }
+
+    /// <summary>What draws each message of the contract's <c>problemMessages.messages</c> here.</summary>
+    private static readonly Dictionary<string, (string File, string Signature)> DrawnBy = new()
+    {
+        ["quitWhileWorkIsUnderWay"] = ("MainWindow.xaml.cs", "private async void AskBeforeQuittingThroughWork("),
+        ["quitWhileAPasswordIsChanging"] = ("MainWindow.xaml.cs", "private async void AskBeforeQuittingThroughWork("),
+        ["deleteTheNewWebsiteToo"] = ("MainWindow.EditMenu.cs", "private sealed class AskAboutTheNewWebsiteHere("),
+        ["newWebsiteWasNotDeleted"] = ("MainWindow.EditMenu.cs", "private sealed class AskAboutTheNewWebsiteHere("),
+        ["closeObsidianBeforeUndoOrRedo"] = ("MainWindow.EditMenu.cs", "private async Task<UndoObsidianAnswer> AskToCloseObsidian("),
+        ["undoOrRedoCouldNotGoAhead"] = ("MainWindow.EditMenu.cs", "private async Task SayWhyNothingMoved("),
+        ["updateWaitsForWork"] = ("Services/UpdatePrompts.cs", "private static ContentDialog Plain("),
+        ["updateNeedsAnAdministrator"] = ("Services/UpdatePrompts.cs", "private static ContentDialog Plain("),
+        ["sendAReport"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
+        ["reportIsSaved"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
+        ["nothingToReportYet"] = ("MainWindow.xaml.cs", "private Task SayThereIsNothingToReport("),
+        ["reportCouldNotBeSaved"] = ("MainWindow.xaml.cs", "private async Task ShowReportDialogs("),
+        ["keptPageIsGone"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
+        ["backupsCloseToTheirLimit"] = ("Views/SidebarPane.xaml.cs", "internal async Task<bool> ShowTheBackupSpaceAlert("),
+        ["closeObsidianAndRemoveCourse"] = ("Views/SidebarPane.xaml.cs", "private async Task Remove(Course course, int? sectionNumber)"),
+        ["deployAfterAnUndo"] = ("MainWindow.EditMenu.cs", "private sealed class OfferToDeployHere("),
+        ["deleteABackupForGood"] = ("Views/SidebarPane.xaml.cs", "private async Task<bool> TheTeacherChoseDeleteForGood("),
+        ["deleteAnArchiveForGood"] = ("Views/SidebarPane.xaml.cs", "private async Task<bool> TheTeacherChoseDeleteForGood("),
+        ["backUpFailed"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["courseWasRestored"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["sectionWasRestored"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["sectionCameBackFromArchived"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["courseOrSectionNotRestored"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["restoreDidNotFinish"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["folderInTheWayOfARestore"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["backupCouldNotBeOpened"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["backupsNotDeleted"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["archiveNotDeleted"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["couldNotRestore"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["couldNotRemove"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["scheduledDeployNotChanged"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["claudeDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["codexDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["copilotDidNotOpen"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["reviseWithCannotStart"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["couldNotRename"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["referenceGroupsNotChanged"] = ("Views/SidebarPane.xaml.cs", "private async Task ShowError("),
+        ["closeObsidianAndRename"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
+        ["renameChangedAScheduledDeploy"] = ("Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog("),
+        ["folderCouldNotBeOpened"] = ("MainWindow.Menus.cs", "private async Task OpenRecentChosen("),   // Open Recent; a folder outside the home folder is the mac's alone
+        ["coursePagesAreLocked"] = ("Views/SidebarPane.Reference.cs", "private async Task OpenReferenceInObsidian("),
+        ["obsidianAddOnsOffer"] = ("Views/ObsidianWorld.cs", "AskOfferAsync(ObsidianAddOnsRequest request)"),
+        ["reopenObsidian"] = ("Views/ObsidianWorld.cs", "AskReopenAsync(ObsidianAddOnsRequest request)"),
+        ["closeObsidianToOpen"] = ("Views/ObsidianWorld.cs", "AskClosingAsync(ObsidianClosingRequest request)"),
+        ["couldNotOpenInObsidian"] = ("Views/ObsidianWorld.cs", "ShowCouldNotOpenAsync(ObsidianClosingRequest request)"),
+        ["settingNotChanged"] = ("Views/SettingPutBackAlert.cs", "internal static async Task<SettingPutBackAnswer> AskAsync("),
+        ["earlierRestoreNotTidied"] = ("Views/SidebarPane.xaml.cs", "private async Task<bool> AskToTryAgain("),
+        ["restoreHeldBackInGetReady"] = ("Views/StartOfYearDialog.cs", "private static void ShowTheOffer(ContentDialog dialog"),
+        ["todaysClassQuestion"] = ("Views/SectionDetailView.xaml.cs", "private async Task<bool> OfferTodaysClassAsync("),
+        ["frontPageNotChanged"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
+        ["anotherChangeReachedTheFrontPage"] = ("Views/SectionDetailView.xaml.cs", "ShowAlertAsync(TodaysClassOnTheFrontPage.AlertDescription alert)"),
+        ["previewDidNotAppear"] = ("Views/SectionDetailView.xaml.cs", "private async Task<bool> ShowThePreviewDidNotAppearAsync("),
+        ["cannotPreviewYet"] = ("Views/SectionDetailView.xaml.cs", "private async Task<bool> RefusedWhileThisSectionDeploys("),
+        ["cannotDeployYet"] = ("Views/SectionDetailView.xaml.cs", "private async Task<string?> DeployAsync("),
+        ["whatARepairDid"] = ("Views/FolderProblemsDialog.cs", "public static ContentDialog RepairOutcome("),
+        ["deployedFolderNotOpened"] = ("Services/DeployedFolderOpening.cs", "private static async Task CouldNotOpen("),
+        ["fixWithDidNotOpen"] = ("Views/SectionDetailView.xaml.cs", "private async Task FixWithAsync("),
+        ["fixWithCannotStart"] = ("Views/SectionDetailView.xaml.cs", "private async Task FixWithAsync("),
+        ["planAssistantDidNotOpen"] = ("Views/PlanningTabView.cs", "private async Task Say("),
+        ["planAssistantCannotStart"] = ("Views/PlanningTabView.cs", "private async Task Say("),
+        ["planPageNotOpenedInBrowser"] = ("Views/PlanningTabView.cs", "private async Task Say("),
+        ["shareCouldNotStart"] = ("Views/PlanShareBarView.cs", "private async Task SayTheCourseIsBusy("),
+        ["courseSettingsNotSaved"] = ("Views/CourseSettingsView.xaml.cs", "private void SayTheSettingsCouldNotBeSaved("),
+        ["stopADeployOrShare"] = ("Views/TaskProgressView.xaml.cs", "AskBeforeStoppingAsync(StopQuestionAsking asking"),
+        ["taskNeedsAnAnswer"] = ("Views/TaskProgressView.xaml.cs", "PutTheQuestionAsync(ScriptRunner runner)"),
+    };
+
+    /// <summary>The table's rows are the mac's alerts; Windows has no dialog of its own for these.</summary>
+    private static readonly Dictionary<string, string> NoDialogHere = new()
+    {
+        ["sectionNotAdded"] = "Add Section says it in its own dialog, in words alone",
+        ["classDatesSavedAndAnEarlierFileKept"] = "Class Dates says it in its own dialog, which stays open, in words alone",
+    };
+
+    /// <summary>
+    /// The one exception: with two or more kinds of work under way the quit
+    /// question lists them as a question with facts (#992, ruling 207), and
+    /// every such question keeps Plantoir's icon. It asks and reports no problem.
+    /// </summary>
+    private static readonly HashSet<string> TheQuitQuestion = new(StringComparer.Ordinal) { "quitWhileWorkIsUnderWay", "quitWhileAPasswordIsChanging" };
+
+    /// <summary>
+    /// A row for each message, placed or given its reason, and none but the
+    /// quit question drawn with a symbol or a picture, critical or not. A
+    /// dialog of Windows' own needs no row.
+    /// </summary>
+    [Fact]
+    public void NoMessageOfTheContractsTableHasASymbol()
+    {
+        var table = ContractLoader.LoadJson("shared-rules.json")["problemMessages"]!;
+        Assert.StartsWith("No icon and no symbol in any of these dialogs, critical or not", table["onWindows"]!.ToString());
+        var ids = table["messages"]!.AsArray().Select(row => row!["id"]!.ToString()).ToList();
+        Assert.Equal(ids.OrderBy(id => id, StringComparer.Ordinal),
+                     DrawnBy.Keys.Concat(NoDialogHere.Keys).OrderBy(id => id, StringComparer.Ordinal));
+        foreach (string id in ids)
+        {
+            if (!DrawnBy.TryGetValue(id, out var place)) continue;
+            string drawn = Drawn(place.File, place.Signature);
+            if (TheQuitQuestion.Contains(id))
+            {
+                Assert.Single(Regex.Matches(drawn, @"\bFactsQuestionDialog\.Make\b"));
+                drawn = drawn.Replace("FactsQuestionDialog.Make(", "");
+            }
+            Assert.True(drawn.Contains("ContentDialog"), $"{id}: {place.Signature} makes no dialog");
+            Assert.False(ASign.IsMatch(drawn), $"{id}: {place.File} draws \"{ASign.Match(drawn).Value}\" in {place.Signature}");
+        }
+    }
+
+    /// <summary>The steps of a longer dialog that report a problem: the title is the dialog's own, and nothing is drawn before a sentence.</summary>
+    [Theory]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatItStopped(", "_dialog.Title = AssistWording.RollOverStoppedTitle(")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheBackupStopped(", "_dialog.Title = stopped.Title;")]
+    [InlineData("Views/SectionVerbDialog.cs", "private void ShowThatTheSaveStopped(", "_dialog.Title = stopped.Title;")]
+    [InlineData("Views/LinksChecklistDialog.cs", "private void ShowThatTheSaveStopped(", "_dialog.Title = stopped.Title;")]
+    [InlineData("Views/StartOfYearDialog.cs", "private static void ShowThatTheSaveStopped(", "dialog.Title = stopped.Title;")]
+    [InlineData("Views/PlanShareDialog.cs", "private void MakeNotice(", "Paragraph(notice.Title, identifier, isStrong: true)")]
+    public void AStepThatReportsAProblemHasNoSymbol(string file, string signature, string title)
+    {
+        string drawn = Drawn(file, signature);
+        Assert.Contains(title, drawn);
+        Assert.False(ASign.IsMatch(drawn), $"{file} draws \"{ASign.Match(drawn).Value}\" in {signature}");
+        Assert.Equal(Regex.Matches(drawn, @"FactsQuestionDialog\.Body\(").Count, Regex.Matches(drawn, "reportsAProblem: true").Count);
+    }
+
+    /// <summary>
+    /// The one drawing of a question's facts serves both: a question keeps
+    /// Plantoir's icon beside its sentence, a problem has none.
+    /// </summary>
+    [Fact]
+    public void AQuestionKeepsItsPictureAndAProblemHasNone()
+    {
+        const string Facts = "Views/FactsQuestionDialog.cs";
+        Assert.Contains("Body(question, identifier, reportsAProblem: false)", Drawn(Facts, "public static ContentDialog Make("));
+        Assert.Contains("reportsAProblem ? Words(question.Message, identifier) : BesideThePicture(question.Message, identifier)", Drawn(Facts, "internal static StackPanel Body("));
+        Assert.Contains("ms-appx:///Assets/PlantoirIcon.png", Drawn(Facts, "private static Grid BesideThePicture("));
+        Assert.DoesNotMatch(ASign, Drawn(Facts, "private static TextBlock Words("));
+        Assert.Contains("reportsAProblem: false", Drawn("Views/PlanShareDialog.cs", "private void PutTheQuestion("));
+        Assert.Equal(4, Sources().Sum(file => Regex.Matches(File.ReadAllText(file), "reportsAProblem: true").Count));
+    }
+
+    /// <summary>The planning bar's banner is not a dialog, and keeps its sign.</summary>
+    [Fact]
+    public void ThePlanningBarsBannerKeepsItsSign()
+    {
+        Assert.Contains("PlanShareNoticeView.Make(notice, \"planShareNotice\"", AppSource("Views/PlanShareBarView.cs"));
+        string banner = Drawn("Views/PlanShareDialog.cs", "public static InfoBar Make(PlanShareNotice notice");
+        Assert.Contains("Severity = notice.IsCaution ? InfoBarSeverity.Warning : InfoBarSeverity.Informational", banner);
+        Assert.DoesNotContain("IsIconVisible", banner);
+    }
+
+    /// <summary>
+    /// Every symbol and picture drawn in a dialog's own file, counted, so a
+    /// new one arrives having been looked at: it is never before a sentence
+    /// that reports a problem. The outcome line of a run that has ended is not
+    /// such a message.
+    /// </summary>
+    private static readonly Dictionary<string, int> SignsInDialogs = new()
+    {
+        ["Views/AboutDialog.cs"] = 1,           // Plantoir's icon, over its name
+        ["Views/FactsQuestionDialog.cs"] = 1,   // the picture beside a question
+        ["Views/PlanShareDialog.cs"] = 2,       // the outcome line's tick or cross (MakeEnded); the planning bar's banner
+    };
+
+    [Fact]
+    public void EverySignInADialogIsCounted()
+    {
+        var drawn = new Regex(@"\bnew\s+(FontIcon|SymbolIcon|ImageIcon|BitmapIcon|PathIcon|IconSourceElement|InfoBar|Image)\b");
+        var found = Sources()
+            .Where(file => Path.GetFileName(file).EndsWith("Dialog.cs", StringComparison.Ordinal))
+            .Select(file => (File: Relative(file), Count: drawn.Matches(File.ReadAllText(file)).Count))
+            .Where(pair => pair.Count > 0)
+            .OrderBy(pair => pair.File, StringComparer.Ordinal)
+            .Select(pair => $"{pair.File}: {pair.Count}");
+        Assert.Equal(SignsInDialogs.Select(pair => $"{pair.Key}: {pair.Value}"), found);
+    }
+
+    /// <summary>The filled red circle with a cross is gone from the app, and the folder picker's message has no icon of Windows' own.</summary>
+    [Fact]
+    public void TheRedSignAndTheMessageBoxsIconAreGone()
+    {
+        foreach (string file in Sources())
+            Assert.False(Regex.IsMatch(File.ReadAllText(file), @"\\uEB90|\uEB90|\bGlyphs\.Problem\b", RegexOptions.IgnoreCase), Relative(file) + " has the red sign");
+        string picker = AppSource("Services/DeployFolderPicker.cs");
+        Assert.Contains("MessageBox(window, problem, title.ToString(), OkAndNoIcon);", picker);
+        Assert.Contains("private const uint OkAndNoIcon = 0x0;", picker);
+    }
+
     // ---- The New Course wizard (the mac's NewCourseWizardView rules) ----
 
     [Theory]

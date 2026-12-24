@@ -50,7 +50,7 @@ public static class HeldKeys
         VirtualKeyShort.ESCAPE, VirtualKeyShort.RETURN, VirtualKeyShort.TAB, VirtualKeyShort.SPACE,
         VirtualKeyShort.DELETE, VirtualKeyShort.BACK,
         VirtualKeyShort.UP, VirtualKeyShort.DOWN, VirtualKeyShort.LEFT, VirtualKeyShort.RIGHT, VirtualKeyShort.HOME, VirtualKeyShort.END,
-        VirtualKeyShort.F2, VirtualKeyShort.F4,
+        VirtualKeyShort.F2, VirtualKeyShort.F4, VirtualKeyShort.APPS,
         VirtualKeyShort.KEY_A, VirtualKeyShort.KEY_D, VirtualKeyShort.KEY_K, VirtualKeyShort.KEY_N, VirtualKeyShort.KEY_O, VirtualKeyShort.KEY_R,
         VirtualKeyShort.KEY_V, VirtualKeyShort.KEY_X, VirtualKeyShort.KEY_Y, VirtualKeyShort.KEY_Z,
     };

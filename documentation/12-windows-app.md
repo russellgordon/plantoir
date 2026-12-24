@@ -9512,7 +9512,7 @@ pinned:
 
 **A first write that fails says the mac's "Nothing was changed: {reason}"**
 (`AssistWorkspace.NothingWasChanged`, with "Plantoir doesn’t have permission
-to change one of them." for a permission). That covers a re-date and a
+to change one of this course’s files." for a permission, ruling 221.12). That covers a re-date and a
 roll-over, and since the director's ruling on review F8 it covers a publish or
 hide too: page list, whole unit and `publish_class_on`. Those had said
 `PublishStoppedPartWay` for every `IOException`, which is false when nothing
@@ -11013,6 +11013,17 @@ Plantoir set up (#903) join when Windows has those screens; their rows are held
 in `NamedGapLedger.cs`. The helper keeps the first
 focus from both go-ahead buttons ("The go-ahead never holds the first focus",
 below), or an Enter already queued would have restored the whole course.
+
+**A message that reports a problem has no symbol and no picture** (rulings
+219.4 and 221.3; `shared-rules.json` → `problemMessages.onWindows`), critical or
+not: its title is the dialog's own. A stopped backup, save or rollover, the
+unit plans' notice at the end of a run (`PlanShareDialog.MakeNotice`) and the
+message box over the folder picker had one until then. `FactsQuestionDialog.Body`
+draws a question and a problem alike, so its caller says which
+(`reportsAProblem`): a question keeps Plantoir's icon. The banner on the
+planning bar (`PlanShareNoticeView`) is not a dialog and keeps its sign, as does
+the outcome line of a run that has ended. `QuestionDialogScanTests` walks the
+contract's table; a new row there must be placed in it.
 
 **Closing without an answer is Cancel.** A ContentDialog closes by its
 buttons, by Escape (the Close button's click) or by `Hide()` from code, and
@@ -18156,7 +18167,12 @@ door's hook points for it are marked in `UndoDoor`).
   delete sharing and never write access, which must still hold what the
   check saw (a page deleted by hand just before its swap is changed since and
   is not made again); a read-only page refused `couldNotWrite`, never forced
-  (the plan review's M4: today's publish refuses one too); the original kept
+  (the plan review's M4: today's publish refuses one too), except that an Undo
+  or a Redo (`unlocksPlantoirsOwn`, never recovery or making a change) clears
+  the Read-only attribute of a file Plantoir keeps for itself, tries that
+  change once more, and sets the attribute again if the Undo is put back
+  (ruling 220.5, `UndoLockedFile`, `undo.lockedFiles`; the teacher's own file
+  is named with File Explorer's steps instead, ruling 220.4); the original kept
   as `-orig` by `CreateHardLinkW` (a copy where the volume has no links, a
   copy that fails for room or permission being `couldNotWrite`); the target's
   attributes (Hidden, System, Archive, not indexed) and creation time copied

@@ -4182,7 +4182,7 @@ final class AssistToolRunner {
             teacherLines.append(AssistWording.theNextWouldFallOn(when, noun: noun))
         }
 
-        var origin: String = "Where they came from: \(remembered.source)."
+        var origin: String = AssistWording.classDatesCameFrom(remembered.source)
         if let when = remembered.recorded {
             origin += " Recorded \(when.text)."
         }

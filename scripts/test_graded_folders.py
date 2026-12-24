@@ -113,6 +113,19 @@ class HowThePageDescribesTheRule(unittest.TestCase):
     def test_a_cleared_pool_says_so(self):
         self.assertEqual(build_site._graded_folders_in_words([], True), "no folder at present")
 
+    def test_a_folder_kept_by_undo_is_not_named(self):
+        """Its pages are never on the website, so it counts nothing (#1068)."""
+        self.assertEqual(
+            build_site._graded_folders_in_words(
+                ["Tasks", "Tests (kept by Undo)", "Labs (kept by Undo) 2"], True),
+            "**Tasks**")
+        self.assertEqual(
+            build_site._graded_folders_in_words(["Tests (kept by Undo)"], True),
+            "no folder at present")
+        self.assertEqual(
+            build_site._graded_folders_in_words(["(kept by Undo) notes"], True),
+            "**(kept by Undo) notes**")
+
     def test_a_folder_name_cannot_break_the_page(self):
         """These names are the teacher's own, and Markdown is not inert."""
         words = build_site._graded_folders_in_words(["Tasks*", "[[Quizzes]]"], True)

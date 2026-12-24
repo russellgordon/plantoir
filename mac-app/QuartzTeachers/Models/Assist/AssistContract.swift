@@ -92,6 +92,9 @@ enum AssistContract {
     /// for a call that named no section (#865).
     static let sectionsPlaceholder: String = "{sections}"
 
+    /// Where a list of class dates came from, in the teacher's own words.
+    static let sourcePlaceholder: String = "{source}"
+
     static let wordingFileName: String = "assist-wording.json"
     static let casesFileName: String = "assist-cases.json"
 
@@ -673,6 +676,10 @@ enum AssistContract {
             "classDatesSetAsideForAMeeting": AssistWording.classDatesSetAside(naming: "2569-09-08", noun: .meeting),
             "classDatesAlreadyRecorded": AssistWording.classDatesAlreadyRecorded(count: 12, place: place),
             "classDatesAlreadyRecordedForAMeeting": AssistWording.classDatesAlreadyRecorded(count: 12, place: place, noun: .meeting),
+            "classDatesCameFrom": AssistWording.classDatesCameFrom(sourcePlaceholder),
+            "classDatesReplace": AssistWording.classDatesReplace(count: 12, recorded: "2026-09-01", source: sourcePlaceholder),
+            "classDatesReplaceNamingOne": AssistWording.classDatesReplace(count: 1, recorded: "2026-09-01", source: sourcePlaceholder),
+            "classDatesReplaceWithNoDay": AssistWording.classDatesReplace(count: 12, recorded: nil, source: sourcePlaceholder),
             "classDatesToRemember": AssistWording.classDatesToRemember(count: 12, place: place, first: "2026-09-08 (Tuesday)", last: "2026-12-15 (Tuesday)"),
             "classDatesToRememberForAMeeting": AssistWording.classDatesToRemember(count: 12, place: place, first: "2026-09-08 (Tuesday)", last: "2026-12-15 (Tuesday)", noun: .meeting),
             "classDatesHalfRead": AssistWording.classDatesHalfRead(offenders: "2026-13-01", count: 1, from: "the pasted dates"),
@@ -888,6 +895,14 @@ enum AssistContract {
             "menuMakeRoomAt": AssistWording.menuMakeRoomAt(),
             "menuMakeRoomAtForAMeeting": AssistWording.menuMakeRoomAt(noun: .meeting),
             "menuFindAPage": AssistWording.menuFindAPage,
+            // #900: the tree of checkboxes in Publish Pages… and Hide Pages….
+            "menuPageGroupOtherClasses": AssistWording.menuPageGroupOtherClasses(),
+            "menuPageGroupOtherClassesForAMeeting": AssistWording.menuPageGroupOtherClasses(noun: .meeting),
+            "menuPageGroupAllClasses": AssistWording.menuPageGroupAllClasses(),
+            "menuPageGroupAllClassesForAMeeting": AssistWording.menuPageGroupAllClasses(noun: .meeting),
+            "menuPageGroupTickedCount": AssistWording.menuPageGroupTickedCount(ticked: 5, of: 12),
+            "menuTickedButNotShown": AssistWording.menuTickedButNotShown(count: 2),
+            "menuTickedButNotShownOnePage": AssistWording.menuTickedButNotShown(count: 1),
             "menuPickDateColumn": AssistWording.menuPickDateColumn,
             "menuContinueButton": AssistWording.menuContinueButton,
             "menuPublishButton": AssistWording.menuPublishButton,
@@ -1114,6 +1129,8 @@ enum AssistContract {
                 "change": "what was done, as a past-tense clause naming it: "
                         + "\"unpublished Unit 4, Day 23\". Never a bare count — the "
                         + "teacher asked about a class, not about a number of files.",
+                "source": "where a list of class dates came from, in the teacher's own words, "
+                        + "e.g. timetable.xlsx, block H",
                 "leftAlone": "how many pages an undo could not put back, here 2",
                 "title": "the Edit menu item's own title for the step, as the menu drew it: "
                        + "Undo Add Section, Redo Add Section",
