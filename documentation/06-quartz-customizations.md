@@ -5603,7 +5603,9 @@ player from it, as before #692.
   review S4, accepted).
 - **The title** is the words in the brackets, with an Obsidian width
   (`|400`, `|400x300`) taken off, or `videoEmbeds.titles` when they are
-  empty.
+  empty. Every video in a ready-made course has words there (#940,
+  `ReadyMadeCourseVideoTests` in `scripts/test_embeds_and_watcher.py`, which
+  also holds Help's subject pages to the line the course has).
 - **The referrer policy** is `strict-origin-when-cross-origin`, the one
   Vimeo's own embed code carries (its oEmbed answer, 2026-11-13). A video its
   owner limited to specific domains plays only when the player is told the

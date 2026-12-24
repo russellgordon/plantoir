@@ -11,7 +11,8 @@ v4.5.0, on every build, so a section made by a released version gets them too:
 - #1140 `![words|400](Media/picture.png)` draws the picture 400 px wide, as
   `![[picture.png|400]]` does (`patch_picture_embed_size`, the same file);
 - #940 a picture in a folder whose name ends in v is not a YouTube video
-  (`patch_youtube_addresses`, plugins/transformers/ofm.ts);
+  (`patch_youtube_addresses`, plugins/transformers/ofm.ts), and every video in
+  a ready-made course has words in its brackets, which are its player's title;
 - #703 the preview server's watcher reads Windows' paths and passes over a
   file that is gone again (`patch_quartz_watcher_paths`, build.ts).
 
@@ -241,6 +242,44 @@ class WatcherPathTests(OneFilePatch):
     def test_made_once_and_only_where_it_fits(self):
         self.assert_made_once_and_only_where_it_fits(
             build_site.patch_quartz_watcher_paths, self.stock_build_ts())
+
+
+class ReadyMadeCourseVideoTests(unittest.TestCase):
+    """#940: the words in the brackets are a player's title, which a screen
+    reader reads out, so every video in a ready-made course has them."""
+
+    VIDEO = re.compile(r"!\[([^\]]*)\]\((https?://[^)\s]*(?:youtube|youtu\.be|vimeo)[^)\s]*)\)")
+
+    def videos_in(self, folder, pattern):
+        """Every (page, line, words, whole form) under folder."""
+        found = []
+        for page in sorted(folder.glob(pattern)):
+            lines = page.read_text(encoding="utf-8").splitlines()
+            for number, line in enumerate(lines, start=1):
+                for video in self.VIDEO.finditer(line):
+                    words = re.sub(r"\|\s*\d+(x\d+)?\s*$", "", video.group(1)).strip()
+                    found.append((page.relative_to(REPOSITORY).as_posix(), number, words, video.group(0)))
+        return found
+
+    def test_every_video_in_a_ready_made_course_says_what_it_is(self):
+        videos = self.videos_in(REPOSITORY / "support" / "example_content", "**/*.md")
+        self.assertGreaterEqual(len(videos), 6, "the ready-made courses' videos were not found")
+        untitled = [f"{page} line {line}" for page, line, words, _ in videos if words == ""]
+        self.assertEqual(untitled, [])
+
+    def test_two_videos_on_one_page_do_not_share_a_title(self):
+        titles = {}
+        for page, line, words, _ in self.videos_in(REPOSITORY / "support" / "example_content", "**/*.md"):
+            self.assertNotIn((page, words), titles, f"{page} line {line}")
+            titles[(page, words)] = line
+
+    def test_help_shows_a_ready_made_courses_video_as_the_course_has_it(self):
+        in_courses = {form for _, _, _, form in
+                      self.videos_in(REPOSITORY / "support" / "example_content", "**/*.md")}
+        in_help = self.videos_in(REPOSITORY / "help" / "pages", "subject-*.md")
+        self.assertGreaterEqual(len(in_help), 3, "Help's subject pages show no video")
+        for page, line, _, form in in_help:
+            self.assertIn(form, in_courses, f"{page} line {line}")
 
 
 class WiringTests(unittest.TestCase):

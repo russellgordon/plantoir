@@ -53,7 +53,7 @@ The interview is not copied into the course. The player loads from YouTube as th
 On the page, the interview is its address on a line of its own, in the form used for a picture:
 
 ```text wrap
-![](https://www.youtube.com/watch?v=EIOxEqlYgXo)
+![An interview about tableau with the founding directors of Opera Atelier](https://www.youtube.com/watch?v=EIOxEqlYgXo)
 ```
 
 See [Put a video on a page](page:videos).

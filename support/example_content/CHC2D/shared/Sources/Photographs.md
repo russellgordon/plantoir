@@ -53,7 +53,7 @@ Queen Elizabeth's visit to Vancouver in 1959: children are arranged into
 the shape of a dogwood flower in Queen Elizabeth Park, and the Queen is
 shown watching them.
 
-![](https://www.youtube.com/watch?v=Bx5wri9LHpc)
+![A silent film of Queen Elizabeth's visit to Vancouver in 1959](https://www.youtube.com/watch?v=Bx5wri9LHpc)
 
 Watch it once straight through. Then watch it again with these in hand:
 

@@ -61,7 +61,7 @@ alt: One part of the page Four Forms on Film on the class website, with a senten
 On the page, each film is its address on a line of its own, in the form used for a picture. This is the first:
 
 ```text wrap
-![](https://www.youtube.com/watch?v=TjQB0qN4jaE)
+![A beginner ballet class for adults from Canada's National Ballet School](https://www.youtube.com/watch?v=TjQB0qN4jaE)
 ```
 
 {{picture:subject-dance-2}}
