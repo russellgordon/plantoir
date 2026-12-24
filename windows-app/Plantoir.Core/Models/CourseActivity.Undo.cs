@@ -39,8 +39,8 @@ public static partial class CourseActivity
     /// <summary>
     /// An Undo or Redo begins holding its step's lease (the mac's
     /// <c>beginUndoMove</c>): recorded here for this copy's own questions,
-    /// and written as a build lease of the course for other programs
-    /// (naming no section: it holds the whole course, #868). End it with
+    /// and written as a build lease for other programs, naming the step's
+    /// section when it has one (#868). End it with
     /// <see cref="EndUndoMove"/> on every exit. One that throws holds nothing.
     /// </summary>
     internal static void BeginUndoMove(UndoStepLease lease)
@@ -48,7 +48,7 @@ public static partial class CourseActivity
         Assist.WorkLease.Held? file = null;
         try
         {
-            file = Assist.WorkLease.Take(lease.FolderPath, lease.CourseCode, Assist.WorkLease.Building);
+            file = Assist.WorkLease.Take(lease.FolderPath, lease.CourseCode, Assist.WorkLease.Building, (int?)lease.Section);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

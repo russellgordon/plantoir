@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import errno
 import os
 import shutil
 import sys
@@ -4599,43 +4600,168 @@ def _the_course_dating_lock(page: Path) -> Path | None:
     return Path(tempfile.gettempdir()) / f"plantoir-dating-{named}.lock"
 
 
+# The longest a build waits for the other build to give the course's lock back,
+# in seconds, and it waits that long ONCE: when a wait has been given up, the
+# rest of this build takes the lock where it is free and otherwise goes on at
+# once, so forty pages behind a frozen holder are one wait, not forty. The lock is held for one read and one or two renames, and the
+# system frees it when its holder ends or is killed, so a wait this long means
+# a holder that is frozen (or a page a cloud drive is still fetching).
+_LONGEST_WAIT_FOR_THE_COURSES_LOCK = 60
+_a_wait_for_the_courses_lock_was_given_up = [False]
+
+
 class _HoldingTheCourseDatingLock:
-    """An exclusive lock around the date pass's last look and its rename.
+    """An exclusive lock around the last look at a file a course's sections
+    share and the write that follows it: a page (the date pass, the front
+    page's title repair, the excluded-folder note) and course_config.json.
+
+    NEVER take it while holding it: it is a lock on an open file, so a second
+    one in the same build waits for the first. Two functions take it:
+      * `_replace_the_page_safely`, around one read and one rename;
+      * `_preflight`, around its second read of course_config.json and
+        `_atomic_write_json_with_backup`, which writes that file and its
+        backup and touches no page. Its notes are written before that, and
+        its retry begins after the lock is given back.
+    `test_shared_writes_two_at_once.py` reads this file and is red if either
+    could reach the lock again from inside it.
 
     Without it the look and the rename are two steps, so two sections dating
     one shared page at once could each see the page unchanged, and the
     second rename threw away the first's date while both said "written":
     100 of 300 trials in a stand-in (2026-11-13). Held, the second sees the
     first's write and declines, and its next build dates the page again. A
-    platform without fcntl (Windows) or a lock file that cannot be opened
-    goes ahead unlocked, which is how it behaved before #835."""
+    lock file that cannot be opened goes ahead unlocked, which is how it
+    behaved before #835, and so does a build whose one wait of
+    `_LONGEST_WAIT_FOR_THE_COURSES_LOCK` has been given up.
+
+    Windows has no fcntl; there the same file is locked with LockFileEx,
+    which waits until the other build lets go, as flock does (#868: 48 to 66
+    of about 360 dates were lost there without it, 2026-12-24). Not
+    msvcrt.locking, which looks once a second and gives up after ten."""
 
     def __init__(self, page: Path):
         self.page = page
         self.handle = None
 
     def __enter__(self):
-        try:
-            import fcntl
-        except ImportError:
-            return self
         where = _the_course_dating_lock(self.page)
         if where is None:
             return self
         try:
-            self.handle = open(where, "a")
-            fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX)
+            opened = open(where, "a")
         except OSError:
-            if self.handle is not None:
-                self.handle.close()
-            self.handle = None
+            return self
+        if _lock_this_file_in_time(opened, _LONGEST_WAIT_FOR_THE_COURSES_LOCK):
+            self.handle = opened
         return self
 
     def __exit__(self, *exc):
         if self.handle is not None:
+            try:
+                _unlock_this_file(self.handle.fileno())
+            except OSError:
+                pass  # closing the file gives the lock back too
             self.handle.close()
             self.handle = None
         return False
+
+
+if os.name == "nt":
+    def _call_windows_on_the_first_byte(name: str, file_number: int, *arguments) -> None:
+        """LockFileEx or UnlockFileEx on the file's first byte (a byte past
+        the end may be locked, so the file stays empty). OSError when refused."""
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        class Overlapped(ctypes.Structure):
+            # All zero: the place locked is the start of the file.
+            _fields_ = [("Internal", ctypes.c_size_t), ("InternalHigh", ctypes.c_size_t),
+                        ("Offset", wintypes.DWORD), ("OffsetHigh", wintypes.DWORD),
+                        ("hEvent", wintypes.HANDLE)]
+
+        call = getattr(ctypes.WinDLL("kernel32", use_last_error=True), name)
+        call.argtypes = ([wintypes.HANDLE] + [wintypes.DWORD] * (len(arguments) + 3)
+                         + [ctypes.POINTER(Overlapped)])
+        call.restype = wintypes.BOOL
+        handle = msvcrt.get_osfhandle(file_number)
+        if not call(handle, *arguments, 0, 1, 0, ctypes.byref(Overlapped())):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def _lock_this_file(file_number: int, waiting: bool = True) -> None:
+        """Holds the file, once no other process does. Not `waiting`, a file
+        held elsewhere is an OSError at once."""
+        flags = 0x2  # LOCKFILE_EXCLUSIVE_LOCK
+        if not waiting:
+            flags |= 0x1  # LOCKFILE_FAIL_IMMEDIATELY
+        _call_windows_on_the_first_byte("LockFileEx", file_number, flags)
+
+    def _unlock_this_file(file_number: int) -> None:
+        # Asked for by name: Windows lets a closed file's lock go only when it
+        # gets round to it, and the other build is waiting.
+        _call_windows_on_the_first_byte("UnlockFileEx", file_number)
+else:
+    def _lock_this_file(file_number: int, waiting: bool = True) -> None:
+        """Holds the file, once no other process does. Not `waiting`, a file
+        held elsewhere is an OSError at once."""
+        import fcntl
+        flags = fcntl.LOCK_EX
+        if not waiting:
+            flags |= fcntl.LOCK_NB
+        fcntl.flock(file_number, flags)
+
+    def _unlock_this_file(file_number: int) -> None:
+        import fcntl
+        fcntl.flock(file_number, fcntl.LOCK_UN)
+
+
+def _lock_this_file_in_time(opened, longest: float) -> bool:
+    """Whether `opened` is locked by this build, waiting at most `longest`
+    seconds, or not at all once this build has given up a wait. When it is
+    not, the file is closed, now or later.
+
+    Neither system's wait takes a limit, so the waiting is done on a thread
+    of its own and this one waits for that thread's word. A thread given up on
+    closes the file as soon as the lock comes, which gives it straight back;
+    it never keeps the build from ending."""
+    if _a_wait_for_the_courses_lock_was_given_up[0]:
+        try:
+            _lock_this_file(opened.fileno(), waiting=False)
+        except OSError:
+            opened.close()
+            return False
+        return True
+
+    answered = threading.Event()
+    one_at_a_time = threading.Lock()
+    outcome = {"locked": False, "given_up": False}
+
+    def wait_for_the_lock():
+        locked = True
+        try:
+            _lock_this_file(opened.fileno())
+        except OSError:
+            locked = False
+        with one_at_a_time:
+            if locked and not outcome["given_up"]:
+                outcome["locked"] = True
+            else:
+                if locked:
+                    try:
+                        _unlock_this_file(opened.fileno())
+                    except OSError:
+                        pass  # closing the file gives the lock back too
+                opened.close()
+        answered.set()
+
+    threading.Thread(target=wait_for_the_lock, daemon=True).start()
+    in_time = answered.wait(longest)
+    with one_at_a_time:
+        if not outcome["locked"]:
+            outcome["given_up"] = True
+            if not in_time:
+                _a_wait_for_the_courses_lock_was_given_up[0] = True
+        return outcome["locked"]
 
 
 def _replace_the_page_safely(source: Path, original: str, rewritten: str,
@@ -4647,8 +4773,9 @@ def _replace_the_page_safely(source: Path, original: str, rewritten: str,
     the page still holds exactly the text the change was worked out from. A
     Stop partway through leaves the old page or the new one, never an empty
     one; an Obsidian save that lands after the page was read is kept, and the
-    next build tries again. Used by the date pass (#275, #276) and by the
-    front page's title repair (#584), whose hidden file ends `suffix`.
+    next build tries again. Used by the date pass (#275, #276), by the
+    front page's title repair (#584) and by the excluded-folder note (#868),
+    whose hidden files end `suffix`.
 
     A page that is a symbolic link, or sits under a folder that is one, is
     written through the link (Russell's ruling of 2026-11-27, #1055: "Truly
@@ -5473,6 +5600,40 @@ def _text_without_sentinel_note(text: str, start: str, end: str):
     return new_text
 
 
+# How many times a note is worked out again from a page that changed between
+# its reading and its writing. Each time means another writer has finished, so
+# two builds need two; there is no pause between them.
+_NOTE_TRIES = 5
+
+
+def _write_the_changed_note(file_path: Path, text: str, changed_text) -> bool:
+    """Puts `changed_text(text)` in place of the page that held `text`, as one
+    step with a last look at it (#868). Until then the page was emptied and
+    filled again in place, so a second build reading in between wrote the note
+    over nothing and the teacher's page was gone, or this one wrote over a
+    date the other had just written. A page that changed is read and worked
+    out again. Returns whether this build wrote; raises OSError when the page
+    cannot be written.
+
+    A locked page and a page with a second name are left alone, as the date
+    pass leaves them: a rename would replace the one and part the other."""
+    for _ in range(_NOTE_TRIES):
+        new_text = changed_text(text)
+        if new_text is None:
+            return False  # the other build has already done it
+        if _is_locked(file_path):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+        if _has_a_second_name(file_path):
+            raise OSError(errno.EMLINK, os.strerror(errno.EMLINK))
+        # The text keeps the page's own line ends, and is written with them:
+        # never a text-mode write, which turns every LF of the page into CR LF
+        # on Windows (#899 U4d-fixW). The reported splice gives these bytes.
+        if _replace_the_page_safely(file_path, text, new_text, suffix=".plantoir-noting"):
+            return True
+        _, text = _read_index_page(file_path)
+    raise OSError(errno.EBUSY, os.strerror(errno.EBUSY))
+
+
 def _apply_sentinel_note(file_path: Path, start: str, end: str, body: str):
     """
     Write or update the sentinel-delimited note in an existing index.md in the vault.
@@ -5487,16 +5648,12 @@ def _apply_sentinel_note(file_path: Path, start: str, end: str, body: str):
         print(f"⚠️ Could not read {file_path} to apply exclusion note: {e}")
         return
 
-    new_text = _text_with_sentinel_note(text, start, end, body)
-    if new_text is None:
-        return
+    def with_the_note(page_text: str):
+        return _text_with_sentinel_note(page_text, start, end, body)
 
     try:
-        # Bytes, never a text-mode write: that turns every LF of the page
-        # into CR LF on Windows (#899 U4d-fixW), and the reported splice
-        # gives exactly these bytes.
-        file_path.write_bytes(new_text.encode("utf-8"))
-        print(f"📝 Added exclusion note to {file_path}")
+        if _write_the_changed_note(file_path, text, with_the_note):
+            print(f"📝 Added exclusion note to {file_path}")
     except Exception as e:
         print(f"⚠️ Could not write exclusion note to {file_path}: {e}")
 
@@ -5514,14 +5671,14 @@ def _remove_sentinel_note(file_path: Path, start: str, end: str):
         print(f"⚠️ Could not read {file_path} to remove exclusion note: {e}")
         return
 
-    new_text = _text_without_sentinel_note(text, start, end)
-    if new_text is not None:
-        try:
-            # Bytes, never a text-mode write (#899 U4d-fixW), as above.
-            file_path.write_bytes(new_text.encode("utf-8"))
+    def without_the_note(page_text: str):
+        return _text_without_sentinel_note(page_text, start, end)
+
+    try:
+        if _write_the_changed_note(file_path, text, without_the_note):
             print(f"📝 Removed exclusion note from {file_path}")
-        except Exception as e:
-            print(f"⚠️ Could not update {file_path} after removing exclusion note: {e}")
+    except Exception as e:
+        print(f"⚠️ Could not update {file_path} after removing exclusion note: {e}")
 
 
 def _report_sentinel_note(file_path: Path, course_dir: Path, start: str, end: str,
@@ -9418,12 +9575,20 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
             return BuildSettings.from_config(cfg)
         # Compare-and-swap: only write if nothing else has written since the
         # read at the top. See this function's docstring for what used to be
-        # lost.
-        try:
-            with open(config_path, "rb") as f:
-                config_bytes_now = f.read()
-        except Exception:
-            config_bytes_now = config_bytes_when_read
+        # lost. The look and the write are one step for the whole course
+        # (#868): two builds that each found a new folder both saw the file
+        # unchanged, and the second rename threw the first's folder away, 95
+        # to 98 times of 100 when started together. Now the second waits
+        # here, sees the first's write and starts again from it, below, once
+        # the lock is given back.
+        with _HoldingTheCourseDatingLock(config_path):
+            try:
+                with open(config_path, "rb") as f:
+                    config_bytes_now = f.read()
+            except Exception:
+                config_bytes_now = config_bytes_when_read
+            if config_bytes_now == config_bytes_when_read:
+                _atomic_write_json_with_backup(config_path, cfg)
         if config_bytes_now != config_bytes_when_read:
             if _attempt >= 2:
                 print("⚠️ course_config.json kept changing while preflight ran; "
@@ -9444,7 +9609,6 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
             return _preflight(
                 course_dir, section_dir, config_path, None, _attempt + 1
             )
-        _atomic_write_json_with_backup(config_path, cfg)
         # What was written, so the build's copies match the file it left
         # (and, if the write failed, still match the settings it builds with).
         return BuildSettings.from_config(cfg)

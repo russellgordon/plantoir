@@ -1380,6 +1380,15 @@ internal static class UndoSwap
         return UndoRefusalKind.FileIsInUse;
     }
 
+    /// <summary>
+    /// Whether a write was refused because the file itself, at
+    /// <paramref name="fullPath"/>, has the Read-only attribute (ruling 216):
+    /// never a file in use, a full disk, a folder that takes no new file or
+    /// access denied by permissions, which clearing the checkbox cannot cure.
+    /// </summary>
+    internal static bool IsRefusedForBeingReadOnly(UndoRefusal refusal, string fullPath) =>
+        refusal is { Kind: UndoRefusalKind.CouldNotWrite, DiskIsFull: false, EveryKeptNameTaken: false } && IsReadOnly(fullPath);
+
     private static bool IsReadOnly(string path)
     {
         try { return File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly); }

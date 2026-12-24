@@ -361,6 +361,50 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
         XCTAssertEqual(said(.couldNotWrite(path: "courses/ICS3U/Section 1/site.css"), .backward), try contractWords("editUndoCouldNotTellWhy", action: "Publish Pages"))
     }
 
+    /// The steps are given only when the file itself is locked or read-only
+    /// (ruling 216): a folder that is keeps the words without them. Real
+    /// files and folders. MUST FAIL with the refusal alone deciding, or with
+    /// the steps never given.
+    func testTheStepsAreOnlyForAFileThatIsItselfLockedOrReadOnly() throws {
+        let root: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("steps-\(UUID().uuidString)", isDirectory: true)
+        let path: String = "courses/ICS3U/site.css"
+        let file: URL = root.appendingPathComponent(path)
+        let folder: URL = file.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "p {}".write(to: file, atomically: true, encoding: .utf8)
+        func putRight() {
+            for place in [folder, file] {
+                try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: place.path)
+            }
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        }
+        defer {
+            putRight()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let rows: [(place: URL, attributes: [FileAttributeKey: Any], failure: Int32, key: String)] = [
+            (file, [.immutable: true], EPERM, "FileLockedWithSteps"),
+            (folder, [.immutable: true], EPERM, "FileLocked"),
+            (file, [.posixPermissions: 0o444], EACCES, "FileReadOnlyWithSteps"),
+            (folder, [.posixPermissions: 0o555], EACCES, "FileReadOnly"),
+        ]
+        for row in rows {
+            try FileManager.default.setAttributes(row.attributes, ofItemAtPath: row.place.path)
+            let outcome: UndoOutcome = .refused(UndoSwap.refusal(forAFailedChangeOf: path, failure: row.failure), clearedTheList: false)
+            XCTAssertEqual(
+                EditUndoWording.whatToSay(outcome, .backward, judged: judged("Undo Publish Pages"), workingFolder: root)?.sentence,
+                try contractWords("editUndo" + row.key, action: "Publish Pages"), row.key
+            )
+            XCTAssertEqual(
+                EditUndoWording.whatToSay(outcome, .forward, judged: judged("Redo Publish Pages"), workingFolder: root)?.sentence,
+                try contractWords("editRedo" + row.key, action: "Publish Pages"), row.key
+            )
+            putRight()
+        }
+    }
+
     /// A file that is plainly not held by another program (locked, read
     /// only, no permission, a full disk) is never said to be in use: a
     /// failed change with such an error is `couldNotWrite`. MUST FAIL if a

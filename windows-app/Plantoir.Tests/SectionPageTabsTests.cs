@@ -213,6 +213,9 @@ public class SectionPageTabsTests
         foreach (string asked in new[] { "ToolchainReadiness.Refusal(folder)", "CourseActivity.LongChangeMenuReason(", "WorkLease.InTheWay(WorkLease.Asker.ABuild,",
                                          "CourseIsBeingCopied", "ThisSectionIsBeingUndone" })
             Assert.Contains(asked, waits);
+        // Another section's build or deploy is not in this one's way (#868).
+        Assert.Contains("claim: null, section: _sectionNumber)", waits);
+        Assert.Contains("CourseActivity.IsBeingDeployedElsewhere(folder, _course.Code, _sectionNumber)", waits);
         Assert.Contains("bool ownBuild = _previewBuildRecord is not null ||", Body(Tabs, "    private CoverageTabDisplay.Facts WhatIsUnderWay("));
         Assert.Contains("DrawTheCoverageTab(ShownTab == SectionProblems.Tab.Coverage);", Body(Page, "    private bool TookTheStart("));
         Assert.Contains("ReadTheCoverage();", Body(Page, "    private void DrawWhatTheLeasesHold("));

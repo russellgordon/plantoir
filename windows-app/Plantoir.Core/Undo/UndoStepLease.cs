@@ -122,8 +122,8 @@ internal static class UndoLeaseCheck
     /// <summary>
     /// True when <paramref name="lease"/> is held by this copy's own work, or
     /// by another live program's lease of any kind but a preview (a build, a
-    /// deploy, an assistant's session, a copy). A Windows lease file names no
-    /// sections (#868), so it holds every section of its course. A preview
+    /// deploy, an assistant's session, a copy) that holds its section; one that
+    /// names no section holds every one. A preview
     /// only up holds nothing, there as here (#899 M4); its build is a build lease.
     /// </summary>
     internal static bool IsHeld(UndoStepLease lease, UndoHoldsInThisCopy inThisCopy)
@@ -141,6 +141,7 @@ internal static class UndoLeaseCheck
         foreach (WorkLease.Other other in others)
         {
             if (!string.Equals(other.Course, lease.CourseCode, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!other.Holds((int?)lease.Section)) continue;
             if (other.Kind == WorkLease.Previewing) continue;
             // Plantoir's own assistant window holds its server's assist lease
             // for as long as it is open (WindowServers): idle, it holds nothing

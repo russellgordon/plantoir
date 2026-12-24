@@ -246,6 +246,32 @@ nonisolated enum UndoRefusal: Equatable, Sendable {
 
     /// The step holds an op this version cannot read.
     case notReadable
+
+    // MARK: - Functions
+
+    /// What is wrong with the refused file itself, at `file` (ruling 216):
+    /// the system's own reason and the file as it is now must agree. A
+    /// refusal that comes from the file's folder or its disk is `notTold`,
+    /// so the steps for one file are never given for them.
+    func problemOfTheFileItself(at file: URL) -> UndoWriteProblem {
+        guard case .couldNotWrite(_, _, let reason) = self else {
+            return .notTold
+        }
+        switch reason {
+        case .locked:
+            // Made here, so nothing it was asked before is remembered.
+            let asItIsNow: URL = URL(fileURLWithPath: file.path)
+            let values: URLResourceValues? = try? asItIsNow.resourceValues(forKeys: [.isUserImmutableKey])
+            return values?.isUserImmutable == true ? .locked : .notTold
+        case .readOnly:
+            let onlyTheFile: Bool = FileManager.default.fileExists(atPath: file.path)
+                && !FileManager.default.isWritableFile(atPath: file.path)
+                && FileManager.default.isWritableFile(atPath: file.deletingLastPathComponent().path)
+            return onlyTheFile ? .readOnly : .notTold
+        case .notTold:
+            return .notTold
+        }
+    }
 }
 
 /// The one door every write into a working folder goes through (plan 3.3):

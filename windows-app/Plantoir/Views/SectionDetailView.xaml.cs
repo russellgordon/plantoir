@@ -880,14 +880,14 @@ public sealed partial class SectionDetailView : UserControl
         // Only a build actually in flight stands in the way, and only for the
         // seconds it runs, because two builds clear the same output folder.
         bool building = _window.Workspace.WorkspacePath is { } folder &&
-                        CourseActivity.IsBuildingElsewhere(folder, _course.Code);
+                        CourseActivity.IsBuildingElsewhere(folder, _course.Code, _sectionNumber);
         // Another program's deploy greys Preview with its own reason (#1152).
         bool deployingElsewhere = _window.Workspace.WorkspacePath is { } deployedIn &&
-                                  CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code);
+                                  CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code, _sectionNumber);
         // Deploy greys for whatever would refuse its press (#828): another
-        // program's build, deploy, preview or copy, by the last look.
+        // program's work on this section, or on the whole course, by the last look.
         DeployHold heldElsewhere = _window.Workspace.WorkspacePath is { } heldIn
-                                       ? LeaseWatcher.HoldOn(heldIn, _course.Code)
+                                       ? LeaseWatcher.HoldOn(heldIn, _course.Code, _sectionNumber)
                                        : DeployHold.Nothing;
         // Deploying WHILE a preview runs is allowed (parity with the mac,
         // commit "Allow Deploy button to stop active preview before
@@ -921,7 +921,7 @@ public sealed partial class SectionDetailView : UserControl
         var accountNeed = AccountNeedOf(_course, _window.Workspace.Settings);
         ShowWhatADeployNeeds(accountNeed);
         var deploy = SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,
-                                           DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations), accountNeed);
+                                           DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations), accountNeed, _sectionNumber);
         DeployButton.IsEnabled = deploy.Enabled;
         ToolTipService.SetToolTip(DeployFrame, deploy.Tip);
 
@@ -1452,7 +1452,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             if (LinksChecklistShowing.Offer(_course, _sectionNumber) is not { } offer) return;
             string? said = LinksChecklistShowing.IsFresh(_course, _sectionNumber)
-                ? await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, LinksChecklistShowing.FromTheBand, ShowHealthDialogAsync)
+                ? await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, LinksChecklistShowing.FromTheBand, sheet => ShowHealthDialogAsync(() => sheet))
                 : LinksChecklistWording.Fill(LinksChecklistWording.NeedsAPreviewFirst,
                     new Dictionary<string, string> { ["course"] = _course.Code, ["section"] = _sectionNumber.ToString() });
             if (said is not null) await SayAsync(said);
@@ -1519,7 +1519,7 @@ public sealed partial class SectionDetailView : UserControl
             TodaysClassOnTheFrontPage.Offering asked = offer;
             TodaysClassOnTheFrontPage.Outcome TryOnce()
             {
-                bool busy = IsDeploying || CourseActivity.IsBuildingElsewhere(folder, _course.Code);
+                bool busy = IsDeploying || CourseActivity.IsBuildingElsewhere(folder, _course.Code, _sectionNumber);
                 if (!busy) return workspace.ShowTodaysClass(_course.Code, _sectionNumber, askedOn, asked);
                 ActivityTrail.Note(ActivityTrail.Event.LeftTheFrontPageAsItWas,
                     $"{_course.Code}/{_sectionNumber} · left the front page as it was — it changed while the teacher was asked: {asked.Show} offered, it showed {asked.Shows}");
@@ -1620,15 +1620,15 @@ public sealed partial class SectionDetailView : UserControl
         // which WinUI refuses — and its refusal is swallowed, so the press
         // would do nothing and say nothing. Silence, in the button meant to
         // end silence. The same rule as Preview itself (#289): another
-        // program's build, publish or preview of this course declines it.
-        if (WorkLease.InTheWay(WorkLease.Asker.ABuild, workspacePath, _course.Code, claim: null) is { } other)
+        // program's build, publish or preview of this section declines it.
+        if (WorkLease.InTheWay(WorkLease.Asker.ABuild, workspacePath, _course.Code, claim: null, section: _sectionNumber) is { } other)
         {
             if (notesIt)
                 ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-                    WorkLease.DeclineTrailLine("Preview after a repair", other), _course.Code, _sectionNumber);
+                    WorkLease.DeclineTrailLine("Preview after a repair", other, _sectionNumber), _course.Code, _sectionNumber);
             return new SiteHealthRepair.Outcome(
                 "Cannot Preview Yet",
-                WorkLease.DeclinedInTheWindow(_course.Code, other.Kind),
+                WhyAPreviewIsDeclined(workspacePath, other),
                 false);
         }
 
@@ -1902,11 +1902,11 @@ public sealed partial class SectionDetailView : UserControl
                 await ShowPreviewRefusal(refusal);
                 return;
             }
-            if (!TookTheStart(workspacePath, began, forTheMap is null ? "the assistant's rebuild" : "Preview", out var ownLease, out Guid thisStart, out string? declinedBy))
+            if (!TookTheStart(workspacePath, began, forTheMap is null ? "the assistant's rebuild" : "Preview", out var ownLease, out Guid thisStart, out WorkLease.Other? declinedBy))
             {
                 if (declinedBy is not null)
                 {
-                    string declined = WorkLease.DeclinedInTheWindow(_course.Code, declinedBy);
+                    string declined = WhyAPreviewIsDeclined(workspacePath, declinedBy);
                     decided.TrySetResult(declined);
                     if (SaidInTheTab(forTheMap, declined)) return;
                     await ShowPreviewRefusal(declined);
@@ -2086,19 +2086,20 @@ public sealed partial class SectionDetailView : UserControl
     /// </summary>
     /// <remarks>
     /// Since #289 (mac #156) ANOTHER program's build, publish or PREVIEW of
-    /// this course declines a build here — every build first ends that
+    /// this section, or work that names no section (#868), declines a build here — every build first ends that
     /// section's serving preview — and a publish set for later is one of
     /// those programs, since it now writes leases too. This first look is
     /// the quick answer; the guarantee is <see cref="DeclinedAfterTaking"/>.
     /// </remarks>
-    private async Task<string?> AnotherProgramStandsInTheWay(string asked, string title)
+    /// <param name="aPreview">Whether a preview was asked for, rather than a deploy: it chooses the sentence, as on the mac.</param>
+    private async Task<string?> AnotherProgramStandsInTheWay(string asked, string title, bool aPreview)
     {
         if (_window.Workspace.WorkspacePath is not { } folder) return null;
-        if (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim: null) is not { } other) return null;
+        if (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim: null, section: _sectionNumber) is not { } other) return null;
 
         ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-            WorkLease.DeclineTrailLine(asked, other), _course.Code, _sectionNumber);
-        string sentence = WorkLease.DeclinedInTheWindow(_course.Code, other.Kind);
+            WorkLease.DeclineTrailLine(asked, other, _sectionNumber), _course.Code, _sectionNumber);
+        string sentence = aPreview ? WhyAPreviewIsDeclined(folder, other) : WorkLease.DeclinedInTheWindow(_course.Code, other.Kind);
         var dialog = new ContentDialog
         {
             Title = title,
@@ -2118,7 +2119,7 @@ public sealed partial class SectionDetailView : UserControl
     /// the assistant and the restart path), from the in-process publish record
     /// every Deploy writes. The disabled button was the only thing in the way
     /// before, and it covered only this window's own Deploy. Another
-    /// program's deploy is refused by its work lease, course-wide; a command
+    /// program's deploy is refused by its work lease; a command
     /// line's by preview.ps1 reading the process table.
     /// </summary>
     private async Task<bool> RefusedWhileThisSectionDeploys(string workspacePath, StartForTheMap? forTheMap = null)
@@ -2147,15 +2148,23 @@ public sealed partial class SectionDetailView : UserControl
     /// the trail says why; the caller says the sentence (or, for the
     /// assistant's restart, nothing — its tool answer already went).
     /// </summary>
-    private string? DeclinedAfterTaking(string folder, WorkLease.Claim claim, string asked)
+    private WorkLease.Other? DeclinedAfterTaking(string folder, WorkLease.Claim claim, string asked)
     {
-        if (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim) is not { } other) return null;
+        if (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim, _sectionNumber) is not { } other) return null;
         ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-            WorkLease.DeclineTrailLine(asked, other), _course.Code, _sectionNumber);
+            WorkLease.DeclineTrailLine(asked, other, _sectionNumber), _course.Code, _sectionNumber);
         ReleaseLease();
         RefreshChrome();
-        return other.Kind;
+        return other;
     }
+
+    /// <summary>
+    /// What a preview of this section is told when another program's lease
+    /// declined it. The leases are read again for the sentence only: the
+    /// decision is made.
+    /// </summary>
+    private string WhyAPreviewIsDeclined(string folder, WorkLease.Other inTheWay) =>
+        WorkLease.PreviewDeclinedInTheWindow(_course.Code, _sectionNumber, inTheWay, WorkLease.LiveLeasesOfOthers(folder));
 
     /// <summary>
     /// The toolbar button. Where the press opens is read HERE, at the click
@@ -2206,7 +2215,7 @@ public sealed partial class SectionDetailView : UserControl
             // #473: the folder's tools still being copied — also before any
             // lease, and before today's-class question below (#406's order).
             if (await _window.RefusedWhileTheFolderIsGettingReady(_window.Workspace.WorkspacePath, "Cannot Preview Yet")) return;
-            if (await AnotherProgramStandsInTheWay("Preview", "Cannot Preview Yet") is not null) return;
+            if (await AnotherProgramStandsInTheWay("Preview", "Cannot Preview Yet", aPreview: true) is not null) return;
             if (_window.Workspace.WorkspacePath is not { } workspacePath) return;
 
             // #406 (mac #397): today's class for the front page — asked HERE,
@@ -2229,10 +2238,10 @@ public sealed partial class SectionDetailView : UserControl
                 await ShowPreviewRefusal(refusal);
                 return;
             }
-            if (!TookTheStart(workspacePath, began, "Preview", out var ownLease, out Guid thisStart, out string? declinedBy))
+            if (!TookTheStart(workspacePath, began, "Preview", out var ownLease, out Guid thisStart, out WorkLease.Other? declinedBy))
             {
                 if (declinedBy is not null)
-                    await ShowPreviewRefusal(WorkLease.DeclinedInTheWindow(_course.Code, declinedBy));
+                    await ShowPreviewRefusal(WhyAPreviewIsDeclined(workspacePath, declinedBy));
                 return;
             }
             heldLease = ownLease;
@@ -2340,7 +2349,7 @@ public sealed partial class SectionDetailView : UserControl
     /// one of them handed back. The start becomes the window's latest.
     /// </summary>
     private bool TookTheStart(string workspacePath, PreviewStarts.Outcome began, string asked,
-                              out PreviewLeases.Lease ownLease, out Guid thisStart, out string? declinedBy)
+                              out PreviewLeases.Lease ownLease, out Guid thisStart, out WorkLease.Other? declinedBy)
     {
         ownLease = began.Lease!;
         thisStart = Guid.NewGuid();
@@ -2886,7 +2895,8 @@ public sealed partial class SectionDetailView : UserControl
     private void ShowAnotherProgramsDeployAsAClosing(string workspacePath)
     {
         string course = _course.Code;
-        _previewRunner.EndedForAnotherProgramsBuild = () => WorkLease.IsHeld(workspacePath, course, WorkLease.Building);
+        int section = _sectionNumber;
+        _previewRunner.EndedForAnotherProgramsBuild = () => WorkLease.IsHeld(workspacePath, course, WorkLease.Building, section);
     }
 
     /// <summary>
@@ -2940,7 +2950,7 @@ public sealed partial class SectionDetailView : UserControl
     /// review's H1), in the order <see cref="DeployAsync"/> meets them: a
     /// deploy already preparing or running (or this question already up), a
     /// course kept for reference, a folder still getting ready, another
-    /// program building the course, saved settings that cannot be read, a
+    /// program working on the section, saved settings that cannot be read, a
     /// destination that cannot be deployed to.
     /// </summary>
     /// <remarks>
@@ -2965,7 +2975,7 @@ public sealed partial class SectionDetailView : UserControl
         if (ReferenceCourse.KeptOnDisk(_course.DirectoryPath) is not null) return true;
         if (ToolchainReadiness.Refusal(_window.Workspace.WorkspacePath) is not null) return true;
         if (_window.Workspace.WorkspacePath is not { } folder) return true;
-        if (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim: null) is not null) return true;
+        if (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim: null, section: _sectionNumber) is not null) return true;
         if (SavedSettings.Read(_course) is not { } saved) return true;
         return MultiDestinationDeployRunner.RefusalReason(saved.Configuration.AllDeployDestinations,
                    _window.Workspace.Settings.CloudflareAccountId.Trim(), DeployTokenStates.Shared.Tokens) is not null;
@@ -3263,7 +3273,7 @@ public sealed partial class SectionDetailView : UserControl
                 await _window.RefusedWhileTheFolderIsGettingReady(_window.Workspace.WorkspacePath, "Cannot Deploy Yet");
                 return notReady;
             }
-            if (await AnotherProgramStandsInTheWay("Deploy", "Cannot Deploy Yet") is { } declined)
+            if (await AnotherProgramStandsInTheWay("Deploy", "Cannot Deploy Yet", aPreview: false) is { } declined)
                 return declined;
             if (_window.Workspace.WorkspacePath is not { } workspacePath) return outcomeMessage;
             run = SectionRuns.Deploy(workspacePath, _course.Code, _sectionNumber);
@@ -3349,10 +3359,10 @@ public sealed partial class SectionDetailView : UserControl
             // the PREVIEW's build claim, which lives there.
             deployBuild = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building, _sectionNumber);
             deployPublish = WorkLease.Take(workspacePath, _course.Code, WorkLease.Publishing, _sectionNumber);
-            if (WorkLease.InTheWay(WorkLease.Asker.ABuild, workspacePath, _course.Code, deployBuild.Claim) is { } other)
+            if (WorkLease.InTheWay(WorkLease.Asker.ABuild, workspacePath, _course.Code, deployBuild.Claim, _sectionNumber) is { } other)
             {
                 ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-                    WorkLease.DeclineTrailLine("Deploy", other), _course.Code, _sectionNumber);
+                    WorkLease.DeclineTrailLine("Deploy", other, _sectionNumber), _course.Code, _sectionNumber);
                 run.IsPreparing = false;
                 await ShowDialogSafelyAsync(new ContentDialog
                 {
@@ -3739,14 +3749,14 @@ public sealed partial class SectionDetailView : UserControl
     {
         if (ReferenceCourse.IsKeptForReference(course)) return true;
         bool underWay = SectionDeployRun.UnderWay(SectionRuns.Deploy(folder, course.Code, section), folder, course.Code, section);
-        DeployHold heldElsewhere = LeaseWatcher.HoldOn(folder, course.Code);
+        DeployHold heldElsewhere = LeaseWatcher.HoldOn(folder, course.Code, section);
         string? notReady = ToolchainReadiness.Refusal(folder);
         string? held = CourseActivity.LongChangeMenuReason(folder, course.Code);
         bool copying = SidebarPane.IsZipping(folder, course.Code);
         bool undoing = CourseActivity.SectionIsBeingUndone(folder, course.Code, section);
         return !SectionButtons.Deploy(underWay, heldElsewhere, notReady, held is not null, copying || undoing, course.Code, held,
                                      DeployFolders.AllUsable(course.Configuration.SavedDeployDestinations),
-                                     AccountNeedOf(course, App.Settings)).Enabled;
+                                     AccountNeedOf(course, App.Settings), section).Enabled;
     }
 
     /// <summary>Section > Deploy…: the toolbar button's own handler, on its own predicate, asked again now; false when it was greyed (nothing pressed).</summary>

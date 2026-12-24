@@ -937,6 +937,23 @@ public class AssistWorkspaceTests : IDisposable
         finally { try { child.Kill(entireProcessTree: true); } catch { } }
     }
 
+    /// <summary>#868: another program's work on Section 2 leaves an assistant's rebuild of Section 1 to go ahead, from Plantoir's own window and from outside.</summary>
+    [Theory]
+    [InlineData(WorkLease.Previewing)]
+    [InlineData(WorkLease.Building)]
+    public async Task AnotherProgramsWorkOnASiblingSectionDoesNotDeclineTheAssistantsRebuild(string kind)
+    {
+        using var child = StartALongRunningChild();
+        try
+        {
+            WriteWorkLease("ICS3U", kind, child.Id, child.ProcessName, section: 2);
+            Assert.True((await new AssistWorkspace(_folder, _launcher) { Surface = AssistSurface.LocalWindow }.RebuildPreview("ICS3U", 1)).Succeeded);
+            Assert.True((await Open().RebuildPreview("ICS3U", 1)).Succeeded);
+            Assert.Equal(2, _launcher.Runs.Count);
+        }
+        finally { try { child.Kill(entireProcessTree: true); } catch { } }
+    }
+
     [Fact]
     public void AWriteGoesAheadWhileAnotherProgramPreviewsAndOnlyItsRebuildIsDeclined()
     {
@@ -1017,12 +1034,13 @@ public class AssistWorkspaceTests : IDisposable
         Assert.Contains("Nothing is being previewed at the moment. Say “Preview” if you would like to look the section over.", result);
     }
 
-    private void WriteWorkLease(string course, string kind, int pid, string name)
+    private void WriteWorkLease(string course, string kind, int pid, string name, int? section = null)
     {
         string directory = Path.Combine(_folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, $"{course}.{kind}.{pid}.lease"),
-            $"{pid}\n{name}\n2026-08-13T00:00:00Z\n");
+            $"{pid}\n{name}\n2026-08-13T00:00:00Z\n"
+            + (section is null ? "" : $"\n\nsections {section}=2026-08-13T00:00:00.0000000Z\n"));
     }
 
     [Fact]

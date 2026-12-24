@@ -1673,7 +1673,7 @@ public sealed partial class AssistWorkspace
         // nothing is restarted. Read once, here, for the sentence at the end.
         var asker = IsOutside ? WorkLease.Asker.AnOutsideDeploy : WorkLease.Asker.ABuild;
         bool aPreviewWasOpenElsewhere = IsOutside &&
-            WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code) == WorkLease.OutsideMeeting.AServedPreview;
+            WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code, section) == WorkLease.OutsideMeeting.AServedPreview;
         RefuseIfAnotherProgramStandsInTheWay(course, section, "an assistant's deploy", asker);
 
         var destinations = course.Configuration.AllDeployDestinations;
@@ -1965,7 +1965,7 @@ public sealed partial class AssistWorkspace
         string message = AppendingFindings(course, section, build, result.Message);
         // Said to an outside assistant, which has no window to see the preview
         // close in (#436): appended to the success sentence, "if" because
-        // leases name the course and the open preview may be another section's.
+        // a lease may name no section, and the preview may have ended meanwhile.
         if (aPreviewWasOpenElsewhere && result.Succeeded)
         {
             NoteAnOutsideAssistantMetAServedPreview(course, section, "deployed, which may have closed that section's preview");
@@ -1985,7 +1985,7 @@ public sealed partial class AssistWorkspace
         // serving preview, and the outside door restarting it by any means
         // was rejected by Russell — the teacher stops and starts it. A build
         // in flight holds it back like anything else (below).
-        if (IsOutside && WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code) == WorkLease.OutsideMeeting.AServedPreview)
+        if (IsOutside && WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code, section) == WorkLease.OutsideMeeting.AServedPreview)
         {
             NoteAnOutsideAssistantMetAServedPreview(course, section, "asked for a rebuild, and nothing was built");
             return new AssistResult(true,
@@ -2699,7 +2699,7 @@ public sealed partial class AssistWorkspace
 
     /// <summary>
     /// A first look, before anything is written or backed up: decline a BUILD
-    /// while another program builds, publishes or PREVIEWS this course
+    /// while another program builds, publishes or PREVIEWS this section, or holds the whole course
     /// (<c>shared-rules.json</c> → <c>workLeases.declining</c>, #289).
     /// </summary>
     /// <remarks>
@@ -2714,9 +2714,9 @@ public sealed partial class AssistWorkspace
     private void RefuseIfAnotherProgramStandsInTheWay(Course course, int section, string asked,
                                                       WorkLease.Asker asker = WorkLease.Asker.ABuild)
     {
-        if (WorkLease.InTheWay(asker, _folder, course.Code, claim: null) is not { } other) return;
+        if (WorkLease.InTheWay(asker, _folder, course.Code, claim: null, section: section) is not { } other) return;
         ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-            WorkLease.DeclineTrailLine(asked, other), course.Code, section);
+            WorkLease.DeclineTrailLine(asked, other, section), course.Code, section);
         throw new AssistRefusal(IsOutside
             ? WorkLease.HeldBackForAnOutsideAssistant(course.Code, other.Kind)
             : WorkLease.DeclinedForTheAssistant(course.Code, other.Kind));
@@ -2794,7 +2794,7 @@ public sealed partial class AssistWorkspace
         }
 
         string sectionText = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        switch (WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code))
+        switch (WorkLease.WhatAnOutsideChangeMeets(_folder, course.Code, section))
         {
             case WorkLease.OutsideMeeting.ABuild:
                 ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
@@ -2828,11 +2828,11 @@ public sealed partial class AssistWorkspace
                                                                      WorkLease.Asker asker = WorkLease.Asker.ABuild)
     {
         var claim = WorkLease.Take(_folder, course.Code, WorkLease.Building, section);
-        if (WorkLease.InTheWay(asker, _folder, course.Code, claim.Claim) is not { } other)
+        if (WorkLease.InTheWay(asker, _folder, course.Code, claim.Claim, section) is not { } other)
             return (claim, null);
         claim.Dispose();
         ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-            WorkLease.DeclineTrailLine(asked, other), course.Code, section);
+            WorkLease.DeclineTrailLine(asked, other, section), course.Code, section);
         return (null, other.Kind);
     }
 
@@ -3492,7 +3492,7 @@ public sealed partial class AssistWorkspace
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn, courseCode, section);
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
-        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages);
+        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages, _folder);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
         AssistRefusal refusal = RefusalForAStepThatStopped(said, what, section);
@@ -4003,7 +4003,7 @@ public sealed partial class AssistWorkspace
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
-            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing) : null;
+            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing, _folder) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
@@ -4182,7 +4182,7 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error) when (error is not AssistRefusal)
         {
-            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, []);
+            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, [], _folder);
             if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
