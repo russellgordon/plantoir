@@ -94,7 +94,7 @@ The assistant also asks, in its own window, before it runs a command on this {{m
 
 ## If it does not work
 
-- **The assistant's item is dimmed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
+- **The assistant's item is greyed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
 - **The assistant makes a web page or a document of another kind.** Say that you want a PDF for printing, in the house style of its handouts guide.
 - **The assistant asks again where the handouts go.** It asks again on another computer, or when the folder has been renamed.
 - **A program is missing and you would sooner not add it.** Say so. The assistant is told not to switch to another kind of file without asking you.

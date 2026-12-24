@@ -51,7 +51,7 @@ If your class websites go to Netlify, the plans are still shared through Cloudfl
 {{picture:share-plan-1}}
 alt: The share bar at the foot of the Planning tab before the plans are shared, with its two switches and the Share Unit Plans button.
 
-2. Decide who may open the plans. Turn on {{control:sharePlanProtect}} if colleagues should type a username and a password first. Without a password, answer keys are left out unless you turn on {{control:sharePlanIncludeAnswerKeys}}.
+2. Decide who may open the plans. Turn on {{control:sharePlanProtect}} if colleagues should type a username and a password first. Without a password, answer keys are left out unless you turn on {{control:sharePlanIncludeAnswerKeys}}. With a password, answer keys start in the Shared table. Move any you want to keep back.
 3. Press {{control:sharePlanShareUnitPlans}}.
 4. Read the sheet titled {{control:sharePlanListsTitle}}. It holds two tables, Shared and Not shared, each with a count. Every share shows this sheet.
 5. Move any document that is in the wrong table. Select it, then press {{control:sharePlanDontShare}} or {{control:sharePlanMoveToShared}}, or drag it to the other table.
@@ -89,12 +89,16 @@ The share bar says how the plans are shared: with a username and password, or op
 - {{control:sharePlanCopyLink}}, which copies the address.
 - {{control:sharePlanStopSharing}}.
 
+{{control:sharePlanAddPassword}} and {{control:sharePlanRemovePassword}} share the plans again at once, after the two tables. Once the password is removed, anyone with the address can open the plans, any shared answer keys included.
+
+{{menu:editUndo}} does not take back a share. Use {{control:sharePlanStopSharing}}.
+
 ## Change the password
 
 1. Press {{control:sharePlanChangePassword}} and type the new username and password when asked. Plantoir saves them.
 2. Answer the question that follows:
    {{say:shared-rules#unitPlanning.share.words.newPasswordSavedTitle}}
-3. Press {{control:sharePlanShareAgain}} to send the plans with the new password now. You see the two tables first, as before every share. Or press the other button to leave it for later.
+3. Press {{control:sharePlanShareAgain}} to send the plans with the new password now. You see the two tables first, as before every share. Or press Not Now to leave it for later.
 
 Until the plans are shared again, the share bar says:
 
@@ -120,10 +124,14 @@ To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in
 
 1. Press {{control:sharePlanStopSharing}}. Plantoir asks first. The question names the school year, and gives the address when it is known.
 2. Press {{control:sharePlanStopSharing}} in the question, or {{control:cancel}} to go on sharing. The Return key presses neither.
+
+> [!note]
+> This closes the plans of that school year only. An earlier year still being shared is listed on the share bar with its own {{control:sharePlanStopSharing}}.
+
 3. Wait while the share bar says:
    {{say:shared-rules#unitPlanning.share.words.stoppingMessage}}
 
-The address usually stops working within a minute, and anyone you gave it to can no longer open the plans. The plans themselves are still on this {{machine}}.
+The address usually stops working within a minute. A copy that someone saved or printed is still theirs. The plans themselves are still on this {{machine}}.
 
 Plantoir says that sharing has stopped only once it has seen the address closed. Early on, {{control:cancel}} in the sheet leaves everything as it was: the address, the password and the plans. Once the website is being taken away, {{control:cancel}} is grey and the stop finishes.
 
@@ -143,7 +151,9 @@ Sometimes Plantoir cannot confirm that an address has closed, or that a new pass
 
 {{say:shared-rules#unitPlanning.share.words.stillOpenAdvice}}
 
-While either notice shows, the course's row in the sidebar carries a warning symbol. Hold the pointer over it to read why. The notice and the symbol go once Plantoir has seen the address closed.
+- **Under a protected address**, the share bar may say that Cloudflare did not accept a setting. That setting keeps the plans closed under a flood of requests. Until a later share puts it right, do not treat the password as certain.
+
+While either of the first two notices shows, the course's row in the sidebar carries a warning symbol. Hold the pointer over it to read why. The notice and the symbol go once Plantoir has seen the address closed.
 
 ## If it does not work
 

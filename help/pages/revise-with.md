@@ -36,17 +36,26 @@ description: Open Claude, Codex or GitHub Copilot on a course from the Revise Wi
 ---
 Revise With opens an outside assistant on a course: Claude, Codex or GitHub Copilot. The assistant starts in a terminal window, already told which course you are working on. You type to it there. Plantoir needs no assistant, and everything in the rest of Help is done without one.
 
-You sign in to the assistant yourself, with your own account. You can install it yourself, or ask Plantoir to set it up: choose {{menu:reviseWithSetUpAnAssistant}}, and see [Set up an assistant's command-line tool](page:set-up-assistant). [About the assistants (optional)](page:assistants) says what an outside assistant is.
+You sign in to the assistant yourself, with your own account, and you can install it yourself. [About the assistants (optional)](page:assistants) says what an outside assistant is.
+
+{{mac}}
+Plantoir can also set the assistant up for you: choose {{menu:reviseWithSetUpAnAssistant}}, and see [Set up an assistant's command-line tool](page:set-up-assistant).
+{{/mac}}
 
 ## Open the assistant on a course
 
 1. In the sidebar, select the course.
-2. Choose {{menu:courseReviseWithClaude}} from the menu bar. For another assistant, choose {{menu:courseReviseWithCodex}} or {{menu:courseReviseWithCopilot}} instead. Each item can be chosen only when that program is installed on this {{machine}}. Otherwise it is dimmed in the menu bar, and left out of the menu that opens when you right-click a row.
+2. Choose {{menu:courseReviseWithClaude}} from the menu bar. For another assistant, choose {{menu:courseReviseWithCodex}} or {{menu:courseReviseWithCopilot}} instead. Each item can be chosen only when that program is installed on this {{machine}}. Otherwise it is greyed in the menu bar, and left out of the menu that opens when you right-click a row.
 
 {{picture:revise-with-1}}
 alt: The Course menu with Revise With open and the item for Claude marked.
 
-3. Wait for the window. A Terminal window opens in your working folder, or an iTerm window when iTerm is already running. The assistant is started and connected to Plantoir, and an opening message has been sent. You type no command.
+3. Wait for the window. A terminal window opens in your working folder. The assistant is started and connected to Plantoir, and an opening message has been sent. You type no command.
+
+{{mac}}
+The window is a Terminal window, or an iTerm window when iTerm is already running.
+{{/mac}}
+
 4. Answer the assistant's own questions, if it has any. The first time it starts in a folder, Claude Code or GitHub Copilot asks whether to trust the folder. If you are signed out, the assistant asks you to sign in. Plantoir answers neither for you.
 5. Read the assistant's first reply, then type what you want changed, in your own words.
 6. Read the plan it shows you, and agree or say what to change.
@@ -111,7 +120,7 @@ If you already have a file of your own by one of those names, Plantoir asks befo
 
 ## If it does not work
 
-- **The assistant you want is dimmed, or missing from the right-click menu.** That program was not found on this {{machine}}. Install it yourself, or see [Set up an assistant's command-line tool](page:set-up-assistant). Plantoir looks again each time you come back to it from another app. A program installed a moment ago can be chosen without quitting Plantoir.
+- **The assistant you want is greyed, or missing from the right-click menu.** That program was not found on this {{machine}}. Install it yourself, or see [Set up an assistant's command-line tool](page:set-up-assistant). Plantoir looks again each time you come back to it from another app. A program installed a moment ago can be chosen without quitting Plantoir.
 - **The items are greyed.** A session is already open on the course, or the course is kept for reference, which no assistant is opened on. They are also greyed while the assistant that runs on this {{machine}} has its window open on the course. A line under them says to close that window first. In the Course menu the items are also greyed while a section's row is selected: use the Section menu.
 - **The item for the Local AI Assistant is greyed in the Course menu.** It always is. See [The local assistant](page:local-assistant).
 - **Plantoir says the course is already being revised.** A session is open on it. Finish that session, then start again.

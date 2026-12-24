@@ -70,6 +70,6 @@ The assistant does this work, not Plantoir. Look in the handouts folder and in t
 
 ## If it does not work
 
-- **The assistant's item is dimmed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
+- **The assistant's item is greyed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
 - **The assistant asks again where the handouts go.** It asks again on another computer, or when the folder has been renamed.
 - **You cannot find the test.** Ask the assistant where the test's folder is. It is in the handouts folder you chose, not in the course.

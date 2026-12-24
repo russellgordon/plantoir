@@ -30,7 +30,7 @@
   "codexPlans": {
    "value": "Free, Go, Plus, Pro, Business, Enterprise and Edu",
    "read": "2026-12-24",
-   "source": "https://learn.chatgpt.com/docs/pricing (developers.openai.com/codex/pricing sends readers there): every ChatGPT plan it lists offers Codex. For Free and Go it says \"subject to rollout\"."
+   "source": "https://learn.chatgpt.com/docs/pricing (developers.openai.com/codex/pricing sends readers there): every ChatGPT plan it lists offers Codex. The words \"subject to rollout\" on Free and Go are about one named model in the desktop app, not about whether the plan includes Codex (corrected in review, 2026-12-24)."
   },
   "copilotCliPlans": {
    "value": "all plans",

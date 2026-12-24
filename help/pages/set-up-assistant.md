@@ -45,7 +45,7 @@ Plantoir works fully without an assistant. Set one up only if you have an accoun
 You need an account with the assistant's maker, and the account must include the tool. Each maker decides that, not Plantoir. Their own pages say this:
 
 - **Claude Code.** Anthropic's page says that Claude Code requires a {{fact:claudeCodeAccounts}} account. It says that the {{fact:claudeCodePlanWithout}} does not include it. See [Anthropic's set-up page](https://code.claude.com/docs/en/setup).
-- **Codex.** OpenAI's page lists Codex in these ChatGPT plans: {{fact:codexPlans}}. For the first two it adds that this is subject to rollout. See [OpenAI's pricing page](https://learn.chatgpt.com/docs/pricing).
+- **Codex.** OpenAI's page lists Codex in these ChatGPT plans: {{fact:codexPlans}}. See [OpenAI's pricing page](https://learn.chatgpt.com/docs/pricing).
 - **GitHub Copilot.** GitHub's page says that {{fact:copilotCliPlans}} include the command-line tool. See [GitHub's page of plans](https://docs.github.com/en/copilot/get-started/plans). For teachers, see [Apply for GitHub's education benefits](page:github-education).
 
 You also need a connection to the internet.
@@ -117,7 +117,11 @@ If Plantoir cannot confirm the sign-in, the line says so. Press {{control:otherA
 
 ## Use the assistant
 
-Select a course and choose the assistant's item under Revise With. An assistant that was dimmed there can now be chosen. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
+Select a course and choose the assistant's item under Revise With. An assistant that was greyed there can now be chosen. See [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
+
+{{mac}}
+Plantoir opens the tool for you, so you never type its name. If you type the name of Claude Code or GitHub Copilot in Terminal yourself, Terminal may not find it. The maker's set-up page says what to do then.
+{{/mac}}
 
 ## Remove an assistant
 
@@ -148,5 +152,5 @@ A set-up that fails leaves nothing behind: Plantoir takes away what it had added
 - **The line says the set-up did not finish last time.** Plantoir was quit, or the computer stopped, part way through. Press {{control:otherAssistantsTryAgain}} to finish it.
 - **You want to quit while a set-up is running.** Plantoir asks first. If you quit anyway, the set-up stops, and Plantoir tidies up the next time it opens.
 - **Plantoir could not take away everything when you removed a tool.** The line says so. Press {{control:otherAssistantsRemove}} again.
-- **The assistant is still dimmed under Revise With.** Look at its line in the {{control:plantoirSettingsOtherAssistantsPane}} pane. Only a tool that is set up can be chosen.
+- **The assistant is still greyed under Revise With.** Look at its line in the {{control:plantoirSettingsOtherAssistantsPane}} pane. Only a tool that is set up can be chosen.
 - **The assistant opens, but its maker turns you away.** Your account may not include the tool. The maker's page, linked above, says which accounts do.
