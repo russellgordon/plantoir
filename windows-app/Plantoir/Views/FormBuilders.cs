@@ -240,6 +240,34 @@ public static class FormBuilders
         string Display(string item) =>
             hidesMarkdownExtension && item.EndsWith(".md", StringComparison.Ordinal) ? item[..^3] : item;
 
+        // A row's own menu, the mac's: Rename… where renaming is offered, then
+        // Remove behind a divider, left out for what the course needs while −
+        // stays greyed (specialNames.neededItemsAreGreyed). It acts on the row
+        // it was opened on, selected or not; Shift+F10 and the Menu key open it
+        // on the row with the keyboard. A row that can do neither has no menu.
+        MenuFlyout? RowMenu(string item, string display)
+        {
+            bool canRemove = !neededAsDrawn.Contains(item);
+            if (onRenameRequested is null && !canRemove) return null;
+            var menu = new MenuFlyout();
+            if (onRenameRequested is not null)
+            {
+                var rename = new MenuFlyoutItem { Text = "Rename…" };
+                AutomationProperties.SetAutomationId(rename, $"rowMenuRename:{title}:{display}");
+                rename.Click += (_, _) => onRenameRequested(item);
+                menu.Items.Add(rename);
+            }
+            if (canRemove)
+            {
+                if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+                var remove = new MenuFlyoutItem { Text = "Remove" };
+                AutomationProperties.SetAutomationId(remove, $"rowMenuRemove:{title}:{display}");
+                remove.Click += (_, _) => Remove(item);
+                menu.Items.Add(remove);
+            }
+            return menu;
+        }
+
         void Rebuild()
         {
             string? selected = Selected();
@@ -291,13 +319,14 @@ public static class FormBuilders
                 var entry = new ListViewItem { Content = row, MinHeight = 32, Padding = new Thickness(8, 0, 4, 0) };
                 AutomationProperties.SetAutomationId(entry, $"row:{title}:{display}");
                 AutomationProperties.SetName(entry, display);
+                entry.ContextFlyout = RowMenu(item, display);
                 list.Items.Add(entry);
                 if (item == selected) list.SelectedItem = entry;
             }
             GreyRemove();
         }
 
-        // The one removal path, for − and Delete alike. Asked AGAIN at the
+        // The one removal path, for −, Delete and the row's menu alike. Asked AGAIN at the
         // moment of acting: a row is drawn once and acted on much later, and
         // the answer moves underneath it (removing a graded folder from one
         // list changes whether the last one in ANOTHER list may go). A row
@@ -306,6 +335,11 @@ public static class FormBuilders
         void RemoveSelected()
         {
             if (!list.IsEnabled || Selected() is not { } item) return;
+            Remove(item);
+        }
+
+        void Remove(string item)
+        {
             if (protectionWhenActedOn?.Invoke(item) is { IsBlocked: true })
             {
                 Rebuild();
@@ -338,6 +372,24 @@ public static class FormBuilders
             args.Handled = true;
             if (removeButton.IsEnabled) RemoveSelected();
         };
+
+        // A double-click renames, where renaming is offered (the mac's
+        // primaryAction). One on the row's own buttons is theirs.
+        if (onRenameRequested is not null)
+        {
+            list.DoubleTapped += (_, args) =>
+            {
+                if (!list.IsEnabled) return;
+                for (var at = args.OriginalSource as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+                {
+                    if (at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return;
+                    if (at is not ListViewItem { Content: Grid { Tag: string item } }) continue;
+                    args.Handled = true;
+                    onRenameRequested(item);
+                    return;
+                }
+            };
+        }
 
         // + asks for a name in a flyout anchored to it, with the rules the add
         // field always had: .md appended to a file, Media refused, duplicates ignored.

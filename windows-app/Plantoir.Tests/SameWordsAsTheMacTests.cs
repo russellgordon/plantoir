@@ -19,6 +19,8 @@ public class SameWordsAsTheMacTests
 
     /// <summary><paramref name="drawnBy"/> is a pattern; WORDS in it stands for the Mac's words.</summary>
     [Theory]
+    [InlineData("folderListRenameMenuItem", "Views/FormBuilders.cs", @"var rename = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
+    [InlineData("folderListRemove", "Views/FormBuilders.cs", @"var remove = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
     [InlineData("back", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewBackButton""")]
     [InlineData("forward", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewForwardButton""")]
     [InlineData("reload", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewReloadButton""")]

@@ -189,6 +189,56 @@ public class MarksPoolRemovalUiTests
                     "the one left was not greyed again");
     }
 
+    /// <summary>
+    /// A folder's row, as on the Mac: a double-click opens Rename; its
+    /// right-click menu holds Rename… and Remove, without Remove for a folder
+    /// the course needs; the Menu key opens it on the row with the keyboard,
+    /// and Remove takes that row away though another is selected.
+    /// </summary>
+    [UiFact]
+    public void AFoldersRowHasAMenuAndADoubleClickRenames()
+    {
+        const string list = "Shared folders (all sections)";
+        string rename(string name) => $"rowMenuRename:{list}:{name}";
+        string remove(string name) => $"rowMenuRemove:{list}:{name}";
+        using var app = new DrivenApp(courses => WriteCourse(courses, config =>
+        {
+            config["graded_folders"] = new JsonArray("Tasks");
+            config["include_curriculum_coverage"] = new JsonObject { ["sections"] = new JsonObject { ["section1"] = true } };
+        }));
+        app.SelectCourse(Code);
+        AutomationElement Row(string name) => app.ShowInCourseSettings($"row:{list}:{name}", name);
+        void MenuCloses(string id) => Assert.True(Retry.WhileFalse(() => app.FindOrNull(id, TimeSpan.Zero) is null, TimeSpan.FromSeconds(10)).Result, "the menu stayed open");
+
+        AutomationElement concepts = Row("Concepts");
+        app.BringToFront();
+        FlaUI.Core.Input.Mouse.DoubleClick(DrivenApp.MiddleOf(concepts, app.Window.BoundingRectangle));
+        Assert.Equal("Concepts", app.Find("renameField", "the Rename sheet's box").AsTextBox().Text);
+        MenuBar.CloseDialog(app);
+
+        app.RightClickMiddleOf(Row("Tasks"));
+        app.Find(rename("Tasks"), "Rename… on the folder the course needs");
+        app.AssertAbsent(remove("Tasks"), "Remove on the folder the course needs");
+        DrivenApp.PressMenuItem(app.Find(rename("Tasks"), "Rename…"));
+        Assert.Equal("Tasks", app.Find("renameField", "the Rename sheet's box").AsTextBox().Text);
+        MenuBar.CloseDialog(app);
+
+        Row("Thinking Tasks").AsListBoxItem().Select();
+        app.BringToFront();
+        Row("Concepts").Focus();
+        FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.APPS);
+        app.Find(rename("Concepts"), "Rename… from the Menu key");
+        DrivenApp.PressMenuItem(app.Find(remove("Concepts"), "Remove from the Menu key"));
+        MenuCloses(remove("Concepts"));
+        string configPath = Path.Combine(app.WorkspacePath, "courses", Code, "course_config.json");
+        string Listed()
+        {
+            try { return JsonNode.Parse(File.ReadAllText(configPath))!["shared_folders"]!.ToJsonString(); }
+            catch (Exception error) when (error is IOException or System.Text.Json.JsonException) { return "not readable now"; }
+        }
+        Assert.True(Retry.WhileFalse(() => Listed() == """["Tasks","Thinking Tasks"]""", TimeSpan.FromSeconds(15)).Result, "after Remove the file lists " + Listed());
+    }
+
     /// <summary>The same settings, however Undo spells the lines it puts back; false while a write holds the file.</summary>
     private static bool Holds(string path, string settings)
     {

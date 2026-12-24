@@ -30,6 +30,23 @@ public class ListTablesSourceTests
         Assert.Contains("list.SelectionChanged += (_, _) => GreyRemove();", source);
     }
 
+    /// <summary>A row's menu and a double-click, the mac's: Remove left out for what the course needs (specialNames.neededItemsAreGreyed), through the one removal path.</summary>
+    [Fact]
+    public void ARowHasTheMacsMenuAndADoubleClickRenames()
+    {
+        string source = FormBuilders().Replace("\r\n", "\n");
+        Assert.Contains("entry.ContextFlyout = RowMenu(item, display);", source);
+        // Drawn after the row is known to be needed, or Remove would be offered on it.
+        Assert.True(source.IndexOf("neededAsDrawn.Add(item);", StringComparison.Ordinal)
+                    < source.IndexOf("entry.ContextFlyout = RowMenu(item, display);", StringComparison.Ordinal), "the menu is made before the row's protection is known");
+        Assert.Contains("bool canRemove = !neededAsDrawn.Contains(item);", source);
+        Assert.Contains("if (canRemove)\n            {\n                if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());", source);
+        Assert.Contains("rename.Click += (_, _) => onRenameRequested(item);", source);
+        Assert.Contains("remove.Click += (_, _) => Remove(item);", source);
+        Assert.Contains("list.DoubleTapped += (_, args) =>", source);
+        Assert.Contains("if (at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return;", source);
+    }
+
     /// <summary>A removal asks nothing; a row that became needed says nothing and is drawn again (specialNames.neededItemsAreGreyed).</summary>
     [Fact]
     public void ARemovalAsksNothingAndANeededRowSaysNothing()

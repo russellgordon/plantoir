@@ -1926,7 +1926,8 @@
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
    "windows": {
-    "none": "A folder list has no right-click menu."
+    "label": "Rename\u2026",
+    "file": "windows-app/Plantoir/Views/FormBuilders.cs"
    }
   },
   "folderRenameSheetNewName": {
@@ -1955,7 +1956,8 @@
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
    "windows": {
-    "none": "A folder list has no right-click menu."
+    "label": "Remove",
+    "file": "windows-app/Plantoir/Views/FormBuilders.cs"
    }
   },
   "specialFoldersLink": {
