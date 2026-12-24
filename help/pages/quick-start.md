@@ -41,6 +41,10 @@ This page takes you from an empty folder to a class website that you can read in
 Plantoir needs a Mac with Apple silicon and macOS 15.7.7 or later. Download Plantoir from [plantoir.app](https://plantoir.app), open the download, and drag Plantoir into your Applications folder.
 {{/mac}}
 
+{{windows}}
+Plantoir needs a PC with Windows 10 or 11, 64-bit. Download the installer from [plantoir.app](https://plantoir.app) and run it.
+{{/windows}}
+
 {{assistant}}
 An assistant is optional, and nothing on this page uses one. If you want one later, [Apply for GitHub's education benefits](page:github-education) is one place to start.
 {{/assistant}}

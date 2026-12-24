@@ -35,9 +35,15 @@ alt: The sheet that renames the unit word, saying how many class pages and links
 
 5. Press {{control:unitWordRenameSheetRenameButton}}. Plantoir saves a backup of the whole course first, then renames the pages.
 
+{{mac}}
 The sheet explains what the rename does:
 
 {{say:shared-rules#specialNames.renameUnitWord.explanation}}
+{{/mac}}
+
+{{windows}}
+The dialog explains what the rename does. Every class page on this {{machine}} is renamed, in every section, and your pages' links are pointed at the new names. It happens straight away. To change it back, rename it again. The backup of the whole course, saved first, is a last resort.
+{{/windows}}
 
 When it has finished, Plantoir says what the word is now, and how many pages and links it changed.
 

@@ -25,7 +25,13 @@ A working folder can be in a folder that iCloud Drive, Dropbox, OneDrive, Google
 
 ## When you choose a synced folder
 
+{{mac}}
 When you choose a synced folder as your working folder, Plantoir stops at the folder picker. It shows the folder's path, then a line that names the service the folder is kept in sync with. Under that it explains, in this order:
+{{/mac}}
+
+{{windows}}
+When you choose a synced folder as your working folder, Plantoir asks before it opens the folder. The question shows the folder's path, then a line that names the service the folder is kept in sync with. Under that it explains, in this order:
+{{/windows}}
 
 - Your notes are not moved:
   {{say:shared-rules#cloudSyncedFolders.wording.notesStayPut}}
@@ -42,13 +48,25 @@ Then choose one of the two buttons:
 - {{control:syncedFolderUseThisFolderAnywayButton}} carries on with the folder.
 - {{control:syncedFolderChooseADifferentFolderButton}} lets you pick another.
 
+{{mac}}
 Neither button is the default, so pressing Return chooses neither.
+{{/mac}}
+
+{{windows}}
+The question opens with {{control:syncedFolderChooseADifferentFolderButton}} ready, so pressing Enter chooses that button. Pressing Escape chooses it too.
+{{/windows}}
 
 Plantoir remembers that you went ahead with that folder and does not ask about it again. If you rename or move the folder, it asks again.
 
 ## When a folder you already use is synced
 
+{{mac}}
 A folder can become synced after you set it up. You may have moved it into iCloud Drive, or turned on Desktop & Documents in iCloud.
+{{/mac}}
+
+{{windows}}
+A folder can become synced after you set it up. You may have moved it into a folder that OneDrive, or another service, keeps in sync.
+{{/windows}}
 
 When Plantoir opens such a folder, it shows a notice inside the window, above the line that names the working folder. It is never a dialog. The notice names the service and says:
 
@@ -58,8 +76,15 @@ When Plantoir opens such a folder, it shows a notice inside the window, above th
 
 ## Where to keep a working folder
 
+{{mac}}
 - To avoid the slow moments, keep the working folder inside your home folder, somewhere that is not synced.
 - A working folder must be inside your home folder in any case. See [Choose or change the working folder](page:working-folder).
+{{/mac}}
+
+{{windows}}
+- To avoid the slow moments, keep the working folder somewhere that is not synced.
+- See [Choose or change the working folder](page:working-folder) for which folders can be used.
+{{/windows}}
 
 {{mac}}
 On a Mac with Desktop & Documents in iCloud, the Desktop is synced.

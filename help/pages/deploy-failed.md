@@ -87,6 +87,12 @@ Press {{control:folderNotOpenedShowInFinder}} in the sheet, which shows the fold
 {{say:shared-rules#folderNotOpened.words.advice.mac}}
 {{/mac}}
 
+{{windows}}
+Press {{control:folderNotOpenedShowInFinder}}, which shows the folder in File Explorer. Then do what Plantoir says there:
+
+{{say:shared-rules#folderNotOpened.words.advice.windows}}
+{{/windows}}
+
 ## A file too large for Cloudflare Pages
 
 Cloudflare Pages refuses any single file bigger than 25 MB, and the section is not deployed there. The section's {{control:problemsTab}} tab names the file, in a row of the kind {{control:problemsTabKindFileTooLarge}}. Shorten or compress the file. Or deploy the section to Netlify, which allows larger files.

@@ -271,7 +271,7 @@ public sealed partial class AssistWorkspace
                 // Every page put back: said as such, with the page in the way
                 // and Try Again (#1068, drawing 26).
                 var notMade = SaveThatStopped.For(error, new SaveThatStopped.Change.MadeReady(ReferenceCourse.ShownCode(course), section),
-                                                  course.Configuration.ClassNoun, _folder, ProgramsOfATest);
+                                                  course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest);
                 return NotDone("writeFailed", notMade?.AsSentences ?? NothingWasChanged(error)) with
                 {
                     SaveStopped = notMade, CopyForTryAgain = backup,

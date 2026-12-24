@@ -66,6 +66,10 @@ While Plantoir is still making the website, before it shows, {{control:cancel}} 
 The Escape key and Command-Period press {{control:cancel}} as well, until the website shows. While you are typing in a box, they belong to the box.
 {{/mac}}
 
+{{windows}}
+The Escape key presses {{control:cancel}} as well, until the website shows. While you are typing in a box, the key belongs to the box.
+{{/windows}}
+
 Deploying the section also stops its preview.
 
 ## Choose where a preview opens
@@ -78,11 +82,19 @@ A preview opens on the website's front page. You can have it open on the page yo
 {{picture:preview-3}}
 alt: The Preview pane of Settings, with the two choices for where a preview opens.
 
+{{mac}}
 To do the other one once, hold Option as you press {{control:previewButton}}. The pane says:
 
 {{say:shared-rules#previewStartPage.wording.optionNote}}
 
 With the front page as your setting, the other name is {{control:previewAtLastViewed}} ({{key:previewAtLastViewedMenu}}).
+{{/mac}}
+
+{{windows}}
+To do the other one once, hold Alt as you press {{control:previewButton}} in the toolbar. The button changes its name while Alt is held, so it always says what will happen.
+
+The Section menu has both commands. With the front page as your setting, the second one is {{menu:previewAtLastViewedMenu}}.
+{{/windows}}
 
 Plantoir remembers the last page for each section, and keeps it when you quit. Only pages you click to in Plantoir's own window count. A page you opened in your web browser does not. If the remembered page no longer exists, the preview opens on the front page.
 

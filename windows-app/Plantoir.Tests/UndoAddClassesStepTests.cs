@@ -169,7 +169,7 @@ public sealed class UndoAddClassesStepTests : IDisposable
 
         var refused = Assert.Throws<AssistRefusal>(() => workspace.ApplyAddClasses(plan));
 
-        Assert.StartsWith("The class was not added. Nothing was changed. Could not be saved: Unit 1, Day ", refused.Message);
+        Assert.StartsWith("The classes were not added. Nothing was changed. Could not be saved: Unit 1, Day ", refused.Message);
         Assert.False(Directory.Exists(ClassFolder), "the refused step left the class folder behind");
     }
 
