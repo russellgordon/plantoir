@@ -280,10 +280,12 @@ public sealed partial class MainWindow : Window
 
         // #489: a menu change or the assistant's work on a section greys the
         // Section menu's functions in every window. Static, so let go on close.
+        // Several at once are one redraw (#1152).
+        var menuRedraw = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
+                                        () => { if (!IsClosed) ApplyMenuEnablement(); });
         void ActivityChanged()
         {
-            if (IsClosed) return;
-            DispatcherQueue.TryEnqueue(() => { if (!IsClosed) ApplyMenuEnablement(); });
+            if (!IsClosed) menuRedraw.Ask();
         }
         SectionMenuActivity.Changed += ActivityChanged;
         AssistActivity.Changed += ActivityChanged;

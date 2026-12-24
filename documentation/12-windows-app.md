@@ -413,6 +413,7 @@ computing its own path (see "The flags the app answers"):
 |---|---|
 | `builds\<folder id>\` | Built websites, OUTSIDE the working folder. `<CODE>\section<N>\public` is the built site; `work\<CODE>\section<N>` is the Quartz project a preview serves from. Each `builds\<id>\` also holds `working-folder.txt`, naming the working folder it belongs to; at launch the app deletes any builds folder whose named working folder is under the home folder and the system says is NOT THERE (error 2 or 3) — never one that is merely unreachable. |
 | `Logs\` | The activity trail — the breadcrumb file a problem report gathers. Beside it, one `<task name>.log` per scheduled deploy (#860): everything each run's build and deploys printed, added to by every run and removed by nothing, as the Mac's is. Not part of a problem report. |
+| `lease-notice\` | One empty file, `changed`, touched whenever a program takes or gives back a hold on a course, so every open window looks again (#1152). |
 | `scheduled\` | The wrapper script each scheduled deploy runs. |
 | `scheduled\pending\` | Sentinels a finished scheduled deploy leaves for the app to pick up next time it runs. |
 | `scheduled\unanswered\` | One note per section, left when a scheduled publish stopped because it needed an answer nobody was there to give. Its own folder, not `pending\`, because `ScheduledDeployCompletion.ConsumePendingFrom` deletes every file it touches, parsed or not. |
@@ -1123,15 +1124,31 @@ notification).
   process, and `AssistWorkspace.Deploy` holds that lease beside its build lease; a
   build alone greys neither. A press that meets a deploy begun since the drawing is
   answered by `linksChecklist.wording.deployUnderWay`.
-- **Another program's deploy is followed live** (#1152, `LeaseWatcher`, one per
-  working folder shown). A `FileSystemWatcher` on `courses` and what is inside it,
-  for `*.lease` only, plus the end of each process that holds a lease (a program
-  that was ended leaves its file behind). `LeaseWatcher.Changed` means "ask again":
-  the page (Preview, Deploy, Review…), every window's menu bar, an open right-click
-  menu and Copy a Page read the leases afresh. A window coming to the front looks
-  again (`LookAgain`), which also begins a watch that could not be begun before.
-  `courses` rather than `courses\.internal\activity`: that folder may not exist yet,
-  and Plantoir must not make it. No timer.
+- **Another program's deploy is followed live** (#1152, `LeaseWatcher`). Whoever
+  writes or removes a lease then touches one file in Plantoir's own folder,
+  `lease-notice\changed` (`LeaseNotice`, called by `LeaseFiles.Write` and `Remove`,
+  the one way every Plantoir program does either). One `FileSystemWatcher` on that
+  folder tells every open Plantoir, which reads the leases of each folder it shows;
+  it also follows the end of each process that holds a lease, since a program that
+  was ended leaves its file behind and gives no notice. `LeaseWatcher.Changed` means
+  "ask again": the page (Preview, Deploy, Review…), every window's menu bar, an open
+  right-click menu and Copy a Page read the leases afresh. A burst is one look and
+  one redraw (`RedrawOnce`). A window coming to the front looks again (`LookAgain`),
+  which also listens again if that had failed. No timer.
+  - **Nothing in the teacher's folder is held open.** A watch on `courses`, the first
+    build, was a handle inside the working folder, and Windows refuses to rename or
+    move a folder while anything below it is open: File Explorer would have refused
+    for the working folder and every folder above it, all the time a window showed
+    it. For the same reason the window's own `plantoir-mcp` is started in ITS folder,
+    not the teacher's (`McpClient.ServerStartInfo`).
+  - **The listener makes the file; a writer only touches it.** Under a packaged
+    (MSIX) assistant, Windows keeps a file newly made in `AppData` private to that
+    package, and changes to a file already there reach the real one
+    (learn.microsoft.com, "Understanding how packaged desktop apps run on Windows").
+  - **A launcher that takes leases of its own** (`deploy.ps1`, #956) must touch the
+    same file under `$env:LOCALAPPDATA`; `LeaseNoticeTests` fails until it does. It
+    is not told of `--state-dir`, so a redirected run hears it only on coming to the
+    front.
 - **Preview** is greyed by it with "Available once deploy completed"
   (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on every
   section of the course until a Windows lease names its sections (#868).

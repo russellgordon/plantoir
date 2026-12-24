@@ -5,7 +5,8 @@ namespace Plantoir.Core.Assist;
 /// course's work lease (<see cref="WorkLease"/>) and an import's
 /// (<c>ReferenceStaging</c>). A lease left behind names a live process, so
 /// every other program would see the course as in use until that Plantoir
-/// closed (the same kind of fault as #1120).
+/// closed (the same kind of fault as #1120). Each writing and each removal is
+/// told to every open Plantoir (<see cref="LeaseNotice"/>, #1152).
 /// </summary>
 internal static class LeaseFiles
 {
@@ -59,6 +60,7 @@ internal static class LeaseFiles
             StillToRemove.Remove(path);
             write();
         }
+        LeaseNotice.Say();
     }
 
     /// <summary>
@@ -70,13 +72,15 @@ internal static class LeaseFiles
     /// </summary>
     internal static void Remove(string path)
     {
+        bool gone;
         lock (Gate)
         {
-            if (IsGoneNow(path)) return;
+            gone = IsGoneNow(path);
             // Being tried already: those tries see to it.
-            if (!StillToRemove.Add(path)) return;
+            if (!gone && !StillToRemove.Add(path)) return;
         }
-        _ = Task.Run(() => TryAgain(path));
+        if (gone) LeaseNotice.Say();
+        else _ = Task.Run(() => TryAgain(path));
     }
 
     private static async Task TryAgain(string path)
@@ -86,15 +90,16 @@ internal static class LeaseFiles
             for (int attempt = 1; attempt <= MoreTries; attempt++)
             {
                 await Task.Delay(PauseBeforeEach).ConfigureAwait(false);
+                bool gone;
                 lock (Gate)
                 {
                     if (!StillToRemove.Contains(path)) return;
-                    if (IsGoneNow(path) || attempt == MoreTries)
-                    {
-                        StillToRemove.Remove(path);
-                        return;
-                    }
+                    gone = IsGoneNow(path);
+                    if (gone || attempt == MoreTries) StillToRemove.Remove(path);
                 }
+                if (!gone) continue;
+                LeaseNotice.Say();
+                return;
             }
         }
         finally { OfATest.Value?.TriesEnded?.Invoke(); }

@@ -256,6 +256,7 @@ public sealed partial class SectionDetailView : UserControl
         _window = window;
         _course = course;
         _sectionNumber = sectionNumber;
+        _leasesRedraw = new RedrawOnce(draw => DispatcherQueue?.TryEnqueue(() => draw()) ?? false, DrawWhatTheLeasesHold);
         _folderThisSectionRegisteredIn = window.Workspace.WorkspacePath;
         // On the interface thread, so a run made here binds its runner to it.
         _deployRun = SectionRuns.Deploy(_folderThisSectionRegisteredIn, course.Code, sectionNumber);
@@ -693,16 +694,17 @@ public sealed partial class SectionDetailView : UserControl
     /// <summary>
     /// Raised on a pool thread (#1152): what another program holds can have
     /// changed. Preview, Deploy and Review… are drawn again on this view's own,
-    /// and the menu after the buttons it reads.
+    /// and the menu after the buttons it reads; several at once are one redraw.
     /// </summary>
-    private void OnLeasesChanged()
+    private void OnLeasesChanged() => _leasesRedraw.Ask();
+
+    private readonly RedrawOnce _leasesRedraw;
+
+    private void DrawWhatTheLeasesHold()
     {
-        DispatcherQueue?.TryEnqueue(() =>
-        {
-            if (_isTornDown) return;
-            RefreshChrome();
-            _window.ApplyMenuEnablement();
-        });
+        if (_isTornDown) return;
+        RefreshChrome();
+        _window.ApplyMenuEnablement();
     }
 
     /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>

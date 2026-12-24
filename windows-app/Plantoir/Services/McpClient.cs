@@ -51,7 +51,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         // list_courses carries no How I Teach line (#340,
         // howITeachPage.listCoursesLine) — the local assistant neither reads
         // nor drafts that page.
-        var info = ServerStartInfo(serverPath, workspacePath);
+        var info = ServerStartInfo(serverPath);
         foreach (string argument in new[] { "--folder", workspacePath, "--course", courseCode })
             info.ArgumentList.Add(argument);
         info.Environment[Plantoir.Core.Assist.AssistWorkspace.LocalWindowVariable] = "1";
@@ -78,7 +78,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     public static async Task<McpClient?> StartForTheMenu(string serverPath, string workspacePath,
                                                          CancellationToken cancellation = default)
     {
-        var info = ServerStartInfo(serverPath, workspacePath);
+        var info = ServerStartInfo(serverPath);
         foreach (string argument in new[] { "--folder", workspacePath })
             info.ArgumentList.Add(argument);
         info.Environment[Plantoir.Core.Assist.AssistWorkspace.SurfaceVariable] = "menu";
@@ -91,12 +91,16 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         public void Dispose() { }
     }
 
-    private static ProcessStartInfo ServerStartInfo(string serverPath, string workspacePath)
+    private static ProcessStartInfo ServerStartInfo(string serverPath)
     {
         var info = new ProcessStartInfo
         {
             FileName = serverPath,
-            WorkingDirectory = workspacePath,
+            // Its own folder, never the teacher's (#1152): a program keeps the
+            // folder it works in open, and Windows would refuse to rename that
+            // one, or any above it, for as long as the server ran. The server
+            // is told the working folder in its arguments.
+            WorkingDirectory = Path.GetDirectoryName(serverPath) ?? "",
             CreateNoWindow = true,
             UseShellExecute = false,
             RedirectStandardInput = true,

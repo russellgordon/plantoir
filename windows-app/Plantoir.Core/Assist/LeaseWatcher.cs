@@ -18,16 +18,20 @@ namespace Plantoir.Core.Assist;
 /// may have drawn a lease between two looks that both missed it, and its
 /// button would stay grey.</para>
 ///
-/// <para>Two events, no clock. A lease file made, written or taken away in
-/// <c>courses\.internal\activity</c>; and the end of a process that holds one,
-/// since a program that was ended leaves its file behind and nothing in the
-/// folder changes. The watch is on <c>courses</c> with what is inside it, for
-/// files named <c>*.lease</c> only: the folders below may not exist yet, and
-/// are never made here.</para>
+/// <para>Two events, no clock. The notice every program gives once it has
+/// written or taken away a lease (<see cref="LeaseNotice"/>), heard once for
+/// all the folders shown, each of which is then looked at; and the end of a
+/// process that holds a lease, since a program that was ended leaves its file
+/// behind and gives no notice.</para>
 ///
-/// <para>A folder that cannot be watched, and a process this account may not
-/// open, leave what there was before: a window coming to the front looks again
-/// (<see cref="LookAgain"/>).</para>
+/// <para>NOTHING IN THE TEACHER'S FOLDER IS HELD OPEN between two looks. A
+/// watch on <c>courses</c> would be the plain way, and Windows would then
+/// refuse to rename or move the working folder, or any folder above it, for as
+/// long as a window showed it.</para>
+///
+/// <para>A notice that cannot be listened for, one given under another account,
+/// and a process this account may not open, leave what there was before: a
+/// window coming to the front looks again (<see cref="LookAgain"/>).</para>
 /// </remarks>
 public static class LeaseWatcher
 {
@@ -40,10 +44,14 @@ public static class LeaseWatcher
     /// </summary>
     public static event Action? Changed;
 
+    /// <summary>Never held while a working folder is read: a window opening or closing takes it.</summary>
     private static readonly object Gate = new();
 
     /// <summary>One watch for each working folder shown, however many windows show it. Under <see cref="Gate"/>.</summary>
     private static readonly List<FolderWatch> Watches = new();
+
+    /// <summary>The watch for the notice, in Plantoir's own folder; there while any folder is shown. Under <see cref="Gate"/>.</summary>
+    private static FileSystemWatcher? _notices;
 
     // ---- Functions -------------------------------------------------------------------
 
@@ -68,12 +76,58 @@ public static class LeaseWatcher
         return new Hold(watch);
     }
 
-    /// <summary>A window came to the front: every folder is looked at again, and one that could not be watched is tried again.</summary>
+    /// <summary>A window came to the front: every folder is looked at again, and the notice listened for again if that had failed.</summary>
     public static void LookAgain()
     {
         List<FolderWatch> watches;
         lock (Gate) watches = new List<FolderWatch>(Watches);
         foreach (FolderWatch watch in watches) watch.LookSoon();
+    }
+
+    /// <summary>Begins listening for the notice, unless it is listened for already or no folder is shown any more.</summary>
+    private static void ListenForTheNotice()
+    {
+        lock (Gate)
+        {
+            if (Watches.Count == 0) return;
+            FileSystemWatcher? notices = null;
+            try
+            {
+                // Each time: a file somebody removed is there again for the next notice.
+                LeaseNotice.MakeItsFile();
+                if (_notices is not null) return;
+                notices = new FileSystemWatcher(LeaseNotice.Folder, LeaseNotice.FileName) { NotifyFilter = NotifyFilters.LastWrite };
+                notices.Changed += (_, _) => LookAgain();
+                notices.Error += ListeningFailed;
+                notices.EnableRaisingEvents = true;
+                _notices = notices;
+            }
+            catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException or Win32Exception)
+            {
+                notices?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Too many notices at once to be told of each: the listening goes on, and
+    /// the leases are looked at. Any other failure ended it (the folder went
+    /// away): it is begun again when a window next comes to the front, never at
+    /// once, or a folder that cannot be watched would be tried for ever.
+    /// </summary>
+    private static void ListeningFailed(object sender, ErrorEventArgs args)
+    {
+        if (args.GetException() is InternalBufferOverflowException)
+        {
+            LookAgain();
+            return;
+        }
+        lock (Gate)
+        {
+            if (!ReferenceEquals(sender, _notices)) return;
+            _notices?.Dispose();
+            _notices = null;
+        }
     }
 
     private static void Raise()
@@ -101,6 +155,11 @@ public static class LeaseWatcher
                 watch.Windows -= 1;
                 if (watch.Windows > 0) return;
                 Watches.Remove(watch);
+                if (Watches.Count == 0)
+                {
+                    _notices?.Dispose();
+                    _notices = null;
+                }
             }
             watch.Stop();
         }
@@ -115,101 +174,92 @@ public static class LeaseWatcher
         /// <summary>How many windows show the folder. Under <see cref="Gate"/>.</summary>
         public int Windows;
 
-        /// <summary>Holds everything below.</summary>
+        /// <summary>Holds everything below. Never held while the folder is read: <see cref="Stop"/> takes it on a window's thread, and a drive may be slow to answer.</summary>
         private readonly object _own = new();
-
-        private FileSystemWatcher? _files;
 
         /// <summary>The programs holding a lease here, by process id, each followed to its end.</summary>
         private readonly Dictionary<int, Process> _holders = new();
+
+        private bool _looking;
+
+        /// <summary>Asked for since the look under way began: one more look answers all of them.</summary>
+        private bool _lookOnceMore;
 
         private bool _stopped;
 
         // ---- Functions ---------------------------------------------------------------
 
-        /// <summary>Looks on a pool thread: neither a window nor the watcher's own thread waits for a disk.</summary>
-        public void LookSoon() => _ = Task.Run(Look);
+        /// <summary>Looks on a pool thread, one look at a time: neither a window nor whoever gave the notice waits for a disk.</summary>
+        public void LookSoon()
+        {
+            lock (_own)
+            {
+                if (_stopped) return;
+                if (_looking)
+                {
+                    _lookOnceMore = true;
+                    return;
+                }
+                _looking = true;
+            }
+            _ = Task.Run(LookUntilNothingIsNew);
+        }
 
         public void Stop()
         {
             lock (_own)
             {
                 _stopped = true;
-                _files?.Dispose();
-                _files = null;
                 foreach (Process holder in _holders.Values) holder.Dispose();
                 _holders.Clear();
             }
         }
 
+        private void LookUntilNothingIsNew()
+        {
+            while (true)
+            {
+                Look();
+                lock (_own)
+                {
+                    if (_stopped || !_lookOnceMore)
+                    {
+                        _looking = false;
+                        return;
+                    }
+                    _lookOnceMore = false;
+                }
+            }
+        }
+
         private void Look()
         {
+            // Listened for before the leases are read, so one taken in between is seen by one or the other.
+            ListenForTheNotice();
+            HashSet<int>? holding = WhoHoldsALease();
             lock (_own)
             {
                 if (_stopped) return;
-                // Watched before it is read, so a lease taken in between is seen by one or the other.
-                WatchTheFiles();
-                FollowTheHolders();
+                if (holding is not null) FollowTheHolders(holding);
             }
             Raise();
         }
 
-        private void WatchTheFiles()
+        /// <summary>The other live programs with a lease here, by process id; null when the folder could not be read to the end.</summary>
+        private HashSet<int>? WhoHoldsALease()
         {
-            if (_files is not null) return;
-            FileSystemWatcher? files = null;
             try
             {
-                files = new FileSystemWatcher(Workspace.CoursesDirectory(WorkingFolderPath), "*.lease")
-                {
-                    IncludeSubdirectories = true,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                };
-                files.Created += (_, _) => LookSoon();
-                files.Changed += (_, _) => LookSoon();
-                files.Deleted += (_, _) => LookSoon();
-                files.Renamed += (_, _) => LookSoon();
-                files.Error += TheWatchFailed;
-                files.EnableRaisingEvents = true;
-                _files = files;
+                var holding = new HashSet<int>();
+                foreach (WorkLease.Other lease in WorkLease.LiveLeasesOfOthers(WorkingFolderPath)) holding.Add(lease.Pid);
+                return holding;
             }
-            catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException or Win32Exception)
-            {
-                files?.Dispose();
-            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
         }
 
-        /// <summary>
-        /// Too much changed at once to be told of each file: the watch goes on,
-        /// and the leases are looked at. Any other failure ended the watch (the
-        /// folder went away): it is begun again when a window next comes to the
-        /// front, never at once, or a drive that cannot be watched would be
-        /// tried for ever.
-        /// </summary>
-        private void TheWatchFailed(object sender, ErrorEventArgs args)
+        /// <summary>Follows each live holder to its end, and lets go of those that hold nothing now. Under <see cref="_own"/>.</summary>
+        private void FollowTheHolders(HashSet<int> holding)
         {
-            if (args.GetException() is InternalBufferOverflowException)
-            {
-                LookSoon();
-                return;
-            }
-            _ = Task.Run(() =>
-            {
-                lock (_own)
-                {
-                    if (!ReferenceEquals(sender, _files)) return;
-                    _files?.Dispose();
-                    _files = null;
-                }
-                Raise();
-            });
-        }
-
-        /// <summary>Follows each live holder to its end, and lets go of those that hold nothing now.</summary>
-        private void FollowTheHolders()
-        {
-            var holding = new HashSet<int>();
-            foreach (WorkLease.Other lease in WorkLease.LiveLeasesOfOthers(WorkingFolderPath)) holding.Add(lease.Pid);
             foreach (int followed in new List<int>(_holders.Keys))
             {
                 // An ended one goes too: its number may be another program's by now.

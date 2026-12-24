@@ -176,7 +176,9 @@ public class PreviewWhileDeployingTests : IDisposable
         Assert.Contains("CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code);", MethodIn(view, "    private void RefreshChrome("));
         Assert.Contains("LeaseWatcher.Changed += OnLeasesChanged;", MethodIn(view, "    private void OnLoaded("));
         Assert.Contains("LeaseWatcher.Changed -= OnLeasesChanged;", MethodIn(view, "    private void OnUnloaded("));
-        string heard = MethodIn(view, "    private void OnLeasesChanged(");
+        Assert.Contains("private void OnLeasesChanged() => _leasesRedraw.Ask();", view);
+        Assert.Contains("DrawWhatTheLeasesHold);", MethodIn(view, "    public SectionDetailView("));
+        string heard = MethodIn(view, "    private void DrawWhatTheLeasesHold(");
         int drawn = heard.IndexOf("RefreshChrome();", StringComparison.Ordinal);
         Assert.True(drawn >= 0 && heard.IndexOf("_window.ApplyMenuEnablement();", StringComparison.Ordinal) > drawn, "the menu is not set after the buttons it reads: " + heard);
 
