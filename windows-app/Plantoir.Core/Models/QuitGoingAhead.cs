@@ -19,9 +19,10 @@ public sealed class QuitGoingAhead
     // MARK: - Stored properties
 
     /// <summary>The app's one record.</summary>
-    public static QuitGoingAhead Shared { get; } = new(PreviewAgainPresses.Shared);
+    public static QuitGoingAhead Shared { get; } = new(PreviewAgainPresses.Shared, SectionCoverage.Shared);
 
     private readonly PreviewAgainPresses _presses;
+    private readonly SectionCoverage? _coverage;
 
     /// <summary>
     /// True from the moment a pass lets the quit go ahead until a pass takes
@@ -56,7 +57,11 @@ public sealed class QuitGoingAhead
 
     // MARK: - Initializer
 
-    public QuitGoingAhead(PreviewAgainPresses presses) => _presses = presses;
+    public QuitGoingAhead(PreviewAgainPresses presses, SectionCoverage? coverage = null)
+    {
+        _presses = presses;
+        _coverage = coverage;
+    }
 
     // MARK: - Functions
 
@@ -111,11 +116,12 @@ public sealed class QuitGoingAhead
 
         // MARK: - Functions
 
-        /// <summary>Past the question: the quit goes ahead, and every repair's Preview Again is abandoned.</summary>
+        /// <summary>Past the question: the quit goes ahead, and every repair's Preview Again, and every Make the Map (Again) not yet launched, is abandoned.</summary>
         public void GoAhead()
         {
             _quit.HasGoneAhead = true;
             _quit._presses.AbandonEvery();
+            _quit._coverage?.AbandonEveryRefresh();
         }
 
         public void TheCloseGoesThrough() => Ending = Ending.GoesThrough;

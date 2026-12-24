@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Services;
@@ -34,6 +36,12 @@ public sealed partial class SectionDetailView
     /// Coverage tab then says.
     /// </summary>
     private bool _previewIsInTheBrowser;
+
+    /// <summary>This page's own key in <see cref="SectionCoverage"/>: only its own leaving, or its own run's end, settles its press.</summary>
+    private readonly Guid _coverageOwner = Guid.NewGuid();
+
+    /// <summary>"The preview did not appear", which came while Coverage showed: raised when the teacher leaves the tab.</summary>
+    private string? _heldOnCoverage;
 
     /// <summary>The tab on screen.</summary>
     private SectionProblems.Tab ShownTab => SectionProblems.TabFor(_window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
@@ -71,13 +79,25 @@ public sealed partial class SectionDetailView
     {
         SectionCoverage.Shared.Changed -= OnCoverageChanged;
         SectionProblems.MarkerArrived -= OnAnyRunsMarker;
+        SectionKey key = SectionKey.For(_folderThisSectionRegisteredIn, _course.Code, _sectionNumber);
         if (!follow)
         {
+            // A press still waiting for the old preview starts nothing from a page that has gone.
+            if (_folderThisSectionRegisteredIn is { } leaving)
+                SectionCoverage.Shared.AbandonRefresh(leaving, _course.Code, _sectionNumber, _coverageOwner);
+            if (_heldOnCoverage is { } unsaid) SectionCoverage.Shared.HoldALateAlert(unsaid, key);
+            _heldOnCoverage = null;
             _coverageView?.LetGo();
             return;
         }
         SectionCoverage.Shared.Changed += OnCoverageChanged;
         SectionProblems.MarkerArrived += OnAnyRunsMarker;
+        if (SectionCoverage.Shared.TakeTheHeldLateAlert(key) is { } held)
+        {
+            // What the section's last page was holding for the teacher.
+            _heldOnCoverage = held;
+            DispatcherQueue?.TryEnqueue(RaiseWhatWaitedForCoverage);
+        }
         ReadTheCoverage();
     }
 
@@ -93,6 +113,8 @@ public sealed partial class SectionDetailView
         {
             _coverageView?.LookForObsidian();
             await SectionCoverage.Shared.ReloadAsync(folder, _course, _sectionNumber, afterThisRunsMarker);
+            // What the store does not hold can have moved too: Obsidian, another window's preview, another program's lease.
+            if (!_isTornDown && _coverageView is { Visibility: Visibility.Visible } showing) showing.Draw();
         }
         catch (Exception error) { App.LogDiagnostic($"Reading the coverage map of {_course.Code} Section {_sectionNumber}: {error.Message}"); }
     }
@@ -129,6 +151,7 @@ public sealed partial class SectionDetailView
             bool hadTheKeyboard = leaving.ContainsFocus();
             leaving.Visibility = Visibility.Collapsed;
             if (hadTheKeyboard) PreviewButton.Focus(FocusState.Programmatic);
+            DispatcherQueue?.TryEnqueue(RaiseWhatWaitedForCoverage);
             return;
         }
         if (_coverageView is { Visibility: Visibility.Visible } showing)
@@ -139,8 +162,7 @@ public sealed partial class SectionDetailView
         if (_window.Workspace.WorkspacePath is not { } folder) return;
         if (_coverageView is not { } tab)
         {
-            // Make the Map (Again) arrives with #811's last piece.
-            tab = new CoverageTabView(folder, _course.Code, _sectionNumber, WhatIsUnderWay, WhetherTheFolderWaits, OpenTheCode, makeAgain: null);
+            tab = new CoverageTabView(folder, _course.Code, _sectionNumber, WhatIsUnderWay, WhetherTheFolderWaits, OpenTheCode, MakeTheMapAgain);
             AutomationProperties.SetAutomationId(tab, "coverageTab");
             ContentArea.Children.Add(tab);
             _coverageView = tab;
@@ -154,11 +176,13 @@ public sealed partial class SectionDetailView
     /// <summary>What only this page knows of the facts the tab is drawn from.</summary>
     private CoverageTabDisplay.Facts WhatIsUnderWay()
     {
-        bool ownBuild = _previewRunner.IsRunning && _isWaitingForServer;
+        // From the start's own record, so a start still waiting for an old stop counts.
+        bool running = _previewRunner.IsRunning;
+        bool ownBuild = _previewBuildRecord is not null || (running && _isWaitingForServer);
         return new CoverageTabDisplay.Facts
         {
             OwnBuildRunning = ownBuild,
-            OwnBuildBeforeItsMap = ownBuild && _previewRunner.ProblemsMarker is null,
+            OwnBuildBeforeItsMap = ownBuild && (!running || _previewRunner.ProblemsMarker is null),
             Deploying = DeployIsUnderWay,
             OtherWindow = _lease is null && PreviewLeases.Active.Any(
                 lease => WorkingFolder.IsTheSame(lease.FolderPath, _window.Workspace.WorkspacePath)
@@ -168,12 +192,137 @@ public sealed partial class SectionDetailView
         };
     }
 
-    /// <summary>What greys Make the Map (Again) as it greys Preview, with the reason where there is one.</summary>
+    /// <summary>
+    /// What greys Make the Map (Again) as it greys Preview, with the reason
+    /// where there is one; and another program's preview or copy of the course,
+    /// which would refuse the build, with the refusal's own sentence.
+    /// </summary>
     private (bool Waits, string? Why) WhetherTheFolderWaits()
     {
         if (_window.Workspace.WorkspacePath is not { } folder) return (true, null);
         string? why = ToolchainReadiness.Refusal(folder) ?? CourseActivity.LongChangeMenuReason(folder, _course.Code);
+        if (why is null && WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, _course.Code, claim: null) is { } other)
+            why = CourseActivity.IsBeingDeployedElsewhere(folder, _course.Code) ? CourseActivity.AvailableOnceDeployCompleted
+                : other.Kind == WorkLease.Building ? SectionButtons.BuildingElsewhere(_course.Code)
+                : WorkLease.DeclinedInTheWindow(_course.Code, other.Kind);
         return (why is not null || CourseIsBeingCopied || ThisSectionIsBeingUndone, why);
+    }
+
+    // ---- Make the Map (Again) (refresh, sequenceRule) ----------------------------------
+
+    /// <summary>
+    /// The section's ordinary preview, started for the Coverage tab. Its
+    /// refusals are kept for the tab to say, and it launches only while the
+    /// press still holds.
+    /// </summary>
+    private sealed class StartForTheMap
+    {
+        /// <summary>Asked once, just before the launch: false when the page left or the app is quitting.</summary>
+        public required Func<bool> MayLaunch { get; init; }
+
+        /// <summary>The page last viewed, when a preview was up; null is the front page.</summary>
+        public StartPageRequest? OpensAt { get; init; }
+
+        /// <summary>Why the start was refused, in the sentence its dialog would have shown.</summary>
+        public string? Refusal { get; set; }
+    }
+
+    /// <summary>
+    /// The button: one background build of the section, through the start every
+    /// caller but the Preview button uses, so the question about today's class
+    /// is never asked. A preview that is up is stopped and waited for first,
+    /// and starts again at the page last viewed. The teacher stays on this tab.
+    /// </summary>
+    private async void MakeTheMapAgain()
+    {
+        if (_isTornDown || !IsLoaded || _window.Workspace.WorkspacePath is not { } folder) return;
+        bool APreviewIsUp() => _lease is not null || _previewRunner.IsRunning;
+        bool restarts = APreviewIsUp();
+        try
+        {
+            await SectionCoverage.Shared.MakeAgainAsync(
+                folder, _course, _sectionNumber, _coverageOwner, previewIsRunning: restarts,
+                aBuildIsRunning: APreviewIsUp,
+                stop: StopPreviewAsync,
+                // Not when a new start holds the lease: that one is a build.
+                waitForTheOldRun: () => _lease is null ? _previewRunner.WaitUntilFinished() : Task.CompletedTask,
+                start: mayLaunch => StartThePreviewForTheMapAsync(mayLaunch, atLastViewed: restarts));
+        }
+        catch (Exception error)
+        {
+            // The store has settled the press: the tab says the map could not be made.
+            App.LogDiagnostic($"Making the coverage map of {_course.Code} Section {_sectionNumber} again: {error}");
+        }
+    }
+
+    private async Task<CoverageStart> StartThePreviewForTheMapAsync(Func<bool> mayLaunch, bool atLastViewed)
+    {
+        var start = new StartForTheMap
+        {
+            MayLaunch = mayLaunch,
+            OpensAt = atLastViewed ? new StartPageRequest(AtLastViewed: true, FrontPageWasJustChanged: false) : null,
+        };
+        var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        RunTheAutomatedStart(decided, start);
+        bool began = await decided.Task is null;
+        return new CoverageStart(began, start.Refusal);
+    }
+
+    /// <summary>Whether a start's refusal is the tab's to say (<c>refusedReason</c>), so no dialog shows it.</summary>
+    private static bool SaidInTheTab(StartForTheMap? forTheMap, string sentence)
+    {
+        if (forTheMap is null) return false;
+        forTheMap.Refusal = sentence;
+        return true;
+    }
+
+    /// <summary>
+    /// This page's preview has stopped waiting for its site: it is served, or
+    /// the run ended, was stopped or was cancelled. A press its build was for
+    /// is settled from what is on the disk now. Names the folder this page was
+    /// built in, as every teardown does.
+    /// </summary>
+    private void NoteTheMapsBuildEnded()
+    {
+        if (_folderThisSectionRegisteredIn is { } folder)
+            SectionCoverage.Shared.NoteOwnRunEnded(folder, _course.Code, _sectionNumber, _coverageOwner);
+    }
+
+    // ---- What waits while Coverage shows (alertsWait) -----------------------------------
+
+    /// <summary>Whether "the preview did not appear" waits, because it came over the Coverage tab.</summary>
+    private bool WaitsForCoverage(string sentence)
+    {
+        if (!SectionTabBar.AlertsWait(ShownTab)) return false;
+        KeepForTheTeacher(sentence);
+        return true;
+    }
+
+    /// <summary>Kept here, or, when this page has gone, for the section's next one.</summary>
+    private void KeepForTheTeacher(string sentence)
+    {
+        if (_isTornDown)
+            SectionCoverage.Shared.HoldALateAlert(sentence, SectionKey.For(_folderThisSectionRegisteredIn, _course.Code, _sectionNumber));
+        else _heldOnCoverage = sentence;
+    }
+
+    /// <summary>The teacher left the Coverage tab: what waited is shown now, one at a time, each when the window's one dialog slot is free.</summary>
+    private async void RaiseWhatWaitedForCoverage()
+    {
+        try
+        {
+            while (_heldOnCoverage is not null)
+            {
+                await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
+                if (_isTornDown || !IsLoaded || SectionTabBar.AlertsWait(ShownTab) || _heldOnCoverage is not { } sentence) return;
+                _heldOnCoverage = null;
+                if (await ShowThePreviewDidNotAppearAsync(sentence)) continue;
+                KeepForTheTeacher(sentence);   // another dialog took the slot first
+                if (!DialogGate.IsOpen(EffectiveXamlRoot)) break;
+            }
+            if (!_isTornDown) await SayAFolderThatCouldNotBeOpenedAsync();
+        }
+        catch (Exception error) { App.LogDiagnostic($"Showing what waited for the Coverage tab: {error.Message}"); }
     }
 
     // ---- A click on a code (itemCases) ----------------------------------------------

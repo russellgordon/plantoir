@@ -84,7 +84,119 @@ public class SectionPageTabsTests
         Assert.DoesNotContain("File.", View);
     }
 
+    /// <summary>The press is abandoned before the page's preview is stopped, or the stop would settle it as a build that ended.</summary>
     [Fact]
-    public void ThePageLetsGoOfTheTabAsItLeaves() =>
-        Assert.Contains("FollowTheCoverage(false);", Body(Page, "    private void OnUnloaded("));
+    public void ThePageLetsGoOfTheTabAsItLeaves()
+    {
+        string leaving = Body(Page, "    private void OnUnloaded(");
+        int tab = leaving.IndexOf("FollowTheCoverage(false);", StringComparison.Ordinal);
+        Assert.True(tab >= 0 && tab < leaving.IndexOf("StopPreview();", StringComparison.Ordinal));
+        string follow = Body(Tabs, "    private void FollowTheCoverage(");
+        Assert.Contains("SectionCoverage.Shared.AbandonRefresh(leaving, _course.Code, _sectionNumber, _coverageOwner);", follow);
+        Assert.Contains("SectionCoverage.Shared.HoldALateAlert(unsaid, key)", follow);
+        Assert.Contains("SectionCoverage.Shared.TakeTheHeldLateAlert(key)", follow);
+    }
+
+    // ---- Make the Map (Again) ---------------------------------------------------------
+
+    /// <summary>The button reaches the store's one press, which starts the ordinary preview and never the Preview button's own way.</summary>
+    [Fact]
+    public void TheButtonMakesTheMapAgain()
+    {
+        Assert.Contains("_makeAgainButton.Click += (_, _) => _makeAgain();", View);
+        Assert.Contains("_makeButton.Click += (_, _) => _makeAgain();", View);
+        Assert.Contains("OpenTheCode, MakeTheMapAgain);", Body(Tabs, "    private void DrawTheCoverageTab("));
+        string press = Body(Tabs, "    private async void MakeTheMapAgain(");
+        Assert.Contains("await SectionCoverage.Shared.MakeAgainAsync(", press);
+        Assert.Contains("stop: StopPreviewAsync,", press);
+        Assert.Contains("StartThePreviewForTheMapAsync(mayLaunch, atLastViewed: restarts)", press);
+        Assert.Contains("catch (Exception error)", press);
+        Assert.Contains("RunTheAutomatedStart(decided, start);", Body(Tabs, "    private async Task<CoverageStart> StartThePreviewForTheMapAsync("));
+        // The teacher stays on the tab, and is asked nothing about today's class.
+        foreach (string forbidden in new[] { "PressPreviewAsync(", "OfferTodaysClassAsync(", "ShowTab(", "SectionProblems.Show(" })
+            Assert.DoesNotContain(forbidden, Tabs);
+    }
+
+    /// <summary><c>sequenceRule</c>: whether the press still holds is asked straight before the launch, with nothing awaited between.</summary>
+    [Fact]
+    public void ThePressIsAskedStraightBeforeTheLaunch()
+    {
+        string start = Body(Page, "    private async void RunTheAutomatedStart(");
+        int asked = start.IndexOf("if (forTheMap is not null && !forTheMap.MayLaunch())", StringComparison.Ordinal);
+        int launched = start.IndexOf("_previewRunner.Run(", StringComparison.Ordinal);
+        Assert.True(asked > start.IndexOf("TheParkedStartStillBelongs(", StringComparison.Ordinal) && launched > asked);
+        Assert.DoesNotContain("await ", start[asked..launched]);
+    }
+
+    /// <summary><c>alertsWait</c>: every refusal of the tab's own start is kept for the tab before its dialog could be shown.</summary>
+    [Fact]
+    public void TheTabSaysItsOwnStartsRefusal()
+    {
+        string start = Body(Page, "    private async void RunTheAutomatedStart(");
+        foreach (string dialog in new[] { "await ShowPreviewRefusal(renaming);", "await _window.RefusedWhileTheFolderIsGettingReady(",
+                                          "await ShowPreviewRefusal(refusal);", "await ShowPreviewRefusal(declined);" })
+        {
+            int shown = start.IndexOf(dialog, StringComparison.Ordinal);
+            Assert.True(shown > 0, "no " + dialog);
+            string before = start[..shown].TrimEnd();
+            string line = before[(before.LastIndexOf('\n') + 1)..].Trim();
+            Assert.StartsWith("if (SaidInTheTab(forTheMap, ", line);
+            Assert.EndsWith(")) return;", line);
+        }
+        Assert.Contains("RefusedWhileThisSectionDeploys(workspacePath, forTheMap)", start);
+        string deploying = Body(Page, "    private async Task<bool> RefusedWhileThisSectionDeploys(");
+        int said = deploying.IndexOf("if (SaidInTheTab(forTheMap, sentence)) return true;", StringComparison.Ordinal);
+        Assert.True(said >= 0 && said < deploying.IndexOf("new ContentDialog", StringComparison.Ordinal));
+        // A run that could not start is known at once, and never reaches the wait, which has a dialog.
+        int problem = start.IndexOf("forTheMap.Refusal = problem;", StringComparison.Ordinal);
+        Assert.True(problem > 0 && problem < start.IndexOf("await WaitForPreviewServer(", StringComparison.Ordinal));
+    }
+
+    /// <summary>However this page's build ends, a press waiting for it is settled, after the wait and the lease have gone.</summary>
+    [Fact]
+    public void EveryEndOfTheBuildSettlesThePress()
+    {
+        foreach (string method in new[] { "    private void AbandonWait(", "    private void CancelPreview(", "    private void StopPreview(",
+                                          "    private async Task StopPreviewAndWaitAsync(", "    private async Task OpenTheSiteAsync(" })
+        {
+            string body = Body(Page, method);
+            int over = body.LastIndexOf("_isWaitingForServer = false;", StringComparison.Ordinal);
+            int settled = body.LastIndexOf("NoteTheMapsBuildEnded();", StringComparison.Ordinal);
+            Assert.True(over >= 0 && settled > over, method);
+        }
+        string settles = Body(Tabs, "    private void NoteTheMapsBuildEnded(");
+        Assert.Contains("NoteOwnRunEnded(folder, _course.Code, _sectionNumber, _coverageOwner)", settles);
+        Assert.DoesNotContain("_window", settles);
+    }
+
+    /// <summary><c>alertsWait</c>: neither late alert comes up over the tab, and both do as the teacher leaves it.</summary>
+    [Fact]
+    public void WhatABuildRaisesWaitsWhileCoverageShows()
+    {
+        string gaveUp = Body(Page, "    private async Task GiveUpOnThePreview(");
+        int waits = gaveUp.IndexOf("if (WaitsForCoverage(sentence)) return;", StringComparison.Ordinal);
+        Assert.True(waits >= 0 && waits < gaveUp.IndexOf("await ShowThePreviewDidNotAppearAsync(sentence);", StringComparison.Ordinal));
+        Assert.Contains("SectionTabBar.AlertsWait(ShownTab)", Body(Tabs, "    private bool WaitsForCoverage("));
+        string folder = Body(Page, "    private async Task SayAFolderThatCouldNotBeOpenedAsync(");
+        Assert.Equal(3, folder.Split("SectionTabBar.AlertsWait(ShownTab)").Length);   // before the wait for the slot, and after it
+        string draws = Body(Tabs, "    private void DrawTheCoverageTab(");
+        Assert.True(draws.IndexOf("leaving.Visibility = Visibility.Collapsed;", StringComparison.Ordinal)
+                    < draws.IndexOf("TryEnqueue(RaiseWhatWaitedForCoverage)", StringComparison.Ordinal));
+        string raises = Body(Tabs, "    private async void RaiseWhatWaitedForCoverage(");
+        Assert.Contains("await ShowThePreviewDidNotAppearAsync(sentence)", raises);
+        Assert.Contains("await SayAFolderThatCouldNotBeOpenedAsync();", raises);
+    }
+
+    /// <summary>Greyed by whatever would refuse the build, another program's preview and copy included; and by this page's start before its launcher runs.</summary>
+    [Fact]
+    public void TheButtonIsGreyedByWhatWouldRefuseIt()
+    {
+        string waits = Body(Tabs, "    private (bool Waits, string? Why) WhetherTheFolderWaits(");
+        foreach (string asked in new[] { "ToolchainReadiness.Refusal(folder)", "CourseActivity.LongChangeMenuReason(", "WorkLease.InTheWay(WorkLease.Asker.ABuild,",
+                                         "CourseIsBeingCopied", "ThisSectionIsBeingUndone" })
+            Assert.Contains(asked, waits);
+        Assert.Contains("bool ownBuild = _previewBuildRecord is not null ||", Body(Tabs, "    private CoverageTabDisplay.Facts WhatIsUnderWay("));
+        Assert.Contains("DrawTheCoverageTab(ShownTab == SectionProblems.Tab.Coverage);", Body(Page, "    private bool TookTheStart("));
+        Assert.Contains("ReadTheCoverage();", Body(Page, "    private void DrawWhatTheLeasesHold("));
+    }
 }

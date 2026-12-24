@@ -52,6 +52,8 @@ public sealed class SectionCoverage
         /// <summary>What the last click on a code could not open, shown above the map until the next reading.</summary>
         public string? ClickLine { get; init; }
 
+        /// <summary>"The preview did not appear", kept from a page that went away while Coverage showed.</summary>
+        internal string? HeldLateAlert { get; init; }
         /// <summary>The build id of the map there was at the press: only another build's id is the map made again.</summary>
         internal string? RefreshFrom { get; init; }
         /// <summary>The press this refresh is: its start and its end count only while it is still this one.</summary>
@@ -108,6 +110,26 @@ public sealed class SectionCoverage
     /// <summary>What a click on a code could not open, in words above the map (<c>pageGone</c>, <c>pageOutside</c>).</summary>
     public void NoteClickLine(string? line, SectionKey key) =>
         Change(key, entry => (entry with { ClickLine = line }, null));
+
+    /// <summary>Keeps an alert that waited on the Coverage tab (<c>alertsWait</c>) for the section's next page.</summary>
+    public void HoldALateAlert(string sentence, SectionKey key) =>
+        Change(key, entry => (entry with { HeldLateAlert = sentence }, null));
+
+    /// <summary>The alert kept for this section, handed out once.</summary>
+    public string? TakeTheHeldLateAlert(SectionKey key)
+    {
+        string? held = null;
+        Change(key, entry =>
+        {
+            held = entry.HeldLateAlert;
+            return (entry with { HeldLateAlert = null }, null);
+        });
+        return held;
+    }
+
+    /// <summary>Whether another program began or ended building the course since the section's last reading.</summary>
+    public bool AnotherProgramBeganOrEnded(string folder, string courseCode, int section) =>
+        AnotherProgramIsBuilding(folder, courseCode) != EntryOf(folder, courseCode, section).Elsewhere;
 
     // ---- Reading -----------------------------------------------------------
 

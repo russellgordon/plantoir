@@ -26,16 +26,24 @@ Started 2026-12-24 09:10, hard stop 11:00. Written on the Mac: nothing here was 
 - A click on a code goes through `SidebarPane.OpenInObsidian`, whose new optional `chosen` page carries the click's own trail words (`PreviewedPageSource.Page.ChosenTrailWords`).
 - The last ledger row of #811 is gone: the "looked at" event is written.
 - Review of 3g-2: `MakeAgainAsync`'s start is given `mayLaunch`, asked once just before the launch, so a page that leaves in the middle of the start launches nothing; an old map's walk never lands on a new map; a walk that fails says "cannot tell"; the walk has a seam, and the latest-walk rule a test. `AnotherProgramIsBuilding` asks about the whole COURSE until #868, which must widen it.
-- The button is drawn greyed: 3g-3 gives the view no `makeAgain`. `help/controls.json` still has `"windows": null` for the tab's controls, as for Planning's: Help's to fill.
+- `help/controls.json` still has `"windows": null` for the tab's controls, as for Planning's: Help's to fill.
 
-## What 3g-4 needs
+## Piece 3g-4: Make the Map (Again) (2026-12-24, 09:36, hard stop 11:26; written, not built)
 
-Pass `makeAgain` where `SectionDetailView.Coverage.cs` makes the view (`DrawTheCoverageTab`), with a catch: `MakeAgainAsync` rethrows. Ask `mayLaunch` straight before `_previewRunner` is launched, with no wait between. `ReloadAsync(afterAMarker: true)` is already called for this page's own marker, and ONLY for that one. A test that the button reaches `MakeAgainAsync` (LOW-6). `MakeAgainAsync`, with a start that RETURNS its refusal (`CoverageStart`): `StartPreviewIfIdle` and `PressPreviewAsync` show it themselves today. `NoteOwnRunEnded` and `AbandonRefresh` as the page leaves, `AbandonEveryRefresh` at quit, `SectionTabBar.AlertsWait`: holding the late "preview did not appear" is not built; `preview.ps1`'s two questions do not wait.
+**Invariant: one press is one build of the section and no more; a press that cannot work is greyed beforehand, a start that fails is said in the tab and never over it, and a press whose page has left, or whose app is quitting, launches nothing and leaves nothing running.**
+
+- `SectionDetailView.Coverage.cs`: `MakeTheMapAgain`, `StartForTheMap`, `NoteTheMapsBuildEnded`, `RaiseWhatWaitedForCoverage`. `SectionDetailView.xaml.cs`: `RunTheAutomatedStart` takes the tab's start; the five ends of the wait settle the press. `QuitGoingAhead` abandons the store's presses.
+- A preview that was up starts again at the page last viewed (`sequenceRule`, and the mac). The end of `refresh` in the contract still says the front page: stale text, not changed here.
+- Greyed also by another program's preview or copy, with the refusal's own sentence, and by this page's start before its launcher runs. The mac refuses the first in the tab.
+- A folder that could not be opened (#870) waits as well, as `alertsWait` says; the mac's sheet does not wait on Coverage (`folderNotOpened`, by reading).
+- The reading for another program's build is taken as its lease comes or goes, not only at the next activation.
+- `AnotherProgramIsBuilding` and the grey ask about the whole COURSE until #868, which must widen both.
+- Nothing is owed in a file another writer holds.
 
 ## For the clerk
 
-Build Core, the app and the tests. Unit classes: `CoverageTabTests`, `SectionCoverageTests`, `SectionPageTabsTests`, `SectionProblemsStoreTests`, `SectionProblemsSourceTests`, `SubjectMenusContractTests`, `ObsidianRouteSourceTests`, `MachineWordContractTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `ContractTests`, `DateTextTests`, `PlanNavigationTests`, `LocalSiteGuardTests`. Window classes: `CoverageTabUiTests`, then `ProblemsTabUiTests` (the bar changed under it). Must-fail rows: `vm-tools/guest/811-win-mustfail.json` (30).
+Build Core, the app and the tests. Unit classes: `CoverageTabTests`, `SectionCoverageTests`, `SectionPageTabsTests`, `SectionProblemsStoreTests`, `SectionProblemsSourceTests`, `SubjectMenusContractTests`, `ObsidianRouteSourceTests`, `MachineWordContractTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `ContractTests`, `DateTextTests`, `PlanNavigationTests`, `LocalSiteGuardTests`; for 3g-4 also `PreviewStartRecordTests`, `PreviewNavigationSourceTests`, `QuitGoingAheadTests`, `FolderRenameCloseTests`, `FolderRenameRefusalTests`, `CopyGreysPreviewAndDeployTests`, `CourseFolderNotOpenedTests`, `SectionDetailTeardownSourceTests`, `ServedPreviewEndTests`, `PreviewWaitWakesOnTheRunTests`, `PreviewWhileDeployingTests`, `DialogTitleScanTests`, `LeaseWatcherTests`. Window classes: `CoverageTabUiTests` (its new test runs a stand-in `preview.ps1`), `PreviewThatCannotStartUiTests`, then `ProblemsTabUiTests` (the bar changed under it). Must-fail rows: `vm-tools/guest/811-win-mustfail.json` (42).
 
-Pictures (one window): the map with a caution line, light and dark; the empty tab; the map at 200% text size.
+Pictures (one window): the map with a caution line, light and dark; the empty tab; the map at 200% text size; the map with the refusal line under it; the greyed button with the keyboard on it.
 
 The page that is a file link (`itemCases`, "a page swapped for a link…") runs against the link map only.

@@ -1093,7 +1093,23 @@ its map in `GuardedSite` (the Planning tab's guarded view), and what the page
 does for it is `Views/SectionDetailView.Coverage.cs`. The mac draws only the
 chosen tab; Windows collapses the covered layers, which keeps them out of the
 Tab order, and Back, Forward and Reload ask `PreviewTakesCommands`, on the page
-and in the menu bar. Make the Map Again's own start is what remains.
+and in the menu bar.
+
+Make the Map (Again) is `MakeTheMapAgain` → `SectionCoverage.MakeAgainAsync` →
+`RunTheAutomatedStart` with a `StartForTheMap`. Three things differ from the
+mac, where the start is synchronous. The start waits for old stops before it
+launches, so it asks `MayLaunch` straight before the launch: a page that left,
+or a quit that went ahead, meanwhile launches nothing. It keeps each refusal for
+the tab at the place its dialog would have shown it, a launcher that could not
+start included, rather than catching a dialog on its way. And the button is
+greyed, with the reason, for everything that would refuse the build, another
+program's preview or copy included. The build is settled by
+`NoteTheMapsBuildEnded` wherever the page's wait for its preview ends. While the
+tab shows, "the preview did not appear" and the folder that could not be opened
+wait (`alertsWait`) until the teacher leaves it; the one exception is
+`preview.ps1`'s two questions (a course code ending in zero, a section the
+settings do not list), which are input the build needs and are asked over the
+tab (Russell, 2026-11-13). The mac's `preview.sh` asks neither.
 
 **The table.** Include (a box; ticked means included, every row starts ticked,
 for the session), Kind, Page (or Whole section / Whole course), Problem (the

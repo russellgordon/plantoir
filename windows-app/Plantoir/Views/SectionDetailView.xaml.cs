@@ -485,6 +485,7 @@ public sealed partial class SectionDetailView : UserControl
         // The page's repair press first (#928 item 7): a Preview Again waiting
         // on its stop must start nothing on a page that has gone.
         PreviewAgainPresses.Shared.Abandon(_previewAgainOwner);
+        // Before StopPreview below: Make the Map (Again)'s press the same way.
         FollowTheCoverage(false);
         ToolchainReadiness.Changed -= OnReadinessChanged;
         AppSettings.PreviewOpensAtChanged -= OnPreviewOpensAtChanged;
@@ -667,10 +668,11 @@ public sealed partial class SectionDetailView : UserControl
         _isSayingAFolder = true;
         try
         {
-            while (!_isTornDown && (ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not null)
+            // Not over the Coverage tab (alertsWait): asked again as the teacher leaves it.
+            while (!_isTornDown && !SectionTabBar.AlertsWait(ShownTab) && (ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not null)
             {
                 await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
-                if (_isTornDown || !IsLoaded) return;
+                if (_isTornDown || !IsLoaded || SectionTabBar.AlertsWait(ShownTab)) return;
                 // Read again: another window may have said it, or a new run begun, while this one waited.
                 bool isThePreviews = ThePreviewsFolderToShow() is not null;
                 if ((ThePreviewsFolderToShow() ?? _deployRun.FolderNotOpenedToShow()) is not { } found) return;
@@ -850,6 +852,10 @@ public sealed partial class SectionDetailView : UserControl
         if (_isTornDown) return;
         RefreshChrome();
         _window.ApplyMenuEnablement();
+        // #811: another program's build began, or has ended and left its map. The
+        // leases are looked at far oftener than that, and a reading walks the course.
+        if (_window.Workspace.WorkspacePath is { } folder && SectionCoverage.Shared.AnotherProgramBeganOrEnded(folder, _course.Code, _sectionNumber))
+            ReadTheCoverage();
     }
 
     /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>
@@ -1803,11 +1809,12 @@ public sealed partial class SectionDetailView : UserControl
     private Task<string?> StartAutomatedPreview()
     {
         var decided = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        RunTheAutomatedStart(decided);
+        RunTheAutomatedStart(decided, forTheMap: null);
         return decided.Task;
     }
 
-    private async void RunTheAutomatedStart(TaskCompletionSource<string?> decided)
+    /// <param name="forTheMap">Make the Map (Again)'s own start (#811): its refusals are said in the Coverage tab, never in a dialog.</param>
+    private async void RunTheAutomatedStart(TaskCompletionSource<string?> decided, StartForTheMap? forTheMap)
     {
         // What this start took, for the catch below (the review's L2).
         PreviewLeases.Lease? heldLease = null;
@@ -1845,13 +1852,14 @@ public sealed partial class SectionDetailView : UserControl
                 && CourseActivity.FolderRenameRefusal(renamingIn, _course.Code) is { } renaming)
             {
                 decided.TrySetResult(renaming);
+                if (SaidInTheTab(forTheMap, renaming)) return;
                 await ShowPreviewRefusal(renaming);
                 return;
             }
             if (_previewRunner.IsRunning) { StopPreview(); return; }
             if (_window.Workspace.WorkspacePath is not { } workspacePath) return;
             // Before any lease is released or taken (#386).
-            if (await RefusedWhileThisSectionDeploys(workspacePath))
+            if (await RefusedWhileThisSectionDeploys(workspacePath, forTheMap))
             {
                 decided.TrySetResult(AssistWording.SectionIsBeingDeployed(_course.Code, _sectionNumber.ToString()));
                 return;
@@ -1860,6 +1868,7 @@ public sealed partial class SectionDetailView : UserControl
             if (ToolchainReadiness.Refusal(workspacePath) is { } notReady)
             {
                 decided.TrySetResult(notReady);
+                if (SaidInTheTab(forTheMap, notReady)) return;
                 await _window.RefusedWhileTheFolderIsGettingReady(workspacePath, "Cannot Preview Yet");
                 return;
             }
@@ -1877,15 +1886,17 @@ public sealed partial class SectionDetailView : UserControl
                 // Shown as the press shows it, and the caller is told the
                 // same sentence first, so it never says "rebuilding" (M3).
                 decided.TrySetResult(refusal);
+                if (SaidInTheTab(forTheMap, refusal)) return;
                 await ShowPreviewRefusal(refusal);
                 return;
             }
-            if (!TookTheStart(workspacePath, began, "the assistant's rebuild", out var ownLease, out Guid thisStart, out string? declinedBy))
+            if (!TookTheStart(workspacePath, began, forTheMap is null ? "the assistant's rebuild" : "Preview", out var ownLease, out Guid thisStart, out string? declinedBy))
             {
                 if (declinedBy is not null)
                 {
                     string declined = WorkLease.DeclinedInTheWindow(_course.Code, declinedBy);
                     decided.TrySetResult(declined);
+                    if (SaidInTheTab(forTheMap, declined)) return;
                     await ShowPreviewRefusal(declined);
                 }
                 return;
@@ -1897,6 +1908,14 @@ public sealed partial class SectionDetailView : UserControl
             // just-stopped preview's sweep would kill this one's build.
             await PreviewStopper.WaitForStopsToFinish(_course.Code, _sectionNumber);
             if (!TheParkedStartStillBelongs(thisStart, ownLease)) return;
+            // Nothing is awaited from here to the launch: a press abandoned
+            // while the stops finished launches nothing.
+            if (forTheMap is not null && !forTheMap.MayLaunch())
+            {
+                ReleaseLease();
+                RefreshChrome();
+                return;
+            }
 
             _previewUrl = null;
             _lastLoadedUrl = null;
@@ -1917,8 +1936,19 @@ public sealed partial class SectionDetailView : UserControl
             // The section's last preview start, for a view that comes back with
             // none of its own: a later preview wins over a finished deploy (#728).
             _deployRun.NotePreviewStarted(_previewRunner.StartedAt ?? DateTime.UtcNow);
+            if (forTheMap is not null && _previewRunner.LaunchProblem is { } problem)
+            {
+                // The wait below would say it in a dialog. What the start holds
+                // goes back here, and not as the end of a build that had begun.
+                NoteThePreviewCouldNotStart(problem, _previewRunner.LaunchProblemDetail);
+                forTheMap.Refusal = problem;
+                _isWaitingForServer = false;
+                ReleaseLease();
+                RefreshChrome();
+                return;
+            }
             RefreshChrome();
-            await WaitForPreviewServer();
+            await WaitForPreviewServer(forTheMap?.OpensAt);
         }
         catch (Exception ex)
         {
@@ -2079,16 +2109,18 @@ public sealed partial class SectionDetailView : UserControl
     /// program's deploy is refused by its work lease, course-wide; a command
     /// line's by preview.ps1 reading the process table.
     /// </summary>
-    private async Task<bool> RefusedWhileThisSectionDeploys(string workspacePath)
+    private async Task<bool> RefusedWhileThisSectionDeploys(string workspacePath, StartForTheMap? forTheMap = null)
     {
         if (!CourseActivity.IsPublishingSection(workspacePath, _course.Code, _sectionNumber)) return false;
         ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
                            "declined Preview \u00b7 this section is being deployed by this copy of Plantoir",
                            _course.Code, _sectionNumber);
+        string sentence = AssistWording.SectionIsBeingDeployed(_course.Code, _sectionNumber.ToString());
+        if (SaidInTheTab(forTheMap, sentence)) return true;
         var dialog = new ContentDialog
         {
             Title = "Cannot Preview Yet",
-            Content = AssistWording.SectionIsBeingDeployed(_course.Code, _sectionNumber.ToString()),
+            Content = sentence,
             CloseButtonText = "OK",
         };
         await ShowDialogSafelyAsync(dialog);
@@ -2266,10 +2298,13 @@ public sealed partial class SectionDetailView : UserControl
     /// <summary>The teacher's sentence under "Cannot Preview Yet", and the trail's line with what they were not shown.</summary>
     private async Task SayThePreviewCouldNotStart(string sentence, string? detail)
     {
-        ActivityTrail.Note(ActivityTrail.Event.PreviewCouldNotStart,
-                           PreviewStarts.CouldNotStartLine(sentence, detail), _course.Code, _sectionNumber);
+        NoteThePreviewCouldNotStart(sentence, detail);
         await ShowPreviewRefusal(sentence);
     }
+
+    private void NoteThePreviewCouldNotStart(string sentence, string? detail) =>
+        ActivityTrail.Note(ActivityTrail.Event.PreviewCouldNotStart,
+                           PreviewStarts.CouldNotStartLine(sentence, detail), _course.Code, _sectionNumber);
 
     /// <summary>
     /// A start that cannot go ahead, shown (the mac's <c>showPreviewRefusal</c>):
@@ -2312,6 +2347,9 @@ public sealed partial class SectionDetailView : UserControl
         _buildWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Building, _sectionNumber);
         _previewWork = WorkLease.Take(workspacePath, _course.Code, WorkLease.Previewing, _sectionNumber, ownLease.Port);
         declinedBy = DeclinedAfterTaking(workspacePath, _buildWork.Claim, asked);
+        // #811: this start makes the map, so the tab's button greys from here,
+        // not only once the launcher runs.
+        if (declinedBy is null) DrawTheCoverageTab(ShownTab == SectionProblems.Tab.Coverage);
         return declinedBy is null;
     }
 
@@ -2487,13 +2525,21 @@ public sealed partial class SectionDetailView : UserControl
         ActivityTrail.Note(ActivityTrail.Event.PreviewDidNotAppear,
                            PreviewReachability.TrailLine(why, verdict, quietSeconds), _course.Code, _sectionNumber);
         await StopPreviewAsync();
+        string sentence = PreviewReachability.Sentence(verdict);
+        if (WaitsForCoverage(sentence)) return;
+        await ShowThePreviewDidNotAppearAsync(sentence);
+    }
+
+    /// <returns>False when it was not shown: another dialog holds the window's one slot.</returns>
+    private async Task<bool> ShowThePreviewDidNotAppearAsync(string sentence)
+    {
         var dialog = new ContentDialog
         {
             Title = PreviewReachability.AlertTitle,
-            Content = PreviewReachability.Sentence(verdict),
+            Content = sentence,
             CloseButtonText = "OK",
         };
-        await ShowDialogSafelyAsync(dialog);
+        return await ShowDialogSafelyAsync(dialog) is not null;
     }
 
     /// <summary>
@@ -2557,6 +2603,7 @@ public sealed partial class SectionDetailView : UserControl
         // during it cannot lose either.
         if (trail is not null)
             ActivityTrail.Note(ActivityTrail.Event.PreviewStartedAtThePageLastViewed, trail, _course.Code, _sectionNumber);
+        NoteTheMapsBuildEnded();   // #811: the map is written before the site is served
         // Obsidian's add-ons for diagrams and graphs (#581): after the
         // teacher's yes, a fresh preview adds what the course needs —
         // silently, off the UI thread, never into a course open in Obsidian.
@@ -2710,6 +2757,7 @@ public sealed partial class SectionDetailView : UserControl
     {
         _isWaitingForServer = false;
         ReleaseLease();
+        NoteTheMapsBuildEnded();
         RefreshChrome();
     }
 
@@ -2736,6 +2784,7 @@ public sealed partial class SectionDetailView : UserControl
         _previewUrl = null;
         _isWaitingForServer = false;
         ReleaseLease();
+        NoteTheMapsBuildEnded();
         RefreshChrome();
     }
 
@@ -2769,6 +2818,7 @@ public sealed partial class SectionDetailView : UserControl
         _lastLoadedUrl = null;
         _isWaitingForServer = false;
         ReleaseLease();
+        NoteTheMapsBuildEnded();
         RefreshChrome();
     }
 
@@ -2809,6 +2859,7 @@ public sealed partial class SectionDetailView : UserControl
         _lastLoadedUrl = null;
         _isWaitingForServer = false;
         ReleaseLease();
+        NoteTheMapsBuildEnded();
         RefreshChrome();
     }
 

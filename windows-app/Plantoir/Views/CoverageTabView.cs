@@ -48,8 +48,8 @@ public sealed class CoverageTabView : UserControl
 
     private readonly Action<CoverageLink> _openCode;
 
-    /// <summary>Make the Map (Again): the page's own, which never takes the teacher off this tab. Null until #811's last piece gives it: the button is then greyed.</summary>
-    private readonly Action? _makeAgain;
+    /// <summary>Make the Map (Again): the page's own, which never takes the teacher off this tab.</summary>
+    private readonly Action _makeAgain;
 
     private bool _obsidianIsInstalled;
 
@@ -88,7 +88,7 @@ public sealed class CoverageTabView : UserControl
     private readonly Border _makeFrame = Frame();
 
     public CoverageTabView(string folder, string courseCode, int section, Func<CoverageTabDisplay.Facts> underWay,
-                           Func<(bool Waits, string? Why)> folderWaits, Action<CoverageLink> openCode, Action? makeAgain)
+                           Func<(bool Waits, string? Why)> folderWaits, Action<CoverageLink> openCode, Action makeAgain)
     {
         _folder = folder;
         _courseCode = courseCode;
@@ -103,8 +103,8 @@ public sealed class CoverageTabView : UserControl
         _makeFrame.Child = _makeButton;
         _makeFrame.HorizontalAlignment = HorizontalAlignment.Center;
         _makeAgainFrame.VerticalAlignment = VerticalAlignment.Top;
-        _makeAgainButton.Click += (_, _) => _makeAgain?.Invoke();
-        _makeButton.Click += (_, _) => _makeAgain?.Invoke();
+        _makeAgainButton.Click += (_, _) => _makeAgain();
+        _makeButton.Click += (_, _) => _makeAgain();
 
         _header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -148,7 +148,8 @@ public sealed class CoverageTabView : UserControl
 
     private static Button MakeButton(string words)
     {
-        Button button = WrapRow.Saying(new Button(), CoverageTabWording.Sentence(words), TextAlignment.Center);
+        // The press greys the button, and the keyboard stays on it.
+        Button button = WrapRow.Saying(new Button { AllowFocusWhenDisabled = true }, CoverageTabWording.Sentence(words), TextAlignment.Center);
         AutomationProperties.SetAutomationId(button, "coverageMakeAgainButton");
         return button;
     }
@@ -198,11 +199,14 @@ public sealed class CoverageTabView : UserControl
             ObsidianInstalled = _obsidianIsInstalled,
         }));
         bool showsTheMap = face.Kind == CoverageTabDisplay.FaceKind.Map;
+        bool keyboardWasOnMakeTheMap = showsTheMap && _makeButton.FocusState != FocusState.Unfocused;
         _header.Visibility = _mapArea.Visibility = showsTheMap ? Visibility.Visible : Visibility.Collapsed;
         _instead.Visibility = showsTheMap ? Visibility.Collapsed : Visibility.Visible;
         _makeFrame.Visibility = face.Kind == CoverageTabDisplay.FaceKind.Empty ? Visibility.Visible : Visibility.Collapsed;
         DrawTheButton(showsTheMap ? _makeAgainButton : _makeButton, showsTheMap ? _makeAgainFrame : _makeFrame, face.ButtonEnabled);
         DrawTheWords(face, entry);
+        // The first map takes the empty tab, and its button, away.
+        if (keyboardWasOnMakeTheMap) _makeAgainButton.Focus(FocusState.Programmatic);
         if (showsTheMap) ShowTheMap();
     }
 
@@ -218,7 +222,7 @@ public sealed class CoverageTabView : UserControl
     private void DrawTheButton(Button button, Border frame, bool enabled)
     {
         var (waits, why) = _folderWaits();
-        button.IsEnabled = enabled && !waits && _makeAgain is not null;
+        button.IsEnabled = enabled && !waits;
         string help = why ?? CoverageTabWording.Sentence("makeHelp");
         ToolTipService.SetToolTip(frame, help);
         AutomationProperties.SetHelpText(button, help);

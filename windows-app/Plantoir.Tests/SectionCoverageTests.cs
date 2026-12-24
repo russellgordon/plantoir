@@ -297,6 +297,60 @@ public sealed class SectionCoverageTests : IDisposable
         Assert.Equal(0, LinesSaying("didNotFinish"));
     }
 
+    /// <summary>The quit going ahead in the middle of the start: nothing is launched, though the quit may be taken back.</summary>
+    [Fact]
+    public async Task AQuitThatGoesAheadDuringTheStartLaunchesNothing()
+    {
+        StartFromNothing();
+        var store = new SectionCoverage();
+        await store.ReloadAsync(_folder, _course, 1);
+        var waits = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool launched = false;
+        Task press = store.MakeAgainAsync(_folder, _course, 1, Guid.NewGuid(), false, () => false, Nothing, Nothing, async mayLaunch =>
+        {
+            await waits.Task;
+            launched = mayLaunch();
+            return new CoverageStart(launched);
+        });
+        using (var pass = new QuitGoingAhead(new PreviewAgainPresses(), store).BeginPass(() => { })) pass.GoAhead();
+        waits.SetResult();
+        await press;
+        Assert.False(launched);
+        Assert.Equal(CoverageRefresh.Step.DidNotFinish, store.EntryOf(_key).Refresh.At);
+        Assert.Equal(1, LinesSaying("leftBeforeItsBuild"));
+    }
+
+    /// <summary><c>alertsWait</c>: what a page was holding as it went away is handed to the section's next page, once.</summary>
+    [Fact]
+    public async Task AnAlertHeldOnCoverageIsHandedOutOnce()
+    {
+        StartFromNothing();
+        var store = new SectionCoverage();
+        Assert.Null(store.TakeTheHeldLateAlert(_key));
+        store.HoldALateAlert("It did not appear.", _key);
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Null(store.TakeTheHeldLateAlert(SectionKey.For(_folder, Code, 2)));
+        Assert.Equal("It did not appear.", store.TakeTheHeldLateAlert(_key));
+        Assert.Null(store.TakeTheHeldLateAlert(_key));
+    }
+
+    /// <summary>The page reads again when another program begins or ends a build, and not at every look at the leases.</summary>
+    [Fact]
+    public async Task AnotherProgramsBuildIsNoticedOnceEachWay()
+    {
+        StartFromNothing();
+        bool building = false;
+        var store = new SectionCoverage { AnotherProgramIsBuilding = (_, _) => building };
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.False(store.AnotherProgramBeganOrEnded(_folder, Code, 1));
+        building = true;
+        Assert.True(store.AnotherProgramBeganOrEnded(_folder, Code, 1));
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.False(store.AnotherProgramBeganOrEnded(_folder, Code, 1));
+        building = false;
+        Assert.True(store.AnotherProgramBeganOrEnded(_folder, Code, 1));
+    }
+
     /// <summary>Once its build is let start, leaving the page is its run's end's business, never "left before its build started".</summary>
     [Fact]
     public async Task APressWhoseBuildStartedIsNotAbandoned()

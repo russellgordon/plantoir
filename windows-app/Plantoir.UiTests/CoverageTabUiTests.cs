@@ -5,6 +5,7 @@ using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.UiTests;
 
@@ -30,12 +31,15 @@ public class CoverageTabUiTests
         File.WriteAllText(Path.Combine(course, "Curriculum", "A1.1.md"), "---\ntitle: A1.1\n---\nAn expectation.\n", Utf8);
     }
 
+    /// <summary>Where the working folder's builds of section 1 go.</summary>
+    private static string SectionOutput(string workspace) => BuildOutputLocation.ForSection(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Plantoir", "builds",
+                     FolderContainers.FolderIdentifier(workspace)), Code, 1);
+
     /// <summary>An old map whose whole page is one link, to a code whose page has gone since.</summary>
     private static void SeedAMap(string workspace)
     {
-        string section = BuildOutputLocation.ForSection(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Plantoir", "builds",
-                         FolderContainers.FolderIdentifier(workspace)), Code, 1);
+        string section = SectionOutput(workspace);
         string folder = Path.Combine(section, CoverageTab.FolderName);
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(section, CoverageTab.BuildIdName), BuildId, Utf8);
@@ -142,5 +146,76 @@ public class CoverageTabUiTests
         Assert.Equal(CoverageTabWording.Sentence("makeTheMap"), app.Find("coverageMakeAgainButton", "Make the Map").Name);
         Assert.False(Showing(app, "coverageWebView"));
         Assert.Contains("looked at the Coverage tab: no map made yet", TrailOf(app));
+    }
+
+    private static void PressMakeAgain(DrivenApp app)
+    {
+        Assert.True(Retry.WhileFalse(() => app.FindOrNull("coverageMakeAgainButton", TimeSpan.FromMilliseconds(300)) is { IsEnabled: true }, Patience).Result,
+                    "Make the Map Again is greyed");
+        app.Find("coverageMakeAgainButton", "Make the Map Again").AsButton().Invoke();
+    }
+
+    private static bool IsAlive(int processId)
+    {
+        try { using var process = System.Diagnostics.Process.GetProcessById(processId); return !process.HasExited; }
+        catch (ArgumentException) { return false; }
+    }
+
+    /// <summary>
+    /// Make the Map Again, with a stand-in for the launcher: a start that
+    /// cannot go ahead is said in the tab and in no dialog; the next press runs
+    /// one build, whose map takes the old one's place with the teacher still on
+    /// the tab; and leaving the section ends that build.
+    /// </summary>
+    [UiFact]
+    public void MakeTheMapAgainRunsOneBuildInTheBackground_AndLeavingEndsIt()
+    {
+        const string NewId = "20261113T080000Z-ef56ab78";
+        using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        WaitToShow(app, "coverageLine-asOf");
+
+        string launcher = Path.Combine(app.WorkspacePath, "preview.ps1");
+        File.Move(launcher, launcher + ".aside");
+        PressMakeAgain(app);
+        WaitToShow(app, "coverageLine-refusedReason");
+        Assert.Equal(CoverageTabWording.Sentence("refusedReason", reason: ScriptRunner.FolderIsMissingAPiece),
+                     app.Find("coverageLine-refusedReason", "why it could not").Name);
+        Assert.Null(app.OpenDialog());
+
+        // The new map is ready beside the old one; the stand-in puts its record in place, says so, and goes on running.
+        string section = SectionOutput(app.WorkspacePath), coverage = Path.Combine(section, CoverageTab.FolderName);
+        string scratch = app.Scratch("coverage-stand-in");
+        Directory.CreateDirectory(scratch);
+        string record = Path.Combine(coverage, CoverageTab.RecordName), next = Path.Combine(scratch, "about.json");
+        string runs = Path.Combine(scratch, "runs.txt");
+        File.WriteAllText(next, File.ReadAllText(record).Replace(BuildId, NewId), Utf8);
+        File.Copy(Path.Combine(coverage, $"map-{BuildId}.html"), Path.Combine(coverage, $"map-{NewId}.html"));
+        string Quoted(string path) => "'" + path.Replace("'", "''") + "'";
+        File.WriteAllText(launcher, string.Join("\r\n",
+            "if ($args -contains '--stop') { exit 0 }",
+            $"Add-Content -LiteralPath {Quoted(runs)} -Value $PID",
+            $"[IO.File]::WriteAllText({Quoted(Path.Combine(section, CoverageTab.BuildIdName))}, '{NewId}')",
+            $"Copy-Item -LiteralPath {Quoted(next)} -Destination {Quoted(record)} -Force",
+            $"Write-Host 'PLANTOIR_PROBLEMS: {{\"course\": \"{Code}\", \"section\": 1, \"buildId\": \"{NewId}\", \"rows\": 0}}'",
+            "Start-Sleep -Seconds 600"), Utf8);
+
+        PressMakeAgain(app);
+        Assert.True(Retry.WhileFalse(() => TrailOf(app).Contains(CoverageTabTrail.ByKey["madeAgain"], StringComparison.Ordinal), TimeSpan.FromSeconds(60)).Result,
+                    "the map was not made again: " + TrailOf(app));
+        Assert.True(Showing(app, "coverageLine-asOf"), "the teacher was taken off the Coverage tab");
+        Assert.False(Showing(app, "coverageLine-refusedReason"));
+        Assert.Null(app.OpenDialog());
+        Assert.False(app.Find("coverageMakeAgainButton", "Make the Map Again").IsEnabled, "a second build could be asked for while the first runs");
+        Assert.True(Retry.WhileFalse(() => (app.Find("coverageMakeAgainButton", "Make the Map Again").Properties.ItemStatus.ValueOrDefault ?? "")
+                        .Contains($"map-{NewId}.html", StringComparison.Ordinal), Patience).Result, "the new map never took the old one's place");
+        int build = int.Parse(Assert.Single(File.ReadAllLines(runs)));
+        Assert.True(IsAlive(build), "the stand-in ended by itself");
+
+        app.SelectCourse(Code);
+        Assert.True(Retry.WhileFalse(() => !IsAlive(build), TimeSpan.FromSeconds(60)).Result, "the build runs on after its section was left");
+        Assert.Single(File.ReadAllLines(runs));
     }
 }
