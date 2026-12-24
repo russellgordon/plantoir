@@ -91,7 +91,7 @@ The buttons are the same in both forms.
 
 ## Cancel or Quit Anyway
 
-- {{control:quitQuestionKeepWorkingButton}} keeps Plantoir open, and nothing is stopped. Pressing Escape or Command-Period chooses it too.
+- {{control:quitQuestionKeepWorkingButton}} keeps Plantoir open, and nothing is stopped. Pressing Escape chooses it too.
 - {{control:quitQuestionQuitAnywayButton}} quits Plantoir. Plantoir does not stop a deploy on purpose, but the deploy may be left unfinished.
 
 Neither button is chosen by pressing Return, so a question you have not read is never answered by accident.
