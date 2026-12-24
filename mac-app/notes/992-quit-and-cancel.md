@@ -34,7 +34,7 @@ Written, not built. Classes to run: `QuitConfirmationTests`, `StopQuestionsContr
 
 - Two shares at a quit, only one of them past taking back: the shared row says the sentence for the one past it.
 - Replace and Restore are listed as "Saving a copy of ICS3U" (review L2): the contract has no words for either.
-- On the Mac, a program of the share still in the way has no sentence of its own: the sheet leaves the Cloudflare advice out and says that Plantoir tries again.
+- On the Mac, a program of the share still in the way has no sentence of its own: the sheet leaves the Cloudflare advice out and says that Plantoir tries again. (Built since: ruling 217.9, `217-d-still-in-use.md`.)
 
 ## Fix round (review M1), 2026-12-24, 08:15; hard stop 09:05
 

@@ -1811,7 +1811,8 @@ and its Cancel holds the stop keys as the deploy's does. The title is not
 Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
 types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
 with Cancel grey, and the sheet closes by itself or says it could not
-(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`notPutBackNotice`, by cause: when part of the share still runs, the sheet says to
+restart the Mac, `stopPutsBack.macWording.stillInUse`, ruling 217.9). Quit Anyway does the same before the app goes
 (`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
 `.terminateLater`), without waiting out the address's minute; a log out, and a
 share past its point of no return, are left to the next opening.

@@ -161,6 +161,19 @@ nonisolated enum PlanShareStep: String, CaseIterable {
 
 nonisolated extension PlanSharing {
 
+    // MARK: - Types
+
+    /// Why a stopped share could not be put back
+    /// (stopPutsBack.outcomes.notPutBack).
+    enum NotPutBackCause: CaseIterable {
+        /// Cloudflare could not be reached, or did not say that it was done.
+        case cloudflare
+        /// The website builder could not be used: its own words follow.
+        case websiteBuilder
+        /// A program of the stopped share would not end.
+        case stillInUse
+    }
+
     // MARK: - Stored properties
 
     /// What a putting back came to (stopPutsBack.outcomes.marker).
@@ -215,11 +228,10 @@ nonisolated extension PlanSharing {
 
     /// What is said while Plantoir could not put the plans back: the sheet
     /// gives the cause and the advice, the Planning tab only what may be open.
-    /// `cloudflareIsTheCause` is false when the website builder could not be
-    /// used, whose own words the sheet then gives, and when a program of the
-    /// share is still in the way.
+    /// When a program of the share is still in the way, the one sentence for
+    /// that says that Plantoir tries again as well (ruling 217.9).
     static func notPutBackNotice(
-        askedForProtection: Bool, inTheSheet: Bool, cloudflareIsTheCause: Bool = true
+        askedForProtection: Bool, inTheSheet: Bool, cause: NotPutBackCause = .cloudflare
     ) -> Notice {
         var lines: [String] = []
         if askedForProtection {
@@ -228,10 +240,15 @@ nonisolated extension PlanSharing {
             lines.append(PlanSharingWording.notPutBackOpen)
         }
         if inTheSheet {
-            if cloudflareIsTheCause {
+            switch cause {
+            case .cloudflare:
                 lines.append(PlanSharingWording.notPutBackAdvice)
+                lines.append(PlanSharingWording.notPutBackKeepsTrying)
+            case .websiteBuilder:
+                lines.append(PlanSharingWording.notPutBackKeepsTrying)
+            case .stillInUse:
+                lines.append(PlanSharingWording.notPutBackStillInUse)
             }
-            lines.append(PlanSharingWording.notPutBackKeepsTrying)
         } else {
             lines.append(PlanSharingWording.notPutBackKeepsTryingInTheTab)
         }

@@ -215,6 +215,50 @@ final class PlanSharePutBackTests: XCTestCase {
         ])
     }
 
+    /// Ruling 217.9: when part of the share still runs, the sheet says so and
+    /// what to do, and nothing else about trying again. The Mac's sentence is
+    /// the contract's own, beside the Windows one.
+    func testStillInUseSaysWhatToDoAndNothingElseAboutTryingAgain() throws {
+        let macWording: [String: String] = try XCTUnwrap(
+            try PlanSharePutBackTests.stopPutsBack()["macWording"] as? [String: String]
+        )
+        let sentence: String = try XCTUnwrap(macWording["stillInUse"])
+        XCTAssertEqual(PlanSharingWording.notPutBackStillInUse, sentence)
+        XCTAssertEqual(
+            sentence,
+            "Something on this Mac is still using them. Restart the Mac, then open Plantoir. It tries again by itself."
+        )
+
+        let open: PlanSharing.Notice = PlanSharing.notPutBackNotice(
+            askedForProtection: false, inTheSheet: true, cause: .stillInUse
+        )
+        XCTAssertEqual(open.title, "Plantoir could not put the unit plans back as they were.")
+        XCTAssertEqual(open.lines, ["The new version may be open to anyone with the address.", sentence])
+        let protected: PlanSharing.Notice = PlanSharing.notPutBackNotice(
+            askedForProtection: true, inTheSheet: true, cause: .stillInUse
+        )
+        XCTAssertEqual(protected.lines, ["Anyone who has the password may see the new version.", sentence])
+    }
+
+    /// No other cause says it, and the Planning tab says the same for all.
+    func testOnlyStillInUseSaysToRestartAndTheTabSaysTheSameForEveryCause() {
+        for cause in PlanSharing.NotPutBackCause.allCases {
+            let sheet: PlanSharing.Notice = PlanSharing.notPutBackNotice(
+                askedForProtection: false, inTheSheet: true, cause: cause
+            )
+            XCTAssertEqual(sheet.lines.contains(PlanSharingWording.notPutBackStillInUse), cause == .stillInUse, "\(cause)")
+            XCTAssertEqual(sheet.lines.contains(PlanSharingWording.notPutBackAdvice), cause == .cloudflare, "\(cause)")
+            XCTAssertEqual(sheet.lines.contains(PlanSharingWording.notPutBackKeepsTrying), cause != .stillInUse, "\(cause)")
+            let tab: PlanSharing.Notice = PlanSharing.notPutBackNotice(
+                askedForProtection: false, inTheSheet: false, cause: cause
+            )
+            XCTAssertEqual(tab.lines, [
+                "The new version may be open to anyone with the address.",
+                "Plantoir tries again every few minutes while it is open. To try now, choose Try Again.",
+            ], "\(cause)")
+        }
+    }
+
     // MARK: - Tests: Cancel
 
     /// Cancel ends the share, and the same sheet puts everything back with
@@ -611,14 +655,16 @@ final class PlanSharePutBackTests: XCTestCase {
                 + "echo \"PLANTOIR_PLAN_PUT_BACK: SNC2D 2026 notPutBack mayOpen:anyone$cause\"; exit 1"
         )
         XCTAssertEqual(
-            sheet.runner.notPutBackNotice?.lines, [PlanSharingWording.notPutBackOpen, PlanSharingWording.notPutBackKeepsTrying]
+            sheet.runner.notPutBackNotice?.lines, [PlanSharingWording.notPutBackOpen, PlanSharingWording.notPutBackStillInUse]
         )
         try Data().write(to: folder.appendingPathComponent("gone"))
         sheet.runner.tryPuttingBackAgain()
         _ = await sheet.runner.runner.waitUntilFinished()
         sheet.runner.finished()
         XCTAssertEqual(sheet.runner.stopping, .notPutBack)
-        XCTAssertEqual(sheet.runner.notPutBackNotice?.lines.contains(PlanSharingWording.notPutBackAdvice), true)
+        XCTAssertEqual(sheet.runner.notPutBackNotice?.lines, [
+            PlanSharingWording.notPutBackOpen, PlanSharingWording.notPutBackAdvice, PlanSharingWording.notPutBackKeepsTrying,
+        ])
     }
 
     /// Ruling 209.11: Plantoir is putting a stopped share back, or finishing
@@ -849,6 +895,20 @@ final class PlanSharePutBackTests: XCTestCase {
                                 if let builderTrouble {
                                     BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
         """))
+    }
+
+    /// Both at once: the builder's own words follow in the sheet and say what
+    /// to do, so the notice does not say to restart the Mac.
+    func testTheWebsiteBuildersTroubleComesBeforeStillInUse() async throws {
+        let sheet: (runner: PlanShareRunner, course: Course) = try await aSheetThatCouldNotPutThingsBack(
+            putBack: "echo \"PLANTOIR_PLAN_PUT_BACK: SNC2D 2026 notPutBack mayOpen:anyone cause:stillInUse\"; "
+                + "echo \"❌ \(BuilderTrouble.couldNotStartMarker)\"; exit 1"
+        )
+        XCTAssertTrue(sheet.runner.runner.planShareIsStillInUse)
+        XCTAssertEqual(TaskProgressView.builderTrouble(of: sheet.runner.runner), .couldNotStart)
+        XCTAssertEqual(
+            sheet.runner.notPutBackNotice?.lines, [PlanSharingWording.notPutBackOpen, PlanSharingWording.notPutBackKeepsTrying]
+        )
     }
 
     /// L4: offline, the tries every three minutes leave one pair of lines and
