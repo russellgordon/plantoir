@@ -2845,7 +2845,9 @@ counts it. In the dialog Cancel asks only about a share
 (`PlanShareRunner.QuestionBeforeStopping`); a Stop Sharing and a Change Password
 are put back at once. When a program of the run would not end
 (`ScriptRunner.ItsTreeHasGone`), `WhyItIsNotPutBack` is `StillInUse` and the
-dialog says to restart the PC rather than to check that it is online.
+dialog says to restart the PC rather than to check that it is online. Try
+Again's own programs end as they should, so `share_plan.py` says when the old
+one is still in the way (`cause:stillInUse`, `PlanShareProgress.SaysItIsStillInUse`).
 
 **Proved** by mutation over the five hooked tests (17 tests, about 7 s a
 round), restoring each file by writing its bytes back. Entries for things

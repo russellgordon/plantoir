@@ -33,7 +33,12 @@ Written, not built. Classes to run: `QuitConfirmationTests`, `StopQuestionsContr
 ## Set aside
 
 - Two shares at a quit, only one of them past taking back: the shared row says the sentence for the one past it.
-- On Windows, `share_plan.py`'s own "what is still running could not be read" still gives the Cloudflare advice: ruling 209.24I names only the run's own programs.
+- Replace and Restore are listed as "Saving a copy of ICS3U" (review L2): the contract has no words for either.
+- On the Mac, a program of the share still in the way has no sentence of its own: the sheet leaves the Cloudflare advice out and says that Plantoir tries again.
+
+## Fix round (review M1), 2026-12-24, 08:15; hard stop 09:05
+
+`share_plan.py` says `cause:stillInUse` on `PLANTOIR_PLAN_PUT_BACK:` when a program of the stopped share would not end, or what runs could not be read, and leaves the Cloudflare advice out of its printed words. Windows then says the ruled sentence after Try Again too. The Mac had the same hole, and now leaves the untrue advice out.
 
 ## Run
 

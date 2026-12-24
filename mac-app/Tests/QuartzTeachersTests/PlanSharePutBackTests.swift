@@ -597,6 +597,30 @@ final class PlanSharePutBackTests: XCTestCase {
         return (runner: planRunner, course: course)
     }
 
+    /// A program of the share is still in the way: Cloudflare was not asked
+    /// anything, so the sheet does not say that it could not be reached. The
+    /// next run that does fail to reach it says so.
+    func testSomethingStillInTheWayIsNotBlamedOnCloudflare() async throws {
+        let outcomes: [String: Any] = try XCTUnwrap(try PlanSharePutBackTests.stopPutsBack()["outcomes"] as? [String: Any])
+        XCTAssertEqual(
+            outcomes["marker"] as? String,
+            PlanSharing.putBackPrefix + " <CODE> <year> <outcome> [mayOpen:anyone|password] [cause:stillInUse]"
+        )
+        let sheet: (runner: PlanShareRunner, course: Course) = try await aSheetThatCouldNotPutThingsBack(
+            putBack: "cause=' cause:stillInUse'; if [ -e gone ]; then cause=''; fi; "
+                + "echo \"PLANTOIR_PLAN_PUT_BACK: SNC2D 2026 notPutBack mayOpen:anyone$cause\"; exit 1"
+        )
+        XCTAssertEqual(
+            sheet.runner.notPutBackNotice?.lines, [PlanSharingWording.notPutBackOpen, PlanSharingWording.notPutBackKeepsTrying]
+        )
+        try Data().write(to: folder.appendingPathComponent("gone"))
+        sheet.runner.tryPuttingBackAgain()
+        _ = await sheet.runner.runner.waitUntilFinished()
+        sheet.runner.finished()
+        XCTAssertEqual(sheet.runner.stopping, .notPutBack)
+        XCTAssertEqual(sheet.runner.notPutBackNotice?.lines.contains(PlanSharingWording.notPutBackAdvice), true)
+    }
+
     /// Ruling 209.11: Plantoir is putting a stopped share back, or finishing
     /// one, by itself. A quit asks nothing and waits for nothing, and the
     /// file stays for the next opening. An update still waits for it.

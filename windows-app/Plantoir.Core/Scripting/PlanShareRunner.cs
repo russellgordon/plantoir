@@ -109,10 +109,11 @@ public sealed class PlanShareRunner : INotifyPropertyChanged
     /// Why it could not be put back, for the dialog's words. Cloudflare is not
     /// the cause when the launcher could not start, nor when a program of the
     /// run would not end, or Windows would not say that it had (ruling 209.24I).
+    /// Try Again's own programs end as they should, so that run says it itself.
     /// </summary>
     public PlanShareNotPutBackCause WhyItIsNotPutBack =>
         Runner.LaunchProblem is not null ? PlanShareNotPutBackCause.TheLauncherCouldNotStart
-        : !Runner.ItsTreeHasGone ? PlanShareNotPutBackCause.StillInUse
+        : !Runner.ItsTreeHasGone || _progress.SaysItIsStillInUse ? PlanShareNotPutBackCause.StillInUse
         : PlanShareNotPutBackCause.Cloudflare;
 
     /// <summary>A Change Password saved a new password for plans that are shared: Share Again is offered.</summary>

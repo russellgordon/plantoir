@@ -228,7 +228,7 @@ final class PlanShareRunner {
         // notice and give the cause (`TaskProgressView`).
         return PlanSharing.notPutBackNotice(
             askedForProtection: stoppedShareAskedForProtection, inTheSheet: true,
-            cloudflareIsTheCause: TaskProgressView.builderTrouble(of: runner) == nil
+            cloudflareIsTheCause: TaskProgressView.builderTrouble(of: runner) == nil && !runner.planShareIsStillInUse
         )
     }
 

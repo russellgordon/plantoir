@@ -380,6 +380,30 @@ public sealed class PlanShareRunnerTests : IDisposable
         Assert.True(File.Exists(_before));
     }
 
+    /// <summary>
+    /// Try Again meets the same program: its own programs end as they should,
+    /// and it says why it could not put anything back. Cloudflare is not blamed
+    /// (ruling 209.24I) until a later run really cannot reach it.
+    /// </summary>
+    [Fact]
+    public async Task TryAgainStillSaysThatSomethingIsInTheWay()
+    {
+        string line = PlanShareProgress.PutBackPrefix + " " + Code + " 2026 notPutBack mayOpen:anyone";
+        WriteTheRecord("sending");
+        WriteTheLauncher("exit 9\n", $"Write-Host '{line} cause:stillInUse'\nexit 1\n");
+        await OnTheWindow(async runner =>
+        {
+            Assert.True(runner.PutBack(_work));
+            await runner.Settled;
+            Assert.Equal(PlanShareEnding.NotPutBack, runner.Ending);
+            Assert.Equal(PlanShareNotPutBackCause.StillInUse, runner.WhyItIsNotPutBack);
+            WriteTheLauncher("exit 9\n", $"Write-Host '{line}'\nexit 1\n");
+            Assert.True(runner.PutBack(_work));
+            await runner.Settled;
+            Assert.Equal(PlanShareNotPutBackCause.Cloudflare, runner.WhyItIsNotPutBack);
+        });
+    }
+
     /// <summary>Windows refusing to list a tree's programs is not a tree that has gone.</summary>
     [Fact]
     public void ATreeWindowsWillNotListIsNotSaidToBeGone()

@@ -1690,6 +1690,7 @@ class PutBackTests(PutBackTestCase):
                 self.assertIn(f"PLANTOIR_PLAN_PUT_BACK: SNC2D 2026 notPutBack mayOpen:{may_open}", text)
                 self.assertIn(words[sentence], text)
                 self.assertIn(words["notPutBackAdvice"], text)
+                self.assertNotIn("cause:", text)
                 self.assertNotIn(" putBack", text)
                 self.assertEqual(bar_for(self.marker(), self.phase()), "notPutBack")
                 self.assertFalse(self.marker()["protected"])
@@ -2001,10 +2002,31 @@ class PutBackTests(PutBackTestCase):
         status, text = self.run_share("--put-back")
         self.assertEqual(status, 1, text)
         self.assertIn(share_plan.share_words()["words"]["notPutBackTitle"], text)
-        self.assertIn(" notPutBack ", text)
+        self.assertIn("PLANTOIR_PLAN_PUT_BACK: SNC2D 2026 notPutBack mayOpen:anyone cause:stillInUse", text)
+        self.assertNotIn(share_plan.share_words()["words"]["notPutBackAdvice"], text)
         self.assertEqual(self.before_file().read_bytes(), record)
         share_plan.stop_preview.read_windows_processes = reader
         self.assertEqual(self.run_share("--put-back")[0], 0, "the next try does it")
+
+    def test_a_program_that_will_not_end_is_not_blamed_on_cloudflare(self):
+        """Ruling 209.24I: nothing was asked of Cloudflare, and the app is told
+        what is in the way."""
+        self.share_before("open")
+        self.stop_a_share("shareProtected", "duringTheUpload")
+        original = share_plan.what_is_left_of_the_share
+        self.addCleanup(setattr, share_plan, "what_is_left_of_the_share", original)
+        ender = share_plan.stop_preview.stop_one
+        self.addCleanup(setattr, share_plan.stop_preview, "stop_one", ender)
+        share_plan.what_is_left_of_the_share = lambda *arguments: {4242: None}
+        share_plan.stop_preview.stop_one = lambda *arguments: None
+        record = self.before_file().read_bytes()
+        status, text = self.run_share("--put-back", "--cancelled")
+        self.assertEqual(status, 1, text)
+        self.assertIn("PLANTOIR_PLAN_PUT_BACK: SNC2D 2026 notPutBack mayOpen:password cause:stillInUse", text)
+        self.assertNotIn(share_plan.share_words()["words"]["notPutBackAdvice"], text)
+        self.assertEqual(self.before_file().read_bytes(), record)
+        share_plan.what_is_left_of_the_share = original
+        self.assertEqual(self.run_share("--put-back", "--cancelled")[0], 0, "the next try does it")
 
     def test_the_file_beside_the_marker_holds_no_secret(self):
         self.share_before("open")
