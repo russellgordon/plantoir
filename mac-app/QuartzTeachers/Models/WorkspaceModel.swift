@@ -461,6 +461,10 @@ class WorkspaceModel {
     /// on the picker, or as an alert when the window keeps a folder.
     var folderNotOpened: FolderNotOpened?
 
+    /// The one alert about the space backups use, waiting for this window
+    /// (#1063, `BackupSpaceAlert`).
+    var backupSpaceNotice: BackupSpaceNotice?
+
     /// Which courses' sidebar disclosure triangles are open, and whether
     /// the Archived group is — per window, remembered with the folder so
     /// a restored window shows the same courses unfolded.
@@ -638,9 +642,12 @@ class WorkspaceModel {
     var backupRestoreRequest: BackupItem? {
         didSet {
             if let request = backupRestoreRequest {
-                backupRestoreOfferedSection = oneSectionRestoreOffer(for: request)
+                let offeredSection: Int? = oneSectionRestoreOffer(for: request)
+                backupRestoreOfferedSection = offeredSection
+                backupRestoreQuestion = backupRestoreQuestion(for: request, offering: offeredSection)
             } else {
                 backupRestoreOfferedSection = nil
+                backupRestoreQuestion = nil
             }
         }
     }
@@ -648,6 +655,9 @@ class WorkspaceModel {
     /// The section the restore confirmation offers to put back on its own,
     /// or nil for the whole-course question. Set with `backupRestoreRequest`.
     private(set) var backupRestoreOfferedSection: Int?
+
+    /// The question the sheet asks about `backupRestoreRequest`, set with it.
+    private(set) var backupRestoreQuestion: BackupRestoreQuestion?
 
     /// What each backup zip holds that Restore from Backup… needs to offer
     /// one section (#897 C), by the zip's path. Read once per backup, off
@@ -879,7 +889,10 @@ class WorkspaceModel {
         for course in courses {
             let codeMatches: Bool = course.code.localizedCaseInsensitiveContains(query)
             let nameMatches: Bool = course.configuration.shownCourseName.localizedCaseInsensitiveContains(query)
-            if codeMatches || nameMatches {
+            // A second reference copy is read as "ICS3U 2" while its folder
+            // is "ICS3U-2025-2" (#1002): what a teacher reads is found.
+            let shownCodeMatches: Bool = course.displayCode.localizedCaseInsensitiveContains(query)
+            if codeMatches || shownCodeMatches || nameMatches {
                 result.append(course)
             }
         }
@@ -1423,6 +1436,9 @@ class WorkspaceModel {
         // rule's day of waiting needs before space comes back.
         if let coursesDirectoryURL {
             SharedMediaSweeping.start(coursesDirectoryURL: coursesDirectoryURL)
+            // Copies an outside assistant saved while no window had the
+            // folder open come back to five (#1145). Not awaited.
+            CourseArchiver.startPruningEveryCourse(coursesDirectoryURL: coursesDirectoryURL)
         }
         WorkspaceModel.watchTheLeasesOfTheOpenFolders()
         // The first folder opened in a window takes the steps made with no
@@ -2827,7 +2843,7 @@ class WorkspaceModel {
             return false
         }
         return SubjectMenuRules.startOfYearGroupWaits(
-            deploying: CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: courseCode),
+            deploying: CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: courseCode),
             folderRenameUnderWay: longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
         )
     }
@@ -3348,6 +3364,22 @@ class WorkspaceModel {
     /// restore is under way, without a wait. Nil in the app.
     static var whileAWholeCourseRestoreIsUnderWayForTests: ((String) -> Void)? = nil
 
+    /// Starts the restore the teacher answered the question with: the section,
+    /// or the whole course when `sectionNumber` is nil. The backup is in use
+    /// from the press, so the limit on backup space (#1063) cannot take it
+    /// between the question closing and the restore beginning.
+    func startRestoring(_ item: BackupItem, section sectionNumber: Int?) {
+        BackupsInUse.begin(item.fileURL)
+        Task {
+            if let sectionNumber {
+                await restoreOneSection(sectionNumber, from: item)
+            } else {
+                await restoreBackup(item)
+            }
+            BackupsInUse.end(item.fileURL)
+        }
+    }
+
     /// Puts a backed-up course back in place of the current one. The
     /// current version is ARCHIVED first — even a restore has an undo —
     /// and the backup itself stays until the teacher deletes it.
@@ -3363,6 +3395,10 @@ class WorkspaceModel {
     /// the swap (`wholeCourseRestoreRefusal`); and the free space asked
     /// before the archive, which is written to the same disk.
     func restoreBackup(_ item: BackupItem) async {
+        BackupsInUse.begin(item.fileURL)
+        defer {
+            BackupsInUse.end(item.fileURL)
+        }
         guard let coursesDirectoryURL, let workspacePath = workspaceURL?.path else {
             return
         }
@@ -3505,23 +3541,55 @@ class WorkspaceModel {
         selection = SidebarSelection.course(item.courseCode)
     }
 
-    /// The confirmation's last paragraph for a whole-course restore of
-    /// `item`, saying what truly happens to the course as it is: archived
-    /// when it is a course the sidebar lists (the same test the restore
-    /// makes before it archives); kept with its backups when the folder is
-    /// there but is not one (the fix review's I-b); nothing replaced when
-    /// there is no folder.
-    func wholeCourseRestoreConfirmation(for item: BackupItem) -> String {
+    /// What stands where `item`'s course goes, so the question says what
+    /// truly happens to it: a course the sidebar lists is archived (the same
+    /// test the restore makes before it archives); a folder that is there but
+    /// is not one is kept with its backups (the fix review's I-b); with no
+    /// folder nothing is replaced.
+    func courseBeforeARestore(of item: BackupItem) -> CourseBeforeARestore {
         for course in courses {
             if course.code == item.courseCode {
-                return RestoreWholeCourseWording.confirmArchived
+                return .listed
             }
         }
         if let coursesDirectoryURL,
            RestoreSwap.itemExists(at: coursesDirectoryURL.appendingPathComponent(item.courseCode)) {
-            return RestoreWholeCourseWording.confirmKeptWithItsBackups(course: item.courseCode)
+            return .folderNotListed
         }
-        return RestoreWholeCourseWording.confirmNoCourseFolder(course: item.courseCode)
+        return .noFolder
+    }
+
+    /// Restore from Backup…'s question about `item` (#1002, R43-83 and
+    /// R43-86): three answers for a backup made for `section`, two for the
+    /// whole course.
+    func backupRestoreQuestion(for item: BackupItem, offering section: Int?) -> BackupRestoreQuestion {
+        let noun: ClassNoun = classNoun(ofCourse: item.courseCode)
+        let title: String = OneSectionRestoreWording.title(course: item.courseCode)
+        if let section {
+            let question: FactsQuestion = FactsQuestion(
+                title: title,
+                message: OneSectionRestoreWording.message(section: section),
+                rows: OneSectionRestoreWording.rows(
+                    course: item.courseCode, section: section,
+                    madeBy: item.maker.description(noun: noun), when: item.whenDescription
+                ),
+                action: OneSectionRestoreWording.restoreSectionButton(section: section),
+                cancel: "Cancel",
+                otherAction: OneSectionRestoreWording.restoreWholeCourseButton
+            )
+            return BackupRestoreQuestion(item: item, section: section, question: question)
+        }
+        let question: FactsQuestion = FactsQuestion(
+            title: title,
+            message: RestoreWholeCourseWording.confirmMessage(course: item.courseCode),
+            rows: RestoreWholeCourseWording.confirmRows(
+                course: item.courseCode, maker: item.maker, noun: noun,
+                when: item.whenDescription, courseNow: courseBeforeARestore(of: item)
+            ),
+            action: RestoreWholeCourseWording.restoreButton,
+            cancel: "Cancel"
+        )
+        return BackupRestoreQuestion(item: item, section: nil, question: question)
     }
 
     /// Why a whole-course restore of this course may not go on now, as the
@@ -3702,6 +3770,10 @@ class WorkspaceModel {
     /// slot. A section the Section menu or the assistant is changing right
     /// now is refused first (the #897 plan review, amendment 22).
     func restoreOneSection(_ sectionNumber: Int, from item: BackupItem) async {
+        BackupsInUse.begin(item.fileURL)
+        defer {
+            BackupsInUse.end(item.fileURL)
+        }
         guard let coursesDirectoryURL else {
             return
         }
@@ -4380,7 +4452,7 @@ class WorkspaceModel {
 
     /// Clears a selection or a confirmation that names a backup no longer in
     /// the list.
-    private func letGoOfBackupsThatAreGone() {
+    func letGoOfBackupsThatAreGone() {
         var listed: Set<String> = []
         for item in backupItems {
             listed.insert(item.id)
@@ -4393,6 +4465,20 @@ class WorkspaceModel {
         }
         if let request = backupDeleteForGoodRequest, !listed.contains(request.id) {
             backupDeleteForGoodRequest = nil
+        }
+    }
+
+    /// Every window on this folder lists the backups that are there now,
+    /// after Plantoir removed some by itself.
+    static func readTheBackupsAgain(inCoursesDirectory coursesDirectoryURL: URL) {
+        let folder: String = FolderIdentity.canonicalPath(coursesDirectoryURL.standardizedFileURL.path)
+        for model in WorkspaceModel.windowModels {
+            guard let theirs = model.coursesDirectoryURL,
+                  FolderIdentity.canonicalPath(theirs.standardizedFileURL.path) == folder else {
+                continue
+            }
+            model.backupItems = WorkspaceModel.findBackupItems(in: theirs)
+            model.letGoOfBackupsThatAreGone()
         }
     }
 

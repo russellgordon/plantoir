@@ -378,7 +378,7 @@ final class LinksChecklistSheetModel: Identifiable {
         var problem: String? = nil
         if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
             problem = CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
-        } else if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code) {
+        } else if CourseActivity.courseIsBeingDeployedAtThePress(folderPath: workspaceURL.path, courseCode: course.code) {
             problem = LinksChecklistWording.deployUnderWay(course: course.displayCode)
         } else if !LinksChecklistGate.isFresh(
             writtenAt: read.writtenAt, newestContentChange: BuildFreshness.newestContentDate(course: course)

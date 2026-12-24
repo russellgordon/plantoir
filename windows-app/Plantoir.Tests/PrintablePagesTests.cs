@@ -94,14 +94,14 @@ public sealed partial class PrintablePagesTests : IDisposable
     [Fact]
     public void BlanksAreWrittenInPrintOrderAndAnEmptySchoolNameRemovesTheKey()
     {
-        var config = Config("{\"course_code\": \"ICS3U\", \"print_school_name\": \"Lakefield\"}");
+        var config = Config("{\"course_code\": \"ICS3U\", \"print_school_name\": \"Juniper\"}");
         config.PrintBlanks = ["class_number", "name"];
         Assert.Equal(new JArray("name", "class_number"), config.Values["print_blanks"]);
 
         config.PrintSchoolName = "  ";
         Assert.Null(config.Values["print_school_name"]);
-        config.PrintSchoolName = "Lakefield College School";
-        Assert.Equal("Lakefield College School", (string?)config.Values["print_school_name"]);
+        config.PrintSchoolName = "Juniper Hollow Collegiate";
+        Assert.Equal("Juniper Hollow Collegiate", (string?)config.Values["print_school_name"]);
         config.PrintSchoolName = "";
         Assert.Null(config.Values["print_school_name"]);
 
@@ -172,21 +172,21 @@ public sealed partial class PrintablePagesTests : IDisposable
         // A file with no settings compares with the defaults, and so does a
         // null list (the build's reading).
         Assert.Null(SettingsSavedLine.PrintingClause(null, Snapshot("{\"print_blanks\": null}")));
-        Assert.Null(SettingsSavedLine.PrintingClause(Snapshot("{\"print_school_name\": \"Lakefield\"}"),
-            Snapshot("{\"print_school_name\": \"  Lakefield \"}")));
+        Assert.Null(SettingsSavedLine.PrintingClause(Snapshot("{\"print_school_name\": \"Juniper\"}"),
+            Snapshot("{\"print_school_name\": \"  Juniper \"}")));
     }
 
     [Fact]
     public void TheSchoolNameIsSetChangedOrClearedAndNeverNamed()
     {
-        string? set = SettingsSavedLine.PrintingClause(Snapshot("{}"), Snapshot("{\"print_school_name\": \"Lakefield\"}"));
-        string? changed = SettingsSavedLine.PrintingClause(Snapshot("{\"print_school_name\": \"Lakefield\"}"),
-            Snapshot("{\"print_school_name\": \"Lakefield College School\"}"));
-        string? cleared = SettingsSavedLine.PrintingClause(Snapshot("{\"print_school_name\": \"Lakefield\"}"), Snapshot("{}"));
+        string? set = SettingsSavedLine.PrintingClause(Snapshot("{}"), Snapshot("{\"print_school_name\": \"Juniper\"}"));
+        string? changed = SettingsSavedLine.PrintingClause(Snapshot("{\"print_school_name\": \"Juniper\"}"),
+            Snapshot("{\"print_school_name\": \"Juniper Hollow Collegiate\"}"));
+        string? cleared = SettingsSavedLine.PrintingClause(Snapshot("{\"print_school_name\": \"Juniper\"}"), Snapshot("{}"));
         Assert.Equal("school name set", set);
         Assert.Equal("school name changed", changed);
         Assert.Equal("school name cleared", cleared);
-        foreach (var line in new[] { set, changed, cleared }) Assert.DoesNotContain("Lakefield", line);
+        foreach (var line in new[] { set, changed, cleared }) Assert.DoesNotContain("Juniper", line);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed partial class PrintablePagesTests : IDisposable
     {
         var report = new CourseConfiguration.SaveReport(["hidden"], []);
         Assert.Equal("saved the settings for ICS3U; printing: school name set; kept from elsewhere: hidden",
-            SettingsSavedLine.Compose("ICS3U", report, Snapshot("{}"), Snapshot("{\"print_school_name\": \"Lakefield\"}")));
+            SettingsSavedLine.Compose("ICS3U", report, Snapshot("{}"), Snapshot("{\"print_school_name\": \"Juniper\"}")));
         Assert.Equal("saved the settings for ICS3U",
             SettingsSavedLine.Compose("ICS3U", new CourseConfiguration.SaveReport([], []), Snapshot("{}"), Snapshot("{}")));
     }

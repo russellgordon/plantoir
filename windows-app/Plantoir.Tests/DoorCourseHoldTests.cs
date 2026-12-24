@@ -369,8 +369,7 @@ public sealed class DoorCourseHoldTests : IDisposable
 
     private Process LongRunningChild()
     {
-        var child = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        var child = StrangerProcess.Start();
         _children.Add(child);
         return child;
     }

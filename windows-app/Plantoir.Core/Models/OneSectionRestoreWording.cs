@@ -11,21 +11,39 @@ namespace Plantoir.Core.Models;
 /// </summary>
 public static class OneSectionRestoreWording
 {
-    /// <summary><c>wording.title</c>: the restore dialog's title when one section is offered.</summary>
+    /// <summary><c>wording.title</c>: the title of both restore questions.</summary>
     public static string Title(string course) => $"Restore {course} from this backup?";
 
-    /// <summary><c>wording.message</c>: <paramref name="madeBy"/> is the backup's own <see cref="BackupMaker.DescriptionFor"/>, <paramref name="when"/> its <see cref="BackupItem.WhenDescription"/>.</summary>
-    public static string Message(int section, string madeBy, string when) =>
-        $"This backup was made {madeBy}, on {when}.\n\n" +
-        $"Restore Section {section} puts back that section alone: its pages, its settings on the pages " +
-        "every section shares, its class dates and its record of what was published. Your other sections " +
-        $"are not touched. Anything changed in Section {section} since then goes back too, including work " +
-        "done in Obsidian.\n\n" +
-        "Restore Whole Course puts every section back to how it was then.\n\n" +
-        "Either way, nothing is lost: the course as it is now moves to Archived, at the bottom of the " +
-        "sidebar, where you can get it back. This backup is kept.";
+    /// <summary><c>wording.message</c>: the question's one sentence (R43-86); its facts are <see cref="Rows"/>.</summary>
+    public static string Message(int section) =>
+        $"Section {section} can go back on its own, or the whole course can.";
 
-    /// <summary><c>wording.restoreSectionButton</c>: the default button.</summary>
+    /// <summary>
+    /// The question's facts, in the contract's order (<c>questionRows</c>).
+    /// <paramref name="madeBy"/> is the backup's own <see cref="BackupMaker.DescriptionFor"/>,
+    /// <paramref name="when"/> its <see cref="BackupItem.WhenDescription"/>.
+    /// </summary>
+    public static IReadOnlyList<FactsQuestionRow> Rows(string course, int section, string madeBy, string when) =>
+    [
+        new("Backed up", when),
+        new("Made", FactsQuestion.StartingWithACapital(madeBy)),
+        new($"Section {section}",
+            "Its pages, settings, class dates and record of what was published go back, and changes since then are undone, including work done in Obsidian"),
+        new("Other sections", "Change only with Restore Whole Course"),
+        new(RestoreWholeCourseWording.AsItIsNowLabel(course), RestoreWholeCourseWording.MovesToArchived),
+        new("This backup", "Kept"),
+    ];
+
+    /// <summary>The whole question for a backup made for one section: three buttons, none the default (R43-83).</summary>
+    public static FactsQuestion Question(string course, int section, string madeBy, string when) => new(
+        Title(course),
+        Message(section),
+        Rows(course, section, madeBy, when),
+        Action: RestoreSectionButton(section),
+        Cancel: "Cancel",
+        OtherAction: RestoreWholeCourseButton);
+
+    /// <summary><c>wording.restoreSectionButton</c>; not a default (R43-83).</summary>
     public static string RestoreSectionButton(int section) => $"Restore Section {section}";
 
     /// <summary><c>wording.restoreWholeCourseButton</c>.</summary>

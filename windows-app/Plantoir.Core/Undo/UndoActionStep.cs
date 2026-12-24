@@ -269,8 +269,8 @@ internal sealed class UndoActionStep
     /// undone and redone like any other. The working folder is the one given,
     /// never worked out from a course's folder; every file is named relative
     /// to it, and one outside it is refused, as a course's step is. Its "undo could not record a step"
-    /// line names no course. No caller on Windows yet: the Reference Courses
-    /// shelf's groups wait on #827.
+    /// line names no course. Its caller is the Reference Courses
+    /// shelf's groups (#827).
     /// </summary>
     internal static UndoActionStep WithNoCourse(UndoStepMaker maker, string workingFolder,
                                                 UndoForThisProcess? undo = null, UndoDoor? door = null) =>

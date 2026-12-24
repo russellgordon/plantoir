@@ -131,9 +131,10 @@ enum StartOfYearPreparation {
             return .refused(CourseActivity.folderRenameIsUnderWay(course: course.displayCode))
         }
 
-        // Not while this app is deploying the course: the sheet may have
-        // been opened before the deploy began (the review's L3).
-        if CourseActivity.coursePublishIsRunning(folderPath: folderPath, courseCode: course.code) {
+        // Not while the course is being deployed, by this app or another
+        // program (#1152): the sheet may have been opened before the deploy
+        // began (the review's L3).
+        if CourseActivity.courseIsBeingDeployedAtThePress(folderPath: folderPath, courseCode: course.code) {
             noteNotDone("deployUnderWay", course: course, section: sectionNumber)
             return .refused(StartOfYearWording.deployUnderWay(course: course.displayCode))
         }

@@ -250,7 +250,7 @@ final class SettingsAutosave {
         self.fileLastSeen = course.configuration.lastSavedData
         SettingsAutosave.everyAutosave.add(self)
         if let earlier {
-            if earlier.writesToTheSameFile(as: course) {
+            if earlier.course.hasTheSameSettingsFile(as: course) {
                 self.typedBeforeTheCourseWasReadAgain = earlier.whatIsHalfTyped()
                 self.fieldsBeingEdited = earlier.fieldsBeingEdited
                 earlier.fieldsBeingEdited = [:]
@@ -299,6 +299,21 @@ final class SettingsAutosave {
     func finishWhatIsBeingTyped() {
         for key in keysBeingTyped {
             takeWhatChanged(evenWhileEdited: key)
+        }
+        takeAChangeNotNoticedYet()
+    }
+
+    /// Lines up a finished change the form's own look has not reached: the
+    /// form notices one as it draws again, and a page going away, its window
+    /// closing or the app quitting can come first (#1147). Asked of the
+    /// settings themselves. Nothing when the file holds all this copy does,
+    /// so a course read again behind a page nobody shows is no change. While
+    /// a change is being written the file does not hold it yet, so a setting
+    /// put back meanwhile looks like no change: then the settings are looked
+    /// at whatever the file holds.
+    func takeAChangeNotNoticedYet() {
+        if writing != nil || course.configuration.hasUnsavedChanges {
+            takeWhatChanged(evenWhileEdited: nil)
         }
     }
 
@@ -396,11 +411,6 @@ final class SettingsAutosave {
     }
 
     // MARK: - Private helpers
-
-    private func writesToTheSameFile(as other: Course) -> Bool {
-        return FolderIdentity.canonicalPath(course.configFileURL.standardizedFileURL.path)
-            == FolderIdentity.canonicalPath(other.configFileURL.standardizedFileURL.path)
-    }
 
     /// What the fields being typed into hold that no write has taken yet.
     private func whatIsHalfTyped() -> [String: HalfTyped] {

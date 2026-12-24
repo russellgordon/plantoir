@@ -21,6 +21,10 @@ namespace Plantoir.Core.Scripting;
 /// the contract's rule: it needs no second branch to clear a stale inherited
 /// value, and in the plain app the folder is the one the launcher would have
 /// computed anyway.</item>
+/// <item><c>PLANTOIR_LEASES_HELD_BY</c> (#962, <c>shared-rules.json</c> →
+/// <c>workLeases.launcherLeases</c>): this program's process id, ALWAYS. It
+/// decides only whether <c>deploy.ps1</c> writes its own two trail lines, which
+/// it leaves out while the program that started it is running.</item>
 /// </list>
 /// Setting the trail always means a run with no runtime now builds an
 /// explicit environment block too; that is harmless (ConPTY merges it over
@@ -31,12 +35,15 @@ public static class LauncherEnvironment
     public const string RuntimeVariable = "PLANTOIR_RUNTIME";
     public const string TrailVariable = "PLANTOIR_TRAIL_DIR";
 
+    public const string LeasesHeldByVariable = "PLANTOIR_LEASES_HELD_BY";
+
     /// <summary>The variables for a runtime folder (or none) and a trail folder.</summary>
     public static IReadOnlyDictionary<string, string> Variables(string? runtime, string trailFolder)
     {
         var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (runtime is not null) variables[RuntimeVariable] = runtime;
         variables[TrailVariable] = trailFolder;
+        variables[LeasesHeldByVariable] = Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return variables;
     }
 

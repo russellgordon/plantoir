@@ -130,6 +130,9 @@ final class DeployTokenPanel {
     /// What the sheet says under its field after a save that kept nothing.
     var sheetProblem: String? = nil
 
+    /// Whether `sheetProblem` turns away the token itself: its box is marked.
+    private(set) var sheetProblemIsTheToken: Bool = false
+
     /// True while a pasted token is being checked. Cancel waits while it is
     /// (review W2): the launcher cannot be stopped once it may have written
     /// to the store, so a Cancel pressed then would close the sheet on a
@@ -230,6 +233,7 @@ final class DeployTokenPanel {
         guard let folder = findWorkingFolder() else {
             status = .noWorkingFolder
             sheetProblem = DeployTokenWording.statusNoWorkingFolder
+            sheetProblemIsTheToken = false
             return
         }
         if !useAnyway {
@@ -260,6 +264,7 @@ final class DeployTokenPanel {
             return
         }
         sheetProblem = DeployTokenWording.sheetProblem(for: answer, destination: destination)
+        sheetProblemIsTheToken = DeployTokenWording.refusesTheToken(answer)
         ActivityTrail.note(
             .deployTokenChangeRefused,
             DeployTokenPanel.trailLine(.refused, destination: destination, problem: answer.problem ?? answer.answer)

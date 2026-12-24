@@ -120,6 +120,9 @@ struct CourseCodePickerView: View {
     /// nothing about focus and so would go unnoticed.
     var onRevealRequested: () -> Void = {}
 
+    /// Why the code typed is refused, or nil: the box is then marked.
+    var problem: String? = nil
+
     /// An arrow key pressed while the field has focus: -1 for up, +1 for
     /// down. Returns whether the wizard did something with it — `false`
     /// lets the key fall through to its ordinary meaning (moving the
@@ -244,6 +247,9 @@ struct CourseCodePickerView: View {
             // overlaid on the real field; text long enough to reach it runs
             // under it, the accepted trade (#456).
             .borderedTextField()
+            // Before the chevron, as the identifier above is; the mark
+            // stands to the left of it.
+            .refusedEntry(problem, trailingSpace: 24)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity)
             // The visual cue a Mac user already knows: a trailing

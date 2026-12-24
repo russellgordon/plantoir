@@ -541,6 +541,7 @@ public sealed partial class AssistWorkspace
             LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
             released = newWebsite is null ? null
                 : PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
+            StopWhenAnOlderRecordStays(released);
             if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
             {
                 PlanTheDomains(step, course, section, newWebsite);

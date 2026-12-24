@@ -279,6 +279,17 @@ public static partial class PlanSharing
 
     // MARK: - The questions
 
+    /// <summary><c>stopSharing.questionRows</c>: Stop Sharing's question about one school year's plans; an address that is not known is no row.</summary>
+    public static FactsQuestion StopQuestion(string yearLabel, string address)
+    {
+        var rows = new List<FactsQuestionRow>();
+        if (address.Length > 0) rows.Add(new(PlanSharingWording.StopAddressLabel, address));
+        rows.Add(new(PlanSharingWording.StopsWorkingLabel, PlanSharingWording.StopsWorkingValue));
+        rows.Add(new(PlanSharingWording.StopYourPlansLabel, PlanSharingWording.StopYourPlansValue));
+        return new FactsQuestion(PlanSharingWording.StopTitle.Replace("{year}", yearLabel), PlanSharingWording.StopMessage, rows,
+                                 PlanSharingWording.StopSharing, StopQuestionWording.CancelButton);
+    }
+
     /// <summary><c>warningSheet</c>: the answer-key row only when a key sits in Shared.</summary>
     public static FactsQuestion WarningQuestion(int shared, int heldBack, int keysInShared)
     {

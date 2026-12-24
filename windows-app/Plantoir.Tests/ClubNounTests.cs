@@ -617,9 +617,9 @@ public sealed class ClubNounTests : IDisposable
             var club = TheClub;
             var lines = new List<string>
             {
-                RollOverWords.Intro(club.Configuration.ClassNoun),
-                RollOverWords.Dates(RollOverFromTheMenu.DayAsWritten(new DateOnly(2025, 9, 18)),
-                                    RollOverFromTheMenu.DayAsWritten(new DateOnly(2025, 11, 20)), club.Configuration.ClassNoun),
+                RollOverWords.ClassDatesLabel(club.Configuration.ClassNoun),
+                RollOverWords.SameAddressValue(club.Configuration.ClassNoun),
+                RollOverWords.StoppedAtClassesKept(club.Configuration.ClassNoun),
                 RollOverWords.DatesAreOld(club.Configuration.ClassNoun),
             };
             foreach (string website in new[] { "new", "same" })

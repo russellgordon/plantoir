@@ -36,7 +36,12 @@ public static class PlanSharingWording
     public const string FloodClosed = "If someone floods this address with requests, Cloudflare closes the plans until midnight UTC rather than opening them.";
     public const string FloodOpen = "Cloudflare did not accept the setting that keeps the plans closed if this address is flooded with requests. If that happened, anyone with the address could open the plans until midnight UTC. The address ends in random letters, so it is hard to guess.";
     public const string StopTitle = "Stop sharing the {year} unit plans?";
-    public const string StopMessage = "The address {address} stops working within a minute, and anyone you gave it to can no longer open the plans. Your plans stay on this computer.";
+    public const string StopMessage = "Anyone you gave the address to can no longer open the plans.";
+    public const string StopAddressLabel = "Address";
+    public const string StopsWorkingLabel = "Stops working";
+    public const string StopsWorkingValue = "Usually within a minute";
+    public const string StopYourPlansLabel = "Your plans";
+    public const string StopYourPlansValue = $"Stay on this {MachineWord.Name}";
     public const string StopFailed = "Plantoir could not stop sharing these plans, so the address still works. Try Stop Sharing again in a few minutes.";
     public const string NotSharedHere = "This page is not shared at this address.";
     public const string EarlierYear = "{year}: {address}";

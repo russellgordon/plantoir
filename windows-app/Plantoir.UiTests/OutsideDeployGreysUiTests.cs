@@ -1,0 +1,93 @@
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
+
+namespace Plantoir.UiTests;
+
+/// <summary>
+/// #1152 through a real window that stays in front: another program (this
+/// test's process) deploys the course. Preview greys with the reason, and
+/// Publish Pages… greys in a section row's menu that is already open; both
+/// come back as the deploy ends, with nothing pressed. Every wait is on an
+/// element's state.
+/// </summary>
+[Collection("drives the real app")]
+public sealed class OutsideDeployGreysUiTests
+{
+    private const string Code = "ODG3U";
+    private const string PublishPages = "Publish Pages…";
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+
+    private static DrivenApp Started() => new(courses =>
+    {
+        EndToEnd.WriteCourse(courses, Code, "Outside Deploy Course", new[] { "Concepts" });
+    });
+
+    private static bool Becomes(Func<bool> so) => Retry.WhileFalse(so, Patience).Result;
+
+    /// <summary>What a deploy by another program holds, both let go together.</summary>
+    private sealed class ADeploy(string workingFolder) : IDisposable
+    {
+        private readonly WorkLease.Held _build = WorkLease.Take(workingFolder, Code, WorkLease.Building);
+        private readonly WorkLease.Held _publish = WorkLease.Take(workingFolder, Code, WorkLease.Publishing);
+
+        public void Dispose()
+        {
+            _publish.Dispose();
+            _build.Dispose();
+        }
+    }
+
+    [UiFact]
+    public void PreviewGreysWithItsReasonAndComesBack()
+    {
+        using var app = Started();
+        app.SelectSection(Code, 1);
+        AutomationElement Preview() => app.Find("previewButton", "the section's Preview button");
+        Assert.True(Becomes(() => Preview().IsEnabled), "Preview was not live before the deploy");
+
+        using (new ADeploy(app.WorkspacePath))
+        {
+            Assert.True(Becomes(() => !Preview().IsEnabled), "Preview stayed live while another program deployed the course");
+            Assert.True(Becomes(() => Preview().Properties.HelpText.ValueOrDefault == CourseActivity.AvailableOnceDeployCompleted),
+                        "Preview's help is \"" + Preview().Properties.HelpText.ValueOrDefault + "\"");
+        }
+        Assert.True(Becomes(() => Preview().IsEnabled), "Preview stayed greyed after the deploy ended");
+    }
+
+    [UiFact]
+    public void AnOpenSectionMenuGreysPublishPagesAndGivesItBack()
+    {
+        using var app = Started();
+        app.SelectSection(Code, 1);
+        app.BringToFront();
+        app.RightClickMiddleOf(app.Find($"sidebar-{Code}-section1", "the section row"));
+        Assert.True(Becomes(() => State(app) == "live"), $"the section menu never showed Publish Pages… live (it is {State(app)})");
+
+        using (new ADeploy(app.WorkspacePath))
+        {
+            Assert.True(Becomes(() => State(app) != "live"), "Publish Pages… stayed live in the open menu while another program deployed the course");
+            Assert.Equal("grey", State(app));
+        }
+        Assert.True(Becomes(() => State(app) != "grey"), "Publish Pages… stayed greyed in the open menu after the deploy ended");
+        Assert.Equal("live", State(app));
+        app.BringToFront();
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+    }
+
+    /// <summary>"live", "grey", or "closed" when no menu with it is open.</summary>
+    private static string State(DrivenApp app)
+    {
+        AutomationElement? In(AutomationElement within)
+        {
+            try { return within.FindFirstDescendant(cf => cf.ByName(PublishPages).And(cf.ByControlType(ControlType.MenuItem))); }
+            catch (System.Runtime.InteropServices.COMException) { return null; }
+        }
+        try { return (In(app.Window) ?? In(app.Desktop)) is { } item ? (item.IsEnabled ? "live" : "grey") : "closed"; }
+        catch (System.Runtime.InteropServices.COMException) { return "closed"; }
+    }
+}

@@ -92,7 +92,8 @@ enum StatusColour {
     /// The symbol that says the same thing as the colour: a triangle for a
     /// caution (the one the sidebar and every caution label already wear), a
     /// stop sign for a problem that stops, a tick for a finish. One symbol per
-    /// meaning, app-wide.
+    /// meaning, app-wide. A box that refuses what was typed in it has a mark of
+    /// its own (`RefusedEntry`).
     var symbolName: String {
         switch self {
         case .warning:

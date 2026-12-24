@@ -468,25 +468,14 @@ public class PlanningTabUiTests
     public void InTheSmallestWindowNothingOnTheTabIsCutOff() => WithAssistants(codexToo: true, () => CheckTheSizes(percent: 100));
 
     /// <summary>
-    /// Windows' "Text size" at its largest, 225%, for the length of the run and
-    /// put back after it. Run it where nobody is working: a run killed half way
-    /// leaves the setting, HKCU\Software\Microsoft\Accessibility, TextScaleFactor.
+    /// Windows' "Text size" at its largest, 225%, for the length of the test.
+    /// It is the whole computer's setting, so this runs in a virtual machine
+    /// only, and a run killed half way is put right by the next
+    /// (<see cref="WindowsTextSize"/>).
     /// </summary>
-    [UiFact]
-    public void AtTheLargestTextNothingOnTheTabIsCutOff() => WithAssistants(codexToo: true, () => WithTextSize(225, () => CheckTheSizes(percent: 225)));
-
-    private static void WithTextSize(int percent, Action drive)
-    {
-        using var settings = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Accessibility");
-        object? before = settings.GetValue("TextScaleFactor");
-        settings.SetValue("TextScaleFactor", percent, Microsoft.Win32.RegistryValueKind.DWord);
-        try { drive(); }
-        finally
-        {
-            if (before is null) settings.DeleteValue("TextScaleFactor", throwOnMissingValue: false);
-            else settings.SetValue("TextScaleFactor", before, Microsoft.Win32.RegistryValueKind.DWord);
-        }
-    }
+    [TextSizeFact]
+    public void AtTheLargestTextNothingOnTheTabIsCutOff() =>
+        WithAssistants(codexToo: true, () => WindowsTextSize.Real.During(225, () => CheckTheSizes(percent: 225)));
 
     private static void CheckTheSizes(int percent)
     {

@@ -20,7 +20,8 @@ namespace Plantoir.Tests;
 /// working. A case carrying <c>knownLimitOn: ["windows"]</c> is left out BY
 /// NAME, and <see cref="TheKnownLimitsOnWindowsAreSkippedByName"/> pins
 /// exactly which, so nothing else can ever be left out quietly (xUnit 2 has
-/// no runtime skip).</para>
+/// no runtime skip). A case that closes a folder to listing runs in
+/// <see cref="TheClosedFolderCasesAreTheContracts"/>.</para>
 /// </summary>
 public class ReuseTheLastBuildTests : IDisposable
 {
@@ -33,7 +34,7 @@ public class ReuseTheLastBuildTests : IDisposable
     public static IEnumerable<object[]> CasesTheAppRuns() =>
         FreshnessCases.Contract["cases"]!.AsArray()
             .Select(c => c!.AsObject())
-            .Where(c => !FreshnessCases.IsAKnownLimitHere(c))
+            .Where(c => !FreshnessCases.IsAKnownLimitHere(c) && !FreshnessCases.ClosesAFolder(c))
             .Select(c => new object[] { c["name"]!.GetValue<string>() });
 
     public static IEnumerable<object[]> TheLinkedCourseCases() =>
@@ -52,11 +53,7 @@ public class ReuseTheLastBuildTests : IDisposable
         var notes = new FreshnessCases.Notes();
         var built = FreshnessCases.Build(_root, @case, notes);
 
-        string? reason = BuildFreshness.WhyRebuild(built.Course, built.Section);
-
-        var (expect, because) = FreshnessCases.Expected(@case, readsTheStamp: false);
-        string wanted = expect == "reuse" ? "reuse" : "build because " + because;
-        Assert.True(wanted == Said(reason), $"{name}: the contract says {wanted}; BuildFreshness said {Said(reason)}");
+        AssertTheAppsAnswer(name, @case, built);
 
         // Moved over the old file (MoveFileEx with REPLACE_EXISTING, which is
         // os.replace too), the new copy keeps its OWN creation time, made after
@@ -70,6 +67,15 @@ public class ReuseTheLastBuildTests : IDisposable
             Assert.True(Later(Directory.GetLastWriteTimeUtc(media), Directory.GetCreationTimeUtc(media)) > reference,
                 "Media's own time did not change when its picture was replaced");
         }
+    }
+
+    private static void AssertTheAppsAnswer(string name, JsonObject @case, FreshnessCases.Built built)
+    {
+        string? reason = BuildFreshness.WhyRebuild(built.Course, built.Section);
+
+        var (expect, because) = FreshnessCases.Expected(@case, readsTheStamp: false);
+        string wanted = expect == "reuse" ? "reuse" : "build because " + because;
+        Assert.True(wanted == Said(reason), $"{name}: the contract says {wanted}; BuildFreshness said {Said(reason)}");
     }
 
     private static DateTime Later(DateTime a, DateTime b) => a > b ? a : b;
@@ -127,30 +133,52 @@ public class ReuseTheLastBuildTests : IDisposable
     /// counts as changed. Nobody can say what is in it, and passing it over
     /// would deploy the last build's copy of it. Windows only (an ACL).
     /// </summary>
-    [Fact]
+    [ClosedFolderFact]
     public void AFolderThatCannotBeListedCountsAsChanged()
     {
         if (!OperatingSystem.IsWindows()) return;
         var built = FreshnessCases.Build(_root, FreshnessCases.Case("nothing has changed since the build"));
         Assert.Null(BuildFreshness.WhyRebuild(built.Course, built.Section));
-        var notes = new DirectoryInfo(Path.Combine(built.Course, "notes"));
-        var deny = new System.Security.AccessControl.FileSystemAccessRule(
-            System.Security.Principal.WindowsIdentity.GetCurrent().User!,
-            System.Security.AccessControl.FileSystemRights.ListDirectory,
-            System.Security.AccessControl.AccessControlType.Deny);
-        var security = notes.GetAccessControl();
-        security.AddAccessRule(deny);
-        notes.SetAccessControl(security);
+        string folder = Path.Combine(built.Course, "notes");
         try
         {
-            Assert.Throws<UnauthorizedAccessException>(() => notes.EnumerateFileSystemInfos().ToList());
+            FreshnessCases.SetListingDenied(folder, denied: true);
+            Assert.Throws<UnauthorizedAccessException>(() => new DirectoryInfo(folder).EnumerateFileSystemInfos().ToList());
             Assert.Equal(BuildFreshness.ReasonPages, BuildFreshness.WhyRebuild(built.Course, built.Section));
         }
-        finally
+        finally { FreshnessCases.SetListingDenied(folder, denied: false); }
+    }
+
+    /// <summary>
+    /// The contract's own `denyListing` cases (#870), with the folder closed
+    /// BEFORE the build started, as the contract orders it. A fact of their
+    /// own rather than rows of <see cref="TheAppsAnswerIsTheContracts"/>: a
+    /// theory's row cannot be skipped here, and an administrator's token over
+    /// SSH lists the folder all the same.
+    /// </summary>
+    [ClosedFolderFact]
+    public void TheClosedFolderCasesAreTheContracts() => AssertEveryClosedFolderCase(AssertTheAppsAnswer);
+
+    /// <summary>Builds each case that closes a folder, asks about it while it is closed, and opens the folder again.</summary>
+    private void AssertEveryClosedFolderCase(Action<string, JsonObject, FreshnessCases.Built> assertTheAnswer)
+    {
+        var names = FreshnessCases.Contract["cases"]!.AsArray()
+            .Select(c => c!.AsObject())
+            .Where(FreshnessCases.ClosesAFolder)
+            .Select(c => c["name"]!.GetValue<string>()).ToList();
+        Assert.NotEmpty(names);
+        for (int index = 0; index < names.Count; index++)
         {
-            var back = notes.GetAccessControl();
-            back.RemoveAccessRule(deny);
-            notes.SetAccessControl(back);
+            string root = Path.Combine(_root, "closed-" + index);
+            Directory.CreateDirectory(root);
+            var @case = FreshnessCases.Case(names[index]);
+            var notes = new FreshnessCases.Notes();
+            try
+            {
+                var built = FreshnessCases.Build(root, @case, notes);
+                assertTheAnswer(names[index], @case, built);
+            }
+            finally { notes.OpenTheClosedFolders(); }
         }
     }
 
@@ -181,7 +209,10 @@ public class ReuseTheLastBuildTests : IDisposable
     {
         var all = FreshnessCases.Contract["cases"]!.AsArray().Select(c => c!["name"]!.GetValue<string>()).ToList();
         var run = CasesTheAppRuns().Select(row => (string)row[0]).ToHashSet();
-        var left = all.Where(name => !run.Contains(name)).ToList();
+        // The cases that close a folder run too, in a fact of their own.
+        var closed = all.Where(name => FreshnessCases.ClosesAFolder(FreshnessCases.Case(name))).ToHashSet();
+        Assert.Equal(new[] { "a folder that cannot be listed" }, closed.ToArray());
+        var left = all.Where(name => !run.Contains(name) && !closed.Contains(name)).ToList();
 
         // Exactly the cases the contract marks as a known limit on Windows.
         Assert.Equal(
@@ -193,7 +224,7 @@ public class ReuseTheLastBuildTests : IDisposable
             limit => limit!.GetValue<string>().StartsWith("On Windows", StringComparison.Ordinal) &&
                      limit.GetValue<string>().Contains("knownLimitOn", StringComparison.Ordinal));
         // And every other case is run, the linked ones included.
-        Assert.Equal(all.Count - 1, run.Count);
+        Assert.Equal(all.Count - 1 - closed.Count, run.Count);
     }
 
     /// <summary>
@@ -270,10 +301,25 @@ public class ReuseTheLastBuildTests : IDisposable
     public void TheRuntimePythonReadsALinkedCourseFolderAsTheContractSays(string name)
     {
         if (NativeRuntime.Folder is not { } runtime) return;
-        string python = Path.Combine(runtime, "python", "python.exe");
         var @case = FreshnessCases.Case(name);
-        var built = FreshnessCases.Build(_root, @case);
+        AssertTheRuntimePythonsAnswer(runtime, name, @case, FreshnessCases.Build(_root, @case));
+    }
 
+    /// <summary>
+    /// The closed-folder cases asked of the same Python (#870): the shared
+    /// suite leaves them out on Windows, where chmod closes nothing. MUST FAIL
+    /// with <c>toolchain_paths</c> passing over a folder it cannot list.
+    /// </summary>
+    [ClosedFolderFact]
+    public void TheRuntimePythonReadsAClosedFolderAsTheContractSays()
+    {
+        if (NativeRuntime.Folder is not { } runtime) return;
+        AssertEveryClosedFolderCase((name, @case, built) => AssertTheRuntimePythonsAnswer(runtime, name, @case, built));
+    }
+
+    private static void AssertTheRuntimePythonsAnswer(string runtime, string name, JsonObject @case, FreshnessCases.Built built)
+    {
+        string python = Path.Combine(runtime, "python", "python.exe");
         var info = new ProcessStartInfo(python)
         {
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
@@ -295,6 +341,23 @@ public class ReuseTheLastBuildTests : IDisposable
         Assert.True(process.ExitCode == 0, errors);
 
         var (expect, because) = FreshnessCases.Expected(@case, readsTheStamp: true);
-        Assert.Equal(expect == "reuse" ? "reuse" : because, said);
+        string? wanted = expect == "reuse" ? "reuse" : because;
+        Assert.True(wanted == said, $"{name}: the contract says {wanted}; the runtime Python said {said}");
+    }
+}
+
+/// <summary>
+/// A fact that needs a deny rule to stop this account listing a folder:
+/// SKIPPED, saying why, when it does not (an administrator's token, as over
+/// SSH), by the probe of <see cref="DenyBitesFactAttribute"/>. Nothing stands
+/// in for it there: <see cref="BuildFreshness"/> has no seam for its listing.
+/// </summary>
+public sealed class ClosedFolderFactAttribute : FactAttribute
+{
+    public ClosedFolderFactAttribute()
+    {
+        if (!DenyBitesFactAttribute.Bites)
+            Skip = "A deny rule does not stop this account listing a folder (an administrator's token, as over SSH), so "
+                 + "a folder that cannot be listed cannot be made here. It runs in a VM.";
     }
 }

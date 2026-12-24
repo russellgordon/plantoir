@@ -30,10 +30,12 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     private readonly StreamWriter _to;
     private readonly StreamReader _from;
     private readonly IDisposable _registered;
+    private readonly string _coursesDirectory;
     private int _nextId = 1;
 
-    private McpClient(Process server, IDisposable registered)
+    private McpClient(Process server, IDisposable registered, string workspacePath)
     {
+        _coursesDirectory = Plantoir.Core.Models.Workspace.CoursesDirectory(workspacePath);
         _server = server;
         _registered = registered;
         _to = server.StandardInput;
@@ -51,7 +53,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         // list_courses carries no How I Teach line (#340,
         // howITeachPage.listCoursesLine) — the local assistant neither reads
         // nor drafts that page.
-        var info = ServerStartInfo(serverPath, workspacePath);
+        var info = ServerStartInfo(serverPath);
         foreach (string argument in new[] { "--folder", workspacePath, "--course", courseCode })
             info.ArgumentList.Add(argument);
         info.Environment[Plantoir.Core.Assist.AssistWorkspace.LocalWindowVariable] = "1";
@@ -61,7 +63,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
             // the teacher reads the window's own words, never "a Claude or Codex
             // session". Registered the moment it exists, since it takes its lease
             // at start-up; forgotten in DisposeAsync once it has exited.
-            Plantoir.Core.Assist.WindowServers.Register(server.Id, courseCode, sectionNumber), cancellation);
+            Plantoir.Core.Assist.WindowServers.Register(server.Id, courseCode, sectionNumber), workspacePath, cancellation);
     }
 
     /// <summary>
@@ -78,11 +80,11 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
     public static async Task<McpClient?> StartForTheMenu(string serverPath, string workspacePath,
                                                          CancellationToken cancellation = default)
     {
-        var info = ServerStartInfo(serverPath, workspacePath);
+        var info = ServerStartInfo(serverPath);
         foreach (string argument in new[] { "--folder", workspacePath })
             info.ArgumentList.Add(argument);
         info.Environment[Plantoir.Core.Assist.AssistWorkspace.SurfaceVariable] = "menu";
-        return await Launch(info, _ => NothingRegistered.Instance, cancellation);
+        return await Launch(info, _ => NothingRegistered.Instance, workspacePath, cancellation);
     }
 
     private sealed class NothingRegistered : IDisposable
@@ -91,12 +93,16 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         public void Dispose() { }
     }
 
-    private static ProcessStartInfo ServerStartInfo(string serverPath, string workspacePath)
+    private static ProcessStartInfo ServerStartInfo(string serverPath)
     {
         var info = new ProcessStartInfo
         {
             FileName = serverPath,
-            WorkingDirectory = workspacePath,
+            // Its own folder, never the teacher's (#1152): a program keeps the
+            // folder it works in open, and Windows would refuse to rename that
+            // one, or any above it, for as long as the server ran. The server
+            // is told the working folder in its arguments.
+            WorkingDirectory = Path.GetDirectoryName(serverPath) ?? "",
             CreateNoWindow = true,
             UseShellExecute = false,
             RedirectStandardInput = true,
@@ -117,7 +123,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         return info;
     }
 
-    private static async Task<McpClient?> Launch(ProcessStartInfo info, Func<Process, IDisposable> register,
+    private static async Task<McpClient?> Launch(ProcessStartInfo info, Func<Process, IDisposable> register, string workspacePath,
                                                  CancellationToken cancellation)
     {
         Process? server;
@@ -131,7 +137,7 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         server.BeginErrorReadLine();
 
         var registered = register(server);
-        var client = new McpClient(server, registered);
+        var client = new McpClient(server, registered, workspacePath);
         try
         {
             await client.Call("initialize", new JsonObject
@@ -212,6 +218,9 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         // call, its copy included, so the last window's close waits for it and
         // asks nothing, as for the sheet's Go (#912 n9w, round 7 Q8).
         using IDisposable? assistantsRun = StartOfYearGoing.BeginForTool(name);
+        // The server saves its copies itself but removes none (#1145), so the
+        // app does that for it once the call has ended, however it ended.
+        var copies = await Task.Run(() => Plantoir.Core.Models.BackupSpaceKeeper.CopiesSavedByAServer.Before(_coursesDirectory));
         JsonNode? result;
         try
         {
@@ -221,6 +230,10 @@ public sealed class McpClient : Plantoir.Core.Assist.IToolServer, Plantoir.Core.
         catch (Exception error)
         {
             return Plantoir.Core.Assist.AssistToolAnswer.Same($"That tool couldn’t be run: {error.Message}");
+        }
+        finally
+        {
+            _ = Task.Run(copies.StartTheirPasses);
         }
 
         if (result?["content"] is not JsonArray content)

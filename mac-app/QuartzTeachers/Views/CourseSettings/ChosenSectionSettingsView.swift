@@ -12,6 +12,9 @@ struct ChosenSectionSettingsView: View {
     /// Keeps the choice while the Planning tab is showing.
     @Bindable var session: CourseSettingsSession
 
+    /// The course's settings file: another one is another course.
+    let settingsFile: URL
+
     // MARK: - Computed properties
 
     /// The group's heading, and the pop-up button under it.
@@ -73,6 +76,7 @@ struct ChosenSectionSettingsView: View {
                     SectionSettingsView(
                         configuration: configuration,
                         sectionNumber: sectionNumber,
+                        settingsFile: settingsFile,
                         showsAdvanced: $session.showsAdvancedSectionSettings
                     )
                 }

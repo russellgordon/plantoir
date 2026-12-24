@@ -20,7 +20,7 @@ final class DoorCourseHoldTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    var other: Process?
+    var other: StrangerProcess?
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
@@ -42,6 +42,9 @@ final class DoorCourseHoldTests: XCTestCase {
         stopTheOtherProgram()
         ActivityTrail.store = previousTrail
         AssistMCPServer.isServing = false
+        // Leaving (`stopOwnWorkBeforeLeaving`) turns new runs away for good,
+        // which would fail any later class that starts one.
+        ScriptRunner.refusesNewRuns = false
         AssistActivity.store.active = nil
         AssistActivity.store.heldBackups = nil
         WorkLeaseRegistry.removalsSeenByTests = nil
@@ -71,10 +74,7 @@ final class DoorCourseHoldTests: XCTestCase {
         if let other, other.isRunning {
             return other.processIdentifier
         }
-        let process: Process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        process.arguments = ["60"]
-        try process.run()
+        let process: StrangerProcess = try StrangerProcess(seconds: 60)
         other = process
         return process.processIdentifier
     }

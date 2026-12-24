@@ -671,6 +671,8 @@ public static class ActivityTrail
         CourseImportedForReference,
         /// <summary>A course the import summary lists as not imported, with the sentence it showed — written before every early way out.</summary>
         CourseCouldNotBeImportedForReference,
+        /// <summary>A backup or archive zip chosen in Import Courses for Reference… that could not be read for a course (#823): its file name and the sentence shown.</summary>
+        ZipCouldNotBeReadForReference,
         /// <summary>A staging folder an unfinished import left was removed when the working folder was read.</summary>
         UnfinishedImportForReferenceTidiedAway,
         /// <summary>The teacher pressed Stop: the course in hand was not kept, and was removed.</summary>
@@ -693,6 +695,16 @@ public static class ActivityTrail
         /// "my backups vanished".
         /// </summary>
         BackupsDeleted,
+
+        /// <summary>
+        /// The limit on what a working folder's backups use moved Plantoir's
+        /// own oldest ones to the Recycle Bin, or could not (#1063). Never a size.
+        /// </summary>
+        BackupsMovedForSpace,
+
+        /// <summary>The teacher chose another limit in File ▸ Settings ▸ Backups (#1063).</summary>
+        BackupSpaceLimitChosen,
+
         /// <summary>
         /// Delete Archive (#899 W9e, the mac's U5c): the archive sent to the
         /// Recycle Bin as one Undo step, or deleted for good after the
@@ -1194,10 +1206,13 @@ public static class ActivityTrail
         Event.ReferenceGroupsStartedAgain => "reference groups started again",
         Event.CourseImportedForReference => "course imported for reference",
         Event.CourseCouldNotBeImportedForReference => "course could not be imported for reference",
+        Event.ZipCouldNotBeReadForReference => "zip could not be read for reference",
         Event.UnfinishedImportForReferenceTidiedAway => "unfinished import for reference tidied away",
         Event.CourseImportForReferenceStopped => "course import for reference stopped",
         Event.PagesCopiedFromAnotherCourse => "pages copied from another course",
         Event.BackupsDeleted => "backups deleted",
+        Event.BackupsMovedForSpace => "backups moved to the Trash for space",
+        Event.BackupSpaceLimitChosen => "backup space limit chosen in Settings",
         Event.ArchiveDeleted => "archive deleted",
         Event.ScheduledPublishNotification => "scheduled publish notification",
         Event.AppUpdated => "app updated",

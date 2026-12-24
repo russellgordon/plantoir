@@ -26,12 +26,29 @@ nonisolated enum PlanAddressLook {
 
         /// Whether the name does not exist, as opposed to a lookup that failed.
         var nameNotFound: Bool = false
+
+        /// Whether the server itself refused the secure handshake, as it does
+        /// for a name it holds no certificate for.
+        var handshakeRefused: Bool = false
     }
 
     /// What an answer says about an address (watchedAddresses).
     enum Meaning: String {
         case open
         case closed
+        case unknown
+    }
+
+    /// What Cloudflare's own service answers about a project right now.
+    enum ProjectAnswer: Sendable {
+
+        /// Its record.
+        case there
+
+        /// That there is no such project (a 404).
+        case gone
+
+        /// Nothing definite: no answer, no saved token, or another error.
         case unknown
     }
 
@@ -55,6 +72,10 @@ nonisolated enum PlanAddressLook {
 
         /// A Stop Sharing, as opposed to a password.
         var isStopping: Bool
+
+        /// When the project was made, as the Stop Sharing wrote it in the
+        /// marker (`createdOn`). Nil when it is not there or cannot be read.
+        var projectMade: Date?
     }
 
     // MARK: - Stored properties
@@ -72,12 +93,19 @@ nonisolated enum PlanAddressLook {
     /// watchedAddresses.mainAddress.watchedAtLeast.
     static let mainWatchedSeconds: Double = 60
 
+    /// watchedAddresses.aNewProject.settledAt: a new project's copies refuse
+    /// the secure handshake BEFORE they open, until it is about this old.
+    static let newProjectSettledSeconds: Double = 150
+
     // MARK: - Functions
 
-    /// watchedAddresses.cases. `cloudflareAnswers` is whether Cloudflare's
-    /// own service answered in this turn; it matters only to a name that
-    /// does not exist.
-    static func meaning(of answer: Answer, isMain: Bool, isStopping: Bool, cloudflareAnswers: Bool) -> Meaning {
+    /// watchedAddresses.cases. `project` is what Cloudflare's own service
+    /// answered in this turn, and `projectHasSettled` whether the project is
+    /// known to be old enough. They matter only to a name that does not
+    /// exist (`project`) and to a refused handshake (both).
+    static func meaning(
+        of answer: Answer, isMain: Bool, isStopping: Bool, project: ProjectAnswer, projectHasSettled: Bool
+    ) -> Meaning {
         if answer.status == 200 {
             return .open
         }
@@ -95,10 +123,33 @@ nonisolated enum PlanAddressLook {
         if answer.status == 522 || answer.status == 530 {
             return .closed
         }
-        if answer.nameNotFound && cloudflareAnswers {
+        if answer.nameNotFound && project != .unknown {
+            return .closed
+        }
+        if answer.handshakeRefused && project == .gone && projectHasSettled && isStopping && !isMain {
+            // A deleted project's copies have no certificate any more. A
+            // project still there, or too young to have had one, does not
+            // say so (aNewProject).
             return .closed
         }
         return .unknown
+    }
+
+    /// The moment in a marker's `createdOn`, nil when it cannot be read.
+    static func moment(_ text: String?) -> Date? {
+        guard let text else {
+            return nil
+        }
+        return try? Date(text, strategy: Date.ISO8601FormatStyle())
+    }
+
+    /// Whether a project is known to be old enough for a refused handshake
+    /// to mean it is gone. An age that is not known is never old enough.
+    static func hasSettled(projectMade: Date?, at now: Date) -> Bool {
+        guard let projectMade else {
+            return false
+        }
+        return now.timeIntervalSince(projectMade) >= newProjectSettledSeconds
     }
 
     /// The plans to look at in one marker: nil when its bar shows no notice,
@@ -120,7 +171,8 @@ nonisolated enum PlanAddressLook {
         }
         return Plans(
             markerURL: markerURL, year: year, contents: contents, name: name,
-            mainAddress: marker.address, copies: copies, isStopping: marker.state == "stopping"
+            mainAddress: marker.address, copies: copies, isStopping: marker.state == "stopping",
+            projectMade: moment(object["createdOn"] as? String)
         )
     }
 
@@ -169,17 +221,18 @@ nonisolated enum PlanAddressLook {
 
     /// One turn: each address asked once, stopping at the first not closed.
     /// Cloudflare's own service is asked at most once in it, and only when a
-    /// name does not exist.
+    /// name does not exist or a handshake is refused.
     static func everyAddressIsClosedNow(_ plans: Plans, asking: any PlanAddressAsking) async -> Bool {
-        var cloudflareAnswers: Bool?
+        var project: ProjectAnswer?
         for address in [plans.mainAddress] + plans.copies {
             let answer: Answer = await asking.visit(address)
-            if answer.nameNotFound && cloudflareAnswers == nil {
-                cloudflareAnswers = await asking.cloudflareAnswers(aboutProject: plans.name)
+            if (answer.nameNotFound || answer.handshakeRefused) && project == nil {
+                project = await asking.whatCloudflareSays(aboutProject: plans.name)
             }
             let meaning: Meaning = meaning(
                 of: answer, isMain: address == plans.mainAddress,
-                isStopping: plans.isStopping, cloudflareAnswers: cloudflareAnswers ?? false
+                isStopping: plans.isStopping, project: project ?? .unknown,
+                projectHasSettled: hasSettled(projectMade: plans.projectMade, at: asking.date())
             )
             if meaning != .closed {
                 return false
@@ -255,9 +308,12 @@ nonisolated protocol PlanAddressAsking: Sendable {
     /// What a visitor with no password meets at an address.
     func visit(_ address: String) async -> PlanAddressLook.Answer
 
-    /// Whether Cloudflare's own service answers about a project right now:
-    /// its record, or that there is none. False with no saved token.
-    func cloudflareAnswers(aboutProject name: String) async -> Bool
+    /// What Cloudflare's own service answers about a project right now.
+    /// Unknown with no saved token.
+    func whatCloudflareSays(aboutProject name: String) async -> PlanAddressLook.ProjectAnswer
+
+    /// The date and time now.
+    func date() -> Date
 
     /// Seconds on a clock that only goes forward.
     func seconds() -> Double
@@ -319,6 +375,17 @@ nonisolated struct PlanAddressAskingOverHTTPS: PlanAddressAsking {
         return domain == PlanAddressAskingOverHTTPS.nameLookupDomain && code == Int(EAI_NONAME)
     }
 
+    /// Whether a failure is the server's own refusal of the handshake
+    /// (errSSLPeerHandshakeFail). A certificate that is not accepted and a
+    /// connection cut off have other codes.
+    static func saysHandshakeRefused(_ error: any Error) -> Bool {
+        let failure: NSError = error as NSError
+        guard failure.domain == NSURLErrorDomain, failure.code == NSURLErrorSecureConnectionFailed else {
+            return false
+        }
+        return failure.userInfo["_kCFStreamErrorCodeKey"] as? Int == Int(errSSLPeerHandshakeFail)
+    }
+
     /// kCFStreamErrorDomainNetDB: the code beside it is getaddrinfo's own.
     static let nameLookupDomain: Int = 12
 
@@ -339,22 +406,37 @@ nonisolated struct PlanAddressAskingOverHTTPS: PlanAddressAsking {
                 carriesTheShareHeader: answer.value(forHTTPHeaderField: "X-Plantoir-Share") != nil
             )
         } catch {
-            return PlanAddressLook.Answer(status: nil, nameNotFound: PlanAddressAskingOverHTTPS.saysNoSuchName(error))
+            return PlanAddressLook.Answer(
+                status: nil,
+                nameNotFound: PlanAddressAskingOverHTTPS.saysNoSuchName(error),
+                handshakeRefused: PlanAddressAskingOverHTTPS.saysHandshakeRefused(error)
+            )
         }
     }
 
-    func cloudflareAnswers(aboutProject name: String) async -> Bool {
+    func whatCloudflareSays(aboutProject name: String) async -> PlanAddressLook.ProjectAnswer {
         guard let token = UndoWebsiteHostOverHTTPS.keychainSecret(UndoWebsiteHostOverHTTPS.cloudflareTokenService),
               let account = await account(token: token),
               let escapedAccount = account.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
               let escapedName = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
-            return false
+            return .unknown
         }
         let address: String = PlanAddressAskingOverHTTPS.service + escapedAccount + "/pages/projects/" + escapedName
         guard let status = await ask(address, token: token)?.status else {
-            return false
+            return .unknown
         }
-        return (status >= 200 && status <= 299) || status == 404
+        return PlanAddressAskingOverHTTPS.projectAnswer(status: status)
+    }
+
+    /// What the service's answer about one project says.
+    static func projectAnswer(status: Int) -> PlanAddressLook.ProjectAnswer {
+        if status >= 200 && status <= 299 {
+            return .there
+        }
+        if status == 404 {
+            return .gone
+        }
+        return .unknown
     }
 
     /// Where Cloudflare's service lists the accounts a token reaches.
@@ -391,6 +473,10 @@ nonisolated struct PlanAddressAskingOverHTTPS: PlanAddressAsking {
         } catch {
             return nil
         }
+    }
+
+    func date() -> Date {
+        return Date()
     }
 
     func seconds() -> Double {

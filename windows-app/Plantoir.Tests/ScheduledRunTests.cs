@@ -967,8 +967,7 @@ public class ScheduledRunTests : IDisposable
     }
 
     private static Process StartALongRunningChild() =>
-        Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-        { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        StrangerProcess.Start();
 
     private static void WriteLease(string folder, string kind, Process owner)
     {

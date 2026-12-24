@@ -53,6 +53,7 @@ public static class SubjectMenuRules
         CopyAPage,
         Rename,
         SetSchoolYear,
+        MoveToGroup,
         KeepACopyForReference,
         BackUpNow,
         RestoreFromBackup,
@@ -242,7 +243,11 @@ public static class SubjectMenuRules
                 enabled.Add(Item.AddSection);
                 enabled.Add(Item.Rename);
             }
-            if (!isLive) enabled.Add(Item.SetSchoolYear);
+            if (!isLive)
+            {
+                enabled.Add(Item.SetSchoolYear);
+                enabled.Add(Item.MoveToGroup);
+            }
             if (isLive && !situation.Busy) enabled.Add(Item.KeepACopyForReference);
             if (!situation.Copying) enabled.Add(Item.BackUpNow);
         }

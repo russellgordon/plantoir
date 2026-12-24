@@ -78,6 +78,10 @@ class Course: Identifiable {
     /// carries a year suffix (`ICS3U-2025`) so two ICS3Us can sit side by
     /// side while the code on screen stays the one the teacher recognises.
     ///
+    /// A second copy of a code in one group carries a number, and is read as
+    /// "ICS3U 2" (#1002). So this is a NAME, never a code to look something
+    /// up by: a rule about codes reads `realCode`.
+    ///
     /// `code` is IDENTITY and keeps its meaning everywhere: the folder, the
     /// launcher argument, the built-site folder, the preview lease, the
     /// backup zip's name, the launchd label. This is the other half, and it
@@ -87,14 +91,30 @@ class Course: Identifiable {
     /// because a row labelled with nothing at all is worse than a row
     /// labelled with the folder.
     var displayCode: String {
-        if !isKeptForReference {
+        if !isKeptForReference || recordedCode.isEmpty {
             return code
         }
-        let recorded: String = configuration.courseCode.trimmingCharacters(in: .whitespacesAndNewlines)
-        if recorded.isEmpty {
+        return ReferenceCourseRule.shownName(
+            ofCode: recordedCode, copyNumber: configuration.referenceCopyNumber
+        )
+    }
+
+    /// The real course code: what a rule about codes compares, and what an
+    /// assistant is told the code is.
+    ///
+    /// For a reference course, its `course_code` without the copy number, so
+    /// "ICS3U 2" is ICS3U here; its folder when none is recorded. For a
+    /// course being taught, its folder, as everywhere else.
+    var realCode: String {
+        if !isKeptForReference || recordedCode.isEmpty {
             return code
         }
-        return recorded
+        return recordedCode
+    }
+
+    /// `course_code` as the settings file holds it, trimmed.
+    private var recordedCode: String {
+        return configuration.courseCode.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Whether this is a reference course: kept to be read, never deployed.
@@ -122,6 +142,16 @@ class Course: Identifiable {
     }
 
     // MARK: - Functions
+
+    /// Whether both are read from one settings file: the same course, read
+    /// again, and not another working folder's course with the same code.
+    func hasTheSameSettingsFile(as other: Course) -> Bool {
+        if self === other {
+            return true
+        }
+        return FolderIdentity.canonicalPath(configFileURL.standardizedFileURL.path)
+            == FolderIdentity.canonicalPath(other.configFileURL.standardizedFileURL.path)
+    }
 
     /// This course as its settings file says it is RIGHT NOW (#335) — a new
     /// `Course` with the same code and folder, read from `course_config.json`.

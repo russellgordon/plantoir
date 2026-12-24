@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Plantoir.Core.Scripting;
 
 namespace Plantoir.Tests;
@@ -22,6 +25,157 @@ public class LogRedactorTests
             string actual = LogRedactor.Redacting(input);
             Assert.Equal(expected, actual);
         }
+    }
+
+    /// <summary>The places of the very long value cases, so each is a test of its own.</summary>
+    public static IEnumerable<object[]> LongValuePlaces()
+    {
+        int count = LongValueCases().Count;
+        for (int place = 0; place < count; place++)
+            yield return new object[] { place };
+    }
+
+    private static JsonArray LongValueCases() =>
+        ContractLoader.LoadJson("shared-rules.json")["problemReportRedaction"]!["longValueCases"]!["cases"]!.AsArray();
+
+    /// <summary>
+    /// A very long value stops no rule: a secret above or below it still goes
+    /// (<c>problemReportRedaction.longValueCases</c>, #1141). The mac's matcher
+    /// gives up on such a value and needs a recovery; .NET's keeps its place on
+    /// the heap and finishes every case (measured in Windows VM A, each case in
+    /// a process of its own: the slowest under a second), so there is nothing to recover
+    /// from here and this test is what says it stays so. A failure prints the
+    /// case's reason, never the text.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(LongValuePlaces))]
+    public void AVeryLongValueStopsNoRule(int place)
+    {
+        var c = LongValueCases()[place]!;
+        string why = c["why"]!.ToString();
+        string piece = c["repeated"]!["text"]!.ToString();
+        int blanks = c["blanks"] is { } count ? (int)count : 0;
+        string input = c["input"]!.ToString()
+            .Replace("{long}", Repeated(piece, (int)c["repeated"]!["times"]!))
+            .Replace("{blanks}", Repeated(" ", blanks));
+
+        var clock = Stopwatch.StartNew();
+        string redacted = LogRedactor.Redacting(input);
+        double seconds = clock.Elapsed.TotalSeconds;
+
+        if (c["secondsAtMost"] is { } atMost)
+            Assert.True(seconds <= (double)atMost, $"it took {seconds:F1} s: {why}");
+        foreach (var gone in c["gone"]!.AsArray())
+            Assert.False(redacted.Contains(gone!.ToString(), StringComparison.Ordinal), $"\"{gone}\" is still there: {why}");
+        foreach (var stays in c["stays"]!.AsArray())
+            Assert.True(redacted.Contains(stays!.ToString(), StringComparison.Ordinal), $"\"{stays}\" was lost: {why}");
+        if ((bool)c["longValueGoes"]!)
+            Assert.False(redacted.Contains(Repeated(piece, 20), StringComparison.Ordinal), $"the long value is still there: {why}");
+        Assert.True(LogRedactor.Redacting(redacted) == redacted, $"redacting again changed it: {why}");
+    }
+
+    /// <summary>
+    /// A label in capitals is taken on a Windows set to Turkish, where
+    /// <c>i</c> and <c>I</c> are not a pair and a rule read by the machine's
+    /// language would miss <c>API_KEY</c> and <c>BASIC</c>.
+    /// </summary>
+    [Fact]
+    public void LabelsInCapitalsAreTakenOnATurkishComputer()
+    {
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+            Assert.Equal("API_KEY=" + LogRedactor.RemovedToken, LogRedactor.Redacting("API_KEY=example-value"));
+            Assert.Equal("AUTHORIZATION: BASIC " + LogRedactor.RemovedToken, LogRedactor.Redacting("AUTHORIZATION: BASIC example-value"));
+            Assert.Equal("ACCOUNT ID: " + LogRedactor.RemovedAccount, LogRedactor.Redacting("ACCOUNT ID: 0a1b2c3d4e5f60718293a4b5c6d7e8f9"));
+        }
+        finally { CultureInfo.CurrentCulture = before; }
+    }
+
+    /// <summary>
+    /// Whether a file's code names a rule or the list of them, or calls
+    /// <c>LogRedactor.Redacting</c> with more than the text. Brackets and
+    /// strings are stepped over, so only a comma of the call's own counts.
+    /// </summary>
+    private static bool PassesAnOrder(string code)
+    {
+        if (Regex.IsMatch(code, @"\bRedactionRule\b|\bPatternRules\b|\busing\s+static\b[^;]*\bLogRedactor\b")) return true;
+        foreach (Match call in Regex.Matches(code, @"\bLogRedactor\s*\.\s*Redacting\s*\("))
+        {
+            int depth = 1;
+            bool inString = false;
+            for (int at = call.Index + call.Length; at < code.Length && depth > 0; at++)
+            {
+                char c = code[at];
+                if (inString)
+                {
+                    if (c == '\\') at++;
+                    else if (c == '"') inString = false;
+                }
+                else if (c == '"') inString = true;
+                else if (c is '(' or '[' or '{') depth++;
+                else if (c is ')' or ']' or '}') depth--;
+                else if (c == ',' && depth == 1) return true;
+            }
+        }
+        return false;
+    }
+
+    [Theory]
+    [InlineData("LogRedactor.Redacting(text, [])", true)]
+    [InlineData("LogRedactor.Redacting(text, [new(\"a\", \"b\", \"c\")])", true)]
+    [InlineData("LogRedactor.Redacting(Joined(a, b))", false)]
+    [InlineData("LogRedactor.Redacting(\"one, two\")", false)]
+    public void AnOrderPassedToTheRedactorIsSeen(string code, bool passesAnOrder) =>
+        Assert.Equal(passesAnOrder, PassesAnOrder(code));
+
+    /// <summary>
+    /// Product code redacts with <c>LogRedactor.Redacting(text)</c> alone,
+    /// which runs the rules in the contract's order (#944, the mac's
+    /// <c>testProductCodeNeverPassesARuleOrderOfItsOwn</c>). The parts a test
+    /// needs are internal, so the app and Plantoir.Mcp cannot name them; this
+    /// reads Plantoir.Core as well, where they can be named.
+    /// </summary>
+    [Fact]
+    public void ProductCodeNeverPassesARuleOrderOfItsOwn()
+    {
+        Assert.False(typeof(RedactionRule).IsPublic, "RedactionRule is for LogRedactor and its tests");
+        var publicNames = new List<string>();
+        foreach (var member in typeof(LogRedactor).GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+        {
+            if (member is MethodInfo method) publicNames.Add($"{method.Name}/{method.GetParameters().Length}");
+            else if (member.Name == "PatternRules") publicNames.Add(member.Name);
+        }
+        Assert.Equal(new[] { "Redacting/1" }, publicNames);
+
+        string folder = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(folder, "windows-app", "Plantoir.Core")))
+            folder = Path.GetDirectoryName(folder) ?? throw new DirectoryNotFoundException("no windows-app above the tests");
+        char separator = Path.DirectorySeparatorChar;
+        var usesElsewhere = new List<string>();
+        int scanned = 0;
+        bool readTheRedactor = false;
+        foreach (string project in new[] { "Plantoir", "Plantoir.Core", "Plantoir.Mcp" })
+        {
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(folder, "windows-app", project), "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains($"{separator}bin{separator}") || file.Contains($"{separator}obj{separator}")) continue;
+                scanned++;
+                string code = UndoWriterScanTests.WithoutComments(File.ReadAllText(file), file);
+                if (Path.GetFileName(file) == "LogRedactor.cs")
+                {
+                    readTheRedactor = true;
+                    Assert.Single(Regex.Matches(code, @"\bRedacting\(text, PatternRules\)"));
+                    Assert.Single(Regex.Matches(code, @"IReadOnlyList<RedactionRule> \w+ ="));
+                    continue;
+                }
+                if (PassesAnOrder(code)) usesElsewhere.Add(Path.GetFileName(file));
+            }
+        }
+        Assert.True(scanned > 50, "the scan found no product source, so it checked nothing");
+        Assert.True(readTheRedactor, "LogRedactor.cs was not found, so its own call was not checked");
+        Assert.Empty(usesElsewhere);
     }
 
     /// <summary>
@@ -116,7 +270,7 @@ public class LogRedactorTests
     {
         var ruleOrder = ContractLoader.LoadJson("shared-rules.json")["problemReportRedaction"]!["ruleOrder"]!;
         var cases = ruleOrder["cases"]!.AsArray();
-        Assert.True(cases.Count >= 2, "ruleOrder.cases holds fewer than two cases");
+        Assert.True(cases.Count >= 3, "ruleOrder.cases holds fewer than three cases");
         foreach (var c in cases)
         {
             string template = c!["input"]!.ToString();

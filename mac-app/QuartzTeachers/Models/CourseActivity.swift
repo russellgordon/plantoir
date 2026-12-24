@@ -845,6 +845,39 @@ enum CourseActivity {
         return false
     }
 
+    /// True while any section of the course is being deployed, by this app or
+    /// by another program: an outside assistant, a deploy set for later, a
+    /// deploy typed in Terminal (#1152, ruling 202). What a control is greyed
+    /// by: the other program's deploy is read from the folder's
+    /// `LeaseWatcher`, which is observable, so the control greys and un-greys
+    /// as that deploy begins and ends, and nothing is read from disk while
+    /// drawing.
+    static func courseIsBeingDeployed(folderPath: String, courseCode: String) -> Bool {
+        if coursePublishIsRunning(folderPath: folderPath, courseCode: courseCode) {
+            return true
+        }
+        let folder: URL = URL(fileURLWithPath: folderPath, isDirectory: true)
+        guard let watcher = LeaseWatchers.shared.watcher(forFolder: folder) else {
+            return false
+        }
+        return watcher.aDeployIsRunning(forCourse: courseCode)
+    }
+
+    /// The same question asked at a press, with the leases read from disk at
+    /// that moment: the backstop for a deploy that began after the control
+    /// was drawn.
+    static func courseIsBeingDeployedAtThePress(folderPath: String, courseCode: String) -> Bool {
+        if coursePublishIsRunning(folderPath: folderPath, courseCode: courseCode) {
+            return true
+        }
+        let coursesDirectory: URL = URL(fileURLWithPath: folderPath, isDirectory: true)
+            .appendingPathComponent("courses", isDirectory: true)
+        let holdings: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(
+            courseCode: courseCode, coursesDirectory: coursesDirectory
+        )
+        return WorkLeaseFiles.aDeployIsRunning(among: holdings, section: nil)
+    }
+
     /// True while THIS section is being deployed by this copy of the app —
     /// from any window, or by the assistant with no window (GitHub #381).
     ///

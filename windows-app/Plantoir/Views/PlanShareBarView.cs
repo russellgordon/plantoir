@@ -157,8 +157,11 @@ public sealed class PlanShareBarView : UserControl
         _befores = PlanShareBefore.All(_course.DirectoryPath);
         string says = WhatItSays();
         if (says == _drawn) return;
-        _drawn = says;
+        // A drawing that throws leaves some rows out: forgotten first, so that
+        // the next look draws them all again.
+        _drawn = null;
         Draw();
+        _drawn = says;
     }
 
     /// <summary>Everything <see cref="Draw"/> reads but the two ticks, which their own boxes show.</summary>
@@ -393,17 +396,9 @@ public sealed class PlanShareBarView : UserControl
     private async Task AskAboutStopping(PlanShareMarker marker)
     {
         if (IsBusy || DialogGate.IsOpen(XamlRoot)) return;
-        var dialog = new ContentDialog
-        {
-            Title = PlanSharingWording.StopTitle.Replace("{year}", marker.YearLabel),
-            Content = FormBuilders.DialogExplanation(PlanSharingWording.StopMessage.Replace("{address}", marker.Address)),
-            PrimaryButtonText = PlanSharingWording.StopSharing,
-            CloseButtonText = StopQuestionWording.CancelButton,
-            XamlRoot = XamlRoot,
-        };
-        AutomationProperties.SetAutomationId(dialog, "planShareStopQuestion");
-        DialogButtons.AskWithNoDefault(dialog);
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary) Stop(marker);
+        var dialog = FactsQuestionDialog.Make(PlanSharing.StopQuestion(marker.YearLabel, marker.Address), "planShareStopQuestion");
+        dialog.XamlRoot = XamlRoot;
+        if (await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary) Stop(marker);
     }
 
     private async void Run(Func<PlanShareRunner, bool> start, bool warns)

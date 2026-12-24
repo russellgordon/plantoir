@@ -45,7 +45,7 @@ In school year 2099: an open share; a protected one; a password kept with no fla
 - **Later tries.** `PlanShareLaterTries`: one round as a folder opens, another three minutes after each ends, never two at once.
 - **Quit question.** `CourseActivity.BeginPlanWork` names each run for what it does. Its publish record is section 0, left out of the deploys.
 
-`batch/1jk-redactor-leases-win` splits `ScriptRunner.FinishRun`. When merging, `EachLine` for the unfinished line goes with the last output taken in, before the run ends, and both `EndWhatIsLeft` calls stay before the run is told to end.
+Joined with #962's leases (`int/68`): the run's end asks whether the tree has gone, then takes away the launcher's own lease files, then says it is over. The unfinished last line is read before all three.
 
 ## First build, 2026-12-24 (6d6ca4703)
 
@@ -54,18 +54,13 @@ It compiles; 266 passed, 5 failed. Both causes were in the tests, and the fixes 
 - `AMachineLineIsReadIntoTheTrail` looked for the event's name in the trail. A trail line is the time and the words (`activityTrail`, each event's `line`; the Mac's `ActivityTrail.note`); the name is never written. The test now asks for the whole line, and for the event by its key.
 - `UndoWriterScanTests` had no entry for `PlanAddressLook.cs` (1) or `PlanShareMarker.cs` (4). Both write only `.cloudflare_sites/plans-<year>.json`, Plantoir's own record of a share.
 
-## When `fix/stop-sharing-unconfirmed` meets this branch
+## Joined with `int/68-ninth-window` (2026-12-24, from 03:44; written, not built)
 
-Its contract adds a refused secure handshake to `watchedAddresses.cases` and `lookAgain.cases`. Not written here: `EveryAnswerMeansWhatTheContractSays` and `EveryLookEndsAsTheContractSays` go red at the merge until it is, and what .NET reports has to be measured on Windows first. Until then a refused handshake is `Unknown`, so a notice stays longer than it need and nothing is wrongly called closed. `share_plan.py` arrives whole and writes `createdOn` in the marker of a Stop Sharing. Copy from its `PlanAddressLook.swift` into `PlanAddressLook.cs`:
-
-1. **The answer.** `PlanAddressAnswer` gains `HandshakeRefused = false`.
-2. **What Cloudflare says.** `CloudflareAnswers` (a bool) becomes `WhatCloudflareSays`, answering `There` (200 to 299), `Gone` (404) or `Unknown` (any other status, no answer, no token, no account). Still at most once a turn, asked when a name is not found OR a handshake is refused.
-3. **The rule.** `MeaningOf` takes that answer and `projectHasSettled` in place of `cloudflareAnswers`. A name not found is closed unless the answer is `Unknown`, as now. Last, after every other line: a refused handshake is `Closed` only when stopping, and not the main address, and the answer is `Gone`, and the project has settled. Anything else is `Unknown`. The main address is never closed by a refusal, nor is a copy after a password.
-4. **The age.** `NewProjectSettledSeconds = 150` (`watchedAddresses.aNewProject.settledAt`). `Plans` gains `DateTimeOffset? ProjectMade`, read from the marker's `createdOn` only when it is exactly `yyyy-MM-ddTHH:mm:ssZ` (invariant culture, UTC): `TryParseExact`, since a loose parse takes words and local times. Settled is now minus made, at least 150. Missing, unreadable or in the future is NOT settled. It is worked out again at each address, so a project can settle during a look.
-5. **The clock.** `IPlanAddressAsking` gains the date now, beside `Seconds()`, which only measures the look.
-6. **The refusal itself.** `Visit` sets `HandshakeRefused` only for the server's own TLS alert `handshake_failure`: never a certificate that is not accepted, a reset, a connection cut off or a timeout. **Measure in a VM** what `SocketsHttpHandler` throws for that alert, for another fatal alert and for an untrusted certificate, against a local server. It is expected to be an `HttpRequestException` over an `AuthenticationException` over a `Win32Exception`, and Windows may give one code for several alerts. If it cannot tell them apart, that is a question for the director, not a wider match.
-
-Tests: `StandIn.Answer` sets `HandshakeRefused` for words that begin `handshakeRefused`; its Cloudflare answer is `Unknown` for a word ending `Offline`, `There` for `StillListed`, otherwise `Gone`; `TooYoung` means not settled. Its date begins at `lookAgain.looksAt` and moves with its clock. `EveryLookEndsAsTheContractSays` expects 26 cases, not 20. New: 150 against `settledAt`; only a 404 is `Gone` (200 is `There`; 301, 400, 401, 403, 429, 500 and 502 are `Unknown`); an age that is missing, "last week", 149 s or in the future is not settled, and 150 s is; the measured exceptions.
+- **Leases.** `deploy.ps1` takes none for `--plans`, as `deploy.sh`. The contract's case had `--plans` after a section number, which is refused before any lease, so it could not fail; it now has `section: none` and the flags as the app gives them (`workLeases.launcherLeases.cases`). `LauncherLeaseTests` reads the trail for it, and its copy of `deploy.ps1` no longer reads any saved token.
+- **Stop Sharing's question** is the contract's one sentence and its rows (`PlanSharing.StopQuestion`, `FactsQuestionDialog`), with "Stay on this PC". No address, no Address row.
+- **A refused secure handshake** is in `PlanAddressLook.cs` as in the Mac's: closed only for a copy, after a Stop Sharing, when Cloudflare answers 404 in the same turn and the marker's `createdOn` is 150 seconds past. The date is read in the one shape `share_plan.py` writes.
+- **What Windows reports for it is NOT measured.** `SaysHandshakeRefused` wants all of it: `HttpRequestError.SecureConnectionError`, an `AuthenticationException` whose sentence names the alert `HandshakeFailure`, and the code `0x80090326` under it. That is from memory of .NET's `SslStream`, since Windows gives one code for several alerts. If it is different, the answer is "unknown" and a notice stays longer than it need; nothing is wrongly called closed. `OnlyTheServersOwnRefusalIsARefusedHandshake` measures it against a server of its own on 127.0.0.1: six alerts, a connection cut off and an untrusted certificate. When it is red it prints every exception; the classifier is then made to fit what alert 40 alone gives, never wider.
+- **Who ends what.** The app ends the launcher's whole tree and waits until it has gone, and starts no putting back beside anything left. `share_plan.py --put-back` then looks in Windows' own list for this folder's own share of this course and ends only that, each program checked by its start as it is ended; after an ordinary Cancel it finds nothing. It never ends itself, the launcher that runs it, or another putting back; a Stop Sharing or a Change Password only after a Cancel (`--cancelled`), which the app passes only then. When Plantoir itself was ended, the job ends the tree with it, and the script finds what a terminal's share left. When the list cannot be read it puts nothing back, and a later try does.
 
 ## The review of the runner and the dialog, 2026-12-24 (written, not built)
 
@@ -108,5 +103,4 @@ Tests: `StandIn.Answer` sets `HandshakeRefused` for words that begin `handshakeR
 
 ## Questions
 
-- `words.stopMessage` ends "Your plans stay on this Mac." Windows says "this computer"; the contract needs `{machine}` there, with the Mac's half.
 - No key moves files between the two tables. The Mac's is not ruled for Windows.

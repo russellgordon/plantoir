@@ -102,8 +102,34 @@ def _apply(course: Path, change: dict) -> None:
         _write(path, "restored from a backup\n")
         a_year_ago = time.time_ns() - 365 * 24 * 3600 * 1_000_000_000
         os.utime(path, ns=(a_year_ago, a_year_ago))
+    elif what == "denyListing":
+        # #870: a folder nobody can list. Done before the build starts, or
+        # the folder's own change time already asks for a build.
+        path.chmod(0)
     else:
         raise ValueError(f"no such change in the contract: {what}")
+
+
+def closed_folders(course: Path, case: dict) -> list:
+    """The folders a case's `denyListing` steps close."""
+    found = []
+    for change in case.get("changes", []):
+        if change["do"] == "denyListing":
+            found.append(course / change["path"])
+    return found
+
+
+def open_the_closed_folders(course: Path, case: dict) -> None:
+    """Gives back what `denyListing` took, before the scratch folder goes."""
+    for folder in closed_folders(course, case):
+        folder.chmod(0o755)
+
+
+def can_close_a_folder() -> bool:
+    """Whether `denyListing` means anything here: root lists every folder,
+    and on Windows chmod does not stop a listing (Windows' own runner,
+    FreshnessCases.cs, uses an access rule)."""
+    return os.name != "nt" and os.geteuid() != 0
 
 
 def _changes(case: dict, when: str):

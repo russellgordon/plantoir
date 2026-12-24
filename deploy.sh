@@ -2442,20 +2442,17 @@ fi
 # shape contracts/file-formats.json -> workLease describes, naming its one
 # section (line 6), and gives them back on every way out.
 #
-# NOT taken when PLANTOIR_LEASES_HELD_BY names a process that is running: the
-# app sets it to its own process id on every launcher it starts
-# (HelperPrograms.environment), and the app's window, assistant, outside
-# assistant and deploy set for later already hold both leases for that
-# deploy. A lease of this run's own beside them would be a stranger's to the
-# app (another pid), so its window would read its own deploy as somebody
-# else's. The variable is read once, here, when this run starts. So a
-# leftover run of a deploy set for later (#439) takes leases only when its
-# app had ALREADY gone by the time this deploy.sh started, for example the
-# deploy leg after the app was ended during the build leg. A deploy.sh that
-# was running when its app was ended saw a live app at its start and holds
-# none for the rest of its run (measured by the #829 implementation review:
-# leases held `[]`). The rule and its cases are contracts/shared-rules.json
-# -> workLeases.launcherLeases.
+# Taken whoever starts this run (#962): a deploy typed here, an outside
+# assistant's own, and one the app started. The app holds both leases itself
+# for a deploy it runs, and it reads these beside them as its own, because the
+# process table says it started this run (ProcessLiveness.descends). When the
+# app is ended and this run carries on (#439, a deploy set for later), the
+# system hands this run to launchd, so it is nobody's child any more and its
+# leases grey Deploy at once. A run whose app is ended before this script
+# starts (while preview.sh --build-only builds) greys it from here on.
+# Until #962 it took none while the app was running, so such a run usually
+# held none for the rest of its life. The rule and its cases are
+# contracts/shared-rules.json -> workLeases.launcherLeases and .ownDescendants.
 #
 # The start is written in WHOLE seconds: a shell cannot read its own start to
 # the microsecond (`ps -o lstart` is to the second; macOS's sysctl tool does
@@ -2472,26 +2469,28 @@ fi
 # Taking the leases and giving them back each leave a line on the trail
 # (activityTrail.mustRecord, the "task started" and "task finished" events'
 # launcher lines, named at the two calls below). A deploy the app started
-# takes no lease, so it writes neither: the app's own "started deploy.sh"
-# line is that deploy's record.
+# writes neither, because the app's own "started deploy.sh" line is that
+# deploy's record: the app sets PLANTOIR_LEASES_HELD_BY to its own process id
+# on every launcher it starts (HelperPrograms.environment), and the lines are
+# left out while that process is running. When that process has ended by the
+# time the leases are given back, the second line is written after all: this
+# run was greying the section, and nothing else says it has stopped.
 WORK_LEASES_TAKEN=()
 WORK_LEASE_FOLDERS_MADE=()
 WORK_LEASE_PLACE=""
+WORK_LEASE_APP=""
 
-# this_run_takes_work_leases HELD_BY: 0 (yes) unless HELD_BY is a process id
-# that is running now.
-this_run_takes_work_leases() {
+# plantoir_started_this_run HELD_BY: 0 (yes) when HELD_BY is a process id that
+# is running now.
+plantoir_started_this_run() {
   local held_by="$1"
   case "$held_by" in
-    ''|*[!0-9]*) return 0 ;;
+    ''|*[!0-9]*) return 1 ;;
   esac
   if [[ "$held_by" -le 0 ]]; then
-    return 0
-  fi
-  if ps -p "$held_by" >/dev/null 2>&1; then
     return 1
   fi
-  return 0
+  ps -p "$held_by" >/dev/null 2>&1
 }
 
 # work_lease_start_of PID: when PID started, in whole seconds since 1970, or
@@ -2504,11 +2503,11 @@ work_lease_start_of() {
   TZ=UTC0 LC_ALL=C date -j -f "%a %b %e %T %Y" "$started" +%s 2>/dev/null || true
 }
 
-# take_the_work_leases COURSE SECTION: writes both leases atomically (a file
-# beside them that is not a lease, then a rename). A failure never stops the
+# take_the_work_leases COURSE SECTION HELD_BY: writes both leases atomically (a
+# file beside them that is not a lease, then a rename). A failure never stops the
 # deploy, as neither app's does: the guard above is what refuses an overlap.
 take_the_work_leases() {
-  local course="$1" section="$2" courses activity name moment started kind body made
+  local course="$1" section="$2" held_by="${3:-}" courses activity name moment started kind body made
   courses="$(pwd)/courses"
   # Only when courses/ is there, as the mac's own writer does.
   [[ -d "$courses" ]] || return 0
@@ -2547,6 +2546,10 @@ take_the_work_leases() {
   done
   if [[ ${#WORK_LEASES_TAKEN[@]} -gt 0 ]]; then
     WORK_LEASE_PLACE="${course}/${section}"
+    WORK_LEASE_APP="$held_by"
+  fi
+  if [[ -n "$WORK_LEASE_PLACE" ]] && ! plantoir_started_this_run "$held_by"; then
+    WORK_LEASE_APP=""
     # contracts/shared-rules.json -> activityTrail.mustRecord."task started".launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection
     note_on_the_trail "${WORK_LEASE_PLACE} · a deploy running outside Plantoir is holding this section while it works"
   fi
@@ -2572,12 +2575,13 @@ give_back_the_work_leases() {
     rmdir "$folder" 2>/dev/null || true
   done
   WORK_LEASE_FOLDERS_MADE=()
-  # Once, only for a run that took them (the place is cleared after).
-  if [[ -n "$WORK_LEASE_PLACE" ]]; then
+  # Once (the place is cleared after), for a run that wrote the first line or
+  # one whose Plantoir has ended since.
+  if [[ -n "$WORK_LEASE_PLACE" ]] && ! plantoir_started_this_run "$WORK_LEASE_APP"; then
     # contracts/shared-rules.json -> activityTrail.mustRecord."task finished".launcherLineWhenItLetsItsSectionGo
     note_on_the_trail "${WORK_LEASE_PLACE} · the deploy running outside Plantoir has ended, and this section is free again" || true
-    WORK_LEASE_PLACE=""
   fi
+  WORK_LEASE_PLACE=""
   return 0
 }
 # <<< WORK LEASE BLOCK <<<
@@ -2607,9 +2611,7 @@ if [[ "$RESET_TOKEN" != "true" && "$PLANS_MODE" != "true" ]]; then
   if [[ -d "$(pwd)/courses" && ! -d "$(pwd)/courses/${COURSE_CODE}" ]]; then
     refuse_a_course_folder_not_found
   fi
-  if this_run_takes_work_leases "${PLANTOIR_LEASES_HELD_BY:-}"; then
-    take_the_work_leases "$COURSE_CODE" "$SECTION_NUM"
-  fi
+  take_the_work_leases "$COURSE_CODE" "$SECTION_NUM" "${PLANTOIR_LEASES_HELD_BY:-}"
 fi
 
 # Resolve IMAGE (same rules as setup.sh and preview.sh)
@@ -2695,6 +2697,9 @@ site_was_built_by_this_toolchain() {
 #     own times are read as well (a second find without -H), so pointing it
 #     at another folder made before the build builds (the fix review's M1).
 #     A link INSIDE the course is still not followed, by any reader.
+#   * a folder that cannot be listed is `pages` too (#870): what is in it is
+#     unknown, and building is the safe direction. find passes it over and
+#     says so only by failing. A course folder that is not there is not one.
 # BEGIN pages_or_clock_ask_for_a_build
 pages_or_clock_ask_for_a_build() {
   local course="$1" section="$2" front since now changed
@@ -2719,7 +2724,11 @@ pages_or_clock_ask_for_a_build() {
     changed="$(find "$course" -maxdepth 0 \( -newer "$since" -o -cnewer "$since" \) -print 2>/dev/null)"
   fi
   if [[ -z "$changed" ]]; then
-    changed="$(find -H "$course" -mindepth 1 -name '.*' -prune -o \( -newer "$since" -o -cnewer "$since" \) -print -quit 2>/dev/null)"
+    if ! changed="$(find -H "$course" -mindepth 1 -name '.*' -prune -o \( -newer "$since" -o -cnewer "$since" \) -print -quit 2>/dev/null)"; then
+      if [[ -d "$course" ]]; then
+        changed="a folder that cannot be listed"
+      fi
+    fi
   fi
   [[ -n "$changed" ]] || return 1
   echo pages

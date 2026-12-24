@@ -71,7 +71,35 @@ nonisolated enum ProcessLiveness {
         case found(name: String, isZombie: Bool, startTime: String)
     }
 
+    /// Who started a process, and when it started itself (#962).
+    struct Parentage: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let parent: Int32
+        let seconds: Int
+        let microseconds: Int
+
+        /// Whether its name is a Plantoir program's, or nil when the table
+        /// gave no name to judge by.
+        let isPlantoirProgram: Bool?
+
+        // MARK: - Functions
+
+        /// Whether this process started later than the other one did.
+        func startedAfter(_ other: Parentage) -> Bool {
+            if seconds != other.seconds {
+                return seconds > other.seconds
+            }
+            return microseconds > other.microseconds
+        }
+    }
+
     // MARK: - Stored properties
+
+    /// How many parents `descends` asks about before it gives up. The app's
+    /// deploy.sh is one or two below it; the bound only keeps the walk finite.
+    static let longestDescent: Int = 32
 
     /// How many characters of its name the system keeps for a process
     /// (`MAXCOMLEN`). "plantoir-mcp" is 12, so nothing of ours is cut off,
@@ -80,6 +108,10 @@ nonisolated enum ProcessLiveness {
 
     /// The only program that has ever written an import lease.
     static let importLeaseWriterName: String = "Plantoir"
+
+    /// The names of the programs that are Plantoir, on either platform:
+    /// `workLeases.ownDescendants.plantoirPrograms`.
+    static let plantoirProgramNames: [String] = ["Plantoir", "plantoir-mcp"]
 
     // MARK: - Functions
 
@@ -236,6 +268,51 @@ nonisolated enum ProcessLiveness {
             return .noSuchProcess
         }
 
+        let name: String = commandName(in: information)
+        let isZombie: Bool = Int32(information.kp_proc.p_stat) == SZOMB
+        let started: timeval = information.kp_proc.p_starttime
+        let startTime: String = ProcessLiveness.startTimeText(
+            seconds: Int(started.tv_sec), microseconds: Int(started.tv_usec)
+        )
+        return .found(name: name, isZombie: isZombie, startTime: startTime)
+    }
+
+    /// Whether a process of this name is a Plantoir program, or nil when
+    /// there is no name.
+    static func isPlantoirProgram(name: String) -> Bool? {
+        if name.isEmpty {
+            return nil
+        }
+        for programName in plantoirProgramNames {
+            if namesMatch(recorded: programName, running: name) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// The process that started this one, when this one started and whether
+    /// it is a Plantoir program, or nil when the table has no such process
+    /// or cannot be asked.
+    static func parentage(ofProcess pid: Int32) -> Parentage? {
+        var information: kinfo_proc = kinfo_proc()
+        var size: Int = MemoryLayout<kinfo_proc>.stride
+        var request: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        let result: Int32 = sysctl(&request, UInt32(request.count), &information, &size, nil, 0)
+        if result != 0 || size == 0 {
+            return nil
+        }
+        let started: timeval = information.kp_proc.p_starttime
+        return Parentage(
+            parent: information.kp_eproc.e_ppid,
+            seconds: Int(started.tv_sec),
+            microseconds: Int(started.tv_usec),
+            isPlantoirProgram: isPlantoirProgram(name: commandName(in: information))
+        )
+    }
+
+    /// The name the process table keeps for a process.
+    static func commandName(in information: kinfo_proc) -> String {
         var nameBytes: [UInt8] = []
         withUnsafeBytes(of: information.kp_proc.p_comm) { buffer in
             for byte in buffer {
@@ -245,13 +322,62 @@ nonisolated enum ProcessLiveness {
                 nameBytes.append(byte)
             }
         }
-        let name: String = String(decoding: nameBytes, as: UTF8.self)
-        let isZombie: Bool = Int32(information.kp_proc.p_stat) == SZOMB
-        let started: timeval = information.kp_proc.p_starttime
-        let startTime: String = ProcessLiveness.startTimeText(
-            seconds: Int(started.tv_sec), microseconds: Int(started.tv_usec)
-        )
-        return .found(name: name, isZombie: isZombie, startTime: startTime)
+        return String(decoding: nameBytes, as: UTF8.self)
+    }
+
+    /// Whether `ancestor` started this process, or started the process that
+    /// did, and so on up (#962). It is how a program tells the lease of a
+    /// launcher it started from a stranger's: `contracts/shared-rules.json` →
+    /// `workLeases.ownDescendants`.
+    ///
+    /// A process whose parent has ended belongs to launchd (id 1) from then
+    /// on, so a launcher left behind by a Plantoir that was ended stops being
+    /// anybody's descendant with no step of its own. A parent that started
+    /// AFTER its child is not the parent: the id was handed on between the
+    /// two questions. Anything the table does not answer is a stranger.
+    ///
+    /// The walk stops at the first Plantoir program it meets, the holder
+    /// itself included. If that is not `ancestor`, the lease is another
+    /// program's, even when `ancestor` started that program: Windows'
+    /// assistant server is the window's child, and its build must still stop
+    /// the window's. A name that cannot be read could be such a program.
+    static func descends(
+        _ pid: Int32,
+        from ancestor: Int32,
+        parentageOf: (Int32) -> Parentage? = ProcessLiveness.parentage(ofProcess:)
+    ) -> Bool {
+        // 0 is the kernel and 1 is launchd: everything descends from them,
+        // and neither is a program that holds a lease.
+        if ancestor <= 1 || pid == ancestor {
+            return false
+        }
+        var current: Int32 = pid
+        var steps: Int = 0
+        while steps < longestDescent {
+            guard let child = parentageOf(current) else {
+                return false
+            }
+            // `current` is never `ancestor` here, so a Plantoir program is
+            // another one.
+            if child.isPlantoirProgram != false {
+                return false
+            }
+            if child.parent <= 1 {
+                return false
+            }
+            guard let parent = parentageOf(child.parent) else {
+                return false
+            }
+            if parent.startedAfter(child) {
+                return false
+            }
+            if child.parent == ancestor {
+                return true
+            }
+            current = child.parent
+            steps += 1
+        }
+        return false
     }
 
     /// When a process started, as a lease writes it — or nil when there is

@@ -102,7 +102,7 @@ To stop shares without being asked, tick {{control:stopQuestionDontAskAgain}} in
 
 ## Stop sharing
 
-Press {{control:sharePlanStopSharing}}. Plantoir asks first, and names the school year. The address stops working within a minute, and anyone you gave it to can no longer open the plans. The plans themselves are still on this {{machine}}.
+Press {{control:sharePlanStopSharing}}. Plantoir asks first, and names the school year. The address usually stops working within a minute, and anyone you gave it to can no longer open the plans. The plans themselves are still on this {{machine}}.
 
 ## If it does not work
 

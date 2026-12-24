@@ -2423,7 +2423,12 @@ alone does not reach it: measured 2026-12-23, #992, so after every stop the
 app runs `deploy.sh <CODE> --plans --put-back`, which ends what is left of the
 share and puts the address, the password protection and the marker back as they
 were, or finishes a share already past its point of no return:
-`unitPlanning.share.stopPutsBack`); a share killed outright
+`unitPlanning.share.stopPutsBack`. On Windows the list of processes is the
+whole computer's, so it ends only what runs this working folder's own
+`share_plan.py`, what that started, and what names the share's own staged
+folder, each checked against its start time as it is ended; when Windows does
+not give the list, nothing is ended and nothing is put back until a later
+try); a share killed outright
 leaves its folder, which the next share removes (only a folder named
 `plan_cred.` and six letters or digits, older than ten minutes). The app's
 password sheet sends a plan's password exactly as typed, as the command line
@@ -2547,6 +2552,29 @@ plans may then be called protected; without it the bar goes to "did not finish".
 
 Stop Sharing asks for every copy's own address before it deletes anything; when
 Cloudflare will not list them it deletes nothing and says it failed.
+
+**A copy of a deleted project gives no HTTP answer at all** (seen once by
+`verify-deploy.sh`, 2026-12-24): its own address went from 200 to nothing about
+7 s after Stop Sharing began and stayed so. Read as "unknown", that left the one
+200 seen before it standing, so every Stop Sharing could end in "the address
+still opens". When stopping, a copy whose server refuses the secure handshake
+(the TLS alert `handshake_failure`: the project's certificate is gone) is
+therefore closed, but only while Cloudflare's API answers 404 about the project
+(its record still there is not enough) and once the project is 150 s old,
+because a new project's copies refuse in the same way before they open. Stop
+Sharing writes when the project was made in the marker (`createdOn`) before the
+delete, for its Try Again and the app's own look; when Cloudflare gives no date
+that can be read it writes the moment the stop began, so an unknown age is
+never old enough.
+
+Seen in a second run the same day: `share_plan.py`, which accepts only that
+alert, accepted the copy. The check's watch files (`plans-stop*-watch.txt`)
+record curl's own code: 6 is no such name, and 35 is any secure connection that
+failed (a reset and a cut connection too), so 35 alone does not prove a refused
+handshake. In that run the main address gave the plans again at 18 s and 33 s,
+one look each, so `verify-deploy.sh` goes on watching every address for 60 s
+after "stopped" (`plans-stop*-after-watch.txt`) and fails if one answers with
+the plans.
 
 **Not measured** (it needs a real account and Russell's leave; ten runs or more
 of each, the main address and the copy's own asked twice a second for three

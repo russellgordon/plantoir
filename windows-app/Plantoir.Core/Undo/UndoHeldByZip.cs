@@ -319,19 +319,36 @@ internal static class UndoHeldByZip
 
     /// <summary>
     /// Every zip a step on the list names in this working folder (told by its
-    /// identifier), as full paths: the backups prune never deletes one. Null
-    /// when the list cannot be read fresh just now (S1's review, M1): the
-    /// prune then deletes nothing this time.
+    /// identifier), as full paths: nothing Plantoir removes by itself is one
+    /// of them. Null when the list, the folder's identifier, or a step or a
+    /// line on the list is there and cannot be read (S1's review, M1; #1063,
+    /// <c>spaceLimit.whenItCannotKnow</c>): then nothing is removed. Empty for
+    /// a folder that never had a step.
     /// </summary>
-    internal static HashSet<string>? ZipsNamedOnTheList(UndoJournal journal, string root)
+    /// <param name="given">A test's own list; by default the one the folder has, never made here.</param>
+    internal static HashSet<string>? ZipsTheListMayNeed(string root, UndoJournal? given = null)
     {
         var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        FolderIdentityFile.Answer folderId = new FolderIdentityFile(Path.Combine(root, "courses", ".internal", "folder-id"), journal.Clock).Read();
-        if (folderId.Identifier is not { } identifier) return named;
+        FolderIdentityFile.Answer folderId = new FolderIdentityFile(
+            Path.Combine(root, "courses", ".internal", "folder-id"), given?.Clock ?? TimeProvider.System).Read();
+        if (folderId.Outcome == FolderIdentityFile.Outcome.Absent) return named;
+        if (folderId.Identifier is not { } identifier) return null;
+        UndoJournal? journal = given;
+        if (journal is null)
+        {
+            if (!Directory.Exists(UndoJournalLocation.FolderFor(UndoLists.Current.Root, identifier))) return named;
+            journal = UndoLists.Current.ExistingJournalFor(root);
+            if (journal is null) return null;
+        }
         UndoReading reading;
         try { reading = journal.Read(); }
         catch (Exception error) when (error is UndoJournalException or IOException or UnauthorizedAccessException) { return null; }
         if (!reading.IsFresh) return null;
+        if (reading.Folded.Barriers.Count > 0) return null;
+        foreach (UndoFoldedStep record in reading.Folded.OnTheList)
+        {
+            if (!record.Readable) return null;
+        }
         foreach (UndoFoldedStep record in reading.Folded.OnTheList)
         {
             if (!string.Equals(record.Step.WorkingFolder?.Id, identifier, StringComparison.OrdinalIgnoreCase)) continue;

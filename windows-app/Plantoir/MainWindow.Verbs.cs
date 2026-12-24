@@ -141,8 +141,9 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// The section row's context menu asked for a function (its row is
-    /// selected already): the same check at the click as the menu bar's, since
-    /// a context menu does not consult the rule when it is drawn.
+    /// selected already): the menu bar's rule asked again at the click. The menu
+    /// drew its items by that rule for the row (#1152); this asks for the
+    /// selected section as it is now.
     /// </summary>
     internal void RunSectionVerbFromARow(Item item)
     {

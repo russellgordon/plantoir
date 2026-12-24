@@ -36,8 +36,8 @@ public sealed record EditMenuChoice(bool MovedTheStep, bool ActedOnTheTextBox, s
     /// <summary>#949 S7c1: the question about the new website after an Undo of Roll Over, asked before the offer to deploy (null: none asked).</summary>
     public UndoNewWebsiteQuestion? NewWebsiteQuestion { get; init; }
 
-    /// <summary>Round 43 number 67: what the move does to a removal's band, in every window on the folder (null: nothing).</summary>
-    public Models.RemovalBannerMove? RemovalBanner { get; init; }
+    /// <summary>Round 43 number 67: what the move does to a removal's bands, in every window on the folder (empty: nothing).</summary>
+    public IReadOnlyList<Models.RemovalBannerMove> RemovalBanners { get; init; } = [];
 
     /// <summary>
     /// Nothing moved and the reason has ruled words (#949 E3: a change since,
@@ -163,7 +163,7 @@ public sealed class EditMenuUndo
             Said = choice.Said,
             DeployOffer = choice.DeployOffer,
             NewWebsiteQuestion = choice.NewWebsiteQuestion,
-            RemovalBanner = choice.RemovalBanner,
+            RemovalBanners = choice.RemovalBanners,
         };
     }
 
@@ -190,7 +190,7 @@ public sealed class EditMenuUndo
             Said = choice.Said,
             DeployOffer = choice.DeployOffer,
             NewWebsiteQuestion = choice.NewWebsiteQuestion,
-            RemovalBanner = choice.RemovalBanner,
+            RemovalBanners = choice.RemovalBanners,
             Title = item.Title,
             ChoseCancel = choice.ChoseCancel,
             QuestionCouldNotBeShown = choice.QuestionCouldNotBeShown,
@@ -209,6 +209,9 @@ public sealed class EditMenuUndo
                 UndoObsidianHold.TitleText(request.CourseFolderName),
                 UndoObsidianHold.QuestionText(request),
                 UndoObsidianHold.ButtonText(direction)),
-            new UndoObsidianHold.ObsidianCalls(window.Quit, window.StillRunning, window.Repoint, window.Reopen));
+            new UndoObsidianHold.ObsidianCalls(window.Quit, window.StillRunning, window.Repoint, window.Reopen))
+        {
+            OpenVaultPaths = window.OpenVaultPaths,
+        };
     }
 }

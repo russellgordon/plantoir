@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 
 namespace Plantoir.Core.Scripting;
 
-public sealed record RedactionRule(string Name, string Pattern, string Replacement);
+/// <summary>One thing taken out of a report. Internal, as is every part but <see cref="LogRedactor.Redacting(string)"/>: a caller passes no order of its own (#944).</summary>
+internal sealed record RedactionRule(string Name, string Pattern, string Replacement);
 
 /// <summary>
 /// Takes out of a line anything that names the teacher, or that would let
@@ -28,7 +29,7 @@ public static class LogRedactor
     /// to be changed here without the contract. The patterns are the mac's,
     /// written as C# verbatim strings.
     /// </summary>
-    public static readonly IReadOnlyList<RedactionRule> PatternRules = new List<RedactionRule>
+    internal static readonly IReadOnlyList<RedactionRule> PatternRules = new List<RedactionRule>
     {
         // A username and password written into an address (#709), any scheme
         // (#853): first, because the email rule would otherwise take the
@@ -43,12 +44,20 @@ public static class LogRedactor
         // A Basic Authorization header (#709), in a header line, JSON or a
         // Python dict (#853). Anchored on the header's own name, so "Basic
         // French" in a course title is left alone (the mac's review L4).
-        new("basicAuthHeader", @"(?i)(\bAuthorization[""']?\s*[:=]\s*[""']?\s*Basic\s+)(?!\[removed: )(?!Bearer\s+\S|Basic\s+\S|[""']?Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\]))\S+", "$1" + RemovedToken),
-        new("bearerHeader", @"(?i)\bBearer\s+(?!\[removed: )(?!Bearer\s+\S|Basic\s+\S|[""']?Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\]))\S+", "Bearer " + RemovedToken),
-        new("labelledSecret", @"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)\s*[=:]\s*)(?>(?:Basic\s+)*)(?!\[removed: )(?!Bearer\s+\S|[""']?Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\]))\S+", "$1" + RemovedToken),
+        //
+        // In this rule and the two after it a quote may stand round a label or
+        // its value (#942), as JSON and a Python dict write them, and the
+        // refusals look past opening brackets and quotes, so
+        // `"secret": {"token": "abc"}` leaves the inner label its own value.
+        // A labelled value runs to the next space, through every field of a
+        // JSON line written with no spaces: `token={"id":"1","value":"abc"}`
+        // goes whole. Do not stop it at the next field; that kept the value.
+        new("basicAuthHeader", @"(?i)(\bAuthorization[""']?\s*[:=]\s*(?:[""']\s*)?Basic\s+)(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Basic\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "$1" + RemovedToken),
+        new("bearerHeader", @"(?i)\bBearer\s+(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Basic\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "Bearer " + RemovedToken),
+        new("labelledSecret", @"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s*)(?>(?:[""'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "$1" + RemovedToken),
         new("netlifyToken", @"\bnfp_[A-Za-z0-9]{8,}", RemovedToken),
         new("accountFlag", @"(?i)(--account[=\s]\s*)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
-        new("accountIdentifier", @"(?i)(account\s*id\s*[:=]?\s*)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
+        new("accountIdentifier", @"(?i)(account\s*id\s*(?:[:=]\s*)?)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
         // #739: wrangler's "A request to the Cloudflare API (/accounts/<id>/pages/...) failed."
         new("accountPath", @"(?i)(/accounts/)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
         // curl's `-u name:password` and `--user name:password` (#853).
@@ -69,14 +78,23 @@ public static class LogRedactor
     /// test passes the same rules in another order, to show that a
     /// <c>problemReportRedaction.ruleOrder</c> case depends on the order
     /// (the mac's <c>redacting(_:applyingInOrder:)</c>).
+    ///
+    /// No match time limit is set, so a rule either reads to the end of the text
+    /// or throws; it never hands back a text it did not finish (#1141). The mac's
+    /// matcher gives up on a very long value and has a recovery for it; .NET's
+    /// finishes each of the contract's <c>longValueCases</c> in under a second,
+    /// so there is none here. If a limit is ever set, a time-out must not return
+    /// the text as it was.
     /// </summary>
-    public static string Redacting(string text, IReadOnlyList<RedactionRule> rulesInOrder)
+    internal static string Redacting(string text, IReadOnlyList<RedactionRule> rulesInOrder)
     {
         if (string.IsNullOrEmpty(text)) return text;
         string result = text;
         foreach (var rule in rulesInOrder)
         {
-            result = Regex.Replace(result, rule.Pattern, rule.Replacement);
+            // CultureInvariant: `(?i)` otherwise reads case by this computer's
+            // language, and a Turkish Windows would miss `API_KEY`.
+            result = Regex.Replace(result, rule.Pattern, rule.Replacement, RegexOptions.CultureInvariant);
         }
         result = RemovingLongSecrets(result);
         return result;

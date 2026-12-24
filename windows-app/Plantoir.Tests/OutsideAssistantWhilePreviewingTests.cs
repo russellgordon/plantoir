@@ -246,10 +246,7 @@ public class OutsideAssistantWhilePreviewingTests : IDisposable
     /// <summary>A lease of this kind, held by a real, live other process.</summary>
     private void OtherProgramHolds(string kind)
     {
-        _other ??= Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-        {
-            CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true,
-        })!;
+        _other ??= StrangerProcess.Start();
         string directory = Path.Combine(_folder, "courses", ".internal", "activity");
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, $"{Course}.{kind}.{_other.Id}.lease"),

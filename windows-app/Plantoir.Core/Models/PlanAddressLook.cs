@@ -1,6 +1,9 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
@@ -11,10 +14,18 @@ namespace Plantoir.Core.Models;
 /// <param name="Status">Null when nothing answered.</param>
 /// <param name="CarriesTheShareHeader">Whether the answer came from the plans' own worker.</param>
 /// <param name="NameNotFound">Whether the name does not exist, as opposed to a lookup that failed.</param>
-public sealed record PlanAddressAnswer(int? Status, bool CarriesTheShareHeader = false, bool NameNotFound = false);
+/// <param name="HandshakeRefused">Whether the server itself refused the secure handshake, as it does for a name it holds no certificate for.</param>
+public sealed record PlanAddressAnswer(int? Status, bool CarriesTheShareHeader = false, bool NameNotFound = false, bool HandshakeRefused = false);
 
 /// <summary>What an answer says about an address (<c>watchedAddresses</c>).</summary>
 public enum PlanAddressMeaning { Open, Closed, Unknown }
+
+/// <summary>
+/// What Cloudflare's own service answers about a project right now: its
+/// record; that there is no such project (a 404); or nothing definite, which is
+/// no answer, no saved token, or another error.
+/// </summary>
+public enum PlanProjectAnswer { There, Gone, Unknown }
 
 /// <summary>What a look asks, so the tests can answer in the web's place.</summary>
 public interface IPlanAddressAsking
@@ -22,8 +33,11 @@ public interface IPlanAddressAsking
     /// <summary>What a visitor with no password meets at an address.</summary>
     Task<PlanAddressAnswer> Visit(string address, CancellationToken closed);
 
-    /// <summary>Whether Cloudflare's own service answers about a project now: its record, or that there is none.</summary>
-    Task<bool> CloudflareAnswers(string projectName, CancellationToken closed);
+    /// <summary>What Cloudflare's own service answers about a project right now; unknown with no saved token.</summary>
+    Task<PlanProjectAnswer> WhatCloudflareSays(string projectName, CancellationToken closed);
+
+    /// <summary>The date and time now.</summary>
+    DateTimeOffset Now();
 
     /// <summary>Seconds on a clock that only goes forward.</summary>
     double Seconds();
@@ -52,17 +66,26 @@ public static class PlanAddressLook
     /// <summary><c>watchedAddresses.mainAddress.watchedAtLeast</c>.</summary>
     public const double MainWatchedSeconds = 60;
 
+    /// <summary>
+    /// <c>watchedAddresses.aNewProject.settledAt</c>: a new project's copies
+    /// refuse the secure handshake BEFORE they open, until it is about this old.
+    /// </summary>
+    public const double NewProjectSettledSeconds = 150;
+
     /// <summary>One school year's plans with a notice, read from its marker.</summary>
     /// <param name="Contents">The marker byte for byte, so nothing is written over a newer one.</param>
     /// <param name="Copies">The copies' own addresses not yet seen closed.</param>
     /// <param name="IsStopping">A Stop Sharing, as opposed to a password.</param>
+    /// <param name="ProjectMade">When the project was made, as the Stop Sharing wrote it (<c>createdOn</c>); null when it is not there or cannot be read.</param>
     public sealed record Plans(string MarkerPath, int Year, byte[] Contents, string Name, string MainAddress,
-                               IReadOnlyList<string> Copies, bool IsStopping);
+                               IReadOnlyList<string> Copies, bool IsStopping, DateTimeOffset? ProjectMade);
 
     // MARK: - Functions
 
     /// <summary><c>watchedAddresses.cases</c>.</summary>
-    public static PlanAddressMeaning MeaningOf(PlanAddressAnswer answer, bool isMain, bool isStopping, bool cloudflareAnswers)
+    /// <param name="project">What Cloudflare's own service answered in this turn. It matters to a name that does not exist and to a refused handshake.</param>
+    /// <param name="projectHasSettled">Whether the project is KNOWN to be old enough. It matters to a refused handshake only.</param>
+    public static PlanAddressMeaning MeaningOf(PlanAddressAnswer answer, bool isMain, bool isStopping, PlanProjectAnswer project, bool projectHasSettled)
     {
         PlanAddressMeaning ifItIsOurs = isStopping ? PlanAddressMeaning.Open : PlanAddressMeaning.Unknown;
         if (answer.Status == 200) return PlanAddressMeaning.Open;
@@ -71,8 +94,26 @@ public static class PlanAddressLook
         // Cloudflare answers 404 for a copy it has deleted; a main address has not been seen to.
         if (answer.Status == 404) return isMain ? PlanAddressMeaning.Unknown : PlanAddressMeaning.Closed;
         if (answer.Status is 522 or 530) return PlanAddressMeaning.Closed;
-        return answer.NameNotFound && cloudflareAnswers ? PlanAddressMeaning.Closed : PlanAddressMeaning.Unknown;
+        if (answer.NameNotFound && project != PlanProjectAnswer.Unknown) return PlanAddressMeaning.Closed;
+        // A deleted project's copies have no certificate any more. A project
+        // still there, or too young to have had one, does not say so
+        // (aNewProject), and a main address is never closed by a refusal.
+        if (answer.HandshakeRefused && project == PlanProjectAnswer.Gone && projectHasSettled && isStopping && !isMain)
+            return PlanAddressMeaning.Closed;
+        return PlanAddressMeaning.Unknown;
     }
+
+    /// <summary>The moment in a marker's <c>createdOn</c>, null when it cannot be read: only the one shape <c>share_plan.py</c> writes.</summary>
+    public static DateTimeOffset? Moment(string? text) =>
+        DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture,
+                                     DateTimeStyles.AssumeUniversal, out DateTimeOffset moment) ? moment : null;
+
+    /// <summary>
+    /// Whether a project is known to be old enough for a refused handshake to
+    /// mean it is gone. An age that is not known is never old enough.
+    /// </summary>
+    public static bool HasSettled(DateTimeOffset? projectMade, DateTimeOffset now) =>
+        projectMade is { } made && (now - made).TotalSeconds >= NewProjectSettledSeconds;
 
     /// <summary>Every school year of a course whose plans have a notice.</summary>
     public static IReadOnlyList<Plans> PlansWithANotice(string courseFolder)
@@ -90,7 +131,8 @@ public static class PlanAddressLook
             {
                 if (address != marker.Address && !copies.Contains(address)) copies.Add(address);
             }
-            found.Add(new Plans(path, marker.Year, contents, name, marker.Address, copies, marker.Text("state") == "stopping"));
+            found.Add(new Plans(path, marker.Year, contents, name, marker.Address, copies,
+                                marker.Text("state") == "stopping", Moment(marker.Text("createdOn"))));
         }
         return found;
     }
@@ -127,12 +169,14 @@ public static class PlanAddressLook
     /// <summary>One turn: each address asked once, stopping at the first not closed; Cloudflare's service at most once.</summary>
     private static async Task<bool> EveryAddressIsClosedNow(Plans plans, IPlanAddressAsking asking, CancellationToken closed)
     {
-        bool? cloudflareAnswers = null;
+        PlanProjectAnswer? project = null;
         foreach (string address in plans.Copies.Prepend(plans.MainAddress))
         {
             PlanAddressAnswer answer = await asking.Visit(address, closed);
-            if (answer.NameNotFound) cloudflareAnswers ??= await asking.CloudflareAnswers(plans.Name, closed);
-            if (MeaningOf(answer, address == plans.MainAddress, plans.IsStopping, cloudflareAnswers ?? false) != PlanAddressMeaning.Closed) return false;
+            if (answer.NameNotFound || answer.HandshakeRefused) project ??= await asking.WhatCloudflareSays(plans.Name, closed);
+            PlanAddressMeaning meaning = MeaningOf(answer, address == plans.MainAddress, plans.IsStopping,
+                                                   project ?? PlanProjectAnswer.Unknown, HasSettled(plans.ProjectMade, asking.Now()));
+            if (meaning != PlanAddressMeaning.Closed) return false;
         }
         return true;
     }
@@ -253,6 +297,24 @@ public sealed class PlanAddressAskingOverHttps : IPlanAddressAsking
         return false;
     }
 
+    /// <summary>SEC_E_ILLEGAL_MESSAGE, what Windows' own TLS answers when the other side sends a fatal alert.</summary>
+    private const int IllegalMessage = unchecked((int)0x80090326);
+
+    /// <summary>
+    /// Whether a failure is the server's own refusal of the secure handshake:
+    /// its TLS alert handshake_failure, and nothing else. Windows gives one code
+    /// for several alerts, so .NET's sentence, which names the alert, is read as
+    /// well. A certificate that is not accepted, another alert, a reset, a
+    /// timeout and anything not recognised are all no, which leaves an address
+    /// unknown and never closed.
+    /// <c>OnlyTheServersOwnRefusalIsARefusedHandshake</c> measures it against a
+    /// server of its own.
+    /// </summary>
+    public static bool SaysHandshakeRefused(Exception problem) =>
+        problem is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError, InnerException: AuthenticationException refusal }
+        && refusal.InnerException is Win32Exception { NativeErrorCode: IllegalMessage }
+        && refusal.Message.Contains("TLS alert: 'HandshakeFailure'", StringComparison.Ordinal);
+
     public async Task<PlanAddressAnswer> Visit(string address, CancellationToken closed)
     {
         using HttpRequestMessage? request = Request(address, token: null);
@@ -265,17 +327,25 @@ public sealed class PlanAddressAskingOverHttps : IPlanAddressAsking
         }
         catch (Exception problem) when (problem is HttpRequestException or OperationCanceledException or IOException)
         {
-            return new PlanAddressAnswer(null, NameNotFound: SaysNoSuchName(problem));
+            return new PlanAddressAnswer(null, NameNotFound: SaysNoSuchName(problem), HandshakeRefused: SaysHandshakeRefused(problem));
         }
     }
 
-    public async Task<bool> CloudflareAnswers(string projectName, CancellationToken closed)
+    public async Task<PlanProjectAnswer> WhatCloudflareSays(string projectName, CancellationToken closed)
     {
-        if (_secrets.Secret(UndoWebsiteSecrets.CloudflareTokenTarget) is not { } token) return false;
-        if (await Account(token, closed) is not { } account) return false;
+        if (_secrets.Secret(UndoWebsiteSecrets.CloudflareTokenTarget) is not { } token) return PlanProjectAnswer.Unknown;
+        if (await Account(token, closed) is not { } account) return PlanProjectAnswer.Unknown;
         string address = $"{Service}/{Uri.EscapeDataString(account)}/pages/projects/{Uri.EscapeDataString(projectName)}";
-        return await Ask(address, token, closed) is { } answer && (answer.Status is >= 200 and <= 299 or 404);
+        return await Ask(address, token, closed) is { } answer ? ProjectAnswer(answer.Status) : PlanProjectAnswer.Unknown;
     }
+
+    /// <summary>What the service's answer about one project says.</summary>
+    public static PlanProjectAnswer ProjectAnswer(int status) => status switch
+    {
+        >= 200 and <= 299 => PlanProjectAnswer.There,
+        404 => PlanProjectAnswer.Gone,
+        _ => PlanProjectAnswer.Unknown,
+    };
 
     /// <summary>
     /// The account the plans were shared to: the one in Settings, the first the
@@ -306,6 +376,8 @@ public sealed class PlanAddressAskingOverHttps : IPlanAddressAsking
             return null;
         }
     }
+
+    public DateTimeOffset Now() => DateTimeOffset.UtcNow;
 
     public double Seconds() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 

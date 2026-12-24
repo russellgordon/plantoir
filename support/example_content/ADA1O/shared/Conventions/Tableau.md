@@ -47,7 +47,7 @@ Theatre Museum, the two founding directors of Opera Atelier, a Toronto
 company that stages opera and ballet from the seventeenth and eighteenth
 centuries, talk about tableau and the thinking behind their stage pictures.
 
-![](https://www.youtube.com/watch?v=EIOxEqlYgXo)
+![An interview about tableau with the founding directors of Opera Atelier](https://www.youtube.com/watch?v=EIOxEqlYgXo)
 
 *Pynkoski and Lajeunesse on tableau and aesthetics (Part 7 of 9). Canada's
 Theatre Museum, interview recorded in Toronto in 2011.*

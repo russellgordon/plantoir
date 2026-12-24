@@ -22,7 +22,10 @@ final class LeaseWatcherTests: XCTestCase {
     // MARK: - Stored properties
 
     /// The holders this test started, ended in tear down.
-    private var holders: [Process] = []
+    private var holders: [StrangerProcess] = []
+
+    /// Processes this app started itself: its own launchers (#962).
+    private var ownLaunchers: [Process] = []
 
     /// How long an event may take before the test fails. The measured worst
     /// was 0.03 s under load (W6); this is the test's limit, not the app's.
@@ -41,6 +44,11 @@ final class LeaseWatcherTests: XCTestCase {
             holder.waitUntilExit()
         }
         holders = []
+        for launcher in ownLaunchers where launcher.isRunning {
+            launcher.terminate()
+            launcher.waitUntilExit()
+        }
+        ownLaunchers = []
         SectionRuns.shared.reset()
         CourseActivity.reset()
     }
@@ -54,7 +62,7 @@ final class LeaseWatcherTests: XCTestCase {
         let section: [String: Any] = try SharedRulesContractTests.section("returningToASectionMidDeploy")
         let heldElsewhere: [String: Any] = try XCTUnwrap(section["heldElsewhere"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(heldElsewhere["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 19)
+        XCTAssertEqual(cases.count, 21)
         for testCase in cases {
             try await runHeldElsewhereCase(testCase)
         }
@@ -74,7 +82,7 @@ final class LeaseWatcherTests: XCTestCase {
         }
 
         var leases: [URL] = []
-        var livingHolders: [Process] = []
+        var livingHolders: [StrangerProcess] = []
         let sectionNumber: Int = (testCase["section"] as? String) == "sibling" ? 2 : 1
         for hold in try XCTUnwrap(testCase["holds"] as? [[String: Any]], name) {
             let kind: String = try XCTUnwrap(hold["kind"] as? String)
@@ -93,11 +101,22 @@ final class LeaseWatcherTests: XCTestCase {
                 named = numbers
             }
             switch holder {
-            case "another":
-                let process: Process = try startAHolder()
+            case "another", "aLeftBehindLauncher":
+                // The second is what a launcher becomes when the Plantoir
+                // that started it is ended: a process nobody running started.
+                let process: StrangerProcess = try startAHolder()
                 livingHolders.append(process)
                 leases.append(try writeLease(
                     kind: kind, course: course, for: process.processIdentifier, into: into, sections: named
+                ))
+            case "itsLauncher":
+                let launcher: Process = Process()
+                launcher.executableURL = URL(fileURLWithPath: "/bin/sleep")
+                launcher.arguments = ["120"]
+                try launcher.run()
+                ownLaunchers.append(launcher)
+                leases.append(try writeLease(
+                    kind: kind, course: course, for: launcher.processIdentifier, into: into, sections: named
                 ))
             case "gone":
                 leases.append(try writeLease(
@@ -185,7 +204,7 @@ final class LeaseWatcherTests: XCTestCase {
     func testAKilledHolderUngreysDeployWithNoFileEvent() async throws {
         let folder: URL = try makeWorkingFolder()
         let courses: URL = folder.appendingPathComponent("courses", isDirectory: true)
-        let holder: Process = try startAHolder()
+        let holder: StrangerProcess = try startAHolder()
         try writeLease(kind: "publish", course: "EXC2O", for: holder.processIdentifier, into: courses)
         let watcher: LeaseWatcher = LeaseWatcher(coursesDirectory: courses)
         watcher.start()
@@ -214,7 +233,7 @@ final class LeaseWatcherTests: XCTestCase {
             watcher.stop()
         }
         XCTAssertNil(watcher.holding(forCourse: "EXC2O"))
-        let holder: Process = try startAHolder()
+        let holder: StrangerProcess = try startAHolder()
         let lease: URL = try writeLease(kind: "build", course: "exc2o", for: holder.processIdentifier, into: courses)
         let held: Bool = await waitUntil(watcher) {
             watcher.holding(forCourse: "EXC2O")?.pid == holder.processIdentifier
@@ -242,7 +261,7 @@ final class LeaseWatcherTests: XCTestCase {
         XCTAssertTrue(watcher.folderIsWatched, "courses/ is watched while the activity folder does not exist")
         XCTAssertFalse(FileManager.default.fileExists(atPath: courses.appendingPathComponent(".internal").path),
                        "the watcher creates nothing")
-        let holder: Process = try startAHolder()
+        let holder: StrangerProcess = try startAHolder()
         try writeLease(kind: "build", course: "EXC2O", for: holder.processIdentifier, into: courses)
         let held: Bool = await waitUntil(watcher) {
             watcher.holding(forCourse: "EXC2O") != nil
@@ -353,7 +372,7 @@ final class LeaseWatcherTests: XCTestCase {
     func testStoppingLetsGoOfEveryWatch() async throws {
         let folder: URL = try makeWorkingFolder()
         let courses: URL = folder.appendingPathComponent("courses", isDirectory: true)
-        let holder: Process = try startAHolder()
+        let holder: StrangerProcess = try startAHolder()
         try writeLease(kind: "build", course: "EXC2O", for: holder.processIdentifier, into: courses)
         let watchers: LeaseWatchers = LeaseWatchers()
         watchers.follow([folder])
@@ -439,7 +458,7 @@ final class LeaseWatcherTests: XCTestCase {
     /// it, or the test fails. Returns the lease.
     @discardableResult
     private func expectALeaseToBeSeen(in courses: URL, by watcher: LeaseWatcher, _ label: String) async throws -> URL {
-        let holder: Process = try startAHolder()
+        let holder: StrangerProcess = try startAHolder()
         let lease: URL = try writeLease(kind: "build", course: "EXC2O", for: holder.processIdentifier, into: courses)
         let held: Bool = await waitUntil(watcher) {
             watcher.holding(forCourse: "EXC2O")?.pid == holder.processIdentifier
@@ -488,11 +507,8 @@ final class LeaseWatcherTests: XCTestCase {
     }
 
     /// A live process that is not this one.
-    private func startAHolder() throws -> Process {
-        let process: Process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        process.arguments = ["120"]
-        try process.run()
+    private func startAHolder() throws -> StrangerProcess {
+        let process: StrangerProcess = try StrangerProcess()
         holders.append(process)
         return process
     }

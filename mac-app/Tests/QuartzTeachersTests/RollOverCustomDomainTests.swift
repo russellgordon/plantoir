@@ -227,7 +227,13 @@ final class RollOverCustomDomainTests: XCTestCase {
             let before: Data = try Data(contentsOf: made.course.configFileURL)
             let plan: AssistToolOutcome = await rollOver(made, row.answer, planning: true)
             XCTAssertTrue(plan.isPlan, plan.summary)
-            XCTAssertTrue(plan.forTheCard.contains("old.example-school.ca: "), plan.forTheCard)
+            var domainRows: [String] = []
+            for change in plan.otherChanges where change.label == AssistWording.rollOverDomainLabel {
+                domainRows.append(change.value)
+            }
+            XCTAssertEqual(domainRows.count, 1, "\(plan.otherChanges)")
+            let named: String = row.after.isEmpty ? "Removed. " : row.after
+            XCTAssertTrue(domainRows.first?.hasPrefix(named) == true, "\(domainRows)")
             XCTAssertEqual(try Data(contentsOf: made.course.configFileURL), before, "a plan writes nothing")
             let said: AssistToolOutcome = await rollOver(made, row.answer)
             XCTAssertEqual(try onDisk(made.course, 1), row.after, said.summary)

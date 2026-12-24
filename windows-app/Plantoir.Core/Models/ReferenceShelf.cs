@@ -43,7 +43,7 @@ public static class ReferenceShelf
     /// <summary>One reference course, as the shelf arranges it.</summary>
     public sealed record Entry(string FolderName, string ShownCode, int? SchoolYear);
 
-    /// <summary>One group as the sidebar draws it, with its courses in the order they were given.</summary>
+    /// <summary>One group as the sidebar draws it, with its courses in <see cref="CoursesInOrder"/>'s order.</summary>
     public sealed record Group(Place Place, string Title, IReadOnlyList<string> FolderNames);
 
     /// <summary>
@@ -169,13 +169,14 @@ public static class ReferenceShelf
     /// first, the made groups A to Z, then the courses with no school year. A
     /// year's group is drawn only while it holds a course; a made one always,
     /// but for <paramref name="drawsEmptyMadeGroups"/> false (the sidebar's filter).
+    /// Within a group, by the name a teacher reads, whatever order they are given in.
     /// </summary>
     public static List<Group> GroupsOf(IEnumerable<Entry> entries, Arrangement arrangement, bool drawsEmptyMadeGroups = true)
     {
         var byYear = new Dictionary<int, List<string>>();
         var byMadeGroup = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var withNoYear = new List<string>();
-        foreach (Entry entry in entries)
+        foreach (Entry entry in CoursesInOrder(entries))
         {
             switch (PlaceOf(entry.FolderName, entry.SchoolYear, arrangement))
             {
@@ -209,6 +210,21 @@ public static class ReferenceShelf
     }
 
     /// <summary>
+    /// Courses by the name a teacher reads, so ICS3U 2 follows ICS3U and
+    /// ICS3U 10 follows ICS3U 9 (#1002); two of one name, by folder.
+    /// </summary>
+    public static List<Entry> CoursesInOrder(IEnumerable<Entry> entries)
+    {
+        var sorted = new List<Entry>(entries);
+        sorted.Sort((first, second) =>
+        {
+            int order = CompareNames(first.ShownCode, second.ShownCode);
+            return order != 0 ? order : string.CompareOrdinal(first.FolderName, second.FolderName);
+        });
+        return sorted;
+    }
+
+    /// <summary>
     /// A to Z as File Explorer sorts names (<c>StrCmpLogicalW</c>: letters
     /// without case, numbers by value), the mac's being the Finder's own
     /// order; two names it cannot tell apart, by id.
@@ -218,11 +234,14 @@ public static class ReferenceShelf
         var sorted = new List<MadeGroup>(groups);
         sorted.Sort((first, second) =>
         {
-            int order = StrCmpLogicalW(first.Name, second.Name);
+            int order = CompareNames(first.Name, second.Name);
             return order != 0 ? order : string.CompareOrdinal(first.Id, second.Id);
         });
         return sorted;
     }
+
+    /// <summary>Two names in File Explorer's own order; <see cref="ReferenceCourse.InOrder"/> asks it too.</summary>
+    internal static int CompareNames(string first, string second) => StrCmpLogicalW(first, second);
 
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int StrCmpLogicalW(string first, string second);

@@ -89,7 +89,20 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
     public string? WorkspaceProblem { get; private set; }
     public List<Course> Courses { get; private set; } = new();
     public List<ArchivedItem> ArchivedItems { get; private set; } = new();
-    public List<BackupItem> BackupItems { get; private set; } = new();
+    public List<BackupItem> BackupItems
+    {
+        get => _backupItems;
+        private set
+        {
+            _backupItems = value;
+            BackupsRead?.Invoke();
+        }
+    }
+
+    private List<BackupItem> _backupItems = new();
+
+    /// <summary>A window has read its backups again: Settings ▸ Backups counts and greys by them (#1063). Raised on the thread that read them.</summary>
+    public static event Action? BackupsRead;
 
     /// <summary>
     /// What the course with <paramref name="code"/> calls its class pages, for
@@ -309,6 +322,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
         // Plantoir, and is one of the later sweeps the rule's day of waiting
         // needs. Here, not in Reload, which runs on every read.
         Plantoir.Core.SharedMedia.SharedMediaSweeping.Start(Workspace.CoursesDirectory(path));
+        // Copies an outside assistant saved while no window had the folder open
+        // come back to five (#1145). Not awaited.
+        BackupSpaceKeeper.StartPruningAtOpening(Workspace.CoursesDirectory(path));
         // The steps made with no working folder open join the first working
         // folder a window opens (#949 W5, Round 27 number 4; the mac's
         // pointAtFolder): the picker, Open Recent, a restored window and a new

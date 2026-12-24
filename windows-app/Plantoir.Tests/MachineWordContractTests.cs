@@ -32,9 +32,12 @@ public class MachineWordContractTests
         // #824: the username a share of unit plans asks for.
         ["app-rules.json:credentialRequests.requests[7].explanation"] = filled =>
             filled == CredentialRequests.UnitPlanUsername.Explanation ? null : $"CredentialRequests says \"{CredentialRequests.UnitPlanUsername.Explanation}\"",
+        // #824: the last fact of Stop Sharing's question.
+        ["shared-rules.json:unitPlanning.share.stopSharing.questionRows[2].value"] = filled =>
+            filled == PlanSharing.StopQuestion("2026-27", "").Rows[^1].Value ? null : $"PlanSharing.StopQuestion says \"{PlanSharing.StopQuestion("2026-27", "").Rows[^1].Value}\"",
         // #987, D22: the question before a downloaded assistant is removed.
         ["shared-rules.json:assistantModelChoice.removal.words.message"] = filled =>
-            filled == AssistModelRemovalWording.Message("{size}") ? null : $"AssistModelRemovalWording says \"{AssistModelRemovalWording.Message("{size}")}\"",
+            filled == AssistModelRemovalWording.Message ? null : $"AssistModelRemovalWording says \"{AssistModelRemovalWording.Message}\"",
         ["shared-rules.json:appUpdates.wording.elsewhereWork"] = filled =>
             filled == UpdateWording.ElsewhereWork("{course}") ? null : $"UpdateWording says \"{UpdateWording.ElsewhereWork("{course}")}\"",
         // #720 (the mac's #698): the assistant's Open in Obsidian where Obsidian is not installed.

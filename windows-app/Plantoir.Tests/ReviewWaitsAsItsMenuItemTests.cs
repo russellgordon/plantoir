@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
+using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
@@ -64,8 +66,7 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
     [Fact]
     public void ReviewWaitsForADeployByAnotherProcess()
     {
-        using var other = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+        using var other = AnotherProgram();
         try
         {
             string activity = Path.Combine(_folder, "courses", ".internal", "activity");
@@ -88,6 +89,73 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
             Assert.Null(CourseActivity.StartOfYearGroupWaits(_folder, "ICS3U"));
         }
         finally { try { other.Kill(entireProcessTree: true); } catch { } }
+    }
+
+    /// <summary>
+    /// Every case of <c>linksChecklist.offeredWhen.deployCases</c> (#1152):
+    /// Review…, its menu item, the four functions on a section row's menu and
+    /// Copy a Page into the course all wait, or none does.
+    /// </summary>
+    [Fact]
+    public void WhatChangesTheCourseWaitsAsTheContractsDeployCasesSay()
+    {
+        JsonArray cases = ContractLoader.LoadJson("shared-rules.json")["linksChecklist"]!["offeredWhen"]!["deployCases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        Course source = CopyAPageTests.Build(_folder, JsonNode.Parse("""{"folder":"SRC1","sharedFolders":["Concepts"],"pages":["Concepts/Fractions.md"]}""")!);
+        Course destination = CopyAPageTests.Build(_folder, JsonNode.Parse("""{"folder":"ICS3U","sharedFolders":["Concepts"],"pages":[]}""")!);
+        string activity = Path.Combine(_folder, "courses", ".internal", "activity");
+        Directory.CreateDirectory(activity);
+        using var other = AnotherProgram();
+        try
+        {
+            foreach (JsonNode? one in cases)
+            {
+                string name = one!["name"]!.ToString();
+                bool waits = (bool)one["waits"]!;
+                IDisposable? own = one["thisAppDeploysSection"] is { } section ? CourseActivity.BeginPublish(_folder, "ICS3U", (int)section) : null;
+                var leases = new List<string>();
+                foreach (JsonNode? kind in one["leasesElsewhere"]!.AsArray())
+                {
+                    string lease = Path.Combine(activity, $"ICS3U.{kind}.{other.Id}.lease");
+                    File.WriteAllText(lease, $"{other.Id}\n{other.ProcessName}\n2026-12-24T00:00:00.0000000Z\n");
+                    leases.Add(lease);
+                }
+
+                Assert.True(waits == Waits(), name + ": Review…");
+                Assert.True(waits == TheMenuItemWaits(), name + ": the menu item");
+                var live = SubjectMenuRules.Enabled(new SubjectMenuRules.Situation
+                    { HasFolder = true, Row = SubjectMenuRules.Row.Section, Deploying = CourseActivity.IsBeingDeployed(_folder, "ICS3U") });
+                foreach (var item in new[]
+                         {
+                             SubjectMenuRules.Item.PublishPages, SubjectMenuRules.Item.HidePages,
+                             SubjectMenuRules.Item.PublishClassForADate, SubjectMenuRules.Item.AddClass,
+                         })
+                    Assert.True(waits != live.Contains(item), $"{name}: {item}");
+                string? copy = CoursePageCopy.WhyCopyWaits(_folder, source, 1, 1, destination);
+                Assert.True((waits ? CopyPageWording.Say("thatCourseIsDeployingRightNow", ("course", "ICS3U")) : null) == copy, $"{name}: Copy a Page says {copy}");
+                // Copying only reads the course a page comes from.
+                Assert.Null(CoursePageCopy.WhyCopyWaits(_folder, destination, 1, 1, source));
+
+                own?.Dispose();
+                foreach (string lease in leases) File.Delete(lease);
+                Assert.False(Waits(), name + ": Review… did not come back");
+                Assert.False(TheMenuItemWaits(), name + ": the menu item did not come back");
+            }
+        }
+        finally { try { other.Kill(entireProcessTree: true); } catch { } }
+    }
+
+    /// <summary>A live program that this one did not start: a child's lease is this program's own (#962).</summary>
+    private static Process AnotherProgram() => StrangerProcess.Start();
+
+    /// <summary>Get Ready's Go, and its Restore Course, wait for a deploy by any program (#1152).</summary>
+    [Fact]
+    public void GetReadyAsksAboutADeployByAnyProgram()
+    {
+        string sheet = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "StartOfYearDialog.cs"));
+        Assert.DoesNotContain("CourseActivity.IsPublishing(", sheet);
+        Assert.Contains("new StartOfYearRestoreOffer(gone.Stop, () => CourseActivity.IsBeingDeployed(folder, course.Code), folder)", sheet);
+        Assert.Contains("if (CourseActivity.IsBeingDeployed(folder, course.Code))", sheet);
     }
 
     /// <summary>An Undo or Redo of the section, or of the whole course, greys both.</summary>

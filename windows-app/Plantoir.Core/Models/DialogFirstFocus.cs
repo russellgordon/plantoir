@@ -35,4 +35,17 @@ public static class DialogFirstFocus
     {
         return !theFirstFocusHasArrived && landsInTheDialog && !comesFromInsideTheDialog;
     }
+
+    /// <summary>
+    /// A question with no default button (#979, #1002 f): whether a focus
+    /// about to land in it goes to its cancelling button instead. Every move
+    /// that comes in from outside does, a Tab from the page behind included,
+    /// until the focus has landed inside once: a move that starts inside is
+    /// the person's (or a screen reader's), and so is a click. The first move
+    /// this answers no to ends the watch.
+    /// </summary>
+    public static bool GoesToTheCancellingButton(bool comesFromInsideTheDialog, bool madeByThePersonsPointer)
+    {
+        return !comesFromInsideTheDialog && !madeByThePersonsPointer;
+    }
 }

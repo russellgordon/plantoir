@@ -56,6 +56,16 @@ nonisolated enum LogRedactor {
     /// credential. Cloudflare API tokens are 40 characters.
     static let secretLength: Int = 40
 
+    /// How far back from the end of an unfinishable line a label is looked
+    /// for (`textLeft`). The longest label a rule reads is a
+    /// few dozen characters.
+    static let labelReach: Int = 1_000
+
+    /// How many lines with writing on them are read below an unfinishable
+    /// line for the value its last words label. The longest label a rule
+    /// reads across line breaks is a handful of words.
+    static let linesReadBelow: Int = 100
+
     /// **Redacting twice changes nothing (#780).** The rules that take
     /// whatever follows a label (`labelledSecret`, `bearerHeader`, and since
     /// #853 `basicAuthHeader` and `userFlag`) do not take a value that is
@@ -81,8 +91,11 @@ nonisolated enum LogRedactor {
     /// before the length rule, which runs last, so that a value with a
     /// label round it is removed WITH its label kept.
     ///
-    /// Every rule is linear in the length of the line (#853 round 2): a
-    /// trail line of 100,000 characters took more than 90 seconds in the
+    /// Every rule is linear in the length of the line (#853 round 2). Two
+    /// were not on thousands of blanks after `Authorization:` or
+    /// `account id` until #1141, because `\s*x?\s*` can split one run of
+    /// blanks anywhere: write `\s*(?:x\s*)?`.
+    /// A trail line of 100,000 characters took more than 90 seconds in the
     /// email rule alone before, and the app's write waits for it.
     /// `ProblemReportTests.testNoRuleTakesLongerThanLinearTime`.
     static let patternRules: [RedactionRule] = [
@@ -178,19 +191,38 @@ nonisolated enum LogRedactor {
         // and the value written out). The two header rules
         // still refuse `Basic` and a word, which leaves the contrived
         // `Bearer Basic abc…` to nobody (documentation 09 names it).
+        //
+        // A quote may stand where `labelledSecret` expects its label or its
+        // value to end or begin (#942): after the label, as JSON and a Python
+        // dict write it (`"password": "abc…"`), and before the value, so
+        // `password: "Basic abc…"` is read as `Basic` and the word after it.
+        // The opening quote goes with the value. It is read inside the same
+        // atomic group as `Basic`, so a second pass over
+        // `"token": "[removed: token]"` cannot give up the quote and take it
+        // as the value. The refusals look past opening brackets and
+        // quotes as well: `"secret": {"token": "abc…"}` leaves the inner
+        // label to take its own value.
+        //
+        // The value runs to the next space, through every field of a JSON
+        // line written with no spaces, so that
+        // `token={"id":"1","value":"abc…"}` goes whole. Stopping at the next
+        // field kept that value. The price is a line such as
+        // `{"token":null,"note":"password: abc…"}`, which loses the second
+        // label with the `null` and keeps what follows it (documentation 09
+        // names it).
         RedactionRule(
             name: "basicAuthHeader",
-            pattern: #"(?i)(\bAuthorization["']?\s*[:=]\s*["']?\s*Basic\s+)(?!\[removed: )(?!Bearer\s+\S|Basic\s+\S|["']?Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\]))\S+"#,
+            pattern: #"(?i)(\bAuthorization["']?\s*[:=]\s*(?:["']\s*)?Basic\s+)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Basic\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
             replacement: "$1" + removedToken
         ),
         RedactionRule(
             name: "bearerHeader",
-            pattern: #"(?i)\bBearer\s+(?!\[removed: )(?!Bearer\s+\S|Basic\s+\S|["']?Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\]))\S+"#,
+            pattern: #"(?i)\bBearer\s+(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Basic\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
             replacement: "Bearer " + removedToken
         ),
         RedactionRule(
             name: "labelledSecret",
-            pattern: #"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)\s*[=:]\s*)(?>(?:Basic\s+)*)(?!\[removed: )(?!Bearer\s+\S|["']?Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\]))\S+"#,
+            pattern: #"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s*)(?>(?:["'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[("']*(?:Bearer\s+\S|Authorization["']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)["']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+"#,
             replacement: "$1" + removedToken
         ),
         RedactionRule(
@@ -205,7 +237,7 @@ nonisolated enum LogRedactor {
         ),
         RedactionRule(
             name: "accountIdentifier",
-            pattern: #"(?i)(account\s*id\s*[:=]?\s*)[A-Za-z0-9]{16,}"#,
+            pattern: #"(?i)(account\s*id\s*(?:[:=]\s*)?)[A-Za-z0-9]{16,}"#,
             replacement: "$1" + removedAccount
         ),
         // The ID inside a Cloudflare API path (#773, proposed from Windows
@@ -267,32 +299,229 @@ nonisolated enum LogRedactor {
     /// passes the same rules in another order, to show that a
     /// `problemReportRedaction.ruleOrder` case depends on the order.
     static func redacting(_ text: String, applyingInOrder rules: [RedactionRule]) -> String {
+        if let finished: String = applyingEvery(rules, to: text) {
+            return removingLongSecrets(from: finished)
+        }
+        // A rule gave up part way (#1141). The lines that made it give up
+        // come out whole, and every rule reads what is left from the start.
+        let judgeable: String = removingLinesNoRuleCouldFinish(from: text, rules: rules)
+        if let finished: String = applyingEvery(rules, to: judgeable) {
+            return removingLongSecrets(from: finished)
+        }
+        // Still not finished, though no one line is the reason: a label and
+        // hundreds of thousands of blank lines after it does this. Nothing
+        // is known about such a text, so none of it is written.
+        return removedToken
+    }
+
+    /// The text with every rule applied in turn, or `nil` when one of them
+    /// could not finish.
+    static func applyingEvery(_ rules: [RedactionRule], to text: String) -> String? {
         var result: String = text
         for rule in rules {
-            result = applying(rule, to: result)
+            guard let applied: String = applying(rule, to: result) else {
+                return nil
+            }
+            result = applied
         }
-        result = removingLongSecrets(from: result)
         return result
     }
 
-    /// Applies one pattern rule.
+    /// Applies one pattern rule, or returns `nil` when the matcher gave up
+    /// before the end of the text.
+    ///
+    /// **The matcher can give up (#1141).** It has a fixed amount of room to
+    /// remember where it has been, and one value that runs unbroken for a
+    /// few hundred thousand characters fills it. It then stops, for the
+    /// whole text and not only for that value, and
+    /// `stringByReplacingMatches` returns what it had done so far without
+    /// saying so: every secret after that point was written out. Asking for
+    /// `reportCompletion` is what makes it say so.
     ///
     /// A pattern that will not compile is a mistake in this file rather
     /// than in the text, and the safe thing to do with text that could not
     /// be cleaned is to leave the rule out rather than to write the text
     /// out uncleaned — but every rule here is covered by a contract case,
     /// so a broken pattern fails a test long before it reaches a teacher.
-    static func applying(_ rule: RedactionRule, to text: String) -> String {
+    static func applying(_ rule: RedactionRule, to text: String) -> String? {
         guard let expression = try? NSRegularExpression(pattern: rule.pattern) else {
             return text
         }
-        let whole: NSRange = NSRange(text.startIndex..<text.endIndex, in: text)
-        return expression.stringByReplacingMatches(
+        let original: NSString = text as NSString
+        let result: NSMutableString = NSMutableString()
+        var copiedUpTo: Int = 0
+        var gaveUp: Bool = false
+        expression.enumerateMatches(
             in: text,
-            options: [],
-            range: whole,
-            withTemplate: rule.replacement
-        )
+            options: [.reportCompletion],
+            range: NSRange(location: 0, length: original.length)
+        ) { match, flags, _ in
+            if flags.contains(.internalError) {
+                gaveUp = true
+            }
+            guard let match: NSTextCheckingResult = match else {
+                return
+            }
+            let untouched: NSRange = NSRange(location: copiedUpTo, length: match.range.location - copiedUpTo)
+            result.append(original.substring(with: untouched))
+            result.append(expression.replacementString(
+                for: match, in: text, offset: 0, template: rule.replacement
+            ))
+            copiedUpTo = NSMaxRange(match.range)
+        }
+        if gaveUp {
+            return nil
+        }
+        if copiedUpTo == 0 {
+            return text
+        }
+        result.append(original.substring(from: copiedUpTo))
+        return result as String
+    }
+
+    /// The text with each line that some rule cannot finish replaced whole
+    /// by the token placeholder (#1141).
+    ///
+    /// The whole LINE goes, not only its longest run of characters: a rule
+    /// may read across spaces (a quoted `-u` value, an account folder of
+    /// several words), so what stands beside the run cannot be judged
+    /// without it.
+    ///
+    /// The lines are taken from the last to the first, so what follows a
+    /// removed line has already been made readable when it is looked at.
+    static func removingLinesNoRuleCouldFinish(from text: String, rules: [RedactionRule]) -> String {
+        var expressions: [NSRegularExpression] = []
+        for rule in rules {
+            if let expression = try? NSRegularExpression(pattern: rule.pattern) {
+                expressions.append(expression)
+            }
+        }
+
+        // What is kept, the last line first. A removed line and everything
+        // below it become one piece.
+        var keptFromTheEnd: [String] = []
+        for line in text.components(separatedBy: "\n").reversed() {
+            if canEveryRuleFinish(expressions, on: line) {
+                keptFromTheEnd.append(line)
+                continue
+            }
+            var below: String = ""
+            if !keptFromTheEnd.isEmpty {
+                below = "\n" + keptFromTheEnd.reversed().joined(separator: "\n")
+            }
+            let whatStays: String = textLeft(below, afterRemoving: line, expressions: expressions)
+            keptFromTheEnd = [removedToken + whatStays]
+        }
+        return keptFromTheEnd.reversed().joined(separator: "\n")
+    }
+
+    /// Whether every rule reaches the end of this line.
+    static func canEveryRuleFinish(_ expressions: [NSRegularExpression], on line: String) -> Bool {
+        let whole: NSRange = NSRange(line.startIndex..<line.endIndex, in: line)
+        for expression in expressions {
+            var gaveUp: Bool = false
+            expression.enumerateMatches(in: line, options: [.reportCompletion], range: whole) { _, flags, _ in
+                if flags.contains(.internalError) {
+                    gaveUp = true
+                }
+            }
+            if gaveUp {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// The text below an unfinishable line, without the start of it that
+    /// the line's own last words label: `… token:` and then the token on a
+    /// line below. Removing the label alone would leave that value with
+    /// nothing to say what it is.
+    ///
+    /// Only the last `labelReach` characters of the line are read for such
+    /// a label, each run of blanks counted as one, since the line as a whole
+    /// is what no rule could finish. Below it, only the first
+    /// `linesReadBelow` lines with anything on them are read: a value ends
+    /// where its line ends, and reading all of a large report again for
+    /// every removed line took most of a minute (#1141's review).
+    static func textLeft(
+        _ below: String, afterRemoving line: String, expressions: [NSRegularExpression]
+    ) -> String {
+        let endOfLine: String = endWithBlanksShortened(of: line)
+        let firstLinesBelow: Substring = startOfText(below, linesWithWriting: linesReadBelow)
+        let read: String = endOfLine + firstLinesBelow
+        let lengthOfEnd: Int = endOfLine.utf16.count
+
+        var removedUpTo: Int = lengthOfEnd
+        var gaveUp: Bool = false
+        for expression in expressions {
+            expression.enumerateMatches(
+                in: read,
+                options: [.reportCompletion],
+                range: NSRange(location: 0, length: read.utf16.count)
+            ) { match, flags, stop in
+                if flags.contains(.internalError) {
+                    gaveUp = true
+                }
+                guard let match: NSTextCheckingResult = match else {
+                    return
+                }
+                if match.range.location >= lengthOfEnd {
+                    stop.pointee = true
+                    return
+                }
+                removedUpTo = max(removedUpTo, NSMaxRange(match.range))
+            }
+        }
+        if gaveUp {
+            return ""
+        }
+        return (below as NSString).substring(from: removedUpTo - lengthOfEnd)
+    }
+
+    /// The last `labelReach` characters of a line, with the blanks at its
+    /// end left off and every other run of blanks written as one space.
+    static func endWithBlanksShortened(of line: String) -> String {
+        var charactersFromTheEnd: [Character] = []
+        var blankIsWaiting: Bool = false
+        for character in line.reversed() {
+            if character.isWhitespace {
+                blankIsWaiting = !charactersFromTheEnd.isEmpty
+                continue
+            }
+            if blankIsWaiting {
+                charactersFromTheEnd.append(" ")
+                blankIsWaiting = false
+            }
+            charactersFromTheEnd.append(character)
+            if charactersFromTheEnd.count >= labelReach {
+                break
+            }
+        }
+        return String(charactersFromTheEnd.reversed())
+    }
+
+    /// The start of a text, up to the end of the line that is the
+    /// `linesWithWriting`th to hold anything but blanks.
+    static func startOfText(_ text: String, linesWithWriting: Int) -> Substring {
+        var linesFound: Int = 0
+        var lineHasWriting: Bool = false
+        var position: String.Index = text.startIndex
+        while position < text.endIndex {
+            let character: Character = text[position]
+            if character.isNewline {
+                if lineHasWriting {
+                    linesFound += 1
+                    if linesFound == linesWithWriting {
+                        return text[..<position]
+                    }
+                }
+                lineHasWriting = false
+            } else if !character.isWhitespace {
+                lineHasWriting = true
+            }
+            position = text.index(after: position)
+        }
+        return text[...]
     }
 
     /// Removes any run of exactly 40 token characters — the shape of a

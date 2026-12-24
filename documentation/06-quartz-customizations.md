@@ -352,6 +352,7 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-36 | **A teacher's own video at the size typed (#1081)** | `quartz/plugins/transformers/ofm.ts` | Quartz reads the size in `![[picture.png\|400]]` and ignores it in `![[clip.mp4\|400]]`, so a recording of a small window filled the page. `patch_video_embed_size` makes the video's branch read a size, on every build: `\|400` sets the width and the height follows from the video's shape; `\|400x300` sets both; no number, or words, leaves the full width, even words that end in a number (`\|Lesson 3`): a size counts only when it is all that follows a bar, where Quartz's expression for a picture takes any number at the end. The width is written as a style as well as an attribute, because Quartz's own `video { width: 100% }` beats the attribute, with `max-width: 100%` so it never passes the column. `![words\|400](Media/clip.mp4)` is read the same way (#1128): Quartz makes that picture a video in a step of its own, patched beside it. Measured on a built site (2026-12-23, Chrome for Testing 155 and WebKit 2359): both forms 400 px wide in a 1300 px window, and no wider than the column at 390 px. On a Retina display (device pixel ratio 2; Chromium 159 and WebKit 26.0, a real build) both are 400 points wide as well, and so is `![[picture.png\|400]]`; Media files are copied into the site byte for byte, so an 800-pixel picture at `\|400` is drawn with one screen pixel for each of its own. Checked in the image by `scripts/check_video_rules_against_the_site.py` (`OWN_VIDEOS`) over the file as a build leaves it, and by `scripts/test_embeds_and_watcher.py`. |
 | C2-37 | **The preview server's watcher reads Windows' paths (#703)** | `quartz/build.ts` | The watcher's three handlers read the path through `toPosixPath`, and a rebuild passes over a file that is gone again, whose reading ended the server. `patches/build.ts` carries it; `patch_quartz_watcher_paths` gives it to a section made before it did. No teacher reaches either today: see [A running preview does not follow edits](05-build-pipeline.md#a-running-preview-does-not-follow-edits-671). |
 | C2-38 | **A picture is never taken for a YouTube video (#940)** | `quartz/plugins/transformers/ofm.ts` | Quartz's YouTube step takes any picture whose address holds `v/` and then eleven characters for a video, so `![[Media/Dev/diagram.png]]` became an empty player. `patch_youtube_addresses` holds the step to YouTube's own addresses, on every build, by the test `videoRules.js` makes before it (`scripts/test_embeds_and_watcher.py` pins that the two are one expression). Checked in the image by `scripts/check_video_rules_against_the_site.py`. |
+| C2-39 | **A picture's size in the form with a description (#1140)** | `quartz/plugins/transformers/ofm.ts` | Quartz reads a size in `![[picture.png\|400]]` only; in `![words\|400](Media/picture.png)` it kept the bar and the number in the description and drew the picture at its own size. `patch_picture_embed_size`, on every build, reads the size with the video's expression (C2-36: a size counts only when it is all that follows a bar) and hands it on as Quartz hands on the other form's (`width`, `height` or `auto`, `alt` without the size), so #612's picture sizes treat both alike. In a table the bar is typed `\\\|`, as for any bar there. A picture with no size is untouched. A YouTube or Vimeo address keeps its ruled size (`videoEmbeds`). Checked by `scripts/test_embeds_and_watcher.py`, `scripts/check_video_rules_against_the_site.py` (`OWN_PICTURES`, and two `videoEmbeds.cases`) and, on the built site at pixel ratios 1 and 2, `browser-checks/picture_heights.mjs` phase D (Media Widths Fixture, which holds a video in both forms too: #1128). |
 
 #### Settings written inside a TypeScript string (#871)
 
@@ -3221,9 +3222,10 @@ task boxes under each page's success-criteria heading they have ticked (#519
 keeps each tick in their own browser), page by page, grouped by the class that
 first linked the page directly. Nothing is sent anywhere. The rules are
 `contracts/shared-rules.json` → `myProgress` (and `myProgressBuilt` for the
-trail line); this section says how it is built and why. Left for #595
-(v1.9.0): the Course Settings switch and heading list in both apps, the date
-and unit filter, the print check, the skill notes.
+trail line); this section says how it is built and why. The Course
+Settings switch and list of headings are `myProgress.settings` (#595;
+[`08`](08-course-config-reference.md)). Left for #595: the date and unit
+filter, the print check, the skill notes.
 
 ### L1. The files
 
@@ -3821,7 +3823,8 @@ review:
   because Quartz writes the attributes in a different order for an embed
   (`src, width, height, alt`) than for a Markdown or raw picture. Also
   `html body img[data-pl-sized]{height:auto}` in the built `index.css`.
-- **`browser-checks/picture_heights.mjs`**, three phases on Picture Fixture:
+- **`browser-checks/picture_heights.mjs`**, three phases on Picture Fixture
+  (a fourth, D, is #1140's, on Media Widths Fixture: C2-39):
   - **A (#612)**, the two PNGs' downloads HELD (CDP `Fetch.enable` with a
     pattern for each, never answered): each picture must already be drawn at
     its own shape from the page alone, and when the bytes are let through
@@ -5601,7 +5604,9 @@ player from it, as before #692.
   review S4, accepted).
 - **The title** is the words in the brackets, with an Obsidian width
   (`|400`, `|400x300`) taken off, or `videoEmbeds.titles` when they are
-  empty.
+  empty. Every video in a ready-made course has words there (#940,
+  `ReadyMadeCourseVideoTests` in `scripts/test_embeds_and_watcher.py`, which
+  also holds Help's subject pages to the line the course has).
 - **The referrer policy** is `strict-origin-when-cross-origin`, the one
   Vimeo's own embed code carries (its oEmbed answer, 2026-11-13). A video its
   owner limited to specific domains plays only when the player is told the

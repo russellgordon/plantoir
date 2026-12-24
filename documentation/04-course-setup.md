@@ -2415,8 +2415,10 @@ picker's starting place find either id exactly as before. Only the pickers
 filter: every listed scheme, and the unlisted one only for a section whose own
 scheme it is, in Grove Colours' place, so the name shows once and the section's
 own id is selected (`setup_course.schemes_to_list`, the mac's
-`ColourSchemeCatalog.schemesToList`). Showing a list writes nothing. The rule
-and its cases are `shared-rules.json` → `colourSchemePicker`.
+`ColourSchemeCatalog.schemesToList`, Windows' `ColourSchemeCatalog.SchemesToList`).
+Showing a list writes nothing, and a stored id that is in no entry is shown as
+no choice, never as the first scheme. The rule and its cases are
+`shared-rules.json` → `colourSchemePicker`.
 
 **Measured** (the #891 plan and its review, on copies of the repository):
 with the older entry deleted, the build, the card and the Coverage tab gave

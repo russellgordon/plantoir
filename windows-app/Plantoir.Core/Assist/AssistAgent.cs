@@ -462,8 +462,22 @@ public sealed class AssistAgent
     /// "the Section or Meetings menu" in a club (#990). Set by the window,
     /// which has the course. REQUIRED, with no default (#990 review 3, low
     /// 3): a second site that forgot it would still compile.
+    ///
+    /// It also decides how the instructions end (#1041). C# sets it AFTER the
+    /// constructor has written the opening message, so setting it writes that
+    /// message again; read in the constructor it would be <c>Class</c> in every
+    /// club. Being required, it is always set, and before the agent is used.
     /// </summary>
-    public required ClassNoun CourseNoun { get; init; }
+    public required ClassNoun CourseNoun
+    {
+        get => _courseNoun;
+        init
+        {
+            _courseNoun = value;
+            _messages[0]!["content"] = SystemPrompt(_courseCode, _section, value);
+        }
+    }
+    private readonly ClassNoun _courseNoun;
     private readonly int _section;
 
     public AssistAgent(IChatModel model, IToolServer tools, JsonArray schemas, string courseCode, int section)
@@ -476,22 +490,26 @@ public sealed class AssistAgent
         _messages.Add(new JsonObject
         {
             ["role"] = "system",
-            ["content"] = SystemPrompt(courseCode, section),
+            ["content"] = SystemPrompt(courseCode, section, ClassNoun.Class),   // written again when CourseNoun is set
         });
     }
 
     /// <summary>
-    /// The system prompt, exposed because it is part of the cached prefix:
-    /// the window fingerprints it alongside the schemas, so a wording change
-    /// here retires stale caches honestly instead of restoring a prefix no
-    /// conversation will match.
+    /// The system prompt, the start of what the warm-up reads and every turn
+    /// repeats. In a club it ends with the line that tells the model to say
+    /// "meeting" (#1041); in any other course nothing is added.
     ///
     /// It no longer says plan-first-and-wait. Publishing and unpublishing run
     /// without ceremony now — backed up, undoable, and invisible to students
     /// until a deploy — and the deploy gate is a button this class enforces,
     /// not a behaviour the model has to be trusted to follow.
     /// </summary>
-    public static string SystemPrompt(string courseCode, int section) =>
+    public static string SystemPrompt(string courseCode, int section, ClassNoun noun) =>
+        noun == ClassNoun.Meeting
+            ? Instructions(courseCode, section) + "\n" + AssistWording.InstructionsSayMeeting
+            : Instructions(courseCode, section);
+
+    private static string Instructions(string courseCode, int section) =>
         $"You are Plantoir's assistant, helping a teacher with {courseCode} section {section}. " +
         "Choose exactly one tool at a time and fill in its arguments from what the teacher said. " +
         "Publishing and unpublishing are safe to do straight away — every change is backed up " +

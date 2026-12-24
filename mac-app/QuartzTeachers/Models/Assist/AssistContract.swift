@@ -554,7 +554,9 @@ enum AssistContract {
             // named, the page's shape ("Unit 3, Day 4" against "Week 5"), so
             // the difference between the two keys is the noun and nothing else.
             // None of the twins is ever part of what a model reads; see
-            // documentation/10-local-ai-assistant.md.
+            // documentation/10-local-ai-assistant.md. The one line a model
+            // does read is the last of its instructions in a club (#1041).
+            "instructionsSayMeeting": AssistWording.instructionsSayMeeting,
             "otherClassesWouldMoveAndLinksFollowForAMeeting": AssistWording.otherClassesWouldMove(
                 moving: 2, renaming: 1, noun: .meeting
             ),
@@ -930,12 +932,45 @@ enum AssistContract {
             "menuUnitWordRenameUnfinishedForAMeeting": AssistWording.menuUnitWordRenameUnfinished(noun: .meeting),
             // #897 piece B: Classes ▸ Roll Over….
             "menuRollOverTitle": AssistWording.menuRollOverTitle(course: course, section: section),
-            "menuRollOverIntro": AssistWording.menuRollOverIntro(),
-            "menuRollOverIntroForAMeeting": AssistWording.menuRollOverIntro(noun: .meeting),
-            "menuRollOverDates": AssistWording.menuRollOverDates(first: "2026-09-08 (Tuesday)", last: "2027-06-24 (Thursday)"),
-            "menuRollOverDatesForAMeeting": AssistWording.menuRollOverDates(
-                first: "2026-09-08 (Tuesday)", last: "2027-06-24 (Thursday)", noun: .meeting
-            ),
+            "menuDateNowColumn": AssistWording.menuDateNowColumn,
+            "menuNewDateColumn": AssistWording.menuNewDateColumn,
+            "menuWhyColumn": AssistWording.menuWhyColumn,
+            "menuNoDateNow": AssistWording.menuNoDateNow,
+            "menuPagesWouldMove": AssistWording.menuPagesWouldMove(5),
+            "menuPagesWouldMoveOnePage": AssistWording.menuPagesWouldMove(1),
+            "menuWhyTheFirstDay": AssistWording.menuWhyTheFirstDay(),
+            "menuWhyTheFirstDayForAMeeting": AssistWording.menuWhyTheFirstDay(noun: .meeting),
+            "menuWhyKeyLinksPointsAtIt": AssistWording.menuWhyKeyLinksPointsAtIt,
+            "menuWhyWithItsClass": AssistWording.menuWhyWithItsClass("{page}"),
+            "menuWhyItBecomesADraft": AssistWording.menuWhyItBecomesADraft(),
+            "menuWhyItBecomesADraftForAMeeting": AssistWording.menuWhyItBecomesADraft(noun: .meeting),
+            "menuClassDatesLabel": AssistWording.menuClassDatesLabel(),
+            "menuClassDatesLabelForAMeeting": AssistWording.menuClassDatesLabel(noun: .meeting),
+            "menuClassDatesValue": AssistWording.menuClassDatesValue(first: "{first}", last: "{last}"),
+            "menuRollOverWebsiteLabel": AssistWording.menuRollOverWebsiteLabel,
+            "menuRollOverScheduledDeployLabel": AssistWording.menuRollOverScheduledDeployLabel,
+            "menuRollOverPublishedPagesLabel": AssistWording.menuRollOverPublishedPagesLabel,
+            "menuRollOverNewAddressValue": AssistWording.menuRollOverNewAddressValue,
+            "menuRollOverSameAddressValue": AssistWording.menuRollOverSameAddressValue(),
+            "menuRollOverSameAddressValueForAMeeting": AssistWording.menuRollOverSameAddressValue(noun: .meeting),
+            "menuRollOverNoWebsiteYetValue": AssistWording.menuRollOverNoWebsiteYetValue,
+            "menuRollOverFolderValue": AssistWording.menuRollOverFolderValue,
+            "menuRollOverTurnedOff": AssistWording.menuRollOverTurnedOff,
+            "menuRollOverRecordSetAside": AssistWording.menuRollOverRecordSetAside,
+            "menuRollOverDomainRemovedValue": AssistWording.menuRollOverDomainRemovedValue(address: "{address}"),
+            "menuRollOverDomainKeptValue": AssistWording.menuRollOverDomainKeptValue(domain: "{domain}", service: "{service}"),
+            "menuRollOverDomainChangedValue": AssistWording.menuRollOverDomainChangedValue(domain: "{domain}", service: "{service}"),
+            "rollOverStoppedTitle": AssistWording.rollOverStoppedTitle(course: course, section: section),
+            "rollOverStoppedAtTheOldWebsite": AssistWording.rollOverStoppedAtTheOldWebsite,
+            "rollOverStoppedAtPublishedPages": AssistWording.rollOverStoppedAtPublishedPages,
+            "rollOverStoppedAtTheAnswers": AssistWording.rollOverStoppedAtTheAnswers,
+            "rollOverStoppedAtClassesKept": AssistWording.rollOverStoppedAtClassesKept(),
+            "rollOverStoppedAtClassesKeptForAMeeting": AssistWording.rollOverStoppedAtClassesKept(noun: .meeting),
+            "rollOverMayBeUsingIt": AssistWording.rollOverMayBeUsingIt,
+            "rollOverMayBeUsingThem": AssistWording.rollOverMayBeUsingThem,
+            "rollOverWaitAndTryAgain": AssistWording.rollOverWaitAndTryAgain,
+            "rollOverTryAgainButton": AssistWording.rollOverTryAgainButton,
+            "rollOverDoneButton": AssistWording.rollOverDoneButton,
             "menuRollOverDatesAreOld": AssistWording.menuRollOverDatesAreOld(),
             "menuRollOverDatesAreOldForAMeeting": AssistWording.menuRollOverDatesAreOld(noun: .meeting),
             "menuRollOverKeepWebsite": AssistWording.menuRollOverKeepWebsite,
@@ -954,15 +989,12 @@ enum AssistContract {
             "rollOverDomainLabel": AssistWording.rollOverDomainLabel,
             "rollOverDomainNotPossible": AssistWording.rollOverDomainNotPossible,
             "rollOverDomainBack": AssistWording.rollOverDomainBack,
-            "rollOverDomainPlan": AssistWording.rollOverDomainPlan(domain: "{domain}", choice: "{choice}", line: "{line}"),
             "rollOverDomainNeedsTheMenu": AssistWording.rollOverDomainNeedsTheMenu(),
             "rollOverDomainNeedsTheMenuForAMeeting": AssistWording.rollOverDomainNeedsTheMenu(noun: .meeting),
             "menuRollOverNotDeployedYet": AssistWording.menuRollOverNotDeployedYet,
             "menuRollOverDeploysToAFolder": AssistWording.menuRollOverDeploysToAFolder,
             "menuRollOverANewWebsiteWouldReuseItsAddress": AssistWording.menuRollOverANewWebsiteWouldReuseItsAddress,
             "menuRollOverButton": AssistWording.menuRollOverButton,
-            "menuRollOverPlanKeepsTheWebsite": AssistWording.menuRollOverPlanKeepsTheWebsite,
-            "menuRollOverPlanSetsTheRecordAside": AssistWording.menuRollOverPlanSetsTheRecordAside,
             "rolloverCouldNotStartANewWebsiteFromTheMenu": AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu,
             "rolloverCouldNotTellFromTheMenu": AssistWording.rolloverCouldNotTellFromTheMenu,
             "rolloverCouldNotUpdateThePublishedPagesRecord": AssistWording.rolloverCouldNotUpdateThePublishedPagesRecord,
@@ -1073,6 +1105,7 @@ enum AssistContract {
     /// tests fail on a class key that is on neither list.
     static let wordingThatStaysClass: [String: String] = [
         "howITeachDraftingBrief": "read only by the model: it is appended to a tool result's detail",
+        "instructionsSayMeeting": "read only by the model, in a club: the line that tells it to say meeting",
         "openEndedPublishRefused": "written to the model, naming publish_class_on and its onOrAfter and "
             + "before arguments; the model asks again in a narrower way",
         "menuAddClassGreyedRenameHoldsANewUnit": "about a new unit: a club numbers its pages without units",

@@ -4417,7 +4417,7 @@ the menus already did in full, 8 in part, and 3 gaps. Where each gap went:
 |---|---|
 | Starting a new unit ("Start a new unit for the next class") | Classes ▸ Add Class… (Section ▸ until #990), in a new unit (#897, [09 → "Add Class…"](09-mac-app.md#add-class-the-next-class-a-new-unit-or-a-copy-897)) |
 | Duplicating a class as the next one | Classes ▸ Add Class…, as a copy of a class: at the END, by file, hidden; the window's own duplicate still lands after its source |
-| The rollover's website question | Classes ▸ Roll Over… (#897 piece B, [09 → "Roll Over to a New Year…"](09-mac-app.md#roll-over-to-a-new-year-the-rollovers-website-question-in-a-sheet-897-piece-b)): the same call, the question in a sheet with nothing chosen, asked only where there is a website a new one would not replace; refused when the copy of the course saved first cannot be made; one undo entry from the menu, which never deletes a kept marker, the window's two unchanged |
+| The rollover's website question | Classes ▸ Roll Over… (#897 piece B, [09 → "Roll Over…"](09-mac-app.md#roll-over-the-rollovers-website-question-in-a-sheet-897-piece-b)): the same call, the question in a sheet with nothing chosen, asked only where there is a website a new one would not replace; refused when the copy of the course saved first cannot be made; one undo entry from the menu, which never deletes a kept marker, the window's two unchanged |
 
 Four were accepted as they are, unasked: one list of every page with its
 state, what a given page links to, a text list of what students see now, and
@@ -9029,10 +9029,22 @@ the piece, and every rule below exists because of it:
 
 A club says "meeting" (`class_noun: "meeting"`, [08](08-course-config-reference.md)).
 The assistant says it back — in the plan cards, the one-line results, the
-dates card, the answer to "When are my next meetings?" — and **the model is
-never shown the word.** That is the whole design, and it is why this needed no
-routing measurement: a routing change is a change to what the model reads, and
-nothing the model reads moves.
+dates card, the answer to "When are my next meetings?" — and **no tool ever
+shows the model the word.** That is why #267 needed no routing measurement: a
+routing change is a change to what the model reads, and nothing the model read
+moved.
+
+**The model is told once, since #1041** (Russell, 2026-11-25), because what it
+writes in its own words said "class" to a club's teacher. In a club its
+instructions end with `AssistWording.instructionsSayMeeting`
+(`AssistAgent.systemPrompt(course:section:noun:)`), and the warm-up request
+sends the same instructions, so the first turn does not read them twice. In a
+course whose pages are classes nothing is added, byte for byte
+(`AssistUndoIsEditUndoTests.testTheModelFacingBytesAreUnchanged`), so the
+routing measurements stand for it. How the line moves routing in a CLUB is not
+measured: a small model can read an extra clause as new signal, so it is last,
+it speaks only of what is written to the teacher, and it is owed a hand
+measurement with the club phrasings. An outside assistant is told nothing new.
 
 **How the two audiences are kept apart.** `AssistToolOutcome` already had
 them: `detail` goes to the model (and is the only thing `--mcp-stdio` returns

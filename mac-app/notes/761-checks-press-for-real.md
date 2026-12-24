@@ -58,3 +58,17 @@ each naming the control and what a pointer hits instead, and `task_boxes` and
 - Windows: the UI harness has its real click (`DrivenApp.ClickMiddleOf`);
   most window tests still use UI Automation's `Invoke`, which is the same
   shortcut. None were changed.
+
+## Kept that way
+
+`scripts/test_browser_checks_press_for_real.py` reads every source under
+`browser-checks/`, and `verify.sh`, and fails on a new scripted press: a
+`.click()`, a made-up pointer event, a box ticked or a fold opened by a script,
+a form sent by one, or a Playwright press with `force: true`. `verify.sh`'s
+discovery runs it. On the checks as they were before #761 it finds 34, in nine
+files; now one, listed in its `ALLOWED` with the reason:
+`lib/test_real_press.mjs:114`, which shows that a scripted click does press the
+covered button the real press must refuse.
+
+It does not read `website/shots/prepare/*.js`: those set up marketing pictures
+and check nothing.

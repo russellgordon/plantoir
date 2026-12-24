@@ -19,6 +19,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     private readonly SynchronizationContext? _ui;
     private ConPtyProcess? _process;
+    private string _runFolder = "";
     private Thread? _readerThread;
     private Thread? _exitThread;
     // Which run is current (#1016 review): bumped by every start, and carried
@@ -326,6 +327,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         HasBeenServing = false;
         WhenAServedRunEndsByItself = null;
         _runArguments = arguments.ToArray();
+        _runFolder = workingDirectory;
         // IsBetweenPhases is cleared only once this run is running, or has
         // failed to start (#1009's review): cleared here, the next line's
         // notification would read as the run having ENDED between the build
@@ -881,6 +883,14 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // The reader (end of stream) or a bounded wait's force-finish can get
         // here first; only the first one finishes, and only while its run is current.
         if (runNumber == 0 || Interlocked.CompareExchange(ref _unfinishedRun, 0, runNumber) != runNumber) return;
+        // Nobody else will finish this run now, so it ends even when showing
+        // its last output goes wrong: a wait for it would never end.
+        try { TakeInTheLastOutput(exitCode); }
+        finally { EndTheRun(exitCode); }
+    }
+
+    private void TakeInTheLastOutput(int exitCode)
+    {
         _promptCheck?.Cancel();
         if (IsAwaitingInput) { IsAwaitingInput = false; Notify(nameof(IsAwaitingInput)); }
         FlushBufferedOutput();
@@ -922,6 +932,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             else
                 ActivityTrail.Note(ActivityTrail.Event.PreviewClosedForADeploy, line);
         }
+    }
+
+    private void EndTheRun(int exitCode)
+    {
         LastExitCode = exitCode;
         // Taken BEFORE the run is over for anybody: the next run may start from
         // then on (a handler starts it synchronously) and replaces _runEnded,
@@ -938,6 +952,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             // Asked before the process is let go, and before IsRunning says so (#992).
             ItsTreeHasGone = _process?.NothingIsLeft ?? true;
+            // A launcher ended outright could not remove its own lease files (#962).
+            // Before IsRunning goes false: the next run replaces both fields. Before
+            // the handle goes: while it is open no other program has this id.
+            if (_process is { HasExited: true } ended) Plantoir.Core.Assist.MachineWork.SweepLeasesOf(ended.ProcessId, new[] { _runFolder });
             IsRunning = false;
             _process?.Dispose();
             _process = null;

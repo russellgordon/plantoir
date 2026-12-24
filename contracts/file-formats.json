@@ -34,7 +34,7 @@
       {
         "key": "class_noun",
         "type": "string (\"class\" or \"meeting\")",
-        "why": "What the assistant calls one of this course's class pages when it talks to the teacher (#267): a club writes \"meeting\". ABSENT means \"class\", and so does any unknown value. A closed pair rather than free text because the sentences carry articles and plurals (\u201ca meeting\u201d, \u201cmeetings\u201d); each variant is written out in full in the app's wording. Read by both apps only \u2014 the build never reads it \u2014 and it moves no byte of what the assistant's model is shown. Not switchable after the wizard; Course Settings shows it locked, when recorded (shared-rules.json \u2192 wizard.clubToggle.settingsRows.shownWhen).",
+        "why": "What the assistant calls one of this course's class pages when it talks to the teacher (#267): a club writes \"meeting\". ABSENT means \"class\", and so does any unknown value. A closed pair rather than free text because the sentences carry articles and plurals (\u201ca meeting\u201d, \u201cmeetings\u201d); each variant is written out in full in the app's wording. Read by both apps only \u2014 the build never reads it \u2014 and it moves no byte of what a TOOL shows the assistant's model. The in-app assistant's instructions end with one more line in a club (assist-wording.json \u2192 instructionsSayMeeting, #1041), so that what the model itself writes to the teacher says meeting; a course whose pages are classes has no such line. Not switchable after the wizard; Course Settings shows it locked, when recorded (shared-rules.json \u2192 wizard.clubToggle.settingsRows.shownWhen).",
         "whatTheModelReads": "Whatever a course calls its pages, the text a tool result gives the assistant's model or an outside assistant to READ (its text content, whether from the app's own window or from plantoir-mcp) says the class form byte for byte, while the short summary shown to the TEACHER beside it (on Windows the result's _meta teacher summary, plantoir.app/teacherSummary, which the window shows and never forwards to the model) is the teacher's copy and may say \u201cmeeting\u201d \u2014 it is not \u201cwhat plantoir-mcp returns\u201d in the sense of #274's rule (decided by Russell 2026-10-01, on Windows parity bundle 7's ruling 4)."
       },
       {
@@ -143,7 +143,7 @@
         "default": true,
         "key": "include_my_progress",
         "type": "boolean, or a per-section map of booleans",
-        "why": "#545: whether a section gets the My Progress page (and its Key Links entry). Read EXACTLY as include_curriculum_coverage is (build_site._resolve_section_switch): a boolean, or a map whose `sections` entry, then whose `section<N>` entry, then whose `default` decides; absent, or a map that says nothing about the section, is TRUE. No app writes it yet - the Course Settings switch in both apps is #595 - and both builds honour it when present. shared-rules.json → myProgress.config."
+        "why": "#545: whether a section gets the My Progress page (and its Key Links entry). Read EXACTLY as include_curriculum_coverage is (build_site._resolve_section_switch): a boolean, or a map whose `sections` entry, then whose `section<N>` entry, then whose `default` decides; absent, or a map that says nothing about the section, is TRUE. Course Settings writes a plain boolean (#595). shared-rules.json → myProgress.config."
       },
       {
         "default": "en-US",
@@ -192,7 +192,7 @@
       {
         "key": "success_criteria_headings",
         "type": "array of strings",
-        "why": "#545: the headings whose task items My Progress counts. A list with at least one heading that is not blank REPLACES the three defaults (shared-rules.json → myProgress.headings.defaults); absent, not a list, or nothing but blanks means the defaults. Compared case-insensitively, trailing punctuation ignored (myProgress.headings.rule). No app writes it yet - the list in Course Settings is #595 - and both builds honour it when present."
+        "why": "#545: the headings whose task items My Progress counts. A list with at least one heading that is not blank REPLACES the three defaults (shared-rules.json → myProgress.headings.defaults); absent, not a list, or nothing but blanks means the defaults. Compared case-insensitively, trailing punctuation ignored (myProgress.headings.rule). Course Settings writes the teacher's own rows, never the defaults (#595, myProgress.settings)."
       },
       {
         "default": false,
@@ -204,6 +204,11 @@
         "key": "reference_school_year",
         "type": "integer or null",
         "why": "Which school year a reference course was taught in, as the calendar year it STARTED in: 2025 means 2025–26. Only meaningful beside kept_for_reference. The LABEL is derived rather than stored — 'Other' for absent or null, otherwise SchoolYear's rule — so the en dash in '2025–26' never reaches this file and the two apps cannot render the same year two ways. Absent, null, or anything that is not a whole number within the offered range reads as 'Other', which is the safe direction: a course lands in a group the teacher can see and can change, rather than inventing a group labelled '0000–01' out of a value that coerced to zero. A year ABOVE the range today (a Mac with a wrong clock) joins its own group on the day that year arrives, because the range only ever grows at the top. Nil CLEARS the key rather than writing null, so a course nobody has filed under a year writes the same file it always did."
+      },
+      {
+        "key": "reference_copy_number",
+        "type": "integer",
+        "why": "Which copy of its code a reference course is within its group (#1002, Russell's ruling of 2026-12-22, item 6: \"ICS3U 2\", the Finder's way). ABSENT for the first, and 2 or more otherwise. Only meaningful beside kept_for_reference: a course being taught that carries it reads as if it did not. Anything that is not a whole number of 2 or more (1, 0, a negative number, 2.5, true, text, null) reads as absent, and is left in the file as it is. Written once, when the course arrives on the shelf, by shared-rules.json -> referenceCourses.copyNumber; a course that arrives with none has the key REMOVED, so a number carried in from another working folder is not kept. Never changed by Set School Year, Move to Group, a backup, an archive or a restore. course_code stays the real code, and the build, the website, deploy.sh and deploy.ps1 never read this key; deploy.py and share_plan.py read it only to name the course in their refusals."
       },
       {
         "default": "",

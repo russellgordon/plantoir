@@ -39,6 +39,19 @@ public static class CourseSettingsWording
     /// <summary>The name of one section, in "Settings for" and under its preview.</summary>
     public static string SectionName(int section) => $"Section {section}";
 
+    // ---- My progress (#595), and a custom domain that cannot be one (#1154) ----
+
+    public const string MyProgressHeader = "My progress";
+    public const string MyProgressInclude = "Include the My progress page";
+    public const string MyProgressHeadingsLabel = "Success criteria headings";
+    public const string MyProgressHeadingRepeatedTemplate = "“{heading}” is already in the list. Type a different heading.";
+
+    /// <summary>Under the list while a row is marked; <paramref name="heading"/> is the OTHER row, as it is spelled.</summary>
+    public static string MyProgressHeadingRepeated(string heading) => MyProgressHeadingRepeatedTemplate.Replace("{heading}", heading);
+
+    /// <summary>Under a section's custom domain box while what is in it cannot be an address.</summary>
+    public const string CustomDomainNotPossible = "A custom domain looks like ics3u.yourschool.ca, with no spaces.";
+
     // ---- Printing (#496; mac #454, #499) ------------------------------------
     // courseSettingsWording.printing*, pinned key by key by
     // PrintablePagesTests.EveryPrintingWordIsTheContracts, which fails on a

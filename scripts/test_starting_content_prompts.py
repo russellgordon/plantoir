@@ -532,11 +532,17 @@ class ExampleContentIsUnchangedTests(unittest.TestCase):
     origin/dev 5df8602dc and diffing: those two files, forty lines added
     and none removed, nothing else. The file count and the names hash did
     not move.
+
+    Moved ON PURPOSE again: #940 (2a5309515, 2026-12-24) gave the embedded
+    interview in `Conventions/Tableau.md` a title, which a screen reader
+    reads out. Checked by installing against origin/dev ea4200d6d and
+    diffing: that one file, that one line, nothing else. The file count and
+    the names hash did not move.
     """
 
     PAYLOAD_FILE_COUNT = 295
     PAYLOAD_NAMES_HASH = "6de9b151539aeb40eae91152641a3c2870d36b9618af02a49aff30e7b516e612"
-    PAYLOAD_CONTENT_HASH = "283b1331094701bb58d615fcc78701ce6e16e452ccd8cca237a1240e27de1143"
+    PAYLOAD_CONTENT_HASH = "c9ec982a65f199ce521811645a6d6bdf33feedea33b04ee4e1c249aedf76ed68"
 
     def test_a_payload_course_is_installed_byte_for_byte_as_it_always_was(self):
         payload = find_example_content_dir("ADA1O")

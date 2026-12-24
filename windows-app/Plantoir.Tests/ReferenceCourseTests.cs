@@ -77,16 +77,18 @@ public class ReferenceCourseTests
     {
         var cases = Rule["codeUniqueWithinAGroup"]!["cases"]!.AsArray();
         // Every case is run and the failures collected (until step 0 the loop
-        // stopped at the first): a case about the groups a teacher MAKES
-        // (#572's third piece, owed by #827) is held open by name, and the
-        // entry fails the day the case passes.
+        // stopped at the first), those about the groups a teacher makes among them.
         var names = new List<string>();
         var failing = new List<string>();
         foreach (var c in cases)
         {
+            // The whole name a teacher reads is compared (#1002): "ICS3U 2"
+            // for a copyNumber of 2, the code alone for the first.
+            static string NameOf(JsonNode course) =>
+                ReferenceCourse.ShownName(course["code"]!.ToString(), course["copyNumber"]?.GetValue<int>());
             var shelf = c!["shelf"]!.AsArray().Select((s, i) => new ReferenceCourse.Shelved(
-                s!["code"]!.ToString(),
-                s["year"] is null ? null : s["year"]!.GetValue<int>(),
+                NameOf(s!),
+                s!["year"] is null ? null : s["year"]!.GetValue<int>(),
                 s["folderName"]?.ToString() ?? $"FOLDER{i}",
                 s["madeGroup"]?.ToString())).ToList();
             var placing = c["placing"]!;
@@ -94,19 +96,27 @@ public class ReferenceCourseTests
             // A made group's name stands for its id in these cases.
             string? madeGroup = placing["madeGroup"]?.ToString();
             ReferenceShelf.Place place = madeGroup is null ? ReferenceShelf.Place.ForYear(year) : new ReferenceShelf.Place.Made(madeGroup);
-            string code = placing["code"]!.ToString();
-            string? trouble = ReferenceCourse.ShelfTrouble(code, place, madeGroup ?? "", shelf, c["ignoringFolderName"]?.ToString());
-            if (c["expectSentence"]?.ToString() is { } key)
-                Assert.Equal(key == "codeAlreadyInThatGroup" ? ReferenceCourse.CodeAlreadyInThatGroup(code, madeGroup!)
-                    : ReferenceCourse.CodeAlreadyInThatYear(code, SchoolYear.Label(year!.Value)), trouble);
+            string? trouble = ReferenceCourse.ShelfTrouble(NameOf(placing), place, madeGroup ?? "", shelf,
+                c["ignoringFolderName"]?.ToString());
             string name = c["name"]!.ToString();
             names.Add(name);
-            if ((c["expect"]!.ToString() == "refused") != (trouble is not null)) failing.Add(name);
+            if ((c["expect"]!.ToString() == "refused") != (trouble is not null)) { failing.Add(name); continue; }
+            // The sentence, and the name in it, where the case gives them.
+            if (c["expectSentence"]?.ToString() is not { } sentence) continue;
+            string named = c["expectSentenceNames"]?.ToString() ?? NameOf(placing);
+            string? expected = sentence switch
+            {
+                "codeAlreadyInThatYear" => ReferenceCourse.CodeAlreadyInThatYear(named, SchoolYear.Label(year!.Value)),
+                "codeAlreadyWithNoYear" => ReferenceCourse.CodeAlreadyWithNoYear(named),
+                "codeAlreadyInThatGroup" => ReferenceCourse.CodeAlreadyInThatGroup(named, madeGroup!),
+                _ => null,   // a key this test does not know: never equal, so the case fails
+            };
+            if (trouble != expected) failing.Add(name);
         }
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.ShelfCodeCases, names, names.Except(failing));
         var unexplained = failing.Where(name => !deferred.Contains(name)).ToList();
         Assert.True(unexplained.Count == 0, string.Join("; ", unexplained));
-        Assert.True(cases.Count >= 12);
+        Assert.True(cases.Count >= 16);
     }
 
     [Fact]
@@ -178,7 +188,7 @@ public class ReferenceCourseTests
     {
         var wording = Rule["wording"]!.AsObject();
         var notSentences = new HashSet<string> { "rule", "machineryCheck", "theCannotTellSentence", "whyTheLaunchersStillSayPublished", "settingCouldNotBeChangedNote" };
-        // A sentence this app does not say yet (the groups' own, #827) is held
+        // A sentence this app does not say yet is held
         // open by key; "said here" is present AND equal, so a changed
         // sentence is held while it differs and the entry closes the day it
         // matches. Every other sentence is compared as before.

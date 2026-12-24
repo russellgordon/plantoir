@@ -47,8 +47,11 @@ struct CopyPageSheet: View {
     /// on disk, and a computed property doing that is a `stat` per folder per
     /// redraw — eleven of them on a real course, for every keystroke in the
     /// page field.
+    ///
+    /// The ONE record of which course is chosen: the menu shows its code and
+    /// the folders are its folders, so the two cannot be of different courses
+    /// (#1147).
     @State var destinationFacts: CopyCourseFacts?
-    @State var destinationCode: String = ""
     @State var destinationFolderName: String = ""
     @State var stage: Stage = .choosing
 
@@ -103,6 +106,24 @@ struct CopyPageSheet: View {
             return first.displayCode.localizedStandardCompare(second.displayCode) == .orderedAscending
         }
         return result
+    }
+
+    /// The chosen course's code, as the menu shows it.
+    var destinationCode: String {
+        return destinationFacts?.code ?? ""
+    }
+
+    /// The menu of courses: a choice reads that course and its folders at
+    /// once, in the choice itself.
+    var destinationChoice: Binding<String> {
+        return Binding<String>(
+            get: {
+                return destinationCode
+            },
+            set: { (chosenCode: String) in
+                choose(destinationCode: chosenCode)
+            }
+        )
     }
 
     var destinationCourse: Course? {
@@ -280,15 +301,12 @@ struct CopyPageSheet: View {
             }
         }
 
-        Picker(CopyPageWording.whichCourse, selection: $destinationCode) {
+        Picker(CopyPageWording.whichCourse, selection: destinationChoice) {
             ForEach(destinations) { candidate in
                 Text(candidate.displayCode).tag(candidate.code)
             }
         }
         .accessibilityIdentifier("copyPageDestinationCourse")
-        .onChange(of: destinationCode) {
-            readTheDestination()
-        }
 
         Picker(CopyPageWording.whichFolder, selection: $destinationFolderName) {
             ForEach(destinationFolderNames, id: \.self) { name in
@@ -419,7 +437,7 @@ struct CopyPageSheet: View {
         if CourseActivity.courseIsRenamingItsUnitWord(folderPath: workspacePath, courseCode: destination.code) {
             return CourseActivity.availableOnceTheUnitWordIsRenamed
         }
-        if CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: destination.code) {
+        if CourseActivity.courseIsBeingDeployed(folderPath: workspacePath, courseCode: destination.code) {
             return CopyPageWording.thatCourseIsDeployingRightNow(course: destination.displayCode)
         }
         return nil
@@ -501,21 +519,22 @@ struct CopyPageSheet: View {
         let facts: CopyCourseFacts = CopyCourseFacts.read(from: source)
         sourceFacts = facts
         picker.show(CoursePageCopyPlanner.copyablePages(in: facts))
-        if destinationCode.isEmpty, let first = destinations.first {
-            destinationCode = first.code
+        if !destinationCode.isEmpty {
+            choose(destinationCode: destinationCode)
+        } else if let first = destinations.first {
+            choose(destinationCode: first.code)
         }
-        readTheDestination()
     }
 
     /// Reads the chosen destination's facts, and then proposes a folder.
-    func readTheDestination() {
-        guard let destinationCourse else {
-            destinationFacts = nil
-            destinationFolderName = ""
+    func choose(destinationCode chosenCode: String) {
+        for candidate in destinations where candidate.code == chosenCode {
+            destinationFacts = CopyCourseFacts.read(from: candidate)
+            proposeAFolder()
             return
         }
-        destinationFacts = CopyCourseFacts.read(from: destinationCourse)
-        proposeAFolder()
+        destinationFacts = nil
+        destinationFolderName = ""
     }
 
     /// The folder question starts on the source page's own folder when the
@@ -606,6 +625,11 @@ struct CopyPageSheet: View {
                         coursesDirectoryPath: coursesDirectoryURL.path
                     )
                     backupFileName = backupURL.lastPathComponent
+                    // The limit on what backups use (#1063), as after every
+                    // copy Plantoir saves on its own. Not awaited.
+                    BackupSpaceKeeper.start(
+                        after: backupURL, for: .beforeAnAction, coursesDirectoryURL: coursesDirectoryURL
+                    )
                 } catch {
                     // NEVER the error's own words: they are the backup
                     // writer's machinery, which a teacher has never met, and

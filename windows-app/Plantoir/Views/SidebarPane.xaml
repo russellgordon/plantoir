@@ -46,6 +46,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="{x:Bind Glyph}" FontSize="14" />
                                 <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis"
@@ -94,6 +95,18 @@
                                               ToolTipService.ToolTip="{x:Bind WorkUnderWay, Mode=OneWay}"
                                               AutomationProperties.Name="{x:Bind WorkUnderWayName, Mode=OneWay}"
                                               AutomationProperties.AutomationId="{x:Bind WorkUnderWayId}" />
+                                <!-- A heading's own menu, in plain sight (#827; the
+                                     contract's headingMenuLabel): the menu its
+                                     right-click opens. Never disabled. -->
+                                <Button Grid.Column="5" Margin="8,0,0,0" Padding="6,4" Tag="{x:Bind}"
+                                        Background="Transparent" BorderThickness="0"
+                                        Visibility="{x:Bind ActionsVisibility}"
+                                        Click="RowActions_Click"
+                                        ToolTipService.ToolTip="{x:Bind ActionsName}"
+                                        AutomationProperties.Name="{x:Bind ActionsName}"
+                                        AutomationProperties.AutomationId="{x:Bind ActionsId}">
+                                    <FontIcon Glyph="&#xE712;" FontSize="12" />
+                                </Button>
                             </Grid>
                         </TreeViewItem>
                     </DataTemplate>

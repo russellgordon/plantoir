@@ -17,10 +17,12 @@ pins it). Each is bundled from its real source with the image's esbuild, so
 OFM's YouTube step is the one that ships, and a player the videos'
 transformer did not make, or made wrongly, shows here as OFM's.
 
-OFM is read as a build leaves it: with build_site.patch_video_embed_size and
-patch_youtube_addresses made over a copy beside the original, so its other imports still resolve. The
-`OWN_VIDEOS` cases below are the teacher's own files, `![[clip.mp4|400]]`
-and `![words|400](clip.mp4)`, and what the site's `<video>` must carry (#1081).
+OFM is read as a build leaves it: with build_site.patch_video_embed_size,
+patch_picture_embed_size and patch_youtube_addresses made over a copy beside
+the original, so its other imports still resolve. The `OWN_VIDEOS` cases below
+are the teacher's own files, `![[clip.mp4|400]]` and `![words|400](clip.mp4)`,
+and what the site's `<video>` must carry (#1081); the `OWN_PICTURES` cases are
+the same for a picture's `<img>` (#1140).
 
 Also held to the contract: the fallback titles, every player attribute, and
 the notAVideo sentence, as videoRules.js carries them.
@@ -68,6 +70,27 @@ OWN_VIDEOS = [
     {"page": "![400](Media/clip.mp4)",
      "expect": {"width": "400", "height": None, "style": "width: 400px; max-width: 100%"}},
     {"page": "![Lesson 3](Media/clip.mp4)", "expect": NO_SIZE},
+]
+
+# A picture of the teacher's own, and its tag's size and description (#1140):
+# the picture form carries what Obsidian's own form does. "auto" is what
+# Quartz writes for a side nobody typed; plantoirPictureSizes.ts then gives it
+# the picture's own shape.
+OWN_PICTURES = [
+    {"page": "![[lines.png|400]]", "expect": {"width": "400", "height": "auto", "alt": ""}},
+    {"page": "![400](Media/lines.png)", "expect": {"width": "400", "height": "auto", "alt": ""}},
+    {"page": "![[lines.png|a plant cell|400]]", "expect": {"width": "400", "height": "auto", "alt": "a plant cell"}},
+    {"page": "![a plant cell|400](Media/lines.png)", "expect": {"width": "400", "height": "auto", "alt": "a plant cell"}},
+    {"page": "![[lines.png|a plant cell|400x300]]", "expect": {"width": "400", "height": "300", "alt": "a plant cell"}},
+    {"page": "![a plant cell | 400x300 ](Media/lines.png)", "expect": {"width": "400", "height": "300", "alt": "a plant cell"}},
+    # In a table the bar is escaped, or it would end the cell.
+    {"page": "| Cell |\n|---|\n| ![a plant cell\\|400](Media/lines.png) |\n",
+     "expect": {"width": "400", "height": "auto", "alt": "a plant cell"}},
+    # No size typed: the picture is as Quartz writes it, its words whole.
+    {"page": "![](Media/lines.png)", "expect": {"width": None, "height": None, "alt": ""}},
+    {"page": "![a plant cell](Media/lines.png)", "expect": {"width": None, "height": None, "alt": "a plant cell"}},
+    {"page": "![Lesson 3](Media/lines.png)", "expect": {"width": None, "height": None, "alt": "Lesson 3"}},
+    {"page": "![a cell|Lesson 3](Media/lines.png)", "expect": {"width": None, "height": None, "alt": "a cell|Lesson 3"}},
 ]
 
 ENTRY = """
@@ -161,6 +184,9 @@ for (const c of block.cases) {
   } else if (expect.picture) {
     if (frames.length !== 0 || pictures.length !== 1) failures.push(`${c.name}: ${frames.length} players and ${pictures.length} pictures, expected the picture alone`)
     if ((notes.length === 1) !== expect.note || notes.length > 1) failures.push(`${c.name}: printed ${JSON.stringify(notes)}`)
+    for (const name of ["width", "alt"]) {
+      if (expect[name] !== undefined && String(pictures[0]?.properties[name]) !== expect[name]) failures.push(`${c.name}: ${name} ${JSON.stringify(pictures[0]?.properties[name])}, the contract's ${JSON.stringify(expect[name])}`)
+    }
     if (expect.note && notes.length === 1) {
       const address = pictures[0]?.properties.src ?? ""
       const wanted = "plantoir: note: " + block.notes.notAVideo.replace("{page}", "Units/Videos.md").replace("{line}", "1").replace("{address}", address)
@@ -186,6 +212,15 @@ for (const c of block.ownVideos) {
   const read = { width: written(width), height: written(height), style: written(style) }
   if (JSON.stringify(read) !== JSON.stringify(c.expect)) failures.push(`${c.page}: ${JSON.stringify(read)}, expected ${JSON.stringify(c.expect)}`)
 }
+for (const c of block.ownPictures) {
+  const { html, elements } = await site.render(c.page)
+  const pictures = elements.filter((node) => node.tagName === "img")
+  if (pictures.length !== 1) { failures.push(`${c.page}: ${pictures.length} pictures, expected one (${html.slice(0, 160)})`); continue }
+  const written = (value) => (value === undefined || value === null ? null : String(value))
+  const { width, height, alt } = pictures[0].properties
+  const read = { width: written(width), height: written(height), alt: written(alt) }
+  if (JSON.stringify(read) !== JSON.stringify(c.expect)) failures.push(`${c.page}: ${JSON.stringify(read)}, expected ${JSON.stringify(c.expect)}`)
+}
 if (JSON.stringify(site.rules.FALLBACK_TITLES) !== JSON.stringify(block.titles)) failures.push(`titles: videoRules.js has ${JSON.stringify(site.rules.FALLBACK_TITLES)}`)
 if (JSON.stringify(site.rules.PLAYER_ATTRIBUTES) !== JSON.stringify(block.player.attributes)) failures.push(`attributes: videoRules.js has ${JSON.stringify(site.rules.PLAYER_ATTRIBUTES)}`)
 if (site.rules.NOT_A_VIDEO !== block.notes.notAVideo) failures.push("notAVideo: videoRules.js says it differently")
@@ -202,6 +237,8 @@ def main() -> int:
         shutil.copyfile(OFM_TS, as_built)
         if not build_site.patch_video_embed_size(as_built):
             failures.append("a build cannot give a teacher's own video its size: ofm.ts has changed shape")
+        if not build_site.patch_picture_embed_size(as_built):
+            failures.append("a build cannot give a teacher's own picture its size: ofm.ts has changed shape")
         if not build_site.patch_youtube_addresses(as_built):
             failures.append("a build cannot keep Quartz's YouTube step off a picture: ofm.ts has changed shape")
         (work / "package.json").write_text('{"type": "module"}\n', encoding="utf-8")
@@ -211,7 +248,7 @@ def main() -> int:
         (work / "entry.ts").write_text(entry, encoding="utf-8")
         (work / "build.mjs").write_text(BUILD, encoding="utf-8")
         (work / "runner.mjs").write_text(RUNNER, encoding="utf-8")
-        (work / "block.json").write_text(json.dumps(dict(block, ownVideos=OWN_VIDEOS)), encoding="utf-8")
+        (work / "block.json").write_text(json.dumps(dict(block, ownVideos=OWN_VIDEOS, ownPictures=OWN_PICTURES)), encoding="utf-8")
         built = subprocess.run(["node", str(work / "build.mjs"), str(MODULES), str(work / "entry.ts"),
                                 str(work / "site.mjs")], capture_output=True, text=True,
                                env=dict(os.environ, NODE_PATH=str(MODULES)))
@@ -230,7 +267,7 @@ def main() -> int:
     for failure in failures:
         print("   " + failure)
     print(f"{'FAIL' if failures else 'PASS'}: videoEmbeds cases through the site's own Markdown reader, "
-          f"PlantoirVideo and Quartz's own YouTube step ({len(block['cases'])} cases and {len(OWN_VIDEOS)} videos of the teacher's own, {len(failures)} problem(s))")
+          f"PlantoirVideo and Quartz's own YouTube step ({len(block['cases'])} cases, {len(OWN_VIDEOS)} videos and {len(OWN_PICTURES)} pictures of the teacher's own, {len(failures)} problem(s))")
     return 1 if failures else 0
 
 

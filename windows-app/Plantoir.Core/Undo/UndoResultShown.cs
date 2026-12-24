@@ -44,16 +44,16 @@ public static class UndoResultShown
     /// manually" (Russell, Round 26). A window on another folder is not
     /// touched. One refresh for every kind of step.
     /// </summary>
-    /// <param name="banner">What the step does to a removal's band, in every one of those windows; null for nothing.</param>
+    /// <param name="banners">What the step does to a removal's bands, in every one of those windows; null or none for nothing.</param>
     public static void ShowTheResult(string? folder, string? course, int? section,
                                      IWindowShowingAnUndo? chosen, IEnumerable<IWindowShowingAnUndo> windows,
-                                     RemovalBannerMove? banner = null)
+                                     IReadOnlyList<RemovalBannerMove>? banners = null)
     {
         if (folder is null) return;
         foreach (IWindowShowingAnUndo window in windows.ToList())
         {
             if (window.WorkingFolder is not { } shown || !WorkingFolder.Comparer.Equals(shown, folder)) continue;
-            if (banner is not null)
+            foreach (RemovalBannerMove banner in banners ?? [])
             {
                 // Named before the courses are read again: a Redo has taken the course out.
                 Course? removed = window.Courses.FirstOrDefault(c => c.Code == banner.Removal.CourseCode);

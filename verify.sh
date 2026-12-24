@@ -752,16 +752,16 @@ else
   cat /tmp/verify_deploy_while_its_section_deploys_test.log
 fi
 
-# A deploy typed in Terminal holds a build and a publish lease while it works,
-# so the app's Deploy greys for it (GitHub #829): the real deploy.sh to a
+# deploy.sh holds a build and a publish lease while it works, whoever started
+# it (#962), so the app's Deploy greys for one it did not start (GitHub #829): the real deploy.sh to a
 # folder, every case of workLeases.launcherLeases, its two trail lines, the
 # six lines, the start read in UTC across the hour the clocks go back, no
 # lease when the start cannot be read, the ways out a trap sees, and kill -9
 # leaving leases whose owner is gone.
 if (cd scripts && python3 "$(ran_by_name test_deploy_sh_work_leases.py)") >/tmp/verify_deploy_sh_work_leases_test.log 2>&1; then
-  pass "deploy.sh typed in Terminal holds a build and a publish lease for its section while it works and gives them back, and none when the app holds them (scripts/test_deploy_sh_work_leases.py, #829)"
+  pass "deploy.sh holds a build and a publish lease for its section while it works and gives them back, whoever started it (scripts/test_deploy_sh_work_leases.py, #829)"
 else
-  fail "deploy.sh typed in Terminal holds a build and a publish lease for its section while it works and gives them back, and none when the app holds them (scripts/test_deploy_sh_work_leases.py, #829)"
+  fail "deploy.sh holds a build and a publish lease for its section while it works and gives them back, whoever started it (scripts/test_deploy_sh_work_leases.py, #829)"
   cat /tmp/verify_deploy_sh_work_leases_test.log
 fi
 
@@ -3336,6 +3336,7 @@ restore_hit_fixture() {
         "$HIT_COURSE/Runner Fixture.md" "$HIT_COURSE/Runner Not Opted.md" "$HIT_COURSE/Runner Plain Twin.md" \
         "$HIT_COURSE/Runner Playground.md" "$HIT_COURSE/Runner Hidden.md" "$HIT_COURSE/Runner Autorun.md" \
         "$HIT_COURSE/Anchor Fixture.md" "$HIT_COURSE/Picture Fixture.md" \
+        "$HIT_COURSE/Media Widths Fixture.md" "$HIT_COURSE/Media/plantoir-widths-clip.mp4" \
         "$HIT_COURSE/Discussions/Runner Printable.md" "$HIT_COURSE/Discussions/Print Fallback Fixture.md" \
         "$HIT_COURSE/Swift Playground.md" "$HIT_COURSE/Swift Hidden.md" "$HIT_COURSE/Plain Code Fixture.md" \
         "$HIT_COURSE/Live Plain Link.md" "$HIT_COURSE/Live Framed.md" "$HIT_COURSE/Live Autorun.md" "$HIT_COURSE/Live Box.md" \
@@ -3922,6 +3923,21 @@ open(sys.argv[1], "w", encoding="utf-8").write(
     + paragraphs(31, 15) + "![[plantoir-hazard-viewbox.svg]]\n\n"
     + paragraphs(46, 15) + "![[plantoir-hazard-tall.png]]\n\n"
     + paragraphs(61, 10))
+PY
+
+# #1140 and #1128: Media Widths Fixture - one picture and one video of the
+# teacher's own, each at 400 in both forms, for picture_heights.mjs phase D.
+# The clip holds no video: the width is the page's, whatever the file is.
+# Removed by restore_hit_fixture.
+python3 - "$HIT_COURSE" <<'PY'
+import sys
+open(sys.argv[1] + "/Media/plantoir-widths-clip.mp4", "wb").write(b"not a video\n")
+open(sys.argv[1] + "/Media Widths Fixture.md", "w", encoding="utf-8").write(
+    "---\ntitle: Media Widths Fixture\n---\nTwo pictures and two videos, each 400 points wide.\n\n"
+    "![[plantoir-hazard-wide.png|400]]\n\n"
+    "![a wide picture|400](Media/plantoir-hazard-wide.png)\n\n"
+    "![[plantoir-widths-clip.mp4|400]]\n\n"
+    "![a clip|400](Media/plantoir-widths-clip.mp4)\n")
 PY
 
 # #576: Print Fallback Fixture - a printable page one folder down, with
@@ -6825,9 +6841,9 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   # layout is the same in Chrome, which is asked here), and a sized picture
   # keeps its own shape in a phone's width.
   if run_check node browser-checks/picture_heights.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_picture_heights.log 2>&1; then
-    pass "pictures keep their place before their bytes arrive and before they are scrolled to, so the text below them does not jump: Picture Fixture with its two PNGs' downloads held, then every picture arrived and nothing scrolled, the page not even by itself as it opened, then a 390 px window - $(head -1 /tmp/verify_picture_heights.log | sed 's/^OK: //') (#612, #609, #611, browser-checks/picture_heights.mjs)"
+    pass "pictures keep their place before their bytes arrive and before they are scrolled to, so the text below them does not jump: Picture Fixture with its two PNGs' downloads held, then every picture arrived and nothing scrolled, the page not even by itself as it opened, then a 390 px window; and a picture and a video at the width typed in both forms - $(head -1 /tmp/verify_picture_heights.log | sed 's/^OK: //') (#612, #609, #611, #1140, #1128, browser-checks/picture_heights.mjs)"
   else
-    fail "a picture had no height until its bytes arrived or until it was scrolled to, the page grew when it did, a sized picture lost its shape in a narrow window, or the page moved by itself as it opened (browser-checks/picture_heights.mjs, #612, #609, #611)"
+    fail "a picture had no height until its bytes arrived or until it was scrolled to, the page grew when it did, a sized picture lost its shape in a narrow window, the page moved by itself as it opened, or a picture or video was not the width typed (browser-checks/picture_heights.mjs, #612, #609, #611, #1140, #1128)"
     cat /tmp/verify_picture_heights.log
   fi
   # #576: the Print button's fallback (the print layout's script refused),

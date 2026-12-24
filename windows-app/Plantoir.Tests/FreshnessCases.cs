@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
 
 namespace Plantoir.Tests;
@@ -70,10 +72,38 @@ internal static class FreshnessCases
             .Select(c => c!.AsObject())
             .Where(c => c["when"]!.GetValue<string>() == when);
 
-    /// <summary>What a `replaceKeepingItsOldTime` left, so the runner can say WHY it builds.</summary>
+    /// <summary>Whether a case has a `denyListing` step, which only some accounts can make true (<see cref="ClosedFolderFactAttribute"/>).</summary>
+    public static bool ClosesAFolder(JsonObject @case) =>
+        (@case["changes"] as JsonArray ?? new JsonArray()).Any(c => c!["do"]!.GetValue<string>() == "denyListing");
+
+    /// <summary>
+    /// What a `replaceKeepingItsOldTime` left, so the runner can say WHY it
+    /// builds, and the folders a `denyListing` closed, so the runner can open
+    /// them again in a finally.
+    /// </summary>
     public sealed class Notes
     {
         public string? ReplacedFile { get; set; }
+        public List<string> ClosedFolders { get; } = new();
+
+        public void OpenTheClosedFolders()
+        {
+            foreach (string folder in ClosedFolders) SetListingDenied(folder, denied: false);
+            ClosedFolders.Clear();
+        }
+    }
+
+    /// <summary>Takes this account's permission to LIST a folder away with a deny rule, or removes that rule again.</summary>
+    public static void SetListingDenied(string folder, bool denied)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("an access rule is Windows' own");
+        var info = new DirectoryInfo(folder);
+        var deny = new FileSystemAccessRule(
+            WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        var security = info.GetAccessControl();
+        if (denied) security.AddAccessRule(deny);
+        else security.RemoveAccessRule(deny);
+        info.SetAccessControl(security);
     }
 
     public static void Apply(string course, JsonObject change, Notes? notes = null)
@@ -139,6 +169,13 @@ internal static class FreshnessCases
                 File.SetLastAccessTimeUtc(path, aYearAgo);
                 break;
             }
+            case "denyListing":
+                // #870: a folder nobody can list. The caller gives the
+                // permission back, so it must be keeping notes.
+                if (notes is null) throw new InvalidOperationException("a case that closes a folder needs notes, to open it again");
+                notes.ClosedFolders.Add(path);
+                SetListingDenied(path, denied: true);
+                break;
             default:
                 throw new InvalidOperationException("no such change in the contract: " + what);
         }

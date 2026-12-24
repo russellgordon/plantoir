@@ -19,7 +19,7 @@ final class OutsideAssistantWhilePreviewingTests: XCTestCase {
 
     // MARK: - Stored properties
 
-    var other: Process?
+    var other: StrangerProcess?
 
     var previousTrail: ProblemReportStore = ActivityTrail.store
 
@@ -65,10 +65,7 @@ final class OutsideAssistantWhilePreviewingTests: XCTestCase {
         if let other, other.isRunning {
             return other.processIdentifier
         }
-        let process: Process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        process.arguments = ["60"]
-        try process.run()
+        let process: StrangerProcess = try StrangerProcess(seconds: 60)
         other = process
         return process.processIdentifier
     }

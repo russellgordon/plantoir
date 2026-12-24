@@ -75,7 +75,7 @@ The film is not copied into the course. The player loads from YouTube as the stu
 On the page, the film is its address on a line of its own, in the form used for a picture:
 
 ```text wrap
-![](https://www.youtube.com/watch?v=Bx5wri9LHpc)
+![A silent film of Queen Elizabeth's visit to Vancouver in 1959](https://www.youtube.com/watch?v=Bx5wri9LHpc)
 ```
 
 See [Put a video on a page](page:videos).

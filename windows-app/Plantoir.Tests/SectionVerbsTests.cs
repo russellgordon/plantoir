@@ -338,10 +338,7 @@ public class SectionVerbsTests : IDisposable
             ReferenceWriteGate.Refusal("publish_pages", Arguments("""{"course":"ICS3U-2025","section":1,"pages":["x"]}"""), menu));
 
         // Another program building ICS3U: an outside assistant is held, the menu is not.
-        using var other = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause")
-        {
-            CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true,
-        })!;
+        using var other = StrangerProcess.Start();
         try
         {
             string leases = Path.Combine(_folder, "courses", ".internal", "activity");

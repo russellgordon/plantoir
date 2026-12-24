@@ -69,14 +69,64 @@ public class NewReferenceCourseUiTests
     {
         using var app = new DrivenApp(WriteCourses);
         app.PressRowMenuItem("referenceGroup", ReferenceCreation.Wording["newReferenceCourseMenuItem"]);
-        NewCourseWizardUiTests.PutCodeIn(app, "chem");
+        TypeTheCode(app, "chem");
         Assert.False(app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked);
-        NewCourseWizardUiTests.PutCodeIn(app, "SCH3U");
+        TypeTheCode(app, "SCH3U");
 
         Assert.True(Becomes(() => app.FindOrNull("referenceToggle", TimeSpan.FromMilliseconds(400))?.AsCheckBox().IsChecked == true),
             "keeping the course for reference was turned off by typing");
         Assert.False(app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked);
         Assert.Equal(ReferenceCreation.Wording["createButton"], app.Find("PrimaryButton", "the wizard's Create button").Name);
+    }
+
+    /// <summary>The code box emptied, then typed into a letter at a time with real keys, as a teacher does; each letter is read back before the next.</summary>
+    private static void TypeTheCode(DrivenApp app, string code)
+    {
+        AutomationElement edit = Retry.WhileNull(() => app.Find("newCourseCodeBox", "the course-code picker")
+                .FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit)), TimeSpan.FromSeconds(10)).Result
+            ?? throw new Xunit.Sdk.XunitException("the course-code picker has no text control inside it");
+        edit.Focus();
+        edit.Patterns.Value.Pattern.SetValue("");
+        for (int length = 1; length <= code.Length; length++)
+        {
+            FlaUI.Core.Input.Keyboard.Type(code[length - 1].ToString());
+            string sofar = code[..length];
+            Assert.True(Becomes(() => string.Equals(edit.Patterns.Value.Pattern.Value.Value, sofar, StringComparison.OrdinalIgnoreCase)), $"the box never held \"{sofar}\"");
+        }
+    }
+
+    /// <summary>
+    /// #1146, on Windows: in New Course the club box follows the code as it is
+    /// typed with real keys, and a suggestion picked is read the same way. The
+    /// box is ticked again before the pick, so a pick that is not read fails.
+    /// </summary>
+    [UiFact]
+    public void InNewCourseTheClubBoxFollowsTheCodeTypedAndPicked()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        NewCourseWizardUiTests.OpenWizard(app);
+        TypeTheCode(app, "chem");
+        Assert.True(Becomes(() => app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked == true), "a club's code did not tick the box");
+        TypeTheCode(app, "SCH3U");
+        Assert.True(Becomes(() => app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked == false), "a course's code left the box ticked");
+
+        TypeTheCode(app, "chem");
+        Assert.True(Becomes(() => app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked == true), "a club's code typed again did not tick the box");
+        string picked = NewCourseClubBoxUiTests.PickACourseFromChem(app);
+        Assert.True(Becomes(() => app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked == false), $"{picked}, picked from the list, left the box ticked");
+    }
+
+    /// <summary>#1144, #1146: a teacher's own tick of the club box is theirs, and a club is never kept for reference.</summary>
+    [UiFact]
+    public void TickingTheClubBoxClearsTheReferenceBox()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        app.PressRowMenuItem("referenceGroup", ReferenceCreation.Wording["newReferenceCourseMenuItem"]);
+        TypeTheCode(app, "SCH3U");
+        Assert.True(Becomes(() => app.FindOrNull("referenceToggle", TimeSpan.FromMilliseconds(400))?.AsCheckBox().IsChecked == true), "the choice was not already made");
+        app.Find("clubToggle", "This is a club").AsCheckBox().IsChecked = true;
+        Assert.True(Becomes(() => app.FindOrNull("referenceToggle", TimeSpan.FromMilliseconds(400))?.AsCheckBox().IsChecked != true),
+            "a club is still being kept for reference");
     }
 
     [UiFact]

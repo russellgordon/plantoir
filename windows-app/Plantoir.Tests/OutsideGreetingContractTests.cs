@@ -151,6 +151,7 @@ public sealed class OutsideGreetingContractTests : IDisposable
             ["kept_for_reference"] = node["keptForReference"]!.GetValue<bool>(),
         };
         if (node["referenceSchoolYear"] is { } year) values["reference_school_year"] = year.GetValue<int>();
+        if (node["copyNumber"] is { } copyNumber) values["reference_copy_number"] = copyNumber.GetValue<int>();
         string folder = node["folder"]!.ToString();
         return new Course(folder, Path.Combine(root, "courses", folder), CourseConfiguration.FromDictionary(values));
     }
@@ -160,7 +161,7 @@ public sealed class OutsideGreetingContractTests : IDisposable
     public void TheReferenceListIsMadeAsTheContractSays()
     {
         var cases = OutsideAgents()["greetingReferenceCourses"]!["listCases"]!.AsArray();
-        Assert.True(cases.Count >= 10);
+        Assert.True(cases.Count >= 11);
         foreach (var testCase in cases)
         {
             var today = DateOnly.ParseExact(testCase!["today"]!.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -196,6 +197,7 @@ public sealed class OutsideGreetingContractTests : IDisposable
                     ["kept_for_reference"] = node["keptForReference"]!.GetValue<bool>(),
                 };
                 if (node["referenceSchoolYear"] is { } year) values["reference_school_year"] = year.GetValue<int>();
+                if (node["copyNumber"] is { } copyNumber) values["reference_copy_number"] = copyNumber.GetValue<int>();
                 File.WriteAllText(course.ConfigFilePath, values.ToString(), new UTF8Encoding(false));
             }
             var today = DateOnly.ParseExact(testCase["today"]!.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture);

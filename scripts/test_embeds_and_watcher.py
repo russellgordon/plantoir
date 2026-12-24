@@ -8,8 +8,11 @@ v4.5.0, on every build, so a section made by a released version gets them too:
 - #1081 `![[clip.mp4|400]]` draws the video 400 px wide, as it does a picture
   (`patch_video_embed_size`, plugins/transformers/ofm.ts), and #1128 so does
   `![words|400](Media/clip.mp4)`;
+- #1140 `![words|400](Media/picture.png)` draws the picture 400 px wide, as
+  `![[picture.png|400]]` does (`patch_picture_embed_size`, the same file);
 - #940 a picture in a folder whose name ends in v is not a YouTube video
-  (`patch_youtube_addresses`, plugins/transformers/ofm.ts);
+  (`patch_youtube_addresses`, plugins/transformers/ofm.ts), and every video in
+  a ready-made course has words in its brackets, which are its player's title;
 - #703 the preview server's watcher reads Windows' paths and passes over a
   file that is gone again (`patch_quartz_watcher_paths`, build.ts).
 
@@ -61,6 +64,7 @@ STOCK_OFM = '''                  if ([".png", ".jpg", ".jpeg", ".gif", ".bmp", "
                       value: `<video src="${url}" controls></video>`,
                     }
                   } else if (
+            visit(tree, "image", (node, index, parent) => {
               if (parent && index != undefined && videoExtensionRegex.test(node.url)) {
                 const newNode: Html = {
                   type: "html",
@@ -165,6 +169,28 @@ class VideoEmbedSizeTests(OneFilePatch):
         self.assert_made_once_and_only_where_it_fits(build_site.patch_video_embed_size, STOCK_OFM)
 
 
+class PictureEmbedSizeTests(OneFilePatch):
+
+    def test_a_picture_reads_its_size_as_a_video_does(self):
+        # #1140: ![words|400](Media/picture.png). What the site makes of it is
+        # in scripts/check_video_rules_against_the_site.py.
+        text, _, _ = self.patched(build_site.patch_picture_embed_size, STOCK_OFM)
+        text, _, _ = self.patched(build_site.patch_video_embed_size, text)
+        read = re.findall(r"= /(.+)/\.exec\((?:alias|node\.alt|words)(?: \?\? \"\")?\)", text)
+        self.assertEqual(len(read), 3, "both forms of a video and the picture form of a picture")
+        self.assertEqual(len(set(read)), 1, "a size is not read by one expression")
+
+    def test_the_order_of_the_two_changes_does_not_matter(self):
+        picture_first, _, _ = self.patched(build_site.patch_picture_embed_size, STOCK_OFM)
+        picture_first, _, _ = self.patched(build_site.patch_video_embed_size, picture_first)
+        video_first, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
+        video_first, _, _ = self.patched(build_site.patch_picture_embed_size, video_first)
+        self.assertEqual(picture_first, video_first)
+
+    def test_made_once_and_only_where_it_fits(self):
+        self.assert_made_once_and_only_where_it_fits(build_site.patch_picture_embed_size, STOCK_OFM)
+
+
 class YouTubeAddressTests(OneFilePatch):
 
     def test_quartzs_own_step_reads_a_youtube_address_only(self):
@@ -218,15 +244,54 @@ class WatcherPathTests(OneFilePatch):
             build_site.patch_quartz_watcher_paths, self.stock_build_ts())
 
 
+class ReadyMadeCourseVideoTests(unittest.TestCase):
+    """#940: the words in the brackets are a player's title, which a screen
+    reader reads out, so every video in a ready-made course has them."""
+
+    VIDEO = re.compile(r"!\[([^\]]*)\]\((https?://[^)\s]*(?:youtube|youtu\.be|vimeo)[^)\s]*)\)")
+
+    def videos_in(self, folder, pattern):
+        """Every (page, line, words, whole form) under folder."""
+        found = []
+        for page in sorted(folder.glob(pattern)):
+            lines = page.read_text(encoding="utf-8").splitlines()
+            for number, line in enumerate(lines, start=1):
+                for video in self.VIDEO.finditer(line):
+                    words = re.sub(r"\|\s*\d+(x\d+)?\s*$", "", video.group(1)).strip()
+                    found.append((page.relative_to(REPOSITORY).as_posix(), number, words, video.group(0)))
+        return found
+
+    def test_every_video_in_a_ready_made_course_says_what_it_is(self):
+        videos = self.videos_in(REPOSITORY / "support" / "example_content", "**/*.md")
+        self.assertGreaterEqual(len(videos), 6, "the ready-made courses' videos were not found")
+        untitled = [f"{page} line {line}" for page, line, words, _ in videos if words == ""]
+        self.assertEqual(untitled, [])
+
+    def test_two_videos_on_one_page_do_not_share_a_title(self):
+        titles = {}
+        for page, line, words, _ in self.videos_in(REPOSITORY / "support" / "example_content", "**/*.md"):
+            self.assertNotIn((page, words), titles, f"{page} line {line}")
+            titles[(page, words)] = line
+
+    def test_help_shows_a_ready_made_courses_video_as_the_course_has_it(self):
+        in_courses = {form for _, _, _, form in
+                      self.videos_in(REPOSITORY / "support" / "example_content", "**/*.md")}
+        in_help = self.videos_in(REPOSITORY / "help" / "pages", "subject-*.md")
+        self.assertGreaterEqual(len(in_help), 3, "Help's subject pages show no video")
+        for page, line, _, form in in_help:
+            self.assertIn(form, in_courses, f"{page} line {line}")
+
+
 class WiringTests(unittest.TestCase):
 
-    def test_every_build_makes_the_four_changes(self):
+    def test_every_build_makes_the_five_changes(self):
         # In the part of build_section that runs on EVERY build: after the
         # block that only a new or fully rebuilt section goes through.
         source = (REPOSITORY / "scripts" / "build_site.py").read_text(encoding="utf-8")
         always = source.index("    install_quartz_additions(output_dir)\n")
         for call in ('patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")',
                      'patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
+                     'patch_picture_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
                      'patch_youtube_addresses(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")',
                      'patch_quartz_watcher_paths(output_dir / "quartz" / "build.ts")'):
             self.assertEqual(source.count("\n    " + call), 1, call)

@@ -178,6 +178,9 @@ public sealed partial class MainWindow : Window
                 if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();
                 RefreshPathBar();   // the same folder: its crumbs are looked at again
                 ApplyMenuEnablement();
+                // #1152: what another program holds, for anything its watch
+                // could not see; the page and the menus are drawn again after.
+                Plantoir.Core.Assist.LeaseWatcher.LookAgain();
                 // #734: a build this window did not watch — the MCP server's, a
                 // terminal's, a scheduled run's — may have rewritten a section's
                 // Problems record. Activated fires often (focus moving between
@@ -277,10 +280,12 @@ public sealed partial class MainWindow : Window
 
         // #489: a menu change or the assistant's work on a section greys the
         // Section menu's functions in every window. Static, so let go on close.
+        // Several at once are one redraw (#1152).
+        var menuRedraw = new RedrawOnce(work => DispatcherQueue.TryEnqueue(() => work()),
+                                        () => { if (!IsClosed) ApplyMenuEnablement(); });
         void ActivityChanged()
         {
-            if (IsClosed) return;
-            DispatcherQueue.TryEnqueue(() => { if (!IsClosed) ApplyMenuEnablement(); });
+            if (!IsClosed) menuRedraw.Ask();
         }
         SectionMenuActivity.Changed += ActivityChanged;
         AssistActivity.Changed += ActivityChanged;
@@ -292,6 +297,8 @@ public sealed partial class MainWindow : Window
         CourseActivity.PublishChanged += ActivityChanged;
         CourseActivity.PreviewChanged += ActivityChanged;
         CourseActivity.AssistChanged += ActivityChanged;
+        // #1152: and another program's deploy, build or conversation.
+        Plantoir.Core.Assist.LeaseWatcher.Changed += ActivityChanged;
         // #949 E2b: and an Undo or Redo of this copy beginning or ending.
         CourseActivity.UndoHoldsChanged += ActivityChanged;
         // #899 W8b-19b2b: and the backup or archived pane's Restore… is drawn
@@ -320,6 +327,21 @@ public sealed partial class MainWindow : Window
         SidebarPane.CopyMarkChanged += RowWorkChanged;
         // #1087: a course's plans may still be open, or have been seen closed.
         Plantoir.Core.Models.PlanShareWatcher.Shared.Changed += RowWorkChanged;
+        // #827: the groups on the reference shelf changed, here or in another
+        // window: the shelf, the Course menu and a reference course's summary
+        // are drawn again in every window on the folder.
+        void ShelfChanged(string coursesDirectory)
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (IsClosed || Workspace.WorkspacePath is null || !WorkingFolder.Comparer.Equals(Workspace.CoursesDirectory(), coursesDirectory)) return;
+                Sidebar.Refresh();
+                if (DetailHost.Content is ReferenceSummaryView summary && Workspace.Courses.FirstOrDefault(c => c.Code == summary.CourseCode) is { } shown)
+                    DetailHost.Content = new ReferenceSummaryView(this, shown);
+            });
+        }
+        ReferenceShelfStore.Changed += ShelfChanged;
 
         Closed += (_, _) =>
         {
@@ -348,6 +370,9 @@ public sealed partial class MainWindow : Window
             // the rename and deploy notices.
             try { Sidebar.LetGoOfOpenMenusAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: an open menu could not let go: {ex.Message}"); }
+            // #823: a zip opened for an import goes with the window that was reading it.
+            try { Sidebar.LetGoOfTheZipAsTheWindowCloses(); }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: an opened zip could not be removed: {ex.Message}"); }
             // #1008: with the window goes the only Cancel its wait for Obsidian has.
             try { Sidebar.CancelTheObsidianWaitAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the wait for Obsidian could not be cancelled: {ex.Message}"); }
@@ -359,6 +384,9 @@ public sealed partial class MainWindow : Window
             CourseActivity.PublishChanged -= ActivityChanged;
             CourseActivity.PreviewChanged -= ActivityChanged;
             CourseActivity.AssistChanged -= ActivityChanged;
+            Plantoir.Core.Assist.LeaseWatcher.Changed -= ActivityChanged;
+            _leaseWatch?.Dispose();
+            _leaseWatch = null;
             CourseActivity.UndoHoldsChanged -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= RestorePaneChanged;
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
@@ -366,6 +394,7 @@ public sealed partial class MainWindow : Window
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
             SidebarPane.CopyMarkChanged -= RowWorkChanged;
             Plantoir.Core.Models.PlanShareWatcher.Shared.Changed -= RowWorkChanged;
+            ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
@@ -405,6 +434,7 @@ public sealed partial class MainWindow : Window
             // Another folder: the old folder's menu server, and its undo list, go (#489).
             if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)
                 && _verbs is not null && !WorkingFolder.IsTheSame(_verbsFolder, Workspace.WorkspacePath)) DropVerbs();
+            if (args.PropertyName is nameof(WorkspaceViewModel.WorkspacePath)) WatchTheLeases();
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection)
                 or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ShowTitle(); ApplyMenuEnablement(); }
             // #734: the folder's courses loaded (or changed): read their records.
@@ -785,7 +815,7 @@ public sealed partial class MainWindow : Window
                             DialogButtons.AskWithNoDefault(dialog);
                             AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
                         }
-                        quit = await dialog.ShowAsync() == ContentDialogResult.Primary;
+                        quit = await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
                     }
                     finally { _quitQuestionUp = false; }
                     // The share of unit plans went on under the question; its
@@ -1557,6 +1587,17 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private bool HasAWorkingFolderOpen => Workspace.State == WorkspaceState.Ready && Workspace.WorkspaceProblem is null;
 
+    /// <summary>The watch on what other programs hold in this window's folder (#1152): one a folder, begun again when the folder changes, let go on close.</summary>
+    private IDisposable? _leaseWatch;
+
+    private void WatchTheLeases()
+    {
+        // The new one first, so the same folder opened again is never unwatched between.
+        IDisposable? watch = !IsClosed && Workspace.WorkspacePath is { } folder ? Plantoir.Core.Assist.LeaseWatcher.Watch(folder) : null;
+        _leaseWatch?.Dispose();
+        _leaseWatch = watch;
+    }
+
     public void ApplyState()
     {
         bool ready = HasAWorkingFolderOpen;
@@ -1738,13 +1779,33 @@ public sealed partial class MainWindow : Window
         // And while a Rename folder of the course runs (#899 W8b-19b2b, the
         // mac's MainWindowView 214, restoreOfABackupWaits); no reason shown, as on the mac.
         bool enabled = BackupRestoreEnabled(backup);
-        ShowRestorePane("backup:" + backup.Id, enabled, made => EmptyState(backup.Title,
-            $"{backup.SubtitleFor(Workspace.ClassNounOf(backup.CourseCode))}. Restoring puts {backup.CourseCode} back to exactly this " +
-            "moment — the current version is archived first, and the backup is kept.",
+        ShowRestorePane("backup:" + backup.Id, enabled, made => EmptyState(backup.Title, "",
             "Restore…", () => Sidebar.ConfirmRestoreBackup(backup),
             BackupDeleteWording.DeleteBackupsCommand(1), () => Sidebar.DeleteBackup(backup),
             actionEnabled: enabled,
-            actionMade: made));
+            actionMade: made,
+            facts: backup.PaneRowsFor(Workspace.ClassNounOf(backup.CourseCode))));
+    }
+
+    /// <summary>One backup as rows (ruling 200, page nine 6a): each label beside its value, the values lined up.</summary>
+    private static Grid FactRows(IReadOnlyList<(string Label, string Value)> facts)
+    {
+        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(grid, "backupFacts");
+        for (int row = 0; row < facts.Count; row++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = new TextBlock { Text = facts[row].Label, Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Right };
+            var value = new TextBlock { Text = facts[row].Value, TextWrapping = TextWrapping.Wrap };
+            Grid.SetRow(label, row);
+            Grid.SetRow(value, row);
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(label);
+            grid.Children.Add(value);
+        }
+        return grid;
     }
 
     /// <summary>Whether a backup's pane draws its Restore… enabled: no question or zip, and no Rename folder of its course.</summary>
@@ -1838,7 +1899,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private static UIElement EmptyState(string title, string description, string? actionLabel, Action? action,
                                         string? secondLabel = null, Action? secondAction = null,
-                                        bool actionEnabled = true, Action<Button>? actionMade = null)
+                                        bool actionEnabled = true, Action<Button>? actionMade = null,
+                                        IReadOnlyList<(string Label, string Value)>? facts = null)
     {
         var panel = new StackPanel
         {
@@ -1854,13 +1916,20 @@ public sealed partial class MainWindow : Window
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
-        panel.Children.Add(new TextBlock
+        if (facts is not null)
         {
-            Text = description,
-            TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
-            Opacity = 0.7,
-        });
+            panel.Children.Add(FactRows(facts));
+        }
+        else
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = description,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                Opacity = 0.7,
+            });
+        }
         if (actionLabel is not null && action is not null)
         {
             var button = new Button
@@ -2015,7 +2084,7 @@ public sealed partial class MainWindow : Window
         DialogButtons.AskWithNoDefault(dialog);
         AutomationProperties.SetAutomationId(dialog, "syncedFolderChoice");
         ContentDialogResult answer;
-        try { answer = await dialog.ShowAsync(); }
+        try { answer = await DialogButtons.ShowAsync(dialog); }
         catch (Exception ex)
         {
             // A dialog that could not be shown (another dialog holds the one

@@ -46,8 +46,8 @@ final class FactsQuestionTests: XCTestCase {
     }
 
     /// Every question the app shows in this sheet, with long facts too.
-    static func everyQuestion() -> [(String, FactsQuestion)] {
-        return [
+    static func everyQuestion() throws -> [(String, FactsQuestion)] {
+        return try QuestionRowsContractTests.fiveQuestions() + [
             ("Replace It…", replaceQuestion(folder: "ICS3U-2025", date: "12 November 2026")),
             ("Replace It…, no date", replaceQuestion(folder: "ICS3U-2025", date: nil)),
             ("Replace It…, a long folder", replaceQuestion(folder: "SPH4U-Physics-Section-Two-2025-26", date: "12 November 2026")),
@@ -201,8 +201,8 @@ final class FactsQuestionTests: XCTestCase {
     // MARK: - Tests
 
     /// One width for every question, whatever it holds (#1000).
-    func testEveryQuestionHasTheOneWidth() {
-        for (what, question) in FactsQuestionTests.everyQuestion() {
+    func testEveryQuestionHasTheOneWidth() throws {
+        for (what, question) in try FactsQuestionTests.everyQuestion() {
             let host: NSHostingView<FactsQuestionSheet> = NSHostingView(rootView: sheet(for: question))
             XCTAssertEqual(host.fittingSize.width, 480, what)
         }
@@ -211,7 +211,7 @@ final class FactsQuestionTests: XCTestCase {
     /// Labels right-aligned against left-aligned facts, on every question
     /// (#1000), measured on what is drawn.
     func testLabelsAndFactsMeetInTwoColumns() throws {
-        for (what, question) in FactsQuestionTests.everyQuestion() {
+        for (what, question) in try FactsQuestionTests.everyQuestion() {
             try checkTheColumns(of: question.rows, what: what)
         }
     }
@@ -326,6 +326,7 @@ final class FactsQuestionTests: XCTestCase {
         XCTAssertLessThan(title.lowerBound, message.lowerBound)
         XCTAssertLessThan(message.lowerBound, facts.lowerBound)
         XCTAssertNotNil(text.range(of: ".accessibilityAddTraits(.isHeader)"))
+        XCTAssertNotNil(text.range(of: "Text(\"\\(row.label):\")\n"), "the colon is drawn here (R43-92)")
         XCTAssertNotNil(text.range(of: ".accessibilityLabel(Text(\"\\(row.label), \\(row.value)\"))"))
         // The keys themselves are pressed in `QuestionKeysTests` (#973).
         XCTAssertNotNil(text.range(of: ".keyboardShortcut(.cancelAction)"), "Cancel carries Escape")

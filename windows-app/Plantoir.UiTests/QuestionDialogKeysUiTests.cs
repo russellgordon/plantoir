@@ -40,7 +40,7 @@ public class QuestionDialogKeysUiTests
         dialog.FindFirstDescendant(cf => cf.ByAutomationId("CloseButton"))
         ?? throw new Xunit.Sdk.XunitException("the question has no Close button");
 
-    private static void AssertTheFocusStartsOnCancel(AutomationElement dialog, string question)
+    internal static void AssertTheFocusStartsOnCancel(AutomationElement dialog, string question)
     {
         var close = CloseButtonOf(dialog);
         bool focused = Retry.WhileFalse(() => close.Properties.HasKeyboardFocus.ValueOrDefault,
@@ -51,11 +51,11 @@ public class QuestionDialogKeysUiTests
     }
 
     /// <summary>
-    /// The go-ahead is held out of the tab order only until the question is
-    /// open (<c>DialogButtons.AskWithNoDefault</c>); after that Tab, pressed
-    /// for real, reaches it. Leaves the focus there, so press no Enter next.
+    /// Only the first focus is kept off the go-ahead
+    /// (<c>DialogButtons.ShowAsync</c>); after that Tab, pressed for real,
+    /// reaches it. Leaves the focus there, so press no Enter next.
     /// </summary>
-    private static void AssertTabReachesTheGoAhead(AutomationElement dialog, string question)
+    internal static void AssertTabReachesTheGoAhead(AutomationElement dialog, string question)
     {
         var goAhead = dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
         Assert.True(goAhead is not null, $"{question} has no go-ahead button");

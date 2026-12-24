@@ -135,7 +135,9 @@ public class CoursePageTabsTests
         Assert.Equal(1, ShareBar.Split("PlanShareWatcher.Shared.Changed += FilesChanged;").Length - 1);
         Assert.Contains("        if (follows == _follows) return;\n", ShareBar);
         // Drawn again only when it says something else: a redraw takes the keyboard from its buttons.
-        Assert.Contains("        if (says == _drawn) return;\n        _drawn = says;\n        Draw();\n", ShareBar);
+        Assert.Contains("        if (says == _drawn) return;\n", ShareBar);
+        // A drawing that throws is not taken for one that was made: the next look draws again.
+        Assert.Contains("        _drawn = null;\n        Draw();\n        _drawn = says;\n", ShareBar);
         Assert.Contains("_course.Configuration.DeployTarget", ShareBar);
         Assert.Contains("            _drawn = null;   // its colours were taken from the other theme\n", ShareBar);
     }

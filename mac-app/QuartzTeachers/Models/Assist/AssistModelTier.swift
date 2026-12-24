@@ -13,7 +13,7 @@ import Foundation
 /// building in Colima, and a browser full of tabs; an assistant that sizes
 /// itself to the free memory of a quiet moment will be the thing that pushes
 /// that machine into swap ten minutes later.
-nonisolated enum AssistModelTier: String, CaseIterable, Sendable {
+nonisolated enum AssistModelTier: String, CaseIterable, Identifiable, Sendable {
 
     // MARK: - Cases
 
@@ -43,6 +43,10 @@ nonisolated enum AssistModelTier: String, CaseIterable, Sendable {
     // cannot be selected by accident.
 
     // MARK: - Computed properties
+
+    var id: String {
+        return rawValue
+    }
 
     /// What the teacher is told is running.
     ///

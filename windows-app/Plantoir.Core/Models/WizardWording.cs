@@ -43,6 +43,13 @@ public static class WizardWording
     /// </summary>
     public const string CreateCourseButton = "Create Course";
 
+    /// <summary>
+    /// The Structure switch that offers one school's own folder and file names
+    /// (#891; Russell's label, ruling 105). It stands alone, with no caption.
+    /// The key it writes keeps its older name, <c>use_lcs_terminology</c>.
+    /// </summary>
+    public const string TerminologySwitchLabel = "Use Grove-specific terminology";
+
     // ---- "This is a club" (#274, mac #267; shared-rules.json → wizard.clubToggle).
     // Pinned by ClubWizardTests against the contract, never retyped there.
 

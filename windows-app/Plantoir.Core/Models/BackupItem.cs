@@ -143,6 +143,13 @@ public abstract record BackupOccasion
     /// alone (<see cref="CourseArchiver.BackUpCourse"/>).
     /// </summary>
     public abstract bool KeepsPicturesOnce { get; }
+
+    /// <summary>
+    /// Whether Plantoir saved the copy on its own, rather than at a press of
+    /// Back Up: only then may the limit on backup space make room (#1063,
+    /// <c>backups.spaceLimit.why</c>).
+    /// </summary>
+    public bool IsPlantoirsOwn => this is not TeacherPressedBackUp;
 }
 
 public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string FilePath, BackupMaker Maker)
@@ -191,13 +198,30 @@ public sealed record BackupItem(string CourseCode, DateTime BackedUpAt, string F
     /// <summary>"Backed up … · made by you"; <paramref name="noun"/> as in <see cref="BackupMaker.DescriptionFor"/>.</summary>
     public string SubtitleFor(ClassNoun noun) => $"Backed up {WhenDescription} · {Maker.DescriptionFor(noun)}";
 
-    /// <summary>What happens to this copy over time; in a club the menus are Section and Meetings (#990).</summary>
-    public string KeptDescriptionFor(ClassNoun noun) => Maker switch
+    /// <summary>The label of the row, and the title of the column, that says how long a backup stays (<c>backups.howLongItStays.label</c>).</summary>
+    public const string KeptLabel = "Kept";
+
+    /// <summary>How long this copy stays, as its own pane says it (<c>backups.howLongItStays.inThePane</c>, ruling 200).</summary>
+    public string KeptDescription => Maker is BackupMaker.Teacher
+        ? "Until you delete it"
+        : "Until there are five newer ones, or backups reach their space limit";
+
+    /// <summary>The same, as All Backups' Kept column says it (<c>backups.howLongItStays.inAllBackups</c>).</summary>
+    public string KeptInAllBackups => Maker is BackupMaker.Teacher ? "Until you delete it" : "Until newer ones replace it";
+
+    /// <summary>
+    /// The rows of this backup's own pane, in order: when it was made, who or
+    /// what made it, how long it stays (<c>backups.howLongItStays.paneRowsCases</c>,
+    /// rulings 178 and 200). <paramref name="noun"/> as in <see cref="BackupMaker.DescriptionFor"/>.
+    /// </summary>
+    public IReadOnlyList<(string Label, string Value)> PaneRowsFor(ClassNoun noun)
     {
-        BackupMaker.Assistant => "The assistant made this one; its five most recent are kept.",
-        BackupMaker.Menu m => $"The {SubjectMenuLayout.Title(m.InMenu, noun)} menu made this one before a change; the five most recent the {SubjectMenuLayout.BothMenus(noun)} menus made are kept.",
-        _ => "You made this one, so it is kept until you delete it.",
-    };
+        string why = Maker.DescriptionFor(noun);
+        (string Label, string Value) made = Maker is BackupMaker.Teacher
+            ? ("Made by", "You")
+            : ("Made", char.ToUpperInvariant(why[0]) + why[1..]);
+        return [("Backed up", WhenDescription), made, (KeptLabel, KeptDescription)];
+    }
 
     /// <summary>
     /// Reads a backup's name: &lt;CODE&gt;_backup_&lt;timestamp&gt;.zip for one the

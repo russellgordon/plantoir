@@ -76,8 +76,9 @@ public static class CoursePageCopy
     /// SOURCE is asked first, before every other reason, and of the
     /// destination last (#1067: "Copy a Page refuses and greys BOTH ways"),
     /// with the same sentence the press refuses with,
-    /// <see cref="CourseActivity.FolderRenameRefusal"/>. The destination's
-    /// deploy is not asked here: it is asked only before the write.
+    /// <see cref="CourseActivity.FolderRenameRefusal"/>. Then a deploy of the
+    /// destination, by this app or by another program (#1152), with the
+    /// sentence the write refuses with; a deploy only reads the source.
     /// </summary>
     public static string? WhyCopyWaits(string workspacePath, Course source, int pagesOffered, int destinationsOffered, Course? destination)
     {
@@ -91,7 +92,10 @@ public static class CoursePageCopy
         if (FoldersOffered(destination).Count == 0)
             return CopyPageWording.Say("thatCourseHasNowhereToPutIt", ("course", ReferenceCourse.ShownCode(destination)));
         if (CourseActivity.FolderRenameRefusal(workspacePath, destination.Code) is { } destinationRenaming) return destinationRenaming;
-        return CourseActivity.CourseIsBeingRestored(workspacePath, destination.Code) ? SpecialNames.RestoreCourseUnderWayMenuReason : null;
+        if (CourseActivity.CourseIsBeingRestored(workspacePath, destination.Code)) return SpecialNames.RestoreCourseUnderWayMenuReason;
+        return CourseActivity.IsBeingDeployed(workspacePath, destination.Code)
+            ? CopyPageWording.Say("thatCourseIsDeployingRightNow", ("course", ReferenceCourse.ShownCode(destination)))
+            : null;
     }
 
     /// <summary>The destination's shared folders that are listed AND on disk — the only places a page may land.</summary>

@@ -372,10 +372,11 @@ public sealed class ReferenceCreationTests : IDisposable
     public void TheShelfsHeadingOpensTheWizardWithTheChoiceMadeAndIsGreyedWithAddACourse()
     {
         string views = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
-        string shelf = File.ReadAllText(Path.Combine(views, "SidebarPane.Reference.cs"));
+        string shelf = File.ReadAllText(Path.Combine(views, "SidebarPane.ReferenceGroups.cs"));   // the heading's menu, since #827
         string pane = File.ReadAllText(Path.Combine(views, "SidebarPane.xaml.cs"));
         Assert.Contains("ReferenceCreation.Wording[\"newReferenceCourseMenuItem\"]", shelf, StringComparison.Ordinal);
         Assert.Contains("OpenNewCourseWizard(forReference: true)", shelf, StringComparison.Ordinal);
+        Assert.Contains("_newReferenceCourseItem.IsEnabled = AddCourseButton.IsEnabled;", shelf, StringComparison.Ordinal);   // each time the menu opens
         Assert.Contains("_newReferenceCourseItem.IsEnabled = refusal is null;", pane, StringComparison.Ordinal);
         Assert.Contains("new NewCourseDialog(_window, forReference)", pane, StringComparison.Ordinal);
     }

@@ -559,9 +559,7 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(
             RestoreWholeCourseWording.keptWhatTheArchiveMayNotHold(course: "ICS3U", keptAt: keptAt), try filled("keptWhatTheArchiveMayNotHold")
         )
-        XCTAssertEqual(RestoreWholeCourseWording.confirmArchived, try filled("confirmArchived"))
-        XCTAssertEqual(RestoreWholeCourseWording.confirmKeptWithItsBackups(course: "ICS3U"), try filled("confirmKeptWithItsBackups"))
-        XCTAssertEqual(RestoreWholeCourseWording.confirmNoCourseFolder(course: "ICS3U"), try filled("confirmNoCourseFolder"))
+        XCTAssertEqual(RestoreWholeCourseWording.confirmMessage(course: "ICS3U"), try filled("confirmMessage"))
         // #785 pm-3: a restore that could not find some pictures shows them
         // in a dialog of their own, as rows of a table, never in a sentence.
         // The two sentences that named them are retired.

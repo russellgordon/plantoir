@@ -224,6 +224,20 @@ nonisolated enum DeployTokenWording {
         }
     }
 
+    /// Whether an answer turns away the token itself, so the box it was
+    /// pasted in is marked. Not a service that did not answer, websites that
+    /// could not be asked about, or a token that could not be saved.
+    nonisolated static func refusesTheToken(_ answer: DeployTokenAnswer) -> Bool {
+        if answer.saved {
+            return false
+        }
+        let aboutTheToken: Set<String> = [
+            "tokenEmpty", "tokenHasSpaces", "tokenNotPlainText", "tokenRefused",
+            "tokenExpired", "tokenDisabled", "tokenCannotUseAccount",
+        ]
+        return aboutTheToken.contains(answer.problem ?? "")
+    }
+
     /// What the Change Token sheet says under the field when a save did not
     /// keep the new token, or nil when there is nothing to say (it was saved,
     /// or the answer is the list of class websites, which has its own

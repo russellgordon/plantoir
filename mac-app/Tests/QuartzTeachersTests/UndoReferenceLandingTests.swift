@@ -318,6 +318,31 @@ final class UndoReferenceLandingTests: XCTestCase {
         XCTAssertEqual(arrangement.placements[made.folderName], UndoReferenceLandingTests.groupID)
     }
 
+    /// The number a course arrives with goes away with it and comes back
+    /// with it (#1002 d).
+    func testUndoAndRedoOfASecondCopyKeepItsNumber() throws {
+        let prepared: ReferenceCreation.Prepared = try preparedCourse(inGroup: nil)
+        let made: ReferenceCopier.Made = try ReferenceCopier.makeIntoAReferenceCourse(
+            at: prepared.stagingURL, schoolYear: 2026, copyNumber: 2
+        )
+        XCTAssertEqual(made.displayCode, "ICS3U 2")
+        try ReferenceShelfStore.landAsOneStep(
+            stagedAt: prepared.stagingURL, folderName: prepared.folderName,
+            inMadeGroup: nil, coursesDirectoryURL: coursesDirectoryURL,
+            maker: NewCourseCreator.referenceCourseMaker
+        )
+        ReferenceStaging.giveBack(prepared.folderName, inCoursesDirectory: coursesDirectoryURL)
+        let place: URL = coursesDirectoryURL.appendingPathComponent(prepared.folderName)
+        let landed: Data = try Data(contentsOf: place.appendingPathComponent("course_config.json"))
+
+        let workingRoot: URL = workingFolderURL
+        _ = journal().undoNewest(resolveRoot: { _ in workingRoot })
+        XCTAssertFalse(FileManager.default.fileExists(atPath: place.path))
+        _ = journal().redoNewest(resolveRoot: { _ in workingRoot })
+        XCTAssertEqual(try Data(contentsOf: place.appendingPathComponent("course_config.json")), landed)
+        XCTAssertEqual(ReferenceLock.frozenCourseOnDisk(at: place)?.displayCode, "ICS3U 2")
+    }
+
     // MARK: - Refused
 
     /// 6. Something already at `courses/<folder>` when the landing runs:

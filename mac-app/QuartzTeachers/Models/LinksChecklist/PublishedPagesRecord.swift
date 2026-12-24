@@ -59,32 +59,44 @@ nonisolated enum PublishedPagesRecord {
         return false
     }
 
+    /// Whether the section has a record: a fragment `release` would set aside.
+    static func isThere(courseDirectory: URL, section: Int) -> Bool {
+        let folder: URL = folderURL(courseDirectory: courseDirectory, section: section)
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where name.hasSuffix(".json") && !name.hasPrefix(".") {
+            return true
+        }
+        return false
+    }
+
     /// Whether `error` is a step refused because `section`'s record could
     /// not be changed: a file of it, its folder, or the folder it is set
     /// aside in (#958).
     static func couldNotBeUpdated(_ error: Error, section: Int) -> Bool {
-        guard case JournaledStepError.refused(let refusal, _) = error else {
+        guard let path = pathRefused(error) else {
             return false
         }
-        let refusedAt: String
+        return RollOverLastStep.record(atPath: path, section: section) == .publishedPages
+    }
+
+    /// The file or folder a step was refused at, with nothing changed; nil
+    /// for any other failure.
+    static func pathRefused(_ error: Error) -> String? {
+        guard case JournaledStepError.refused(let refusal, _) = error else {
+            return nil
+        }
         switch refusal {
         case .couldNotWrite(let path, _, _):
-            refusedAt = path
+            return path
         case .fileIsInUse(let path):
-            refusedAt = path
+            return path
         case .cannotTellNow(let path):
-            refusedAt = path
+            return path
         case .changedSince(let firstPath, _):
-            refusedAt = firstPath
+            return firstPath
         default:
-            return false
+            return nil
         }
-        for part in refusedAt.split(separator: "/") {
-            if part.hasPrefix("section\(section).published-pages") {
-                return true
-            }
-        }
-        return false
     }
 
     /// Sets the record aside at a rollover (`publishedPagesRecord.

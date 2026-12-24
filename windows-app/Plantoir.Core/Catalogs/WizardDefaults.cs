@@ -5,8 +5,9 @@ namespace Plantoir.Core.Catalogs;
 /// at the top of scripts/setup_course.py (and the mac app's WizardDefaults).
 ///
 /// The factory defaults are deliberately school-neutral; the "Use
-/// LCS-specific terminology" switch brings back LCS's own set-up — its terms
-/// (Grove Time, SIC) and the College Board folder its AP courses use. The
+/// Grove-specific terminology" switch (#891) offers one school's own names
+/// instead (Grove Time, SIC) and the College Board folder its AP courses use.
+/// The names in the code keep their older spelling, as the setting's does. The
 /// paired lists are the whole difference. "Media" is absent from the app-side
 /// folder lists on purpose: the toolchain manages it itself.
 /// </summary>

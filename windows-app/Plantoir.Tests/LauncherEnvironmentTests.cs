@@ -69,6 +69,25 @@ public class LauncherEnvironmentTests
     }
 
     /// <summary>
+    /// Every launcher is told which Plantoir started it
+    /// (<c>workLeases.launcherLeases.variable</c>, #962), so its two trail lines
+    /// are left out while that Plantoir runs. An inherited value is replaced:
+    /// an assistant's server names itself and not the window above it.
+    /// </summary>
+    [Fact]
+    public void ALauncherIsToldWhichPlantoirStartedIt()
+    {
+        string name = ContractLoader.LoadJson("shared-rules.json")["workLeases"]!["launcherLeases"]!["variable"]!.ToString();
+        Assert.Equal(name, LauncherEnvironment.LeasesHeldByVariable);
+        var info = new ProcessStartInfo("powershell.exe");
+        info.EnvironmentVariables[name] = "4";
+
+        LauncherEnvironment.Apply(info);
+
+        Assert.Equal(Environment.ProcessId.ToString(), info.EnvironmentVariables[name]);
+    }
+
+    /// <summary>
     /// #702: the scheduled publish's wrapper is handed the runtime of the app
     /// running the task, not only the trail, so a task registered from a Debug
     /// build no longer falls back to the INSTALLED copy's runtime. Through the
@@ -173,5 +192,52 @@ public class LauncherEnvironmentTests
         // ScriptRunner.Run, LauncherRunner's run and --stop sweep,
         // PreviewStopper, and ScheduledRun.WrapperStartInfo.
         Assert.True(found >= 5, $"found only {found} launcher start sites; the scan has stopped seeing them");
+    }
+
+    /// <summary>
+    /// The files that name a launcher and also start something else, with how
+    /// many such starts each holds.
+    /// </summary>
+    private static readonly Dictionary<string, int> StartsOfSomethingElse = new()
+    {
+        ["SectionDetailView.xaml.cs"] = 1,   // a web address, in the browser
+        ["TaskScheduling.cs"] = 1,           // schtasks.exe
+        ["FolderContainers.cs"] = 1,         // the container command
+    };
+
+    /// <summary>
+    /// The scan above looks near each start for <c>-File</c>, and missed the one
+    /// page an Undo uploads, whose arguments are written in another method
+    /// (#962). So by the file: in one that names a launcher or <c>-File</c>,
+    /// every start of a process has its own use of
+    /// <see cref="LauncherEnvironment"/>, but for those listed.
+    /// </summary>
+    [Fact]
+    public void EveryStartInAFileThatNamesALauncherHandsItTheLauncherEnvironment()
+    {
+        var starts = new Regex(@"new\s+(?:System\.Diagnostics\.)?ProcessStartInfo\b|ConPtyProcess\.Start\(");
+        var namesALauncher = new Regex(@"-File\b|\b(?:deploy|preview|setup)\.(?:ps1|bat)|WrapperRunArguments");
+        var handsIt = new Regex(@"LauncherEnvironment\s*\.\s*(?:Apply\s*\(|Current\b|Variables\s*\()");
+        char separator = Path.DirectorySeparatorChar;
+        var wrong = new List<string>();
+        var read = new List<string>();
+        foreach (string project in new[] { "Plantoir", "Plantoir.Core", "Plantoir.Mcp" })
+        {
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(RepoRoot, "windows-app", project), "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains($"{separator}bin{separator}") || file.Contains($"{separator}obj{separator}")) continue;
+                string code = CodeOnly(File.ReadAllText(file));
+                int started = starts.Matches(code).Count;
+                if (started == 0 || !namesALauncher.IsMatch(code)) continue;
+                string name = Path.GetFileName(file);
+                read.Add(name);
+                int launchers = started - StartsOfSomethingElse.GetValueOrDefault(name);
+                int handed = handsIt.Matches(code).Count;
+                if (launchers != handed) wrong.Add($"{name}: {launchers} launcher starts, {handed} handed the environment");
+            }
+        }
+        Assert.Empty(wrong);
+        Assert.Contains("UndoOnePage.cs", read);
+        foreach (string name in StartsOfSomethingElse.Keys) Assert.Contains(name, read);
     }
 }

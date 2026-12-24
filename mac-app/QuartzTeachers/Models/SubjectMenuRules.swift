@@ -161,7 +161,8 @@ nonisolated enum SubjectMenuRules {
         var busy: Bool = false
         /// A copy of the course is being zipped (#351).
         var copying: Bool = false
-        /// A deploy of the course is running from this app.
+        /// A deploy of the course is running, from this app or by another
+        /// program (#1152).
         var deploying: Bool = false
         /// A Rename Folder holds the selected course, or the selected
         /// section's course (#1067): Get Ready for the Start of the Year…,

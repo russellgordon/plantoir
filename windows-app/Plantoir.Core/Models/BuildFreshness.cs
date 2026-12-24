@@ -131,8 +131,7 @@ public static class BuildFreshness
     /// lag behind a file still held open for writing; a lag is the stale
     /// direction. A folder that cannot be LISTED, the course folder included,
     /// counts as changed (#799's review, L2): passing it over would deploy the
-    /// last build's copy of it. The shared Python passes such a folder over (a
-    /// known limit, in 05). A course folder whose own times cannot be read, or
+    /// last build's copy of it. Every reader answers the same (#870). A course folder whose own times cannot be read, or
     /// that does not exist, answers "nothing newer", as the Python does.
     /// </summary>
     internal static bool SomethingInTheCourseIsNewer(string courseDirectory, DateTime referenceUtc)
@@ -171,8 +170,8 @@ public static class BuildFreshness
             IEnumerable<FileSystemInfo> entries;
             // A folder that cannot be LISTED counts as changed (#799's review, L2):
             // nobody can say what is in it, and passing it over would deploy the
-            // last build's copy of it. Building is the safe direction. (The shared
-            // Python's os.walk passes such a folder over: a known limit, in 05.)
+            // last build's copy of it. Building is the safe direction, and every
+            // reader's (#870).
             try { entries = new DirectoryInfo(folder).EnumerateFileSystemInfos("*", EveryEntry); }
             catch { return true; }
             try

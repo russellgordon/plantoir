@@ -32,7 +32,7 @@ nonisolated enum RestoreSettleRule {
     /// What the teacher is told about it, as a wording key, or nothing.
     /// The last two are said by a settle that FINISHES a restore and keeps
     /// files doing it, the sentence the restore itself says
-    /// (`confirmKeptWithItsBackups` promises the teacher is told where);
+    /// (the teacher is told where);
     /// they come from what the settle did, not from `decide`.
     enum Saying: String, Equatable, Sendable {
         case didNotFinish

@@ -310,6 +310,41 @@ public class SectionSettingsUiTests
         Assert.True(Preview(app, 6).Properties.HasKeyboardFocus.ValueOrDefault, "choosing a section took the keyboard away from its preview");
     }
 
+    /// <summary>
+    /// #920: a section stored under Grove Colours' older id shows Grove Colours
+    /// once, chosen; one stored under an id in no entry shows none chosen; and
+    /// looking at either writes nothing.
+    /// </summary>
+    [UiFact]
+    public void ASectionsOwnColourSchemeIsShownAndLookingWritesNothing()
+    {
+        var file = JsonNode.Parse(File.ReadAllText(Path.Combine(
+            Path.GetDirectoryName(DrivenApp.ExecutablePath)!, "Toolchain", "support", "colour_schemes.json")))!;
+        var schemes = (file as JsonArray ?? file["schemes"]!.AsArray())!;
+        string older = schemes.Single(scheme => scheme!["sameAs"]?.ToString() == "grove-colours")!["id"]!.ToString();
+        using var app = new DrivenApp(courses =>
+        {
+            Sections(courses, 2);
+            string path = Path.Combine(courses, Code, "course_config.json");
+            var config = JsonNode.Parse(File.ReadAllText(path))!;
+            config["color_schemes"] = new JsonObject { ["section1"] = older, ["section2"] = "a-scheme-that-is-not-in-the-file" };
+            File.WriteAllText(path, config.ToJsonString());
+        });
+        app.SelectCourse(Code);
+        OnlySectionShown(app, 1, of: 2);
+        string opened = Bytes(app);
+
+        ComboBox Picker(int section) => app.Find($"colourSchemePicker-section{section}", "Colour scheme").AsComboBox();
+        Eventually(() => Picker(1).SelectedItem?.Text == "Grove Colours", "Grove Colours is not shown as chosen");
+        Assert.Single(Picker(1).Items, item => item.Name == "Grove Colours");
+        Picker(1).Collapse();
+
+        Choose(app, 2);
+        OnlySectionShown(app, 2, of: 2);
+        Assert.Null(Picker(2).SelectedItem);
+        Assert.Equal(opened, Bytes(app));
+    }
+
     /// <summary>The words drawn inside a preview: Narrator says only its name, so they are in the raw view alone.</summary>
     private static List<string> RawTexts(DrivenApp app, int section)
     {
