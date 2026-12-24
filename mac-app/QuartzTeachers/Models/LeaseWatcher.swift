@@ -141,6 +141,19 @@ final class LeaseWatcher {
         )
     }
 
+    /// The kinds of work other programs are doing on one section (#1089):
+    /// only leases that NAME it. Work on the whole course names no section
+    /// and is not any one section's.
+    func kindsNaming(section: Int, ofCourse courseCode: String) -> Set<String> {
+        var kinds: Set<String> = []
+        for holding in holdingElsewhere[courseCode.uppercased()] ?? [] {
+            if holding.entry(forSection: section) != nil {
+                kinds.insert(holding.kind.lowercased())
+            }
+        }
+        return kinds
+    }
+
     /// Whether another program is deploying the course (#1152): one of its
     /// `publish` leases holds it. A `build` or a `preview` lease alone is no
     /// deploy. `section` as in `holding(forCourse:section:)`: nil asks about

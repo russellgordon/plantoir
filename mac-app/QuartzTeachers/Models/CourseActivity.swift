@@ -878,6 +878,20 @@ enum CourseActivity {
         return WorkLeaseFiles.aDeployIsRunning(among: holdings, section: nil)
     }
 
+    /// True while a preview of THIS section is being built by this copy of
+    /// the app, from any window or by the assistant with no window (#1089).
+    static func sectionPreviewIsBeingBuilt(folderPath: String, courseCode: String, sectionNumber: Int) -> Bool {
+        for claim in store.previewBuildClaims {
+            let build: PreviewBuildRecord = claim.record
+            if build.courseCode == courseCode
+                && build.sectionNumber == sectionNumber
+                && FolderIdentity.isSameFolder(build.folderPath, folderPath) {
+                return true
+            }
+        }
+        return false
+    }
+
     /// True while THIS section is being deployed by this copy of the app —
     /// from any window, or by the assistant with no window (GitHub #381).
     ///

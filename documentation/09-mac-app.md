@@ -1180,7 +1180,8 @@ orange measured 1.45:1 there), shown while the section's OWN record has a
 row; another section's build never puts it on or takes it off. The stopped
 scheduled deploy already drew the same glyph, so when both apply it is still
 one glyph, and its help and accessibility label say each sentence that applies
-(`warningTooltip`); the clock beside it keeps saying a deploy is scheduled.
+(`warningTooltip`). Since #1089 a row shows one mark at a time, so the clock
+gives way to it (next paragraph).
 Identifier `problemsBadge-<COURSE>-section<N>`, or
 `stoppedPublishBadge-<COURSE>-section<N>` when the stopped deploy applies, so
 a test can find the stopped deploy's warning by that name
@@ -1195,6 +1196,24 @@ for the same reason (`SidebarView.clockIdentifier`); Windows has no such
 identifier.
 **Rejected:** a second triangle (plan review, MED 7 — two near-identical
 glyphs, two meanings).
+
+**One mark on a section's row** (#1089, `app-rules.json` →
+`sidebarRowMarks`). `SectionRowMark.mark(for:)` is the whole rule: a spinner
+(deploying, then building the preview), then deploy news (a finished deploy
+nobody has been back to, or a scheduled one that did not get through,
+whichever is newer), then glasses for an open preview, then problems, then
+the clock. `SectionRowFacts` reads what it is handed while the row draws, from
+the records the work itself keeps: `CourseActivity`, `PreviewLeases`, other
+programs' leases that NAME the section (`LeaseWatcher.kindsNaming`) and the
+section's stamp (`SectionPublishState`, written only when every destination
+succeeded, by a window, the assistant and a scheduled run alike). There is no
+"show a spinner" flag, so none can be left on. `SectionVisits` keeps, in the
+preferences, the time of the last deploy SEEN for each section, moved on when
+the selection arrives at or leaves it (`WorkspaceModel.noteTheSectionSeen`);
+the deploy's own time and not the visit's, so a clock that is ahead cannot
+leave a checkmark stuck. While its sections are folded away, a course's row
+shows the spinner for them. `SectionRowLabel` always keeps the mark's place,
+so the row's height and the name's room never change.
 
 **No alert.** Until #991 new problems raised one, with Show, the repair and
 Not Now. They are now a line in the band at the top of the section's page

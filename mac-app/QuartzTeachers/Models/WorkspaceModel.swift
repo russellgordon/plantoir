@@ -339,6 +339,8 @@ class WorkspaceModel {
         }
         windowModels = remaining
         rememberOpenFolders()
+        // Closing the window is leaving the section it showed (#1089).
+        model.noteTheSectionSeen(model.selection)
         if let path = model.workspaceURL?.path {
             releaseFolderIfUnused(path)
         }
@@ -759,6 +761,12 @@ class WorkspaceModel {
             // DROPPED, never run the next time the section is shown (#457
             // batch B's review, note 7).
             dropAVerbRequestForAnotherRow()
+            // Going to a section, and leaving one, are when its finished
+            // deploy stops being news (#1089).
+            if oldValue != selection {
+                noteTheSectionSeen(oldValue)
+                noteTheSectionSeen(selection)
+            }
             // The third of the rulings' re-assertion points: SELECTING a
             // reference course. The other two are the folder being read and
             // the teacher previewing it or opening it in Obsidian.
@@ -3381,6 +3389,17 @@ class WorkspaceModel {
         }
     }
 
+    /// A teacher has gone to this row, or left it: a section's last deploy
+    /// is seen (#1089, `SectionVisits`). Any other row is nothing.
+    func noteTheSectionSeen(_ row: SidebarSelection?) {
+        guard let workspaceURL, case .section(let code, let sectionNumber) = row else {
+            return
+        }
+        for course in courses where course.code == code {
+            SectionVisits.shared.noteSeen(folder: workspaceURL, course: course, sectionNumber: sectionNumber)
+        }
+    }
+
     /// Keeps the sidebar pointing at what it was pointing at: the same row
     /// selected and the same disclosure triangle open, under the new code.
     ///
@@ -3388,6 +3407,13 @@ class WorkspaceModel {
     /// course appearing — the selection empties, the detail pane clears, and
     /// the sections the teacher had unfolded fold themselves back up.
     private func followRename(from previousCode: String, to newCode: String) {
+        if let workspaceURL {
+            for course in courses where course.code == previousCode {
+                SectionVisits.shared.followRename(
+                    folder: workspaceURL, from: previousCode, to: newCode, sectionNumbers: course.sectionNumbers
+                )
+            }
+        }
         if expandedCourseCodes.contains(previousCode) {
             expandedCourseCodes.remove(previousCode)
             expandedCourseCodes.insert(newCode)

@@ -426,7 +426,7 @@ final class SectionProblemsTests: XCTestCase {
         XCTAssertTrue(deploy.contains("reloadTheFindings()"), "a deploy's findings come to the band")
         XCTAssertFalse(view.contains("TabView"), "the site's web view never leaves its container")
         let sidebar: String = try readSource("QuartzTeachers/Views/SidebarView.swift")
-        let label: String = try body(of: "func sectionRowLabel(", in: sidebar)
+        let label: String = try body(of: "struct SectionRowLabel: View {", in: sidebar)
         // Since #994 the glyph is drawn by its own view, so it can follow a
         // selected row's colour: ONE badge in the row, and ONE glyph in it.
         XCTAssertEqual(label.components(separatedBy: "SectionRowWarningBadge()").count - 1, 1,
@@ -467,7 +467,7 @@ final class SectionProblemsTests: XCTestCase {
     /// failing to compile.
     func testNoWarningIdentifierNamesTheSectionAlone() throws {
         let sidebar: String = try readSource("QuartzTeachers/Views/SidebarView.swift")
-        let label: String = try body(of: "func sectionRowLabel(", in: sidebar)
+        let label: String = try body(of: "static func markIdentifier(", in: sidebar)
         XCTAssertTrue(label.contains("SidebarView.warningIdentifier("), "the warning takes its identifier from the rule")
         XCTAssertTrue(label.contains("SidebarView.clockIdentifier("), "the clock takes its identifier from the rule")
         XCTAssertFalse(sidebar.contains("\"problemsBadge-section"), "no identifier names the section alone")
