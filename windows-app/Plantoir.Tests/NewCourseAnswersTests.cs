@@ -27,6 +27,37 @@ public class NewCourseAnswersTests
         NewCourseAnswers.Decide(Ex, Sk, new NewCourseAnswers.Choices(
             code, prepopulate, skeleton, includeCurriculum, WizardStructure.Defaults(false))).Keys;
 
+    /// <summary><c>shared-rules.json</c> → <c>wizard.belowTheCode.cases</c> (#1176).</summary>
+    [Fact]
+    public void WhatIsBelowTheCodeIsGreyedAsTheContractSays()
+    {
+        var cases = ContractLoader.LoadJson("shared-rules.json")["wizard"]!["belowTheCode"]!["cases"]!.AsArray();
+        Assert.Equal(6, cases.Count);
+        foreach (var c in cases)
+        {
+            string typed = c!["typed"]!.AsArray().LastOrDefault()?.ToString() ?? "";
+            Assert.True(c["expectGreyed"]!.GetValue<bool>() == !NewCourseAnswers.ACourseIsNamed(typed), $"“{typed}”");
+        }
+    }
+
+    /// <summary>
+    /// The dialog's wiring, by its source, since no dialog can be built here:
+    /// what is greyed holds everything the form adds after the reference
+    /// choice, and it is asked again whenever the code box changes. That the
+    /// controls are really greyed is <c>NewCourseWizardUiTests</c>' to see.
+    /// </summary>
+    [Fact]
+    public void TheWizardGreysEverythingBelowTheCode()
+    {
+        string dialog = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs")).Replace("\r\n", "\n");
+        Assert.Contains("RefreshBelowTheCode() => _belowTheCode.IsEnabled = NewCourseAnswers.ACourseIsNamed(_codeBox.Text);", dialog);
+        Assert.Contains("form.Children.Add(BuildReferenceChoice());\n        _belowTheCode.Content = BuildBelowTheCode();\n"
+                        + "        form.Children.Add(_belowTheCode);\n        RefreshBelowTheCode();\n        return form;\n", dialog);
+        string whenTheCodeChanges = dialog[dialog.IndexOf("_codeBox.TextChanged += ", StringComparison.Ordinal)..];
+        Assert.Contains("RefreshBelowTheCode();", whenTheCodeChanges[..whenTheCodeChanges.IndexOf("};", StringComparison.Ordinal)]);
+    }
+
     [Theory]
     [InlineData("ADA1O-taken", "ADA1O", true)]
     [InlineData("MCV4U-taken", "MCV4U", true)]

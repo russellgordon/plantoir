@@ -371,12 +371,39 @@ public class NewCourseWizardUiTests
         Assert.True(Retry.WhileFalse(() => pattern.ToggleState.Value == ToggleState.On, TimeSpan.FromSeconds(10)).Result, $"{describedAs} never turned on");
     }
 
+    /// <summary>
+    /// #1176: every part below the code is greyed until a code is typed, and
+    /// again once the box is emptied; the province and the code never are.
+    /// </summary>
+    [UiFact]
+    public void WhatIsBelowTheCodeIsGreyedUntilACodeIsTyped()
+    {
+        string[] below = ["clubToggle", "newCourseNameBox", "newCourseSectionsBox", "newCourseColourScheme",
+                          "lcsTerminologyToggle", "structureDisclosure", "footerEditor", "advancedDisclosure"];
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        OpenWizard(app);
+        void AllAre(bool live, string when)
+        {
+            foreach (string id in below)
+                Assert.True(Retry.WhileFalse(() => app.Find(id, id).IsEnabled == live, TimeSpan.FromSeconds(10)).Result,
+                            $"{when}: {id} is {(live ? "greyed" : "live")}");
+            Assert.True(app.Find("newCourseCodeBox", "the course-code picker").IsEnabled, $"{when}: the code box is greyed");
+        }
+
+        AllAre(live: false, "just opened");
+        PutCodeIn(app, "MFM2P");
+        AllAre(live: true, "with a code");
+        PutCodeIn(app, "");
+        AllAre(live: false, "with the code taken out");
+    }
+
     /// <summary>Advanced is folded when the wizard opens, and folds down to Language and region, as on the Mac.</summary>
     [UiFact]
     public void AdvancedFoldsDownToLanguageAndRegion()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         OpenWizard(app);
+        PutCodeIn(app, "MFM2P");   // greyed until there is a code (#1176)
         var advanced = app.Find("advancedDisclosure", "Advanced").Patterns.ExpandCollapse.Pattern;
         Assert.Equal(ExpandCollapseState.Collapsed, advanced.ExpandCollapseState.Value);
         app.AssertAbsent("newCourseLocalePicker", "Language and region, with Advanced folded");
@@ -396,6 +423,11 @@ public class NewCourseWizardUiTests
         const string described = "the terminology switch";
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
         OpenWizard(app);
+
+        // Greyed until there is a code (#1176); its skeleton declined, so the
+        // lists are the wizard's own.
+        PutCodeIn(app, "MFM2P");
+        TurnOff(app, "skeletonToggle", "the skeleton toggle");
 
         string label = WizardContract["terminologySwitchLabel"]!.ToString();
         Assert.Equal(label, app.Find(toggle, described).Name.Trim());
