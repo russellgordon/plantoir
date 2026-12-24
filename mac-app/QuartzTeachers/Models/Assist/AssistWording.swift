@@ -718,6 +718,16 @@ nonisolated enum AssistWording {
     static let rolloverWebsiteQuestion: String =
         "Which address should the new class use?"
 
+    /// The same question in the course's own noun: a club's is about the new
+    /// club, never a class or a year (ruling 201). Only what the teacher
+    /// reads says it this way; the model's copy keeps
+    /// `rolloverWebsiteQuestion` as it is (#267).
+    static func rolloverWebsiteQuestion(for noun: ClassNoun) -> String {
+        if noun == .class {
+            return rolloverWebsiteQuestion
+        }
+        return "Which address should the new club use?"
+    }
 
     /// Confirming a new website, when the section had one to be cut loose from.
     ///
@@ -2717,9 +2727,13 @@ nonisolated enum AssistWording {
     static let menuRollOverKeepWebsite: String =
         "The same address"
 
-    /// The grey line under it (ruling 124).
-    static let menuRollOverKeepWebsiteLine: String =
-        "The new class's pages replace the old ones there."
+    /// The grey line under it (ruling 124), and a club's (ruling 201).
+    static func menuRollOverKeepWebsiteLine(noun: ClassNoun = .class) -> String {
+        if noun == .class {
+            return "The new class's pages replace the old ones there."
+        }
+        return "The new club's pages replace the old ones there."
+    }
 
     static let menuRollOverNewWebsite: String =
         "A new address"

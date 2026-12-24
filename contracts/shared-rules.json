@@ -29819,7 +29819,7 @@
         "aNewWebsiteWouldReuseItsAddress": "The course deploys to Cloudflare (primary or additional), and a record this section keeps there, its own or one set aside by an earlier rollover, holds a name for which cloudflareAddressReuse below is true this calendar year."
       },
       "websites": {
-        "asked": "wording.rolloverWebsiteQuestion over wording.menuRollOverNewWebsite and wording.menuRollOverKeepWebsite, each with its grey line under it (wording.menuRollOverNewWebsiteLine, wording.menuRollOverKeepWebsiteLine), in that order, nothing chosen; then customDomain below",
+        "asked": "wording.rolloverWebsiteQuestion over wording.menuRollOverNewWebsite and wording.menuRollOverKeepWebsite, each with its grey line under it (wording.menuRollOverNewWebsiteLine, wording.menuRollOverKeepWebsiteLine), in that order, nothing chosen; in a club the question and the line under the same address are their ...ForAMeeting forms (ruling of 2026-12-23: the new club, never a class or a year), and an assistant's teacher reads the club's question too while the model's copy stays the ordinary one; then customDomain below",
         "notDeployedYet": "wording.menuRollOverNotDeployedYet, no question",
         "deploysToAFolder": "wording.menuRollOverDeploysToAFolder, no question",
         "aNewWebsiteWouldReuseItsAddress": "wording.menuRollOverANewWebsiteWouldReuseItsAddress, no question"
