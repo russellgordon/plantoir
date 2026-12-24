@@ -38,6 +38,7 @@ import argparse
 import base64
 import datetime as dt
 import json
+import ntpath
 import os
 import secrets
 import re
@@ -1189,6 +1190,8 @@ def finish_share(course: str, course_dir: Path, year: int, closing: dict, older:
 # The staged copy's folder, so a putting back removes nothing named otherwise.
 STAGING_PREFIX = "plantoir-plans-"
 PROCESSES = Path("/proc")
+# The working folder's own copy, as its launcher names it on Windows.
+THIS_PROGRAM = os.path.abspath(__file__)
 
 
 class NotPutBack(Exception):
@@ -1402,20 +1405,40 @@ def words_of_windows_command(command_line: str) -> list:
         return []
 
 
-def what_is_left_on_windows(course: str, staging: str | None, other_work_too: bool = False) -> list:
+def runs_this_very_program(words: list) -> bool:
+    """Whether a Windows command runs this working folder's own copy of
+    share_plan.py. Windows' list is the whole computer's, and another working
+    folder may hold the same course; the launcher names the program by its
+    full path in the folder's .toolchain. Any other spelling is a no."""
+    own = ntpath.normcase(ntpath.normpath(THIS_PROGRAM))
+    for word in words[:3]:
+        if word.endswith("share_plan.py"):
+            return ntpath.normcase(ntpath.normpath(word)) == own
+    return False
+
+
+def what_is_left_on_windows(course: str, staging: str | None, other_work_too: bool = False) -> dict:
     """The same processes from Windows' own list (stop_preview's reader,
-    empty on any other platform). The app ends the whole tree before it
-    starts a putting back, so this finds what outlived that, or outlived the
-    app itself. The list has no working folders: wrangler is known by the
-    staged folder in its command line."""
+    empty on any other platform), each with when it started. The app ends the
+    whole tree before it starts a putting back, so this finds what outlived
+    that, or outlived the app itself. The list has no working folders:
+    wrangler is known by the staged folder in its command line, whose name is
+    random for each share. NotPutBack when the list could not be read."""
+    if staging and not ntpath.basename(staging).startswith(STAGING_PREFIX):
+        staging = None
+    try:
+        listed = stop_preview.read_windows_processes()
+    except stop_preview.ProcessListUnreadable as error:
+        raise NotPutBack("what is still running could not be read") from error
     processes = {}
-    for process in stop_preview.read_windows_snapshot():
+    for process in listed:
         if process["pid"] != os.getpid():
             processes[process["pid"]] = process
     left = set()
     for number, process in processes.items():
         command_line = process["commandLine"]
-        if is_a_share_of(words_of_windows_command(command_line), course, other_work_too):
+        words = words_of_windows_command(command_line)
+        if runs_this_very_program(words) and is_a_share_of(words, course, other_work_too):
             left.add(number)
         elif staging and stop_preview.command_names_directory(command_line, staging):
             left.add(number)
@@ -1428,19 +1451,23 @@ def what_is_left_on_windows(course: str, staging: str | None, other_work_too: bo
                 continue
             # Windows keeps the number of a parent that has gone, and gives
             # numbers out again: a process older than its "parent" is not
-            # its child, and is never ended.
-            if process["started"] < processes[parent]["started"]:
+            # its child, and is never ended. Nor is one when Windows does not
+            # say when either began (0).
+            started = process["started"]
+            parent_started = processes[parent]["started"]
+            if started <= 0 or parent_started <= 0 or started < parent_started:
                 continue
             left.add(number)
             found_more = True
-    return sorted(left)
+    return {number: processes[number]["started"] for number in sorted(left)}
 
 
-def what_is_left_of_the_share(course: str, staging: str | None, other_work_too: bool = False) -> list:
+def what_is_left_of_the_share(course: str, staging: str | None, other_work_too: bool = False) -> dict:
     """The processes of a stopped share still running in this builder: the
     program itself, all it started, and anything still working in its staged
     folder (wrangler, once its parent has gone). Windows has no /proc: its
-    own process list is read instead."""
+    own process list is read instead, and only there is each one's value when
+    it started, None here."""
     try:
         names = os.listdir(PROCESSES)
     except OSError:
@@ -1469,7 +1496,7 @@ def what_is_left_of_the_share(course: str, staging: str | None, other_work_too: 
             if parent in left and number not in left:
                 left.add(number)
                 found_more = True
-    return sorted(left)
+    return dict.fromkeys(sorted(left))
 
 
 def end_what_is_left(course: str, staging: str | None, other_work_too: bool = False) -> None:
@@ -1480,9 +1507,11 @@ def end_what_is_left(course: str, staging: str | None, other_work_too: bool = Fa
             return
         if now() - start >= PUT_BACK_PATIENCE_SECONDS:
             raise NotPutBack("the stopped share is still running")
-        for number in left:
-            # Windows has no SIGKILL; ending a process there is final anyway.
-            stop_preview.stop_one(number, getattr(signal, "SIGKILL", signal.SIGTERM))
+        for number, started in left.items():
+            if started is None:
+                stop_preview.stop_one(number, getattr(signal, "SIGKILL", signal.SIGTERM))
+            else:
+                stop_preview.stop_the_one_listed(number, started)
         sleep(0.1)
 
 

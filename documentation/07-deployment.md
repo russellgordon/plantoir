@@ -2423,7 +2423,12 @@ alone does not reach it: measured 2026-12-23, #992, so after every stop the
 app runs `deploy.sh <CODE> --plans --put-back`, which ends what is left of the
 share and puts the address, the password protection and the marker back as they
 were, or finishes a share already past its point of no return:
-`unitPlanning.share.stopPutsBack`); a share killed outright
+`unitPlanning.share.stopPutsBack`. On Windows the list of processes is the
+whole computer's, so it ends only what runs this working folder's own
+`share_plan.py`, what that started, and what names the share's own staged
+folder, each checked against its start time as it is ended; when Windows does
+not give the list, nothing is ended and nothing is put back until a later
+try); a share killed outright
 leaves its folder, which the next share removes (only a folder named
 `plan_cred.` and six letters or digits, older than ten minutes). The app's
 password sheet sends a plan's password exactly as typed, as the command line

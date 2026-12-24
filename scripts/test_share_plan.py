@@ -241,9 +241,9 @@ class ShareTestCase(unittest.TestCase):
             self.addCleanup(setattr, share_plan, name, original)
         # Never this computer's own processes: a putting back here is of an
         # invented share, and reading Windows' list takes about a second.
-        original_list = share_plan.stop_preview.read_windows_snapshot
-        share_plan.stop_preview.read_windows_snapshot = lambda: []
-        self.addCleanup(setattr, share_plan.stop_preview, "read_windows_snapshot", original_list)
+        original_list = share_plan.stop_preview.read_windows_processes
+        share_plan.stop_preview.read_windows_processes = lambda: []
+        self.addCleanup(setattr, share_plan.stop_preview, "read_windows_processes", original_list)
         original_remake = share_plan.deploy.cloudflare_api
         share_plan.deploy.cloudflare_api = self.cloudflare.api
         self.addCleanup(setattr, share_plan.deploy, "cloudflare_api", original_remake)
@@ -1909,7 +1909,8 @@ class PutBackTests(PutBackTestCase):
         original = share_plan.PROCESSES
         self.addCleanup(setattr, share_plan, "PROCESSES", original)
         share_plan.PROCESSES = processes
-        self.assertEqual(share_plan.what_is_left_of_the_share("SNC2D", "/tmp/plantoir-plans-abc"), [11, 12, 13, 14])
+        self.assertEqual(share_plan.what_is_left_of_the_share("SNC2D", "/tmp/plantoir-plans-abc"),
+                         {11: None, 12: None, 13: None, 14: None})
 
     def never_proved(self):
         """The address goes on giving any other answer than this share's."""
@@ -1977,10 +1978,33 @@ class PutBackTests(PutBackTestCase):
         self.stop_a_share("removePassword", "duringTheUpload")
         original = share_plan.what_is_left_of_the_share
         self.addCleanup(setattr, share_plan, "what_is_left_of_the_share", original)
-        share_plan.what_is_left_of_the_share = lambda course, staging, other_work_too=False: [2 ** 30]
+        share_plan.what_is_left_of_the_share = lambda course, staging, other_work_too=False: {2 ** 30: None}
         status, text = self.run_share("--put-back")
         self.assertEqual(status, 1)
         self.assertIn("notPutBack", text)
+
+    def test_a_list_windows_does_not_give_is_never_called_put_back(self):
+        """Not knowing what still runs is not "nothing runs": the website, the
+        marker and the record are left for a later try."""
+        self.share_before("protected")
+        self.stop_a_share("removePassword", "duringTheUpload")
+        original = share_plan.PROCESSES
+        self.addCleanup(setattr, share_plan, "PROCESSES", original)
+        share_plan.PROCESSES = self.tmp / "no proc"
+        reader = share_plan.stop_preview.read_windows_processes
+
+        def unreadable():
+            raise share_plan.stop_preview.ProcessListUnreadable()
+
+        share_plan.stop_preview.read_windows_processes = unreadable
+        record = self.before_file().read_bytes()
+        status, text = self.run_share("--put-back")
+        self.assertEqual(status, 1, text)
+        self.assertIn(share_plan.share_words()["words"]["notPutBackTitle"], text)
+        self.assertIn(" notPutBack ", text)
+        self.assertEqual(self.before_file().read_bytes(), record)
+        share_plan.stop_preview.read_windows_processes = reader
+        self.assertEqual(self.run_share("--put-back")[0], 0, "the next try does it")
 
     def test_the_file_beside_the_marker_holds_no_secret(self):
         self.share_before("open")
@@ -2000,17 +2024,54 @@ class EndingWhatIsLeftOnWindowsTests(unittest.TestCase):
     own list is read on Windows."""
 
     COURSE = "ZZZ9Z"
-    SCRIPT = r'"C:\Program Files\Plantoir\python.exe" -u "C:\Program Files\Plantoir\scripts\share_plan.py" --host-os windows'
+    PYTHON = r'"C:\Program Files\Plantoir\python.exe" -u '
+    PROGRAM = r"C:\Users\T Smith\Courses 2026\.toolchain\scripts\share_plan.py"
+    SCRIPT = PYTHON + f'"{PROGRAM}" --host-os windows'
 
     def setUp(self):
+        original_program = share_plan.THIS_PROGRAM
+        self.addCleanup(setattr, share_plan, "THIS_PROGRAM", original_program)
+        self.program_as_loaded = original_program
+        share_plan.THIS_PROGRAM = self.PROGRAM
         original = share_plan.PROCESSES
         self.addCleanup(setattr, share_plan, "PROCESSES", original)
         share_plan.PROCESSES = Path("/definitely/not/here")
 
     def give_list(self, reader):
-        original = share_plan.stop_preview.read_windows_snapshot
-        self.addCleanup(setattr, share_plan.stop_preview, "read_windows_snapshot", original)
-        share_plan.stop_preview.read_windows_snapshot = reader
+        original = share_plan.stop_preview.read_windows_processes
+        self.addCleanup(setattr, share_plan.stop_preview, "read_windows_processes", original)
+        share_plan.stop_preview.read_windows_processes = reader
+
+    def left(self, staging=None, other_work_too=False):
+        return list(share_plan.what_is_left_of_the_share(self.COURSE, staging, other_work_too))
+
+    def open_started(self, processes):
+        """Stands in for Windows' own handles: {process: when it started}."""
+        class Opened:
+            def __init__(self, process, started):
+                self.process = process
+                self.when = started
+
+            def started(self):
+                return self.when
+
+            def end(self):
+                self.process.kill()
+                self.process.wait()
+                return True
+
+            def close(self):
+                pass
+
+        def open_one(number):
+            for process, started in processes.items():
+                if process.pid == number:
+                    return Opened(process, started)
+            return None
+
+        original = share_plan.stop_preview.open_windows_process
+        self.addCleanup(setattr, share_plan.stop_preview, "open_windows_process", original)
+        share_plan.stop_preview.open_windows_process = open_one
 
     def process(self, number, parent, command_line, started):
         return {"pid": number, "ppid": parent, "name": "", "commandLine": command_line, "cwd": "", "started": started}
@@ -2043,12 +2104,75 @@ class EndingWhatIsLeftOnWindowsTests(unittest.TestCase):
             self.process(os.getpid(), 11, "python", 500),
         ]
         self.give_list(lambda: listed)
-        self.assertEqual(share_plan.what_is_left_of_the_share(self.COURSE, staging), [11, 12, 13, 15, 16])
-        self.assertEqual(share_plan.what_is_left_of_the_share(self.COURSE, None), [11, 12, 13])
+        self.assertEqual(self.left(staging), [11, 12, 13, 15, 16])
+        self.assertEqual(self.left(), [11, 12, 13])
+        # A record that names any other folder as the staged one ends nothing.
+        self.assertEqual(self.left(r"C:\Users\T Smith\AppData\Local\Temp"), [11, 12, 13])
         # After a Cancel, a Stop Sharing and a Change Password count too
         # (#1153); a putting back never does.
-        self.assertEqual(share_plan.what_is_left_of_the_share(self.COURSE, None, other_work_too=True),
-                         [11, 12, 13, 31, 32, 33])
+        self.assertEqual(self.left(other_work_too=True), [11, 12, 13, 31, 32, 33])
+
+    def test_the_same_course_in_another_working_folder_is_left_alone(self):
+        """Windows' list is the whole computer's: last year's folder and this
+        year's may both hold the course (review H1)."""
+        others = [
+            r"C:\Users\T Smith\Courses 2027\.toolchain\scripts\share_plan.py",
+            r"C:\Users\T Smith\Courses 2026\scripts\share_plan.py",
+            r"C:\Users\T Smith\Old\Courses 2026\.toolchain\scripts\share_plan.py",
+            "share_plan.py",
+        ]
+        listed = []
+        for index, program in enumerate(others):
+            number = 100 + index * 10
+            for offset, option in enumerate(("", " --stop", " --new-password-waiting")):
+                listed.append(self.process(number + offset, 1,
+                                           f'{self.PYTHON}"{program}" --course ZZZ9Z{option}', 200))
+            listed.append(self.process(number + 5, number, "node wrangler.js", 300))
+        self.give_list(lambda: listed)
+        self.assertEqual(self.left(), [])
+        self.assertEqual(self.left(other_work_too=True), [])
+        # This folder's own, however its letters and slashes are written.
+        listed.append(self.process(11, 1, self.PYTHON
+                                   + '"c:/users/t smith/courses 2026/.toolchain/scripts/share_plan.py" --course ZZZ9Z',
+                                   200))
+        self.assertEqual(self.left(other_work_too=True), [11])
+
+    def test_the_running_program_is_what_this_folder_is_known_by(self):
+        self.assertEqual(self.program_as_loaded, str(REPOSITORY / "scripts" / "share_plan.py"))
+
+    def test_an_unknown_start_time_makes_nobody_a_child(self):
+        self.give_list(lambda: [
+            self.process(11, 1, self.SCRIPT + " --course ZZZ9Z", 0),
+            self.process(12, 11, "a stranger", 100),
+        ])
+        self.assertEqual(self.left(), [11])
+        self.give_list(lambda: [
+            self.process(11, 1, self.SCRIPT + " --course ZZZ9Z", 100),
+            self.process(12, 11, "a stranger", 0),
+        ])
+        self.assertEqual(self.left(), [11])
+
+    def test_a_number_given_out_again_before_the_kill_ends_nobody(self):
+        """The list named the share; by the kill its number is another
+        program's, or Windows will not say when it began."""
+        stranger = self.start("-c", "import time; time.sleep(120)")
+        lists = []
+
+        def listed_started(started):
+            def reader():
+                lists.append(1)
+                if len(lists) > 1:
+                    return []
+                return [self.process(stranger.pid, 1, self.SCRIPT + " --course ZZZ9Z", started)]
+            return reader
+
+        a_second = 10_000_000
+        for in_the_list, at_the_kill in ((a_second, 3 * a_second), (a_second, 0), (0, 0)):
+            lists.clear()
+            self.give_list(listed_started(in_the_list))
+            self.open_started({stranger: at_the_kill})
+            share_plan.end_what_is_left(self.COURSE, None)
+            self.assertIsNone(stranger.poll(), (in_the_list, at_the_kill))
 
     def test_a_course_code_with_a_space_is_one_word(self):
         words = share_plan.words_of_windows_command(self.SCRIPT + ' --course "ICS3U 2"')
@@ -2060,21 +2184,26 @@ class EndingWhatIsLeftOnWindowsTests(unittest.TestCase):
         share = self.start("-c", "import time; time.sleep(120)")
         started_by_it = self.start("-c", "import time; time.sleep(120)")
         unrelated = self.start("-c", "import time; time.sleep(120)")
+        # Its parent has gone, and the share was given that parent's number.
+        older = self.start("-c", "import time; time.sleep(120)")
 
         def running():
             listed = []
             if share.poll() is None:
-                listed.append(self.process(share.pid, 1, self.SCRIPT + " --course ZZZ9Z", 1))
+                listed.append(self.process(share.pid, 1, self.SCRIPT + " --course ZZZ9Z", 200))
             if started_by_it.poll() is None:
-                listed.append(self.process(started_by_it.pid, share.pid, "node", 2))
-            listed.append(self.process(unrelated.pid, 1, "node", 2))
+                listed.append(self.process(started_by_it.pid, share.pid, "node", 300))
+            listed.append(self.process(unrelated.pid, 1, "node", 300))
+            listed.append(self.process(older.pid, share.pid, "node", 100))
             return listed
 
         self.give_list(running)
+        self.open_started({share: 200, started_by_it: 300, unrelated: 300, older: 100})
         share_plan.end_what_is_left(self.COURSE, None)
         self.assertIsNotNone(share.poll())
         self.assertIsNotNone(started_by_it.poll())
         self.assertIsNone(unrelated.poll())
+        self.assertIsNone(older.poll())
 
     @unittest.skipUnless(os.name == "nt", "native Windows only")
     def test_a_real_tree_is_found_and_ended_on_windows(self):
@@ -2086,16 +2215,28 @@ class EndingWhatIsLeftOnWindowsTests(unittest.TestCase):
             "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
             "print(child.pid, flush=True)\n"
             "time.sleep(120)\n", encoding="utf-8")
+        # The same course, shared from another working folder.
+        other_script = folder / "another folder" / "share_plan.py"
+        other_script.parent.mkdir()
+        shutil.copyfile(script, other_script)
+        other = self.start(str(other_script), "--course", self.COURSE)
+        other_child = int(other.stdout.readline())
+        self.addCleanup(share_plan.stop_preview.stop_one, other_child)
+        share_plan.THIS_PROGRAM = str(script)
         share = self.start(str(script), "--course", self.COURSE)
         child = int(share.stdout.readline())
-        left = share_plan.what_is_left_of_the_share(self.COURSE, None)
+        left = self.left()
         self.assertIn(share.pid, left)
         self.assertIn(child, left)
+        self.assertNotIn(other.pid, left)
+        self.assertNotIn(other_child, left)
         share_plan.end_what_is_left(self.COURSE, None)
         self.assertIsNotNone(share.wait(timeout=30))
         still_running = [process["pid"] for process in share_plan.stop_preview.read_windows_snapshot()]
         self.assertGreater(len(still_running), 5)
         self.assertNotIn(child, still_running)
+        self.assertIsNone(other.poll())
+        self.assertIn(other_child, still_running)
 
 
 class OtherPlanWorkPutBackTests(PutBackTestCase):

@@ -50,6 +50,7 @@ documentation/03-launcher-scripts.md.
 """
 
 import argparse
+import ctypes
 import json
 import os
 import signal
@@ -389,9 +390,29 @@ def read_proc_snapshot(proc_root: Path = Path("/proc")) -> list:
     return snapshot
 
 
+class ProcessListUnreadable(Exception):
+    """Windows did not give its process list, which is not "nothing runs"."""
+
+
 def read_windows_snapshot(timeout: float = 15.0) -> list:
     """
+    The process list on native Windows, empty (with a warning) when it could
+    not be read. For a caller that must tell the two apart, see
+    `read_windows_processes`.
+    """
+    try:
+        return read_windows_processes(timeout)
+    except ProcessListUnreadable as error:
+        because = f" ({error})" if str(error) else ""
+        print(f"WARNING: could not read the list of running processes{because}; "
+              f"nothing was stopped.")
+        return []
+
+
+def read_windows_processes(timeout: float = 15.0) -> list:
+    """
     The process list on native Windows, via `Get-CimInstance Win32_Process`.
+    Raises `ProcessListUnreadable` when Windows does not give it.
 
     Windows has no `/proc`, and the one field the rule would most like — the
     working directory — is not exposed by `Win32_Process` at all. That costs
@@ -420,9 +441,12 @@ def read_windows_snapshot(timeout: float = 15.0) -> list:
       machine anyone tests on.
     * **stdin closed, and a timeout.** This runs under ConPTY when the app
       drives it; a child that reads stdin, or a wedged WMI, would otherwise
-      hang the publish rather than delay it. On timeout it returns nothing
-      and says so — a publish that races is better than a publish that never
-      finishes, and the caller then writes no trail line, which is honest.
+      hang the publish rather than delay it. On timeout `read_windows_snapshot`
+      returns nothing and says so — a publish that races is better than a
+      publish that never finishes, and the caller then writes no trail line,
+      which is honest.
+    * **An empty list is an unreadable one.** This program is always running,
+      and a WMI that fails inside `@(...)` prints `[]` and may still exit 0.
     * **`CommandLine` is null for system processes**, and becomes `""`.
     """
     if os.name != "nt":
@@ -443,17 +467,15 @@ def read_windows_snapshot(timeout: float = 15.0) -> list:
             [powershell, "-NoProfile", "-NonInteractive", "-Command", query],
             stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
     except (subprocess.TimeoutExpired, OSError) as error:
-        print(f"WARNING: could not read the list of running processes ({error}); "
-              f"nothing was stopped.")
-        return []
+        raise ProcessListUnreadable(str(error)) from error
     if finished.returncode != 0:
-        print("WARNING: could not read the list of running processes; nothing was stopped.")
-        return []
+        raise ProcessListUnreadable()
     try:
         listed = json.loads(finished.stdout.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
-        print("WARNING: could not read the list of running processes; nothing was stopped.")
-        return []
+    except (UnicodeDecodeError, ValueError) as error:
+        raise ProcessListUnreadable() from error
+    if not listed or not isinstance(listed, list):
+        raise ProcessListUnreadable()
 
     snapshot = []
     for process in listed:
@@ -521,6 +543,76 @@ def stop_one(pid: int, signum=None) -> bool:
         return True
     except OSError:
         return False
+
+
+# How far apart two readings of one process's start may be, in Windows' own
+# 100 ns ticks: Win32_Process gives it more coarsely than GetProcessTimes. A
+# number given out again belongs to a process begun after the list was read.
+SAME_START_TICKS = 10_000
+
+
+class WindowsProcess:
+    """One running Windows process, held open: while it is, Windows cannot
+    give its number to another, so what is read of it is of what is ended."""
+
+    def __init__(self, kernel, handle):
+        self.kernel = kernel
+        self.handle = handle
+
+    def started(self) -> int:
+        """When it began, as `started` in the list; 0 when Windows does not say."""
+        times = [ctypes.c_ulonglong(0) for _ in range(4)]
+        if not self.kernel.GetProcessTimes(self.handle, *[ctypes.byref(time_read) for time_read in times]):
+            return 0
+        return times[0].value
+
+    def end(self) -> bool:
+        return bool(self.kernel.TerminateProcess(self.handle, 1))
+
+    def close(self) -> None:
+        self.kernel.CloseHandle(self.handle)
+
+
+def open_windows_process(pid: int):
+    """The process with this number now, or None when it has gone, may not be
+    ended by this user, or this is not Windows."""
+    if os.name != "nt":
+        return None
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    kernel.GetProcessTimes.argtypes = [ctypes.c_void_p] + [ctypes.POINTER(ctypes.c_ulonglong)] * 4
+    kernel.GetProcessTimes.restype = ctypes.c_int
+    kernel.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    kernel.TerminateProcess.restype = ctypes.c_int
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    kernel.CloseHandle.restype = ctypes.c_int
+    # PROCESS_TERMINATE and PROCESS_QUERY_LIMITED_INFORMATION, nothing more.
+    handle = kernel.OpenProcess(0x0001 | 0x1000, 0, pid)
+    if not handle:
+        return None
+    return WindowsProcess(kernel, handle)
+
+
+def stop_the_one_listed(pid: int, started: int) -> bool:
+    """
+    End a process of Windows' list only if its number is still that
+    process's. The list takes about a second to read, and a number freed
+    meanwhile may be another program's. A start time nobody knows proves
+    nothing, so nothing is ended. True if it was asked.
+    """
+    if started <= 0:
+        return False
+    process = open_windows_process(pid)
+    if process is None:
+        return False
+    try:
+        started_now = process.started()
+        if started_now <= 0 or abs(started_now - started) > SAME_START_TICKS:
+            return False
+        return process.end()
+    finally:
+        process.close()
 
 
 def stop_pids(pids, insist_after: float = 1.0) -> int:
