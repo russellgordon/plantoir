@@ -234,7 +234,7 @@ end;
 // "by hand" and the next launch would discard the marker with no line at all.
 function UpdatedByItselfMarker: String;
 begin
-  Result := ExpandConstant('{localappdata}\Plantoir\installed-by-its-own-updater.txt');
+  Result := AddBackslash(RunningWorkStateFolder) + 'installed-by-its-own-updater.txt';
 end;
 
 // contracts/toolchain.json, windowsNodeVcRuntime.agreeing (#1018): the record
@@ -286,7 +286,7 @@ begin
   end;
   if (CurStep = ssPostInstall) and IsUpdate then
   begin
-    ForceDirectories(ExpandConstant('{localappdata}\Plantoir'));
+    ForceDirectories(RunningWorkStateFolder);
     SaveStringToFile(UpdatedByItselfMarker, '{#AppVersion}', False);
   end;
 end;

@@ -15997,9 +15997,21 @@ event's `carries` in `shared-rules.json` was widened to say so. **From 1.9.3
 on the app also passes `/LOG=`** to `installer-<UTC time>.log` in its Logs
 folder, keeping that one and the one before (`AppUpdates.NextInstallerLog`);
 this helps updates FROM 1.9.3 only. The log holds paths and the image names
-it waited for, never a command line (a deploy's can name an account), and it
-is not in the problem report; if it ever joins it, `LogRedactor`'s rules
-apply.
+it waited for, never a command line (a deploy's can name an account).
+
+**The installer's log in a problem report (#781, Russell, 2026-11-13).** The
+report carries the newest one, only when it is under 30 days old, under its own
+file name, through `LogRedactor` as the trail goes, and lists it as "What the
+installer did the last time Plantoir was updated" (ruling 148) only when it is
+there. `InstallerLogForReport` counts what Inno writes once per file (a file
+entry that went as usual, a deletion) and writes "-- File entry -- (2,301)" in
+its place; an entry with any line that is not usual keeps all of them, the last
+deletion of a run is kept because a failure is the line after it, and a line it
+does not know is kept. A log alone does not make a report where there was
+nothing else to say. Windows only: the mac's updater is Sparkle.
+
+`installed-by-its-own-updater.txt` is in the same state folder as the other
+markers since #781, so a redirected copy finds its own.
 
 **What cannot be closed, and what is partly closed now.** The last look is at
 `ssInstall`, milliseconds before `[InstallDelete]`. Work that starts AFTER
