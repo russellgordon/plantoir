@@ -70,6 +70,37 @@ public sealed class LocalSiteGuard
             [".txt"] = "text/plain", [".json"] = "application/json",
         };
 
+    /// <summary>
+    /// The plans' header (defence in depth beside scripts off): their own
+    /// pages, stylesheets, fonts and pictures, from the host alone. Sent on
+    /// HTML only: on a PDF's own response <c>object-src 'none'</c> could stop
+    /// Chromium's viewer drawing it (790 plan review L3).
+    /// </summary>
+    /// <remarks>
+    /// <para><c>default-src 'none'</c> first, so a kind of request the policy
+    /// does not name (one that only falls back to <c>default-src</c>, such as
+    /// a prefetch, or a fetch directive Chromium adds later) is refused: the
+    /// policy fails closed. Then each kind a plan uses, named. Styles allow
+    /// <c>'unsafe-inline'</c>, because a plan's page may carry <c>style=</c>
+    /// attributes. Pinned by <c>GuardedSiteTests.AKindThePolicyDoesNotNameIsRefused</c>.</para>
+    ///
+    /// <para><b>What was measured, and what was first got wrong.</b> 790b's
+    /// first probe saw a clicked link raise no navigation under
+    /// <c>default-src 'self'</c> and concluded that a <c>default-src</c> stops
+    /// a click, so the first shipped policy had none. That was wrong (790b's
+    /// implementation review, M1, with the same probe): <c>default-src 'self'</c>
+    /// has no <c>'unsafe-inline'</c> for styles, the probe's links were placed
+    /// by inline styles, so they collapsed and the click at their old place hit
+    /// nothing. A page policy does not govern navigation: with
+    /// <c>default-src 'self'; style-src 'self' 'unsafe-inline'</c> both a web
+    /// link and a link inside the plan navigated, and with this policy too.</para>
+    /// </remarks>
+    public const string PlansContentSecurityPolicy =
+        "default-src 'none'; "
+        + "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; "
+        + "manifest-src 'none'; connect-src 'none'; img-src 'self' data:; font-src 'self' data:; "
+        + "style-src 'self' 'unsafe-inline'; frame-src 'self'; media-src 'self'";
+
     private readonly ILocalFiles _files;
 
     public LocalSiteGuard(string root, string host, IReadOnlyDictionary<string, string> contentTypes, ILocalFiles? files = null)
