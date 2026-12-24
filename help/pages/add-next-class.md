@@ -117,4 +117,4 @@ The copy of the course that Plantoir saved first is in its list of backups. See 
 - **The answer says nothing was copied, because a page is already where the copy would go.** The same rule applies to a copy. Look in the section's All Classes folder for the page it names.
 - **The answer says the class was not copied, because the copy could not be made hidden.** Plantoir cannot read the settings at the top of the class you chose for certain. It will not make a copy that students might see before you have written it. Open that class in Obsidian and look at the settings at its top. See [Which classes see a page](page:page-settings).
 - **The answer says a rename stopped part way and nothing was changed.** Finish the rename in the course's settings, then add the class again.
-- **The new page is not in the preview.** It is unpublished. Publish it first.
+- **The new page is not in the preview.** It is hidden. Publish it first.
