@@ -296,7 +296,7 @@ take_verify_lock
 _ran_by_name_list="/tmp/verify_ran_by_name.list"
 : >"$_ran_by_name_list"
 ran_by_name() { printf '%s\n' "$1" >>"$_ran_by_name_list"; printf '%s' "$1"; }
-tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
+tests_run_by_name_later="test_build_site_domain_resolution.py test_build_site_page_changes_report.py test_class_folder.py test_coverage_tab.py test_dates_follow_the_class.py test_folder_titles.py test_front_page_lines_resolve.py test_front_page_title_repair.py test_graded_folders.py test_grove_colours.py test_links_checklist.py test_links_into_hidden_pages.py test_netlify_paths.py test_page_sources.py test_published_pages_record.py test_raw_html_pages.py test_social_card_fonts.py test_steady_dates.py test_unreadable_page_settings.py"
 # A run line that hands python3 a scripts/test_*.py without ran_by_name would
 # be missing from the list, so the discovery would run that file a second
 # time (#1052). Comment, echo, printf, pass and fail lines are left out. The
@@ -1755,6 +1755,21 @@ if docker run --rm \
 else
   fail "folder titles: every titleQuoting case and the sweep read back as their names in the build's reader (scripts/test_folder_titles.py in the image, #506)"
   cat /tmp/verify_folder_titles_image_test.log
+fi
+
+# ---- pages with ordinary HTML in them, built by the image's Quartz (#1119) ----
+# hast-util-raw drives parse5 from the inside, so a version of either that the
+# other does not know stops the whole build on such a page, or drops words from
+# it, with every version check green. This builds the pages and reads them.
+echo ""
+echo "🔎 Checking that pages with ordinary HTML in them build and keep every word…"
+if docker run --rm \
+  --mount "$(bind_mount_argument "$(pwd)/scripts/test_raw_html_pages.py" /opt/scripts/test_raw_html_pages.py),readonly" \
+  "$DEV_TEST_IMAGE" python3 "/opt/scripts/$(ran_by_name test_raw_html_pages.py)" >/tmp/verify_raw_html_pages_test.log 2>&1; then
+  pass "a page with ordinary HTML in it (a div and a list, a comment, a details block, HTML in a table) builds and keeps every word (scripts/test_raw_html_pages.py in the image, #1119)"
+else
+  fail "a page with ordinary HTML in it stops the build or loses words (scripts/test_raw_html_pages.py in the image, #1119)"
+  cat /tmp/verify_raw_html_pages_test.log
 fi
 
 # ---- Grove Colours' two ids, with the image's Pillow (#891, #1052) ----
@@ -4342,16 +4357,20 @@ playground += "\n```swift run\n" + (gate / "13-prompt.swift").read_text(encoding
     "```swift run\nprint(\"hidden swift\")\n```\n", encoding="utf-8")
 # #567: Plain Code Fixture - named without "Runner", which the runner check
 # below refuses on any plantoir: error: line - holds a fence left open in a
-# list item and then a runnable Swift block. The build's fence reader reads
-# the Swift block as part of the open fence, so it is never compiled; the
-# site's parser closes that fence at the end of its list item and finds the
-# block, whose key is not in the build's list: plain code, a plantoir: error:
-# line, and ONE runnableCodeShownAsPlainCode folder problem from the site's
-# build (siteHealth.checks). Swift because this site carries Python's engine,
-# which would run a Python block there anyway.
+# list item and then a runnable Swift block. The </kbd> alone on its line, with
+# no empty line before the list, is what makes the build and the site differ:
+# the site's parser is irregular after such a tag, so the build reads the page
+# with its plain walk (markdown_code.fenced_blocks_the_site_shows, #937), which
+# takes the Swift block as part of the open fence, and it is never compiled.
+# Without the tag the build ends that fence with its list item, as the site
+# does, and the block simply runs. The site finds the block, whose key is not
+# in the build's list: plain code, a plantoir: error: line, and ONE
+# runnableCodeShownAsPlainCode folder problem from the site's build
+# (siteHealth.checks). Swift because this site carries Python's engine, which
+# would run a Python block there anyway.
 (course / "Plain Code Fixture.md").write_text(
     "---\ntitle: Plain Code Fixture\ncodeRunner: true\n---\nA fence left open (plantoir-plain-code-567).\n\n"
-    "- step one\n  ```python\n  print(1)\n- step two\n\n"
+    "Press <kbd>Tab\n</kbd>\n- step one\n  ```python\n  print(1)\n- step two\n\n"
     "```swift run\nprint(\"plain code 567\")\n```\n", encoding="utf-8")
 # #583: live input. Live Plain Link: a plain page linking to the Runner
 # Playground (the site's own link across the isolation line, one way); Live
@@ -6457,7 +6476,7 @@ if "@media screen{:root .plantoir-text-wrap pre:not(.plantoir-flowing)>code{whit
     problems.append("index.css lacks the screen-only pre-wrap rule")
 # #759: the copy button raised over the lines, inside an isolated block. How
 # a pointer reaches it is browser-checks/text_wrap.mjs step 8; this is the rule.
-if not re.search(r"@media screen\{[^@]*:root \.plantoir-text-wrap pre:not\(\.plantoir-flowing\)\{isolation:isolate\}:root \.plantoir-text-wrap pre:not\(\.plantoir-flowing\)>\.clipboard-button\{z-index:1\}", css):
+if not re.search(r"@media screen\{[^@]*:root \.plantoir-text-wrap pre:not\(\.plantoir-flowing\)\{isolation:isolate\}:root \.plantoir-text-wrap pre:not\(\.plantoir-flowing\)>\.clipboard-button\{z-index:1\}\}", css):
     problems.append("index.css lacks the screen-only rule that raises the copy button over a wrapped block's lines (#759)")
 for problem in problems:
     print("   " + problem)
@@ -6713,6 +6732,12 @@ if [[ -n "$PRINT_CHROME" && -x "$PRINT_CHROME" ]] \
   cp -Rc "$SITE_PUBLIC/." "$GEOGEBRA_SITE/" 2>/dev/null || cp -R "$SITE_PUBLIC/." "$GEOGEBRA_SITE/"
   rm -f "$GEOGEBRA_SITE/_headers"
   (cd scripts && python3 -c 'import sys; from pathlib import Path; import isolation_headers, netlify_badge; site = Path(sys.argv[1]); isolation_headers.publish_headers(site, "netlify", printer=lambda line: None); netlify_badge.write_netlify_headers_file(site)' "$GEOGEBRA_SITE") >/tmp/verify_geogebra_applet.log 2>&1 || true
+  if run_check node browser-checks/lib/test_real_press.mjs "$PRINT_CHROME" >/tmp/verify_real_press.log 2>&1; then
+    pass "the browser checks' press: a real pointer presses a control it can reach, and refuses one covered, greyed out, not drawn, off the window or missing, each of which a scripted click hides (browser-checks/lib/test_real_press.mjs, #761)"
+  else
+    fail "the browser checks' press reaches a control no pointer could, or misses one it can (browser-checks/lib/test_real_press.mjs, #761)"
+    cat /tmp/verify_real_press.log
+  fi
   if run_check node browser-checks/lib/test_refused_sketch.mjs >/tmp/verify_refused_sketch.log 2>&1; then
     pass "the GeoGebra check's refused-file wait: words said 25 s and 60 s after the press heard, a press that missed made once more and said, a page silent past its own limit told from a press that never landed (browser-checks/lib/test_refused_sketch.mjs, #819)"
   else

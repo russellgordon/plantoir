@@ -47,6 +47,9 @@ struct FailureExplainer {
         if let reason = connectionExplanation(in: output) {
             return reason
         }
+        if let trouble = BuilderTrouble.reading(output) {
+            return trouble.explanation(for: .other)
+        }
         if let reason = tokenRefusedExplanation(in: output) {
             return reason
         }

@@ -147,6 +147,11 @@ y = -x + 4
 - Colours: black and white follow the reader's theme; other colours are
   drawn as written. Prefer `red`, `orange`, `teal` to pure `blue`, which is
   dim on a dark page.
+- A colour that marks a term and its part of an area drawing follows
+  `plantoir-handouts` section 16: pale blue, pale orange and pale green each
+  mean one thing, and every part keeps its label. Write a label that sits on
+  a pale tint in a dark grey of its own (`text=black!80`): plain black turns
+  light in dark appearance, and would be hard to read there.
 - Use 1 unit = 1 cm and keep a diagram about 6-12 units wide.
 
 ## 4. Worked patterns (paste, then change the numbers)

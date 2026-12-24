@@ -341,6 +341,9 @@ publishing.
 - On a page about graphs or figures, make at least one question SHOW one -
   graphs as the choices, or a graph in the explanation (section 4) - so the
   check asks students to read a graph, not only to manipulate an equation.
+- A practice set is sized by the amount and difficulty of its work, never by
+  its length on the page: some routine practice of the day's idea, then
+  questions that climb in difficulty.
 - Short answers with a few accepted forms; check a numeric answer is not
   rejected for an equivalent form a student would reasonably type.
 

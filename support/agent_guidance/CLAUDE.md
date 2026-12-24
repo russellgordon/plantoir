@@ -52,6 +52,12 @@ matches the task before writing:
   (`.claude/skills/plantoir-quizzes/SKILL.md`) - the ` > [!quiz] ` callout
   for every kind, how answers are checked, shuffling, and graphs and code
   inside questions.
+- **An app running, shown on a page** - "what the finished game looks like",
+  a screenshot of the running program, a short video of the app: the
+  `plantoir-app-recordings` skill
+  (`.claude/skills/plantoir-app-recordings/SKILL.md`) - on a Mac, a still or
+  a silent video of the app's window alone, made from the code students will
+  have. It drives the teacher's screen, so it asks first.
 - **Planning a unit** - "plan the next unit", a thread or a module, a
   calendar across my sections, a colleague teaching the same unit on other
   dates, lesson cards, assessment drafts, a curriculum correlation, or

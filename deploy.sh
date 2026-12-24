@@ -1820,6 +1820,12 @@ KEEP_REPLACED_IN=""
 # a section's first deploy stands in for the class site. deploy.py uploads
 # it to the section's recorded website and nothing is built or recorded.
 ONE_PAGE=""
+# --report-preflight-changes <file> (#1097), Plantoir's own use: a rebuild this
+# deploy makes, here or in deploy.py, writes nothing inside the course and
+# writes what it would have changed to that file (preview.sh's flag, passed
+# on), so the app makes it part of the deploy's one step. A deploy typed in
+# Terminal passes none, and its rebuild writes in the course as before.
+REPORT_PREFLIGHT_CHANGES=""
 TARGET="netlify"
 # Whether --target was typed. Without it, and without --to-folder, the
 # destination comes from the course's own settings (#668, below).
@@ -1880,6 +1886,12 @@ while [[ $# -gt 0 ]]; do
       ONE_PAGE="$2"; shift ;;
     --one-page=*)
       ONE_PAGE="${1#*=}" ;;
+    --report-preflight-changes)
+      if [[ $# -lt 2 || -z "$2" ]]; then echo "❌ Missing value for $1"; echo; usage; exit 1; fi
+      REPORT_PREFLIGHT_CHANGES="$2"; shift ;;
+    --report-preflight-changes=*)
+      REPORT_PREFLIGHT_CHANGES="${1#*=}"
+      if [[ -z "$REPORT_PREFLIGHT_CHANGES" ]]; then echo "❌ Missing value for ${1%%=*}"; echo; usage; exit 1; fi ;;
     --diagnose) DIAGNOSE="--diagnose" ;;
     --non-interactive) NON_INTERACTIVE="true" ;;
     --team|--team-slug)
@@ -2178,7 +2190,22 @@ if [[ "$PLANS_MODE" != "true" && "$TARGET_WAS_GIVEN" != "true" && -z "$TO_FOLDER
     exit 1
   fi
   the_one_saved_destination "$_kind" "$_path"
-  echo "🎯 Deploying to $(destination_words "$_kind"), as ${COURSE_CODE}'s settings say."
+  # Not for --reset-token or --logout, which deploy nothing (#914).
+  if [[ "$RESET_TOKEN" != "true" ]]; then
+    echo "🎯 Deploying to $(destination_words "$_kind"), as ${COURSE_CODE}'s settings say."
+  fi
+fi
+
+# --reset-token or --logout with a FOLDER destination is refused (#914, and
+# #799 on Windows; Russell's ruling 2026-11-13): a folder has nothing to sign
+# out of. The folder is a typed --to-folder, or the course's main saved
+# destination, the only one these flags look at (above). The sentence is
+# contracts/app-rules.json -> launcherFlags.deployExtras, "--logout" ->
+# refusedWithAFolder, word for word; scripts/test_deploy_sh_destination.py
+# compares them. Before this, the folder was copied and no token was cleared.
+if [[ "$RESET_TOKEN" == "true" && -n "$TO_FOLDER" ]]; then
+  echo "❌ A folder on this computer has no sign-in to clear, so nothing was deployed and nothing was cleared: to sign out of Netlify or Cloudflare, give --logout with --target netlify or --target cloudflare."
+  exit 1
 fi
 
 # >>> DEPLOY WHILE ITS SECTION DEPLOYS GUARD >>> — identical in deploy.sh and
@@ -2844,6 +2871,9 @@ if [[ -n "$_REBUILD_FOR" ]]; then
   esac
   _TOOLCHAIN_EXTRA=()
   if [[ "$NON_INTERACTIVE" == "true" ]]; then _TOOLCHAIN_EXTRA+=(--non-interactive); fi
+  if [[ -n "$REPORT_PREFLIGHT_CHANGES" ]]; then
+    _TOOLCHAIN_EXTRA+=(--report-preflight-changes "$REPORT_PREFLIGHT_CHANGES")
+  fi
   # The same image this run compares with, or the build would stamp another.
   if [[ -n "$OVERRIDE_IMAGE" ]]; then _TOOLCHAIN_EXTRA+=(--image "$OVERRIDE_IMAGE"); fi
   # `|| _rc=$?` for the reasons written at the preview rebuild below.
@@ -3056,6 +3086,9 @@ if [[ -n "$TO_FOLDER" ]]; then
     # script would then publish, successfully, against the wrong one.
     _PREVIEW_EXTRA=()
     if [[ "$NON_INTERACTIVE" == "true" ]]; then _PREVIEW_EXTRA+=(--non-interactive); fi
+    if [[ -n "$REPORT_PREFLIGHT_CHANGES" ]]; then
+      _PREVIEW_EXTRA+=(--report-preflight-changes "$REPORT_PREFLIGHT_CHANGES")
+    fi
     # `|| _rc=$?`, and BOTH halves of that are load-bearing under this script's
     # `set -euo pipefail` (line 2). Two wrong shapes were shipped here in turn,
     # so both are written down:
@@ -4445,6 +4478,16 @@ ensure_container_runtime() {
     return 0
   fi
 
+  # A Mac that can never run the builder is told at once, before anything is
+  # downloaded or waited for (GitHub #969): inside most virtual machines macOS
+  # says 0 here. The app reads the first line word for word, and says why
+  # (BuilderTrouble.swift). A Mac that gives no answer goes on as before.
+  if [[ "$(sysctl -n kern.hv_support 2>/dev/null || true)" == "0" ]]; then
+    echo "❌ This Mac can't run the website builder."
+    echo "   Open your working folder in Plantoir on another Mac."
+    exit 1
+  fi
+
   # Set when this run starts the builder's virtual machine; preview.sh's
   # reach check reads it (GitHub #234). The same line is in all three
   # launchers so that their copies of this function stay identical.
@@ -4465,8 +4508,11 @@ ensure_container_runtime() {
   else
     # The app's friendlyPhase matches "Starting the website builder" (#228).
     echo "▶️  Starting the website builder…"
+    # A refused start must not end the run here (`set -e` in setup.sh and
+    # deploy.sh): the wait and the restart below come next, then the words
+    # the app reads (GitHub #969).
     # shellcheck disable=SC2046  # deliberate word splitting: these are flags
-    colima start $(_colima_growth_flags)
+    colima start $(_colima_growth_flags) || true
   fi
 
   # The app's friendlyPhase matches "Waiting for the website builder" (#263).
@@ -4497,6 +4543,7 @@ ensure_container_runtime() {
   #   colima stop --force && colima start
   # then re-run this launcher. A teacher is told to restart, which is what
   # cleared the wedged builder in #225.
+  # The app reads this line word for word (BuilderTrouble.swift, #969).
   echo "❌ The website builder did not start."
   echo "   Restart this Mac, then try again."
   exit 1
@@ -6102,6 +6149,7 @@ docker exec $_EXEC_TTY \
   -e TARGET="${TARGET}" \
   -e CF_ACCOUNT="${CF_ACCOUNT}" \
   -e ONE_PAGE="${ONE_PAGE}" \
+  -e REPORT_PREFLIGHT_CHANGES="${REPORT_PREFLIGHT_CHANGES}" \
   -e PLANTOIR_PAGES_ALREADY_ASKED=1 \
   -e PAT_FILE="${DEPLOY_PAT_FILE}" \
   "$CONTAINER_NAME" \
@@ -6116,6 +6164,10 @@ docker exec $_EXEC_TTY \
     # The one page (#1071 D4c) as one word whatever its folder is called
     # (the builds folder is under "Application Support"), so never in opts.
     if [ -n "$ONE_PAGE" ]; then set -- --one-page "$ONE_PAGE"; else set --; fi;
+    # The report file (#1097) the same way: it is in the builds folder too.
+    if [ -n "$REPORT_PREFLIGHT_CHANGES" ]; then
+      set -- "$@" --report-preflight-changes "$REPORT_PREFLIGHT_CHANGES";
+    fi;
     # The course in double quotes: a code may carry one space ("AP CALC"),
     # and unquoted it reached deploy.py as two words (#378 review N1).
     if [ "$TARGET" = "cloudflare" ]; then

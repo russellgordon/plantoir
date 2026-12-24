@@ -173,9 +173,57 @@ class DeployShReadsTheSavedDestination(unittest.TestCase):
         self.assertIn("could not read where ICS3U deploys", said)
         self.assertNotIn(STOPPED_BEFORE_THE_BUILDER, said)
 
+    # -- #914: --logout and --reset-token with a folder destination --
+
+    def refused_with_a_folder(self):
+        for entry in contracts.section("app-rules", "launcherFlags")["deployExtras"]:
+            if entry["flag"] == "--logout":
+                return entry["refusedWithAFolder"]
+        self.fail("the contract has no --logout entry")
+
+    def test_signing_out_with_a_folder_destination_is_refused_in_the_contracts_words(self):
+        """The routes windows-app/test_launcher_rules.ps1 refuses. Each stops
+        before the builder, so before anything is copied and before the code
+        that clears a token. (`run_deploy` always gives --non-interactive.)"""
+        folder_course = {"course_code": "ICS3U", "deploy_target": "local_folder",
+                         "deploy_folder_path": "/nowhere/plantoir-914"}
+        beside_a_website = dict(folder_course, additional_deploy_targets=[{"type": "cloudflare_pages"}])
+        web_course = {"course_code": "ICS3U", "deploy_target": "cloudflare_pages"}
+        typed = ["--to-folder", "/nowhere/plantoir-914"]
+        for flag in ["--logout", "--reset-token"]:
+            for name, settings, flags in [
+                ("a typed folder", web_course, typed + [flag]),
+                ("a typed folder and a target", web_course, typed + ["--target", "cloudflare", flag]),
+                ("a course that deploys to a folder", folder_course, [flag]),
+                ("a folder first and a website also", beside_a_website, [flag]),
+            ]:
+                with self.subTest(route=name, flag=flag):
+                    said, code = self.run_deploy(settings, *flags)
+                    self.assertEqual(code, 1)
+                    self.assertEqual(said.strip(), "❌ " + self.refused_with_a_folder())
+
+    def test_signing_out_of_a_website_still_goes_on(self):
+        """Past the refusal, and with no "Deploying to" line: nothing deploys."""
+        folder_course = {"course_code": "ICS3U", "deploy_target": "local_folder",
+                         "deploy_folder_path": "/nowhere/plantoir-914"}
+        folder_also = [{"type": "local_folder", "path": "/nowhere/plantoir-914"}]
+        for name, settings, flags in [
+            ("Netlify", {"deploy_target": "netlify"}, []),
+            ("Cloudflare", {"deploy_target": "cloudflare_pages"}, []),
+            ("a folder also", {"deploy_target": "netlify", "additional_deploy_targets": folder_also}, []),
+            ("a folder course, Netlify typed", folder_course, ["--target", "netlify"]),
+            ("a folder course, Cloudflare typed", folder_course, ["--target", "cloudflare"]),
+        ]:
+            for flag in ["--logout", "--reset-token"]:
+                with self.subTest(route=name, flag=flag):
+                    said, _ = self.run_deploy(settings, *flags, flag)
+                    self.assertNotIn(self.refused_with_a_folder(), said)
+                    self.assertNotIn("Deploying", said)
+                    self.assertIn(STOPPED_BEFORE_THE_BUILDER, said)
+
 
 THE_DESTINATION_BLOCK_BEGINS = "# ---- Where this course deploys, when no destination was typed (#668) ----\n"
-THE_DESTINATION_BLOCK_ENDS = "# >>> DEPLOY WHILE ITS SECTION DEPLOYS GUARD >>>"
+THE_DESTINATION_BLOCK_ENDS = "# --reset-token or --logout with a FOLDER destination is refused (#914"
 
 # What each placeholder in savedDestinations.sentences is in deploy.sh's
 # printed lines.

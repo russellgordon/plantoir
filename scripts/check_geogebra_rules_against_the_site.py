@@ -24,7 +24,8 @@ Every page goes through the quizzes' own text hook first
 image's esbuild), as the site's build does before any Markdown is read: it
 adds a line after a nested callout's title inside a quiz, and a fence in a
 quiz's explanation must keep its key through it (#578 stage 5). A page with
-no quiz comes back from it unchanged.
+no quiz comes back from it unchanged. Before that it goes through Quartz's own
+step for callouts, which adds an empty quoted line after each title (#937).
 """
 import json
 import os
@@ -53,8 +54,10 @@ const { gfm } = await import(pathToFileURL(modules + "/micromark-extension-gfm/i
 const { gfmFromMarkdown } = await import(pathToFileURL(modules + "/mdast-util-gfm/index.js").href)
 const block = JSON.parse(readFileSync(process.argv[3], "utf-8"))
 const { nestedTitlesOwnTheirLine } = await import(pathToFileURL(process.argv[5]).href)
+// Quartz v4.5.0, ofm.ts: an empty quoted line after every callout's title.
+const calloutLineRegex = /^> *\[\!\w+\|?.*?\][+-]?.*$/gm
 const codes = (written) => {
-  const page = nestedTitlesOwnTheirLine(written)
+  const page = nestedTitlesOwnTheirLine(written.replace(calloutLineRegex, (title) => title + "\n> "))
   const tree = fromMarkdown(page, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
   const found = []
   const walk = (node) => {
@@ -64,6 +67,17 @@ const codes = (written) => {
   walk(tree)
   return found
 }
+// The line of the page as written: less the lines added above it.
+const lineAsWritten = (written, line) => {
+  let read = 0
+  let asWritten = 0
+  for (const text of written.split("\n")) {
+    if (read >= line) break
+    asWritten += 1
+    read += text.match(calloutLineRegex) === null ? 1 : 2
+  }
+  return asWritten
+}
 const failures = []
 for (const c of block.keys.cases) {
   const found = codes(c.page)
@@ -72,7 +86,7 @@ for (const c of block.keys.cases) {
   if (key !== c.key) failures.push(`keys ${c.name}: the site's key ${key.slice(0, 12)}, the contract's ${c.key.slice(0, 12)}`)
 }
 for (const c of block.fences.cases) {
-  const found = codes(c.page).map((node, index) => ({ block: index + 1, line: node.position.start.line }))
+  const found = codes(c.page).map((node, index) => ({ block: index + 1, line: lineAsWritten(c.page, node.position.start.line) }))
   if (JSON.stringify(found) !== JSON.stringify(c.found)) failures.push(`fences ${c.name}: the site reads ${JSON.stringify(found)}`)
 }
 console.log(JSON.stringify(failures))

@@ -92,6 +92,7 @@ final class FakePreview {
                     self?.events.append("start")
                     return nil
                 },
+                howTheStartWent: { return nil },
                 stopPreview: { [weak self] in
                     // Records the stop as two events with a real suspension
                     // between them, so the test can tell "called the stop"

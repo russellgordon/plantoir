@@ -70,6 +70,10 @@ struct SectionDetailView: View {
     /// equal in every field (`PreviewStartRecords.theStartStillBelongs`).
     @State var previewStartID: UUID?
 
+    /// What this window's latest start came to, for a caller that tells the
+    /// teacher about it (#1133).
+    @State var previewStartResult: PreviewStartResult?
+
     /// The folder this view REGISTERED itself under in
     /// `SectionWindowControllers`, and the only thing the unregister may read.
     ///
@@ -1044,6 +1048,7 @@ struct SectionDetailView: View {
                             return previewURL == nil ? .building : .showing
                         },
                         pressPreview: { return startPreview() },
+                        howTheStartWent: { return await howTheLatestStartWent() },
                         stopPreview: { await stopPreviewAndWait() },
                         deploy: { maker in await deployAndWait(maker: maker) },
                         // #475: the in-app assistant's deploy asks HERE, before
@@ -2250,7 +2255,8 @@ struct SectionDetailView: View {
                             },
                             openFolderInBrowser: { sectionFolder in
                                 openTheFolderADeployNamed(sectionFolder)
-                            }
+                            },
+                            taskForBuilderTrouble: .deploy(course: course.displayCode, section: sectionNumber)
                         )
                     }
                 }
@@ -2261,7 +2267,8 @@ struct SectionDetailView: View {
                     takesTheCancelKeys: SectionDetailView.progressPanelTakesTheCancelKeys(previewIsShowing: previewURL != nil),
                     onCancel: {
                         cancelPreview()
-                    }
+                    },
+                    taskForBuilderTrouble: .preview(course: course.displayCode)
                 )
             }
             Spacer(minLength: 0)
@@ -2490,6 +2497,7 @@ struct SectionDetailView: View {
     /// Answers with what it was refused with, or nil when the
     /// preview is starting, this window's own earlier start included, so
     /// that nobody is told "rebuilding" of a start that was refused (#1033).
+    /// Nil is not yet a run: `howTheLatestStartWent` says whether one began.
     @discardableResult
     func startPreview(at request: PreviewStartPage.Request = .frontPage) -> SectionWindowControllers.PreviewAnswer? {
         guard let workspaceURL = workspace.workspaceURL else {
@@ -2597,6 +2605,8 @@ struct SectionDetailView: View {
         previewLease = lease
         let thisStart: UUID = UUID()
         previewStartID = thisStart
+        let result: PreviewStartResult = PreviewStartResult()
+        previewStartResult = result
         previewURL = nil
         previewRoot = nil
         // ANOTHER program on this Mac — an assistant working from another
@@ -2614,6 +2624,7 @@ struct SectionDetailView: View {
         ) {
             previewBuildWait.end()
             releasePreviewLease()
+            previewStartResult = nil
             WorkLeaseRegistry.noteDeclined(
                 act: "Preview", courseCode: course.code, sectionNumber: sectionNumber, holding: holding
             )
@@ -2673,6 +2684,7 @@ struct SectionDetailView: View {
                     previewBuildWait.end()
                     releasePreviewLease()
                 }
+                result.settle(nothingWasBuiltAnswer)
                 return
             }
             // What the built page looked like BEFORE this build — so we can
@@ -2729,6 +2741,13 @@ struct SectionDetailView: View {
                     folder: workspaceURL, courseCode: course.code, sectionNumber: sectionNumber
                 ).notePreviewStarted(at: previewStartedAt)
             }
+            // Told here, once the run has been asked for: a launch problem is
+            // the answer, and the wait below shows it in the window (#1133).
+            result.settle(PreviewStartRecords.answer(for: PreviewStartRecords.howTheRunStands(
+                isRunning: previewRunner.isRunning,
+                lastExitCode: previewRunner.lastExitCode,
+                launchProblem: previewRunner.launchProblem
+            )))
             await waitForPreviewServer(port: lease.port, siteAsItWas: siteAsItWas, startRequest: request)
 
             // A second chance, for the ordinary case where the wait finished
@@ -2739,6 +2758,24 @@ struct SectionDetailView: View {
             settleHeldLinksFinding(from: previewRunner, buildHasFinished: true)
         }
         return nil
+    }
+
+    /// What the start under way comes to, once it is known: nil when its run
+    /// began, and otherwise what stopped it (#1133). Asked after
+    /// `startPreview` answered nil. A second asker of one start gets that
+    /// start's own answer.
+    func howTheLatestStartWent() async -> SectionWindowControllers.PreviewAnswer? {
+        guard let previewStartResult else {
+            return nothingWasBuiltAnswer
+        }
+        return await previewStartResult.answer()
+    }
+
+    /// The answer for a start that was given up before anything ran.
+    var nothingWasBuiltAnswer: SectionWindowControllers.PreviewAnswer {
+        return SectionWindowControllers.PreviewAnswer(
+            sentence: AssistWording.previewDidNotBuild(course: course.code, section: String(sectionNumber))
+        )
     }
 
     /// Stop, and do not come back until the container-side processes have

@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 WEBSITE = Path(__file__).resolve().parent
@@ -48,8 +49,9 @@ def make_key(folder: Path) -> tuple[Path, str]:
     return private, base64.b64encode(public_der[-32:]).decode()
 
 
-def make_dmg(folder: Path, version: str, build_number: str, public_key: str) -> Path:
-    """A DMG holding a tiny signed app shaped like Plantoir, the way publish.sh packs one."""
+def make_dmg(folder: Path, version: str, build_number: str, public_key: str, oldest_macos: str = "15.7.7") -> Path:
+    """A DMG holding a tiny signed app shaped like Plantoir, the way publish.sh packs one.
+    `oldest_macos` is the oldest macOS it opens on (#966: 15.7.7; 15.0 up to 1.9.3)."""
     stage = folder / f"stage-{build_number}"
     app = stage / "Plantoir.app"
     (app / "Contents" / "MacOS").mkdir(parents=True)
@@ -63,7 +65,7 @@ def make_dmg(folder: Path, version: str, build_number: str, public_key: str) -> 
             "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": version,
             "CFBundleVersion": build_number,
-            "LSMinimumSystemVersion": "15.0",
+            "LSMinimumSystemVersion": oldest_macos,
             "SUPublicEDKey": public_key,
             "SURequireSignedFeed": True,
             "SUVerifyUpdateBeforeExtraction": True,
@@ -88,7 +90,7 @@ class MacUpdateWindowNotesTests(unittest.TestCase):
         template = (WEBSITE / "testdata" / "release-notes-template.md").read_text(encoding="utf-8")
         section = update_feed.notes_section("1.3.2", "3100", template, False)
         for gone in ("|", "**", "SHA-256", "Downloads", "Course Settings opens faster", "Windows:",
-                     "(macOS)", "(Windows)", "5708cc", "no changes", "stays at 1.3.1"):
+                     "(macOS)", "(Mac)", "(Windows)", "5708cc", "no changes", "stays at 1.3.1"):
             self.assertNotIn(gone, section, f"{gone!r} reached the update window")
         for kept in ("<p>Plantoir 1.3.2 is for the Mac. Plantoir 1.4.0 or later on the Mac will offer this update by itself.</p>",
                      "<h3>New</h3>", "<h3>Improved</h3>", "<h3>Fixed</h3>",
@@ -97,7 +99,7 @@ class MacUpdateWindowNotesTests(unittest.TestCase):
                      "<code>brackets</code>"):
             self.assertIn(kept, section)
         skill = (WEBSITE.parent / ".claude" / "skills" / "cut-release" / "SKILL.md").read_text(encoding="utf-8")
-        for shape in ("| File | Size | SHA-256 |", '"(Windows)"', "**New**, **Improved**, **Fixed**"):
+        for shape in ("| File | Size | SHA-256 |", '"(Windows)" / "(Mac)"', "**New**, **Improved**, **Fixed**"):
             self.assertIn(shape, skill, f"The skill no longer writes {shape!r}; update the fixture and the renderer")
 
     def test_the_renderers_edge_cases(self) -> None:
@@ -112,6 +114,21 @@ class MacUpdateWindowNotesTests(unittest.TestCase):
         self.assertNotIn("&gt; Update", section)
         self.assertIn("<code>**star**</code>", section)
         self.assertNotIn("<code><strong>", section)
+
+    def test_the_macs_own_label_is_dropped_however_it_is_spelled(self) -> None:
+        """ "(Mac)" is what the notes have said since #841, "(macOS)" what they said
+        before. Every line in this window is about the Mac, so neither is shown."""
+        expected = {
+            "- {label} A deploy you scheduled keeps the fault.": "<li>A deploy you scheduled keeps the fault.</li>",
+            "- Previews open sooner. {label}": "<li>Previews open sooner.</li>",
+            "- {label} **Before you update**, close it.": "<li><strong>Before you update</strong>, close it.</li>",
+            "{label} Update soon.": "<p>Update soon.</p>",
+        }
+        for label in ("(Mac)", "(macOS)"):
+            for line, shown in expected.items():
+                with self.subTest(label=label, line=line):
+                    section = update_feed.notes_section("2.0.0", "9000", line.format(label=label), False)
+                    self.assertIn(shown, section)
 
     def test_notes_are_text_never_markup(self) -> None:
         section = update_feed.notes_section("1.3.2", "3100", "- <script>alert(1)</script>", False)
@@ -186,7 +203,7 @@ class UpdateFeedTests(unittest.TestCase):
         cls.cache_existed = cls.cache.exists()
         cls.folder = Path(tempfile.mkdtemp(prefix="plantoir-feed-test-"))
         cls.key, cls.public = make_key(cls.folder)
-        cls.dmg_one = make_dmg(cls.folder, "1.3.2", "3100", cls.public)
+        cls.dmg_one = make_dmg(cls.folder, "1.3.2", "3100", cls.public, oldest_macos="15.0")
         cls.dmg_two = make_dmg(cls.folder, "1.3.3", "3150", cls.public)
         cls.dmg_three = make_dmg(cls.folder, "1.3.4", "3200", cls.public)
         cls.dmg_four = make_dmg(cls.folder, "1.3.5", "3250", cls.public)
@@ -320,6 +337,17 @@ class UpdateFeedTests(unittest.TestCase):
         self.assertEqual(str(written.stat().st_size), deltas[0]["length"])
         self.assertEqual(update_feeds.problems_with(feed), [])
         written.unlink()
+
+    def test_each_release_asks_for_the_macos_it_opens_on(self) -> None:
+        """#966: a release that needs macOS 15.7.7 says so in its own item, so an older
+        Mac is not offered an update it cannot open, and the releases before it keep 15.0."""
+        self.cut("1.3.2", self.dmg_one, "- First.")
+        feed = self.cut("1.3.3", self.dmg_two, "- Second.")
+        namespace = "{" + update_feed.SPARKLE_NS + "}"
+        asked: dict[str, str] = {}
+        for item in ElementTree.parse(feed).getroot().iter("item"):
+            asked[item.findtext(namespace + "version")] = item.findtext(namespace + "minimumSystemVersion")
+        self.assertEqual(asked, {"3150": "15.7.7", "3100": "15.0"})
 
     def test_four_cuts_keep_every_item_unchanged(self) -> None:
         """generate_appcast keeps three versions by default and dropped the oldest from the

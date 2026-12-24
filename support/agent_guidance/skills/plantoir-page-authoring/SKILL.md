@@ -133,10 +133,21 @@ students try before they peek:
 
 ```markdown
 > [!success]- Worked answer (select to open)
-> $\frac{3}{4} + \frac{5}{6} = \frac{9}{12} + \frac{10}{12} = \frac{19}{12}$
+> $$
+> \begin{aligned}
+> \frac{3}{4} + \frac{5}{6} &= \frac{9}{12} + \frac{10}{12} \\
+> &= \frac{19}{12}
+> \end{aligned}
+> $$
 
 > [!example]+ Example 2, open to start
-> $2x + 3 = 11$, so $2x = 8$ and $x = 4$.
+> $$
+> \begin{aligned}
+> 2x + 3 &= 11 \\
+> 2x &= 8 \\
+> x &= 4
+> \end{aligned}
+> $$
 ```
 
 **Answers on an exercise page**: the solutions to its questions go in a
@@ -271,7 +282,10 @@ on a line of its own**, give it a centred line:
 The slope is $m = \frac{\Delta y}{\Delta x}$, so each step across climbs $m$.
 
 $$
-\text{slope} = \frac{17 - 5}{6 - 2} = 3
+\begin{aligned}
+\text{slope} &= \frac{17 - 5}{6 - 2} \\
+&= 3
+\end{aligned}
 $$
 
 Chemistry works too: $\ce{2H2 + O2 -> 2H2O}$.
@@ -584,6 +598,11 @@ cannot:
 - **Check before use**: shrink a copy of each picture to 720 pixels wide
   and look at it. What the step asks students to read must be comfortable
   to read in that copy; if it is not, take the picture again.
+- **A picture or a short video of an app running** (what the finished game
+  looks like, what a button does): the `plantoir-app-recordings` skill
+  (`.claude/skills/plantoir-app-recordings/SKILL.md`, the same file is at
+  `.agents/skills/plantoir-app-recordings/SKILL.md`). It works on a Mac
+  only.
 
 **Videos and applets** need the internet when a student opens the page,
 and do not print:
@@ -615,8 +634,8 @@ and do not print:
   well as youtube.com; if a YouTube video plays at home and not at school,
   that is the likely reason, and the school's network team can allow it.
 - **The mistakes**: `[words](address)` without the `!` is only a link; a
-  `vimeo.com/showcase/...` or a channel's own page is not one video and
-  stays a broken picture (the build prints a note naming the line); pasting
+  showcase's own page (`vimeo.com/showcase/<number>`) or a channel's is not
+  one video and stays a broken picture (the build prints a note naming the line); pasting
   `player.vimeo.com` code by habit still works, but that player gets
   none of the size, the title or the do-not-track setting.
 - Obsidian shows the Vimeo line as a player only with the community add-on
@@ -874,7 +893,22 @@ of these pages, whether or not anything is printed.
   should get the hints separately on paper, make the exercise as a PDF
   handout with its hints sheet. When the page gives the answers, they go in
   a folded callout titled Answers (section 5) or, on a page that prints, as
-  `plantoir-printing` says.
+  `plantoir-printing` says. An exercise is sized by the amount and
+  difficulty of its work, never by its length: routine practice of the
+  day's idea, then questions that climb to demanding ones (the handouts
+  skill's section 13).
+- **Working shown on a page** (a worked example, an answer) is set out as
+  the handouts skill's section 15 says: vertical, one step per line, an
+  equals sign starting the first line.
+- **Colours that mean something** are the handouts skill's section 16, the
+  same on the page as on paper. A tinted term in maths, its minus sign
+  inside the tint and its letters black so they read in dark appearance:
+  `\: \colorbox{#FFDDB2}{\(\color{black}-\:11x\)}`. A Markdown table cannot
+  tint a cell, so a table with tinted cells, and a cross-method layout, are
+  drawn as a diagram (`plantoir-math-graphs`).
+- **Notes on the divisions in a factoring answer** come after the answer: a
+  line reading *Divisions:* in italics, then one division per line with no
+  gaps between them.
 - **Wording** is plain English (the handouts skill's section 14): short
   sentences, the thing named, no idioms, and say what the student sees,
   then what to do.
@@ -904,5 +938,6 @@ of these pages, whether or not anything is printed.
 Preview the section in Plantoir and open the page: every callout should be
 a coloured box, every diagram drawn, every formula typeset, and every link
 should go to a page. If something shows as plain text with its marks still
-visible, compare it with the example above. Tell the teacher what you
+visible, compare it with the example above. Look at every drawing and table
+with its answers opened, in light and in dark appearance. Tell the teacher what you
 added and that it is worth previewing before publishing.
