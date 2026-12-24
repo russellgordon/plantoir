@@ -229,7 +229,9 @@ A handler that throws while the last output is shown does not stop the run endin
 
 Each run has a number. The reader finishes a run, at the end of its output;
 the exit watcher only closes the console once the script has ended, so the last
-line a script prints is always read first (#1100). The watcher has one last
+line a script prints is always read first (#1100), also when the console holds
+back that line's end, or when another thread is still reading a piece
+(`_receivingGate`: a runner with no window has no one thread). The watcher has one last
 resort: if the output then stays open with nothing in it for 30 seconds (five
 once the teacher has pressed Cancel or Stop), it finishes the run with the
 script's own exit code, and the trail line says another program still held the
@@ -3376,7 +3378,12 @@ and need no desktop (bundle 11) (the key rules that keep a bare key-down, a
 discarded `Keyboard.Pressing` and an unwatched key out of these sources,
 `HarnessSourceRuleTests` (#638), live in `Plantoir.Tests` since #1035, so the
 merge gate runs them: in this project they failed on `dev` for days with
-nobody seeing it). The project is in the solution so a SOLUTION build compiles it —
+nobody seeing it). One test changes Windows' own text size, which is the
+whole computer's: it is a `[TextSizeFact]`, which also needs
+`PLANTOIR_UI_TEXT_SIZE_IN_A_VM=1`, set only by a run in a virtual machine.
+`WindowsTextSize` saves the earlier value in a file first, because a `finally`
+does not run in a killed host, and `PutTextSizeBack.ps1` puts it back at both
+ends of every window run. The project is in the solution so a SOLUTION build compiles it —
 compile-rot is what actually kills a suite nothing builds. Be honest about the
 limit, though: the per-project commands used day to day (`dotnet build
 Plantoir/Plantoir.csproj`, `dotnet test Plantoir.Tests/...`, `publish.ps1`)
@@ -4098,9 +4105,7 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   handouts are kept), and the unit-planning skill a folder,
   `courses/<CODE>/.internal/planning/`, whose `plan.json` files the mac
   reads for the Revise doors' greeting and shows on the course page's
-  Planning tab (Windows has the reader, the greeting's sentence and the
-  tab's rules in Core since 790a, and owes the tab and the call site that
-  turns the sentence on: #801, #820, and "Unit planning on Windows (#790,
+  Planning tab (on Windows, "Unit planning on Windows (#790,
   #801, #820)" below); the held marking skill adds one more when it
   ships,
   `courses/<CODE>/.internal/marking/marking.json` (the two marking folders'
@@ -4394,7 +4399,7 @@ Tests: `FocusSentByAssistiveTechnologyStaysWhereItWasSent` (no key pressed; SetF
 - **Settings pane heights and the screen cap (D42): not built; ruled on #1024: the Windows Settings window stays resizable, so there is nothing to build here (the mac's change is #1028).** Windows' Settings is a window the person can resize, opened at 760 x 600 effective pixels capped by its own display's work area, and every pane scrolls, so nothing runs off the screen. The mac's pane-fitting needs a window the person does not resize; doing it here means taking the resize away.
 - **The Backups total's margin (D45):** the Windows Backups row draws no total; the summary is the row's tooltip.
 - **The picker's column widths (D48):** already set widths, Folder 140 and Date 170 (`PageTableLayout.PickFolder`, `PickDate`), Page takes the rest.
-- **An empty state with a next step (D12):** Windows has no Planning tab at all yet (`PlanningTab` is used only in `Plantoir.Core` and tests; #801, the tab, is open), so the mac's empty-state fix is owed there under #801.
+- **An empty state with a next step (D12):** Windows' empty Planning tab (#801) has a Plan a Unit button for each assistant installed under its sentence.
 
 ### How the tooltip was proven
 
@@ -15186,9 +15191,7 @@ hidden key catcher. Initial focus moved to Cancel as #979's
 style on Stop Deploy: ruled plain. Leaving `Handled` false when the key is
 the box's: the button would then be invoked.
 
-**Not built here, and why.** Windows has no share of unit plans yet (#824),
-so no panel asks "Stop this share?"; the words, the setting and its
-Settings row are in place for it, as the mac shows both rows.
+**"Stop this share?"** came with #824: `PlanShareDialog` asks it.
 
 **The first review's fixes (2026-11-20).** *Every route asks.* The console's
 own "Stop" beside the answer box (`consoleStopButton`; the mac has no such
@@ -15874,8 +15877,8 @@ The mac's unit planning (#707, #708, #803; `09-mac-app.md` → "Unit planning
 halves, because the greeting's sentence names a Planning tab and must not
 reach a teacher before the tab does (790 plan review M6). **790a**, this
 section's first half, is Core only: nothing a teacher sees changed.
-**790b** builds the tab, its web view, Plan a Unit, Open in Browser's launch
-and the three trail events, and turns the greeting's sentence on.
+The second half is the tab, its web view, Plan a Unit, Open in Browser's
+launch and the three trail events, and it turns the greeting's sentence on.
 
 ### What 790a built
 
@@ -15900,9 +15903,8 @@ and the three trail events, and turns the greeting's sentence on.
   started; `Open` calls them. `UnitPlansGreetingTests` walks the 18
   `greetingUnitPlansCases` through BOTH, each on its own `today`. An
   opening message (Fix with…, Plan a Unit…) replaces the greeting, so
-  neither the sentence nor the clause rides along. **The call site is not
-  wired**: `SidebarPane.ReviseWithClaude`/`ReviseWithCodex` pass no plans,
-  so today's greeting is exactly what it was; 790b passes
+  neither the sentence nor the clause rides along. `SidebarPane.ReviseWithClaude`
+  and `ReviseWithCodex` pass
   `UnitPlans.ToMention(course directory, kept for reference, today)`.
 - **The greeting's sentences, in order.** `ClaudeCodeLauncher.Greeting`
   keeps its sentences in a list: the plain greeting, `greetingHandoutsSentence`
@@ -15921,7 +15923,7 @@ and the three trail events, and turns the greeting's sentence on.
   the mac's #859 the message ends `{handouts}`, `greetingHandoutsSentence`
   verbatim (`ClaudeCodeLauncher.HandoutsSentence`, pinned to the contract by
   `PlanAUnitTests.TheWordsAreTheContracts`): #895's Plan a Unit part, built
-  here because nothing calls `PlanAUnit.OpeningMessage` until 790b. The
+  here. The
   Revise and Fix with doors say it too since #880's batch (below).
   `PlanningAssets.Refresh`: the `assets` mirror.
 - **The guard's Core**, `LocalSiteGuard.cs`, `LocalPageDecision.cs`,
@@ -16130,8 +16132,8 @@ segment percent-encoded, with NO folder mapped to the host.
   connection from the teacher's PC. Measured with a counting seam: zero
   calls. A served page's click on a `file:` link raises no navigation in
   WebView2 at all (review L5), so a contract case with a `file:` address
-  inside the folder would not load on Windows; none has one. 790b's
-  adapter must load the SERVED address of a `file:` path the decision lets
+  inside the folder would not load on Windows; none has one. `GuardedSite`
+  loads the SERVED address of a `file:` path the decision lets
   through, so no page is ever read through Chromium's own file access.
 - **What it does not see**: a hard link to a file outside the course is
   the same file; no path check can tell, on either platform. The guard
@@ -16277,17 +16279,42 @@ with `MachineWord.filling` where `PlanningTabView` shows them, and
 filled there). `PlanningTabTests.testTheWordsAreTheContracts` and
 `testTheTabsTrailLinesAreTheContractsAndNameNoPlan` pin both.
 
-### What 790b still owes
+### The tab itself (#801, with #790's call site and #820)
 
-The course page's two tabs and the Planning tab's view (#801 items 1, 2, 6),
-the web view on this guard with its own proxied environment (790 plan review
-H1: preconnect and a meta refresh opened sockets no event saw, measured), the
-headless guard harness, Plan a Unit's buttons, Open in Browser's launch
-through the `https` ProgId (#820 items 3 to 6), the three trail events (the
-`NamedGapLedger` holds them until their first `Note`), and the one-line
-`SidebarPane` change that turns the greeting's sentence on.
+Built in slices; `windows-app/notes/801-planning-tab.md` says what each holds,
+what was read and what is still to be measured on a Windows machine.
+
+- **The page:** `CourseSettingsView.Planning.cs` (the two tabs) and
+  `PlanningTabView.cs` (the list, Back, Forward, Reload, Open in Browser, the
+  empty tab). `CoursePageTabsTests`, `PlanningTabUiTests`.
+- **The plan's view:** `GuardedSite` and `LocalPagesEnvironment`. No server
+  and no port: Plantoir answers every request itself, from the planning
+  folder or with a refusal. `GuardedSiteTests` drives the real browser.
+- **Open in Browser:** `PlanInTheBrowser.Press` asks the rule again and hands
+  the page's `file:` address to `WindowsDefaultBrowser`, which runs the
+  `open` verb of the class registered for `https`. Rejected: opening the
+  file by its own type (an editor or a PDF reader; for a script, running it);
+  reading the browser's command line and starting that program (a Store
+  browser has none). In a run with `--state-dir` nothing is started: what
+  would have opened is written to `browser-opened.txt` there.
+- **The share bar and the sizes (#824, #838):** `PlanShareBarView` is the tab's
+  last row, half the tab at most (`PlanningTab.ShareBarAtMost`), and scrolls
+  inside itself; `WrapRow` (arithmetic in Core, `WrappedRow`) takes a row's
+  controls on to more lines when a small window or large text leaves no room
+  for one. Rejected: horizontal StackPanels and Auto columns, which let what
+  does not fit run out of the window; VariableSizedWrapGrid, whose cells are
+  all as wide as the first. `WrappedRowTests`, `PlanningTabUiTests`.
+- **Plan a Unit:** `PlanAUnit.OpeningMessage` in place of the greeting, through
+  the doors Revise With ▸ opens. It writes nothing in the course.
+- **The greeting:** `SidebarPane.UnitPlansToMention` hands the plans, read at
+  the click, to both Revise doors.
 
 ## Sharing unit plans (#709): what Windows owes
+
+**Written since (#824, 2026-12-24):** all of it but the plans leg of
+`verify-deploy.ps1` and the reference copy moving the markers aside;
+`windows-app/notes/824-share-puts-back.md` says how. What follows is the list
+it was built from.
 
 The mac shares a course's unit plans to Cloudflare Pages from the Planning
 tab (`documentation/07-deployment.md` → "Sharing a unit plan (#709)" says

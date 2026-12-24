@@ -588,10 +588,7 @@ internal static class NamedGapLedger
     // brought, each owned by the open `windows` issue that builds it later in
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
-    private const string Reason801 = "the course's Planning tab, its unit plans and Plan a Unit are #801's piece of v2.0.0, not built here yet";
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
-    private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
-    private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
@@ -649,14 +646,10 @@ internal static class NamedGapLedger
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).
-        Owed(ActivityTrailEvents, 801, V200, Reason801, "looked at a course's unit plans", "asked an assistant to plan a unit"),
-        Owed(ActivityTrailEvents, 820, V200, Reason820, "opened a unit plan in the browser"),
         // 790a (2026-11-13): Plan a Unit's third button arrived with the mac's #783.
         Owed(PlanAUnitButtons, 884, V200, Reason884, "copilot"),
         Owed(ActivityTrailEvents, 811, V200, Reason811,
              "looked at a section's curriculum coverage", "asked to make a section's coverage map again"),
-        Owed(ActivityTrailEvents, 824, V200, Reason824,
-             "unit plans shared", "unit plan share refused", "unit plan sharing stopped", "unit plan password changed"),
 
         // ---- step 0: assist-wording.json → wording. #828's
         // deployRefusedWhileItsSectionIsBeingBuilt and #854's two sentences
@@ -665,20 +658,6 @@ internal static class NamedGapLedger
 
         // ---- step 0: app-rules.json → credentials and launcher flags
         // (#828's --for-deploy landed with 828a)
-        Owed(CredentialPromptCases, 824, V200, Reason824,
-             "Choose a username for these unit plans: ",
-             "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores: ",
-             "Choose a password for these unit plans (8 to 64 characters): ",
-             "Please choose a password of 8 to 64 letters, digits, spaces or symbols: "),
-        Owed(CredentialRequestNames, 824, V200, Reason824, "unitPlanUsername", "unitPlanPassword"),
-        Owed(DeployLauncherExtras, 824, V200, Reason824,
-             "--plans", "--protect", "--remove-password", "--change-password", "--send-answer-keys-openly",
-             "--password-only", "--include-answer-keys", "--stop-sharing", "--year", "--put-back"),
-        // #992 and #1087 (2026-12-23): what windows-app/notes/992-1087-share-puts-back.md owes.
-        Owed(StoppedShareRules, 824, V200, Reason824,
-             "stopPutsBack", "interruptionCases", "barCases", "watchedAddresses", "lookAgain", "courseRowMark", "stillOpenSheet",
-             "planPutBackCases"),
-        Owed(QuitKindsNotRecordedHere, 824, V200, Reason824, "shares", "passwordChanges", "stops"),
 
         // ---- step 0: shared-rules.json → deployWhileItsSectionDeploys, and
         // the launcher runner's rows: none held open. #828's fifteen
@@ -689,14 +668,7 @@ internal static class NamedGapLedger
         // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
         Owed(MachineWordUsedIn, 811, V200, Reason811,
              "shared-rules.json:coverageTab.tab.words.cannotShowDescription", "shared-rules.json:coverageTab.tab.words.noObsidian"),
-        // The unit-plan username request's explanation took {machine} on the
-        // mac (#863, dev 5df8602dc); the request itself is held for #824 above,
-        // and is said filled when that piece adds it.
-        Owed(MachineWordUsedIn, 824, V200, Reason824,
-             "app-rules.json:credentialRequests.requests[7].explanation",
-             "shared-rules.json:unitPlanning.share.stopSharing.questionRows[2].value"),
-        // #1002 f: the facts of two questions this app has no screen for yet.
-        Owed(QuestionRowLists, 824, V200, Reason824, "shared-rules.json:unitPlanning.share.stopSharing.questionRows"),
+        // #1002 f: the facts of a question this app has no screen for yet.
         Owed(QuestionRowLists, 903, V200, Reason903, "app-rules.json:outsideAgents.setUp.removeQuestionRows"),
 
         // ---- #884's first part (2026-11-13): what the mac's #783 (GitHub

@@ -30,14 +30,10 @@ public static class FactsQuestionDialog
     /// </summary>
     public static ContentDialog Make(FactsQuestion question, string identifier)
     {
-        var content = new StackPanel { Spacing = 18 };
-        content.Children.Add(TheSentence(question.Message, identifier));
-        content.Children.Add(TheFacts(question.Rows, identifier));
-
         var dialog = new ContentDialog
         {
             Title = question.Title,
-            Content = content,
+            Content = Body(question, identifier),
             PrimaryButtonText = question.Action,
             CloseButtonText = question.Cancel,
         };
@@ -48,6 +44,15 @@ public static class FactsQuestionDialog
         AutomationProperties.SetAutomationId(dialog, identifier);
         DialogButtons.AskWithNoDefault(dialog);
         return dialog;
+    }
+
+    /// <summary>What is under the title: the one sentence, then the facts. For a dialog that shows the question as one of its steps.</summary>
+    internal static StackPanel Body(FactsQuestion question, string identifier)
+    {
+        var content = new StackPanel { Spacing = 18 };
+        content.Children.Add(TheSentence(question.Message, identifier));
+        content.Children.Add(TheFacts(question.Rows, identifier));
+        return content;
     }
 
     /// <summary>The three buttons are equal thirds of it, and "Restore Whole Course" is cut short at 540 (seen 2026-12-23).</summary>

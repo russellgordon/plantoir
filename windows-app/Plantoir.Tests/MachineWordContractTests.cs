@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Tests;
 
@@ -28,6 +29,12 @@ public class MachineWordContractTests
     /// </summary>
     private static readonly Dictionary<string, Func<string, string?>> Said = new()
     {
+        // #824: the username a share of unit plans asks for.
+        ["app-rules.json:credentialRequests.requests[7].explanation"] = filled =>
+            filled == CredentialRequests.UnitPlanUsername.Explanation ? null : $"CredentialRequests says \"{CredentialRequests.UnitPlanUsername.Explanation}\"",
+        // #824: the last fact of Stop Sharing's question.
+        ["shared-rules.json:unitPlanning.share.stopSharing.questionRows[2].value"] = filled =>
+            filled == PlanSharing.StopQuestion("2026-27", "").Rows[^1].Value ? null : $"PlanSharing.StopQuestion says \"{PlanSharing.StopQuestion("2026-27", "").Rows[^1].Value}\"",
         // #987, D22: the question before a downloaded assistant is removed.
         ["shared-rules.json:assistantModelChoice.removal.words.message"] = filled =>
             filled == AssistModelRemovalWording.Message ? null : $"AssistModelRemovalWording says \"{AssistModelRemovalWording.Message}\"",
@@ -44,7 +51,7 @@ public class MachineWordContractTests
         ["app-rules.json:previewPorts.whenNoBlockIsFree.sentence[1]"] = filled =>
             PreviewPs1.Contains("Write-Host \"" + filled + "\"") ? null : "preview.ps1 does not print it word for word",
         // #801 (Russell, 2026-11-13): the Planning tab's three sentences that
-        // name the computer. The tab that shows them is 790b; the words are
+        // name the computer. The tab that shows them is PlanningTabView; the words are
         // Core's, so they are said filled here already.
         ["shared-rules.json:unitPlanning.tab.words.cannotShowDescription"] = filled =>
             filled == PlanningTabWording.CannotShowDescription ? null : $"PlanningTabWording says \"{PlanningTabWording.CannotShowDescription}\"",

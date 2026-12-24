@@ -1,0 +1,609 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
+using Windows.System;
+
+namespace Plantoir.Views;
+
+/// <summary>
+/// The one dialog of a share, a Stop Sharing or a Change Password of a course's
+/// unit plans (#824, #848, #992, #1087): WinUI shows one ContentDialog in a
+/// window at a time, so every question the run asks is a step of this one, in
+/// place. Which step shows is <see cref="PlanShareDialogFacts.Step"/>, worked
+/// out afresh whenever the run changes; what the teacher moved in the tables
+/// lives here, outside any step's view.
+/// </summary>
+/// <remarks>
+/// It gives way to the window's quit question (<see cref="GiveWay"/>) and comes
+/// back, on the step it is on by then, when the teacher keeps working or while
+/// a quit puts the share back (<see cref="ComeBack"/>); the share goes on meanwhile. Used from the
+/// window's thread.
+/// </remarks>
+public sealed class PlanShareDialog
+{
+    // MARK: - Stored properties
+
+    private static readonly List<PlanShareDialog> s_open = new();
+
+    private readonly PlanShareRunner _share;
+    private readonly bool _owesTheWarning;
+    private readonly bool _includesAnswerKeys;
+    private readonly bool _earlierYearShared;
+    private readonly ContentDialog _dialog;
+    private readonly StopQuestionAsking _stopAsking = new(StopQuestion.Share, App.Settings);
+
+    /// <summary>The console, kept through every step: drawn under Show details.</summary>
+    private readonly TextBlock _console = new()
+    {
+        FontFamily = new FontFamily("Consolas"), FontSize = 12, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap,
+    };
+
+    private PlanShareDialogStep? _shown;
+    private bool _asksWithoutPassword;
+    private PlanShareTables? _tables;
+    private bool _isDone;
+
+    /// <summary>Set while the quit question has the window; done when it has gone.</summary>
+    private TaskCompletionSource? _givesWay;
+
+    // What the step showing now keeps up to date, and what its buttons do.
+    private StackPanel? _statusLines;
+    private Button? _details;
+    private ScrollViewer? _consoleScroll;
+    private ScrollViewer? _consoleHolder;
+    private Action? _primary;
+    private Action? _close;
+    private Action? _settleTheButtons;
+    private Action? _followTheRun;
+
+    // MARK: - Initializer
+
+    /// <param name="owesTheWarning">Whether Share over the tables asks "Share without a password?" first (<c>warningCases</c>).</param>
+    /// <param name="earlierYearShared">Whether an earlier school year is still shared, for the question after a Change Password.</param>
+    public PlanShareDialog(PlanShareRunner share, XamlRoot root, bool owesTheWarning, bool includesAnswerKeys, bool earlierYearShared)
+    {
+        _share = share;
+        _owesTheWarning = owesTheWarning;
+        _includesAnswerKeys = includesAnswerKeys;
+        _earlierYearShared = earlierYearShared;
+        _dialog = new ContentDialog { XamlRoot = root };
+        _dialog.Resources["ContentDialogMinWidth"] = NarrowWidth;
+        _dialog.Resources["ContentDialogMaxWidth"] = WidestWidth;
+        AutomationProperties.SetAutomationId(_dialog, "planShareDialog");
+        AutomationProperties.SetAutomationId(_console, "planShareConsole");
+        _dialog.PrimaryButtonClick += (_, args) => { args.Cancel = true; _primary?.Invoke(); };
+        _dialog.CloseButtonClick += (_, args) => { args.Cancel = true; PressClose(); };
+        // However else it is asked to close, it stays until the run has nothing left to tell.
+        _dialog.Closing += (_, args) =>
+        {
+            if (_isDone || _givesWay is not null) return;
+            args.Cancel = true;
+            _dialog.DispatcherQueue.TryEnqueue(PressClose);
+        };
+        // The template's own buttons exist only once it is shown. The step is
+        // not made again: what was typed in it stays.
+        _dialog.Opened += (_, _) => { _settleTheButtons?.Invoke(); _followTheRun?.Invoke(); };
+        // A held Escape repeats, and a repeat must not answer the question the
+        // first press opened (TaskProgressView.AskBeforeStoppingAsync).
+        _dialog.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == VirtualKey.Escape && args.KeyStatus.WasKeyDown) args.Handled = true;
+        };
+    }
+
+    private const double NarrowWidth = 560;
+    private const double WidestWidth = 1120;
+
+    // MARK: - Functions
+
+    /// <summary>The window's quit question is about to show: take this window's share dialog down, leaving its run be.</summary>
+    public static void GiveWay(XamlRoot? root)
+    {
+        foreach (PlanShareDialog open in s_open.ToList())
+        {
+            if (!ReferenceEquals(open._dialog.XamlRoot, root) || open._givesWay is not null) continue;
+            open._givesWay = new TaskCompletionSource();
+            open._dialog.Hide();
+        }
+    }
+
+    /// <summary>The quit question has gone: the share's dialog shows again, unless its run has nothing left to tell.</summary>
+    public static void ComeBack(XamlRoot? root)
+    {
+        foreach (PlanShareDialog open in s_open.ToList())
+        {
+            if (!ReferenceEquals(open._dialog.XamlRoot, root) || open._givesWay is not { } givingWay) continue;
+            open._givesWay = null;
+            givingWay.SetResult();
+        }
+    }
+
+    /// <summary>Shows the run until it has ended and the teacher has pressed Done, or nothing of it is left to tell.</summary>
+    public async Task ShowUntilDone()
+    {
+        s_open.Add(this);
+        _share.PropertyChanged += RunChanged;
+        _share.Runner.PropertyChanged += RunChanged;
+        PlanShareLaterTries.Shared.Changed += LaterTryChanged;
+        PlanShareWatcher.Shared.Changed += LaterTryChanged;
+        try
+        {
+            Draw(afresh: true);
+            while (!_isDone)
+            {
+                try
+                {
+                    await _dialog.ShowAsync();
+                }
+                catch (Exception problem) when (Plantoir.Services.DialogGate.IsOpen(_dialog.XamlRoot))
+                {
+                    // Another dialog opened in the same beat: this one shows once
+                    // it has gone, as TaskProgressView's question does.
+                    App.LogDiagnostic($"the share's dialog waits for another: {problem.Message}");
+                    await Task.Delay(200);
+                }
+                if (_givesWay is { } givingWay) await givingWay.Task;
+                if (!_isDone && Step == PlanShareDialogStep.Closed) _isDone = true;
+            }
+        }
+        finally
+        {
+            PlanShareWatcher.Shared.Changed -= LaterTryChanged;
+            PlanShareLaterTries.Shared.Changed -= LaterTryChanged;
+            _share.Runner.PropertyChanged -= RunChanged;
+            _share.PropertyChanged -= RunChanged;
+            s_open.Remove(this);
+        }
+    }
+
+    // ---- Following the run -------------------------------------------------
+
+    private PlanShareDialogStep Step => PlanShareDialogFacts.Of(_share, _stopAsking.IsAsking, _asksWithoutPassword).Step;
+
+    /// <summary>
+    /// The run tells of itself from whichever thread it is on. Nothing that goes
+    /// wrong in drawing reaches the run: it would never settle, so the share
+    /// would not be put back and the course would stay held.
+    /// </summary>
+    private void OnTheWindow(Action draw)
+    {
+        void DrawWithoutStoppingTheRun()
+        {
+            try { draw(); }
+            catch (Exception problem) { App.LogDiagnostic($"the share's dialog could not be drawn: {problem}"); }
+        }
+        if (_dialog.DispatcherQueue.HasThreadAccess) DrawWithoutStoppingTheRun();
+        else _dialog.DispatcherQueue.TryEnqueue(DrawWithoutStoppingTheRun);
+    }
+
+    private void RunChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => OnTheWindow(() =>
+    {
+        if (_share.CancelIsGrey || !_share.IsUnderWay) _stopAsking.TaskEnded();
+        if (!_share.Runner.IsAwaitingInput) _asksWithoutPassword = false;
+        Draw();
+    });
+
+    private void LaterTryChanged() => OnTheWindow(() =>
+    {
+        _share.LookAgain();
+        Draw();
+    });
+
+    /// <summary>Draws the step the run is on: made anew when it has changed, else only what moves within it.</summary>
+    private void Draw(bool afresh = false)
+    {
+        if (_isDone) return;
+        PlanShareDialogStep step = Step;
+        if (step == PlanShareDialogStep.Closed)
+        {
+            _isDone = true;
+            _dialog.Hide();
+            return;
+        }
+        if (afresh || step != _shown)
+        {
+            _shown = step;
+            Make(step);
+        }
+        _followTheRun?.Invoke();
+        if (_details is not null && _consoleScroll is { Visibility: Visibility.Visible }) DrawTheConsole();
+    }
+
+    private void Make(PlanShareDialogStep step)
+    {
+        _statusLines = null;
+        _details = null;
+        _consoleScroll = null;
+        _followTheRun = null;
+        _primary = null;
+        _close = null;
+        switch (step)
+        {
+            case PlanShareDialogStep.Working: MakeWorking(); break;
+            case PlanShareDialogStep.StopQuestion: MakeStopQuestion(); break;
+            case PlanShareDialogStep.Credential: MakeCredential(); break;
+            case PlanShareDialogStep.PlainQuestion: MakePlainQuestion(); break;
+            case PlanShareDialogStep.Files: MakeFiles(); break;
+            case PlanShareDialogStep.WithoutPassword: MakeWithoutPassword(); break;
+            case PlanShareDialogStep.NewPassword: MakeNewPassword(); break;
+            case PlanShareDialogStep.NotPutBack:
+                MakeNotice(PlanSharing.NotPutBackNotice(_share.WhatIsNotPutBackAskedForProtection, inTheSheet: true,
+                    cloudflareIsTheCause: _share.Runner.LaunchProblem is null), "planShareNotPutBack", PutBackAgain);
+                break;
+            case PlanShareDialogStep.StillOpen when _share.StillOpen is { } notice:
+                MakeNotice(notice, "planShareStillOpen", notice.TryAgain is { } again ? () => StartAgain(again) : null);
+                break;
+            default: MakeEnded(); break;
+        }
+    }
+
+    /// <summary>The title, what is under it, and the two buttons. An action null for no such button.</summary>
+    private void Put(string title, UIElement content, string? action, string close, PrimaryKind kind, bool startsOnAButton = true)
+    {
+        _dialog.Title = title;
+        _dialog.Content = content;
+        _dialog.PrimaryButtonText = action ?? "";
+        _dialog.CloseButtonText = close;
+        DialogButtons.EnablePrimary(_dialog, enabled: true, kind);
+        // The focus goes to the default button, or, when there is none, to the
+        // one Escape presses: a focused button takes Enter, so it is never on
+        // a button that goes ahead without being the default (AskWithNoDefault).
+        _settleTheButtons = () =>
+        {
+            DialogButtons.EnableClose(_dialog, enabled: true);
+            if (!startsOnAButton) return;
+            _dialog.UpdateLayout();
+            if (action is not null && kind == PrimaryKind.TakesEnterWhenEnabled)
+                (DialogButtons.TemplatePart(_dialog, "PrimaryButton") as Control)?.Focus(FocusState.Programmatic);
+            else
+                DialogButtons.FocusTheCloseButton(_dialog);
+        };
+        _settleTheButtons();
+    }
+
+    private void PressClose()
+    {
+        if (_shown == PlanShareDialogStep.Working && _share.CancelIsGrey) return;   // Escape, while Cancel is grey
+        _close?.Invoke();
+    }
+
+    private void Finish()
+    {
+        _isDone = true;
+        _dialog.Hide();
+    }
+
+    private void StartAgain(PlanShareChoice choice)
+    {
+        _tables = null;
+        _share.Start(_share.Work!, choice, _includesAnswerKeys);
+        ShowWhatStarted();
+    }
+
+    private void PutBackAgain()
+    {
+        _share.PutBack(_share.Work!);
+        ShowWhatStarted();
+    }
+
+    /// <summary>A course something else has just taken is said by the bar, once this has closed.</summary>
+    private void ShowWhatStarted()
+    {
+        if (_share.CourseWasBusy) Finish();
+        else Draw(afresh: true);
+    }
+
+    // ---- The steps -----------------------------------------------------------
+
+    /// <summary>What this run is, as the mac's console names it.</summary>
+    private string RunTitle
+    {
+        get
+        {
+            string year = PlanSharing.YearLabel(_share.Work?.Year ?? 0);
+            return _share.Choice switch
+            {
+                PlanShareChoice.Stop => $"Stopping sharing the {year} unit plans",
+                PlanShareChoice.ChangePassword => $"Changing the password for the {year} unit plans",
+                _ => $"Sharing the {year} unit plans",
+            };
+        }
+    }
+
+    private void MakeWorking()
+    {
+        var content = new StackPanel { Spacing = 12, MinWidth = NarrowWidth - 48 };
+        content.Children.Add(Paragraph(RunTitle, "planShareRunTitle", isStrong: true));
+        content.Children.Add(new ProgressBar { IsIndeterminate = true });
+        _statusLines = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetLiveSetting(_statusLines, AutomationLiveSetting.Polite);
+        content.Children.Add(_statusLines);
+        AddTheDetails(content, isOpen: false);
+        _close = PressCancel;
+        Put(PlanSharingWording.ConsoleSheetTitle, content, action: null, StopQuestionWording.CancelButton, PrimaryKind.NotTheDefaultYet);
+        _followTheRun = () =>
+        {
+            DialogButtons.EnableClose(_dialog, enabled: !_share.CancelIsGrey);
+            IReadOnlyList<string> lines = _share.StatusLines;
+            if (_statusLines!.Children.OfType<TextBlock>().Select(line => line.Text).SequenceEqual(lines)) return;
+            _statusLines.Children.Clear();
+            for (int index = 0; index < lines.Count; index++) _statusLines.Children.Add(Paragraph(lines[index], $"planShareStatusLine{index}"));
+        };
+    }
+
+    private void PressCancel()
+    {
+        if (_stopAsking.PressCancel(taskCanStillBeStopped: _share.IsUnderWay && !_share.CancelIsGrey)) _share.Cancel();
+        Draw();
+    }
+
+    /// <summary>"Stop this share?" in place: Stop Share is the default, as for a deploy (#988, #1009).</summary>
+    private void MakeStopQuestion()
+    {
+        var dontAskAgain = new CheckBox { Content = StopQuestionWording.DontAskAgain };
+        AutomationProperties.SetAutomationId(dontAskAgain, "stopQuestionDontAskAgain");
+        var content = new StackPanel { Width = NarrowWidth - 48 };
+        content.Children.Add(FormBuilders.DialogExplanation(StopQuestionWording.Message(StopQuestion.Share)));
+        content.Children.Add(dontAskAgain);
+        _primary = () =>
+        {
+            _stopAsking.DontAskAgain = dontAskAgain.IsChecked == true;
+            _ = _stopAsking.ChooseStop();
+            _share.Cancel();
+            Draw();
+        };
+        _close = () => { _stopAsking.ChooseCancel(); Draw(); };
+        Put(StopQuestionWording.Title(StopQuestion.Share), content, StopQuestionWording.StopButton(StopQuestion.Share),
+            StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled);
+    }
+
+    /// <summary>A username, a password or a token, in the shape every credential is asked for in.</summary>
+    private void MakeCredential()
+    {
+        CredentialRequest request = CredentialRequests.MatchPrompt(_share.Runner.PendingQuestion)!;
+        ActivityTrail.Note(ActivityTrail.Event.AskedForACredential, $"asked for the {request.FieldLabel}");
+        StackPanel content = CredentialRequestPanel.Build(request);
+        bool isThePlansPassword = ReferenceEquals(request, CredentialRequests.UnitPlanPassword);
+        string placeholder = request.FieldPlaceholder.Length > 0 ? request.FieldPlaceholder : request.FieldLabel;
+        Func<string> typed;
+        Control field;
+        var problem = new StackPanel { Spacing = 4, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetLiveSetting(problem, AutomationLiveSetting.Polite);
+
+        void Check()
+        {
+            string text = typed();
+            PlanPasswordCheck.Problem? found = isThePlansPassword ? PlanPasswordCheck.ProblemIn(text) : null;
+            problem.Children.Clear();
+            foreach (string words in found is { } wrong ? PlanPasswordCheck.Words(wrong) : Array.Empty<string>())
+            {
+                TextBlock line = Paragraph(words, $"credentialProblem{problem.Children.Count}");
+                line.Foreground = Themed("SystemFillColorCriticalBrush");
+                problem.Children.Add(line);
+            }
+            problem.Visibility = found is null ? Visibility.Collapsed : Visibility.Visible;
+            DialogButtons.EnablePrimary(_dialog, isThePlansPassword ? PlanPasswordCheck.CanBeUsed(text) : text.Trim().Length > 0);
+        }
+
+        if (request.IsSecret)
+        {
+            var box = new PasswordBox { PlaceholderText = placeholder };
+            typed = () => box.Password;
+            field = box;
+            box.PasswordChanged += (_, _) => Check();
+        }
+        else
+        {
+            var box = new TextBox { PlaceholderText = placeholder, Text = _share.Runner.SuggestedAnswer };
+            typed = () => box.Text;
+            field = box;
+            box.TextChanged += (_, _) => Check();
+        }
+        AutomationProperties.SetName(field, request.FieldLabel);
+        AutomationProperties.SetAutomationId(field, "credentialField");
+        field.Loaded += (_, _) => field.Focus(FocusState.Programmatic);
+        var column = new StackPanel { Spacing = 4 };
+        column.Children.Add(new TextBlock { Text = request.FieldLabel });
+        column.Children.Add(field);
+        column.Children.Add(problem);
+        content.Children.Add(column);
+
+        _primary = () => _share.Runner.SendLine(typed());
+        _close = CancelTheQuestion;
+        Put(request.Title, content, "Save and Continue", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
+        Check();
+    }
+
+    private void MakePlainQuestion()
+    {
+        var answer = new TextBox { Text = _share.Runner.SuggestedAnswer, PlaceholderText = "Your answer" };
+        AutomationProperties.SetName(answer, "Your answer");
+        answer.Loaded += (_, _) => { answer.Focus(FocusState.Programmatic); answer.SelectAll(); };
+        var content = new StackPanel { Spacing = 12, Width = NarrowWidth - 48 };
+        content.Children.Add(Paragraph(_share.Runner.PendingQuestion, "planShareQuestion"));
+        content.Children.Add(answer);
+        _primary = () => _share.Runner.SendLine(answer.Text);
+        _close = CancelTheQuestion;
+        Put("Input required", content, "Send", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
+    }
+
+    /// <summary>
+    /// Cancel on a question is Cancel of the run, not asked about again:
+    /// nothing has been sent while the launcher still asks. A Stop Sharing or a
+    /// Change Password not handed over then runs nothing more.
+    /// </summary>
+    private void CancelTheQuestion()
+    {
+        _share.Cancel();
+        Draw();
+    }
+
+    /// <summary>The two tables, the only place the share's question is answered. No button is the default.</summary>
+    private void MakeFiles()
+    {
+        if (_share.Lists is not { IsComplete: true } lists)
+        {
+            // The question without its lists: nothing can be agreed to.
+            _share.Runner.SendLine("n");
+            return;
+        }
+        if (_tables is null || !ReferenceEquals(_tables.Lists, lists)) _tables = new PlanShareTables(lists);
+        double width = Math.Min(WidestWidth, _dialog.XamlRoot.Size.Width - 48) - 48;
+        double height = Math.Clamp(_dialog.XamlRoot.Size.Height - 440, 140, 380);
+        var tables = new PlanShareTablesView(_tables, height) { Width = Math.Max(width, NarrowWidth - 48) };
+        _primary = () =>
+        {
+            if (_owesTheWarning)
+            {
+                _asksWithoutPassword = true;
+                Draw();
+            }
+            else
+            {
+                AnswerTheTables();
+            }
+        };
+        _close = () => _share.Runner.SendLine("n");
+        Put(PlanSharingWording.ListsSheetTitle, tables, PlanSharingWording.ListsShareButton, StopQuestionWording.CancelButton, PrimaryKind.NotTheDefaultYet);
+    }
+
+    /// <summary>The settled places go into the year's marker before the yes; one that cannot be written is a no.</summary>
+    private void AnswerTheTables() =>
+        _share.Runner.SendLine(_tables is { } tables && PlanSharing.WriteChoices(_share.Work!.CourseFolder, tables) ? "y" : "n");
+
+    private void MakeWithoutPassword()
+    {
+        PlanShareTables tables = _tables!;
+        FactsQuestion question = PlanSharing.WarningQuestion(tables.SharedCount, tables.HeldBackCount, tables.AnswerKeysInShared);
+        _primary = AnswerTheTables;
+        _close = () => { _asksWithoutPassword = false; Draw(); };   // back to the tables
+        PutTheQuestion(question, "planShareWarning", PrimaryKind.NotTheDefaultYet);
+    }
+
+    private void MakeNewPassword()
+    {
+        _primary = () => StartAgain(PlanShareChoice.ShareAgain);
+        _close = Finish;
+        PutTheQuestion(PlanSharing.NewPasswordQuestion(_earlierYearShared), "planShareNewPassword", PrimaryKind.TakesEnterWhenEnabled);
+    }
+
+    private void PutTheQuestion(FactsQuestion question, string identifier, PrimaryKind kind)
+    {
+        StackPanel body = FactsQuestionDialog.Body(question, identifier);
+        body.Width = NarrowWidth - 48;
+        Put(question.Title, body, question.Action, question.Cancel, kind);
+    }
+
+    /// <summary>A run that ended with something still to do: the notice, Show details, Try Again and Done.</summary>
+    private void MakeNotice(PlanShareNotice notice, string identifier, Action? tryAgain)
+    {
+        var content = new StackPanel { Spacing = 12, MinWidth = NarrowWidth - 48 };
+        content.Children.Add(PlanShareNoticeView.Make(notice, identifier));
+        if (_share.Runner.LaunchProblem is { } problem) content.Children.Add(Paragraph(problem, "planShareLaunchProblem"));
+        AddTheDetails(content, isOpen: false);
+        _primary = tryAgain;
+        _close = Finish;
+        string year = PlanSharing.YearLabel(_share.Work?.Year ?? 0);
+        string title = _share.Ending == PlanShareEnding.NotPutBack ? PlanSharingWording.ConsoleSheetTitle
+            : (_share.Choice == PlanShareChoice.Stop ? PlanSharingWording.StoppingSheetTitle : PlanSharingWording.SharingSheetTitle).Replace("{year}", year);
+        Put(title, content, tryAgain is null ? null : PlanSharingWording.TryAgain, "Done", PrimaryKind.TakesEnterWhenEnabled);
+        // Grey while a later try has the course, as the bar's is: it could not start.
+        _followTheRun = () => DialogButtons.EnablePrimary(_dialog, tryAgain is not null && !_share.ALaterTryHasTheCourse);
+    }
+
+    private void MakeEnded()
+    {
+        bool isWell = _share.Ending is PlanShareEnding.Finished or PlanShareEnding.FinishedInstead;
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        line.Children.Add(new FontIcon
+        {
+            Glyph = isWell ? Glyphs.CheckMark : Glyphs.Cancel, FontSize = 14,
+            Foreground = Themed(isWell ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush"),
+        });
+        line.Children.Add(Paragraph(isWell ? "Done" : "Something went wrong", "planShareOutcome", isStrong: true));
+        var content = new StackPanel { Spacing = 12, MinWidth = NarrowWidth - 48 };
+        content.Children.Add(Paragraph(RunTitle, "planShareRunTitle", isStrong: true));
+        content.Children.Add(line);
+        string? why = isWell ? null : _share.WhyItFailed;
+        if (why is not null) content.Children.Add(Paragraph(why, "planShareExplanation"));
+        AddTheDetails(content, isOpen: !isWell && why is null);
+        _close = Finish;
+        Put(PlanSharingWording.ConsoleSheetTitle, content, action: null, "Done", PrimaryKind.NotTheDefaultYet);
+    }
+
+    // ---- Pieces --------------------------------------------------------------
+
+    private void AddTheDetails(StackPanel content, bool isOpen)
+    {
+        if (_consoleHolder is { } holder) holder.Content = null;   // an element is in one place at a time
+        var scroll = new ScrollViewer
+        {
+            Content = _console, Height = 200, Padding = new Thickness(12), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Background = Themed("LayerFillColorDefaultBrush"),
+        };
+        var words = new Button { Padding = new Thickness(0), Background = null, BorderThickness = new Thickness(0) };
+        AutomationProperties.SetAutomationId(words, "planShareDetails");
+        void Show(bool open)
+        {
+            scroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            words.Content = open ? "Hide details" : "Show details";
+            if (open) DrawTheConsole();
+        }
+        words.Click += (_, _) => Show(scroll.Visibility != Visibility.Visible);
+        content.Children.Add(words);
+        content.Children.Add(scroll);
+        _details = words;
+        _consoleScroll = scroll;
+        _consoleHolder = scroll;
+        Show(isOpen);
+    }
+
+    /// <summary>The newest line stays in view, unless the teacher has scrolled up to read.</summary>
+    private void DrawTheConsole()
+    {
+        string text = _share.Runner.Transcript.DisplayText;
+        if (_console.Text == text || _consoleScroll is not { } scroll) return;
+        bool follows = scroll.ScrollableHeight - scroll.VerticalOffset <= 24;
+        _console.Text = text;
+        if (!follows) return;
+        scroll.UpdateLayout();
+        scroll.ChangeView(null, scroll.ScrollableHeight, null, disableAnimation: true);
+    }
+
+    private static TextBlock Paragraph(string text, string identifier, bool isStrong = false)
+    {
+        var line = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+        if (isStrong) line.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        AutomationProperties.SetAutomationId(line, identifier);
+        return line;
+    }
+
+    private static Brush Themed(string key) => (Brush)Application.Current.Resources[key];
+}
+
+/// <summary>A notice's words, the bar's and the dialog's: the title in bold, then a paragraph each.</summary>
+public static class PlanShareNoticeView
+{
+    // MARK: - Functions
+
+    /// <summary>An InfoBar that stays until what it says is no longer true (Microsoft, InfoBar: "closed ... when the status is resolved").</summary>
+    public static InfoBar Make(PlanShareNotice notice, string identifier, Button? tryAgain = null)
+    {
+        var bar = new InfoBar
+        {
+            IsOpen = true,
+            IsClosable = false,
+            Severity = notice.IsCaution ? InfoBarSeverity.Warning : InfoBarSeverity.Informational,
+            Title = notice.Title,
+            // One paragraph to a line: a notice is never one block of words.
+            Message = string.Join("\n\n", notice.Lines),
+        };
+        if (tryAgain is not null) bar.ActionButton = tryAgain;
+        AutomationProperties.SetAutomationId(bar, identifier);
+        return bar;
+    }
+}

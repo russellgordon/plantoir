@@ -325,6 +325,8 @@ public sealed partial class MainWindow : Window
         SidebarPane.CopyMarkChanged += ActivityChanged;
         SidebarPane.CopyMarkChanged += RestorePaneChanged;
         SidebarPane.CopyMarkChanged += RowWorkChanged;
+        // #1087: a course's plans may still be open, or have been seen closed.
+        Plantoir.Core.Models.PlanShareWatcher.Shared.Changed += RowWorkChanged;
         // #827: the groups on the reference shelf changed, here or in another
         // window: the shelf, the Course menu and a reference course's summary
         // are drawn again in every window on the folder.
@@ -391,6 +393,7 @@ public sealed partial class MainWindow : Window
             SidebarPane.CopyMarkChanged -= ActivityChanged;
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
             SidebarPane.CopyMarkChanged -= RowWorkChanged;
+            Plantoir.Core.Models.PlanShareWatcher.Shared.Changed -= RowWorkChanged;
             ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
@@ -402,6 +405,7 @@ public sealed partial class MainWindow : Window
             SectionProblems.LinksMarkerArrived -= LinksMarkerArrived;
             OpenRecentList.Changed -= OpenRecentChanged;   // static too (#488)
             OutsideAssistantPresence.Changed -= AssistantPresenceChanged;   // static too (#990)
+            StopWatchingForStoppedShares();
             Workspace.UnregisterWindow();
         };
 
@@ -435,6 +439,8 @@ public sealed partial class MainWindow : Window
                 or nameof(WorkspaceViewModel.Courses)) { ShowDetailForSelection(); ShowTitle(); ApplyMenuEnablement(); }
             // #734: the folder's courses loaded (or changed): read their records.
             if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) ReadTheProblems(throttled: false);
+            // #992: and look for shares of unit plans still to be put back.
+            if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) WatchForStoppedShares();
             // The selection is part of the window's memory (row 99).
             if (args.PropertyName is nameof(WorkspaceViewModel.Selection)) App.RememberOpenWindows();
         };
@@ -467,11 +473,66 @@ public sealed partial class MainWindow : Window
         RestoreRememberedSelection(frame?.Selection);
         App.LogDiagnostic("MainWindow ctor: RestoreRememberedSelection done; RunAutomationHooks starting");
         RunAutomationHooks();
+        WatchForStoppedShares();
         // The window is shown by App.OpenWindow the moment this returns, so
         // the banner's one-second delay counts from here (#473).
         _shownAt = DateTime.UtcNow;
         RefreshReadiness();
         App.LogDiagnostic($"MainWindow ctor: complete (tools copy {ToolchainReadiness.StateOf(Workspace.WorkspacePath)})");
+    }
+
+    // ---- Shares of unit plans still to be put back (#992) --------------------
+
+    /// <summary>The watch over this window's folder, until the folder or its courses change or the window closes.</summary>
+    private System.Threading.CancellationTokenSource? _stoppedSharesWatch;
+
+    /// <summary>What that watch is for: the folder and the codes of its courses.</summary>
+    private string _stoppedSharesWatched = "";
+
+    /// <summary>
+    /// Goes through the folder's courses now and every three minutes for a
+    /// share that was stopped part way (<c>stopPutsBack.laterTries</c>), and
+    /// begins afresh only when the folder, or which courses it has, changes: a
+    /// reload that finds the same ones is not another opening (the mac's
+    /// <c>PlanShareWatchedFolder</c>).
+    /// </summary>
+    private void WatchForStoppedShares()
+    {
+        string? folder = Workspace.WorkspacePath;
+        string watched = folder is null || Workspace.Courses.Count == 0
+            ? "" : string.Join("\n", Workspace.Courses.Select(course => course.Code).Prepend(folder));
+        if (watched == _stoppedSharesWatched || IsClosed) return;
+        StopWatchingForStoppedShares();
+        _stoppedSharesWatched = watched;
+        if (watched.Length == 0) return;
+        var watch = new System.Threading.CancellationTokenSource();
+        _stoppedSharesWatch = watch;
+        _ = WatchForStoppedShares(folder!, watch.Token);
+    }
+
+    private async Task WatchForStoppedShares(string folder, System.Threading.CancellationToken closed)
+    {
+        try
+        {
+            // The launcher runs from the folder's copy of the tools, which can
+            // still be on its way: this joins that copy, as the folder's own
+            // opening began it.
+            await ToolchainReadiness.Ensure(folder, BundledToolchain.Root);
+            await Plantoir.Core.Scripting.PlanShareLaterTries.Shared.Watch(
+                folder, () => Workspace.Courses, () => Workspace.Settings.CloudflareAccountId, closed,
+                look: courses => Plantoir.Core.Models.PlanShareWatcher.Shared.Round(
+                    folder, courses, new Plantoir.Core.Models.PlanAddressAskingOverHttps(Workspace.Settings.CloudflareAccountId), closed),
+                wentWrong: problem => App.LogDiagnostic($"a later try or look at a share of unit plans went wrong: {problem}"));
+        }
+        catch (Exception ex) { App.LogDiagnostic($"the watch for stopped shares ended: {ex.Message}"); }
+    }
+
+    private void StopWatchingForStoppedShares()
+    {
+        _stoppedSharesWatched = "";
+        _stoppedSharesWatch?.Cancel();
+        _stoppedSharesWatch?.Dispose();
+        _stoppedSharesWatch = null;
     }
 
     // ---- Getting the folder ready (#473) -----------------------------------
@@ -643,6 +704,9 @@ public sealed partial class MainWindow : Window
     /// <summary>While the last window's close waits for a Settings change in hand to be made (#949 E1d): a second close asks nothing.</summary>
     private bool _waitingForSettings;
 
+    /// <summary>While the last window's close waits for shares of unit plans to be put back (#992): a second close asks nothing.</summary>
+    private bool _waitingForShares;
+
     /// <summary>The close now coming back has waited for the settings' writes (#986 c): one that failed is not begun again by it.</summary>
     private bool _settingsWaitedFor;
 
@@ -701,6 +765,8 @@ public sealed partial class MainWindow : Window
             if (_waitingForGo) { args.Cancel = true; pass.NotAQuit(); return; }
             // The same for the wait for a Settings change in hand (#949 E1d).
             if (_waitingForSettings) { args.Cancel = true; pass.NotAQuit(); return; }
+            // The same for the wait for a share of unit plans to be put back (#992).
+            if (_waitingForShares) { args.Cancel = true; pass.NotAQuit(); return; }
             if (!App.ClosingThisQuits(this)) { pass.NotAQuit(); return; }
 
             if (!_quitConfirmed)
@@ -721,6 +787,7 @@ public sealed partial class MainWindow : Window
                     try
                     {
                         TakeTheGuidanceQuestionDown();
+                        Views.PlanShareDialog.GiveWay(Content.XamlRoot);
                         for (int look = 0; look < 20 && DialogGate.IsOpen(Content.XamlRoot); look++) await Task.Delay(50);
                         var (title, message) = QuitConfirmation.Question(underWay);
                         var rows = QuitConfirmation.Rows(underWay);
@@ -751,6 +818,9 @@ public sealed partial class MainWindow : Window
                         quit = await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
                     }
                     finally { _quitQuestionUp = false; }
+                    // The share of unit plans went on under the question; its
+                    // dialog shows again, on the step it is on now.
+                    if (!quit) Views.PlanShareDialog.ComeBack(Content.XamlRoot);
                     ActivityTrail.Note(ActivityTrail.Event.QuitAskedAboutWorkUnderWay, QuitConfirmation.TrailLine(underWay, quit));
                     if (!quit)
                     {
@@ -785,7 +855,13 @@ public sealed partial class MainWindow : Window
             bool waitsForSettings = App.Settings.AChangeIsInHand || SettingsAutosave.AnyIsWriting;
             bool waitsForCopies = ToolchainReadiness.ClosingWaitsForTheCopy(closingQuits: true, ToolchainReadiness.AnyCopyIsWriting,
                                                                             Services.SessionEnding.IsEnding, _copiesWaitedFor);
-            if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForSettings)
+            // A share of unit plans is put back first (#992, ruling 191), as the
+            // question promised: about ten seconds. Never while Windows ends
+            // the session, and never one past its point of no return: the next
+            // opening does those.
+            bool putsSharesBack = Plantoir.Core.Scripting.PlanShareRunner.AQuitPutsSomethingBack(
+                Services.SessionEnding.IsEnding ? QuitConfirmation.Reason.TheSystemIsEnding : QuitConfirmation.Reason.TheTeacherAskedToQuit);
+            if (!waitsForCopies && !waitsForSwaps && !waitsForGo && !waitsForSettings && !putsSharesBack)
             {
                 pass.TheCloseGoesThrough();
                 return;
@@ -793,6 +869,21 @@ public sealed partial class MainWindow : Window
 
             // Cancelled synchronously, before any await, or the close goes ahead.
             args.Cancel = true;
+            if (putsSharesBack)
+            {
+                _waitingForShares = true;
+                App.LogDiagnostic("closing waits for a share of unit plans to be put back");
+                try
+                {
+                    // The share's dialog, taken down for the question, says what is
+                    // being done meanwhile, as the mac's sheet does.
+                    Views.PlanShareDialog.ComeBack(Content.XamlRoot);   // after Quit Anyway
+                    await Plantoir.Core.Scripting.PlanShareRunner.PutBackEveryShareForAQuit();
+                }
+                catch (Exception ex) { App.LogDiagnostic($"closing: putting a share of unit plans back: {ex.Message}"); }
+                _waitingForShares = false;   // before Close(), as the copy's flag
+                App.LogDiagnostic("closing: the shares of unit plans have been put back, or left for the next opening");
+            }
             if (waitsForCopies)
             {
                 _waitingForCopies = true;
@@ -851,6 +942,7 @@ public sealed partial class MainWindow : Window
             _waitingForSwaps = false;
             _waitingForGo = false;
             _waitingForSettings = false;
+            _waitingForShares = false;
             pass.TakeBack();
         }
     }

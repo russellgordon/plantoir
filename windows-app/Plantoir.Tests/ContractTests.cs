@@ -1016,6 +1016,8 @@ public class ContractTests
             ["teacherSurname"] = CredentialRequests.TeacherSurname,
             ["siteName"] = CredentialRequests.SiteName,
             ["siteNameConflict"] = CredentialRequests.SiteNameConflict,
+            ["unitPlanUsername"] = CredentialRequests.UnitPlanUsername,
+            ["unitPlanPassword"] = CredentialRequests.UnitPlanPassword,
         };
 
         // A request this app does not have yet (#709's unit-plan username and
@@ -1066,7 +1068,7 @@ public class ContractTests
             // found 2026-09-07 while writing the hand-driven procedure for the
             // new-site dialog, which told the checker not to eyeball it
             // "because the contract pins it". It did not. It does now.
-            Assert.Equal(req["explanation"]!.ToString(), codeReq.Explanation);
+            Assert.Equal(MachineWord.Fill(req["explanation"]!.ToString()), codeReq.Explanation);
             Assert.Equal(expectSteps, codeReq.Steps);
         }
         Assert.Equal(NamedGapLedger.All.Count(entry => entry.Area == NamedGapLedger.CredentialRequestsSaidDifferently), saidDifferently);

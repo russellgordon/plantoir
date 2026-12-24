@@ -3,13 +3,16 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <!-- A course's page. While an outside assistant is installed it has two
+         tabs, Settings and Planning (#801, unitPlanning.tab.tabCases); with
+         none there is no bar, and the page is its settings alone. Only the
+         chosen tab is drawn: the other is collapsed, so none of its controls
+         can take a key or be reached by Tab. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" Padding="16,10" ColumnSpacing="8"
@@ -31,46 +34,70 @@
             </Button>
         </Grid>
 
-        <!-- What a folder change did — Add made the folder, Remove left it on
-             disk, a rename finished — said once, here, where the list is. -->
-        <InfoBar x:Name="FolderNotice" Grid.Row="1" Margin="16,8,16,0"
-                 IsOpen="False" Severity="Informational" IsClosable="True"
-                 AutomationProperties.AutomationId="folderNotice" />
+        <!-- The section page's bar for the same job (unitPlanning.tab.rejected:
+             not a TabView). Its words are the contract's, set in code. -->
+        <SelectorBar x:Name="CourseTabs" Grid.Row="1" Margin="8,4,8,0" Visibility="Collapsed"
+                     SelectionChanged="CourseTabs_SelectionChanged"
+                     AutomationProperties.AutomationId="courseTabs">
+            <SelectorBarItem x:Name="SettingsTabItem" IsSelected="True"
+                             AutomationProperties.AutomationId="courseTabSettings" />
+            <SelectorBarItem x:Name="PlanningTabItem"
+                             AutomationProperties.AutomationId="courseTabPlanning" />
+        </SelectorBar>
 
-        <ScrollViewer x:Name="FormScroll" Grid.Row="2" Padding="16,0,16,16"
-                      AutomationProperties.AutomationId="courseSettingsForm">
-            <StackPanel x:Name="Form" Spacing="8" MaxWidth="720" HorizontalAlignment="Left" />
-        </ScrollViewer>
+        <!-- The chosen tab: the settings, or the Planning tab, added in code
+             the first time it is chosen. -->
+        <Grid x:Name="TabArea" Grid.Row="2" MinHeight="0">
+            <Grid x:Name="SettingsArea">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-        <!-- savingSettings.theStrip: there only when there is something to do
-             (#986). No Save and no Revert: each finished change is written. -->
-        <Grid x:Name="Strip" Grid.Row="3" Padding="12" ColumnSpacing="10" Visibility="Collapsed"
-              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="StripText" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       AutomationProperties.AutomationId="settingsStrip" />
-            <!-- #272: builds every preview made with the earlier settings afresh. Beside
-                 settingsSavedWhilePreviewing, and gone with it once those have stopped. -->
-            <Button x:Name="PreviewAgainButton" Grid.Column="1" VerticalAlignment="Center"
-                    Click="PreviewAgain_Click" AutomationProperties.AutomationId="previewAgainButton" />
-        </Grid>
+                <!-- What a folder change did — Add made the folder, Remove left it on
+                     disk, a rename finished — said once, here, where the list is. -->
+                <InfoBar x:Name="FolderNotice" Grid.Row="0" Margin="16,8,16,0"
+                         IsOpen="False" Severity="Informational" IsClosable="True"
+                         AutomationProperties.AutomationId="folderNotice" />
 
-        <!-- A change that is not written, until it is, or why a Put It Back failed. -->
-        <Grid x:Name="NotWritten" Grid.Row="4" Padding="12" ColumnSpacing="10" Visibility="Collapsed"
-              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="NotWrittenText" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
-                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                       AutomationProperties.AutomationId="settingsNotWritten" />
-            <Button x:Name="TryAgainButton" Grid.Column="1" VerticalAlignment="Center"
-                    Click="TryAgain_Click" AutomationProperties.AutomationId="settingsTryAgainButton" />
+                <ScrollViewer x:Name="FormScroll" Grid.Row="1" Padding="16,0,16,16"
+                              AutomationProperties.AutomationId="courseSettingsForm">
+                    <StackPanel x:Name="Form" Spacing="8" MaxWidth="720" HorizontalAlignment="Left" />
+                </ScrollViewer>
+
+                <!-- savingSettings.theStrip: there only when there is something to do
+                     (#986). No Save and no Revert: each finished change is written. -->
+                <Grid x:Name="Strip" Grid.Row="2" Padding="12" ColumnSpacing="10" Visibility="Collapsed"
+                      BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="StripText" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               AutomationProperties.AutomationId="settingsStrip" />
+                    <!-- #272: builds every preview made with the earlier settings afresh. Beside
+                         settingsSavedWhilePreviewing, and gone with it once those have stopped. -->
+                    <Button x:Name="PreviewAgainButton" Grid.Column="1" VerticalAlignment="Center"
+                            Click="PreviewAgain_Click" AutomationProperties.AutomationId="previewAgainButton" />
+                </Grid>
+
+                <!-- A change that is not written, until it is, or why a Put It Back failed. -->
+                <Grid x:Name="NotWritten" Grid.Row="3" Padding="12" ColumnSpacing="10" Visibility="Collapsed"
+                      BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="NotWrittenText" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                               AutomationProperties.AutomationId="settingsNotWritten" />
+                    <Button x:Name="TryAgainButton" Grid.Column="1" VerticalAlignment="Center"
+                            Click="TryAgain_Click" AutomationProperties.AutomationId="settingsTryAgainButton" />
+                </Grid>
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

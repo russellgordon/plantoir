@@ -35,6 +35,11 @@ public static class ActivityTrail
         TaskStarted,
         TaskFinished,
         AskedForACredential,
+        /// <summary>Sharing unit plans (#824, the mac's #709): the four lines <see cref="Models.PlanShareReport"/> writes.</summary>
+        UnitPlansShared,
+        UnitPlanShareRefused,
+        UnitPlanSharingStopped,
+        UnitPlanPasswordChanged,
         AssistantOpened,
         /// <summary>
         /// A Claude or Codex session's server took its assist lease on the
@@ -957,6 +962,29 @@ public static class ActivityTrail
         /// </summary>
         AskedAnAssistantToFixProblems,
         /// <summary>
+        /// The course page's Planning tab appeared (#801, the mac's #708): once
+        /// for each appearance, the course and how many unit plans it offered,
+        /// or the list only, or nothing to show; in its place the could-not-show
+        /// line when the guarded view could not be made; and, once for each
+        /// appearance, how many files of the plan's look could not be brought
+        /// up to date. Never a plan's title
+        /// (<see cref="Plantoir.Core.Models.PlanningTab.AppearanceTrailText"/>).
+        /// </summary>
+        UnitPlansLookedAt,
+        /// <summary>
+        /// Plan a Unit with Claude… or Plan a Unit with Codex… on an empty
+        /// Planning tab opened its door (#801): the course and which assistant,
+        /// after the door's own "assistant opened" line; a door that did not
+        /// open writes nothing here (<see cref="Plantoir.Core.Assist.PlanAUnit.TrailText"/>).
+        /// </summary>
+        AskedAnAssistantToPlanAUnit,
+        /// <summary>
+        /// Open in Browser on the Planning tab handed a page to the default
+        /// browser, or the PC could not (#820): the course and the KIND of page,
+        /// never its name. A refusal writes nothing (<see cref="Plantoir.Core.Models.PlanInTheBrowser.Press"/>).
+        /// </summary>
+        UnitPlanOpenedInBrowser,
+        /// <summary>
         /// A deploy BUILT the section's site first (#799, the mac's #768 and
         /// #748 part 2): the course and section and WHY, one of
         /// <c>buildFreshness.reuseTheLastBuild.reasons</c>, never a page, a
@@ -1071,6 +1099,10 @@ public static class ActivityTrail
         Event.TaskStarted => "task started",
         Event.TaskFinished => "task finished",
         Event.AskedForACredential => "asked for a publishing credential",
+        Event.UnitPlansShared => "unit plans shared",
+        Event.UnitPlanShareRefused => "unit plan share refused",
+        Event.UnitPlanSharingStopped => "unit plan sharing stopped",
+        Event.UnitPlanPasswordChanged => "unit plan password changed",
         Event.AssistantOpened => "assistant opened",
         Event.OutsideSessionHeldACourse => "outside session held a course",
         Event.AssistantReady => "assistant ready",
@@ -1227,6 +1259,9 @@ public static class ActivityTrail
         Event.SwiftCouldNotBeGotReady => "Swift could not be got ready",
         Event.ProblemsChanged => "problems changed",
         Event.AskedAnAssistantToFixProblems => "asked an assistant to fix problems",
+        Event.UnitPlansLookedAt => "looked at a course's unit plans",
+        Event.AskedAnAssistantToPlanAUnit => "asked an assistant to plan a unit",
+        Event.UnitPlanOpenedInBrowser => "opened a unit plan in the browser",
         Event.SiteBuiltAgainBeforeDeploying => "site built again before deploying",
         Event.SectionRestoreStoppedPartWay => "section restore stopped part way",
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",

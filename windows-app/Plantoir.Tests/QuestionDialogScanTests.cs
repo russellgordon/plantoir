@@ -113,7 +113,7 @@ public class QuestionDialogScanTests
     {
         ["MainWindow.EditMenu.cs"] = 1,            // #949 S7c1: Delete the new website too? (Round 33: no default, Keep Website on Escape)
         ["MainWindow.xaml.cs"] = 2,                // the quit question; the synced folder
-        ["Views/FactsQuestionDialog.cs"] = 1,      // every question with facts (#1000): both restore questions, Remove the downloaded assistant (D22), and the quit question with two or more kinds of work under way (#992, ruling 207)
+        ["Views/FactsQuestionDialog.cs"] = 1,      // every question with facts (#1000): both restore questions, Remove the downloaded assistant (D22), Stop Sharing (#824), and the quit question with two or more kinds of work under way (#992, ruling 207)
         ["Views/SidebarPane.xaml.cs"] = 2,         // #949 E3f: Remove Course's Obsidian question (#1092), the one a removal still asks since #1002; (Remove the scheduled deploy asks nothing since #949 S6b, Round 37 number 9); the no-Recycle-Bin question every delete of one file asks (TheTeacherChoseDeleteForGood: Delete Backup, All Backups with one chosen, Delete Archive; #899 W9d and W9e: the confirmations gone)
         ["Views/StartOfYearDialog.cs"] = 1,        // Get Ready's go-ahead (D39); its undo sheet went in #949 E10b
     };
@@ -138,6 +138,7 @@ public class QuestionDialogScanTests
     {
         ["MainWindow.xaml.cs"] = 1,                // the quit question with two or more kinds of work under way (#992, ruling 207)
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant
+        ["Views/PlanShareBarView.cs"] = 1,         // #824: Stop Sharing, whose address is gone for good
         ["Views/SidebarPane.Reference.cs"] = 1,    // a reference course's name is taken: Keep Both, Stop or Replace (#1002), for all three doors
         ["Views/SidebarPane.xaml.cs"] = 2,         // Restore from Backup, one section and the whole course
     };
