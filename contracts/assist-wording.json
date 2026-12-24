@@ -380,7 +380,6 @@
     "publishedTheClassOn" : "Published the class on 2026-09-14.",
     "publishedTheClassOnForAMeeting" : "Published the meeting on 2026-09-14.",
     "publishingAlreadyExplained" : "I explained that for {course} Section {section} earlier in this conversation.",
-    "publishingAndDeployingExplained" : "Publishing a page decides whether students can see it in this section's website. Deploying sends the whole website out to the web. They are different acts: a page can be published for days and still not be online, and deploying puts everything already published in front of students straight away. Preview after a change to look it over first, which is the safer order.",
     "publishingAndDeployingTitle" : "Publishing and Deploying",
     "publishStoppedPartWay" : "Only part of {what} was changed before this stopped: {problem}",
     "rebuiltForACallerWithNoWindow" : "Rebuilt the preview for {course} Section {section}. Open that section in Plantoir to look it over.",

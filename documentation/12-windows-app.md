@@ -285,12 +285,11 @@ gives a view its `XamlRoot` through `Loaded`.
 **Still owed** (each waits out something an event announces; inventoried for
 #1016 with a verdict for every timed wait in `Plantoir` and `Plantoir.Core`):
 
-- **WinUI's one ContentDialog slot**, nine places: the guidance question's 2 s
+- **WinUI's one ContentDialog slot**, six places: the guidance question's 2 s
   timer and the quit question's 50 ms looks (`MainWindow.Guidance.cs`,
   `MainWindow.xaml.cs`), a script's question (`TaskProgressView`, 200 ms and
-  500 ms), the Section menu's dialog and the folder-problem dialog (150 ms
-  retries), the problems alert's 2 s re-ask and the checklist's 300 ms wait
-  (`SectionDetailView`), and the assistant's Open in Obsidian (300 ms). One
+  500 ms), and the Section menu's dialog and the folder-problem dialog (150 ms
+  retries). One
   "the slot is free" signal raised from every dialog's `Closed` would replace
   them all; it needs the UI suites that stack dialogs.
 - **The automation hooks' 1.5 s** (`MainWindow.RunAutomationHooks`): the
@@ -937,7 +936,8 @@ and a build the window did not watch (a scheduled deploy, the MCP server, a
 terminal) left only the overnight record. The record the build now writes
 (`<builds root>\<COURSE>\section<N>\.problems.json`, doc 05 → "A section's record
 of its problems") is the one list on Windows too: a tab, one warning on the
-sidebar row, and one alert only when a build found something NEW. The rulings
+sidebar row, and a line in the band while there are problems nobody has answered
+(one alert until #991). The rulings
 and the mac's half are doc 09 → "A section's Problems tab, its marker and its
 alert (#717)"; this is what Windows built, and where it differs.
 
@@ -1007,9 +1007,7 @@ the courses loading (`WorkspaceViewModel.Courses`), the scheduled-run watcher,
 and window activation. **`Activated` fires on deactivation too, and on every
 return of focus** (a dialog of the window's own closing raises it): the
 deactivated state is ignored, as before, and the read is throttled to once in
-three seconds (`MainWindow.ReadTheProblems(throttled: true)`). The view asks
-for the alert on activation whether or not anything moved, so one that could
-not get on screen is asked again.
+three seconds (`MainWindow.ReadTheProblems(throttled: true)`).
 
 **The sidebar.** ONE warning `FontIcon` per row, as on the mac: shown for a
 stopped scheduled deploy OR `SectionProblems.HasMarker` (memory, read on every
