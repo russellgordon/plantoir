@@ -393,6 +393,55 @@ final class ClassPlanningTests: XCTestCase {
         XCTAssertTrue(try text(ofClass: "Unit 1, Day 3", in: course).contains("created: 2026-09-14"))
     }
 
+    /// Ruling 221.8: a new page is hidden until the teacher publishes it, in
+    /// the plan and in the answer, once each, for one page and for several;
+    /// a club reads the same line. The sentences are the contract's.
+    /// MUST FAIL with "it" said of several pages or "them" of one, or with
+    /// either sentence saying a page is unpublished until it is written.
+    @MainActor
+    func testMakingRoomSaysANewPageIsHiddenUntilYouPublishIt() async throws {
+        for count in [1, 2] {
+            let (root, _, course) = try makeWorkspace()
+            defer { try? FileManager.default.removeItem(at: root) }
+            try writeClass("Unit 1, Day 1", on: "2026-09-08", body: "one one", in: course)
+            try writeClass("Unit 1, Day 2", on: "2026-09-10", body: "See [[Unit 1, Day 2]].", in: course)
+
+            let plan: ClassInsertionPlan = try ClassInsertionPlanner.plan(
+                unit: 1, atDay: 2, count: count, forSection: 1, in: course
+            )
+            XCTAssertEqual(plan.added.count, count)
+            let planLine: String = try contractSentence(count == 1 ? "makeRoomPlanNewPage" : "makeRoomPlanNewPages")
+            for noun in [ClassNoun.class, ClassNoun.meeting] {
+                let lines: [String] = plan.describe(noun: noun).components(separatedBy: "\n")
+                XCTAssertEqual(lines[2], planLine, "\(count) new, said to a \(noun)")
+            }
+
+            let outcome: ClassChangeOutcome = try await ClassInsertionPlanner.apply(plan, in: course)
+            XCTAssertEqual(outcome.created.count, count)
+            let hidden: String = try contractSentence(
+                count == 1 ? "madeRoomNewPageIsHidden" : "madeRoomNewPagesAreHidden"
+            )
+            let lookItOver: String = try contractSentence("lookTheSectionOverBeforePublishing")
+            let classes: String = count == 1 ? "1 class" : "2 classes"
+            XCTAssertEqual(
+                outcome.message,
+                "Made room for \(classes) at Unit 1, Day 2. Renamed 1, moved 1 onto later class days, "
+                + "and updated 1 link. \(hidden) \(lookItOver)"
+            )
+        }
+    }
+
+    /// A sentence of `contracts/assist-wording.json`, as committed.
+    @MainActor
+    private func contractSentence(_ key: String) throws -> String {
+        let file: URL = AssistContractTests.contractsFolder().appendingPathComponent("assist-wording.json")
+        let all: [String: Any] = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+        )
+        let wording: [String: String] = try XCTUnwrap(all["wording"] as? [String: String])
+        return try XCTUnwrap(wording[key], "assist-wording.json has no \(key)")
+    }
+
     /// How many OTHER classes a plan disturbs, counted once each.
     ///
     /// **The union of the two lists, and this is the case that shows why.** A
