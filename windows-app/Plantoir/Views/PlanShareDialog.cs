@@ -257,10 +257,8 @@ public sealed class PlanShareDialog
             DialogButtons.EnableClose(_dialog, enabled: true);
             if (!startsOnAButton) return;
             _dialog.UpdateLayout();
-            if (action is not null && kind == PrimaryKind.TakesEnterWhenEnabled)
-                (DialogButtons.TemplatePart(_dialog, "PrimaryButton") as Control)?.Focus(FocusState.Programmatic);
-            else
-                DialogButtons.FocusTheCloseButton(_dialog);
+            bool goesAhead = action is not null && kind == PrimaryKind.TakesEnterWhenEnabled;
+            (DialogButtons.TemplatePart(_dialog, goesAhead ? "PrimaryButton" : "CloseButton") as Control)?.Focus(FocusState.Programmatic);
         };
         _settleTheButtons();
     }
