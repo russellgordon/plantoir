@@ -314,6 +314,17 @@ final class UndoOnAnExFATDriveTests: XCTestCase {
         try checkUndoAndRedo(before: before, after: after)
     }
 
+    // MARK: - The room a restore has there
+
+    /// The drive says 0 for important work with nearly all of it free. A
+    /// whole-course restore must not be stopped for space there.
+    func testAWholeCourseRestoreHasTheRoomTheDriveHas() throws {
+        XCTAssertNil(WholeCourseRestore.freeSpaceForTests, "the premise: the drive itself is asked")
+        let free: Int64 = try XCTUnwrap(WholeCourseRestore.freeSpace(at: root.appendingPathComponent("courses")))
+        XCTAssertGreaterThan(free, 1_000_000)
+        XCTAssertNil(WholeCourseRestore.shortfall(courseBytes: 10_000, unpackedBytes: 10_000, free: free))
+    }
+
     // MARK: - Nothing is ever replaced there
 
     /// A plain rename onto an empty folder replaces it: the look before it
