@@ -1,8 +1,8 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// The build's count of the files kept by Undo it left off a website (#1068,
-/// ruling 211.11), read out of the console and a scheduled deploy's log onto
+/// The build's count of the files and folders kept by Undo it left off a
+/// website (#1068, rulings 211.11 and 218.1), read out of the console and a scheduled deploy's log onto
 /// the activity trail, without a name, and never shown in the console.
 ///
 /// Every value comes from `contracts/shared-rules.json` →
@@ -48,11 +48,12 @@ final class KeptByUndoLeftOffReportTests: XCTestCase {
         return try XCTUnwrap(marker["examples"] as? [String])
     }
 
-    /// `trailLine` with its count filled in, "page" for one.
+    /// `trailLine` with its count filled in, "page or folder" for one.
     private func trailLine(count: Int) throws -> String {
         let line: String = try XCTUnwrap(rule["trailLine"] as? String)
         return line.replacingOccurrences(of: "{count}", with: String(count))
             .replacingOccurrences(of: "page(s)", with: count == 1 ? "page" : "pages")
+            .replacingOccurrences(of: "folder(s)", with: count == 1 ? "folder" : "folders")
     }
 
     func testEveryExampleIsReadAndWordedAsTheContractSays() throws {
@@ -89,14 +90,31 @@ final class KeptByUndoLeftOffReportTests: XCTestCase {
         XCTAssertTrue(trail.contains("ICS3U/2 · " + (try trailLine(count: 3))), trail)
     }
 
-    /// The names Undo really gives a kept file are ones the build leaves out.
-    func testTheNamesUndoGivesAreOnesTheBuildLeavesOut() throws {
+    /// The names of `nameCases` the build leaves out: of files, or of folders.
+    private func namesLeftOut(ofFolders: Bool) throws -> Set<String> {
         var leftOut: Set<String> = []
         for nameCase in try XCTUnwrap(rule["nameCases"] as? [[String: Any]]) {
-            if nameCase["keptOffTheWebsite"] as? Bool == true {
+            let isAFolder: Bool = nameCase["isAFolder"] as? Bool ?? false
+            if isAFolder == ofFolders && nameCase["keptOffTheWebsite"] as? Bool == true {
                 leftOut.insert(try XCTUnwrap(nameCase["name"] as? String))
             }
         }
+        return leftOut
+    }
+
+    /// The names Undo really gives a kept folder are ones the build leaves
+    /// out (ruling 218.1).
+    func testTheNamesUndoGivesAFolderAreOnesTheBuildLeavesOut() throws {
+        let leftOut: Set<String> = try namesLeftOut(ofFolders: true)
+        for (place, number) in [("Unit 1", 1), ("Unit 1", 2), ("Unit 1", 12), ("Version 1.5", 1)] {
+            let kept: String = UndoSwap.visibleName(for: place, number: number)
+            XCTAssertTrue(leftOut.contains(kept), kept)
+        }
+    }
+
+    /// The names Undo really gives a kept file are ones the build leaves out.
+    func testTheNamesUndoGivesAreOnesTheBuildLeavesOut() throws {
+        let leftOut: Set<String> = try namesLeftOut(ofFolders: false)
         for (place, number) in [("index.md", 1), ("Unit 1, Day 3.md", 2), ("course_config.json", 1)] {
             let kept: String = UndoSwap.visibleName(for: place, number: number, isAPage: true)
             XCTAssertTrue(leftOut.contains(kept), kept)

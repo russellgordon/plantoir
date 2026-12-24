@@ -189,7 +189,7 @@ Contract: `shared-rules.json` → `folderNotOpened`. Tests:
 
 <a name="how-i-teach"></a>
 
-### A copy kept by Undo never reaches a site (#1068, ruling 211.11)
+### A page or a folder kept by Undo never reaches a site (#1068, rulings 211.11 and 218.1)
 
 When another program holds a page's place, Undo keeps the other version beside
 it as `index (kept by Undo).md`, then `(kept by Undo) 2` and on. No build puts
@@ -205,9 +205,16 @@ sweep could follow it on Windows; and so no list, link, coverage map or date
 pass ever sees the file. Any extension counts: a kept `course_config.json`
 would otherwise ship as a file of the course. The build says one sentence, with
 no page named, and `PLANTOIR_KEPT_BY_UNDO: {course, section, count}`, which both
-apps write on the trail (`pages kept by Undo left off the website`). A FOLDER
-kept so is still built: a consequence of the ruling of 2026-11-19, which gave
-the folder its name and did not speak of the website. What a restore keeps ("ICS3U
+apps write on the trail (`pages kept by Undo left off the website`).
+
+A FOLDER kept so, `Unit 1 (kept by Undo)`, stays off with everything in it,
+whatever the names inside (ruling 218.1). `how_i_teach.is_a_folder_kept_by_undo`
+is asked at the same places: discovery; the settings' lists (`shared_folders`,
+`per_section_folders` and `expandable`; never `hidden`, which is the teacher's);
+the shared folders' walk, which does not go into it; and the section's copy. It
+counts as one. The build also leaves its excluded-folder note alone in there, so
+the kept folder stays as it was kept. The merged content is made afresh by every
+build, so a kept folder an earlier build copied goes at the next one. What a restore keeps ("ICS3U
 before a restore") lies in `courses/_backups/`, outside every course, and is
 never read by a build. Gates: `scripts/test_how_i_teach.py` (the real build as
 far as the end of its copying) and `verify.sh`'s 6h.

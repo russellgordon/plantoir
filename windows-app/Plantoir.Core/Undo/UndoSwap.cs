@@ -1092,9 +1092,9 @@ internal static class UndoSwap
     /// 2026-11-26; the mac's <c>visibleName(for:number:isAPage:)</c>). The one
     /// naming function for both. It is a REAL item beside its place: nothing
     /// of the teacher's stays hidden (Russell's ruling of 2026-11-19, the
-    /// first review of W6's LOW 4). A FOLDER kept so is part of the course, so
-    /// a build includes it; a FILE kept so is never put on a website (#1068,
-    /// ruling 211.11, <c>keptByUndoOffTheWebsite</c>).
+    /// first review of W6's LOW 4). Neither a file nor a folder kept so is ever
+    /// put on a website (#1068, rulings 211.11 and 218.1,
+    /// <c>keptByUndoOffTheWebsite</c>).
     /// </summary>
     internal static string VisibleName(string place, int number, bool isAPage = false)
     {

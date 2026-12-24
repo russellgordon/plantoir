@@ -23,10 +23,12 @@ Deliberately stdlib only, so `test_how_i_teach.py` runs on Windows' Python
 suite, which has no python-frontmatter.
 
 **The copies Undo keeps, too** (`shared-rules.json` -> `keptByUndoOffTheWebsite`,
-#1068, ruling 211.11). When another program holds a page's place, Undo keeps the
-other version beside it as "index (kept by Undo).md". Such a file is never on
-the website, whatever page it is a version of and whichever folder it is in. Its
-rule is in this module because the build asks both questions at the same points.
+#1068, rulings 211.11 and 218.1). When another program holds a page's place, Undo
+keeps the other version beside it as "index (kept by Undo).md", and a folder as
+"Unit 1 (kept by Undo)". Such a file is never on the website, whatever page it is
+a version of and whichever folder it is in; nor is such a folder, with everything
+in it. The rule is in this module because the build asks both questions at the
+same points.
 """
 import json
 import re
@@ -50,8 +52,8 @@ _FALLBACK_LOOK_ALIKE_LINE = (
 )
 _FALLBACK_MARKER_PREFIX = "PLANTOIR_KEPT_OFF:"
 _FALLBACK_KEPT_BY_UNDO_LINE = (
-    "🔒 A page whose name ends in “(kept by Undo)” is never put on a class website. "
-    "It stays in your folder."
+    "🔒 A page or folder whose name ends in “(kept by Undo)” is never put on a class "
+    "website. It stays in your folder."
 )
 _FALLBACK_KEPT_BY_UNDO_PREFIX = "PLANTOIR_KEPT_BY_UNDO:"
 
@@ -59,6 +61,8 @@ _FALLBACK_KEPT_BY_UNDO_PREFIX = "PLANTOIR_KEPT_BY_UNDO:"
 # `<name> (kept by Undo) 2` and on, the words before the file's extension.
 # Matched against a FOLDED name.
 _KEPT_BY_UNDO = re.compile(r".+ \(kept by undo\)(?: (?:[2-9]|[1-9][0-9]+))?(?:\.[^. ]+)?", re.DOTALL)
+# A folder has no extension: its words are at the very end of its name.
+_FOLDER_KEPT_BY_UNDO = re.compile(r".+ \(kept by undo\)(?: (?:[2-9]|[1-9][0-9]+))?", re.DOTALL)
 
 
 def _rule(*keys, fallback):
@@ -129,10 +133,19 @@ def is_a_copy_kept_by_undo(name: str) -> bool:
     """
     Whether one file NAME is any copy Undo keeps under a visible name:
     "index (kept by Undo).md", "Unit 1, Day 3 (kept by Undo) 2.md"
-    (`keptByUndoOffTheWebsite`, #1068, ruling 211.11). For files only: the
-    caller asks nothing about a folder.
+    (`keptByUndoOffTheWebsite`, #1068, ruling 211.11). For files only:
+    `is_a_folder_kept_by_undo` is the question about a folder.
     """
     return _KEPT_BY_UNDO.fullmatch(folded(name)) is not None
+
+
+def is_a_folder_kept_by_undo(name: str) -> bool:
+    """
+    Whether one folder NAME is a folder Undo keeps under a visible name:
+    "Unit 1 (kept by Undo)", "Unit 1 (kept by Undo) 2" (ruling 218.1). Off
+    the website with everything in it, so nobody looks at the names inside.
+    """
+    return _FOLDER_KEPT_BY_UNDO.fullmatch(folded(name)) is not None
 
 
 def is_how_i_teach_or_its_version(name: str) -> bool:
@@ -198,6 +211,15 @@ def keep_off_the_site(names) -> tuple:
     return kept, dropped
 
 
+def without_folders_kept_by_undo(names) -> list:
+    """A list of folders without the ones kept by Undo."""
+    kept = []
+    for name in names or []:
+        if not is_a_folder_kept_by_undo(str(name)):
+            kept.append(name)
+    return kept
+
+
 def how_i_teach_at_the_top(folder: Path) -> bool:
     """Whether the page, or a version of it, is directly inside one folder."""
     for name in pages_at_the_top(folder):
@@ -207,20 +229,33 @@ def how_i_teach_at_the_top(folder: Path) -> bool:
 
 
 def copies_kept_by_undo_at_the_top(folder: Path) -> int:
-    """How many files kept by Undo are directly inside one folder, without
-    the How I Teach page's own, which has a sentence of its own."""
+    """How many files and folders kept by Undo are directly inside one
+    folder, without the How I Teach page's own, which has a sentence of its
+    own. A folder is one, whatever is in it."""
     count = 0
     for name in pages_at_the_top(folder):
         if not is_how_i_teach_or_its_version(name):
             count += 1
+    try:
+        for entry in folder.iterdir():
+            # A hidden folder is never part of a site, kept by Undo or not.
+            if entry.is_dir() and not entry.name.startswith(".") and is_a_folder_kept_by_undo(entry.name):
+                count += 1
+    except OSError:
+        pass
     return count
 
 
 def leaving_out_copies_kept_by_undo(folder: str, names: list) -> list:
-    """`shutil.copytree`'s `ignore`: the files kept by Undo in one folder."""
+    """`shutil.copytree`'s `ignore`: the files and folders kept by Undo in one
+    folder. A folder left out is never gone into."""
     left_out = []
     for name in names:
-        if is_a_copy_kept_by_undo(name) and not (Path(folder) / name).is_dir():
+        if (Path(folder) / name).is_dir():
+            is_kept = is_a_folder_kept_by_undo(name)
+        else:
+            is_kept = is_a_copy_kept_by_undo(name)
+        if is_kept:
             left_out.append(name)
     return left_out
 
@@ -307,9 +342,9 @@ def announce(course: str, section_number: int, found_here: bool, look_alikes: li
 
 def announce_copies_kept_by_undo(course: str, section_number: int, count: int, printer=print) -> None:
     """
-    What the build says when it left files kept by Undo off the website: one
+    What the build says when it left files or folders kept by Undo off the website: one
     sentence, and one machine line carrying only how many there were, for the
-    activity trail. Neither names a page (`keptByUndoOffTheWebsite`).
+    activity trail. Neither names one (`keptByUndoOffTheWebsite`).
     """
     if count <= 0:
         return

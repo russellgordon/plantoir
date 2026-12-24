@@ -6,8 +6,8 @@ using Xunit;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// <c>shared-rules.json</c>, <c>keptByUndoOffTheWebsite</c> (#1068, ruling
-/// 211.11). The build's half is shared Python (<c>scripts/test_how_i_teach.py</c>,
+/// <c>shared-rules.json</c>, <c>keptByUndoOffTheWebsite</c> (#1068, rulings
+/// 211.11 and 218.1). The build's half is shared Python (<c>scripts/test_how_i_teach.py</c>,
 /// run here by <c>PythonToolchainTests</c>); the marker's way onto the trail is
 /// <c>BuildMachineLinesTests</c>.
 /// </summary>
@@ -16,13 +16,14 @@ public class KeptByUndoLeftOffReportTests
     private static JsonNode Rule => ContractLoader.LoadJson("shared-rules.json")["keptByUndoOffTheWebsite"]!;
 
     [Theory]
-    [InlineData(1, "page")]
-    [InlineData(3, "pages")]
-    public void TheTrailLineIsTheContracts(int count, string noun)
+    [InlineData(1, "page", "folder")]
+    [InlineData(3, "pages", "folders")]
+    public void TheTrailLineIsTheContracts(int count, string pages, string folders)
     {
         string expected = Rule["trailLine"]!.GetValue<string>()
             .Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            .Replace("page(s)", noun, StringComparison.Ordinal);
+            .Replace("page(s)", pages, StringComparison.Ordinal)
+            .Replace("folder(s)", folders, StringComparison.Ordinal);
         Assert.Equal(expected, new KeptByUndoLeftOffReport("ICS3U", 1, count).TrailSentence);
         Assert.Equal(Rule["marker"]!["prefix"]!.GetValue<string>(), KeptByUndoLeftOffReport.Marker);
     }
@@ -46,8 +47,29 @@ public class KeptByUndoLeftOffReportTests
         bool leftOut = false;
         foreach (JsonNode? row in Rule["nameCases"]!.AsArray())
         {
-            if (row!["name"]!.GetValue<string>() == kept) leftOut = row["keptOffTheWebsite"]!.GetValue<bool>();
+            if (IsAFolder(row!) || row!["name"]!.GetValue<string>() != kept) continue;
+            leftOut = row["keptOffTheWebsite"]!.GetValue<bool>();
         }
         Assert.True(leftOut, kept);
     }
+
+    /// <summary>The names Undo really gives a kept folder are ones the build leaves out (ruling 218.1).</summary>
+    [Theory]
+    [InlineData("Unit 1", 1)]
+    [InlineData("Unit 1", 2)]
+    [InlineData("Unit 1", 12)]
+    [InlineData("Version 1.5", 1)]
+    public void TheNamesUndoGivesAFolderAreOnesTheBuildLeavesOut(string place, int number)
+    {
+        string kept = UndoSwap.VisibleName(place, number);
+        bool leftOut = false;
+        foreach (JsonNode? row in Rule["nameCases"]!.AsArray())
+        {
+            if (!IsAFolder(row!) || row!["name"]!.GetValue<string>() != kept) continue;
+            leftOut = row["keptOffTheWebsite"]!.GetValue<bool>();
+        }
+        Assert.True(leftOut, kept);
+    }
+
+    private static bool IsAFolder(JsonNode row) => row["isAFolder"]?.GetValue<bool>() ?? false;
 }

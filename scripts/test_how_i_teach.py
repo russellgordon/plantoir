@@ -242,8 +242,9 @@ class TheCopyingIsDone(Exception):
 
 
 class CopiesKeptByUndoTests(unittest.TestCase):
-    """`keptByUndoOffTheWebsite` (#1068, ruling 211.11): a page kept by Undo
-    is never on a class website, by any way of building, and stays where it is."""
+    """`keptByUndoOffTheWebsite` (#1068, rulings 211.11 and 218.1): a page or
+    a folder kept by Undo is never on a class website, by any way of building,
+    and stays where it is."""
 
     def setUp(self):
         use_the_repository_contract()
@@ -269,11 +270,14 @@ class CopiesKeptByUndoTests(unittest.TestCase):
         """The names in the site's pages, and what was said, from the REAL
         build_section_site as far as the end of its copying."""
         in_the_site = set()
+        self.folders_in_the_site = set()
 
         def the_copying_is_done(content_root, *_):
             for path in content_root.rglob("*"):
                 if path.is_file():
                     in_the_site.add(path.relative_to(content_root).as_posix())
+                elif path.is_dir():
+                    self.folders_in_the_site.add(path.relative_to(content_root).as_posix())
             raise TheCopyingIsDone()
 
         said = io.StringIO()
@@ -295,10 +299,15 @@ class CopiesKeptByUndoTests(unittest.TestCase):
 
     def test_every_name_case(self):
         cases = kept_rule("nameCases")
-        self.assertGreaterEqual(len(cases), 14)
+        self.assertGreaterEqual(len(cases), 27)
+        folders = 0
         for case in cases:
-            with self.subTest(name=case["name"]):
-                self.assertEqual(how_i_teach.is_a_copy_kept_by_undo(case["name"]), case["keptOffTheWebsite"])
+            is_a_folder = case.get("isAFolder", False)
+            folders += 1 if is_a_folder else 0
+            answer = how_i_teach.is_a_folder_kept_by_undo if is_a_folder else how_i_teach.is_a_copy_kept_by_undo
+            with self.subTest(name=case["name"], is_a_folder=is_a_folder):
+                self.assertEqual(answer(case["name"]), case["keptOffTheWebsite"])
+        self.assertGreaterEqual(folders, 13)
 
     def test_the_fallbacks_are_the_contracts(self):
         self.assertEqual(how_i_teach._FALLBACK_KEPT_BY_UNDO_LINE, kept_rule("line"))
@@ -339,6 +348,103 @@ class CopiesKeptByUndoTests(unittest.TestCase):
                 self.assertNotIn("(kept by undo)", said.replace(kept_rule("line"), "").lower(), "no page is named")
                 self.assertNotIn(rule("keptOffTheWebsiteLine"), said)
                 self.assertNotIn(rule("keptOffMarker", "prefix"), said)
+
+    def test_no_build_puts_a_kept_folder_in_the_site_wherever_it_is(self):
+        """Ruling 218.1: the folder, with everything in it, each counted once."""
+        kept = ["Labs (kept by Undo)", "section1/Labs (kept by Undo) 2", "Handouts/Term 1 (kept by Undo)",
+                "Handouts/Term 2/Week 1 (KEPT BY UNDO)", "section1/Classes/Unit 1 (kept by Undo)",
+                "section1/Classes/Unit 2/Notes (kept by Undo) 12", "section1 (kept by Undo)"]
+        inside = ["index.md", "Old Page.md", "Diagrams/figure.svg", "Again (kept by Undo).md"]
+        published = ["Outline.md", "Handouts/Term 1/Lab.md", "section1/Notes.md",
+                     "section1/Classes/Unit 1/Unit 1, Day 3.md", "Unit 1 (kept by Undo) and more/Page.md"]
+        for build_only in (True, False):
+            with self.subTest(build_only=build_only):
+                self.settings()
+                for folder in kept:
+                    for place in inside:
+                        self.write(folder + "/" + place)
+                for place in published:
+                    self.write(place, "Words.\n")
+                in_the_site, said = self.build(build_only)
+                for name in in_the_site:
+                    self.assertNotIn("(kept by undo)/", name.lower())
+                    self.assertNotIn("(kept by undo) 2/", name.lower())
+                    self.assertNotIn("(kept by undo) 12/", name.lower())
+                    self.assertNotIn(name.split("/")[-1], ("Old Page.md", "figure.svg"))
+                for place in published:
+                    self.assertIn(place.removeprefix("section1/"), in_the_site)
+                for folder in kept:
+                    for place in inside:
+                        self.assertEqual((self.course / folder / place).read_text(encoding="utf-8"),
+                                         "Half-typed words.\n")
+                self.assertEqual(self.markers(said), [{"course": "ICS3U", "section": 1, "count": len(kept)}])
+                self.assertEqual(said.count(kept_rule("line")), 1)
+                for word in ("Labs (", "Term 1 (", "Week 1 (", "Notes (", "section1 ("):
+                    self.assertNotIn(word, said, "no folder is named")
+
+    def test_the_folders_made_in_the_site_leave_no_empty_one_for_a_kept_folder(self):
+        self.write("Handouts/Term 1 (kept by Undo)/Old Page.md")
+        self.write("section1/Classes/Unit 1 (kept by Undo)/Old Page.md")
+        self.settings()
+        self.build(True)
+        self.assertGreater(len(self.folders_in_the_site), 0)
+        for name in self.folders_in_the_site:
+            self.assertNotIn("kept by undo", name.lower())
+
+    def test_a_kept_folder_the_settings_list_is_left_out_and_taken_off_every_list(self):
+        self.write("Labs (kept by Undo)/Old Page.md")
+        self.write("section1/Labs (kept by Undo)/Old Page.md")
+        self.settings(shared_folders=["Handouts", "Labs (kept by Undo)"],
+                      per_section_folders=["Classes", "Labs (kept by Undo)"],
+                      expandable=["Handouts", "Labs (kept by Undo)"],
+                      hidden=["Labs (kept by Undo)"])
+        in_the_site, _ = self.build(True)
+        self.assertNotIn("Labs (kept by Undo)/Old Page.md", in_the_site)
+        path = self.course / "course_config.json"
+        settings = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(settings["shared_folders"], ["Handouts"])
+        self.assertEqual(settings["per_section_folders"], ["Classes"])
+        self.assertEqual(settings["expandable"], ["Handouts"])
+        self.assertEqual(settings["hidden"], ["Labs (kept by Undo)"], "`hidden` is the teacher's")
+        after_one_build = path.read_bytes()
+        self.build(True)
+        self.assertEqual(path.read_bytes(), after_one_build, "it is not found again")
+
+    def test_a_kept_folder_only_expandable_lists_is_taken_off_it(self):
+        self.settings(expandable=["Handouts", "Labs (kept by Undo)"])
+        self.build(True)
+        settings = json.loads((self.course / "course_config.json").read_text(encoding="utf-8"))
+        self.assertEqual(settings["expandable"], ["Handouts"])
+
+    def test_settings_the_preflight_gave_up_on_still_leave_a_kept_folder_out(self):
+        corrected = build_site._dropping_excluded_items({
+            "shared_folders": ["Handouts", "Labs (kept by Undo)"],
+            "per_section_folders": ["Labs (kept by Undo) 2", "Classes"], "expandable": ["Labs (kept by Undo)"]})
+        self.assertEqual(corrected, {"shared_folders": ["Handouts"], "per_section_folders": ["Classes"],
+                                     "expandable": []})
+
+    def test_a_kept_folder_an_earlier_build_copied_goes_at_the_next_build(self):
+        self.write("Labs (kept by Undo)/Old Page.md")
+        self.settings()
+        with mock.patch.object(how_i_teach, "is_a_folder_kept_by_undo", return_value=False):
+            before, _ = self.build(True)
+        self.assertIn("Labs (kept by Undo)/Old Page.md", before)
+        after, _ = self.build(True)
+        self.assertNotIn("Labs (kept by Undo)/Old Page.md", after)
+
+    def test_the_build_writes_no_note_in_a_kept_folder(self):
+        """Its front page may still hold the note of the excluded folder it was."""
+        start, end, note = build_site._get_excluded_note_config()
+        words = f"---\ntitle: Labs\n---\n{start}\n{note}\n{end}\n"
+        kept = ["Labs (kept by Undo)/index.md", "section1/Labs (kept by Undo)/index.md"]
+        for place in kept + ["Labs/index.md"]:
+            self.write(place, words)
+        self.settings()
+        self.build(True)
+        self.assertNotIn(start, (self.course / "Labs/index.md").read_text(encoding="utf-8"),
+                         "without this the check below proves nothing")
+        for place in kept:
+            self.assertEqual((self.course / place).read_text(encoding="utf-8"), words)
 
     def test_a_kept_copy_the_settings_list_is_left_out_and_taken_off_the_list(self):
         self.write("Outline (kept by Undo).md")

@@ -5095,8 +5095,8 @@ def copy_the_per_section_folders(section_dir: Path, content_root: Path, per_sect
     to say it was left alone. The frontmatter pass and the wikilink rewrite
     still run on every file in the folder, shared pages included, as before.
 
-    A copy kept by Undo is never copied (#1068, ruling 211.11); returns how
-    many were left out.
+    A page or a folder kept by Undo is never copied (#1068, rulings 211.11
+    and 218.1); returns how many were left out, a folder as one.
 
     Called at the same point in the build as the loop it replaced: after the
     shared folders and files, before the section's loose files, so a section's
@@ -8841,6 +8841,10 @@ def discover_shared_items(course_dir: Path) -> tuple[list[str], list[str]]:
                 if (name in _IGNORED_SHARED_FOLDERS or _is_media_name(name)
                         or _is_section_folder(name)):
                     continue
+                # A folder kept by Undo, with everything in it (#1068, ruling
+                # 218.1, keptByUndoOffTheWebsite): never listed.
+                if how_i_teach.is_a_folder_kept_by_undo(name):
+                    continue
                 found_folders.append(name)
             elif item.is_file():
                 if name in _IGNORED_SHARED_FILES or name.startswith("hidden_explorer_components") or name.startswith("expandable_explorer_components"):
@@ -8865,7 +8869,7 @@ def discover_section_items(section_dir: Path) -> tuple[list[str], list[str]]:
             if _is_hidden(name):
                 continue
             if item.is_dir():
-                if _is_media_name(name):
+                if _is_media_name(name) or how_i_teach.is_a_folder_kept_by_undo(name):
                     continue
                 found_folders.append(name)
             elif item.is_file():
@@ -9092,6 +9096,10 @@ def _dropping_excluded_items(cfg: dict) -> dict:
         current = corrected.get(key)
         if isinstance(current, list):
             corrected[key], _ = how_i_teach.keep_off_the_site(current)
+    for key in ("shared_folders", "per_section_folders", "expandable"):
+        current = corrected.get(key)
+        if isinstance(current, list):
+            corrected[key] = how_i_teach.without_folders_kept_by_undo(current)
     return corrected
 
 
@@ -9323,6 +9331,19 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
                     print(f"🔒 Took {scope_label} file {name} off the copy list: it is your How I Teach page, "
                           f"which is never on the website.")
 
+    # Nor is a folder kept by Undo (#1068, ruling 218.1): taken off the lists,
+    # and said once, by announce_copies_kept_by_undo, never by its name.
+    # `hidden` is the teacher's own (#265) and is left as it is.
+    expandable_changed = False
+    for folder_list in (shared_folders, per_section_folders, expandable_list):
+        without_kept = how_i_teach.without_folders_kept_by_undo(folder_list)
+        if len(without_kept) == len(folder_list):
+            continue
+        folder_list[:] = without_kept
+        reconciled_changed = True
+        if folder_list is expandable_list:
+            expandable_changed = True
+
     # Discover
     disc_shared_folders, disc_shared_files = discover_shared_items(course_dir)
     disc_sec_folders, disc_sec_files = discover_section_items(section_dir)
@@ -9369,19 +9390,19 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
     # For newly discovered folders: ensure in expandable. NOT un-hidden:
     # `hidden` is what the teacher ticked, and only the apps write it — see
     # this function's docstring (issue #265).
-    expandable_changed = False
     for name in new_shared_folders + new_sec_folders:
         if name not in expandable_list:
             expandable_list.append(name)
             expandable_changed = True
             print(f"➕ Marked newly discovered folder as expandable: {name}")
 
-    # Synchronize index.md sentinel notes for excluded and non-excluded folders
+    # Synchronize index.md sentinel notes for excluded and non-excluded folders.
+    # Never in a folder kept by Undo: what is in it stays as it was kept (#1068).
     start_sentinel, end_sentinel, note_body = _get_excluded_note_config()
     try:
         if course_dir.exists():
             for item in course_dir.iterdir():
-                if item.is_dir() and not _is_hidden(item.name) and not _is_section_folder(item.name) and not _is_media_name(item.name) and item.name not in _IGNORED_SHARED_FOLDERS:
+                if item.is_dir() and not _is_hidden(item.name) and not _is_section_folder(item.name) and not _is_media_name(item.name) and item.name not in _IGNORED_SHARED_FOLDERS and not how_i_teach.is_a_folder_kept_by_undo(item.name):
                     idx_file = item / "index.md"
                     if idx_file.exists():
                         _sync_sentinel_note(idx_file, item.name in excluded_shared, course_dir,
@@ -9390,7 +9411,7 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
             for sec_item in course_dir.iterdir():
                 if sec_item.is_dir() and _is_section_folder(sec_item.name):
                     for item in sec_item.iterdir():
-                        if item.is_dir() and not _is_hidden(item.name) and not _is_media_name(item.name):
+                        if item.is_dir() and not _is_hidden(item.name) and not _is_media_name(item.name) and not how_i_teach.is_a_folder_kept_by_undo(item.name):
                             idx_file = item / "index.md"
                             if idx_file.exists():
                                 _sync_sentinel_note(idx_file, item.name in excluded_per_section, course_dir,
@@ -11860,8 +11881,9 @@ def build_section_site(
         print(f"📘 This course calls its units “{chosen_unit_word}”, so a class page is "
               f"“{chosen_unit_word} 2, Day 3”.")
 
-    shared_folders = config.get("shared_folders", [])
-    per_section_folders = config.get("per_section_folders", [])
+    # Neither list copies a folder kept by Undo (#1068, ruling 218.1).
+    shared_folders = how_i_teach.without_folders_kept_by_undo(config.get("shared_folders", []))
+    per_section_folders = how_i_teach.without_folders_kept_by_undo(config.get("per_section_folders", []))
     # Filtered where they are READ rather than in each loop, so a copy loop
     # added later inherits the rule (#209): the How I Teach page is never
     # copied, even when a hand edit or an older app lists it.
@@ -12050,7 +12072,8 @@ def build_section_site(
 
     # Copy shared folders
     print(f"\n📥 Copying shared folders into {content_root}...")
-    # How many files kept by Undo this build leaves out (#1068, ruling 211.11).
+    # How many files and folders kept by Undo this build leaves out (#1068,
+    # rulings 211.11 and 218.1); a folder is one, whatever is in it.
     copies_kept_by_undo = (how_i_teach.copies_kept_by_undo_at_the_top(course_dir)
                            + how_i_teach.copies_kept_by_undo_at_the_top(section_dir))
     for src_folder in shared_paths:
@@ -12059,6 +12082,11 @@ def build_section_site(
             rel_path = Path(root).relative_to(course_dir)
             dest_path = content_root / rel_path
             dest_path.mkdir(parents=True, exist_ok=True)
+            # A folder kept by Undo is not gone into: `os.walk` follows
+            # `dirs` as it is left here.
+            folders_to_copy = how_i_teach.without_folders_kept_by_undo(dirs)
+            copies_kept_by_undo += len(dirs) - len(folders_to_copy)
+            dirs[:] = folders_to_copy
             for file in files:
                 # A copy kept by Undo never reaches the site (#1068).
                 if how_i_teach.is_a_copy_kept_by_undo(file):
