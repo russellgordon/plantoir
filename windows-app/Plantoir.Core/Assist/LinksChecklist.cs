@@ -420,21 +420,27 @@ public static class LinksChecklist
                    todaysUndoKeepsIt: false);
     }
 
-    /// <summary>(offered, leftUnticked) as places in composed form; empty when there is no answer yet.</summary>
+    /// <summary>
+    /// (offered, leftUnticked) as places in composed form; empty when there is
+    /// no answer yet, or it cannot be read at this moment: it does not wait,
+    /// since what is shown is asked for on the interface thread (#1037).
+    /// </summary>
     public static (HashSet<string> Offered, HashSet<string> LeftUnticked) ReadAnswered(string courseDirectory, int section) =>
-        ReadAnswered(courseDirectory, section, out _);
+        ReadAnswered(courseDirectory, section, waits: false, out _);
 
     /// <summary>
     /// The same, saying whether an answer is there and could not be read just
     /// now (#1037): it reads as none, so a caller that writes the answer back
-    /// writes nothing then.
+    /// writes nothing then. <paramref name="waits"/> asks again for
+    /// <see cref="Models.HeldFiles"/>'s bound, about 0.75 s: for a worker, and
+    /// for Dismiss (<see cref="AssistWorkspace.DismissTheHiddenPagesLine"/>).
     /// </summary>
     internal static (HashSet<string> Offered, HashSet<string> LeftUnticked) ReadAnswered(string courseDirectory, int section,
-                                                                                         out bool couldNotBeRead)
+                                                                                         bool waits, out bool couldNotBeRead)
     {
         var offered = new HashSet<string>(StringComparer.Ordinal);
         var left = new HashSet<string>(StringComparer.Ordinal);
-        Models.HeldFiles.FileBytes read = Models.HeldFiles.ReadBytes(AnsweredPathFor(courseDirectory, section));
+        Models.HeldFiles.FileBytes read = Models.HeldFiles.ReadBytes(AnsweredPathFor(courseDirectory, section), waits ? null : _ => { });
         couldNotBeRead = read.Outcome == Models.HeldFiles.ReadOutcome.CouldNotReadNow;
         if (read.Data is not { } data) return (offered, left);
         try

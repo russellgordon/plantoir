@@ -759,7 +759,11 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
         if (LinksChecklistShowing.Offer(course, section) is not { } offer) return false;
-        var (_, leftUnticked) = LinksChecklist.ReadAnswered(course.DirectoryPath, section, out bool couldNotBeRead);
+        // The one read of the answer that may wait on the interface thread: the
+        // teacher pressed Dismiss, and what is written next depends on what is
+        // read here. It waits only while another program holds the file, and
+        // for HeldFiles' bound at most, about 0.75 s.
+        var (_, leftUnticked) = LinksChecklist.ReadAnswered(course.DirectoryPath, section, waits: true, out bool couldNotBeRead);
         // Written back below: the pages left unticked before must not be lost (#1037).
         if (couldNotBeRead) return false;
         var unticked = offer.Rows.Where(r => !r.Ticked || leftUnticked.Contains(LinksChecklist.Key(r.Place))).Select(r => r.Place).ToList();
