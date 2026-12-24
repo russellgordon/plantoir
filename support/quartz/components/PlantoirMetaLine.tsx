@@ -62,6 +62,12 @@ import sidebarPageMarkerStyle from "./styles/sidebarPageMarker.scss"
 // (Quartz's own base.scss lays an off-screen picture out at zero height, and
 // Safari then pushes the text down mid-scroll). Changes no page's HTML.
 import picturesStyle from "./styles/pictures.scss"
+// A picture shown smaller than it is opens larger, over the page (#1060),
+// site-wide: rides along for the same reason. The browser decides which
+// pictures, so the build changes no page's HTML.
+import pictureEnlargerStyle from "./styles/pictureEnlarger.scss"
+// @ts-ignore
+import pictureEnlargerScript from "./scripts/pictureEnlarger.inline"
 // YouTube and Vimeo players (#692) ride along for the same reason: one rule
 // sizes every player the video transformer writes (600 px wide at most,
 // 16:9). Every style is under the transformer's own class.
@@ -255,8 +261,8 @@ export default ((inner: QuartzComponent) => {
   // The inner component's own resources travel with it (review S7), the way
   // DesktopOnly and Flex carry theirs, so the date line keeps its styles even
   // if a layout one day wraps every ContentMeta.
-  PlantoirMetaLine.css = concatenateResources(inner.css, style, videosStyle, figuresStyle, geogebraStyle, phetStyle, sidebarPageMarkerStyle, picturesStyle, quizStyle, tasksStyle, progressStyle)
+  PlantoirMetaLine.css = concatenateResources(inner.css, style, videosStyle, figuresStyle, geogebraStyle, phetStyle, sidebarPageMarkerStyle, picturesStyle, pictureEnlargerStyle, quizStyle, tasksStyle, progressStyle)
   PlantoirMetaLine.beforeDOMLoaded = inner.beforeDOMLoaded
-  PlantoirMetaLine.afterDOMLoaded = concatenateResources(inner.afterDOMLoaded, script, figuresScript, geogebraScript, phetScript, quizScript, tasksScript, progressScript, headingAnchorScript)
+  PlantoirMetaLine.afterDOMLoaded = concatenateResources(inner.afterDOMLoaded, script, figuresScript, geogebraScript, phetScript, quizScript, tasksScript, progressScript, headingAnchorScript, pictureEnlargerScript)
   return PlantoirMetaLine
 }) satisfies QuartzComponentConstructor<QuartzComponent>

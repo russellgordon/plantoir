@@ -671,6 +671,7 @@ on its next preview:
 | `components/scripts/print.inline.ts` | The button, the handout, ⌘P and the preview handoff (F3–F5). Bundled into every site; inert unless the page carries a printable meta line. |
 | `components/styles/sidebarPageMarker.scss` | Not print: the sidebar's page dot (#515, H). Rides on `PlantoirMetaLine`'s `concatenateResources` as `figures.scss` does, so no wiring edit; reaches every page's `index.css`. |
 | `components/styles/pictures.scss` | Not print: every picture laid out at its real height before it scrolls into view (#609, M) — one rule overriding Quartz's `img { content-visibility: auto }` — and, since #612 (N), `height: auto` for the pictures the build sized (`img[data-pl-sized]`). Rides on `PlantoirMetaLine` the same way; reaches every page's `index.css`. |
+| `components/scripts/pictureEnlarger.inline.ts`, `components/styles/pictureEnlarger.scss` | Not print: a picture shown smaller than it is opens larger, over the page (#1060, U). Ride on `PlantoirMetaLine` the same way. |
 | `plugins/transformers/plantoirPictureSizes.ts` | Not print: writes each local picture's real `width` and `height` and the marker `data-pl-sized` at the html stage, straight after `PlantoirTasks` (#612, N). Exported by the transformers index and wired into `quartz.config.ts` by `wire_quartz_additions`. |
 | `plugins/transformers/pictureSizes.js` | Not print: the dependency-free reader of a picture's own size and the attribute rule (#612, N). Plain JS so `scripts/check_picture_sizes_against_the_site.py` imports the same file in Node and holds it to Pillow. |
 | `components/styles/print.scss` | On-screen button styles, ⌘P rules under `@media print { html.plantoir-printable … }`, and handout rules under `html.plantoir-print-frame`. No bare `@page` anywhere (review B2: it cannot be scoped). |
@@ -5740,6 +5741,48 @@ YouTube player that was 650 px wide on a laptop is now 600 px.
   refuses a player sent no referrer. Vimeo answers 404 for a video that
   does not exist (above). The deployed `embeds` row reads each frame's own
   status; it cannot tell a Vimeo error page that answers 200 from a video.
+
+## U. A picture opened larger, over the page (#1060, v2.0.0)
+
+A screenshot of a whole window is about 2800 px wide and a page shows it at
+the column's width, so its words cannot be read. Ruling 127 (page four): a
+picture shown smaller than it is gets the magnifying-glass pointer; a click or
+Return opens it over the page at its own size, scrolled for the rest; Close,
+Escape or a click puts it away.
+
+- **The browser decides which pictures**, not the build: "shown smaller"
+  depends on the window. `pictureEnlarger.inline.ts` looks at each `article
+  img` on `nav`, and again whenever its bytes arrive or its size on the page
+  changes. No page's HTML changes, so with scripts off nothing does.
+- **Left alone:** a picture inside a link, a button, a label or a folding
+  callout's title (it has a press already), and everything under `.pl-figure`
+  (diagrams, graphs, GeoGebra, PhET).
+- **The view is a real `<dialog>` opened with `showModal`**, made at the press
+  and taken away on closing. The browser keeps the keyboard inside it, puts it
+  on Close, and puts it back on the picture without scrolling the page. Its
+  name is the picture's description, or the file's name when there is none.
+- **While it is open no key reaches the page behind.** Quartz's search and
+  graph take Escape on the document and `preventDefault` it, which stops the
+  browser closing the dialog (measured in both engines). The listener is on the
+  window, not the dialog: printing hides the view, which takes the keyboard off
+  Close, and Escape must still work after that.
+- **The page behind is held** by `overflow: hidden` on `html` while a view is
+  open. Nothing shifts when a scroll bar goes, because Quartz lays `html` out
+  at `100vw`; the check runs Chrome with its scroll bars showing.
+- **A double-click opens it and leaves it open**, and Return held down does
+  not close what it opened.
+- **Paper:** every rule is under `@media screen`, and an open view is not
+  printed.
+
+`browser-checks/picture_enlarger.mjs` presses all of it for real, in Chrome
+and WebKit, on the page `browser-checks/lib/plant_enlarger.py` plants. Both
+are plain Node and Python, so they run on Windows too, with Edge's path in
+place of Chrome's and `PLANTOIR_BROWSERS_CACHE` naming the folder that holds
+Playwright.
+
+Rejected: a link round each picture to its own file (the visitor leaves the
+page); a hand-made overlay (the dialog already has the keyboard, the screen
+reader and Escape right).
 
 ## E. Summary: what is *not* customized
 
