@@ -39,11 +39,15 @@ internal sealed partial class TickRow : ListViewItem
         // ListViewItem's own, so the row looks exactly as it did.
         if (Application.Current.Resources.TryGetValue("DefaultListViewItemStyle", out var found) && found is Style style)
             Style = style;
-        box.Checked += (_, _) => TellOfTheChange(ToggleState.Off, ToggleState.On);
-        box.Unchecked += (_, _) => TellOfTheChange(ToggleState.On, ToggleState.Off);
+        _told = StateSaid(box.IsChecked);
+        box.Checked += (_, _) => TellOfTheChange();
+        box.Unchecked += (_, _) => TellOfTheChange();
         // A unit's or a folder's box, with only some of its pages ticked (#900).
-        box.Indeterminate += (_, _) => TellOfTheChange(ToggleState.Off, ToggleState.Indeterminate);
+        box.Indeterminate += (_, _) => TellOfTheChange();
     }
+
+    /// <summary>The box's state before its next change: a group's can go from any of the three to any other.</summary>
+    private ToggleState _told;
 
     private Action? _press;
     private Action<bool>? _setOpen;
@@ -74,9 +78,22 @@ internal sealed partial class TickRow : ListViewItem
     }
 
     /// <summary>Tells UI Automation, if anything is listening: with no screen reader there is no peer, and nothing happens.</summary>
-    private void TellOfTheChange(ToggleState before, ToggleState now) =>
+    private void TellOfTheChange()
+    {
+        var before = _told;
+        var now = StateSaid(_box.IsChecked);
+        _told = now;
         FrameworkElementAutomationPeer.FromElement(this)?
             .RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, before, now);
+    }
+
+    /// <summary>A box's state as UI Automation says it.</summary>
+    private static ToggleState StateSaid(bool? ticked) => ticked switch
+    {
+        true => ToggleState.On,
+        false => ToggleState.Off,
+        null => ToggleState.Indeterminate,
+    };
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
@@ -90,12 +107,7 @@ internal sealed partial class TickRow : ListViewItem
             patternInterface == PatternInterface.ExpandCollapse && _row._setOpen is not null ? this :
             patternInterface == PatternInterface.Toggle ? this : base.GetPatternCore(patternInterface);
 
-        public ToggleState ToggleState => _row._box.IsChecked switch
-        {
-            true => ToggleState.On,
-            false => ToggleState.Off,
-            null => ToggleState.Indeterminate,
-        };
+        public ToggleState ToggleState => StateSaid(_row._box.IsChecked);
 
         /// <summary>A tick asked for by a screen reader: the same change Space makes.</summary>
         public void Toggle()
