@@ -233,7 +233,7 @@ public sealed class ReferenceNameTakenTests : IDisposable
         WriteCourse(OldPlace, "# Old\n", ", \"kept_for_reference\": true");
         ReferenceLock.Lock(OldPlace);
         if (made)
-            File.WriteAllText(ReferenceShelfStore.FilePath(Courses), "{\"groups\":[{\"id\":\"g1\",\"name\":\"Robotics\"}],\"placements\":{\"" + Old + "\":\"g1\"}}");
+            File.WriteAllText(ReferenceShelfStore.FilePath(Courses), "{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Robotics\"}],\"placements\":{\"" + Old + "\":\"g1\"}}");
         FactsQuestion question = ReferenceReplacer.QuestionAbout(new ReferenceCourse.TakenName(Old, "ICS3U 2"), Courses)!.Question;
         Assert.Equal(Said(key, ("course", "ICS3U"), ("group", group)), question.Title);
     }

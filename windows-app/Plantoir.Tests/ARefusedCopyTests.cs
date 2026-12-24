@@ -138,7 +138,7 @@ public sealed class ARefusedCopyTests : IDisposable
         Assert.Single(ZipsOfTheCourse());
     }
 
-    /// <summary>The assistant's refused copy says the store's sentence, trails it, is never remembered, and is tried again. A guard.</summary>
+    /// <summary>The assistant's refused copy says the backup stopped the change, trails the store's sentence, is never remembered, and is tried again. A guard.</summary>
     [Fact]
     public async Task TheAssistantsRefusedCopyIsNotRememberedAndIsTriedAgain()
     {
@@ -148,7 +148,7 @@ public sealed class ARefusedCopyTests : IDisposable
 
         CallToolResult refused = await tools.UnpublishPages(Code, 1, NoProgress, default, new[] { "Unit 1, Day 2" }, preview: false);
 
-        AssertSaysTheStoresSentenceOnly(refused.Summary());
+        AssertSaysTheBackupStoppedIt(refused.Summary());
         Assert.Contains("publish: true", ReadClass("Unit 1, Day 2"));
         Assert.Empty(ZipsOfTheCourse());
         Assert.Contains($"{Code}/1 · assistant could not back up the course: {StoresSentence}", _fixture.Trail());
@@ -173,7 +173,7 @@ public sealed class ARefusedCopyTests : IDisposable
         CallToolResult refused = await tools.UnpublishPages(Code, 1, NoProgress, default,
             new[] { "section1/All Classes/Unit 1, Day 2" }, preview: false);
 
-        AssertSaysTheStoresSentenceOnly(refused.Summary());
+        AssertSaysTheBackupStoppedIt(refused.Summary());
         Assert.Equal(before, SectionSwapFixture.Snapshot(_fixture.CourseDir));
         Assert.Empty(ZipsOfTheCourse());
         Assert.Contains($"{Code}/1 · " + AssistWorkspace.MenuCouldNotBackUpLine(SubjectMenuLayout.Menu.Section, ClassNoun.Class, StoresSentence),
@@ -439,9 +439,13 @@ public sealed class ARefusedCopyTests : IDisposable
         return (request, session);
     }
 
-    private void AssertSaysTheStoresSentenceOnly(string said)
+    /// <summary>The one text of an action its backup stopped (#1043; rulings 103, 104 and 154): the title, then what to do, and nothing of the store's or the system's.</summary>
+    private static void AssertSaysTheBackupStoppedIt(string said)
     {
-        Assert.Contains(StoresSentence, said, StringComparison.Ordinal);
+        JsonNode words = ContractLoader.LoadJson("course-management.json")["backups"]!["stoppedByTheBackup"]!["wording"]!;
+        string title = words["title"]!.GetValue<string>().Replace("{CODE}", Code, StringComparison.Ordinal)
+            .Replace("{NOT_DONE}", words["notDone"]!["nothingChanged"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains(title + "\n\n" + words["anyOther"]!.GetValue<string>(), said, StringComparison.Ordinal);
         Assert.DoesNotContain(SystemWords, said, StringComparison.Ordinal);
         Assert.DoesNotContain("_backup_", said, StringComparison.Ordinal);
         Assert.DoesNotContain(SharedMediaNames.StoreFolder, said, StringComparison.Ordinal);
