@@ -8284,12 +8284,19 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
     typed, so words that are only that are none. Quartz has slugged it by
     then for every file but a ".pdf" ("t=30" is "t30"), so the words are put
     through its own splitAnchor before they are compared.
+
+    Ruling 222.6: the picture form reads a video's ending in any capitals
+    (`![words](Media/IMG_1234.MOV)`), as the double bracket form always has.
+
+    Ruling 222.7: `![[b.pdf#page=3]]` opens at page 3. Quartz left what follows
+    the "#" out of the frame's address. It is added to the address alone:
+    `anchor` itself is what the name is compared with.
     """
     return _replace_in_quartz_file(
         ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
         (('''const videoExtensionRegex = new RegExp(/\\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
 ''',
-          r'''const videoExtensionRegex = new RegExp(/\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
+          r'''const videoExtensionRegex = new RegExp(/\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/i)
 
 // Plantoir (#940, #1168): what a screen reader calls a video, a sound file or
 // a PDF of the teacher's own, safe inside a double-quoted attribute. The words
@@ -8308,6 +8315,11 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string, anch
   }
   return label.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
+
+// Plantoir (ruling 222.7): what follows the "#" of a PDF ("#page=3"), for its
+// frame's address. A "%" is escaped because Quartz decodes the address later.
+const plantoirPdfPage = (anchor: string): string =>
+  anchor.replace(/%/g, "%25").replace(/&/g, "&amp;").replace(/"/g, "&quot;")
 '''),
          ('''                  } else if ([".mp4", ".webm", ".ogv", ".mov", ".mkv"].includes(ext)) {
                     return {
@@ -8347,8 +8359,25 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string, anch
          ('value: `<audio src="${url}" controls></audio>`',
           'value: `<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, anchor)}" controls></audio>`'),
          ('value: `<iframe src="${url}" class="pdf"></iframe>`',
-          'value: `<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, anchor)}"></iframe>`')),
+          'value: `<iframe src="${url}${plantoirPdfPage(anchor)}" class="pdf" title="${plantoirVideoLabel(alias, fp, anchor)}"></iframe>`')),
         "a video of the teacher's own keeps the full width whatever size is typed, and videos, sound files and PDFs have no name for a screen reader")
+
+
+PDF_PAGE_IN_CAPITALS_MARKER = "PLANTOIR-PDF-PAGE-IN-CAPITALS"
+
+
+def patch_pdf_page_in_capitals(path_ts_path: Path) -> bool:
+    """
+    Ruling 222.7: Quartz's splitAnchor keeps what follows the "#" of a ".pdf"
+    as typed, and tidies it for every other file ("#page=3" is "#page3"),
+    "HANDOUT.PDF" among them. A PDF is a PDF in any capitals.
+    """
+    return _replace_in_quartz_file(
+        path_ts_path, PDF_PAGE_IN_CAPITALS_MARKER,
+        (('  if (fp.endsWith(".pdf")) {\n',
+          f'  // {PDF_PAGE_IN_CAPITALS_MARKER} (ruling 222.7): "HANDOUT.PDF" too.\n'
+          '  if (fp.toLowerCase().endsWith(".pdf")) {\n'),),
+        "a PDF whose name ends in capitals opens at its first page whatever page is typed")
 
 
 PDF_AND_SOUND_AS_PICTURES_MARKER = "PLANTOIR-PDF-AND-SOUND-AS-PICTURES"
@@ -12260,6 +12289,8 @@ def build_section_site(
     pdf_and_sound_changed = patch_pdf_and_sound_as_pictures(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
     if not videos_changed or not pdf_and_sound_changed:
         sys.exit(1)
+    # Ruling 222.7, ALWAYS: the page typed after a PDF's "#", in any capitals.
+    patch_pdf_page_in_capitals(output_dir / "quartz" / "util" / "path.ts")
     # #1140, ALWAYS: a picture's size too, in the form that carries a description.
     patch_picture_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
     # #940, ALWAYS: only an address of YouTube's own is a YouTube video.
