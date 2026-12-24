@@ -49285,10 +49285,11 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. A PDF or a sound file written in the picture form (![words](Media/name.pdf), ![words](Media/name.mp3)) is shown as the double bracket form shows it, the PDF in its frame and the sound in its player, with the same name (#1174); what follows the # (#page=3) stays in the address and is never part of the name. A build that cannot make this change to Quartz stops. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
       "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
+      "Russell, 2026-12-24 (ruling 220.9, #1174), of a PDF or a sound file written the way a picture is: \"Make both work, as a video does. A screen reader says the words you typed.\"",
       "Russell, 2026-11-13 (#692, question dialog): YouTube players use the privacy-enhanced address, www.youtube-nocookie.com; Vimeo players carry dnt=1, Vimeo's do-not-track setting; videos do NOT wait for a tap before they load (offered and not chosen). Help and guidance say a school network has to allow youtube-nocookie.com as well as youtube.com.",
       "Russell, 2026-10-24: every player is 600 px wide at most, 16:9, with no per-video width."
     ],
@@ -49993,9 +49994,209 @@
             "label": "clip.mp4"
           }
         }
+      },
+      {
+        "name": "a PDF written the way a picture is, is shown in its frame and named by the words typed (#1174)",
+        "page": "![The handout](Media/handout.pdf)",
+        "expect": {
+          "pdf": {
+            "label": "The handout",
+            "src": "Media/handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a PDF written the way a picture is, with no words typed, is named by the file's name",
+        "page": "![](Media/handout.pdf)",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf",
+            "src": "Media/handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "the same with the ending in capitals",
+        "page": "![](Media/HANDOUT.PDF)",
+        "expect": {
+          "pdf": {
+            "label": "HANDOUT.PDF",
+            "src": "Media/HANDOUT.PDF"
+          }
+        }
+      },
+      {
+        "name": "the same with a space in the folder and in the name",
+        "page": "![](Media/Unit%201/The%20handout.pdf)",
+        "expect": {
+          "pdf": {
+            "label": "The handout.pdf",
+            "src": "Media/Unit%201/The%20handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a PDF written the way a picture is, at a page, is named by the words typed and opens at the page",
+        "page": "![The third page](Media/handout.pdf#page=3)",
+        "expect": {
+          "pdf": {
+            "label": "The third page",
+            "src": "Media/handout.pdf#page=3"
+          }
+        }
+      },
+      {
+        "name": "the same with no words typed is named by the file's name, without the page",
+        "page": "![](Media/Unit%201/The%20handout.pdf#page=3)",
+        "expect": {
+          "pdf": {
+            "label": "The handout.pdf",
+            "src": "Media/Unit%201/The%20handout.pdf#page=3"
+          }
+        }
+      },
+      {
+        "name": "a size typed on a PDF written the way a picture is, is not part of its name",
+        "page": "![The handout|400x300](Media/handout.pdf)",
+        "expect": {
+          "pdf": {
+            "label": "The handout",
+            "src": "Media/handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a size alone on a PDF written the way a picture is, is not words, so the file's name is heard",
+        "page": "![400](Media/handout.pdf)",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf",
+            "src": "Media/handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "marks HTML keeps for itself are heard as typed for a PDF written the way a picture is",
+        "page": "![The \"big\" sale: 3 < 5 & more](Media/handout.pdf)",
+        "expect": {
+          "pdf": {
+            "label": "The \"big\" sale: 3 < 5 & more",
+            "src": "Media/handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a PDF written the way a picture is, in a table",
+        "page": "| Cell |\n|---|\n| ![The handout](Media/handout.pdf) |\n",
+        "expect": {
+          "pdf": {
+            "label": "The handout",
+            "src": "Media/handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "an .mp3 sound file written the way a picture is, is shown in its player and named by the words typed (#1174)",
+        "page": "![Dialogue at the market](Media/market.mp3)",
+        "expect": {
+          "sound": {
+            "label": "Dialogue at the market",
+            "src": "Media/market.mp3"
+          }
+        }
+      },
+      {
+        "name": "the same for a .wav",
+        "page": "![Dialogue at the market](Media/market.wav)",
+        "expect": {
+          "sound": {
+            "label": "Dialogue at the market",
+            "src": "Media/market.wav"
+          }
+        }
+      },
+      {
+        "name": "the same for an .m4a",
+        "page": "![Dialogue at the market](Media/market.m4a)",
+        "expect": {
+          "sound": {
+            "label": "Dialogue at the market",
+            "src": "Media/market.m4a"
+          }
+        }
+      },
+      {
+        "name": "the same for a .flac",
+        "page": "![Dialogue at the market](Media/market.flac)",
+        "expect": {
+          "sound": {
+            "label": "Dialogue at the market",
+            "src": "Media/market.flac"
+          }
+        }
+      },
+      {
+        "name": "a sound file written the way a picture is, with no words typed, is named by the file's name",
+        "page": "![](Media/market.mp3)",
+        "expect": {
+          "sound": {
+            "label": "market.mp3",
+            "src": "Media/market.mp3"
+          }
+        }
+      },
+      {
+        "name": "the same for a sound file with the ending in capitals",
+        "page": "![](Media/MARKET.MP3)",
+        "expect": {
+          "sound": {
+            "label": "MARKET.MP3",
+            "src": "Media/MARKET.MP3"
+          }
+        }
+      },
+      {
+        "name": "the same for a sound file with a space in the folder and in the name",
+        "page": "![](Media/Unit%201/At%20the%20market.mp3)",
+        "expect": {
+          "sound": {
+            "label": "At the market.mp3",
+            "src": "Media/Unit%201/At%20the%20market.mp3"
+          }
+        }
+      },
+      {
+        "name": "a sound file written the way a picture is, started part way, is named by the file's name",
+        "page": "![](Media/market.mp3#t=30)",
+        "expect": {
+          "sound": {
+            "label": "market.mp3",
+            "src": "Media/market.mp3#t=30"
+          }
+        }
+      },
+      {
+        "name": "a size typed on a sound file written the way a picture is, is not part of its name",
+        "page": "![At the market|300](Media/market.mp3)",
+        "expect": {
+          "sound": {
+            "label": "At the market",
+            "src": "Media/market.mp3"
+          }
+        }
+      },
+      {
+        "name": "a PDF written the way a picture is, inside a sentence",
+        "page": "Read ![The handout](Media/handout.pdf) first.",
+        "expect": {
+          "pdf": {
+            "label": "The handout",
+            "src": "Media/handout.pdf"
+          }
+        }
       }
     ],
-    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
+    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title), with `src`, where a case gives it, the address in the tag before Quartz makes it the site's own; `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",
