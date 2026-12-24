@@ -82,13 +82,13 @@ A backup made before an assistant changed a course reads as made by the assistan
 ## What Plantoir keeps
 
 - Plantoir never deletes a backup you made. {{control:allBackupsColumnKept}} reads {{control:allBackupsKeptUntilYouDeleteIt}} for these.
-- Of the backups the Section and Classes menus made, Plantoir keeps the five most recent for each course, between the two menus.
+- Of the backups the Section and Classes menus made, Plantoir keeps the five most recent for each course, between the two menus. Older ones are deleted for good. To keep a version for longer, choose {{menu:courseBackUpNow}}.
 
 {{assistant}}
 Of the backups made for an assistant, Plantoir also keeps the five most recent for each course, counted apart. It never deletes one that an open conversation with an assistant could still restore from.
 {{/assistant}}
 
-Backups also have a limit you choose. Past it, Plantoir may move the oldest backups it made by itself to the Trash, so fewer than five may be left. See The limit on backups, below.
+Backups also have a limit you choose. Past it, Plantoir may move the oldest backups it made by itself to the Trash, so fewer than five may be left. The last part of this page is about that limit.
 
 ## Restore a backup
 
@@ -103,9 +103,9 @@ alt: The question asked before a backup is restored, with the date and time of t
 
 No button in the question is the default, so pressing Return does nothing. Pressing Escape cancels.
 
-Nothing is lost. The version you had moves to {{control:sidebarArchived}} in the sidebar, and the backup is kept. [Bring back a removed course](page:archive) says what you can do with what is listed there.
+Nothing is lost. The version you had moves to {{control:sidebarArchived}} in the sidebar, and the backup is kept.
 
-To take the restore back, choose {{menu:editUndo}}.
+To take the restore back, choose {{menu:editUndo}}. Later, the version in {{control:sidebarArchived}} cannot be restored while the course is in the sidebar. Remove the course first, then restore that version. [Bring back a removed course](page:archive) has the steps.
 
 ## Restore one section
 
@@ -148,11 +148,11 @@ A backup made before an assistant changed one section offers that section in the
 2. Choose {{menu:courseDeleteBackup}}, right-click the row and choose {{control:sidebarRowDeleteBackupMenuItem}}, or press the Delete key. In {{control:sidebarAllBackupsRow}}, a button beside the table does the same, and its name says how many backups it will delete.
 3. Nothing is asked: each backup moves to the Trash. To bring them back, choose {{menu:editUndo}} while they are still in the Trash. Several deleted together come back together.
 
-On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the backup for good.
+On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the backup for good. With several backups selected on such a drive, nothing is deleted, and an alert names each one. Delete them there one at a time.
 
 ## The limit on backups
 
-The backups in one working folder have a limit you choose. It covers every course in that folder together.
+You choose one limit, and it applies to every working folder. Each folder's backups are counted on their own, all of its courses together.
 
 1. Choose {{menu:settings}}.
 2. Select {{control:plantoirSettingsBackupsPane}}. The pane says what your backups use now. With more than one working folder open, it names the folder it is counting, which is the one in front.
@@ -166,7 +166,7 @@ What happens at the limit:
 - Plantoir never removes a backup you made. {{say:course-management#backups.spaceLimit.alert.second}}
 - It never removes the newest backup in the working folder, or one that {{menu:editUndo}} still needs.
 - If your own backups alone pass the limit, nothing is removed. The pane then says that the backups kept until you delete them are over the limit. Delete some, or choose a higher limit.
-- A backup removed this way is not listed by {{menu:editUndo}}. While it is still in the Trash, you can put it back from there.
+- A backup removed this way is not listed by {{menu:editUndo}}. While it is still in the Trash, you can put it back from there. Do it soon: later, some of its pictures may be missing.
 
 The first time your backups come close to the limit, an alert says so:
 
@@ -178,9 +178,13 @@ The alert says what your backups use and what the limit is. Press {{control:back
 
 - **{{menu:courseBackUpNow}} is greyed.** A copy of that course is already being saved. Wait until it has finished.
 - **{{menu:courseRestoreFromBackup}} or {{menu:courseDeleteBackup}} is greyed.** Select a backup's row in the sidebar first.
+- **{{menu:courseRestoreFromBackup}} is greyed with a backup's row selected.** Wait until the copy or rename under way in that course has finished.
+- **An alert says the course was left as it was.** The restore could not start or finish, and nothing in the course changed. The alert gives the reason, such as a locked file or too little free space. Put that right, then restore again.
+- **An alert says the course was restored, but some pictures are missing.** It lists them. Wait until the working folder has finished syncing, then restore the same backup again. Or copy those pictures into Media yourself.
+- **An alert says a restore did not finish.** The course was left as it was. The backup is still under {{control:sidebarBackupsGroup}}, and you can restore it again.
 - **The question has no button for one section.** The backup is of the whole course, or the course has changed in one of the ways listed under Restore one section. Restore the whole course, or leave things as they are.
 - **You pressed the button for one section and an alert says it cannot be put back on its own.** The course changed after the question opened. Nothing was changed and nothing was moved to {{control:sidebarArchived}}. The whole course can still be restored.
 - **An alert says the section is being changed right now.** Restore the section once that has finished.
 - **An alert says the section was left as it was.** The restore could not finish, and the alert gives the reason. Nothing in the section changed.
 - **An alert says the restore stopped part way.** The section may hold some files from the backup and some as they were. Nothing was deleted. The alert names the folder that holds the files set aside, and the course as it was is in {{control:sidebarArchived}}.
-- **A backup could not be made.** An alert says so.
+- **An alert says the backup could not be saved.** The alert says: {{say:course-management#backups.sharedMedia.wording.backupCouldNotBeSaved}}

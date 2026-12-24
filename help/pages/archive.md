@@ -30,7 +30,7 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 
 2. Choose {{menu:restoreFromArchive}}, or right-click the row and choose {{control:sidebarArchivedRestoreMenuItem}}.
 
-A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
+A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. A reference course goes back to its shelf. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
 
 ## Keep an archived course for reference instead
 
@@ -48,9 +48,13 @@ On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTra
 
 Restoring a backup also puts something here. The version of the course you had before the restore moves to {{control:sidebarArchived}}. See [Back up a course and restore it](page:backups).
 
+To go back to that version straight away, choose {{menu:editUndo}}. Later, remove the course first, which moves it to {{control:sidebarArchived}} too. Then restore the version you want.
+
 [Rename or remove a course](page:rename-remove) has the steps for removing.
 
 ## If it does not work
 
-- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first.
+- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first, or wait until a rename in that course has finished.
+- **An alert says the course or section is already there.** Plantoir never writes over it. Remove the one in the sidebar first, which moves it to {{control:sidebarArchived}}. Then restore the archived one.
+- **An alert says the section's course is not there.** Restore the course first, then the section.
 - **There is no {{control:sidebarArchived}} group.** Nothing has been archived in this working folder.
