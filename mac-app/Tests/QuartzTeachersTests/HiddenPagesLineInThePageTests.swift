@@ -270,7 +270,7 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
             situation.row = .section
             situation.hasLinksOffer = true
             situation.deploying = CourseActivity.coursePublishIsRunning(folderPath: path, courseCode: "ICS3U")
-            situation.folderRenameUnderWay = workspace.longChangeIsUnderWay("ICS3U") || workspace.isBeingUndone("ICS3U")
+            workspace.putTheHolds(of: "ICS3U", into: &situation)
             XCTAssertEqual(SubjectMenuRules.enabledItems(situation).contains(.publishPagesLinksLeadTo), !waits, name)
         }
 
@@ -301,7 +301,7 @@ final class HiddenPagesLineInThePageTests: XCTestCase {
         let findings: String = try tests.readSource("QuartzTeachers/Views/Section/SectionDetailFindings.swift")
         XCTAssertTrue(findings.contains("canReview: !workspace.startOfYearGroupWaits(course.code),"))
         let sidebar: String = try tests.readSource("QuartzTeachers/Views/SidebarView.swift")
-        XCTAssertTrue(sidebar.contains("situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code) || undoing"))
+        XCTAssertTrue(sidebar.contains("workspace.putTheHolds(of: course.code, into: &situation)"))
         XCTAssertTrue(sidebar.contains("situation.deploying = isBeingDeployed(course)"))
         XCTAssertTrue(sidebar.contains("if !workspace.startOfYearGroupWaits(course.code) {"), "the row's own menu")
     }

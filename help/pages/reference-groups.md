@@ -55,12 +55,13 @@ alt: The Reference Courses shelf with a group the teacher made, and a course ins
 
 ## Rename a group
 
-1. Right-click the group and choose {{control:referenceShelfRenameGroupMenuItem}}. A sheet titled {{control:referenceGroupSheetRenameGroupTitle}} opens.
-2. Type the new name and press {{control:referenceGroupSheetRenameButton}}.
+1. In the sidebar, select the group.
+2. Choose {{menu:courseRenameGroup}}, or right-click the group and choose {{control:referenceShelfRenameGroupMenuItem}}. A sheet titled {{control:referenceGroupSheetRenameGroupTitle}} opens.
+3. Type the new name and press {{control:referenceGroupSheetRenameButton}}.
 
 ## Remove a group
 
-Right-click the group and choose {{control:referenceShelfRemoveGroupMenuItem}}. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it.
+In the sidebar, select the group. Choose {{menu:courseRemoveGroup}}, or right-click the group and choose {{control:referenceShelfRemoveGroupMenuItem}}. The group and every course in it move to {{control:sidebarArchived}}, at the bottom of the sidebar. To take this back, choose {{menu:editUndo}}: the group comes back with its courses in it.
 
 To keep a course, move it to another group first.
 
@@ -68,5 +69,5 @@ To keep a course, move it to another group first.
 
 - **{{menu:courseMoveToGroup}} is greyed.** The selected course is not kept for reference. Groups are for reference courses only.
 - **Plantoir says you already have that course kept for reference in that group.** Two reference courses with the same code cannot share a group. Choose a different group. To put a newer copy in place of an older one, see [Replace a reference course](page:replace-reference-course).
-- **{{control:referenceShelfRemoveGroupMenuItem}} is greyed.** One of the group's courses is previewing, deploying, being copied, or open in Obsidian. Let that finish, or close the course in Obsidian.
+- **{{menu:courseRemoveGroup}} is greyed.** No group you made is selected, or one of the group's courses is previewing, deploying, being copied, or open in Obsidian. Select the group's own row, let that work finish, or close the course in Obsidian.
 - **The shelf's menu shows {{control:referenceShelfStartTheGroupsAgainMenuItem}}.** This item appears only when Plantoir cannot read how the shelf is arranged. Choose it, and every reference course goes back to the group its school year puts it in. The groups you made are taken off the shelf. Nothing inside the courses changes. To take this back, choose {{menu:editUndo}}.

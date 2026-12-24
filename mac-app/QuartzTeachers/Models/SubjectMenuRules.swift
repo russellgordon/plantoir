@@ -35,6 +35,18 @@ nonisolated enum SubjectMenuRules {
         case backup
         case archived
         case allBackups
+        /// A group's own row on the Reference Courses shelf (#1014, Russell's
+        /// ruling 210).
+        case referenceGroup
+    }
+
+    /// The kinds of group on the Reference Courses shelf, for the group
+    /// commands: a year's name is its year, and only a made group can go.
+    enum GroupKind: String, CaseIterable, Sendable {
+        case none
+        case year
+        case noYear
+        case made
     }
 
     /// The outside assistants and the local one, for the Revise With items.
@@ -63,6 +75,10 @@ nonisolated enum SubjectMenuRules {
         /// School Year is, and acting on the same course.
         case moveToGroup
         case keepACopyForReference
+        /// Rename Group… and Remove Group (#1014): on the SELECTED GROUP,
+        /// never on the group of a selected course (ruling 210).
+        case renameGroup
+        case removeGroup
         case backUpNow
         case restoreFromBackup
         case courseReviseWithClaude
@@ -165,17 +181,18 @@ nonisolated enum SubjectMenuRules {
         /// A deploy of the course is running, from this app or by another
         /// program (#1152).
         var deploying: Bool = false
-        /// A Rename Folder holds the selected course, or the selected
-        /// section's course (#1067): Get Ready for the Start of the Year…,
-        /// its Undo, Publish Pages That Links Lead To… and Copy a Page… wait
-        /// for it. Narrower than `structuralHold`, which a preview and an
-        /// open outside assistant also set and which leaves these four live.
+        /// A deploy of the selected SECTION is running, from this app or by
+        /// another program: Rebuild Preview waits for it, as Preview does. A
+        /// deploy of a sibling section leaves it false (#835).
+        var sectionDeploying: Bool = false
+        /// One of the long changes holds the selected course, or the selected
+        /// section's course (#1067): a Rename Folder, a Rename Course, a
+        /// rename of the Unit word, a restore, or an Undo moving part of it.
+        /// Get Ready for the Start of the Year…, Publish Pages That Links
+        /// Lead To…, Copy a Page… and the assistant's functions wait for it.
+        /// Narrower than `structuralHold`, which a preview and an open
+        /// outside assistant also set and which leaves these live.
         var folderRenameUnderWay: Bool = false
-        /// A Rename Course, a rename of the Unit word or a restore holds the
-        /// course, so the assistant's functions wait (#1014). Not a Rename
-        /// Folder: the contract's case for one keeps them live in the menu
-        /// bar. The Mac's own: not yet a key of the contract's situation.
-        var functionsHeldByAChange: Bool = false
         /// The selected section has a deploy scheduled.
         var hasSchedule: Bool = false
         /// The selected section's last build left a links checklist (#379).
@@ -204,6 +221,15 @@ nonisolated enum SubjectMenuRules {
         var deployedFolderReady: Bool = false
         /// This app is showing the selected section's deployed folder.
         var deployedFolderShown: Bool = false
+        /// Which kind of group is selected; `.none` for every other row, a
+        /// course inside a group included.
+        var groupKind: GroupKind = .none
+        /// The groups cannot be changed: their arrangement cannot be read,
+        /// or a newer Plantoir wrote it.
+        var groupsCannotChange: Bool = false
+        /// A course of the selected group is busy or open in Obsidian, or
+        /// the group is already being removed.
+        var groupHeld: Bool = false
     }
 
     /// What Add Class…'s sheet decides its ways from (#897), read when the
@@ -324,7 +350,9 @@ nonisolated enum SubjectMenuRules {
             if !situation.folderRenameUnderWay {
                 enabled.insert(.copyAPage)
             }
-            if isLive && !situation.structuralHold {
+            // Any deploy of the course, another program's included (#1152,
+            // ruling 209.19): both change what the deploy is reading.
+            if isLive && !situation.structuralHold && !situation.deploying {
                 enabled.insert(.addSection)
                 enabled.insert(.rename)
             }
@@ -339,6 +367,14 @@ nonisolated enum SubjectMenuRules {
             }
             if !situation.copying {
                 enabled.insert(.backUpNow)
+            }
+        }
+        if situation.row == .referenceGroup && !situation.groupsCannotChange {
+            if situation.groupKind == .noYear || situation.groupKind == .made {
+                enabled.insert(.renameGroup)
+            }
+            if situation.groupKind == .made && !situation.groupHeld {
+                enabled.insert(.removeGroup)
             }
         }
         if situation.row == .backup && !situation.copying && !situation.structuralHold {
@@ -443,7 +479,7 @@ nonisolated enum SubjectMenuRules {
             // (`toolsAllowedOnAReferenceCourse`).
             let verbsMayRun: Bool = isLive && !SubjectMenuRules.sectionFunctionsWait(
                 deploying: situation.deploying, copying: situation.copying,
-                verbIsRunning: situation.verbIsRunning, heldByAChange: situation.functionsHeldByAChange
+                verbIsRunning: situation.verbIsRunning, heldByAChange: situation.folderRenameUnderWay
             )
             if verbsMayRun {
                 enabled.insert(.publishPages)
@@ -458,7 +494,11 @@ nonisolated enum SubjectMenuRules {
                 enabled.insert(.classDates)
                 enabled.insert(.rollOverToANewYear)
             }
-            if situation.previewIsRunning && situation.previewButtonEnabled && !situation.verbIsRunning {
+            // It waits for a deploy of this section only, as Preview does
+            // (#1152, ruling 209.19): the running preview's own button stays
+            // live, since it is Stop Preview.
+            if situation.previewIsRunning && situation.previewButtonEnabled && !situation.verbIsRunning
+                && !situation.sectionDeploying {
                 enabled.insert(.rebuildPreview)
             }
             if situation.obsidianInstalled {
@@ -594,14 +634,17 @@ nonisolated enum SubjectMenuRules {
             return .deleteBackup
         case .archived:
             return .deleteArchive
+        case .referenceGroup:
+            return .removeGroup
         case .allBackups, .none:
             return nil
         }
     }
 
     /// The menu item the sidebar's − button runs for the selected row, or
-    /// nil where it does nothing (a backup or an archive is deleted only
-    /// through its own item). The button is enabled exactly when that item
+    /// nil where it does nothing (a backup or an archive is deleted, and a
+    /// group removed, only through its own item: the button's words are "the
+    /// selected course or section"). The button is enabled exactly when that item
     /// is (`minusButtonIsEnabled`), so the − button, the Delete key and the
     /// menu bar cannot disagree — until the HIG sweep's review the − button
     /// still asked to remove a section of a course kept for reference, which
@@ -612,7 +655,7 @@ nonisolated enum SubjectMenuRules {
             return .removeCourse
         case .section:
             return .removeSection
-        case .backup, .archived, .allBackups, .none:
+        case .backup, .archived, .allBackups, .referenceGroup, .none:
             return nil
         }
     }

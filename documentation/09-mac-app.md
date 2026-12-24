@@ -1654,7 +1654,7 @@ look, so AppKit draws its hover and pressed states, and Tab reaches it with
 keyboard navigation on; neither was measured in a unit test, which cannot
 hover or open a menu. `FactsQuestionTests` measures that the button is drawn
 inside the heading and enabled, and pins that both doors draw one list. A
-row's own group menu (Rename Group…, Remove Group) and Move to Group stay on
+row's own group menu (Rename Group…, Remove Group) and Move to Group are on
 the rows and in the Course menu: the heading's button is the door for the
 shelf as a whole.
 
@@ -4882,8 +4882,8 @@ the − button, the Delete key, the row menu's Remove — goes through
 `StringListEditorView.requestRemoval(of:)`, which asks the list's protection
 again: ordinary removes at once and asks nothing, since Edit > Undo takes it
 back (#986, `specialNames.neededItemsAreGreyed`). What the course needs is
-greyed from the protection as drawn: −, the row's Remove, and the tick; Delete
-does nothing there. Its ⓘ gives the reason and notes `removalBlocked`. A row
+greyed from the protection as drawn: − and the tick; Delete does nothing there,
+and the row's right-click menu leaves Remove out (ruling 209.24K, 2026-12-24). Its ⓘ gives the reason and notes `removalBlocked`. A row
 that became needed since the drawing (a folder deleted in the Finder) stays,
 nothing is said, and `neededSinceDrawn` has the page draw its lists again.
 Nothing new is recorded on the trail — what is written did not change, only
@@ -13408,7 +13408,8 @@ it.
 **Where it is offered.** New Group… on the Reference Courses heading's menu
 and inside every Move to Group submenu (it makes the group and moves that
 course in). Rename Group… on a made group's row and the no-year group's.
-Remove Group on a made group's row. **Move to Group ▸** on a reference
+Remove Group on a made group's row. Both are in the Course menu too, on the
+selected group (below). **Move to Group ▸** on a reference
 course's row and in the Course menu after Set School Year…, so the keyboard
 reaches it through menu search (`subjectMenus` item `moveToGroup`, live where
 Set School Year is): the course's own year group (or the no-year group by its
@@ -13424,6 +13425,21 @@ Fold state of a made group is remembered by its id under a key of its own
 (`referenceGroups`), so a window remembered before groups restores as it did.
 Every menu item is a text label, so VoiceOver reads it, and the disclosure
 rows are the sidebar's own.
+
+**A group's row is selected like any other** (#1014, Russell's ruling 210,
+2026-12-24; `groups.theRow`). `SidebarSelection.referenceGroup(id)` is the
+tag on the group's label, so a click, the arrow keys and VoiceOver select it,
+the triangle only opens it, and the window remembers it as it does a course.
+Course ▸ Rename Group… and Remove Group act on that selected group
+(`WorkspaceModel.selectedReferenceGroup`), the Delete key runs Remove Group,
+and with a course selected both are grey, whatever group the course is in.
+Rejected, in Russell's words: acting on the selected course's group ("Having a
+right click menu that operates on the group that is activated by clicking on a
+child item does not make sense"). A group that is not drawn (removed, emptied,
+or narrowed away by the filter) counts as nothing selected. The rest of the
+window shows what it shows with nothing selected, as Mail does for a mailbox
+with no message chosen. The − button stays grey on a group: its words name a
+course or a section.
 
 **The name rule** (`groups.nameRule`): cleaned first by the SAME rule as a
 course's name (#780's `CourseName.cleaned`, `courseNameCharacters`), so the

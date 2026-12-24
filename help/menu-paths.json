@@ -146,6 +146,14 @@
    "mac": "Course \u25b8 Move to Group",
    "windows": null
   },
+  "courseRenameGroup": {
+   "mac": "Course \u25b8 Rename Group\u2026",
+   "windows": null
+  },
+  "courseRemoveGroup": {
+   "mac": "Course \u25b8 Remove Group",
+   "windows": null
+  },
   "fileImportCoursesForReference": {
    "mac": "File \u25b8 Import Courses for Reference\u2026",
    "windows": null
