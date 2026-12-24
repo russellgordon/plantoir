@@ -321,8 +321,8 @@ final class GradedFolderChoicesTests: XCTestCase {
         let rule: [String: Any] = try GradedFolderChoicesTests.gradedFoldersSection()["floor"] as? [String: Any] ?? [:]
         let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(
-            cases.count, 19,
-            "The contract lost marks-floor cases: \(cases.count) present, 19 expected at least."
+            cases.count, 21,
+            "The contract lost marks-floor cases: \(cases.count) present, 21 expected at least."
         )
 
         var failures: [String] = []
