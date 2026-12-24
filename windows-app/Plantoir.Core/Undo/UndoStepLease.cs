@@ -252,7 +252,23 @@ internal static class UndoLeaseTaking
         // held, before anything else can reach it (#1127).
         if (outcome.Kind == UndoOutcomeKind.Undone)
             ReferenceCourseUpkeep.LockCoursesBroughtBack(leases[0].FolderPath, judged.CoursesRemoved, list.Trail);
+        // The one course of any other step, after an Undo and a Redo alike: a
+        // folder made again from its zip or from the list has no lock (#826,
+        // the mac's lockAfterAnUndoOrRedo).
+        if (outcome.Kind is UndoOutcomeKind.Undone or UndoOutcomeKind.Redone && judged.CoursesRemoved.Count == 0)
+            ReferenceCourseUpkeep.LockCoursesBroughtBack(leases[0].FolderPath, TheCoursesOf(leases), list.Trail);
         return outcome;
+    }
+
+    /// <summary>The courses these leases are on, each once.</summary>
+    private static List<string> TheCoursesOf(IReadOnlyList<UndoStepLease> leases)
+    {
+        var courses = new List<string>();
+        foreach (UndoStepLease lease in leases)
+        {
+            if (!courses.Contains(lease.CourseCode)) courses.Add(lease.CourseCode);
+        }
+        return courses;
     }
 }
 

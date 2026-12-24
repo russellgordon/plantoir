@@ -84,8 +84,6 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
         foreach (JsonProperty key in refused.EnumerateObject())
         {
             if (key.Name is "note" or "whenTheListIsBusy") continue;
-            // Not said on Windows: Replace Reference Course comes with its feature (#826), held by Reason899U7_22.
-            if (key.Name is "replaceReferenceCourse") continue;
             contract[key.Name] = key.Value.GetString()!;
         }
         string N(string sentence) => sentence.Replace("Section 0", "Section {N}");
@@ -99,6 +97,7 @@ public sealed class RefusedForAnotherChangeTests : IDisposable
             ["restoreCourse"] = RefusedForAnotherChange.RestoreCourse("{CODE}", false),
             ["renameCourse"] = RefusedForAnotherChange.RenameCourse("{CODE}", false),
             ["removeCourse"] = RefusedForAnotherChange.RemoveCourse("{CODE}", false),
+            ["replaceReferenceCourse"] = RefusedForAnotherChange.ReplaceReferenceCourse("{CODE}", false),
             ["removeGroup"] = RefusedForAnotherChange.RemoveGroup("{group}", false),
             ["removeSection"] = N(RefusedForAnotherChange.RemoveSection(0, "{CODE}", false)),
             ["copyPage"] = RefusedForAnotherChange.CopyPage("{page}", "{CODE}", false),

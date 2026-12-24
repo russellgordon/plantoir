@@ -869,13 +869,18 @@ public sealed class ReferenceShelfTests : IDisposable
 
     /// <summary>
     /// Whether a door this app did not have on 2026-12-23 has come, read from
-    /// the source: the wizard's lands through the shelf's own step, a replace
-    /// has a type of its own. The entry then goes, and the door is run above.
+    /// the source: the wizard's lands through the shelf's own step, a door that
+    /// replaces calls the replacer (#826). The entry then goes, and the door is run above.
     /// </summary>
     private static bool ADoorHasCome(string door)
     {
         string models = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models");
-        if (door.Contains("replacing", StringComparison.Ordinal)) return File.Exists(Path.Combine(models, "ReferenceReplacer.cs"));
+        if (door.Contains("replacing", StringComparison.Ordinal))
+        {
+            string itsFile = door.Contains("New Course", StringComparison.Ordinal) ? "ReferenceCreation.cs"
+                : door.Contains("Import", StringComparison.Ordinal) ? "ReferenceImport.cs" : "ReferenceCopier.cs";
+            return File.ReadAllText(Path.Combine(models, itsFile)).Contains("ReferenceReplacer.Replace(", StringComparison.Ordinal);
+        }
         string creation = Path.Combine(models, "ReferenceCreation.cs");
         return File.Exists(creation) && File.ReadAllText(creation).Contains("ReferenceShelfStore.LandAsOneStep(", StringComparison.Ordinal);
     }

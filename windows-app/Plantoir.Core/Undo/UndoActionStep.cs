@@ -178,6 +178,13 @@ internal sealed class UndoActionStep
     /// </summary>
     private readonly Dictionary<string, JsonObject> _heldBy = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The same for each folder taken IN held by a zip (#949 S3): apart from
+    /// <see cref="_heldBy"/>, because a replacement pair takes one folder out
+    /// and another in at one path (#826), and the zip holds only the first.
+    /// </summary>
+    private readonly Dictionary<string, JsonObject> _takenInHeldBy = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Each file the step moves (<see cref="MoveAFile"/>), in the order planned, with its bytes' hash as they stood when planned.</summary>
     private readonly List<(string FromFull, string ToFull, string Sha, string Kind)> _fileMoves = [];
 
@@ -466,7 +473,7 @@ internal sealed class UndoActionStep
             throw new UndoStepRefusedException(refusal, Reason(refusal));
         }
         _trees.Add((Path.GetFullPath(fullPath), tree.Listing, new Dictionary<string, byte[]>(StringComparer.Ordinal), staged));
-        if (heldBy is not null) _heldBy[Path.GetFullPath(fullPath)] = heldBy;
+        if (heldBy is not null) _takenInHeldBy[Path.GetFullPath(fullPath)] = heldBy;
     }
 
     /// <summary>
@@ -485,6 +492,19 @@ internal sealed class UndoActionStep
         }
         _trees.Add((full, tree.Listing, new Dictionary<string, byte[]>(StringComparer.Ordinal), null));
         _heldBy[full] = heldBy;
+    }
+
+    /// <summary>
+    /// Plans the folder at <paramref name="fullPath"/> replaced by the one
+    /// staged at <paramref name="stagedFull"/> as ONE replacement pair (#826;
+    /// the mac's <c>replaceTree</c>, u7-7b): the <c>removeTree</c> held by
+    /// <paramref name="heldBy"/>, then right after it the <c>createTree</c>
+    /// taken in from the staged folder, its files kept in the list.
+    /// </summary>
+    internal void ReplaceTree(string fullPath, JsonObject heldBy, string stagedFull)
+    {
+        TakeOutTree(fullPath, heldBy);
+        TakeInTree(stagedFull, fullPath);
     }
 
     /// <summary>Each folder planned to be made, as planned (a test reads it: a taken-in folder holds no bytes).</summary>
@@ -735,7 +755,7 @@ internal sealed class UndoActionStep
             var names = new JsonArray(listing.Sha);
             var blobs = new List<byte[]> { listing.Bytes };
             var blobFiles = new List<UndoBlobFile>();
-            if (_heldBy.TryGetValue(full, out JsonObject? heldBy))
+            if ((takenInFrom is null ? _heldBy : _takenInHeldBy).TryGetValue(full, out JsonObject? heldBy))
             {
                 result.Add((new JsonObject
                 {

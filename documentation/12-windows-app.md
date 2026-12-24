@@ -6995,30 +6995,32 @@ The rules are `shared-rules.json` → `referenceCourses.importing.zips`.
 - `zipNeedsMoreRoom` says "this PC" where the contract's sentence says "this
   Mac", by `specialNames.platformWording.machine`.
 
-### Owed: replacing a reference course after a warning and a backup (#572, second piece)
+### Replacing a reference course (#826, the act; its doors are owed)
 
-Not yet on Windows. The mac's write-up, with what was measured and rejected,
-is `09-mac-app.md` → "Replacing a reference course (#572)"; every rule is a
-case in `shared-rules.json` → `referenceCourses.replacing`, and the `windows`
-issue for #572's second piece lists the work.
+The rules are `shared-rules.json` → `referenceCourses.replacing`, and the
+mac's write-up is `09-mac-app.md` → "Replacing a reference course (#572)".
+`Core/Models/ReferenceReplacer.cs` is everything after a teacher chooses
+Replace. It takes the new course already staged and claimed.
 
-- **Inherited free:** nothing in the shared Python. A backup the mac made
-  while replacing is an ordinary teacher-kind `<FOLDER>_backup_<stamp>.zip`,
-  which Windows already lists and restores.
-- **Owed:** Replace It… beside the shelf rule's refusal at the three doors,
-  the warning, `ReferenceReplacer`'s order (`sequence.cases`), the backup
-  check against the zip's listing (`backupCheck`), the Obsidian refusal
-  (`obsidianCases`), the sweep of `.plantoir-replacing-<FOLDER>` at the top of
-  a folder's reading (`sweepCases`; on Windows "unlocked first" means removing
-  the DENY entries first), and four trail events, one of them "course
-  restored from a backup" on EVERY whole-course restore (check whether
-  `CourseRestorer.cs` writes one today).
-- **To measure on Windows rather than copy:** what the zip reader there
-  gives for a name outside ASCII (the mac's `zipinfo` prints `?`, which is
-  why the mac reads names with `tar`; `backupCheck.realNames`), and whether
-  `Directory.Move` of a folder whose files carry the DENY entries succeeds, as a rename of a locked
-  tree does on APFS; the order depends on it.
-
+- **One Undo step, a replacement pair** (`Core/Undo/UndoReplacementPair.cs`): a
+  `removeTree` held by the backup, then a `createTree` at the same path. Every
+  part of the Undo list that judges a place judges the two as one. The folder
+  taken out is deleted only once the other is in; recovery finishes that
+  delete, or puts the folder back when its place is free.
+- **The step locks its reference course again after Undo and Redo**
+  (`UndoLeaseTaking.Move`), since neither a zip nor the list keeps a lock.
+- **The backup is read with .NET's zip reader alone.** The mac needs two tools
+  for this; .NET reads the central directory, so a zip cut short is refused,
+  and gives names as they were stored. A small backup is checked against its
+  list and the shared store too. It is held while the replace runs, so nothing
+  makes room by taking it.
+- **`ReferenceReplacer.SettleLeftovers` runs before the courses are listed**, so
+  a course it puts back is in the list. Windows never makes a
+  `.plantoir-replacing-<FOLDER>`; an older Plantoir on a Mac could have left one.
+- **Owed: the question.** Since the ruling of 2026-12-23 New Course, Import for
+  Reference and Keep a Copy for Reference ask Keep Both, Stop or Replace when
+  their own button is pressed, and "Replace It…" is not built anywhere. The
+  question's words come with the mac's contract of it (#1002, part e).
 
 ### Groups on the reference shelf: the file, the rules and the steps (#827, core)
 

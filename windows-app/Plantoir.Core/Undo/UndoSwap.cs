@@ -623,6 +623,9 @@ internal static class UndoSwap
                 originals[index] = null;
             }
         }
+        // Every rename made, nothing tidied: a replacement pair stopped here has
+        // its new folder in place and the old one still aside (#899 u7-7a).
+        if (seams?.Stops("afterTheLastSwap") == true) return new UndoSwapResult.StoppedByATest();
         if (Tidy()) return new UndoSwapResult.StoppedByATest();
         foreach (string folder in foldersLeftOutOfAMove)
         {
