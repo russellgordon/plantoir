@@ -116,6 +116,8 @@ enum ProblemReportPresenter {
         Save the report first. Plantoir will then help you send it.
         """
     static let savedTitle: String = "Your report is saved"
+    /// Windows' words too (ruling 220.16; `shared-rules.json` → `problemMessages`).
+    static let nothingToReportYetTitle: String = "Nothing to report yet"
     static let doneButton: String = "Done"
     static let showInFinderButton: String = "Show in Finder"
 
@@ -173,6 +175,7 @@ enum ProblemReportPresenter {
     /// list nobody reads.
     static func askWhatToInclude(offeringAssistantPrompts: Bool, after run: EndedByItself.EndedRun? = nil) -> Bool? {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .sendAReport)
         alert.messageText = title(after: run)
         alert.informativeText = informativeText(after: run)
         alert.addButton(withTitle: saveReportButton)
@@ -203,6 +206,7 @@ enum ProblemReportPresenter {
     /// the report and leaves the dialog, and its address, where they are.
     static func showSaved(_ destination: URL) {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .reportIsSaved)
         alert.messageText = savedTitle
         alert.informativeText = savedText(fileName: destination.lastPathComponent)
         alert.addButton(withTitle: doneButton)
@@ -343,7 +347,8 @@ enum ProblemReportPresenter {
     /// Nothing has happened yet worth reporting.
     static func showNothingYet() {
         let alert: NSAlert = NSAlert()
-        alert.messageText = "There is nothing to report yet"
+        alert.wearLook(of: .nothingToReportYet)
+        alert.messageText = nothingToReportYetTitle
         alert.informativeText = """
             Plantoir keeps a note of the things it does for you, and it has not \
             done anything yet. Try what went wrong once more, then make the \
@@ -356,6 +361,7 @@ enum ProblemReportPresenter {
     /// The save itself failed.
     static func showCouldNotSave() {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .reportCouldNotBeSaved)
         alert.messageText = "The report could not be saved"
         alert.informativeText = """
             Nothing was written. Try saving it somewhere else — your Desktop is \

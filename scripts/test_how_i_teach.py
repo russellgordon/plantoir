@@ -44,6 +44,7 @@ use_the_repository_contract()
 
 import build_site
 import how_i_teach
+import test_embeds_and_watcher  # noqa: E402
 
 
 def rule(*keys):
@@ -252,7 +253,10 @@ class CopiesKeptByUndoTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
         self.course = self.root / "courses" / "ICS3U"
-        (self.root / "quartz").mkdir()
+        # The one Quartz file a build stops without (#1174).
+        transformers = self.root / "quartz" / "quartz" / "plugins" / "transformers"
+        transformers.mkdir(parents=True)
+        (transformers / "ofm.ts").write_text(test_embeds_and_watcher.STOCK_OFM, encoding="utf-8")
 
     def write(self, place: str, text: str = "Half-typed words.\n") -> None:
         path = self.course / place

@@ -170,6 +170,10 @@ enum CourseRenamer {
     /// Course), made by the menu, as the shelf's group rename is.
     static let renameCourseAction: String = "renameCourse"
 
+    /// The title when a course could not be renamed: Windows' words too
+    /// (ruling 220.16; `shared-rules.json` → `problemMessages`).
+    nonisolated static let couldNotRenameTitle: String = "Could not rename course"
+
     /// A test's seam: run once the rename's step is planned and before it
     /// is made (nil in the app).
     nonisolated static let stepIsPlannedSeam: LockedValue<(@Sendable () -> Void)?> = LockedValue(nil)

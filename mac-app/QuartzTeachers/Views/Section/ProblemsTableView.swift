@@ -176,6 +176,7 @@ struct ProblemsTableView: View {
         } message: {
             Text(doorProblem ?? "")
         }
+        .alertLook(.fixWithDidNotOpen)
         .alert(
             reviseRefusal?.title ?? "",
             isPresented: Binding(
@@ -193,6 +194,7 @@ struct ProblemsTableView: View {
         } message: {
             Text(reviseRefusal?.message ?? "")
         }
+        .alertLook(.fixWithCannotStart)
     }
 
     /// Fix with Claude…, Fix with Codex… and Fix with GitHub Copilot…,

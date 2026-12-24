@@ -306,7 +306,7 @@ class TwoSectionsDatingOnePageLoseNothing(unittest.TestCase):
         build_site._replace_the_page_safely(self.page, PAGE, PAGE + "more\n")
         names: list = []
         for entry in self.course.rglob("*"):
-            names.append(str(entry.relative_to(self.course)))
+            names.append(entry.relative_to(self.course).as_posix())
         self.assertIn(".merged_output/.dating.lock", names)
         self.assertNotIn(".dating.lock", names)
 

@@ -8351,6 +8351,44 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string, anch
         "a video of the teacher's own keeps the full width whatever size is typed, and videos, sound files and PDFs have no name for a screen reader")
 
 
+PDF_AND_SOUND_AS_PICTURES_MARKER = "PLANTOIR-PDF-AND-SOUND-AS-PICTURES"
+
+
+def patch_pdf_and_sound_as_pictures(ofm_ts_path: Path) -> bool:
+    """
+    #1174 (ruling 220.9): `![The handout](Media/handout.pdf)` is the frame, and
+    `![Dialogue](Media/market.mp3)` the player, that the double bracket form
+    gives, named by the words typed or else the file's name
+    (`plantoirVideoLabel`, which `patch_video_embed_size` writes). Quartz turns
+    only a video written this way into a player: these two were broken
+    pictures. The ending and the name are read without what follows a "#", and
+    the ending in any capitals; the address keeps both. The sound endings are
+    the double bracket form's own, less those Quartz takes for a video here.
+    A picture never reaches the new lines' inside, so it is as it was.
+    """
+    return _replace_in_quartz_file(
+        ofm_ts_path, PDF_AND_SOUND_AS_PICTURES_MARKER,
+        (('              if (parent && index != undefined && videoExtensionRegex.test(node.url)) {\n',
+          f"              // {PDF_AND_SOUND_AS_PICTURES_MARKER} (#1174): ![words](name.pdf), as ![[name.pdf|words]].\n"
+          r"""              const plantoirFile = node.url.split("#")[0]
+              const plantoirIsPdf = /\.pdf$/i.test(plantoirFile)
+              if (parent && index != undefined && (plantoirIsPdf || /\.(?:mp3|wav|m4a|flac)$/i.test(plantoirFile))) {
+                const address = node.url.replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+                const label = plantoirVideoLabel(node.alt, plantoirFile)
+                const shown: Html = {
+                  type: "html",
+                  value: plantoirIsPdf
+                    ? `<iframe src="${address}" class="pdf" title="${label}"></iframe>`
+                    : `<audio src="${address}" aria-label="${label}" controls></audio>`,
+                }
+                parent.children.splice(index, 1, shown)
+                return SKIP
+              }
+              if (parent && index != undefined && videoExtensionRegex.test(node.url)) {
+"""),),
+        "a PDF or a sound file written ![words](Media/name.pdf) is a broken picture")
+
+
 PICTURE_EMBED_SIZE_MARKER = "PLANTOIR-PICTURE-SIZE"
 
 
@@ -12213,7 +12251,13 @@ def build_section_site(
     # #1058, ALWAYS: a list shown from another page keeps its own indent.
     patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")
     # #1081 and #1128, ALWAYS: a video's size after the bar, as a picture's.
-    patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    videos_changed = patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    # #1174, ALWAYS: a PDF or a sound file written the way a picture is. It
+    # uses the namer the video's change writes. A build that cannot make both
+    # stops here (the change has printed why), and never publishes a broken picture.
+    pdf_and_sound_changed = patch_pdf_and_sound_as_pictures(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    if not videos_changed or not pdf_and_sound_changed:
+        sys.exit(1)
     # #1140, ALWAYS: a picture's size too, in the form that carries a description.
     patch_picture_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
     # #940, ALWAYS: only an address of YouTube's own is a YouTube video.

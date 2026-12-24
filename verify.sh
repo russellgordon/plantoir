@@ -6377,7 +6377,7 @@ claims = [
      and p["slug"] in (public / "tags" / "unit-2.html").read_text(encoding="utf-8")),
     ("![[cell-diagram.png]]", "pictures and PDFs from Media",
      lambda a, p: len(re.findall(r'<img src="\./Media/cell-diagram\.png"', a)) == 3 and 'width="300"' in a
-     and 'alt="A plant cell with the nucleus labelled"' in a and '<iframe src="./Media/Unit-2-Review.pdf" class="pdf">' in a
+     and 'alt="A plant cell with the nucleus labelled"' in a and '<iframe src="./Media/Unit-2-Review.pdf" class="pdf" title="Unit 2 Review.pdf">' in a
      and 'href="./Media/Unit-2-Review.pdf"' in a and has_file("Media/cell-diagram.png") and has_file("Media/Unit-2-Review.pdf")),
     ("https://www.youtube.com/watch?v=WUvTyaaNkzM&t=30", "YouTube and Vimeo players from the picture form, privately addressed and titled, a pasted Vimeo player left as written, and no GeoGebra or PhET iframe (#578, #674, #692)",
      lambda a, p: 'src="https://www.youtube-nocookie.com/embed/WUvTyaaNkzM?start=30" title="Slope in two minutes" loading="lazy"' in a

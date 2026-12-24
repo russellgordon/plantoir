@@ -46,5 +46,6 @@ struct RestoreNotTidiedSheet: ViewModifier {
         } message: { (notTidied: WorkspaceModel.RestoreNotTidied) in
             Text(RestoreWholeCourseWording.earlierRestoreNotTidied(course: notTidied.courseCode))
         }
+        .alertLook(.earlierRestoreNotTidied)
     }
 }

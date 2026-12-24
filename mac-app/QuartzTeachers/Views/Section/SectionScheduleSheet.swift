@@ -233,6 +233,7 @@ struct SectionScheduleSheet: View {
         } message: { remembered in
             Text(remembered.message)
         }
+        .alertLook(.classDatesSavedAndAnEarlierFileKept)
         .task {
             // Remembering the dates makes a step on the main actor: the list
             // is read off it while the teacher fills the sheet in (#899,

@@ -112,6 +112,20 @@
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
    }
   },
+  "pageGroupOtherClasses": {
+   "label": "Other classes",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift"
+   },
+   "windows": null
+  },
+  "pageGroupAllClasses": {
+   "label": "All classes",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift"
+   },
+   "windows": null
+  },
   "findAPage": {
    "label": "Find a page",
    "mac": {
@@ -2103,13 +2117,13 @@
    }
   },
   "renameCourseCouldNotRename": {
-   "label": "Could not rename",
+   "label": "Could not rename course",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
+    "file": "mac-app/QuartzTeachers/Models/CourseRenamer.swift"
    },
    "windows": {
     "label": "Could not rename course",
-    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+    "file": "windows-app/Plantoir.Core/Models/CourseRenamer.cs"
    }
   },
   "sidebarArchived": {
@@ -3626,13 +3640,13 @@
    }
   },
   "problemReportNothingToReportYetTitle": {
-   "label": "There is nothing to report yet",
+   "label": "Nothing to report yet",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift"
    },
    "windows": {
     "label": "Nothing to report yet",
-    "file": "windows-app/Plantoir/MainWindow.xaml.cs"
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }
   },
   "problemReportCouldNotBeSavedTitle": {

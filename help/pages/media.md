@@ -51,7 +51,7 @@ alt: A page in Obsidian showing a picture that is kept in the Media folder, with
 
 The description is for students who cannot see the picture. A width works in the form with a description too, for a picture or a video: `![description|300](Media/name.png)`.
 
-A sound file or a PDF can carry words too: `![[name.pdf|words]]`. A screen reader says the words, or the file's name if you type none.
+A sound file or a PDF can carry words too: `![[name.pdf|words]]` or `![words](Media/name.pdf)`. A screen reader says the words, or the file's name if you type none.
 
 ## A student can open a picture larger
 

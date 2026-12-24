@@ -47,10 +47,8 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
     [InlineData("editRedoPageInUseByAProgram", EditUndoWording.RedoPageInUseByAProgram)]
     [InlineData("editUndoPageInUseByAnotherProgram", EditUndoWording.UndoPageInUseByAnotherProgram)]
     [InlineData("editRedoPageInUseByAnotherProgram", EditUndoWording.RedoPageInUseByAnotherProgram)]
-    [InlineData("editUndoFileReadOnlyOnWindows", EditUndoWording.UndoFileReadOnly)]
-    [InlineData("editRedoFileReadOnlyOnWindows", EditUndoWording.RedoFileReadOnly)]
-    [InlineData("editUndoFileReadOnlyWithStepsOnWindows", EditUndoWording.UndoFileReadOnlyWithSteps)]
-    [InlineData("editRedoFileReadOnlyWithStepsOnWindows", EditUndoWording.RedoFileReadOnlyWithSteps)]
+    [InlineData("editUndoPageReadOnlyOnWindows", EditUndoWording.UndoPageReadOnly)]
+    [InlineData("editRedoPageReadOnlyOnWindows", EditUndoWording.RedoPageReadOnly)]
     [InlineData("editUndoCouldNotTellWhy", EditUndoWording.UndoCouldNotTellWhy)]
     [InlineData("editRedoCouldNotTellWhy", EditUndoWording.RedoCouldNotTellWhy)]
     public void TheSentencesAreTheContracts(string key, string here)
@@ -108,59 +106,57 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
         Assert.Equal(UndoAnother, Whole(EditUndoWording.WhatToSay(InUse("courses/TST1O/course_config.json"), true, Judged(true), new FileHolders(FileHoldersKind.NoOneName))));
     }
 
-    private const string UndoFallback = "Plantoir could not undo Publish Pages. Choose Edit > Undo again.";
+    private const string UndoFallback = "Plantoir could not undo Publish Pages. Choose Edit ▸ Undo again.";
 
-    /// <summary>The review's MEDIUM 1 with Round 39 number 1: access denied with no holder is no permission, never "in use".</summary>
+    /// <summary>The review's MEDIUM 1: access denied with no holder is never "in use"; a file of Plantoir's own then says the plain fallback (ruling 220.5).</summary>
     [Fact]
-    public void AccessDeniedWithNoHolderSaysReadOnlyWithFileExplorer()
+    public void AccessDeniedWithNoHolderSaysThePlainFallback()
     {
         UndoOutcome denied = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.FileIsInUse, "courses/TST1O/course_config.json") { AccessDenied = true });
 
         Assert.False(EditUndoWording.ShownInUse(denied, FileHolders.NoneOrCannotTell));
-        Assert.Equal("Plantoir could not undo Publish Pages, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Undo again.",
-                     Whole(EditUndoWording.WhatToSay(denied, true, Judged(true), FileHolders.NoneOrCannotTell)));
-        Assert.Equal("Plantoir could not redo this change, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Redo again.",
+        Assert.Equal(UndoFallback, Whole(EditUndoWording.WhatToSay(denied, true, Judged(true), FileHolders.NoneOrCannotTell)));
+        Assert.Equal("Plantoir could not redo this change. Choose Edit ▸ Redo again.",
                      Whole(EditUndoWording.WhatToSay(denied, false, Judged(false, name: null), null)));
         // Access denied with a holder found is in use.
         Assert.Equal(UndoAnother, Whole(EditUndoWording.WhatToSay(denied, true, Judged(true), new FileHolders(FileHoldersKind.NoOneName))));
-        // A write refused for permission (not a full disk) says the same; every kept name taken cannot be told.
+        // A write refused for permission (not a full disk) says the same, and so does every kept name taken.
         UndoOutcome notWritten = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.CouldNotWrite, "courses/TST1O/course_config.json"));
-        Assert.StartsWith("Plantoir could not undo Publish Pages, because one of this course's files is read-only.", Whole(EditUndoWording.WhatToSay(notWritten, true, Judged(true))));
+        Assert.Equal(UndoFallback, Whole(EditUndoWording.WhatToSay(notWritten, true, Judged(true))));
         UndoOutcome everyName = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.CouldNotWrite, "courses/TST1O/course_config.json") { EveryKeptNameTaken = true });
         Assert.Equal(UndoFallback, Whole(EditUndoWording.WhatToSay(everyName, true, Judged(true))));
         Assert.Equal("courses/TST1O/course_config.json is in use by another program", EditUndoWording.Reason(denied));
     }
 
     /// <summary>
-    /// Ruling 216: the steps are given only when the file itself, a real one,
-    /// has the Read-only attribute and that is what refused the write. MUST
-    /// FAIL with the refusal alone deciding, or with the steps never given.
+    /// Rulings 216 and 220.4: the steps are given only when the teacher's file
+    /// itself, a real one, has the Read-only attribute and that is what refused
+    /// the write. MUST FAIL with the refusal alone deciding, or with the steps never given.
     /// </summary>
     [Fact]
     public void TheStepsAreOnlyForAFileThatIsItselfReadOnly()
     {
-        const string path = "courses/TST1O/course_config.json";
-        string root = Directory.CreateTempSubdirectory("plantoir-steps").FullName;
-        string file = Path.Combine(root, "courses", "TST1O", "course_config.json");
+        const string path = "courses/TST1O/section1/Unit 1, Day 3.md";
+        string file = Path.Combine(_root, "courses", "TST1O", "section1", "Unit 1, Day 3.md");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, "{}");
+        File.WriteAllText(file, "Lesson");
         UndoOutcome notWritten = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.CouldNotWrite, path));
         UndoOutcome denied = new(UndoOutcomeKind.Refused, 7, new UndoRefusal(UndoRefusalKind.FileIsInUse, path) { AccessDenied = true });
         string Said(UndoOutcome outcome, bool backward) =>
-            Whole(EditUndoWording.WhatToSay(outcome, backward, Judged(backward), FileHolders.NoneOrCannotTell, root));
-        string Words(string key) => UndoWording[key]!.GetValue<string>().Replace("{action}", "Publish Pages");
+            Whole(EditUndoWording.WhatToSay(outcome, backward, Judged(backward), FileHolders.NoneOrCannotTell, _root));
+        string Words(string key) => UndoWording[key]!.GetValue<string>().Replace("{action}", "Publish Pages").Replace("{page}", "Unit 1, Day 3");
+        Assert.Equal(Words("editUndoCouldNotBeChanged"), Said(notWritten, true));
         try
         {
-            Assert.Equal(Words("editUndoFileReadOnlyOnWindows"), Said(notWritten, true));
-            Assert.Equal(Words("editUndoFileReadOnlyOnWindows"), Said(denied, true));
             File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.ReadOnly);
-            Assert.Equal(Words("editUndoFileReadOnlyWithStepsOnWindows"), Said(notWritten, true));
-            Assert.Equal(Words("editRedoFileReadOnlyWithStepsOnWindows"), Said(notWritten, false));
+            Assert.Equal(Words("editUndoPageReadOnlyOnWindows"), Said(notWritten, true));
+            Assert.Equal(Words("editRedoPageReadOnlyOnWindows"), Said(notWritten, false));
+            // Refused for another cause, it is not called read-only.
+            Assert.Equal(Words("editUndoCouldNotBeChanged"), Said(denied, true));
         }
         finally
         {
             File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
-            Directory.Delete(root, recursive: true);
         }
     }
 
@@ -171,8 +167,8 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
         UndoOutcome unknown = InUse("courses/TST1O/course_config.json");
 
         Assert.Equal(UndoFallback, Whole(EditUndoWording.WhatToSay(unknown, true, Judged(true), FileHolders.NoneOrCannotTell)));
-        Assert.Equal("Plantoir could not redo Publish Pages. Choose Edit > Redo again.", Whole(EditUndoWording.WhatToSay(unknown, false, Judged(false))));
-        Assert.Equal("Plantoir could not undo this change. Choose Edit > Undo again.", Whole(EditUndoWording.WhatToSay(unknown, true, Judged(true, name: null))));
+        Assert.Equal("Plantoir could not redo Publish Pages. Choose Edit ▸ Redo again.", Whole(EditUndoWording.WhatToSay(unknown, false, Judged(false))));
+        Assert.Equal("Plantoir could not undo this change. Choose Edit ▸ Undo again.", Whole(EditUndoWording.WhatToSay(unknown, true, Judged(true, name: null))));
     }
 
     /// <summary>The review's LOW 2: only Plantoir held it: not in use (the plain fallback), and the trail says so.</summary>
@@ -210,6 +206,18 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
                      Whole(EditUndoWording.WhatToSay(page, false, Judged(false), new FileHolders(FileHoldersKind.NoOneName))));
         Assert.Equal("Plantoir could not undo this change, because another program is using “Unit 1, Day 1”. Close any program that has it open, then choose Edit > Undo again.",
                      Whole(EditUndoWording.WhatToSay(page, true, Judged(true, name: null))));
+    }
+
+    /// <summary>Round 39 number 2 with <c>undo.lockedFiles</c>: any file of the teacher's own in use is named, with its ending. MUST FAIL with "one of this course's files" said.</summary>
+    [Theory]
+    [InlineData("Course outline.pdf")]
+    [InlineData("IMG_0042.JPG")]
+    [InlineData("clip.mp4")]
+    [InlineData("sketch.js")]
+    public void AnyFileOfTheTeachersOwnInUseIsNamed(string name)
+    {
+        Assert.Equal($"Plantoir could not undo Publish Pages, because another program is using “{name}”. Close any program that has it open, then choose Edit > Undo again.",
+                     Whole(EditUndoWording.WhatToSay(Violation("courses/TST1O/Media/" + name), true, Judged(true))));
     }
 
     /// <summary>Round 39 number 2's rules: a page not shown in use (access denied, no holder; only Plantoir) keeps Round 33's sentence.</summary>
@@ -283,7 +291,7 @@ public sealed class EditUndoInUseByAProgramTests : IDisposable
     {
         string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Undo", "EditUndoMenu.cs"));
         Assert.Contains("FileHolders? holders = await WhoHolds(outcome.Outcome, folder);", source);
-        Assert.Contains("EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders)", source);
+        Assert.Contains("EditUndoWording.WhatToSay(outcome.Outcome, backward, judged, holders, folder)", source);
         Assert.Contains("if (holders is { OnlyPlantoir: true }) reason += EditUndoWording.OnlyPlantoirHeldIt;", source);
         Assert.Contains("programs ?? ProgramUsingAFileByRestartManager.ForTheApp", source);
     }

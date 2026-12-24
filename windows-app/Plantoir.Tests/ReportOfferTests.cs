@@ -45,6 +45,24 @@ public sealed class ReportOfferTests : IDisposable
         Assert.Equal(Wording["usualParagraphs"]!.ToString().Replace("what kind of Mac this is", "what kind of Windows this is"), ReportOffer.UsualParagraphs);
     }
 
+    /// <summary>
+    /// The two titles both platforms share by ruling 220.16 are the contract's
+    /// rows, and the dialogs use them. MUST FAIL if either drifts.
+    /// </summary>
+    [Fact]
+    public void TheTwoSharedTitlesAreTheContracts()
+    {
+        var says = new Dictionary<string, string>();
+        foreach (JsonNode? row in ContractLoader.LoadJson("shared-rules.json")["problemMessages"]!["messages"]!.AsArray())
+        {
+            says[row!["id"]!.ToString()] = row["says"]!.ToString();
+        }
+        Assert.Equal(says["nothingToReportYet"], ReportOffer.NothingToReportYetTitle);
+        Assert.Equal(says["couldNotRename"], Plantoir.Core.Models.CourseRenamer.CouldNotRenameTitle);
+        Assert.Contains("Title = ReportOffer.NothingToReportYetTitle,", File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs")));
+        Assert.Contains("ShowError(CourseRenamer.CouldNotRenameTitle, ex.Message)", File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));
+    }
+
     /// <summary>A crash, End task and Help each have their title. MUST FAIL if End task is titled as a crash.</summary>
     [Fact]
     public void EachWayInHasItsTitle()
