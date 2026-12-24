@@ -10937,6 +10937,8 @@ popup's pick alike. Rejected: a wait or a retry; waiting for each key to be
 drawn did not cure it. `ReferencePanelTypingTests` holds it, with a source check
 that no `onChange` of the code or the tick comes back, since the fault showed
 only some of the time.
+`NewCourseClubBoxUITests` asks the same through the real window with real keys:
+"chem", then SCH3U typed and picked, and a teacher's own tick kept.
 
 Ticking it:
 
