@@ -15,3 +15,8 @@
 - "Cancelled" (`TaskProgressView`, twice) is left as it is: its cross is orange, and stopping a task is not a problem. 221.16 is about the red sign.
 - A clerk builds the app and runs: `RefusedEntryTests`, `QuestionDialogScanTests`, `StopQuestionsContractTests`, `ClosedForADeployTests`, `PlanShareDialogStepTests`, `PlanShareWindowContractTests`, `ContractTests`; window classes `RefusedEntryUiTests`, `PlanShareUiTests`, `StopByKeyboardUiTests`. One look at "Something went wrong" in light and dark: the mark is 14 across, beside the words.
 - Must-fail rows: `vm-tools/guest/221-e-mustfail.json`, 1 to 8 Mac, 9 and 10 Windows.
+
+## Seen, 2026-12-24, macOS 26, main Mac
+
+- 374 tests of 21 classes green; every new or changed test seen red first.
+- Pictures by `plantoir-shot.sh`, light and dark, in `vm-tools/runs/221-e-red-mark/` (`all.png` has the ten; the scratch test is beside them). Each view was put in a plain window by a scratch test, so the frame is not the sheet a teacher sees; the views are the app's own.
