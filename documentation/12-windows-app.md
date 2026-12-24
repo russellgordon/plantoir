@@ -3632,7 +3632,9 @@ menu brings the window forward first).
 (`RealPress.cs`). In order: the control is enabled; it is scrolled into view if
 it cannot be seen; its window is in front; its box is inside the window; the
 pointer is moved to its middle; what UI Automation finds under the pointer is
-the control, something inside it, or the row, button or tab whose label it is;
+the control, something inside it, or the row, button or tab whose label it is
+(for a link in a web page, the web view that shows the page is enough: UI
+Automation often finds nothing deeper there);
 and the box has not moved meanwhile. If any of these is not so for five
 seconds, `ClickWouldMissException` says which, and names what covers the
 control and the dialog that is up. A cover that closes while it is looked at is

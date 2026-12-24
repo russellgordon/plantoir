@@ -50,7 +50,9 @@ public class RealPressRuleTests
     {
         var control = new Pretend { Enabled = () => false };
         Assert.Contains("Deploy is greyed", Refusal(control));
-        Assert.All(control.Asked, asked => Assert.Equal("enabled", asked));
+        // The dialog's title is asked for the message only, once the press has been given up.
+        Assert.Equal("dialog", control.Asked[^1]);
+        Assert.All(control.Asked.SkipLast(1), asked => Assert.Equal("enabled", asked));
     }
 
     [Fact]
@@ -168,6 +170,9 @@ public class RealPressRuleTests
         ["web view"] = "window",
         // As a page's own tree may be: its parents lead to the window, not to the view that shows it.
         ["page"] = "window", ["page's link"] = "page",
+        // And as the preview's was measured to be: its parents do lead to the view.
+        ["preview"] = "window", ["document"] = "preview", ["paragraph"] = "document",
+        ["link"] = "paragraph", ["link's words"] = "link", ["page's own menu"] = "document",
     };
 
     private static bool Lands(string control, string hit) => RealPress.WouldLand(
@@ -175,13 +180,18 @@ public class RealPressRuleTests
         one => InsideOf.GetValueOrDefault(one),
         one => one == "web view" ? new[] { "page" } : InsideOf.Where(pair => pair.Value == one).Select(pair => pair.Key),
         (one, other) => one == other,
-        one => one is "deploy" or "row" or "row's button");
+        one => one is "deploy" or "row" or "row's button" or "link",
+        one => one is "web view" or "preview",
+        one => one is "page" or "document");
 
     [Theory]
     [InlineData("deploy", "deploy")]
     [InlineData("deploy", "deploy's words")]
     [InlineData("row's title", "row")]
     [InlineData("web view", "page's link")]
+    [InlineData("link", "link's words")]
+    [InlineData("link", "preview")]      // in the web view, and clear: the pointer finds only the view
+    [InlineData("link", "document")]
     public void ThePointerIsOnIt(string control, string hit) => Assert.True(Lands(control, hit));
 
     [Theory]
@@ -192,5 +202,14 @@ public class RealPressRuleTests
     [InlineData("row's button", "row")]
     [InlineData("row's title", "row's button")]
     [InlineData("web view", "dialog")]
+    [InlineData("link", "dialog")]            // in the web view, under a dialog
+    [InlineData("link", "dialog's words")]
+    [InlineData("link", "window")]
+    [InlineData("link", "web view")]          // another web view, over its own
+    [InlineData("link", "page's own menu")]
+    [InlineData("link", "paragraph")]
+    [InlineData("deploy", "preview")]         // outside the web view, under it
+    [InlineData("deploy", "document")]
+    [InlineData("deploy", "link")]
     public void ThePointerIsOnSomethingElse(string control, string hit) => Assert.False(Lands(control, hit));
 }

@@ -95,5 +95,13 @@ public class RealPressUiTests
         string opened = Path.Combine(app.StateDirectory, "links-opened.txt");
         Assert.True(Retry.WhileFalse(() => File.Exists(opened) && File.ReadAllText(opened).Contains("Key.pdf"), TimeSpan.FromSeconds(15)).Result,
                     "the pointer was on the link and the click did not open it");
+
+        // The pointer finds only the web view over a link that is free, so a dialog over the page must still be seen.
+        EndToEnd.PressMenuBarItem(app, "Help", "helpAbout");
+        string title = MenuBar.Dialog(app, "Help > About Plantoir…").Name;
+        var refused = Assert.Throws<ClickWouldMissException>(() => app.ClickMiddleOf(link!));
+        _output.WriteLine(refused.Message);
+        Assert.Contains("pdf is covered by", refused.Message);
+        Assert.Contains(title, refused.Message);
     }
 }

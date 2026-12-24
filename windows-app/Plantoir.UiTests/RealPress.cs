@@ -112,15 +112,28 @@ internal static class RealPress
     /// <paramref name="childrenThere"/>: an element's children under the
     /// pointer. Asked last, for a web page, whose parents need not lead up to
     /// the view that shows it.
+    ///
+    /// <para>For something in a web page the pointer often finds only the view
+    /// that shows the page (measured 2026-12-24): the page is another program's
+    /// tree. So the web view the control is IN, or a whole page
+    /// (<paramref name="isWholePage"/>) between the two, does not cover it.
+    /// Another web view does, and so does anything else in the page that
+    /// is found there and is not the control.</para>
     /// </summary>
     internal static bool WouldLand<T>(T control, T hit, Func<T, T?> parent, Func<T, IEnumerable<T>> childrenThere,
-                                      Func<T, T, bool> same, Func<T, bool> isPressedWhole) where T : class
+                                      Func<T, T, bool> same, Func<T, bool> isPressedWhole,
+                                      Func<T, bool> isWebView, Func<T, bool> isWholePage) where T : class
     {
         if (IsOrIsInside(hit, control, parent, same)) return true;
         // The nearest thing that is pressed as a whole, the control itself first: a button that is
         // covered is NOT reached by hitting the row it stands in.
         var pressed = AndAbove(control, parent).FirstOrDefault(isPressedWhole);
         if (pressed is not null && same(pressed, hit)) return true;
+
+        var outward = AndAbove(control, parent);
+        int webView = outward.FindIndex(1, one => isWebView(one));
+        for (int at = 1; at <= webView; at++)
+            if ((at == webView || isWholePage(outward[at])) && same(outward[at], hit)) return true;
 
         var above = AndAbove(hit, parent);
         var toLookAt = new Queue<T>(childrenThere(control));
@@ -190,14 +203,23 @@ internal sealed class ControlOnScreen : IPressTarget
     /// <summary>
     /// Scrolled to only when it cannot be seen, by its own ScrollItem or, for a
     /// plain button in a form, which has none, by the nearest thing round it that
-    /// scrolls: that one once only, for half a minute at the most.
+    /// scrolls: that one once only, for half a minute at the most. What scrolls
+    /// is looked for no further out than the menu, list or dialog it is in:
+    /// moving the form behind an open list closes the list.
     /// </summary>
     public bool ComeIntoView()
     {
-        AutomationElement? view = RealPress.AndAbove(_element, Above).Skip(1).FirstOrDefault(
+        AutomationElement? view = RealPress.AndAbove(_element, Above).Skip(1).TakeWhile(outer => !IsAPopupOrAList(outer)).FirstOrDefault(
             outer => outer.Patterns.Scroll.PatternOrDefault?.VerticallyScrollable.ValueOrDefault == true);
         if (IsSeen(view)) return false;
-        if (_element.Patterns.ScrollItem.PatternOrDefault is { } item) item.ScrollIntoView();
+        if (_element.Patterns.ScrollItem.PatternOrDefault is { } item)
+        {
+            item.ScrollIntoView();
+            // A page scrolls in another program, which tells its new places later. The pointer finds only the
+            // web view there, so an old place would go unnoticed: looked at again until the new one is told.
+            if (WebViewRound(_element) is not null && !IsSeen(view))
+                throw new ClickWouldMissException($"{Name} was scrolled to in its page and is not in sight yet, so a click might land beside it.");
+        }
         else if (view is not null && !_hasBeenPagedTo)
         {
             _hasBeenPagedTo = true;
@@ -218,7 +240,7 @@ internal sealed class ControlOnScreen : IPressTarget
     {
         AutomationElement? hit = _element.Automation.FromPoint(at);
         if (hit is null) return "something UI Automation cannot name";
-        if (RealPress.WouldLand(_element, hit, Above, one => ChildrenAt(one, at), Same, IsPressedWhole)) return null;
+        if (RealPress.WouldLand(_element, hit, Above, one => ChildrenAt(one, at), Same, IsPressedWhole, IsAWebView, IsAWholePage)) return null;
         return WhatIsThere(hit, at);
     }
 
@@ -238,7 +260,9 @@ internal sealed class ControlOnScreen : IPressTarget
         if (!string.IsNullOrEmpty(dialog) && !said.Contains(dialog, StringComparison.Ordinal)) said += $", with the dialog \"{dialog}\" up,";
 
         int owner = hit.Properties.ProcessId.ValueOrDefault;
-        if (owner != 0 && owner != _element.Properties.ProcessId.ValueOrDefault) said += $", which belongs to {ProgramName(owner)},";
+        // A page's elements are the browser's, so Plantoir's own dialog over one would be called another program's.
+        int own = (WebViewRound(_element) ?? _element).Properties.ProcessId.ValueOrDefault;
+        if (owner != 0 && owner != own && owner != _element.Properties.ProcessId.ValueOrDefault) said += $", which belongs to {ProgramName(owner)},";
 
         // The other reading of a miss: nothing is in the way, and the two do not count pixels alike (#1139, the 150% question).
         Rectangle box = hit.BoundingRectangle;
@@ -254,6 +278,7 @@ internal sealed class ControlOnScreen : IPressTarget
 
     internal static AutomationElement? Above(AutomationElement element) => element.Parent;
 
+    /// <summary>UI Automation's own comparison, which is of the two runtime ids.</summary>
     internal static bool Same(AutomationElement one, AutomationElement other) => one.Automation.Compare(one, other);
 
     private static IEnumerable<AutomationElement> ChildrenAt(AutomationElement element, Point at) =>
@@ -262,6 +287,21 @@ internal sealed class ControlOnScreen : IPressTarget
     private static bool IsPressedWhole(AutomationElement element) => element.Properties.ControlType.ValueOrDefault is
         ControlType.Button or ControlType.SplitButton or ControlType.CheckBox or ControlType.RadioButton or ControlType.Hyperlink
         or ControlType.ListItem or ControlType.TreeItem or ControlType.TabItem or ControlType.MenuItem or ControlType.DataItem;
+
+    /// <summary>One of Plantoir's three: previewWebView, coverageWebView, planningWebView.</summary>
+    private static bool IsAWebView(AutomationElement element) =>
+        element.Properties.ControlType.ValueOrDefault == ControlType.Pane
+        && element.Properties.AutomationId.ValueOrDefault?.EndsWith("WebView", StringComparison.Ordinal) == true;
+
+    private static bool IsAWholePage(AutomationElement element) =>
+        element.Properties.ControlType.ValueOrDefault is ControlType.Document or ControlType.Pane;
+
+    private static AutomationElement? WebViewRound(AutomationElement element) =>
+        RealPress.AndAbove(element, Above).Skip(1).FirstOrDefault(IsAWebView);
+
+    private static bool IsAPopupOrAList(AutomationElement element) =>
+        element.Properties.ClassName.ValueOrDefault == "Popup"
+        || element.Properties.ControlType.ValueOrDefault is ControlType.Menu or ControlType.ComboBox;
 
     private static bool IsADialog(AutomationElement element) =>
         element.Properties.ControlType.ValueOrDefault == ControlType.Window
