@@ -31,6 +31,7 @@ final class SaveThatStoppedTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoKillPoints.fileInUseAtSwap = nil
+        UndoKillPoints.stagingWriteFailsAt = nil
         ActivityTrail.store = previousTrail
         for page in lockedPages {
             try? RollOverLastStepTests.putRight(page)
@@ -97,6 +98,7 @@ final class SaveThatStoppedTests: XCTestCase {
             "madeRoom": SaveThatStopped.Wording.madeRoom(nouns: "{nouns}"),
             "reDated": SaveThatStopped.Wording.reDated(nouns: "{nouns}"),
             "added": SaveThatStopped.Wording.added(noun: "{noun}"),
+            "severalAdded": SaveThatStopped.Wording.severalAdded(nouns: "{nouns}"),
             "madeReady": SaveThatStopped.Wording.madeReady(course: "{course}", section: "{section}"),
             "nothingChanged": SaveThatStopped.Wording.nothingChanged,
             "inUse": SaveThatStopped.Wording.inUse,
@@ -312,6 +314,101 @@ final class SaveThatStoppedTests: XCTestCase {
         try await assertStops("add_next_class", with: [:], title: "The class was not added.")
     }
 
+    /// Several asked for at once are "The classes" (ruling 220.3).
+    /// MUST FAIL with "The class was not added."
+    func testClassesThatWereNotAddedTogetherSaySo() async throws {
+        try await assertStops(
+            "add_classes", with: ["unit": 1, "howMany": 2], title: "The classes were not added.", surface: .local
+        )
+        for each in try XCTUnwrap(rules()["addedCases"] as? [[String: Any]]) {
+            let noun: ClassNoun = each["noun"] as? String == "meeting" ? .meeting : .class
+            let count: Int = try XCTUnwrap(each["count"] as? Int)
+            XCTAssertEqual(SaveThatStopped.Change.added(count: count).title(noun: noun), each["expect"] as? String)
+        }
+    }
+
+    // MARK: - A full disk (ruling 220.1)
+
+    /// Both cases of the contract: the disk full at a page, met through
+    /// Publish Pages, and at the Undo list, when there is no page to name.
+    /// MUST FAIL with the row kept.
+    func testAFullDiskSaysSoInPlaceOfTheRow() async throws {
+        let rule: [String: Any] = try XCTUnwrap(rules()["aFullDisk"] as? [String: Any])
+        let sentences: [String: String] = try XCTUnwrap(rule["sentences"] as? [String: String])
+        let sentence: String = try XCTUnwrap(sentences["mac"])
+        var casesRun: [String] = []
+        for each in try XCTUnwrap(rule["cases"] as? [[String: Any]]) {
+            let stoppedBy: String = try XCTUnwrap(each["stoppedBy"] as? String)
+            casesRun.append(stoppedBy)
+            let made: AssistFixture.Made = try aSection(surface: .menu)
+            let before: [String: Data] = pages(of: made.course)
+            let stopped: SaveThatStopped
+            if stoppedBy == "page" {
+                UndoKillPoints.stagingWriteFailsAt = { (index: Int) -> Bool in return index == 1 }
+                let outcome: AssistToolOutcome = await AssistFixture.run(
+                    "publish_pages", with: ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], on: made.runner
+                )
+                UndoKillPoints.stagingWriteFailsAt = nil
+                stopped = try XCTUnwrap(outcome.saveStopped, outcome.summary)
+                XCTAssertEqual(outcome.summary, stopped.asSentences)
+            } else {
+                stopped = try XCTUnwrap(SaveThatStopped.from(
+                    NoRoomToRecordTheStep(),
+                    change: .published(SaveThatStopped.WhatWasAsked(what: "The pages you ticked", isSeveral: true)),
+                    course: "ICS3U", workingFolder: made.root
+                ))
+            }
+            XCTAssertEqual(stopped.title, "The pages you ticked were not published.", stoppedBy)
+            XCTAssertEqual(stopped.howToPutItRight, sentence, stoppedBy)
+            XCTAssertEqual(stopped.row != nil, each["row"] as? Bool, stoppedBy)
+            XCTAssertFalse(stopped.isForAnotherChange, stoppedBy)
+            // An assistant's words are as they were: it has no Try Again.
+            XCTAssertFalse(stopped.asSentences.contains("disk"), stoppedBy)
+            XCTAssertTrue(stopped.asSentences.contains("Nothing was changed."), stoppedBy)
+            XCTAssertEqual(pages(of: made.course), before, stoppedBy)
+        }
+        XCTAssertEqual(casesRun, ["page", "theList"])
+    }
+
+    // MARK: - Another change still being made (ruling 220.2)
+
+    /// Every sentence of the contract, then the wait, and nothing else.
+    /// MUST FAIL with any of the four said as its title, or with a busy list
+    /// naming the course.
+    func testAnotherChangeStillBeingMadeSaysItsOwnSentence() throws {
+        let rule: [String: Any] = try XCTUnwrap(rules()["anotherChange"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(rule["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 11)
+        for each in cases {
+            let expected: String = try XCTUnwrap(each["expect"] as? String)
+            let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
+                what: each["what"] as? String ?? "", isSeveral: each["several"] as? Bool ?? false
+            )
+            let change: SaveThatStopped.Change
+            switch each["change"] as? String {
+            case "published":
+                change = .published(asked)
+            case "hidden":
+                change = .hidden(asked)
+            case "duplicated":
+                change = .duplicated
+            case "madeReady":
+                change = .madeReady(course: "ICS3U", section: 1)
+            default:
+                return XCTFail("a change this test does not know: \(expected)")
+            }
+            let error: JournaledStepError = each["listIsBusy"] as? Bool == true ? .theListIsBusy : .anotherChangeIsUnderWay
+            let stopped: SaveThatStopped = try XCTUnwrap(SaveThatStopped.from(
+                error, change: change, course: "ICS3U", workingFolder: URL(fileURLWithPath: "/")
+            ))
+            XCTAssertTrue(stopped.isForAnotherChange, expected)
+            XCTAssertEqual(stopped.title, expected)
+            XCTAssertEqual(stopped.asSentences, expected + "\n\nWait a moment for it to finish, then try again.")
+            XCTAssertNil(stopped.row, expected)
+            XCTAssertNil(stopped.howToPutItRight, expected)
+        }
+    }
+
     func testAClassThatWasNotDuplicatedSaysSo() async throws {
         let made: AssistFixture.Made = try aSection(surface: .menu)
         let before: [String: Data] = pages(of: made.course)
@@ -514,18 +611,19 @@ final class SaveThatStoppedTests: XCTestCase {
         }
     }
 
-    /// A page neither locked nor read-only, whatever the system refused, and
-    /// a full disk keep the row.
+    /// A page neither locked nor read-only, whatever the system refused,
+    /// keeps the row.
     func testAnyOtherCauseKeepsTheRow() throws {
         let made: AssistFixture.Made = try aSection(surface: .menu)
         let path: String = "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md"
         let refusals: [UndoRefusal] = [
             .couldNotWrite(path: path, problem: .locked), .couldNotWrite(path: path, problem: .readOnly),
-            .couldNotWrite(path: path, diskIsFull: true), .couldNotWrite(path: path), .fileIsInUse(path: path),
+            .couldNotWrite(path: path), .fileIsInUse(path: path),
         ]
         for refusal in refusals {
             let stopped: SaveThatStopped = try XCTUnwrap(SaveThatStopped.from(
-                JournaledStepError.refused(refusal, fileName: "a page"), change: .duplicated, workingFolder: made.root
+                JournaledStepError.refused(refusal, fileName: "a page"), change: .duplicated,
+                course: "ICS3U", workingFolder: made.root
             ))
             XCTAssertNil(stopped.howToPutItRight, "\(refusal)")
             XCTAssertEqual(stopped.row, FactsQuestionRow(label: "Could not be saved", value: "Unit 1, Day 2"))
@@ -534,14 +632,14 @@ final class SaveThatStoppedTests: XCTestCase {
 
     /// The model reads the class form, the teacher the course's own word.
     func testAClubSaysItsOwnWord() {
-        let error: JournaledStepError = JournaledStepError.anotherChangeIsUnderWay
+        let error: JournaledStepError = JournaledStepError.refused(.fileIsInUse(path: "a.md"), fileName: "a.md")
         let titles: [(change: SaveThatStopped.Change, title: String)] = [
             (.madeRoom, "Room was not made for meetings."),
             (.reDated, "The meetings were not re-dated."),
-            (.added, "The meeting was not added."),
+            (.added(count: 1), "The meeting was not added."),
         ]
         for each in titles {
-            XCTAssertEqual(SaveThatStopped.from(error, change: each.change, noun: .meeting, workingFolder: URL(fileURLWithPath: "/"))?.title, each.title)
+            XCTAssertEqual(SaveThatStopped.from(error, change: each.change, noun: .meeting, course: "ICS3U", workingFolder: URL(fileURLWithPath: "/"))?.title, each.title)
         }
     }
 
@@ -550,8 +648,8 @@ final class SaveThatStoppedTests: XCTestCase {
         let error: JournaledStepError = JournaledStepError.leftPartWay(
             .fileIsInUse(path: "a.md"), fileName: "a.md", keptOriginals: []
         )
-        XCTAssertNil(SaveThatStopped.from(error, change: .added, workingFolder: URL(fileURLWithPath: "/")))
-        XCTAssertNil(SaveThatStopped.from(JournaledStepError.couldNotFinish(seq: 1, fileName: "a.md"), change: .added, workingFolder: URL(fileURLWithPath: "/")))
+        XCTAssertNil(SaveThatStopped.from(error, change: .added(count: 1), course: "ICS3U", workingFolder: URL(fileURLWithPath: "/")))
+        XCTAssertNil(SaveThatStopped.from(JournaledStepError.couldNotFinish(seq: 1, fileName: "a.md"), change: .added(count: 1), course: "ICS3U", workingFolder: URL(fileURLWithPath: "/")))
     }
 
     // MARK: - One copy of the course for the whole chain of attempts
@@ -654,6 +752,18 @@ final class SaveThatStoppedTests: XCTestCase {
         XCTAssertEqual(model.body, "the plan")
         XCTAssertEqual(model.defaultButtonTitle, "Try Again")
         XCTAssertTrue(model.defaultButtonIsEnabled)
+
+        // Another change still being made: the same two buttons (ruling 220.2).
+        let waiting: SaveThatStopped = SaveThatStopped(
+            title: "Unit 1 could not be published because another change to ICS3U is still being made.",
+            row: nil, isForAnotherChange: true
+        )
+        model.show(finished: AssistToolOutcome(
+            summary: waiting.asSentences, detail: waiting.asSentences, shouldContinue: false, saveStopped: waiting
+        ))
+        XCTAssertEqual(model.saveStopped, waiting)
+        XCTAssertEqual(model.body, "the plan")
+        XCTAssertEqual(model.defaultButtonTitle, "Try Again")
 
         model.show(finished: AssistToolOutcome.refused("Another sentence."))
         XCTAssertNil(model.saveStopped)

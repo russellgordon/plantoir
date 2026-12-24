@@ -40,7 +40,7 @@ internal class UndoStepRefusedException(UndoRefusal refusal, string message) : I
 {
     internal UndoRefusal Refusal { get; } = refusal;
 
-    /// <summary>The list could not take the step because the disk is full: it keeps every file of a folder a step takes in (#595; the mac's <c>theListHadNoRoom</c>).</summary>
+    /// <summary>The list could not take the step because the disk is full: it keeps what the pages held, and every file of a folder a step takes in (#595, #1068; the mac's <c>theListHadNoRoom</c>).</summary>
     internal bool TheListHadNoRoom { get; init; }
 }
 
@@ -1134,7 +1134,7 @@ internal sealed class UndoActionStep
                 // Told apart by type (#899 Win-36): each action says its own sentence.
                 throw new UndoStepAnotherChangeException(outcome.ListIsBusy);
             default:
-                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written");
+                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite), "the list of changes could not be written") { TheListHadNoRoom = outcome.NoRoomInTheList };
         }
     }
 

@@ -1074,8 +1074,8 @@ final class UndoActionStepsTests: XCTestCase {
             return XCTFail("the press on a full disk was not stopped: \(fullResult)")
         }
         XCTAssertEqual(stopped.title, "The pages you ticked were not published.")
-        XCTAssertEqual(stopped.row?.label, "Could not be saved")
         XCTAssertNotNil(stopped.row?.value)
+        XCTAssertEqual(stopped.howToPutItRight, SaveThatStopped.Wording.diskIsFull)
     }
 
     /// Yes to today's class, when the front page went in and could not be
