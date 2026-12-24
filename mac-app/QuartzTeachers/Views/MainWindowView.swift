@@ -95,7 +95,8 @@ struct MainWindowView: View {
         // has never seen (#995): every route above ends here when it must.
         .modifier(ObsidianClosingAlert())
         // Unit plans whose address may still be open are looked at again
-        // while this window has its folder (#1087, ruling 187). Never in the
+        // while this window has its folder (#1087, ruling 187), after a share
+        // stopped part way has been put back (#992, ruling 191). Never in the
         // suite, which must ask no website anything.
         .task(id: PlanShareWatchedFolder(folder: workspace.workspaceURL, courses: workspace.courses)) {
             guard let folder = workspace.workspaceURL, !WorkspaceModel.isRunningTests else {
@@ -104,7 +105,13 @@ struct MainWindowView: View {
             await PlanShareWatcher.shared.watch(
                 folder: folder,
                 courses: { return workspace.courses },
-                asking: { return PlanAddressAskingOverHTTPS(cloudflareAccountID: AppSettings.shared.cloudflareAccountID) }
+                asking: { return PlanAddressAskingOverHTTPS(cloudflareAccountID: AppSettings.shared.cloudflareAccountID) },
+                puttingBack: { (isTheOpening: Bool) in
+                    await PlanShareLaterTries.shared.round(
+                        folder: folder, courses: workspace.courses,
+                        cloudflareAccountID: AppSettings.shared.cloudflareAccountID, isTheOpening: isTheOpening
+                    )
+                }
             )
         }
         .fileImporter(

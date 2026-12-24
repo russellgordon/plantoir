@@ -32,7 +32,23 @@ nonisolated struct PlanShareBefore: Equatable {
     /// Whether the stopped share asked for a password.
     var askedForProtection: Bool
 
+    /// Whether the next opening looks once for a copy that came late.
+    var looksOnceMore: Bool = false
+
     // MARK: - Computed properties
+
+    /// Whether a later try has something to do (stopPutsBack.laterTries).
+    /// `isTheOpening` is the first round after a working folder opens.
+    func isDue(isTheOpening: Bool) -> Bool {
+        switch phase {
+        case .sending, .closing:
+            return true
+        case .putBack:
+            return looksOnceMore && isTheOpening
+        case .asking:
+            return false
+        }
+    }
 
     /// The one line after a power cut (choice 6 of prototype page seven):
     /// put back, and not by the teacher's own Cancel.
@@ -57,7 +73,8 @@ nonisolated struct PlanShareBefore: Equatable {
         return PlanShareBefore(
             phase: phase,
             wasCancelled: object["cancelled"] as? Bool ?? false,
-            askedForProtection: object["asked"] as? String == "protected"
+            askedForProtection: object["asked"] as? String == "protected",
+            looksOnceMore: object["lookOnceMore"] as? Bool ?? false
         )
     }
 
@@ -116,6 +133,23 @@ nonisolated enum PlanShareStep: String, CaseIterable {
             found.append(step)
         }
         return found
+    }
+
+    /// Whether the run is putting something back now, by itself: a share
+    /// never proved, one that failed, or one stopped earlier that the next
+    /// share puts back before it sends anything.
+    static func isPuttingBack(_ steps: [PlanShareStep]) -> Bool {
+        for step in steps.reversed() {
+            switch step {
+            case .puttingBack:
+                return true
+            case .sending, .tooLateToCancel, .closingOlderCopy:
+                return false
+            case .newVersionWasLive:
+                continue
+            }
+        }
+        return false
     }
 }
 

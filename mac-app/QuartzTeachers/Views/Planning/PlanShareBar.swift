@@ -94,8 +94,10 @@ struct PlanShareBar: View {
         return years
     }
 
+    /// While a share runs, or a later try puts one back by itself, nothing
+    /// here can start another.
     var isBusy: Bool {
-        return planRunner.runner.isRunning
+        return planRunner.runner.isRunning || PlanShareLaterTries.shared.courseFolder == course.directoryURL.path
     }
 
     // MARK: - Body
@@ -139,6 +141,9 @@ struct PlanShareBar: View {
             }
         }
         .onChange(of: PlanShareWatcher.shared.noticesCleared) {
+            lookAgain()
+        }
+        .onChange(of: PlanShareLaterTries.shared.triesEnded) {
             lookAgain()
         }
         .sheet(isPresented: Binding(
@@ -422,7 +427,7 @@ struct PlanShareBar: View {
 
     /// Whether a Stop Sharing of this school year is running now.
     func isStopping(_ marker: PlanSharing.Marker) -> Bool {
-        return isBusy && planRunner.choice == .stop && planRunner.year == marker.year
+        return planRunner.runner.isRunning && planRunner.choice == .stop && planRunner.year == marker.year
     }
 
     func notice(for marker: PlanSharing.Marker) -> PlanSharing.Notice? {

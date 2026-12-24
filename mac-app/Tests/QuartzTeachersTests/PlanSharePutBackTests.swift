@@ -154,6 +154,7 @@ final class PlanSharePutBackTests: XCTestCase {
         try write(#"{"phase": "somethingElse"}"#, year: 2024)
         let found: [Int: PlanShareBefore] = PlanShareBefore.all(courseDirectory: folder)
         XCTAssertEqual(Set(found.keys), [2025, 2026])
+        XCTAssertFalse(try XCTUnwrap(found[2026]).looksOnceMore)
         XCTAssertEqual(found[2026], PlanShareBefore(phase: .sending, wasCancelled: false, askedForProtection: true))
         XCTAssertTrue(PlanSharing.markers(courseDirectory: folder).isEmpty, "it is never read as a marker")
     }
@@ -309,5 +310,155 @@ final class PlanSharePutBackTests: XCTestCase {
         XCTAssertEqual(planRunner.statusLines, [])
         planRunner.choice = .removePassword
         XCTAssertNil(planRunner.stopMessage)
+    }
+
+    // MARK: - Tests: a share that puts itself back (ruling 204)
+
+    /// While the share itself puts something back, the sheet says so and
+    /// Cancel is grey; once it sends, Cancel works again.
+    func testAShareThatPutsItselfBackSaysSo() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(putBack: "exit 0"))
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        try await startAShare(planRunner, course: course)
+        planRunner.runner.receiveOutput("PLANTOIR_PLAN_STEP: SNC2D puttingBack\r\nPLANTOIR_PLAN_STEP: SNC2D newVersionWasLive\r\n")
+        XCTAssertTrue(planRunner.cancelIsGrey)
+        XCTAssertEqual(planRunner.statusLines, [PlanSharingWording.puttingBack, PlanSharingWording.puttingBackMinute])
+        planRunner.runner.receiveOutput("PLANTOIR_PLAN_STEP: SNC2D sending\r\n")
+        XCTAssertFalse(planRunner.cancelIsGrey)
+        XCTAssertEqual(planRunner.statusLines, [PlanSharingWording.sendingThePlans])
+        planRunner.runner.send(line: "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+        // It failed, and its file still says `sending`: nobody pressed
+        // Cancel, and the sheet still says what is true and offers Try Again.
+        XCTAssertEqual(planRunner.stopping, .notPutBack)
+        XCTAssertNotNil(planRunner.notPutBackNotice)
+        XCTAssertTrue(PlanShareRunner.sharesUnderWay.isEmpty)
+    }
+
+    // MARK: - Tests: Quit Anyway
+
+    /// Quit Anyway ends the share and puts everything back before the app
+    /// goes, without waiting out the minute.
+    func testAQuitPutsTheShareBackFirst() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(
+            putBack: #"echo '{"phase": "putBack", "cancelled": true}' > "$before"; exit 0"#
+        ))
+        XCTAssertFalse(PlanShareRunner.aQuitPutsSomethingBack(reason: .theTeacherAskedToQuit))
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        try await startAShare(planRunner, course: course)
+        XCTAssertTrue(PlanShareRunner.aQuitPutsSomethingBack(reason: .theTeacherAskedToQuit))
+        XCTAssertFalse(PlanShareRunner.aQuitPutsSomethingBack(reason: .theMacIsLoggingOutOrShuttingDown))
+        await PlanShareRunner.putBackEveryShareForAQuit()
+        XCTAssertEqual(asked().last, "SNC2D --plans --put-back --cancelled --do-not-wait --year 2026 --non-interactive")
+        XCTAssertEqual(asked().count, 2)
+        XCTAssertEqual(PlanShareBefore.read(courseDirectory: course.directoryURL, year: 2026)?.phase, .putBack)
+        XCTAssertTrue(PlanShareRunner.sharesUnderWay.isEmpty)
+        // The share bar notices the same end late: nothing more is run.
+        planRunner.finished()
+        XCTAssertEqual(asked().count, 2)
+    }
+
+    /// A share past its point of no return is not taken back by a quit, nor
+    /// waited for.
+    func testAQuitLeavesAShareThatIsPastTakingBack() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(putBack: "exit 0"))
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        try await startAShare(planRunner, course: course)
+        planRunner.runner.receiveOutput("PLANTOIR_PLAN_STEP: SNC2D tooLateToCancel\r\n")
+        XCTAssertTrue(PlanShareRunner.anyShareIsPastTakingBack)
+        XCTAssertFalse(PlanShareRunner.aQuitPutsSomethingBack(reason: .theTeacherAskedToQuit))
+        await PlanShareRunner.putBackEveryShareForAQuit()
+        XCTAssertTrue(planRunner.runner.isRunning)
+        XCTAssertEqual(asked().count, 1)
+        planRunner.runner.send(line: "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+    }
+
+    /// The quit asks the shares to be put back, after its question.
+    func testTheQuitWaitsForThePuttingBack() throws {
+        let delegate: String = try AccessibilityNamesTests.source("App/AppDelegate.swift")
+        XCTAssertTrue(delegate.contains("PlanShareRunner.aQuitPutsSomethingBack(reason: reason)"))
+        XCTAssertTrue(delegate.contains("if waitsForWork || putsSharesBack {"))
+        XCTAssertTrue(delegate.contains("await PlanShareRunner.putBackEveryShareForAQuit()"))
+    }
+
+    // MARK: - Tests: the later tries
+
+    func testEveryLaterTryCase() throws {
+        let rules: [String: Any] = try XCTUnwrap(try PlanSharePutBackTests.stopPutsBack()["laterTries"] as? [String: Any])
+        XCTAssertEqual(rules["everyMinutes"] as? Int, PlanAddressLook.everyMinutes)
+        let cases: [[String: Any]] = try XCTUnwrap(rules["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 5)
+        for testCase in cases {
+            let phase: String = try XCTUnwrap(testCase["phase"] as? String)
+            let looksOnceMore: Bool = try XCTUnwrap(testCase["lookOnceMore"] as? Bool)
+            let before: PlanShareBefore = try XCTUnwrap(
+                PlanShareBefore.from(Data("{\"phase\": \"\(phase)\", \"lookOnceMore\": \(looksOnceMore)}".utf8))
+            )
+            XCTAssertEqual(before.isDue(isTheOpening: true), testCase["atTheOpening"] as? Bool, phase)
+            XCTAssertEqual(before.isDue(isTheOpening: false), testCase["later"] as? Bool, phase)
+        }
+    }
+
+    /// As the folder opens, and again each round until it is put back, with
+    /// no sheet; then nothing more is run.
+    func testAStoppedShareIsPutBackByTheLaterTries() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(
+            putBack: #"if [ -e online ]; then echo '{"phase": "putBack"}' > "$before"; exit 0; fi; exit 1"#
+        ))
+        let before: URL = PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        try Data(#"{"phase": "sending", "asked": "open"}"#.utf8).write(to: before)
+        let tries: PlanShareLaterTries = PlanShareLaterTries()
+        await tries.round(folder: folder, courses: [course], cloudflareAccountID: "", isTheOpening: true)
+        XCTAssertEqual(PlanShareBefore.from(try Data(contentsOf: before))?.phase, .sending)
+        XCTAssertEqual(asked(), ["SNC2D --plans --put-back --year 2026 --non-interactive"])
+
+        try Data().write(to: folder.appendingPathComponent("online"))
+        await tries.round(folder: folder, courses: [course], cloudflareAccountID: "", isTheOpening: false)
+        XCTAssertEqual(PlanShareBefore.from(try Data(contentsOf: before))?.phase, .putBack)
+        XCTAssertEqual(asked().count, 2)
+        await tries.round(folder: folder, courses: [course], cloudflareAccountID: "", isTheOpening: false)
+        XCTAssertEqual(asked().count, 2, "nothing is due any more")
+        XCTAssertEqual(tries.triesEnded, 2)
+        XCTAssertNil(tries.courseFolder)
+        XCTAssertFalse(CourseActivity.courseIsBusy(folderPath: folder.path, courseCode: "SNC2D"))
+    }
+
+    /// A share under way has the same file beside its marker: it is left be.
+    func testNoLaterTryStartsWhileAShareRuns() async throws {
+        let course: Course = try course(launcher: PlanSharePutBackTests.launcher(putBack: "exit 0"))
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        try await startAShare(planRunner, course: course)
+        await PlanShareLaterTries().round(folder: folder, courses: [course], cloudflareAccountID: "", isTheOpening: true)
+        XCTAssertEqual(asked().count, 1)
+        planRunner.runner.send(line: "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
+    }
+
+    /// The window makes the tries before each look, as its folder opens and
+    /// after each rest.
+    func testTheWindowsWatchMakesTheTries() async throws {
+        let window: String = try AccessibilityNamesTests.source("Views/MainWindowView.swift")
+        XCTAssertTrue(window.contains("await PlanShareLaterTries.shared.round("))
+        let bar: String = try AccessibilityNamesTests.source("Views/Planning/PlanShareBar.swift")
+        XCTAssertTrue(bar.contains("PlanShareLaterTries.shared.courseFolder == course.directoryURL.path"))
+
+        var openings: [Bool] = []
+        await PlanShareWatcher().watch(
+            folder: folder, courses: { return [] },
+            asking: { return PlanAddressAskingOverHTTPS(cloudflareAccountID: "") },
+            puttingBack: { (isTheOpening: Bool) in
+                openings.append(isTheOpening)
+            },
+            rest: {
+                if openings.count == 3 {
+                    throw CancellationError()
+                }
+            }
+        )
+        XCTAssertEqual(openings, [true, false, false])
     }
 }

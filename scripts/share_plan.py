@@ -990,6 +990,9 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
 
     proven = prove(address, protected, credential_kept, token, account, name, share_id)
     credential_kept = None
+    if not proven:
+        # Ruling 204: put back as it was, and the older copy never removed.
+        raise NotProved(protected)
     older = older_deployments(token, account, name)
     record = {
         "name": name,
@@ -999,13 +1002,12 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         # A password is not called on until every copy's own address is seen
         # to be closed as well, so a Cancel from here to there leaves the
         # share unfinished (interruptionCases, #1087).
-        "state": "shared" if proven and not protected else "sending",
+        "state": "sending" if protected else "shared",
         "asked": "protected" if protected else "open",
         "protected": False,
         "failClosed": fail_closed,
-        "answerKeys": "in" if (keys_in or not proven and (marker or {}).get("answerKeys") == "in") else "out",
-        "answerKeysLeftOut": (0 if (keys_in or not proven and (marker or {}).get("answerKeys") == "in")
-                              else staged.answer_keys_left_out),
+        "answerKeys": "in" if keys_in else "out",
+        "answerKeysLeftOut": 0 if keys_in else staged.answer_keys_left_out,
         "lastShared": utc_now_text(),
         "units": staged.units,
         # Counted before the deletes, so a Cancel during them leaves the bar
@@ -1014,15 +1016,15 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         "documentsShared": staged.documents_shared,
         "documentsHeldBack": staged.documents_held_back,
     }
-    # A new password waiting for a share stops waiting only once the
-    # address is proved (changePasswordCases).
-    record.update(carried(marker, choices, proven=proven))
+    # A new password waiting for a share stops waiting now that the address
+    # is proved (changePasswordCases).
+    record.update(carried(marker, choices, proven=True))
     if to_look_at:
         record["notSeenClosed"] = to_look_at
     # The point of no return (#992): the copies before this one go next, so
     # from here a stopped share is finished and no longer taken back.
     closing = {
-        "phase": "closing", "share": share_id, "proven": proven, "protected": protected, "record": record,
+        "phase": "closing", "share": share_id, "protected": protected, "record": record,
         "wasOpen": bool((marker or {}).get("address")) and (marker or {}).get("protected") is not True,
         "createdOn": (project or {}).get("created_on"),
     }
@@ -1033,13 +1035,12 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
 
 def finish_share(course: str, course_dir: Path, year: int, closing: dict, older: list | None,
                  token: str, account: str) -> int:
-    """What is left once the address has been asked for its proof: the copies
+    """What is left once the address has given its proof: the copies
     before this one are deleted and watched until they are closed, and the
     share is called what it is. Run by the share itself, and by --put-back
     for a share that was ended here (stopPutsBack.phases.closing)."""
     path = marker_path(course_dir, year)
     record = closing["record"]
-    proven = closing["proven"]
     protected = closing["protected"]
     name = record["name"]
     address = record["address"]
@@ -1064,14 +1065,8 @@ def finish_share(course: str, course_dir: Path, year: int, closing: dict, older:
         for copy in record.get("notSeenClosed") or []:
             if copy != address:
                 watched.append(Watched(copy, PASSWORD_CLOSED_COPY, PASSWORD_OPEN))
-        # A share the address did not prove is not waited for: it is not
-        # called protected whatever the copies say, and a copy leaves the
-        # list only on its three closed answers, as ever.
-        if proven:
-            remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS if was_open else CLOSE_SECONDS,
-                                          token, account, name, silent_until=seconds_until_settled(project))
-        else:
-            remaining = wait_until_closed(watched, 0, token, account, name)
+        remaining = wait_until_closed(watched, MAIN_GIVE_UP_SECONDS if was_open else CLOSE_SECONDS,
+                                      token, account, name, silent_until=seconds_until_settled(project))
         still_open = []
         for item in remaining:
             if item.seen_open:
@@ -1083,13 +1078,13 @@ def finish_share(course: str, course_dir: Path, year: int, closing: dict, older:
         record.pop("notSeenClosed", None)
         if not_seen_closed:
             record["notSeenClosed"] = not_seen_closed
-        shown_protected = proven and not remaining and all_listed
+        shown_protected = not remaining and all_listed
         if shown_protected:
             record["state"] = "shared"
             record["protected"] = True
         if still_open:
             record["stillOpen"] = still_open
-            if proven and all_listed:
+            if all_listed:
                 # The open addresses are all that is missing, so the app may
                 # call the plans protected once it sees them closed
                 # (unitPlanning.share.lookAgain).
@@ -1098,8 +1093,7 @@ def finish_share(course: str, course_dir: Path, year: int, closing: dict, older:
             forget_before(course_dir, year)
             say_still_open(course)
             return 1
-        proven = shown_protected
-    elif proven and record.get("notSeenClosed"):
+    elif record.get("notSeenClosed"):
         # Open plans updated often would otherwise add an address each time.
         watched = []
         for copy in record["notSeenClosed"]:
@@ -1112,11 +1106,8 @@ def finish_share(course: str, course_dir: Path, year: int, closing: dict, older:
             record["notSeenClosed"] = left
     write_marker(path, record)
     forget_before(course_dir, year)
-    if not proven:
-        if protected:
-            say_refused(course, "notProtectedYet")
-        else:
-            say_refused(course, "notAnsweringYet")
+    if protected and not shown_protected:
+        say_refused(course, "notProtectedYet")
         return 1
     if old_copies:
         print("⚠️ " + share_words()["refusals"]["oldCopyStillThere"])
@@ -1137,6 +1128,25 @@ PROCESSES = Path("/proc")
 
 class NotPutBack(Exception):
     """Plantoir could not see the website as it was before the share."""
+
+
+class NotProved(Exception):
+    """The new version was sent, and its address did not give this share's
+    own answers within PROOF_SECONDS (ruling 204)."""
+
+    def __init__(self, protected: bool):
+        super().__init__("the address did not prove the share")
+        self.protected = protected
+
+
+def put_back_what_was_not_proved(course: str, course_dir: Path, year: int, token: str, account: str,
+                                 protected: bool) -> None:
+    """A share never proved is put back at once, and the Planning tab says so
+    until the next share, as after a power cut: the teacher did not stop it.
+    The trail keeps why, whether or not it could be put back."""
+    if put_back(course, course_dir, year, token, account) == 0:
+        print("❌ " + share_words()["words"]["putBackAfterStopping"])
+    print(f"{REFUSED_MARKER} {code_word(course)} {'notProtectedYet' if protected else 'notAnsweringYet'}", flush=True)
 
 
 def share_message(share_id: str) -> str:
@@ -1781,8 +1791,13 @@ def main(argv=None) -> int:
             # A share stopped earlier is put back before anything is shared.
             if put_back(course, course_dir, year, token, account) != 0:
                 return 1
-        status = share(course, course_dir, year, args.protect, args.remove_password,
-                       args.include_answer_keys, token, account, args.send_answer_keys_openly)
+        try:
+            status = share(course, course_dir, year, args.protect, args.remove_password,
+                           args.include_answer_keys, token, account, args.send_answer_keys_openly)
+        except NotProved as unproved:
+            put_back_what_was_not_proved(course, course_dir, year, token, account, unproved.protected)
+            forget_a_marker_that_never_shared(course_dir, year)
+            return 1
         if status != 0:
             put_back_after_a_failure(course, course_dir, year, token, account)
             forget_a_marker_that_never_shared(course_dir, year)

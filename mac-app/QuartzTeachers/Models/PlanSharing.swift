@@ -289,7 +289,7 @@ nonisolated enum PlanSharing {
         switch barStatus(for: marker) {
         case .stopping, .stopNotChecked, .stillOpen:
             return true
-        case .notShared, .unfinished, .protected, .open:
+        case .notShared, .unfinished, .notPutBack, .protected, .open:
             return false
         }
     }

@@ -15424,7 +15424,7 @@
   "quittingWhileWorkIsUnderWay": {
     "rule": "Quitting asks the teacher to confirm when THIS app is in the middle of publishing, of building a preview, (since #351) of saving a copy of a course, (since #863) of sharing a course's unit plans, or (since #855) of setting up an outside assistant, and never asks when the Mac itself is logging out, restarting or shutting down.",
     "why": "Quitting used to be free, because it could not reach anything: the path that stops a working folder's website builder looked for programs it had never told itself where to find, so on an ordinary teacher's Mac it did nothing at all and there was nothing to interrupt (issue #220, 2026-09-19). Making it work means a quit can now genuinely land on work in flight, and the one case where that hurts is the one the teacher cannot see happening.",
-    "whatCountsAsUnderWay": "A publish this app started - in any of its windows, or by its own assistant. Counted from the app's own record of active publishes, which lasts exactly as long as the publish does. And, since issue #232 (2026-09-23), a preview being BUILT - from the moment it is asked for until its page first answers, or the run ends - whether a section window started it or the app's own assistant rebuilt it with no window open. Counted from a second record of the same kind, of preview builds. A publish's own build is NOT counted as a preview build: it is part of the publish, which is already counted. When both are under way the question names the publish, whose loss reaches the class website. And, since #351 (2026-09-27), a copy of a course being ZIPPED - a backup, or the archive made before a restore or a removal - counted from a third record of the same kind, while the zip runs; named after a publish or a preview build when more than one is under way. A copy that Get Ready for the Start of the Year saves (the sheet's Go or the assistant's run) is NOT asked about: the quit waits for the whole run, the copy included, asking nothing (Russell, 2026-12-12, round 7 Q8). And, since #855 (Russell, 2026-11-13: quitting part way through a set-up asks first), an outside assistant being SET UP (Settings > Other Assistants), counted from the app's own record of set-ups under way and named last, after everything above. A download of the local assistant's model still does not ask.",
+    "whatCountsAsUnderWay": "A publish this app started - in any of its windows, or by its own assistant. Counted from the app's own record of active publishes, which lasts exactly as long as the publish does. And, since issue #232 (2026-09-23), a preview being BUILT - from the moment it is asked for until its page first answers, or the run ends - whether a section window started it or the app's own assistant rebuilt it with no window open. Counted from a second record of the same kind, of preview builds. A publish's own build is NOT counted as a preview build: it is part of the publish, which is already counted. When both are under way each has its own row, the publish first (ruling 207; until then the question named the publish alone). And, since #351 (2026-09-27), a copy of a course being ZIPPED - a backup, or the archive made before a restore or a removal - counted from a third record of the same kind, while the zip runs. A copy that Get Ready for the Start of the Year saves (the sheet's Go or the assistant's run) is NOT asked about: the quit waits for the whole run, the copy included, asking nothing (Russell, 2026-12-12, round 7 Q8). And, since #855 (Russell, 2026-11-13: quitting part way through a set-up asks first), an outside assistant being SET UP (Settings > Other Assistants), counted from the app's own record of set-ups under way and named last, after everything above. A download of the local assistant's model still does not ask.",
     "whatDoesNotCount": "A preview that is merely OPEN. A preview is known by the port it holds, and that is held for as long as the preview is OPEN - it cannot tell a section still building from one that finished twenty minutes ago and is being read. Asking on every open preview would mean asking almost every quit, which teaches a teacher to dismiss the question unread, and the question exists for work that can still be lost. Previews are not abandoned either: quitting stops this app's own previews deliberately, the way the Stop button does, before anything else is asked to rest. The record of a preview BUILD is a different fact from the port, and it is the one that counts: it ends when the page first answers, so a preview being read is never asked about. It is NOT the preview's address either - the launcher prints the address before it starts building, so the address is known for almost the whole build.",
     "whatIsNeverAskedAbout": "Work belonging to another process - a publish set to happen on its own, an assistant driving the app over a connection, or a teacher's own command line. None of them is visible from here, so none of them is asked about; they are protected instead by the quit path refusing to stop anything while a launcher for that folder is running on the machine.",
     "neverAskWhen": "The quit came from the system rather than from the teacher: log out, restart, shut down, and the 'are you sure?' forms of each. A question raised there blocks the log out until the Mac gives up on the app and names it as the one that would not quit. Everything is left running instead, which is the same answer the quit path reaches on its own when it finds work in flight.",
@@ -15798,23 +15798,36 @@
         "passwordClause": "the new password not saved yet",
         "stopClause": "the plans' address still working",
         "deployMessage": "Quitting now could leave it unfinished, with the class website part way updated.",
-        "trailLine": "asked whether to quit while still {underWay}, and the teacher {answer}"
+        "trailLine": "asked whether to quit while still {underWay}, and the teacher {answer}",
+        "shareMessage": "If you quit now, the unit plans stay as they were before this share began.",
+        "severalThingsTitle": "Plantoir is still working.",
+        "severalThingsMessage": "If you quit now:",
+        "rows": {
+          "deploys": {"one": "Deploying {course} Section {section}", "several": "Deploying {n} sections", "ifYouQuit": "The class website could be part way updated"},
+          "shares": {"one": "Sharing the {course} unit plans", "several": "Sharing the unit plans of {n} courses", "ifYouQuit": "They stay as they were before this share began"},
+          "passwordChanges": {"one": "Changing the {course} password", "several": "Changing the password for the unit plans of {n} courses", "ifYouQuit": "The new password may not be saved yet"},
+          "stops": {"one": "Stopping the sharing of the {course} unit plans", "several": "Stopping the sharing of the unit plans of {n} courses", "ifYouQuit": "The address may still work"},
+          "previews": {"one": "Building the preview of {course} Section {section}", "several": "Building {n} previews", "ifYouQuit": "The preview could be left unfinished"},
+          "copies": {"one": "Saving a copy of {course}", "several": "Saving {n} copies", "ifYouQuit": "The copy could be left unfinished"},
+          "setUps": {"one": "Setting up {tool}", "several": "Setting up {n} assistants", "ifYouQuit": "Plantoir finishes it, or takes it away, the next time it opens"}
+        }
       },
       "answers": {
         "keepWorking": "chose to keep working",
         "quitAnyway": "chose to quit anyway"
       },
       "trailEvent": "quit asked about work under way",
-      "howItIsAssembled": "{underWay} is a list of parts, in this order: the deploys (deployingOne for one section, deployingSeveral for more), then the shares, the password changes and the stops (each kind's One for one course, its Several for more). One part alone; two joined by lastSeparator; three or more with listSeparator between all but the last two. The message takes one clause per part present, in the same order (deployClause, shareClause, passwordClause, stopClause), joined the same way, in messageOne when there is one clause and messageSeveral when there are more. deployMessage is messageOne with deployClause, the sentence deploys alone have always had. {course} is a course's code, {section} a section's number, {n} how many, {answer} one of answers. The buttons are the question's usual two, in buttons' order with keepWorking the default.",
-      "whatEachLeaves": "Measured from the contract's own records of each run stopping early. A SHARE (unitPlanning.share.interruptionCases): once its upload began, the marker stays at sending and the Planning tab shows words.lastShareUnfinished until a Share Again finishes it or a Stop Sharing takes it down; stopped earlier, nothing was sent. So the plans could be part way shared, open or protected, until they are shared again or stopped (the bar offers both): shareClause, which makes no claim about who can open them, because a protected share re-shared with its password stays behind the password. A CHANGE PASSWORD (changePasswordCases): it sends nothing, so the shared plans do not change, and the new password may not have been saved yet: passwordClause. A STOP SHARING (stopSharing): until its delete is confirmed the address still answers, and the marker stays at stopping, so the bar offers Stop Sharing again: stopClause. Each runs deploy.sh on the app's terminal and can stop when the app goes, as a deploy can; hence 'could'.",
-      "casesHow": "given.sharesUnderWay, given.passwordChangesUnderWay and given.stopsUnderWay list the course codes with a plans run of that kind, one run each. given.sectionPublishesUnderWay is how many SECTIONS are being deployed, as sections 1, 2, ... of ADA1O (cases' publishesUnderWay with the plans runs left out, since each is also a publish). previewsBeingBuilt, copiesBeingSaved and quitReason mean what they mean in cases; previewsOpen is left out because an open preview never counts. expectAsk is the decision; when it is true, expectQuestion and expectMessage are the alert's two lines, and expectTrailKept and expectTrailQuit the trail line for each answer, exactly.",
+      "howItIsAssembled": "{underWay} is a list of parts, one for each KIND of work under way, in this order: the deploys, the shares, the password changes, the stops, the previews being built, the copies being saved, the set-ups (each kind's One for one thing, its Several for more). One part alone; two joined by lastSeparator; three or more with listSeparator between all but the last two. ONE kind under way: question names it, and the message is messageOne with its clause (deployClause, passwordClause, stopClause; deployMessage is messageOne with deployClause), or shareMessage for shares, or, for the previews, copies and set-ups, the message each has had. TWO OR MORE kinds (Russell, 2026-12-23, ruling 207): severalThingsTitle, severalThingsMessage, and a row for each kind in the same order, whose label is the kind's rows label and whose value is what quitting does to it; several of one kind share a row. A share past its point of no return (unitPlanning.share.stopPutsBack.beforeFile.phases.closing, a few seconds up to about a minute and a half) is not put back by a quit, so while one is under way neither shareMessage nor its row is said: the question names every kind and the message joins a clause per plans run or deploy, shareClause among them, in messageOne when one kind is under way and messageSeveral when there are more. The trail names every kind under way, whichever form was shown. {course} is a course's code, {section} a section's number, {n} how many, {tool} an assistant's name, {answer} one of answers. The buttons are the question's usual two, in buttons' order, and neither is the default.",
+      "whatEachLeaves": "Measured from the contract's own records of each run stopping early. A SHARE (unitPlanning.share.stopPutsBack, #992, ruling 191): Quit Anyway ends it and puts everything back before the app goes, about ten seconds, without waiting out the minute the address may take (--put-back --cancelled --do-not-wait); what could not be put back then is put back at the next opening. So it stays as it was: shareMessage. Past its point of no return it is left for the next opening to finish: shareClause, for those seconds only. A CHANGE PASSWORD (changePasswordCases): it sends nothing, so the shared plans do not change, and the new password may not have been saved yet: passwordClause. A STOP SHARING (stopSharing): until its delete is confirmed the address still answers, and the marker stays at stopping, so the bar offers Stop Sharing again: stopClause. Each runs deploy.sh on the app's terminal and can stop when the app goes, as a deploy can; hence 'could'.",
+      "casesHow": "given.sharesUnderWay, given.passwordChangesUnderWay and given.stopsUnderWay list the course codes with a plans run of that kind, one run each. given.sectionPublishesUnderWay is how many SECTIONS are being deployed, as sections 1, 2, ... of ADA1O (cases' publishesUnderWay with the plans runs left out, since each is also a publish). given.sharesPastTakingBack lists the shares under way that are past their point of no return, and given.assistantsBeingSetUp names the assistants being set up; each is absent for none. The previews are sections 1, 2, ... of ENG2D and each copy is of SCH3U. previewsBeingBuilt, copiesBeingSaved and quitReason mean what they mean in cases; previewsOpen is left out because an open preview never counts. expectAsk is the decision; when it is true, expectQuestion and expectMessage are the alert's two lines, expectRows its rows ([label, value]; absent for none), and expectTrailKept and expectTrailQuit the trail line for each answer, exactly.",
       "rejected": [
         "The deploy's message for a share (the first commit's recording of the mac's old words): it told a teacher the class website was part way updated, which a share never touches.",
         "'anyone with the address could still open the plans' (the first fix round): untrue for protected plans re-shared with their password, for a first share stopped before anything was sent, for a Change Password and for a Stop Sharing (the fix review's MEDIUM).",
         "Calling a Change Password or a Stop Sharing 'sharing' because they hold the same lease: the run knows what it was started to do, so the app records it beside the lease.",
         "A remedy inside each clause ('until you share them again or stop sharing them', the second fix round): a message of two or three clauses then misparsed, and the share bar already offers Share Again and Stop Sharing (the second fix review).",
         "'stopping sharing the unit plans of', which reads as two verbs in a row beside 'sharing the unit plans of'.",
-        "A fixed sentence for every combination: 14 cases would need 10 sentences, and a fourth kind of run would double them. The parts and clauses are fixed text, and only their joining is a rule."
+        "A fixed sentence for every combination: 14 cases would need 10 sentences, and a fourth kind of run would double them. The parts and clauses are fixed text, and only their joining is a rule.",
+        "Joining several things into one long title and one long sentence (until ruling 207): with three things the title ran far over the two lines Alerts advises, and a deploy hid the preview or copy beside it."
       ],
       "cases": [
         {
@@ -15832,7 +15845,7 @@
           },
           "expectAsk": true,
           "expectQuestion": "Plantoir is still sharing the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave it unfinished, with the plans part way shared.",
+          "expectMessage": "If you quit now, the unit plans stay as they were before this share began.",
           "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
           "why": "The moment #863 is about. Windows said a deploy was still going here, and a share is never called a deploy."
@@ -15853,7 +15866,7 @@
           },
           "expectAsk": true,
           "expectQuestion": "Plantoir is still sharing the unit plans of 2 courses.",
-          "expectMessage": "Quitting now could leave it unfinished, with the plans part way shared.",
+          "expectMessage": "If you quit now, the unit plans stay as they were before this share began.",
           "expectTrailKept": "asked whether to quit while still sharing the unit plans of 2 courses, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still sharing the unit plans of 2 courses, and the teacher chose to quit anyway",
           "why": "Two shares are two courses' plans, not two sections: until #863 the mac asked about them as 'deploying 2 sections'."
@@ -15872,11 +15885,21 @@
             "quitReason": "theTeacherAskedToQuit"
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated and the plans part way shared.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
           "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
-          "why": "Both are named, the deploy first, and the message names what each could leave."
+          "expectRows": [
+            [
+              "Deploying ADA1O Section 1",
+              "The class website could be part way updated"
+            ],
+            [
+              "Sharing the SNC2D unit plans",
+              "They stay as they were before this share began"
+            ]
+          ],
+          "why": "Both are named, the deploy first, and each row says what quitting does to it."
         },
         {
           "name": "a share beside two sections' deploys",
@@ -15892,10 +15915,20 @@
             "quitReason": "theTeacherAskedToQuit"
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still deploying 2 sections and sharing the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated and the plans part way shared.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
           "expectTrailKept": "asked whether to quit while still deploying 2 sections and sharing the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still deploying 2 sections and sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
+          "expectRows": [
+            [
+              "Deploying 2 sections",
+              "The class website could be part way updated"
+            ],
+            [
+              "Sharing the SNC2D unit plans",
+              "They stay as they were before this share began"
+            ]
+          ],
           "why": "The sections are counted without the share."
         },
         {
@@ -15913,14 +15946,24 @@
             "quitReason": "theTeacherAskedToQuit"
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still deploying 2 sections and sharing the unit plans of 2 courses.",
-          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated and the plans part way shared.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
           "expectTrailKept": "asked whether to quit while still deploying 2 sections and sharing the unit plans of 2 courses, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still deploying 2 sections and sharing the unit plans of 2 courses, and the teacher chose to quit anyway",
+          "expectRows": [
+            [
+              "Deploying 2 sections",
+              "The class website could be part way updated"
+            ],
+            [
+              "Sharing the unit plans of 2 courses",
+              "They stay as they were before this share began"
+            ]
+          ],
           "why": "Each part counts its own kind."
         },
         {
-          "name": "a share and a preview being built: the share is named",
+          "name": "a share and a preview being built",
           "given": {
             "sharesUnderWay": [
               "SNC2D"
@@ -15933,11 +15976,21 @@
             "quitReason": "theTeacherAskedToQuit"
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still sharing the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave it unfinished, with the plans part way shared.",
-          "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to keep working",
-          "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
-          "why": "A publish wins over a preview build (whatCountsAsUnderWay), and a plans run is held as a publish."
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
+          "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D and building the preview of Section 1 of ENG2D, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D and building the preview of Section 1 of ENG2D, and the teacher chose to quit anyway",
+          "expectRows": [
+            [
+              "Sharing the SNC2D unit plans",
+              "They stay as they were before this share began"
+            ],
+            [
+              "Building the preview of ENG2D Section 1",
+              "The preview could be left unfinished"
+            ]
+          ],
+          "why": "Each has its own row (ruling 207); until then the preview was not mentioned."
         },
         {
           "name": "the Mac is logging out while a share runs",
@@ -15989,10 +16042,20 @@
             "quitReason": "theTeacherAskedToQuit"
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still deploying Section 1 of ADA1O and changing the password for the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated and the new password not saved yet.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
           "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O and changing the password for the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O and changing the password for the unit plans of SNC2D, and the teacher chose to quit anyway",
+          "expectRows": [
+            [
+              "Deploying ADA1O Section 1",
+              "The class website could be part way updated"
+            ],
+            [
+              "Changing the SNC2D password",
+              "The new password may not be saved yet"
+            ]
+          ],
           "why": "Named after the deploy, with its own clause."
         },
         {
@@ -16029,10 +16092,20 @@
             "quitReason": "theTeacherAskedToQuit"
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still deploying 2 sections and stopping the sharing of the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated and the plans' address still working.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
           "expectTrailKept": "asked whether to quit while still deploying 2 sections and stopping the sharing of the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still deploying 2 sections and stopping the sharing of the unit plans of SNC2D, and the teacher chose to quit anyway",
+          "expectRows": [
+            [
+              "Deploying 2 sections",
+              "The class website could be part way updated"
+            ],
+            [
+              "Stopping the sharing of the SNC2D unit plans",
+              "The address may still work"
+            ]
+          ],
           "why": "Named after the deploys, with its own clause."
         },
         {
@@ -16072,11 +16145,21 @@
             "quitReason": "theTeacherAskedToQuit"
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still sharing the unit plans of SNC2D and stopping the sharing of the unit plans of ICS3U.",
-          "expectMessage": "Quitting now could leave them unfinished, with the plans part way shared and the plans' address still working.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
           "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D and stopping the sharing of the unit plans of ICS3U, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D and stopping the sharing of the unit plans of ICS3U, and the teacher chose to quit anyway",
-          "why": "Each named for what it is, sharing before stopping, and each clause said."
+          "expectRows": [
+            [
+              "Sharing the SNC2D unit plans",
+              "They stay as they were before this share began"
+            ],
+            [
+              "Stopping the sharing of the ICS3U unit plans",
+              "The address may still work"
+            ]
+          ],
+          "why": "Each named for what it is, sharing before stopping."
         },
         {
           "name": "a deploy, a share and a Stop Sharing at once",
@@ -16094,11 +16177,156 @@
             "quitReason": "theTeacherAskedToQuit"
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still deploying Section 1 of ADA1O, sharing the unit plans of SNC2D and stopping the sharing of the unit plans of ICS3U.",
-          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated, the plans part way shared and the plans' address still working.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
           "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O, sharing the unit plans of SNC2D and stopping the sharing of the unit plans of ICS3U, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O, sharing the unit plans of SNC2D and stopping the sharing of the unit plans of ICS3U, and the teacher chose to quit anyway",
-          "why": "Three parts: joined 'A, B and C', in the order deploys, shares, password changes, stops."
+          "expectRows": [
+            [
+              "Deploying ADA1O Section 1",
+              "The class website could be part way updated"
+            ],
+            [
+              "Sharing the SNC2D unit plans",
+              "They stay as they were before this share began"
+            ],
+            [
+              "Stopping the sharing of the ICS3U unit plans",
+              "The address may still work"
+            ]
+          ],
+          "why": "Three rows, and the trail joins them 'A, B and C', in the order deploys, shares, password changes, stops."
+        },
+        {
+          "name": "every kind of work at once",
+          "given": {
+            "sharesUnderWay": [
+              "SNC2D"
+            ],
+            "passwordChangesUnderWay": [
+              "ICS4U"
+            ],
+            "stopsUnderWay": [
+              "ICS3U"
+            ],
+            "sectionPublishesUnderWay": 1,
+            "previewsBeingBuilt": 1,
+            "copiesBeingSaved": 1,
+            "quitReason": "theTeacherAskedToQuit",
+            "assistantsBeingSetUp": [
+              "Claude Code"
+            ]
+          },
+          "expectAsk": true,
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
+          "expectRows": [
+            [
+              "Deploying ADA1O Section 1",
+              "The class website could be part way updated"
+            ],
+            [
+              "Sharing the SNC2D unit plans",
+              "They stay as they were before this share began"
+            ],
+            [
+              "Changing the ICS4U password",
+              "The new password may not be saved yet"
+            ],
+            [
+              "Stopping the sharing of the ICS3U unit plans",
+              "The address may still work"
+            ],
+            [
+              "Building the preview of ENG2D Section 1",
+              "The preview could be left unfinished"
+            ],
+            [
+              "Saving a copy of SCH3U",
+              "The copy could be left unfinished"
+            ],
+            [
+              "Setting up Claude Code",
+              "Plantoir finishes it, or takes it away, the next time it opens"
+            ]
+          ],
+          "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O, sharing the unit plans of SNC2D, changing the password for the unit plans of ICS4U, stopping the sharing of the unit plans of ICS3U, building the preview of Section 1 of ENG2D, saving a copy of SCH3U and setting up Claude Code, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O, sharing the unit plans of SNC2D, changing the password for the unit plans of ICS4U, stopping the sharing of the unit plans of ICS3U, building the preview of Section 1 of ENG2D, saving a copy of SCH3U and setting up Claude Code, and the teacher chose to quit anyway",
+          "why": "A row for each, in the question's order (ruling 207). Until then the preview, the copy and the set-up were not mentioned."
+        },
+        {
+          "name": "a deploy beside a preview being built",
+          "given": {
+            "sharesUnderWay": [],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 1,
+            "previewsBeingBuilt": 2,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit"
+          },
+          "expectAsk": true,
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
+          "expectRows": [
+            [
+              "Deploying ADA1O Section 1",
+              "The class website could be part way updated"
+            ],
+            [
+              "Building 2 previews",
+              "The preview could be left unfinished"
+            ]
+          ],
+          "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O and building 2 previews, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O and building 2 previews, and the teacher chose to quit anyway",
+          "why": "No plans run at all, and still a row for each: the deploy no longer hides the previews."
+        },
+        {
+          "name": "a share past its point of no return",
+          "given": {
+            "sharesUnderWay": [
+              "SNC2D"
+            ],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 0,
+            "previewsBeingBuilt": 0,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit",
+            "sharesPastTakingBack": [
+              "SNC2D"
+            ]
+          },
+          "expectAsk": true,
+          "expectQuestion": "Plantoir is still sharing the unit plans of SNC2D.",
+          "expectMessage": "Quitting now could leave it unfinished, with the plans part way shared.",
+          "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
+          "why": "The next opening finishes it, so 'stay as they were' would not be true in these seconds."
+        },
+        {
+          "name": "a share past its point of no return beside a deploy",
+          "given": {
+            "sharesUnderWay": [
+              "SNC2D"
+            ],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 1,
+            "previewsBeingBuilt": 0,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit",
+            "sharesPastTakingBack": [
+              "SNC2D"
+            ]
+          },
+          "expectAsk": true,
+          "expectQuestion": "Plantoir is still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D.",
+          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated and the plans part way shared.",
+          "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
+          "why": "No row can say what happens to it, so the joined form is kept for these seconds."
         }
       ]
     },
@@ -16109,7 +16337,7 @@
         "settingUpSeveral": "setting up {n} assistants",
         "message": "Quitting now stops it. The next time Plantoir opens, it finishes the set-up or takes away what it had added."
       },
-      "how": "{tool} is the assistant's displayName, {n} how many. The question is the usual 'Plantoir is still {underWay}.'; message is used when nothing but set-ups is under way, and otherwise the message of what is named first."
+      "how": "{tool} is the assistant's displayName, {n} how many. With nothing else under way the question is the usual 'Plantoir is still {underWay}.' and message; beside anything else it is a row (whileUnitPlansAreShared.words.rows.setUps, ruling 207)."
     },
     "cases": [
       {
@@ -43444,14 +43672,14 @@
         "shareButton": "Share"
       },
       "stopPutsBack": {
-        "rule": "A share ends in one of two states, fully shared or exactly as before it began, and Plantoir says so whenever it has not got there yet (#992, ruling 191). After Cancel, Quit or a power cut the launcher runs share_plan.py --put-back: it ends what is left of the share, takes this share's own copy back (Cloudflare's roll-back to the copy that was live, then the delete of the new one; or the delete of a project the share made), and puts the marker back byte for byte. It relies on nothing the stopped share did on its way out. A copy is this share's own only when it carries `Plantoir share <share id>`, so another computer's share is never taken back. `putBack` is said only for what was seen: Cloudflare's record as before for ten seconds with no new copy, and, when the new version had been live, the main address giving the version before at the end of a full minute, which three agreeing answers never end early (24 s of good answers came between bad ones). Otherwise notPutBack is said and the record stays for the next try. A share that fails before its point of no return is put back by the share itself.",
+        "rule": "A share ends in one of two states, fully shared or exactly as before it began, and Plantoir says so whenever it has not got there yet (#992, ruling 191). After Cancel, Quit or a power cut the launcher runs share_plan.py --put-back: it ends what is left of the share, takes this share's own copy back (Cloudflare's roll-back to the copy that was live, then the delete of the new one; or the delete of a project the share made), and puts the marker back byte for byte. It relies on nothing the stopped share did on its way out. A copy is this share's own only when it carries `Plantoir share <share id>`, so another computer's share is never taken back. `putBack` is said only for what was seen: Cloudflare's record as before for ten seconds with no new copy, and, when the new version had been live, the main address giving the version before at the end of a full minute, which three agreeing answers never end early (24 s of good answers came between bad ones). Otherwise notPutBack is said and the record stays for the next try. A share that fails before its point of no return is put back by the share itself. So is one never proved: a new version whose address does not give this share's own answers within proof's 60 s is taken back at once (Russell, 2026-12-23, ruling 204), the older copy never having been touched, and the Planning tab says words.putBackAfterStopping until the next share.",
         "launcher": "deploy.sh <CODE> --plans --put-back [--cancelled] [--do-not-wait] [--year YYYY]. --cancelled after Cancel, Quit and every later try of either; --do-not-wait for Quit alone, which does not wait out the minute. It asks nothing.",
         "beforeFile": {
           "path": "courses/<CODE>/.cloudflare_sites/plans-<year>.before",
           "rule": "Written (mode 600) before the share asks its question, removed when the share ends. `phase` says how far the share had got; `marker` is the marker's exact text, null when there was none; `share` this share's id; `asked` protected or open; `staging` the staged folder; and once Cloudflare is about to be asked for anything `name`, `projectWasThere` and `live` (the copy that was live, null for none). Never a username, a password, a token or an account id.",
           "phases": {
             "asking": "Nothing has been asked of Cloudflare: the marker's text is put back and that is all. The app says nothing of it.",
-            "sending": "Due: everything is put back, at once after a Cancel, or when the working folder is next opened, and before the next share.",
+            "sending": "Due: everything is put back, at once after a Cancel, before the app goes for Quit Anyway, or when the working folder is next opened (laterTries), and before the next share.",
             "closing": "Past the point of no return: --put-back finishes the share instead, saying steps.tooLateToCancel first, and then what a share says: the sheet stays open and says how it ended.",
             "putBack": "Done. With `lookOnceMore`, --put-back looks once at the next opening for a copy that came late. Without `cancelled`, the Planning tab says words.putBackAfterStopping until the next share."
           }
@@ -43459,9 +43687,9 @@
         "steps": {
           "marker": "PLANTOIR_PLAN_STEP: <CODE> <step>",
           "sending": "words.sendingThePlans",
-          "tooLateToCancel": "the new version was asked for its proof and the older copies go next: Cancel is grey from here, and an open Stop this share? question closes",
+          "tooLateToCancel": "the new version has given its proof and the older copies go next: Cancel is grey from here, and an open Stop this share? question closes",
           "closingOlderCopy": "words.closingOlderCopy; a first share has none and skips it",
-          "puttingBack": "words.puttingBack, Cancel grey",
+          "puttingBack": "words.puttingBack, Cancel grey; also from a share that puts itself, or an earlier one, back, until sending follows",
           "newVersionWasLive": "words.puttingBackMinute as well, from here only"
         },
         "outcomes": {
@@ -43486,7 +43714,18 @@
           "afterTheUpload",
           "duringTheProof"
         ],
-        "pointsRule": "A share stopped at each point, after nothing, an open share and a protected share, whatever it was going to, ends as before: the same live copy, no other copy, the same answer from the address and the same marker bytes."
+        "pointsRule": "A share stopped at each point, after nothing, an open share and a protected share, whatever it was going to, ends as before: the same live copy, no other copy, the same answer from the address and the same marker bytes.",
+        "laterTries": {
+          "everyMinutes": 3,
+          "rule": "While Plantoir is open it goes through every course and school year of a working folder as the folder opens, and again everyMinutes minutes after each round ends (rulings 191 and 197: the same rounds as lookAgain, which each follows), and runs --put-back, with --cancelled when the file says so, for each that is due. No sheet opens and nothing is announced: the Planning tab reads its files again. The course is held while one runs, and the tab's buttons are grey. None starts while a share or deploy of the course runs, in this Plantoir or another program, nor once a quit is going ahead; never two rounds at once; and lookAgain does not look at a year still due.",
+          "cases": [
+            {"phase": "asking", "lookOnceMore": false, "atTheOpening": false, "later": false},
+            {"phase": "sending", "lookOnceMore": false, "atTheOpening": true, "later": true},
+            {"phase": "closing", "lookOnceMore": false, "atTheOpening": true, "later": true},
+            {"phase": "putBack", "lookOnceMore": true, "atTheOpening": true, "later": false},
+            {"phase": "putBack", "lookOnceMore": false, "atTheOpening": false, "later": false}
+          ]
+        }
       },
       "interruptionCases": {
         "rule": "What the marker says in the moment between a stop and what follows it: a stopped share is then put back or finished (stopPutsBack), and `then` says which. A share or a Stop Sharing that stops part way (the console's Cancel, Quit, a crash) leaves a marker that says no MORE than the site does (review H1): the bar never shows protected, and never not shared, while the address may answer with the plans. share_plan.py writes the marker before the upload with `state` sending, the address, `protected` false, and the answer keys in when this share or the one before carried them; after the proof with `oldCopies` counted, and the older copies' addresses in `notSeenClosed`, before the deletes: `state` shared for a share without a password, still sending and not protected for one with a password, until every address is seen to be closed (#1087); and before a Stop Sharing with `state` stopping. Each case interrupts at `point`, after the share before it (`before`: none, open or protected), and expects the marker's state, protected and address, what the bar shows (barCases), and what the next share does. `keysLeftOutLine` is whether the bar would say answer keys were left out (answerKeysLeftOut above 0 on an open marker): never while the address may still serve one (fix review M1).",
@@ -44425,11 +44664,11 @@
         ]
       },
       "proof": {
-        "rule": "Nothing is called shared until the address answers as the share promises, and only an answer from THIS share's deployment counts: each share writes a fresh random id into its worker, which sends it as X-Plantoir-Share on every answer, and the proof requires it (review M1: when the old and the new deployment answer alike, the status codes cannot tell them apart). Fetched without a password every 2 s for up to 60 s: a protected share needs 401 with a WWW-Authenticate: Basic header, then 200 with the password, and the project's canonical_deployment.uses_functions true; an open share needs 200. A protected share that fails any of these by 60 s is refusals.notProtectedYet, the marker records protected false, and the address is not shown as protected.",
+        "rule": "Nothing is called shared until the address answers as the share promises, and only an answer from THIS share's deployment counts: each share writes a fresh random id into its worker, which sends it as X-Plantoir-Share on every answer, and the proof requires it (review M1: when the old and the new deployment answer alike, the status codes cannot tell them apart). Fetched without a password every 2 s for up to 60 s: a protected share needs 401 with a WWW-Authenticate: Basic header, then 200 with the password, and the project's canonical_deployment.uses_functions true; an open share needs 200. A share that fails any of these by 60 s was never proved: it is put back as it was (stopPutsBack, ruling 204), words.putBackAfterStopping is said, and the trail's reason is refusals' notProtectedYet for one with a password and notAnsweringYet for one without. notProtectedYet's own sentence is only for a share that WAS proved and whose older copies were then not all seen closed (oldDeployments).",
         "measured": "The main address answered the new deployment 0.2 to 2.2 s after wrangler returned, every time (2026-11-12); one open re-share still met the old protected deployment for 2.2 s."
       },
       "oldDeployments": {
-        "rule": "After the proof, every deployment of the project but the canonical one is deleted (GET .../deployments, then DELETE .../deployments/{id}?force=true); each one's own address is written to the marker's `notSeenClosed` BEFORE its delete, because Cloudflare then lists it no longer. A delete that fails: refusals.oldCopyStillThere is said, the marker keeps oldCopies, and the next share tries again. Since #1087 a protected share then looks, every 2 s, at its main address and at every address in `notSeenClosed` (a copy whose delete was refused, and one from an earlier share, included), as a visitor with no password, until all are closed together: three closed answers in a row from a copy, and from the main address the longer watch of watchedAddresses.mainAddress when the marker had an address that did not ask for a password (a first share, and a protected one over a protected one, need three answers only, for up to 60 s), because a delete Cloudflare has accepted can take a while to reach all of its servers. All closed: shared, protected true. Otherwise the marker says state sending and protected false and keeps every address not seen closed: with an address that last opened, `stillOpen` names it and refusals.stillOpenWithoutPassword is the reason; with none that did, or when Cloudflare did not list the copies, refusals.notProtectedYet. A protected share whose proof failed is not waited for: every address is looked at once. A share without a password looks at the listed copies for about 4 s, only to take off the list those that give three closed answers. The current deployment's own address is not looked at: it is the same deployment, with the same worker, that the proof has just seen ask for the password.",
+        "rule": "After the proof, every deployment of the project but the canonical one is deleted (GET .../deployments, then DELETE .../deployments/{id}?force=true); each one's own address is written to the marker's `notSeenClosed` BEFORE its delete, because Cloudflare then lists it no longer. A delete that fails: refusals.oldCopyStillThere is said, the marker keeps oldCopies, and the next share tries again. Since #1087 a protected share then looks, every 2 s, at its main address and at every address in `notSeenClosed` (a copy whose delete was refused, and one from an earlier share, included), as a visitor with no password, until all are closed together: three closed answers in a row from a copy, and from the main address the longer watch of watchedAddresses.mainAddress when the marker had an address that did not ask for a password (a first share, and a protected one over a protected one, need three answers only, for up to 60 s), because a delete Cloudflare has accepted can take a while to reach all of its servers. All closed: shared, protected true. Otherwise the marker says state sending and protected false and keeps every address not seen closed: with an address that last opened, `stillOpen` names it and refusals.stillOpenWithoutPassword is the reason; with none that did, or when Cloudflare did not list the copies, refusals.notProtectedYet. A share without a password looks at the listed copies for about 4 s, only to take off the list those that give three closed answers. The current deployment's own address is not looked at: it is the same deployment, with the same worker, that the proof has just seen ask for the password.",
         "why": "Measured 2026-11-12 (S3): every deploy is also a deployment with an address of its own, and after an open share was re-shared protected, the OLD open deployment's own address still served the list of plans and a PDF with 200 and no password, while the main address answered 401. After its delete the old address answered 404 within 10 s (S4). The active production deployment cannot be deleted (400, 8000034)."
       },
       "warningSheet": {
@@ -44658,7 +44897,7 @@
           "notSeenClosed",
           "provedProtected"
         ],
-        "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof showed, so a protected share the address did not prove asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes, but for a notice lookAgain clears; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). `notSeenClosed` (#1087) lists the own addresses of the copies Plantoir has asked, or is about to ask, Cloudflare to delete and has not yet seen closed (watchedAddresses); every share and every Stop Sharing carries it on, and only three closed answers in a row take an address off it. `stillOpen` lists the addresses that last answered as open when a protected share or a Stop Sharing gave up waiting; it is what the bar's \"still open\" words rest on, so the next share or Stop Sharing takes it away as it starts (its addresses stay in `notSeenClosed`). `provedProtected` (ruling 187) is true beside `stillOpen` when the share itself was proved to ask for the password and Cloudflare listed every copy, so that the open addresses are all that is missing; it is what lets lookAgain call the plans protected. Each is absent when empty. A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
+        "rule": "Written by share_plan.py (mode 600), first with name and subdomain as soon as the project exists, so a crash never leaves a project the next share cannot find; then whole after the share. `year` is the starting year; `asked` is the mode the teacher last asked for (protected or open), which a share with no flag keeps (modeCases); `protected` is what the proof and the watch of the older copies showed, so a protected share whose older copies were not seen closed asks for protection again next time and is not shown as protected meanwhile; `answerKeys` is in or out, and `answerKeysLeftOut` how many an open share left out; `lastShared` is an ISO date-time in UTC. No account id and no project id: every call is by name, and an account id is the one thing in it worth not keeping. Never a username or a password. Removed by a Stop Sharing that succeeded. `state` is sending (written before the upload: the share has not been proved, so the bar says it may be open), shared (proved), or stopping (a Stop Sharing that has not been confirmed); interruptionCases says what each leaves behind. Since #833: `documents` holds the teacher's remembered choices (rememberedChoices), which the APP writes too, into this same file, when the teacher presses Share and before it answers (the one key the app writes, but for a notice lookAgain clears; it keeps every other key as it found it); `documentsShared` and `documentsHeldBack` count the listed documents the last share sent and held back; `newPasswordWaiting` is true from a Change Password that saved a new password (share_plan.py --new-password-waiting) until a share proves the address, and is kept by every marker a share writes before that (changePasswordCases). `notSeenClosed` (#1087) lists the own addresses of the copies Plantoir has asked, or is about to ask, Cloudflare to delete and has not yet seen closed (watchedAddresses); every share and every Stop Sharing carries it on, and only three closed answers in a row take an address off it. `stillOpen` lists the addresses that last answered as open when a protected share or a Stop Sharing gave up waiting; it is what the bar's \"still open\" words rest on, so the next share or Stop Sharing takes it away as it starts (its addresses stay in `notSeenClosed`). `provedProtected` (ruling 187) is true beside `stillOpen` when the share itself was proved to ask for the password and Cloudflare listed every copy, so that the open addresses are all that is missing; it is what lets lookAgain call the plans protected. Each is absent when empty. A marker holding only `documents` (choices made before a first share that was then cancelled) has no address and reads as not shared."
       },
       "credential": {
         "rule": "A protected share's username and password are kept in the macOS Keychain, service containerized-quartz-unit-plan, account <working-folder id>/<CODE>, secret username:password: one per course across school years, so a colleague keeps one password. Asked by deploy.sh with the prompts credentialPrompts names (unitPlanUsername, unitPlanPassword) when there is none or --change-password is given. A username is 1 to 32 of A-Z a-z 0-9 . _ -; a password is 8 to 64 printable characters. Handed to the website builder through a fresh file for each share, 0600 inside its own 0700 folder (/tmp/plan_cred.XXXXXX/cred, made by mktemp -d), named to share_plan.py by --credential-file (a path, never the secret); share_plan.py deletes the file and the folder as soon as it has read them and again on every way out, so two courses shared at once never read each other's (review M4). The password is used exactly as typed, spaces at either end included; neither the username nor the password is echoed into the console (both are read without echo). Saved by keychain_save_secret, so it is never in any program's arguments (#922). Never in argv, an environment variable, the trail, the console, the marker or a test fixture. Only --remove-password deletes it, after the share succeeded; --stop-sharing deletes it when no year of the course is still shared.",
@@ -44863,7 +45102,7 @@
         "notToAFolder": "Unit plans are shared through Cloudflare Pages, not to a folder.",
         "netlifyNever": "Unit plans are shared through Cloudflare Pages only, because Netlify's free plan cannot ask for a password.",
         "stillOpenWithoutPassword": "words.stillOpenTitle, stillOpenMessage and stillOpenAdvice",
-        "notAnsweringYet": "These plans were sent, but their address did not answer yet, so Plantoir cannot say they are shared. Share Again in a minute.",
+        "notAnsweringYet": "words.putBackAfterStopping",
         "cloudflareSaidNo": "Cloudflare did not take these plans, so they were not shared. The reason Cloudflare gave is above.",
         "referenceCourse": "referenceCourses.refusal.sentence, unchanged",
         "notConfirmed": "Nothing was shared.",

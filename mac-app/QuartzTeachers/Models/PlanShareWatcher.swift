@@ -34,9 +34,15 @@ final class PlanShareWatcher {
         folder: URL,
         courses: @escaping @MainActor () -> [Course],
         asking: @escaping @MainActor () -> any PlanAddressAsking,
+        puttingBack: @escaping @MainActor (_ isTheOpening: Bool) async -> Void = { (_: Bool) in },
         rest: @escaping @MainActor () async throws -> Void = PlanShareWatcher.restBetweenRounds
     ) async {
+        var isTheOpening: Bool = true
         while !Task.isCancelled {
+            // A stopped share first: while one is still to be put back, what
+            // the year's marker says is not looked at (#992).
+            await puttingBack(isTheOpening)
+            isTheOpening = false
             await round(folder: folder, courses: courses(), asking: asking())
             do {
                 try await rest()
@@ -78,6 +84,10 @@ final class PlanShareWatcher {
     /// One course's plans with a notice, each year on its own.
     func lookAgain(at course: Course, folder: URL, asking: any PlanAddressAsking) async {
         for plans in PlanAddressLook.plans(courseDirectory: course.directoryURL) {
+            let before: PlanShareBefore? = PlanShareBefore.read(courseDirectory: course.directoryURL, year: plans.year)
+            if before?.phase == .sending || before?.phase == .closing {
+                continue
+            }
             let isClosed: Bool = await PlanAddressLook.everyAddressIsClosed(plans, asking: asking) {
                 return !PlanShareWatcher.isHeld(course, folder: folder)
             }

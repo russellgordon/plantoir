@@ -453,17 +453,20 @@ class ProtectedShareTests(ShareTestCase):
     def test_a_protected_share_the_address_does_not_prove_is_not_called_protected(self):
         self.give_credential()
 
+        real = share_plan.fetch_address
+
         def never_answers(url, credential=None):
-            return None, {}
+            # Until the website is gone again, which any address can say.
+            return (None, {}) if self.cloudflare.projects else real(url, credential)
 
         share_plan.fetch_address = never_answers
         status, text = self.run_share("--protect")
         self.assertEqual(status, 1)
         self.assertIn("PLANTOIR_PLAN_REFUSED: SNC2D notProtectedYet", text)
         self.assertNotIn("PLANTOIR_PLAN_SHARED", text)
-        marker = self.marker()
-        self.assertFalse(marker["protected"])
-        self.assertEqual(marker["asked"], "protected")
+        # Ruling 204: a first share leaves no website and no marker.
+        self.assertEqual(self.cloudflare.projects, {})
+        self.assertFalse((self.course_dir / ".cloudflare_sites" / "plans-2026.json").exists())
         self.assertGreaterEqual(self.clock.seconds, share_plan.PROOF_SECONDS)
 
     def test_a_changed_password_is_proved_by_the_new_password_not_the_old_deployments_401(self):
@@ -654,11 +657,16 @@ class StillOpenTests(ShareTestCase):
         self.assertEqual(status, 0, text)
         self.assertIsNone(self.marker())
 
-    def test_a_main_address_that_never_asks_is_said_to_be_open(self):
-        def always_open(url, credential=None):
-            return 200, {}
+    def test_a_main_address_that_opens_again_after_the_proof_is_said_to_be_open(self):
+        # One that never proves the share at all is put back (PutBackTests).
+        real = share_plan.fetch_address
 
-        share_plan.fetch_address = always_open
+        def open_after_the_proof(url, credential=None):
+            if (share_plan.read_before(self.course_dir, 2026) or {}).get("phase") == "closing":
+                return 200, {}
+            return real(url, credential)
+
+        share_plan.fetch_address = open_after_the_proof
         status, text = self.run_share("--protect")
         self.assertEqual(status, 1, text)
         self.assertIn("stillOpenWithoutPassword", text)
@@ -1803,6 +1811,67 @@ class PutBackTests(ShareTestCase):
         share_plan.PROCESSES = processes
         self.assertEqual(share_plan.what_is_left_of_the_share("SNC2D", "/tmp/plantoir-plans-abc"), [11, 12, 13, 14])
 
+    def never_proved(self):
+        """The address goes on giving any other answer than this share's."""
+        real = self.cloudflare.fetch
+
+        def not_this_share(url, credential=None):
+            status, headers = real(url, credential)
+            canonical = {}
+            for name, project in self.cloudflare.projects.items():
+                if url.startswith(f"https://{project['subdomain']}/"):
+                    canonical = share_plan.read_before(self.course_dir, 2026) or {}
+            if headers.get("x-plantoir-share") and headers["x-plantoir-share"] == canonical.get("share"):
+                return 500, {}
+            return status, headers
+
+        share_plan.fetch_address = not_this_share
+
+    def test_a_share_never_proved_is_put_back_as_it_was(self):
+        # Ruling 204: not "the older copy removed, and Share Again".
+        for before in ("none", "open", "protected"):
+            for choice in self.CHOICES:
+                with self.subTest(before=before, choice=choice):
+                    self.setUp()
+                    self.share_before(before)
+                    was = self.everything()
+                    if choice != "removePassword":
+                        self.give_credential()
+                    self.never_proved()
+                    status, text = self.run_share(*self.CHOICES[choice])
+                    self.let_go()
+                    self.assertEqual(status, 1, text)
+                    self.assertEqual(self.everything(), was, text)
+                    self.assertIn("PLANTOIR_PLAN_PUT_BACK: SNC2D 2026 putBack", text)
+                    self.assertNotIn("tooLateToCancel", text, "Cancel is never greyed for a share not proved")
+                    words = share_plan.share_words()["words"]
+                    self.assertIn(words["putBackAfterStopping"], text)
+                    self.assertNotIn("Share Again", text)
+                    self.assertIn("PLANTOIR_PLAN_REFUSED: SNC2D not", text, "the trail keeps why")
+                    kept = share_plan.read_before(self.course_dir, 2026)
+                    self.assertEqual(kept["phase"], "putBack")
+                    self.assertNotIn("cancelled", kept, "the Planning tab says it until the next share")
+
+    def test_a_share_never_proved_that_cannot_be_put_back_says_so(self):
+        self.share_before("open")
+        self.never_proved()
+        cloudflare = self.cloudflare
+
+        def no_roll_back(method, path, token, payload=None, timeout=None):
+            if path.endswith("/rollback"):
+                raise RuntimeError("no answer")
+            return cloudflare.api(method, path, token, payload)
+
+        share_plan.cloudflare_api = no_roll_back
+        status, text = self.run_share()
+        self.assertEqual(status, 1, text)
+        words = share_plan.share_words()["words"]
+        self.assertIn(words["notPutBackTitle"], text)
+        self.assertNotIn(words["putBackAfterStopping"], text)
+        self.assertEqual(share_plan.read_before(self.course_dir, 2026)["phase"], "sending")
+        self.let_go()
+        self.assertEqual(self.run_share("--put-back")[0], 0, "the next try does it")
+
     def test_a_share_that_cannot_be_ended_is_never_called_put_back(self):
         self.share_before("protected")
         self.stop_a_share("removePassword", "duringTheUpload")
@@ -1841,7 +1910,7 @@ class ThisSharesOwnDeploymentTests(ShareTestCase):
         self.assertEqual(status, 1, text)
         self.assertIn("notAnsweringYet", text)
         self.assertNotIn("PLANTOIR_PLAN_SHARED", text)
-        self.assertEqual(self.marker()["state"], "sending")
+        self.assertEqual(self.marker()["state"], "shared", "it is as it was before (ruling 204)")
 
 
 def document_lines(text: str) -> list:
