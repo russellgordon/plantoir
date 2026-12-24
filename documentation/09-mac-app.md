@@ -21098,10 +21098,14 @@ this is the app's half.
 
 ## Settings ▸ Deploying: the tokens (#696)
 
-Plantoir ▸ Settings ▸ Deploying has a **Netlify** section above the
-**Cloudflare Pages** one (Russell, 2026-10-27: Netlify in its own section).
-Each shows a status line, **Change Token…**, **Remove Token** and **Check
-Again**. The launcher half, the rules and what was measured and rejected are
+Plantoir ▸ Settings ▸ Deploying has a **Cloudflare Pages** section, then a
+**Netlify** one (#1129: the service Plantoir recommends comes first). With no
+token a section reads "None yet" and offers **Add Token…** only. With one it
+shows dots, **Remove Token**, **Change Token…**, the status line and **Check
+Again**. What was last known is kept while a token is checked again, so the
+buttons do not change under the pointer. A deploy is not meant to ask for a
+token: what greys Deploy is `DeployAccountNeed`, every case of
+`deployTokens.deployGreyed`. The launcher half, the rules and what was measured and rejected are
 in `documentation/07-deployment.md` → "Deploy tokens in Settings, and a token
 checked before it is saved (#696)"; the words are
 `DeployTokenWording`, pinned key by key to `deployTokens.words`.
@@ -21128,9 +21132,12 @@ checked before it is saved (#696)"; the words are
   read before the change; Check Again asks at once (the Fable sweep's T5).
   A check never clears a token.
 - **Change Token…** opens the deploy's own `CredentialRequestSheet`, with the
-  same steps, in a settings mode: its own title, Check and Save, a spinner
+  same steps, in a settings mode: its own title, Save, a spinner
   while the launcher checks, and the reason under the field when nothing was
-  saved (`sheetProblem`). It closes only when a token is saved. **Cancel
+  saved (`sheetProblem`). What was pasted stays in the box, hidden, so "choose
+  Save again" is possible. When a class website could not be checked, a
+  question opens with Try Again as its default (#925). The sheet closes only
+  when a token is saved or a question is cancelled. **Cancel
   waits while the token is being checked** (review W2): the button is
   disabled, the sheet cannot be dismissed (`interactiveDismissDisabled`), and
   `DeployTokenPanel.cancelChange` does nothing while `isSaving`. Before the

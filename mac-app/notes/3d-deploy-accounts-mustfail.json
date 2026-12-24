@@ -1,0 +1,67 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "        if answer.problem == \"sitesNotChecked\" {",
+  "replace": "        if answer.problem == \"never\" {",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testAWebsiteThatCouldNotBeCheckedHasTwoWaysForward"
+  ],
+  "breaks": "#925: a website that gave no answer is a dead end again"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenAnswer.swift",
+  "find": "        case .cleared:\n            settings.cloudflareTokenEndsOn = \"\"",
+  "replace": "        case .cleared:\n            break",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testAClearedTokenTakesItsEndDateWithIt"
+  ],
+  "breaks": "#926: a cleared token keeps its end date and the Deploy screen warns about it"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "        return knowsATokenIsSaved == false\n",
+  "replace": "        return false\n",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testNoTokenOffersOnlyAddToken"
+  ],
+  "breaks": "#1129: the pane never offers Add Token…"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountNeed.swift",
+  "find": "        case .saved, .unknown:\n            return nil",
+  "replace": "        case .unknown:\n            return DeployAccountNeed(kind: .tokenMissing, destination: destination)\n        case .saved:\n            return nil",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryGreyingCase"
+  ],
+  "breaks": "#1129: Deploy is greyed when the token was only not asked about"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenWording.swift",
+  "find": "            return filled(statusUnheard, [\"service\": service])\n        case \"refused\":",
+  "replace": "            return filled(statusRefused, [\"service\": service])\n        case \"refused\":",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testEveryAnswerShowsTheContractsWords"
+  ],
+  "breaks": "#924: no answer is told as refused"
+ }
+]

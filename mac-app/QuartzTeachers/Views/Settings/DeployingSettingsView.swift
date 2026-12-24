@@ -19,11 +19,11 @@ import SwiftUI
 ///
 /// **The tokens (#696).** Each destination also shows its saved token:
 /// whether one is saved and accepted, when it ends where the service says,
-/// Change Token… (checked before it is saved, against this folder's class
+/// Add Token… or Change Token… (checked before it is saved, against this folder's class
 /// websites too) and Remove Token. `DeployTokenRows` draws them and
 /// `DeployTokenPanel` asks `deploy.sh --token`; the app never reads the
-/// token itself. Netlify gets a section of its own above Cloudflare's
-/// (Russell, 2026-10-27).
+/// token itself. Cloudflare comes first, the one Plantoir recommends, then
+/// Netlify (#1129).
 ///
 /// **Stopping (#988).** Above them, whether stopping a running deploy or a
 /// share of unit plans asks first (`StopQuestionSettingsSection`).
@@ -59,13 +59,7 @@ struct DeployingSettingsView: View {
             StopQuestionSettingsSection(settings: settings)
 
             Section {
-                DeployTokenRows(panel: netlifyToken)
-            } header: {
-                Text(DeployTokenWording.sectionHeaderNetlify)
-            }
-
-            Section {
-                LabeledContent("Cloudflare Account ID") {
+                LabeledContent("Account ID") {
                     TextField("", text: $settings.cloudflareAccountID, prompt: Text("32 letters and digits"))
                         .borderedTextField()
                         .refusedEntry(DeployingSettingsView.problem(with: settings.cloudflareAccountID))
@@ -101,10 +95,12 @@ struct DeployingSettingsView: View {
                 DeployTokenRows(panel: cloudflareToken)
             } header: {
                 Text("Cloudflare Pages")
-            } footer: {
-                Text("Every course that deploys to Cloudflare Pages uses this one account. Each course chooses where it deploys in its own settings.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                DeployTokenRows(panel: netlifyToken)
+            } header: {
+                Text(DeployTokenWording.sectionHeaderNetlify)
             }
         }
         .formStyle(.grouped)
@@ -126,8 +122,8 @@ struct DeployingSettingsView: View {
         // Each token is checked when the pane opens: two small requests, and
         // the pane is opened on purpose. Never cleared from here.
         .task {
-            await netlifyToken.check()
             await cloudflareToken.check()
+            await netlifyToken.check()
         }
         .onDisappear {
             commitTheAccountID()

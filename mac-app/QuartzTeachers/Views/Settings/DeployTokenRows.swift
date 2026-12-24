@@ -1,13 +1,18 @@
 import SwiftUI
 
 /// One destination's token in Plantoir ▸ Settings ▸ Deploying (#696): the
-/// status line, Change Token…, Remove Token and Check Again, with the sheet
-/// and the two questions they open. The words are `DeployTokenWording`.
+/// token as dots or "None yet", Add Token… or Remove Token and Change Token…,
+/// the status line and Check Again, with the sheet and the questions they open. The words are `DeployTokenWording`.
 struct DeployTokenRows: View {
 
     // MARK: - Stored properties
 
     @Bindable var panel: DeployTokenPanel
+
+    /// The question about the class websites that is, or was last, on
+    /// screen, and whether it is showing.
+    @State private var shownWebsitesQuestion: FactsQuestion?
+    @State private var isShowingTheWebsitesQuestion: Bool = false
 
     // MARK: - Computed properties
 
@@ -32,6 +37,15 @@ struct DeployTokenRows: View {
         return false
     }
 
+    /// The status line has a checkmark when the token works and nothing needs
+    /// doing.
+    var isConnected: Bool {
+        guard case .answered(let answer) = panel.status else {
+            return false
+        }
+        return answer.answer == "accepted" && !statusNeedsAttention
+    }
+
     var isChecking: Bool {
         return panel.status == .checking
     }
@@ -40,48 +54,75 @@ struct DeployTokenRows: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if isChecking {
-                    ProgressView()
-                        .controlSize(.small)
+            LabeledContent(DeployTokenWording.tokenLabel) {
+                if panel.hasNoToken {
+                    Text(DeployTokenWording.filled(DeployTokenWording.statusNotConnected, ["service": service]))
+                        .accessibilityIdentifier("\(panel.destination.rawValue)NoToken")
+                } else if panel.hasSavedToken {
+                    // Dots, never the token: the app cannot read it.
+                    Text(verbatim: "••••••••••••")
+                        .accessibilityHidden(true)
                 }
-                StatusColour.sentence(panel.statusLine(), wornAs: statusNeedsAttention ? .warning : nil)
-                    .foregroundStyle(statusNeedsAttention ? AnyShapeStyle(StatusColour.warning.style) : AnyShapeStyle(Color.primary))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("\(panel.destination.rawValue)TokenStatus")
             }
             HStack {
-                Button(DeployTokenWording.changeButton) {
-                    panel.sheetProblem = nil
-                    panel.isShowingChange = true
-                }
-                .disabled(panel.status == .noWorkingFolder)
-                .accessibilityIdentifier("\(panel.destination.rawValue)ChangeTokenButton")
-                Button(DeployTokenWording.removeButton) {
-                    panel.isAskingToRemove = true
-                }
-                .disabled(!panel.hasSavedToken)
-                .accessibilityIdentifier("\(panel.destination.rawValue)RemoveTokenButton")
                 Spacer()
-                Button(DeployTokenWording.checkAgainButton) {
-                    Task { @MainActor in
-                        await panel.check()
+                if panel.hasNoToken {
+                    Button(DeployTokenWording.addButton) {
+                        panel.openTheSheet()
                     }
+                    .disabled(panel.status == .noWorkingFolder)
+                    .accessibilityIdentifier("\(panel.destination.rawValue)AddTokenButton")
+                } else {
+                    Button(DeployTokenWording.removeButton) {
+                        panel.isAskingToRemove = true
+                    }
+                    .disabled(!panel.hasSavedToken)
+                    .accessibilityIdentifier("\(panel.destination.rawValue)RemoveTokenButton")
+                    Button(DeployTokenWording.changeButton) {
+                        panel.openTheSheet()
+                    }
+                    .disabled(panel.status == .noWorkingFolder)
+                    .accessibilityIdentifier("\(panel.destination.rawValue)ChangeTokenButton")
                 }
-                .buttonStyle(.link)
-                .disabled(isChecking)
-                .accessibilityIdentifier("\(panel.destination.rawValue)CheckTokenAgainButton")
+            }
+            if panel.showsTheStatusLine {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if isChecking {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else if isConnected {
+                        Image(systemName: "checkmark")
+                            .foregroundStyle(.green)
+                            .accessibilityHidden(true)
+                    }
+                    StatusColour.sentence(panel.statusLine(), wornAs: statusNeedsAttention ? .warning : nil)
+                        .foregroundStyle(statusNeedsAttention ? AnyShapeStyle(StatusColour.warning.style) : AnyShapeStyle(Color.primary))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("\(panel.destination.rawValue)TokenStatus")
+                    Spacer()
+                    Button(DeployTokenWording.checkAgainButton) {
+                        Task { @MainActor in
+                            await panel.check()
+                        }
+                    }
+                    .buttonStyle(.link)
+                    .disabled(isChecking)
+                    .accessibilityIdentifier("\(panel.destination.rawValue)CheckTokenAgainButton")
+                }
             }
         }
         .sheet(isPresented: $panel.isShowingChange) {
             CredentialRequestSheet(
                 request: panel.destination.credentialRequest,
                 confirmTitle: DeployTokenWording.changeConfirm,
-                title: DeployTokenWording.filled(DeployTokenWording.changeTitle, ["service": service]),
+                title: DeployTokenWording.filled(
+                    panel.isAdding ? DeployTokenWording.addTitle : DeployTokenWording.changeTitle, ["service": service]
+                ),
                 problem: panel.sheetProblem,
                 problemIsTheAnswer: panel.sheetProblemIsTheToken,
                 isBusy: panel.isSaving,
                 busyMessage: DeployTokenWording.filled(DeployTokenWording.checkingNewToken, ["service": service]),
+                keepsTheAnswer: true,
                 helpAnchor: DeployTokenWording.helpAnchor,
                 onSend: { pasted in
                     Task { @MainActor in
@@ -92,59 +133,54 @@ struct DeployTokenRows: View {
                     panel.cancelChange()
                 }
             )
-            .alert(
-                DeployTokenWording.unreachableQuestionTitle(count: panel.unreachablePlaces.count),
-                // Closed by its two buttons, each of which settles the
-                // question itself. A close by any other route (Command-Period)
-                // is Cancel, so the setter keeps the old token (#987).
-                isPresented: Binding(
-                    get: { panel.isAskingAboutUnreachable },
-                    set: { (showing: Bool) in
-                        if !showing && panel.isAskingAboutUnreachable {
-                            panel.keepTheOldToken()
+            // Both questions about the class websites. Closed by any route but
+            // a button, they are answered Cancel (#987).
+            .factsQuestionSheet(isPresented: $isShowingTheWebsitesQuestion) {
+                FactsQuestionSheet(
+                    question: shownWebsitesQuestion
+                        ?? DeployTokenWording.sitesNotCheckedQuestion(places: [], destination: panel.destination),
+                    identifier: "\(panel.destination.rawValue)TokenWebsites",
+                    // Try Again changes nothing, so it takes Return (#925).
+                    // The other question has no default: its only way
+                    // forward would move students' links.
+                    goAheadIsTheDefault: shownWebsitesQuestion?.otherAction != nil,
+                    otherGoAhead: {
+                        panel.useTheNewTokenAnyway()
+                    },
+                    goAhead: {
+                        if shownWebsitesQuestion?.otherAction != nil {
+                            panel.tryAgain()
+                        } else {
+                            panel.useTheNewTokenAnyway()
                         }
+                    },
+                    cancel: {
+                        panel.keepTheOldToken()
                     }
                 )
-            ) {
-                // #987 (D2): Cancel answers Escape and Command-Period, and no
-                // button is the default, because the new token would move
-                // students' links. Alerts: "Note that you don't want to make
-                // a Cancel button the default button"; "If you want to
-                // encourage people to read an alert and not just
-                // automatically press Return to dismiss it, avoid making any
-                // button the default button." Use the New Token is red: the
-                // teacher chose to change the token, not to break the links,
-                // and Alerts asks for the destructive style on "a destructive
-                // action people didn't deliberately choose". In a SwiftUI
-                // alert that role is also the only way a button takes no
-                // Return (`AlertKeysTests`).
-                Button(DeployTokenWording.cancelButton, role: .cancel) {
-                    panel.keepTheOldToken()
+            }
+            // The question as it was asked is kept while its sheet closes.
+            .onChange(of: panel.websitesQuestion) { (_: FactsQuestion?, asked: FactsQuestion?) in
+                if let asked {
+                    shownWebsitesQuestion = asked
                 }
-                .keyboardShortcut(.cancelAction)
-                Button(DeployTokenWording.useNewToken, role: .destructive) {
-                    panel.useTheNewTokenAnyway()
-                }
-            } message: {
-                Text(DeployTokenWording.unreachableQuestionMessage(
-                    places: panel.unreachablePlaces, destination: panel.destination
-                ))
+                isShowingTheWebsitesQuestion = asked != nil
             }
         }
-        .alert(
-            DeployTokenWording.filled(DeployTokenWording.removeTitle, ["service": service]),
-            isPresented: $panel.isAskingToRemove
-        ) {
-            Button(DeployTokenWording.removeConfirm, role: .destructive) {
-                Task { @MainActor in
-                    await panel.remove()
+        .factsQuestionSheet(isPresented: $panel.isAskingToRemove) {
+            FactsQuestionSheet(
+                question: DeployTokenWording.removeQuestion(destination: panel.destination),
+                identifier: "\(panel.destination.rawValue)RemoveToken",
+                goAhead: {
+                    panel.isAskingToRemove = false
+                    Task { @MainActor in
+                        await panel.remove()
+                    }
+                },
+                cancel: {
+                    panel.isAskingToRemove = false
                 }
-            }
-            Button("Cancel", role: .cancel) {
-            }
-            .keyboardShortcut(.cancelAction)
-        } message: {
-            Text(DeployTokenWording.filled(DeployTokenWording.removeMessage, ["service": service]))
+            )
         }
     }
 }

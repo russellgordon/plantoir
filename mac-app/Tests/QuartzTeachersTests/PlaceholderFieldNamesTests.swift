@@ -196,7 +196,7 @@ final class PlaceholderFieldNamesTests: XCTestCase {
     /// (named before #1012; pinned).
     func testTheCloudflareAccountFieldIsNamed() throws {
         let read: AccessibilityTree = try tree(of: DeployingSettingsView())
-        assertField("cloudflareAccountField", in: read, isNamed: "Cloudflare Account ID")
+        assertField("cloudflareAccountField", in: read, isNamed: "Account ID")
     }
 
     // MARK: - The console

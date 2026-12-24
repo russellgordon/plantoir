@@ -1581,7 +1581,7 @@
    "windows": null
   },
   "deployTokensCheckAndSave": {
-   "label": "Check and Save",
+   "label": "Save",
    "mac": {
     "say": "shared-rules#deployTokens.words.changeConfirm"
    },
@@ -1616,7 +1616,7 @@
    "windows": null
   },
   "plantoirSettingsCloudflareAccountID": {
-   "label": "Cloudflare Account ID",
+   "label": "Account ID",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift"
    },
