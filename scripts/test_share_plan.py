@@ -30,6 +30,7 @@ import json
 import os
 import shutil
 import socket
+import ssl
 import sys
 import tempfile
 import unittest
@@ -903,6 +904,19 @@ class NewProjectTests(ShareTestCase):
                 self.assertEqual(status, 0, text)
                 self.assertLessEqual(self.age(), 150)
 
+    def test_a_copy_that_refuses_the_handshake_closes_a_stop_only_once_the_project_is_settled(self):
+        silent_and_real = share_plan.fetch_address
+
+        def refusing(url, credential=None):
+            if url == self.copy:
+                return None, {share_plan.REFUSED_HANDSHAKE_KEY: "yes"}
+            return silent_and_real(url, credential)
+
+        share_plan.fetch_address = refusing
+        status, text = self.run_share("--stop")
+        self.assertEqual(status, 0, text)
+        self.assertGreaterEqual(self.age(), 150)
+
     def test_a_copy_still_silent_then_is_not_called_closed(self):
         self.silent_until_age = 10_000
         self.give_credential()
@@ -985,7 +999,9 @@ class WhatAnAnswerMeansTests(ShareTestCase):
     def test_every_answer(self):
         self.assertEqual(share_plan.share_words()["watchedAddresses"]["inARow"], share_plan.AGREEING_ANSWERS)
         no_name = socket.gaierror(socket.EAI_NONAME, "no such name")
-        errors = {"nameNotFound": no_name, "nameNotFoundOffline": no_name, "noAnswer": TimeoutError("timed out")}
+        refused = ssl.SSLError(1, "handshake failure")
+        refused.reason = "SSLV3_ALERT_HANDSHAKE_FAILURE"
+        errors = {"handshakeRefused": refused, "handshakeRefusedOffline": refused, "nameNotFound": no_name, "nameNotFoundOffline": no_name, "noAnswer": TimeoutError("timed out")}
         kinds = {
             "mainWithAPassword": (share_plan.PASSWORD_CLOSED_MAIN, share_plan.PASSWORD_OPEN),
             "copyWithAPassword": (share_plan.PASSWORD_CLOSED_COPY, share_plan.PASSWORD_OPEN),
@@ -997,7 +1013,7 @@ class WhatAnAnswerMeansTests(ShareTestCase):
                 with self.subTest(answer=case["answer"], kind=kind):
                     word = case["answer"]
                     self.the_network_gives(errors[word] if word in errors else int(word))
-                    share_plan.cloudflare_api = self.offline if word == "nameNotFoundOffline" else self.cloudflare.api
+                    share_plan.cloudflare_api = self.offline if word.endswith("Offline") else self.cloudflare.api
                     item = share_plan.Watched("https://c.x.pages.dev/", closed, opened)
                     item.look(share_plan.Turn(TOKEN, ACCOUNT, "gone-project"), 0)
                     found = "closed" if item.agreeing else "open" if item.seen_open else "unknown"
@@ -1046,6 +1062,14 @@ class WhatAnAnswerMeansTests(ShareTestCase):
             missing = {"x-plantoir-share": "abc", "cache-control": "no-store"}
             share_plan.fetch_address = lambda url, credential=None: (200, page) if url == "https://x/" else (404, missing)
             self.assertEqual(share_plan._proven_once("https://x/", False, None, TOKEN, ACCOUNT, "x", "abc"), not cut_off)
+
+    def test_only_the_servers_own_refusal_is_a_refused_handshake(self):
+        # A filter's certificate, and a connection cut off part way.
+        for problem in (ssl.SSLCertVerificationError(1, "certificate verify failed"),
+                        ssl.SSLEOFError(8, "EOF occurred"), ConnectionResetError()):
+            with self.subTest(problem=type(problem).__name__):
+                self.the_network_gives(problem)
+                self.assertEqual(share_plan.fetch_address("https://c.x.pages.dev/"), (None, {}))
 
     def test_a_resolver_that_cannot_be_reached_says_nothing(self):
         # Review H2, probe E: the real error, not a stand-in for the fetch.
@@ -2376,6 +2400,7 @@ class VerifiedStopTests(ShareTestCase):
         "530": (530, {}), "522": (522, {}), "403": (403, {}), "502": (502, {}), "404": (404, {}),
         "noAnswer": (None, {}), "nameNotFound": (None, {share_plan.GONE_KEY: "nameNotFound"}),
         "nameNotFoundOffline": (None, {share_plan.GONE_KEY: "nameNotFound"}),
+        "handshakeRefused": (None, {share_plan.REFUSED_HANDSHAKE_KEY: "yes"}),
     }
 
     def test_every_stop_case(self):

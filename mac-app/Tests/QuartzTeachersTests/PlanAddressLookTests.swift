@@ -46,7 +46,11 @@ final class PlanAddressLookTests: XCTestCase {
             if let status = Int(word) {
                 return PlanAddressLook.Answer(status: status)
             }
-            return PlanAddressLook.Answer(status: nil, nameNotFound: word.hasPrefix("nameNotFound"))
+            return PlanAddressLook.Answer(
+                status: nil,
+                nameNotFound: word.hasPrefix("nameNotFound"),
+                handshakeRefused: word.hasPrefix("handshakeRefused")
+            )
         }
 
         func visit(_ address: String) async -> PlanAddressLook.Answer {
@@ -167,6 +171,18 @@ final class PlanAddressLookTests: XCTestCase {
         XCTAssertEqual(mainAddress["watchedAtLeast"] as? Double, PlanAddressLook.mainWatchedSeconds)
     }
 
+    func testOnlyTheServersOwnRefusalIsARefusedHandshake() {
+        // -9824 is what a server's handshake_failure alert gives (measured
+        // against a local server, 2026-12-24); -9807 is a certificate chain.
+        func failure(_ code: Int, _ streamCode: Int) -> NSError {
+            return NSError(domain: NSURLErrorDomain, code: code, userInfo: ["_kCFStreamErrorCodeKey": streamCode])
+        }
+        XCTAssertTrue(PlanAddressAskingOverHTTPS.saysHandshakeRefused(failure(NSURLErrorSecureConnectionFailed, -9824)))
+        XCTAssertFalse(PlanAddressAskingOverHTTPS.saysHandshakeRefused(failure(NSURLErrorSecureConnectionFailed, -9816)))
+        XCTAssertFalse(PlanAddressAskingOverHTTPS.saysHandshakeRefused(failure(NSURLErrorServerCertificateUntrusted, -9807)))
+        XCTAssertFalse(PlanAddressAskingOverHTTPS.saysHandshakeRefused(failure(NSURLErrorTimedOut, -9824)))
+    }
+
     func testEveryAnswerMeansWhatTheContractSays() throws {
         let cases: [[String: Any]] = try XCTUnwrap(try PlanAddressLookTests.section("watchedAddresses")["cases"] as? [[String: Any]])
         let columns: [(key: String, isMain: Bool, isStopping: Bool)] = [
@@ -178,7 +194,7 @@ final class PlanAddressLookTests: XCTestCase {
             for column in columns {
                 let meaning: PlanAddressLook.Meaning = PlanAddressLook.meaning(
                     of: StandIn.answer(word), isMain: column.isMain, isStopping: column.isStopping,
-                    cloudflareAnswers: word != "nameNotFoundOffline"
+                    cloudflareAnswers: !word.hasSuffix("Offline")
                 )
                 XCTAssertEqual(meaning.rawValue, testCase[column.key] as? String, "\(word), \(column.key)")
             }

@@ -3024,10 +3024,15 @@ import json, sys
 for deployment in json.load(sys.stdin)["result"]:
     print(deployment["url"].rstrip("/") + "/")' 2>/dev/null
 }
-plans_watch() {  # plans_watch <file> <url>... : <time> <status> <url>, every 2 s, until stopped
+plans_look() {  # plans_look <url> -> the HTTP status, or curl<its exit code>: 35 a refused handshake, 6 no such name
+  local answer code
+  answer=$(plan_status "$1"); code=$?
+  if [ "$answer" = 000 ]; then echo "curl$code"; else echo "$answer"; fi
+}
+plans_watch() {  # plans_watch <file> <url>... : <time> <answer> <url>, every 2 s, until stopped
   local file="$1" url; shift
   while :; do
-    for url in "$@"; do printf '%s %s %s\n' "$(date +%s)" "$(plan_status "$url")" "$url" >>"$file"; done
+    for url in "$@"; do printf '%s %s %s\n' "$(date +%s)" "$(plans_look "$url")" "$url" >>"$file"; done
     sleep 2
   done
 }

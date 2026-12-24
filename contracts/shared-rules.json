@@ -45480,7 +45480,7 @@
         ]
       },
       "watchedAddresses": {
-        "rule": "What one answer means when Plantoir watches an address close (#1087). The address is fetched with no password and no redirect followed. A closed answer adds one to that address's own count; open and unknown both start it again, and \"could not check\" is never \"closed\". An unknown answer leaves what was last seen as it was. The main address and a copy's own are told apart, because a copy Cloudflare has deleted answers 404 at its own address (measured, oldDeployments) and a main address has not been seen to. Any other answer carrying X-Plantoir-Share is open when stopping. nameNotFound counts only while Cloudflare's API answers about the project in the same turn, with its record or a 404: some systems say no such name when they are offline. A resolver that could not be reached (EAI_AGAIN) is unknown.",
+        "rule": "What one answer means when Plantoir watches an address close (#1087). The address is fetched with no password and no redirect followed. A closed answer adds one to that address's own count; open and unknown both start it again, and \"could not check\" is never \"closed\". An unknown answer leaves what was last seen as it was. The main address and a copy's own are told apart, because a copy Cloudflare has deleted answers 404 at its own address (measured, oldDeployments) and a main address has not been seen to. Any other answer carrying X-Plantoir-Share is open when stopping. nameNotFound counts only while Cloudflare's API answers about the project in the same turn, with its record or a 404: some systems say no such name when they are offline. A resolver that could not be reached (EAI_AGAIN) is unknown. handshakeRefused is the server's own TLS alert handshake_failure (never a certificate that is not accepted, a reset or a timeout), under the same condition as nameNotFound: it closes a copy when stopping, because a deleted project's copies have no certificate any more, but not before the project is aNewProject.settledAt seconds old.",
         "inARow": 3,
         "cases": [
           { "answer": "200", "mainWithAPassword": "open", "copyWithAPassword": "open", "mainWhenStopping": "open", "copyWhenStopping": "open" },
@@ -45489,6 +45489,20 @@
           { "answer": "522", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
           { "answer": "530", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
           { "answer": "nameNotFound", "mainWithAPassword": "closed", "copyWithAPassword": "closed", "mainWhenStopping": "closed", "copyWhenStopping": "closed" },
+          {
+            "answer": "handshakeRefused",
+            "mainWithAPassword": "unknown",
+            "copyWithAPassword": "unknown",
+            "mainWhenStopping": "unknown",
+            "copyWhenStopping": "closed"
+          },
+          {
+            "answer": "handshakeRefusedOffline",
+            "mainWithAPassword": "unknown",
+            "copyWithAPassword": "unknown",
+            "mainWhenStopping": "unknown",
+            "copyWhenStopping": "unknown"
+          },
           { "answer": "nameNotFoundOffline", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
           { "answer": "noAnswer", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
           { "answer": "403", "mainWithAPassword": "unknown", "copyWithAPassword": "unknown", "mainWhenStopping": "unknown", "copyWhenStopping": "unknown" },
@@ -45514,7 +45528,7 @@
           "rule": "A new project's copies fail the secure handshake at their own addresses for its first 120 to 135 s (measured), which is unknown, never closed. So while all that is missing is copies that give no readable answer, the wait runs on until the project is `settledAt` seconds old, by the `created_on` Cloudflare gives for it.",
           "settledAt": 150
         },
-        "notMeasured": "What a copy's own address answers after its whole PROJECT is deleted, and for how long: it needs a real account. A name under a project that never existed does not resolve (measured 2026-12-23)."
+        "notMeasured": "What a copy's own address answers after its whole PROJECT is deleted, and for how long: it needs a real account. A name under a project that never existed does not resolve (measured 2026-12-23). Measured once, 2026-12-24, by verify-deploy.sh: about 7 s after a Stop Sharing began every copy's own address stopped giving any HTTP answer, one of them straight from 200, and gave none for the 88 s watched, while the main address answered 530 or 522 to 84 s and then nothing. That the missing answer is a refused handshake is inferred (share_plan.py did not read it as nameNotFound), not yet seen."
       },
       "lookAgain": {
         "rule": "While Plantoir is open it looks again at the plans that show a \"may still be open\" or \"still open\" notice (barCases: stopping, stopNotChecked, stillOpen), once as a working folder opens and then `everyMinutes` minutes after each round ends (Russell, 2026-12-23, ruling 187). It is a LOOK only: GET, never an upload, never a delete, nothing changed on a website; and in the year's marker it changes nothing but the notice, and that only once the main address and every address in `notSeenClosed` and `stillOpen` are seen closed together. What an answer means is watchedAddresses.cases, and the same three agreeing answers are asked for: every address at every turn, `turnSeconds` apart, three closed turns in a row, over the main address's minute (watchedAddresses.mainAddress.watchedAtLeast). The first answer that is not closed ends the look, with nothing written, until the next one. nameNotFound is closed only when Cloudflare's service answers about the project in the same turn, which needs the saved token; with no token it is unknown. Closed after a Stop Sharing: the marker is removed, as a Stop Sharing that succeeded removes it, and the tab offers Share Unit Plans. Closed after a password: `stillOpen`, `notSeenClosed` and `provedProtected` go; with `provedProtected` true the marker becomes shared and protected, and without it, it stays sending, so the bar says words.lastShareUnfinished and never that the plans are protected. A saved username and password are left as they are. No look starts, goes on or writes while a deploy or share of that course runs, in this Plantoir or another program, and nothing is written when the marker is no longer byte for byte the one the look began with. Never two rounds at once; a round stops when its window's folder closes.",
@@ -45705,6 +45719,18 @@
             ],
             "outcome": "unconfirmed",
             "says": "stopNotCheckedMessage"
+          },
+          {
+            "name": "the main address is gone and a copy's own address opens once, then refuses the secure handshake",
+            "delete": "deleted",
+            "answers": [
+              "530"
+            ],
+            "copy": [
+              "200",
+              "handshakeRefused"
+            ],
+            "outcome": "deleted"
           },
           {
             "name": "the main address is gone and a copy's own address answers 404",
