@@ -52,6 +52,7 @@ public sealed class StopQuestionsContractTests : IDisposable
         var share = Contract["questions"]!["share"]!;
         Assert.Equal(share["title"]!.ToString(), StopQuestionWording.Title(StopQuestion.Share));
         Assert.Equal(share["message"]!.ToString(), StopQuestionWording.Message(StopQuestion.Share));
+        Assert.Equal(share["messageForOtherPlanWork"]!.ToString(), StopQuestionWording.MessageForOtherPlanWork);
         Assert.Equal(share["stopButton"]!.ToString(), StopQuestionWording.StopButton(StopQuestion.Share));
         Assert.Equal(share["cancelButton"]!.ToString(), StopQuestionWording.CancelButton);
         Assert.Equal(share["settingLabel"]!.ToString(), StopQuestionWording.SettingLabel(StopQuestion.Share));

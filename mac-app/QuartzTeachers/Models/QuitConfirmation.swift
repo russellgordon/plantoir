@@ -81,8 +81,8 @@ enum QuitConfirmation {
         case quitAnyway
     }
 
-    /// The publishes under way, sorted into deploys and the three kinds of
-    /// work the unit plans' launcher does (#863).
+    /// Everything under way, sorted into what the question tells apart
+    /// (#863; every kind since #992, ruling 207).
     struct Kinds {
 
         // MARK: - Stored properties
@@ -91,8 +91,28 @@ enum QuitConfirmation {
         var shares: [String] = []
         var passwordChanges: [String] = []
         var stops: [String] = []
+        var previews: [CourseActivity.PreviewBuildRecord] = []
+        var copies: [CourseActivity.CopyRecord] = []
+        var setUps: [String] = []
+
+        /// Whether one of the shares is past its point of no return: quitting
+        /// then does not leave the plans as they were (#992).
+        var aShareIsPastTakingBack: Bool = false
 
         // MARK: - Functions
+
+        /// What this app is in the middle of right now.
+        @MainActor
+        static func now() -> Kinds {
+            var kinds: Kinds = Kinds.of(
+                publishes: CourseActivity.activePublishes, planWork: CourseActivity.activePlanWork
+            )
+            kinds.previews = CourseActivity.activePreviewBuilds
+            kinds.copies = CourseActivity.copiesAQuitAsksAbout
+            kinds.setUps = SetUpsUnderWay.names
+            kinds.aShareIsPastTakingBack = PlanShareRunner.anyShareIsPastTakingBack
+            return kinds
+        }
 
         /// Sorts `publishes`, reading `planWork` for what each plans run is
         /// doing. A plans run with no record of its own is a share, which is
@@ -123,69 +143,212 @@ enum QuitConfirmation {
             return kinds
         }
 
-        /// One kind's phrase: its course alone, or how many courses.
-        static func phrase(one: String, several: String, courses: [String]) -> String? {
-            if courses.count == 1 {
-                return one.replacingOccurrences(of: "{course}", with: courses[0])
+        /// One kind's words: the one thing's own, how many, or nil for none.
+        static func words(one: String, several: String, names: [String]) -> String? {
+            if names.count == 1 {
+                return one
+                    .replacingOccurrences(of: "{course}", with: names[0])
+                    .replacingOccurrences(of: "{tool}", with: names[0])
             }
-            if courses.count > 1 {
-                return several.replacingOccurrences(of: "{n}", with: String(courses.count))
+            if names.count > 1 {
+                return several.replacingOccurrences(of: "{n}", with: String(names.count))
             }
             return nil
         }
 
-        /// What the question names, deploys first, or nil when nothing is
-        /// being deployed or done to unit plans.
-        func phrase() -> String? {
-            var parts: [String] = []
-            if deploys.count == 1 {
-                parts.append(QuitConfirmation.deployingOne
-                    .replacingOccurrences(of: "{section}", with: String(deploys[0].sectionNumber))
-                    .replacingOccurrences(of: "{course}", with: deploys[0].courseCode))
-            } else if deploys.count > 1 {
-                parts.append(QuitConfirmation.deployingSeveral
-                    .replacingOccurrences(of: "{n}", with: String(deploys.count)))
+        /// The names each kind goes by, in the order the question gives them.
+        private func names(of kind: Kind) -> [String] {
+            var names: [String] = []
+            switch kind {
+            case .deploys:
+                for deploy in deploys {
+                    names.append(deploy.courseCode)
+                }
+            case .shares:
+                names = shares
+            case .passwordChanges:
+                names = passwordChanges
+            case .stops:
+                names = stops
+            case .previews:
+                for preview in previews {
+                    names.append(preview.courseCode)
+                }
+            case .copies:
+                for copy in copies {
+                    names.append(copy.displayCode)
+                }
+            case .setUps:
+                names = setUps
             }
-            if let sharing = Kinds.phrase(
-                one: QuitConfirmation.sharingOne, several: QuitConfirmation.sharingSeveral, courses: shares
-            ) {
-                parts.append(sharing)
-            }
-            if let changing = Kinds.phrase(
-                one: QuitConfirmation.changingPasswordOne,
-                several: QuitConfirmation.changingPasswordSeveral,
-                courses: passwordChanges
-            ) {
-                parts.append(changing)
-            }
-            if let stopping = Kinds.phrase(
-                one: QuitConfirmation.stoppingOne, several: QuitConfirmation.stoppingSeveral, courses: stops
-            ) {
-                parts.append(stopping)
-            }
-            if parts.isEmpty {
-                return nil
-            }
-            return QuitConfirmation.joined(parts)
+            return names
         }
 
-        /// The message for what is under way, in the same order, or nil
-        /// when nothing is being deployed or done to unit plans.
-        func message() -> String? {
+        /// The section of a kind's only deploy or preview.
+        private func section(of kind: Kind) -> String {
+            if kind == .deploys && deploys.count == 1 {
+                return String(deploys[0].sectionNumber)
+            }
+            if kind == .previews && previews.count == 1 {
+                return String(previews[0].sectionNumber)
+            }
+            return ""
+        }
+
+        /// The kinds with anything under way, in the question's order.
+        var present: [Kind] {
+            var found: [Kind] = []
+            for kind in Kind.allCases {
+                if !names(of: kind).isEmpty {
+                    found.append(kind)
+                }
+            }
+            return found
+        }
+
+        /// Everything under way as a teacher reads it, or nil for nothing.
+        func phrase() -> String? {
+            var parts: [String] = []
+            for kind in present {
+                let wording: (one: String, several: String) = kind.phrases
+                if let part = Kinds.words(one: wording.one, several: wording.several, names: names(of: kind)) {
+                    parts.append(part.replacingOccurrences(of: "{section}", with: section(of: kind)))
+                }
+            }
+            return parts.isEmpty ? nil : QuitConfirmation.joined(parts)
+        }
+
+        /// A row for each kind when two or more are under way (ruling 207),
+        /// and nil for the one-thing form. Also nil in the seconds a share is
+        /// past its point of no return, when its row would not be true.
+        func rows() -> [FactsQuestionRow]? {
+            if present.count < 2 || aShareIsPastTakingBack {
+                return nil
+            }
+            var rows: [FactsQuestionRow] = []
+            for kind in present {
+                let wording: (one: String, several: String) = kind.rowLabels
+                if let label = Kinds.words(one: wording.one, several: wording.several, names: names(of: kind)) {
+                    rows.append(FactsQuestionRow(
+                        label: label.replacingOccurrences(of: "{section}", with: section(of: kind)),
+                        value: kind.rowValue
+                    ))
+                }
+            }
+            return rows
+        }
+
+        /// The sentence under the question.
+        func message() -> String {
+            if rows() != nil {
+                return QuitConfirmation.severalThingsMessage
+            }
+            if present == [.shares] && !aShareIsPastTakingBack {
+                return QuitConfirmation.shareMessage
+            }
             var clauses: [String] = []
-            if !deploys.isEmpty {
-                clauses.append(QuitConfirmation.deployClause)
+            for kind in present {
+                if let clause = kind.clause {
+                    clauses.append(clause)
+                }
             }
-            if !shares.isEmpty {
-                clauses.append(QuitConfirmation.shareClause)
+            if let message = QuitConfirmation.message(clauses: clauses, things: present.count) {
+                return message
             }
-            if !passwordChanges.isEmpty {
-                clauses.append(QuitConfirmation.passwordClause)
+            if present == [.setUps] {
+                return QuitConfirmation.settingUpMessage
             }
-            if !stops.isEmpty {
-                clauses.append(QuitConfirmation.stopClause)
+            return QuitConfirmation.explanation(publishing: false)
+        }
+    }
+
+    /// The kinds of work a quit asks about, in the order they are named.
+    enum Kind: CaseIterable {
+        case deploys
+        case shares
+        case passwordChanges
+        case stops
+        case previews
+        case copies
+        case setUps
+
+        // MARK: - Computed properties
+
+        /// The words after "Plantoir is still".
+        var phrases: (one: String, several: String) {
+            switch self {
+            case .deploys:
+                return (QuitConfirmation.deployingOne, QuitConfirmation.deployingSeveral)
+            case .shares:
+                return (QuitConfirmation.sharingOne, QuitConfirmation.sharingSeveral)
+            case .passwordChanges:
+                return (QuitConfirmation.changingPasswordOne, QuitConfirmation.changingPasswordSeveral)
+            case .stops:
+                return (QuitConfirmation.stoppingOne, QuitConfirmation.stoppingSeveral)
+            case .previews:
+                return ("building the preview of Section {section} of {course}", "building {n} previews")
+            case .copies:
+                return ("saving a copy of {course}", "saving {n} copies")
+            case .setUps:
+                return (QuitConfirmation.settingUpOne, QuitConfirmation.settingUpSeveral)
             }
-            return QuitConfirmation.message(clauses: clauses)
+        }
+
+        /// The row's label when two or more kinds are under way.
+        var rowLabels: (one: String, several: String) {
+            switch self {
+            case .deploys:
+                return ("Deploying {course} Section {section}", "Deploying {n} sections")
+            case .shares:
+                return ("Sharing the {course} unit plans", "Sharing the unit plans of {n} courses")
+            case .passwordChanges:
+                return ("Changing the {course} password", "Changing the password for the unit plans of {n} courses")
+            case .stops:
+                return ("Stopping the sharing of the {course} unit plans", "Stopping the sharing of the unit plans of {n} courses")
+            case .previews:
+                return ("Building the preview of {course} Section {section}", "Building {n} previews")
+            case .copies:
+                return ("Saving a copy of {course}", "Saving {n} copies")
+            case .setUps:
+                return ("Setting up {tool}", "Setting up {n} assistants")
+            }
+        }
+
+        /// What happens to it if the teacher quits.
+        var rowValue: String {
+            switch self {
+            case .deploys:
+                return "The class website could be part way updated"
+            case .shares:
+                return "They stay as they were before this share began"
+            case .passwordChanges:
+                return "The new password may not be saved yet"
+            case .stops:
+                return "The address may still work"
+            case .previews:
+                return "The preview could be left unfinished"
+            case .copies:
+                return "The copy could be left unfinished"
+            case .setUps:
+                return "Plantoir finishes it, or takes it away, the next time it opens"
+            }
+        }
+
+        /// What it could leave part way, for the one-thing form; nil for the
+        /// kinds with a sentence of their own.
+        var clause: String? {
+            switch self {
+            case .deploys:
+                return QuitConfirmation.deployClause
+            case .shares:
+                return QuitConfirmation.shareClause
+            case .passwordChanges:
+                return QuitConfirmation.passwordClause
+            case .stops:
+                return QuitConfirmation.stopClause
+            case .previews, .copies, .setUps:
+                return nil
+            }
         }
     }
 
@@ -250,6 +413,15 @@ enum QuitConfirmation {
     static let messageOne: String = "Quitting now could leave it unfinished, with {clauses}."
     static let messageSeveral: String = "Quitting now could leave them unfinished, with {clauses}."
 
+    /// Two or more kinds of work (ruling 207): the title, and the line above
+    /// a row for each.
+    static let severalThingsTitle: String = "Plantoir is still working."
+    static let severalThingsMessage: String = "If you quit now:"
+
+    /// A share alone: Quit Anyway puts it back first
+    /// (`PlanShareRunner.putBackEveryShareForAQuit`, #992, ruling 191).
+    static let shareMessage: String = PlanSharingWording.quitDuringShareMessage
+
     /// How the parts of the question and the clauses of the message are
     /// joined: "A and B", "A, B and C".
     static let listSeparator: String = ", "
@@ -257,8 +429,9 @@ enum QuitConfirmation {
 
     /// What each kind of work could leave part way, read off what each one
     /// leaves when it stops early (`unitPlanning.share.interruptionCases`,
-    /// `changePasswordCases`, `stopSharing`). A share stopped part way
-    /// leaves its marker at `sending` and the next share finishes it; a
+    /// `changePasswordCases`, `stopSharing`). The share's is said only in the
+    /// seconds after its point of no return, when a quit no longer puts it
+    /// back and the next opening finishes it (#992); a
     /// Change Password sends nothing and may not have saved the password
     /// yet; a Stop Sharing leaves the address answering until it is done.
     /// None of the three plans' clauses names the class website, and none
@@ -308,15 +481,6 @@ enum QuitConfirmation {
 
     // MARK: - Functions
 
-    /// Whether the work under way now is set-ups and nothing else, which
-    /// chooses the message under the question (#855).
-    static func onlySettingUpNow() -> Bool {
-        return CourseActivity.activePublishes.isEmpty
-            && CourseActivity.activePreviewBuilds.isEmpty
-            && CourseActivity.copiesAQuitAsksAbout.isEmpty
-            && !SetUpsUnderWay.names.isEmpty
-    }
-
     /// What this app is in the middle of, in the words the teacher is shown —
     /// or nil when it is in the middle of nothing.
     ///
@@ -328,14 +492,7 @@ enum QuitConfirmation {
     /// `courseIsBusy` at the call site left the whole suite green. Now the
     /// choice of source is inside the function the contract cases run.
     static func workUnderWay() -> String? {
-        return workUnderWay(
-            publishes: CourseActivity.activePublishes,
-            previews: PreviewLeases.active,
-            previewBuilds: CourseActivity.activePreviewBuilds,
-            copies: CourseActivity.copiesAQuitAsksAbout,
-            planWork: CourseActivity.activePlanWork,
-            setUps: SetUpsUnderWay.names
-        )
+        return Kinds.now().phrase()
     }
 
     /// The same decision with every fact handed in, for a test that wants to
@@ -348,10 +505,9 @@ enum QuitConfirmation {
     /// almost every quit. A preview still being BUILT is its own fact,
     /// `previewBuilds`, and that one counts.
     ///
-    /// **A publish wins.** When both are under way the teacher is asked about
-    /// the publish, in the publish's words: it is the one whose loss reaches
-    /// the class website, and one question naming two different things would
-    /// have to be vaguer about both.
+    /// Every kind is named, deploys first. Until ruling 207 a publish hid a
+    /// preview, a copy or a set-up beside it; now each has its own row, and
+    /// the trail names them all.
     static func workUnderWay(
         publishes: [CourseActivity.PublishRecord],
         previews: [PreviewLeases.Lease],
@@ -364,35 +520,11 @@ enum QuitConfirmation {
         // A run of the unit plans' launcher is held as a publish under
         // section 0, and is named for what it is doing, never counted as a
         // section being deployed (#863).
-        let kinds: Kinds = Kinds.of(publishes: publishes, planWork: planWork)
-        if let phrase = kinds.phrase() {
-            return phrase
-        }
-        if previewBuilds.count == 1 {
-            let only: CourseActivity.PreviewBuildRecord = previewBuilds[0]
-            return "building the preview of Section \(only.sectionNumber) of \(only.courseCode)"
-        }
-        if previewBuilds.count > 1 {
-            return "building \(previewBuilds.count) previews"
-        }
-        // A copy being zipped (#351): a backup, or the archive before a
-        // restore or a removal. Asked about because a quit mid-zip leaves a
-        // half-written copy, and a restore or removal that never happened.
-        if copies.count == 1 {
-            return "saving a copy of \(copies[0].displayCode)"
-        }
-        if copies.count > 1 {
-            return "saving \(copies.count) copies"
-        }
-        // An outside assistant being set up (#855): named last, because
-        // nothing a student sees depends on it.
-        if setUps.count == 1 {
-            return settingUpOne.replacingOccurrences(of: "{tool}", with: setUps[0])
-        }
-        if setUps.count > 1 {
-            return settingUpSeveral.replacingOccurrences(of: "{n}", with: String(setUps.count))
-        }
-        return nil
+        var kinds: Kinds = Kinds.of(publishes: publishes, planWork: planWork)
+        kinds.previews = previewBuilds
+        kinds.copies = copies
+        kinds.setUps = setUps
+        return kinds.phrase()
     }
 
     /// Whether to put the question up at all.
@@ -448,23 +580,25 @@ enum QuitConfirmation {
         return "Plantoir is still \(workUnderWay)."
     }
 
+    /// The question's title for whatever is under way right now: what it is,
+    /// or only that Plantoir is working when rows name each thing.
+    static func title(about workUnderWay: String) -> String {
+        return rows() == nil ? question(about: workUnderWay) : severalThingsTitle
+    }
+
+    /// The rows under it, or nil when one kind of work is under way.
+    static func rows() -> [FactsQuestionRow]? {
+        return Kinds.now().rows()
+    }
+
     /// The sentence under it, for whatever is under way right now.
     ///
     /// Reads its own facts for the same reason `workUnderWay()` does: the
     /// delegate asks one question and gets the sentence that belongs to it,
     /// so the question and its explanation are chosen from the same record
-    /// at the same moment. A publish wins here exactly as it does there.
+    /// at the same moment.
     static func explanation() -> String {
-        let kinds: Kinds = Kinds.of(
-            publishes: CourseActivity.activePublishes, planWork: CourseActivity.activePlanWork
-        )
-        if let message = kinds.message() {
-            return message
-        }
-        if onlySettingUpNow() {
-            return settingUpMessage
-        }
-        return explanation(publishing: false)
+        return Kinds.now().message()
     }
 
     /// `parts` joined as a teacher reads a list: one alone, two as "A and
@@ -483,12 +617,13 @@ enum QuitConfirmation {
         return text + lastSeparator + parts[parts.count - 1]
     }
 
-    /// The message for the clauses that apply, or nil for none.
-    static func message(clauses: [String]) -> String? {
+    /// The message for the clauses that apply, or nil for none, when `things`
+    /// kinds of work are named above it.
+    static func message(clauses: [String], things: Int) -> String? {
         if clauses.isEmpty {
             return nil
         }
-        let template: String = clauses.count == 1 ? messageOne : messageSeveral
+        let template: String = things == 1 ? messageOne : messageSeveral
         return template.replacingOccurrences(of: "{clauses}", with: joined(clauses))
     }
 

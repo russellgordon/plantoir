@@ -181,7 +181,8 @@ struct SidebarView: View {
                                 isBeingRenamed: renamingCourseCode == course.code,
                                 isBeingCopied: workspace.isBeingCopied(course.code),
                                 isRenamingAFolder: workspace.isRenamingAFolder(course.code),
-                                renamingTo: workspace.courseRenameTarget(course.code)
+                                renamingTo: workspace.courseRenameTarget(course.code),
+                                plansStillOpen: PlanShareWatcher.shared.courseRowMark(for: course)
                             )
                                 .tag(SidebarSelection.course(course.code))
                                 .accessibilityIdentifier("sidebar-\(course.code)")
@@ -2440,6 +2441,10 @@ struct CourseRowLabel: View {
     /// or nil.
     var renamingTo: String? = nil
 
+    /// The words of the warning beside a course whose unit plans may still
+    /// be open (#1087, ruling 187), or nil for no warning.
+    var plansStillOpen: String? = nil
+
     // MARK: - Computed properties
 
     /// What the row's small spinner says the course is busy with, or nil
@@ -2496,6 +2501,14 @@ struct CourseRowLabel: View {
                         .accessibilityIdentifier(
                             isBeingCopied ? "courseBeingCopied-\(course.code)" : "courseRenamingAFolder-\(course.code)"
                         )
+                }
+                if let plansStillOpen {
+                    // At the row's trailing edge, as a section's is.
+                    Spacer()
+                    SectionRowWarningBadge()
+                        .help(plansStillOpen)
+                        .accessibilityLabel(Text(plansStillOpen))
+                        .accessibilityIdentifier("plansStillOpenBadge-\(course.code)")
                 }
             }
         }
@@ -2960,7 +2973,8 @@ private struct CourseRenameAlerts: ViewModifier {
 }
 
 /// The one warning triangle on a section row: a stopped scheduled deploy,
-/// or problems in the section (#994, D38). It wears `StatusColour`'s style,
+/// or problems in the section (#994, D38); and on a course row, unit plans
+/// that may still be open (#1087). It wears `StatusColour`'s style,
 /// which on a selected row gives way to the row's own text colour: the
 /// orange triangle measured 1.45:1 on the blue selection in Light, white
 /// there is 5.37:1 (HIG, Color: "Make sure all your app's colors work well
