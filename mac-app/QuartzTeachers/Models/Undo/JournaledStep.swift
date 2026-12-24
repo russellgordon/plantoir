@@ -1206,6 +1206,15 @@ nonisolated final class JournaledStep: Sendable {
         case .refused(let refusal):
             throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
         case .leftPartWay(let refusal, let keptOriginals):
+            let left: UndoLeftPartWay? = UndoLeftPartWay(
+                in: journal, root: root, course: courseCode, section: section,
+                changes: changes, keptOriginals: keptOriginals, isOnAListOfItsOwn: maker.appendsNothing
+            )
+            if maker.appendsNothing, let left, left.mayBePutBackSilently, left.settle(.everythingBack) {
+                // Its list goes with this call, so now is the only time.
+                throw JournaledStepError.refused(refusal, fileName: JournaledStep.fileName(in: refusal))
+            }
+            left?.remember()
             throw JournaledStepError.leftPartWay(
                 refusal, fileName: JournaledStep.fileName(in: refusal), keptOriginals: keptOriginals
             )

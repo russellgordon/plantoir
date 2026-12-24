@@ -77,5 +77,5 @@ The backup made before the change is another way back. See [Back up a course and
 - **The sheet says there is nothing to do.** Every later class is already hidden.
 - **The sheet says the course is being deployed.** Nothing is changed. Try again when the deploy has finished.
 - **The list changed while you were reading it.** Nothing is changed, and the sheet shows the list as it now stands. Read it again.
-- **The sheet says the change stopped part way.** Some classes may be changed and some not. Choose {{control:startOfYearRestoreCourse}} to put the whole course back from the backup made before the change. Choose {{control:startOfYearLeaveAsItIs}} to keep the course as it now stands.
+- **A message says the section is only partly ready for the start of the year.** Some pages are hidden and some are not. Choose {{control:changeLeftPartWayFinish}} to hide the rest. Choose {{control:changeLeftPartWayPutBack}} to put every page back as it was. If you choose {{control:changeLeftPartWayNotNow}}, both buttons stay at the top of the section, and Plantoir keeps trying to put everything back.
 - **You are looking for Set School Year.** That command belongs to courses kept for reference. See [Set the school year of a reference course](page:school-year).

@@ -290,11 +290,6 @@ final class StartOfYearTests: XCTestCase {
             "changedSinceShown": StartOfYearWording.changedSinceShown,
             "deployUnderWay": StartOfYearWording.deployUnderWay(course: "{course}"),
             "backupFailed": StartOfYearWording.backupFailed(course: "{course}"),
-            "writeFailed": StartOfYearWording.writeFailed(backup: "{backup}"),
-            "stoppedPartWay": StartOfYearWording.stoppedPartWay(course: "{course}", section: "{section}"),
-            "restoreOffer": StartOfYearWording.restoreOffer(course: "{course}", backup: "{backup}"),
-            "leaveAsItIsButton": StartOfYearWording.leaveAsItIsButton,
-            "restoreCourseButton": StartOfYearWording.restoreCourseButton,
             "noFirstClass": StartOfYearWording.noFirstClass(course: "{course}", section: "{section}", noun: "{noun}"),
         ]
         var ourKeys: [String] = []
@@ -315,7 +310,7 @@ final class StartOfYearTests: XCTestCase {
     /// progress indicator").
     func testTheWheelSpeaksTheContractsWords() throws {
         let sheet: String = try AccessibilityNamesTests.source("Views/Section/StartOfYearSheet.swift")
-        let named: String = "case .reading, .working:\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
+        let named: String = "case .reading, .working, .settled:\n            ProgressView()\n                .accessibilityLabel(Text(StartOfYearWording.wheel))"
         XCTAssertNotNil(sheet.range(of: named), "Both wheels speak StartOfYearWording.wheel")
     }
 

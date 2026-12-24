@@ -128,8 +128,7 @@ final class FolderRenameRefusesLinksAndGetReadyTests: XCTestCase {
     }
 
     /// The menu item and the band's Review… open the list by one function,
-    /// which asks the rename first (source reading, as
-    /// `StartOfYearRestoreOfferTests` does).
+    /// which asks the rename first (source reading).
     func testTheLinksChecklistSaysAFolderIsBeingRenamed() throws {
         let views: URL = TextFieldStyleScanTests.viewsURL()
         let sheet: String = try String(

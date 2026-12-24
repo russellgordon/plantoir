@@ -4,6 +4,8 @@ import SwiftUI
 /// system's alert says it over the sheet the change was asked from (rulings
 /// 219.1 and 221.1): the title, short paragraphs, the way out and Try Again.
 /// The words are the model's (`SaveThatStopped`, `RollOverLastStep.Stop`).
+/// A change only some of which was made says that instead, with Not Now, Put
+/// Everything Back and Finish (`ChangeLeftPartWay`, drawings 25b and 26b).
 ///
 /// Made at the moment of the stop: two stops with the same words are two
 /// alerts, told apart by `id`.
@@ -15,9 +17,14 @@ struct StoppedChange: Identifiable, Equatable {
     let title: String
     let paragraphs: [String]
 
-    /// Cancel, or Done after Roll Over. It closes the sheet as well.
+    /// Cancel, Done after Roll Over, or Not Now. It closes the sheet as well.
     let leaveButton: String
+
+    /// Try Again, or Finish: the default.
     let tryAgainButton: String
+
+    /// The change only some of which was made, which has a third button.
+    var leftPartWay: ChangeLeftPartWay?
 
     // MARK: - Initializer
 
@@ -27,6 +34,15 @@ struct StoppedChange: Identifiable, Equatable {
         paragraphs = stopped.paragraphsUnderTheTitle
         leaveButton = SaveThatStopped.Wording.cancelButton
         tryAgainButton = SaveThatStopped.Wording.tryAgainButton
+    }
+
+    /// Only some of the change was made, and it could not be put back.
+    init(_ change: ChangeLeftPartWay) {
+        title = change.title
+        paragraphs = change.paragraphsUnderTheTitle
+        leaveButton = ChangeLeftPartWay.Wording.notNowButton
+        tryAgainButton = ChangeLeftPartWay.Wording.finishButton
+        leftPartWay = change
     }
 
     /// Roll Over, at the record or the page that stopped it.
@@ -46,6 +62,7 @@ struct StoppedChangeAlert: ViewModifier {
 
     enum Answer {
         case leave
+        case putEverythingBack
         case tryAgain
     }
 
@@ -55,6 +72,9 @@ struct StoppedChangeAlert: ViewModifier {
     let stopped: StoppedChange?
     let leave: () -> Void
     let tryAgain: () -> Void
+
+    /// Put Everything Back or Finish, for a change left part way.
+    let settle: (ChangeLeftPartWay, UndoSettleWish) -> Void
 
     /// The stop the alert says. Kept while the alert closes, when `stopped`
     /// may be gone already, so its words do not vanish under the teacher.
@@ -73,6 +93,11 @@ struct StoppedChangeAlert: ViewModifier {
                     answer = .leave
                 }
                 .keyboardShortcut(.cancelAction)
+                if said?.leftPartWay != nil {
+                    Button(ChangeLeftPartWay.Wording.putEverythingBackButton) {
+                        answer = .putEverythingBack
+                    }
+                }
                 Button(said?.tryAgainButton ?? "") {
                     answer = .tryAgain
                 }
@@ -80,7 +105,7 @@ struct StoppedChangeAlert: ViewModifier {
             } message: {
                 Text((said?.paragraphs ?? []).joined(separator: "\n\n"))
             }
-            .alertLook(.changeNotSaved, .anotherChangeIsStillBeingMade, .sectionNotRolledOver)
+            .alertLook(.changeNotSaved, .changeOnlyPartlyMade, .anotherChangeIsStillBeingMade, .sectionNotRolledOver)
             .onChange(of: stopped, initial: true) {
                 if let stopped {
                     said = stopped
@@ -109,9 +134,20 @@ struct StoppedChangeAlert: ViewModifier {
         answer = nil
         switch given {
         case .leave:
+            if let left = said?.leftPartWay {
+                ChangesLeftPartWay.shared.notNow(left)
+            }
             leave()
+        case .putEverythingBack:
+            if let left = said?.leftPartWay {
+                settle(left, .everythingBack)
+            }
         case .tryAgain:
-            tryAgain()
+            if let left = said?.leftPartWay {
+                settle(left, .everythingMade)
+            } else {
+                tryAgain()
+            }
         }
     }
 }
@@ -123,8 +159,9 @@ extension View {
     /// Says `stopped`, when there is one, in the system's alert over this
     /// sheet, which stays as it was behind it. `leave` closes the sheet.
     func stoppedChangeAlert(
-        _ stopped: StoppedChange?, leave: @escaping () -> Void, tryAgain: @escaping () -> Void
+        _ stopped: StoppedChange?, leave: @escaping () -> Void, tryAgain: @escaping () -> Void,
+        settle: @escaping (ChangeLeftPartWay, UndoSettleWish) -> Void = { (_: ChangeLeftPartWay, _: UndoSettleWish) in }
     ) -> some View {
-        return modifier(StoppedChangeAlert(stopped: stopped, leave: leave, tryAgain: tryAgain))
+        return modifier(StoppedChangeAlert(stopped: stopped, leave: leave, tryAgain: tryAgain, settle: settle))
     }
 }

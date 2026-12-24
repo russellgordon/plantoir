@@ -1593,7 +1593,9 @@ final class AssistToolRunner {
                 // The door writes every class of the unit or none
                 // (`undo.rule.stagedThenSwapped`): a refusal wrote nothing.
                 let wholeUnit: String = "\(located.course.configuration.unitWord) \(unit)"
-                var asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: wholeUnit, isSeveral: false)
+                var asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
+                    what: wholeUnit, isSeveral: false, isAWholeUnit: true
+                )
                 if located.course.configuration.classPageNaming.isNumbered {
                     // No units to name in a numbered course.
                     asked = SaveThatStopped.WhatWasAsked(
@@ -2494,6 +2496,13 @@ final class AssistToolRunner {
         nothing: String = "Nothing was changed", what: AssistWording.PartWayWhat, sectionNumber: Int
     ) -> AssistToolOutcome {
         let noun: ClassNoun = course.configuration.classNoun
+        if let left = ChangeLeftPartWay.from(error, change: change, course: course, section: sectionNumber) {
+            writesWithNoNewUndoEntry += 1
+            return AssistToolOutcome(
+                summary: left.asSentences, detail: left.asSentences, shouldContinue: false,
+                leftPartWay: saidOnTheBannerFromTheAssistant(left)
+            )
+        }
         guard let stopped = SaveThatStopped.from(
                   error, change: change, noun: noun, course: course.displayCode, workingFolder: course.workingFolderURL
               ),
@@ -2508,6 +2517,18 @@ final class AssistToolRunner {
         return AssistToolOutcome(
             summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
         )
+    }
+
+    /// The menu's sheet says it and asks; an assistant has no buttons, so the
+    /// section's banner has them at once (`whenPuttingBackFails.banner`).
+    private func saidOnTheBannerFromTheAssistant(_ left: ChangeLeftPartWay) -> ChangeLeftPartWay? {
+        if surface == .menu {
+            return left
+        }
+        if !left.left.isOnAListOfItsOwn {
+            ChangesLeftPartWay.shared.notNow(left)
+        }
+        return nil
     }
 
     /// What another program on this Mac holds that stands in the way of
@@ -3456,6 +3477,17 @@ final class AssistToolRunner {
             change = applied.change
             leftAlone = applied.leftAlone
         } catch {
+            let asked: SaveThatStopped.Change = .madeReady(course: course.displayCode, section: sectionNumber)
+            if let left = ChangeLeftPartWay.from(error, change: asked, course: course, section: sectionNumber) {
+                ActivityTrail.note(
+                    .startOfTheYearNotDone, ActivityTrail.startOfYearStoppedPartWayLine(
+                        source: source, backupFileName: backupURL.lastPathComponent
+                    ),
+                    course: course.code, section: sectionNumber
+                )
+                _ = saidOnTheBannerFromTheAssistant(left)
+                return (AssistToolOutcome.refused(left.asSentences), false)
+            }
             ActivityTrail.note(
                 .startOfTheYearNotDone,
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: "writeFailed"),
@@ -3467,10 +3499,9 @@ final class AssistToolRunner {
             ) {
                 return (AssistToolOutcome.refused(stopped.asSentences), false)
             }
-            let refusal: AssistToolOutcome = AssistToolOutcome.refused(
-                StartOfYearWording.writeFailed(backup: backupURL.lastPathComponent)
-            )
-            return (refusal, false)
+            // Stopped before the step: the title and that nothing was changed.
+            let stopped: SaveThatStopped = SaveThatStopped(title: asked.title(noun: .class), row: nil)
+            return (AssistToolOutcome.refused(stopped.asSentences), false)
         }
         history.record(change)
 

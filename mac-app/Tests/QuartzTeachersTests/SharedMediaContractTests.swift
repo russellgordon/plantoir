@@ -707,10 +707,6 @@ final class SharedMediaContractTests: XCTestCase {
         var sentences: [(builder: String, sentence: String)] = []
         sentences.append((builder: "StartOfYearWording.takeThisBack",
                           sentence: StartOfYearWording.takeThisBack(backup: fileName)))
-        sentences.append((builder: "StartOfYearWording.writeFailed",
-                          sentence: StartOfYearWording.writeFailed(backup: fileName)))
-        sentences.append((builder: "StartOfYearWording.restoreOffer",
-                          sentence: StartOfYearWording.restoreOffer(course: "ICS3U", backup: fileName)))
         sentences.append((builder: "CopyPageWording.theBackupTaken",
                           sentence: CopyPageWording.theBackupTaken(course: "ICS3U", named: fileName)))
         sentences.append((builder: "AssistWording.thePlaceForTheCopyIsStillTaken",
