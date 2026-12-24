@@ -288,6 +288,8 @@ public static class LinksChecklist
         {
             UndoStepRefusedException refused => refused.Refusal.Path,
             Plantoir.Core.Models.FileHeldOpenException held => held.FilePath,
+            // The assistant's and the menu's copy is a small backup, which says any failure as its own problem.
+            Plantoir.Core.SharedMedia.SharedMediaProblem { InnerException: Plantoir.Core.Models.FileHeldOpenException held } => held.FilePath,
             _ => null,
         };
         if (refusedAt is null) return false;

@@ -403,6 +403,10 @@ public sealed class RollOverRecordsTests : IDisposable
         if (path is null) return;
         var held = new FileHeldOpenException(Path.Combine(Folder, path.Replace('/', '\\')), new IOException("in use"));
         Assert.Equal(isTheRecords, LinksChecklist.TheRecordCouldNotBeUpdated(held, 1));
+        // As the copy made first says it: the cause is carried, never read from the words.
+        Assert.Equal(isTheRecords, LinksChecklist.TheRecordCouldNotBeUpdated(
+            Plantoir.Core.SharedMedia.SharedMediaProblem.CouldNotSave("in use", held), 1));
+        Assert.False(LinksChecklist.TheRecordCouldNotBeUpdated(Plantoir.Core.SharedMedia.SharedMediaProblem.CouldNotSave("in use"), 1));
     }
 
     // ---- A host the course no longer deploys to (#960) -------------------------------
