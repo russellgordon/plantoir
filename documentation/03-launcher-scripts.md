@@ -2730,6 +2730,21 @@ deploy as earlier and backs off, which is the safe direction; the help
 sentence names the programs a lease used to come from and not a deploy typed
 in Terminal (a question for Russell on #829).
 
+**Windows (#956, #962).** `deploy.ps1` takes the same two leases, after its
+#467 guard and its "Course folder not found" refusal, and gives them back in one
+`finally` that covers the rest of the script, so an `exit`, an error and ^C all
+pass through it. Its start is written as the app writes one, to the microsecond,
+so nothing there needs whole seconds; the reader compares a start with no point
+on its whole seconds all the same. `LauncherEnvironment` hands every launcher
+`PLANTOIR_LEASES_HELD_BY`. The reader is `WorkLease.HolderIsOwn`, asked for every
+lease file read (`WorkLease.Others`), with parents and names from one Windows
+snapshot of the process table (`ProcessTable`) and the starts compared at every
+step. When it gives its leases back `deploy.ps1` asks again whether the Plantoir
+that started it is running, and compares that program's start as well as its id,
+because Windows hands ids on sooner. Until Windows reads a lease's sixth line
+(#868) the leases hold the whole course for another program, as every lease
+does there. Pinned by `LauncherLeaseTests`, which runs the real `deploy.ps1`.
+
 #### Before building, preview.sh makes sure this Mac can reach the builder (#234)
 
 Between finding the address and announcing it, `preview.sh`

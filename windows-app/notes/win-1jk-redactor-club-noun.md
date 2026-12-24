@@ -24,15 +24,22 @@ Must-fail rows: `win-1jk-mustfail.json` in the tools repository (written, not ru
   compiler refuses an agent without the noun) and changes none of the sites that
   build one. The warm-up copies the same message.
 
-## Not built: the leases (#962, with #956)
-`deploy.ps1` still takes no lease, and the reader still knows its own by process id
-alone. `workLeases.ownDescendants`, as written, is unsafe on Windows:
-- The window's assistant works in `plantoir-mcp`, a CHILD of Plantoir
-  (`McpClient`), and that child takes its own build and copy leases
-  (`AssistWorkspace.ClaimTheBuild`). Those leases are what stops the window from
-  building the same section at the same time. On the Mac that work is in the app's
-  own process. Read as Plantoir's own, two builds could run into one folder.
-- An outside assistant is started by Plantoir too (`OutsideDoor`), so its server may
-  be a descendant and its `assist` lease would stop protecting its backups
-  (`BackupDeleter`) and holding back an update (`MachineWork`). By reading; which
-  parent Windows records for it was not measured.
+## The leases (#962, with #956)
+- Built by the corrected rule: a lease is own when its holder is this program, or a
+  launcher for which this program is the first Plantoir program met going up. The
+  window's `plantoir-mcp` is a child of Plantoir and takes its own build lease, so
+  "any descendant" would have let two builds into one folder.
+- What each part does and why: documentation 03, "Windows (#956, #962)".
+- The two `heldElsewhere` cases where another program holds a SIBLING section are held
+  in `NamedGapLedger` for #868 (Windows does not read a lease's sixth line yet).
+- `launcherLeases`' `--plans` case passes because `deploy.ps1` has no `--plans` (#824):
+  it is refused before anything is taken.
+- The tests' copy of `deploy.ps1` has the calls that clear a saved token taken out, so
+  `--reset-token` never touches this computer's Credential Manager.
+- Owed before a release: `verify-deploy.ps1` (a real deploy; not run here).
+
+## The second redactor round
+- Four patterns changed on the Mac, copied by script. The two cases with
+  `secondsAtMost` took 2.8 and 5.3 s on the old patterns in VM A.
+- `RegexOptions.CultureInvariant`: a Turkish Windows would otherwise miss labels in
+  capitals.
