@@ -2751,6 +2751,18 @@ other #855 quit cases pass as they are: a set-up while the system ends the
 session expects no question, and a set-up beside a deploy asks for the
 deploy.
 
+**The quit question by name, and `QuitCases` gone (#992, ruling 207,
+2026-12-23).** `QuitConfirmation.UnderWay` holds names, not counts, and the rule
+is the contract's `whileUnitPlansAreShared` whole: one kind of work is named in
+the title ("Plantoir is still deploying Section 1 of ICS3U."), two or more are a
+row each, drawn by `FactsQuestionDialog` (#1000's, the same file as on
+`issue/1002-f-questions-on-the-sheet-win`), and the trail names every kind. A
+set-up is therefore decided as the contract says, so `QuitCases` went. What the
+app cannot record yet is held instead: `QuitKindsNotRecordedHere` (`shares`,
+`passwordChanges`, `stops` for #824; `setUps` for #903), checked against the
+source that fills `UnderWay`. The updater's own trail line keeps
+`WhatIsUnderWay` ("a deploy").
+
 **Proved** by mutation over the five hooked tests (17 tests, about 7 s a
 round), restoring each file by writing its bytes back. Entries for things
 this app already has ("an outside assistant is being set up while the Mac

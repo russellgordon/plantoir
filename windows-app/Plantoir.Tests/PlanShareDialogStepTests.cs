@@ -1,0 +1,99 @@
+using System.Text.RegularExpressions;
+using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
+
+namespace Plantoir.Tests;
+
+/// <summary>#824: which step the one dialog of a share shows, and what its window and the course's row do with it.</summary>
+public sealed class PlanShareDialogStepTests
+{
+    // MARK: - Stored properties
+
+    private const string ListsQuestion = "Share these files with anyone who has the address? [y/N]: ";
+    private static readonly PlanShareDialogFacts Running = new(IsUnderWay: true, CancelIsGrey: false, Question: null, AsksToStop: false, AsksWithoutPassword: false);
+    private static readonly PlanShareDialogFacts Over = Running with { IsUnderWay = false };
+
+    // MARK: - Functions
+
+    private static string AppSource(params string[] parts) =>
+        File.ReadAllText(Path.Combine(new[] { ContractLoader.RepositoryRoot, "windows-app", "Plantoir" }.Concat(parts).ToArray())).Replace("\r\n", "\n");
+
+    [Fact]
+    public void WhileItRunsTheDialogShowsWhatIsAsked()
+    {
+        Assert.Equal(PlanShareDialogStep.Working, Running.Step);
+        Assert.Equal(PlanShareDialogStep.Files, (Running with { Question = ListsQuestion }).Step);
+        Assert.Equal(PlanShareDialogStep.WithoutPassword, (Running with { Question = ListsQuestion, AsksWithoutPassword = true }).Step);
+        Assert.Equal(PlanShareDialogStep.PlainQuestion, (Running with { Question = "Which one? " }).Step);
+        Assert.Equal(PlanShareDialogStep.StopQuestion, (Running with { AsksToStop = true }).Step);
+    }
+
+    [Fact]
+    public void AStopQuestionGoesOnceItIsTooLate() =>
+        Assert.Equal(PlanShareDialogStep.Working, (Running with { AsksToStop = true, CancelIsGrey = true }).Step);
+
+    [Fact]
+    public void WhenItIsOverTheDialogSaysOnlyWhatIsStillSo()
+    {
+        Assert.Equal(PlanShareDialogStep.Ended, (Over with { Ending = PlanShareEnding.Failed }).Step);
+        Assert.Equal(PlanShareDialogStep.NotPutBack, (Over with { Ending = PlanShareEnding.NotPutBack }).Step);
+        Assert.Equal(PlanShareDialogStep.StillOpen, (Over with { Ending = PlanShareEnding.Failed, IsStillOpen = true }).Step);
+        Assert.Equal(PlanShareDialogStep.NewPassword, (Over with { Ending = PlanShareEnding.Finished, OwesTheNewPasswordQuestion = true }).Step);
+        Assert.Equal(PlanShareDialogStep.Closed, (Over with { Ending = PlanShareEnding.NotPutBack, HasNothingToTell = true }).Step);
+    }
+
+    /// <summary>The quit question takes a share's dialog down before it shows, and gives it back when the teacher keeps working.</summary>
+    [Fact]
+    public void TheShareGivesWayToTheQuitQuestion()
+    {
+        string window = AppSource("MainWindow.xaml.cs");
+        string handler = window[window.IndexOf("private async void AskBeforeQuittingThroughWork(", StringComparison.Ordinal)..];
+        int givesWay = handler.IndexOf("Views.PlanShareDialog.GiveWay(Content.XamlRoot);", StringComparison.Ordinal);
+        int asked = handler.IndexOf("quit = await dialog.ShowAsync()", StringComparison.Ordinal);
+        int comesBack = handler.IndexOf("if (!quit) Views.PlanShareDialog.ComeBack(Content.XamlRoot);", StringComparison.Ordinal);
+        Assert.True(givesWay >= 0 && givesWay < asked && asked < comesBack, $"{givesWay}, {asked}, {comesBack}");
+    }
+
+    /// <summary>Quit Anyway: the share's dialog is up while the share is put back, saying so.</summary>
+    [Fact]
+    public void TheShareIsShownWhileAQuitPutsItBack()
+    {
+        string window = AppSource("MainWindow.xaml.cs");
+        string handler = window[window.IndexOf("private async void AskBeforeQuittingThroughWork(", StringComparison.Ordinal)..];
+        int waits = handler.IndexOf("_waitingForShares = true;", StringComparison.Ordinal);
+        int putsBack = handler.IndexOf("await Plantoir.Core.Scripting.PlanShareRunner.PutBackEveryShareForAQuit();", StringComparison.Ordinal);
+        Assert.True(waits >= 0 && waits < putsBack, $"{waits}, {putsBack}");
+        Assert.Contains("Views.PlanShareDialog.ComeBack(Content.XamlRoot);", handler[waits..putsBack]);
+    }
+
+    /// <summary>A dialog that cannot be drawn never stops the run it shows.</summary>
+    [Fact]
+    public void ADrawingThatGoesWrongStaysInTheDialog()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        int from = dialog.IndexOf("private void OnTheWindow(Action draw)", StringComparison.Ordinal);
+        string onTheWindow = dialog[from..dialog.IndexOf("private void RunChanged(", from, StringComparison.Ordinal)];
+        Assert.Contains("try { draw(); }", onTheWindow);
+        Assert.Single(Regex.Matches(onTheWindow, @"\bdraw\(\)"));
+    }
+
+    /// <summary>The question about the files is answered in the tables alone: nothing else in the dialog says yes.</summary>
+    [Fact]
+    public void OnlyTheTablesSayYes()
+    {
+        string dialog = AppSource("Views", "PlanShareDialog.cs");
+        Assert.Single(Regex.Matches(dialog, "\"y\""));
+        Assert.Contains("PlanSharing.WriteChoices(_share.Work!.CourseFolder, tables) ? \"y\" : \"n\"", dialog);
+        Assert.DoesNotContain("this Mac", dialog);
+    }
+
+    [Fact]
+    public void ACoursesRowWearsTheWarningOfPlansStillOpen()
+    {
+        string pane = AppSource("Views", "SidebarPane.xaml.cs");
+        Assert.Contains("PublishStopped is not null || HasProblems || PlansStillOpen is not null ? Visibility.Visible", pane);
+        Assert.Equal(2, Regex.Matches(pane, @"row\.PlansStillOpen = ").Count);
+        Assert.Contains("PlanShareWatcher.Shared.Changed += RowWorkChanged;", AppSource("MainWindow.xaml.cs"));
+        Assert.Contains("PlanShareWatcher.Shared.Changed -= RowWorkChanged;", AppSource("MainWindow.xaml.cs"));
+    }
+}

@@ -35,6 +35,11 @@ public static class ActivityTrail
         TaskStarted,
         TaskFinished,
         AskedForACredential,
+        /// <summary>Sharing unit plans (#824, the mac's #709): the four lines <see cref="Models.PlanShareReport"/> writes.</summary>
+        UnitPlansShared,
+        UnitPlanShareRefused,
+        UnitPlanSharingStopped,
+        UnitPlanPasswordChanged,
         AssistantOpened,
         /// <summary>
         /// A Claude or Codex session's server took its assist lease on the
@@ -1076,6 +1081,10 @@ public static class ActivityTrail
         Event.TaskStarted => "task started",
         Event.TaskFinished => "task finished",
         Event.AskedForACredential => "asked for a publishing credential",
+        Event.UnitPlansShared => "unit plans shared",
+        Event.UnitPlanShareRefused => "unit plan share refused",
+        Event.UnitPlanSharingStopped => "unit plan sharing stopped",
+        Event.UnitPlanPasswordChanged => "unit plan password changed",
         Event.AssistantOpened => "assistant opened",
         Event.OutsideSessionHeldACourse => "outside session held a course",
         Event.AssistantReady => "assistant ready",

@@ -1467,6 +1467,38 @@
       }
     ],
     "note" : "Given a course's configuration, what deploy.sh is asked to do. One place must decide this in each app — on the mac it is DeployCommand.arguments, shared by the Deploy button, the assistant and the scheduled-deploy alarm. Built separately anywhere and this happens: the assistant path never passed --target cloudflare, and a Cloudflare course deployed to Netlify. Nothing failed; the site simply appeared on the wrong host. Every destination is NAMED, Netlify included (--target netlify) since #668: a deploy.sh given no destination now reads the course's saved destinations itself (Russell, 2026-11-01), so a call from the app must say which leg it is. A course can configure more than one destination now (additional_deploy_targets, in file-formats.json) — Deploy walks them in order and calls this same argument-building logic once per destination, so every case above still applies per leg; there is no separate multi-destination argument shape to test. A case may carry `unattended: true`, which is what the SCHEDULED deploy passes and nothing else does — the Deploy button, the assistant and an MCP client all leave it off. It adds `--non-interactive`, which tells the launcher that any question a teacher would have to answer must become a refusal rather than a prompt nobody can answer or a default nobody chose. What it refuses, on both platforms, is launcherFlags.nonInteractive.",
+    "planPutBackCases" : {
+      "cases" : [
+        {
+          "account" : "",
+          "cancelled" : true,
+          "course" : "SNC2D",
+          "expect" : ["SNC2D", "--plans", "--put-back", "--cancelled", "--year", "2026", "--non-interactive"],
+          "name" : "after Cancel",
+          "waits" : true,
+          "year" : 2026
+        },
+        {
+          "account" : "",
+          "cancelled" : true,
+          "course" : "SNC2D",
+          "expect" : ["SNC2D", "--plans", "--put-back", "--cancelled", "--do-not-wait", "--year", "2026", "--non-interactive"],
+          "name" : "after Quit Anyway, which does not wait out the minute",
+          "waits" : false,
+          "year" : 2026
+        },
+        {
+          "account" : "abc123",
+          "cancelled" : false,
+          "course" : "AP CALC",
+          "expect" : ["AP CALC", "--plans", "--put-back", "--year", "2025", "--account", "abc123", "--non-interactive"],
+          "name" : "at the next opening after a power cut",
+          "waits" : true,
+          "year" : 2025
+        }
+      ],
+      "rule" : "deploy.sh's arguments for putting a stopped share back (shared-rules.json -> unitPlanning.share.stopPutsBack, #992). `cancelled` is whether the teacher stopped the share. It asks nothing, so it always carries --non-interactive."
+    },
     "planShareCases" : {
       "cases" : [
         {
@@ -2797,6 +2829,12 @@
         "meaning" : "In place of the section number: share the course's unit plans (courses/<CODE>/.internal/planning) through Cloudflare Pages as a small website of their own for this school year, rather than deploying a section (#709). Every section step is skipped, the course's saved destinations are never read, and --to-folder and --target netlify are refused.",
         "usedFor" : "The Planning tab's share bar (PlanSharing.arguments, deployArguments.planShareCases).",
         "why" : "One launcher, so the token, the account, the reference-course refusal and the website builder are the same code a section's deploy runs. documentation/07-deployment.md -> Sharing a unit plan (#709)."
+      },
+      {
+        "flag" : "--put-back",
+        "meaning" : "With --plans, after a share that was stopped part way: end what is left of it and put the address, the password protection and the year's marker back exactly as they were, or finish a share already past its point of no return. --cancelled says the teacher stopped it; --do-not-wait does not wait out the minute the address may take.",
+        "usedFor" : "Cancel on a share, Try Again, and the next opening after a power cut (PlanSharing.putBackArguments, deployArguments.planPutBackCases).",
+        "why" : "A share that is stopped or killed cannot tidy up after itself (#992, measured 2026-12-23), so a second run does."
       },
       {
         "flag" : "--protect",

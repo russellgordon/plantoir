@@ -97,6 +97,26 @@ struct MainWindowView: View {
         // #1008: what follows its yes when Obsidian is slow to close, or its
         // list cannot be written.
         .modifier(ObsidianWaitingPresenter())
+        // Unit plans whose address may still be open are looked at again
+        // while this window has its folder (#1087, ruling 187), after a share
+        // stopped part way has been put back (#992, ruling 191). Never in the
+        // suite, which must ask no website anything.
+        .task(id: PlanShareWatchedFolder(folder: workspace.workspaceURL, courses: workspace.courses)) {
+            guard let folder = workspace.workspaceURL, !WorkspaceModel.isRunningTests else {
+                return
+            }
+            await PlanShareWatcher.shared.watch(
+                folder: folder,
+                courses: { return workspace.courses },
+                asking: { return PlanAddressAskingOverHTTPS(cloudflareAccountID: AppSettings.shared.cloudflareAccountID) },
+                puttingBack: { (isTheOpening: Bool) in
+                    await PlanShareLaterTries.shared.round(
+                        folder: folder, courses: workspace.courses,
+                        cloudflareAccountID: AppSettings.shared.cloudflareAccountID, isTheOpening: isTheOpening
+                    )
+                }
+            )
+        }
         .fileImporter(
             isPresented: $workspace.isChoosingWorkspace,
             allowedContentTypes: [.folder]

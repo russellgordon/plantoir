@@ -43,12 +43,15 @@ public class DialogTitleScanTests
         ["Views/AssistWindow.xaml.cs"] = 1,   // #949 S5d: Restore Section N asks no question now; the download offer stays
         ["Views/CopyAPageDialog.cs"] = 1,
         ["Views/CourseSettingsView.xaml.cs"] = 4,   // +1 with #986: the settings that could not be saved, title and message the contract's; +1 with #899 W8b-19a2: Preview Again's "Cannot Preview Yet" while a Rename folder holds the course
+        ["Views/FactsQuestionDialog.cs"] = 1,   // #1000, #992: a question with facts as rows, its title the question's plain string, its message a sentence beside Plantoir's icon
         ["Views/FolderProblemsDialog.cs"] = 1,   // -1 with #991: new problems are a line in the band; what a repair did stays
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,
         ["Views/ObsidianWorld.cs"] = 5,   // the add-ons offer and the reopen question (#581); the closing question (#1003), the wait and the alert (#1008)
         ["Views/PlanningTabView.cs"] = 1,   // #801, #820: one alert, for Plan a Unit's refusal and its door, and for Open in Browser
         ["Views/PicturesMissingDialog.cs"] = 1,   // #912 night 3w: a restore that could not find some pictures, its title a plain string, its message the alert's own words (no explanation under the title)
+        ["Views/PlanShareBarView.cs"] = 2,   // #824: "Stop sharing the … unit plans?" and the course that is busy, titles the contract's, words under FormBuilders.DialogExplanation
+        ["Views/PlanShareDialog.cs"] = 1,   // #824: the one dialog of a share, its title a plain string at every step
         ["Views/SectionDetailView.xaml.cs"] = 18,   // +1 with #899 W7b2-9: ShowAlertAsync, which renders the kept-file alert and its keptGone; +2 with #736: Fix with…'s refusal and its "didn’t open"; #928: "Cannot Preview Yet" for a start that cannot go ahead is one dialog, ShowPreviewRefusal, for the press's two refusals, the run that never started and the automated start (17 became 15); +1 with #899 W8b-19a2: Deploy's "Cannot Deploy Yet" while a Rename folder holds the course (the preview paths use ShowPreviewRefusal); +1 with #873-9d3: Deploy's "Cannot Deploy Yet" while a copy of the course is saved (one OK button, the same shape as the rename's)
         ["Views/SectionScheduleDialog.cs"] = 1,
         ["Views/SectionVerbDialog.cs"] = 1,

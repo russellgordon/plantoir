@@ -23,6 +23,12 @@ struct TaskProgressView: View {
     /// link instead; a single-destination deploy (the overwhelming
     /// majority) never sets this and looks exactly as it always has.
     let hidesSiteLink: Bool
+
+    /// What a share of unit plans says when it ended with their address
+    /// still open, in place of "Something went wrong" (#1087, ruling 187);
+    /// nil for every other task and every other ending.
+    let stillOpenNotice: PlanSharing.Notice?
+
     /// Every leg of a multi-destination deploy, in order — used TWICE:
     /// rendered as `DeployDestinationLinks` in place of the single-leg link
     /// section (right where `hidesSiteLink` skips it), and passed through
@@ -32,6 +38,18 @@ struct TaskProgressView: View {
     /// destination, a preview), which looks exactly as it always has.
     let allLegs: [MultiDestinationDeployRunner.Leg]?
     let onCancel: (() -> Void)?
+
+    /// What a share of unit plans is doing, in words of its own, in place of
+    /// the phase beside the title (#992); empty for every other task.
+    let statusLines: [String]
+
+    /// Whether Cancel is shown grey: a share that can no longer be stopped,
+    /// or one being put back (#992).
+    let cancelIsGrey: Bool
+
+    /// What a stopped share says when it could not be put back, in place of
+    /// how the run ended (#992).
+    let notPutBackNotice: PlanSharing.Notice?
 
     /// True while this panel is the thing in front, so Escape and
     /// Command-Period press its Cancel (#988, the HIG review's D6).
@@ -89,8 +107,12 @@ struct TaskProgressView: View {
         stopQuestion: StopQuestion? = nil,
         settings: AppSettings = AppSettings.shared,
         hidesSiteLink: Bool = false,
+        stillOpenNotice: PlanSharing.Notice? = nil,
         allLegs: [MultiDestinationDeployRunner.Leg]? = nil,
         onCancel: (() -> Void)? = nil,
+        statusLines: [String] = [],
+        cancelIsGrey: Bool = false,
+        notPutBackNotice: PlanSharing.Notice? = nil,
         reportsRenderNoteHeight: ((CGFloat) -> Void)? = nil,
         openFolderInBrowser: ((URL) -> Void)? = nil,
         taskForBuilderTrouble: BuilderTrouble.Task = .other
@@ -103,8 +125,12 @@ struct TaskProgressView: View {
         self.settings = settings
         self._asking = State(initialValue: StopQuestionAsking(question: stopQuestion, settings: settings))
         self.hidesSiteLink = hidesSiteLink
+        self.stillOpenNotice = stillOpenNotice
         self.allLegs = allLegs
         self.onCancel = onCancel
+        self.statusLines = statusLines
+        self.cancelIsGrey = cancelIsGrey
+        self.notPutBackNotice = notPutBackNotice
         self.reportsRenderNoteHeight = reportsRenderNoteHeight
         self.openFolderInBrowser = openFolderInBrowser
         self.taskForBuilderTrouble = taskForBuilderTrouble
@@ -144,6 +170,11 @@ struct TaskProgressView: View {
     /// that reason: its words then take the place of "Something went wrong"
     /// (#969). Nil for every other ending.
     var builderTrouble: BuilderTrouble? {
+        return TaskProgressView.builderTrouble(of: runner)
+    }
+
+    /// The same for any runner, for a sheet that says more beside it.
+    static func builderTrouble(of runner: ScriptRunner) -> BuilderTrouble? {
         guard !runner.isRunning, !runner.isBetweenPhases, let exitCode = runner.lastExitCode, exitCode != 0 else {
             return nil
         }
@@ -178,6 +209,9 @@ struct TaskProgressView: View {
 
     /// Whether the Cancel button is showing.
     var cancelIsShowing: Bool {
+        if canCancel && cancelIsGrey {
+            return true
+        }
         if !canCancel || runner.wasCancelled {
             return false
         }
@@ -193,7 +227,7 @@ struct TaskProgressView: View {
     var cancelKeysAreLive: Bool {
         return TaskProgressView.cancelHoldsTheKeys(
             takesTheCancelKeys: takesTheCancelKeys,
-            cancelIsShowing: cancelIsShowing,
+            cancelIsShowing: cancelIsShowing && !cancelIsGrey,
             runIsUnderWay: runIsUnderWay,
             isAskingToStop: asking.isAsking,
             windowIsKey: controlActiveState == .key
@@ -305,7 +339,7 @@ struct TaskProgressView: View {
     /// task. (The fifth #988 review: reading `NSApp.currentEvent` here took
     /// a VoiceOver press after a typed key for that key.)
     func pressCancel() {
-        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
+        let taskCanStillBeStopped: Bool = runIsUnderWay && !cancelIsGrey && !cancelOnce.hasBeenPressed(forRunStartedAt: runner.startedAt)
         let stopsNow: Bool = asking.pressCancel(taskCanStillBeStopped: taskCanStillBeStopped)
         if stopsNow {
             stopTheTask()
@@ -324,7 +358,7 @@ struct TaskProgressView: View {
     /// or Stop Share does in its question. Once per run, and never for a run that
     /// has already ended while the question was open.
     func stopTheTask() {
-        if !runIsUnderWay {
+        if !runIsUnderWay || cancelIsGrey {
             return
         }
         if !cancelOnce.pressOnce(forRunStartedAt: runner.startedAt) {
@@ -349,6 +383,15 @@ struct TaskProgressView: View {
         refreshTracker.lastRefreshAt = date
     }
 
+    /// The accepted sheet of #1087 spells it as a button; everywhere else it
+    /// is as it was.
+    var detailsButtonTitle: String {
+        if stillOpenNotice != nil {
+            return isShowingDetails ? "Hide Details" : "Show Details"
+        }
+        return isShowingDetails ? "Hide details" : "Show details"
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -367,9 +410,14 @@ struct TaskProgressView: View {
                             Text(title)
                                 .font(.headline)
                             Spacer()
-                            Text(runner.milestones.isEmpty ? runner.friendlyPhase : runner.stepDescription)
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("taskPhaseLabel")
+                            if statusLines.isEmpty {
+                                Text(runner.milestones.isEmpty ? runner.friendlyPhase : runner.stepDescription)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("taskPhaseLabel")
+                            }
+                        }
+                        if !statusLines.isEmpty {
+                            PlanShareStatusLines(lines: statusLines)
                         }
                         if runner.milestones.isEmpty {
                             ProgressView()
@@ -417,6 +465,7 @@ struct TaskProgressView: View {
                                     title: "Cancel",
                                     accessibilityIdentifier: "taskCancelButton",
                                     holdsTheCancelKeys: cancelKeysAreLive,
+                                    isEnabled: !cancelIsGrey,
                                     action: {
                                         pressCancel()
                                     }
@@ -453,11 +502,18 @@ struct TaskProgressView: View {
                                 .dialogSuppressionToggle(StopQuestionSettingsWording.dontAskAgain, isSuppressed: $asking.dontAskAgain)
                             }
                         }
+                    } else if let notPutBackNotice {
+                        PlanNotPutBackSummary(notice: notPutBackNotice)
+                        if let builderTrouble {
+                            BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
+                        }
                     } else if let builderTrouble {
                         BuilderTroubleView(trouble: builderTrouble, task: taskForBuilderTrouble)
                         if hidesSiteLink, let allLegs {
                             DeployDestinationLinks(legs: allLegs, openFolderInBrowser: openFolderInBrowser)
                         }
+                    } else if let stillOpenNotice, runner.lastExitCode != nil {
+                        PlanStillOpenSummary(notice: stillOpenNotice)
                     } else if let exitCode = runner.lastExitCode {
                         HStack(spacing: 8) {
                             Text(title)
@@ -574,7 +630,7 @@ struct TaskProgressView: View {
                     }
 
                     // The task is stopping itself; say so while it does.
-                    if runner.wasCancelled && runner.isRunning {
+                    if runner.wasCancelled && runner.isRunning && statusLines.isEmpty {
                         // A state, not a problem (#994), in the primary label colour (#1005).
                         Label("Cancelling…", systemImage: "xmark.circle")
                             .foregroundStyle(.primary)
@@ -596,7 +652,7 @@ struct TaskProgressView: View {
                 HStack(spacing: 4) {
                     Image(systemName: isShowingDetails ? "chevron.down" : "chevron.right")
                         .font(.caption)
-                    Text(isShowingDetails ? "Hide details" : "Show details")
+                    Text(detailsButtonTitle)
                         .font(.callout)
                 }
                 .foregroundStyle(.secondary)
@@ -687,6 +743,12 @@ struct TaskProgressView: View {
                 asking.taskEnded()
             }
         }
+        .onChange(of: cancelIsGrey) {
+            // The share can no longer be stopped: an open question goes (#992).
+            if cancelIsGrey {
+                asking.taskEnded()
+            }
+        }
         .onChange(of: runner.isAwaitingInput) {
             // Start from the answer the task would have used anyway, so
             // agreeing is one keystroke and changing it is still easy.
@@ -705,5 +767,35 @@ struct TaskProgressView: View {
                 }
             }
         }
+    }
+}
+
+/// What a share's sheet says when it ended with the plans' address still open
+/// (#1087, ruling 187): the notice's title in bold beside the caution symbol,
+/// then its sentences, a paragraph each.
+struct PlanStillOpenSummary: View {
+
+    // MARK: - Stored properties
+
+    let notice: PlanSharing.Notice
+
+    // MARK: - Body
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: StatusColour.warning.symbolName)
+                    .foregroundStyle(StatusColour.warning.style)
+                    // Decorative: the words beside it say it all (#993, D20).
+                    .accessibilityHidden(true)
+                Text(notice.title)
+                    .bold()
+            }
+            ForEach(notice.lines, id: \.self) { (line: String) in
+                Text(line)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("planStillOpenSummary")
     }
 }

@@ -1780,13 +1780,28 @@ question goes and nothing is stopped.
 
 **A plan share asks first too** (Russell's rulings on the design,
 `vm-tools/reference/988-stop-questions-design.md`, 2026-11-19): "Stop this
-share?", "The unit plans may be left partly shared until you share them
-again.", **Stop Share** (plain, default) and **Cancel** (`ShareStopWording`),
+share?", "The unit plans stay as they were before this share began.", **Stop
+Share** (plain, default) and **Cancel** (`ShareStopWording`),
 and its Cancel holds the stop keys as the deploy's does. The title is not
 "Stop Sharing", which already names taking shared plans down in the
-Planning tab. The sentence becomes "The unit plans stay as they were before
-this share began." when #992's all-or-nothing share lands; a comment on #992
-says so. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
+Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
+types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
+with Cancel grey, and the sheet closes by itself or says it could not
+(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
+`.terminateLater`), without waiting out the address's minute; a log out, and a
+share past its point of no return, are left to the next opening.
+`PlanShareLaterTries` makes the later tries, in `PlanShareWatcher`'s rounds and
+before each look. When a try ends or a look clears a notice, the share bar has the
+open sheet read its files again (`PlanShareRunner.lookAgain`), and it closes once
+nothing is left to tell. A try after a failed one is on the trail only if it succeeds
+(`ScriptRunner.isRecordedOnlyIfItSucceeds`). Each run's end is settled once (`owesAnEnd`), because the
+share bar and the quit may both notice it. A Stop Sharing and a Change Password are put
+back the same way, under the same question (#1153, ruling 205,
+`stopPutsBack.otherPlanWork`): one cancelled before the website builder was
+given the work (`PlanShareStep.handedOver`) has changed nothing and its sheet
+just closes, and a Stop Sharing's Cancel is grey from the moment Cloudflare is
+told to delete, because nothing deleted can be put back. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
 from the section window, `.share` from `PlanShareConsoleSheet`, `nil` for a
 preview).
 
@@ -20706,6 +20721,18 @@ this is the app's half.
   Again, for this school year only, because it sends what is in the plans now;
   an earlier year's banner names Stop Sharing instead). The older copy's line
   and the waiting password's stay under a banner (`PlanSharing.furtherLines`).
+- **Looking again (#1087, ruling 187)**: `PlanShareWatcher`, started by the
+  window for as long as it has its folder, looks at every address of the plans
+  with such a banner as the folder opens and three minutes after each round
+  (`PlanAddressLook`, `unitPlanning.share.lookAgain`). It asks and does nothing
+  else; once every address is seen closed for the main address's minute it takes
+  the banner away. It is native, not a run of `share_plan.py`, because that
+  would start the website builder every three minutes. The token is read only
+  when a name no longer exists, since that counts only while Cloudflare's own
+  service answers. `provedProtected`, written by `share_plan.py`, is what lets
+  it say the plans are protected. The course's sidebar row wears the section
+  row's warning symbol meanwhile (`courseRowMark`), and the share's sheet says
+  the banner's words instead of "Something went wrong" (`stillOpenSheet`).
 - **A password that cannot be used (#922)** is marked in the credential sheet
   as it is typed, with the reason, and Continue is greyed
   (`PlanPasswordCheck`, `credential.passwordCheck`). SwiftUI's secure field

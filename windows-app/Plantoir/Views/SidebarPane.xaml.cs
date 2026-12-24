@@ -221,6 +221,25 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// On a course's row, the words of its warning that a school year's unit
+    /// plans may still be open (#1087, <c>courseRowMark</c>); null for none.
+    /// Set from <c>PlanShareWatcher.CourseRowMark</c>.
+    /// </summary>
+    public string? PlansStillOpen
+    {
+        get => _plansStillOpen;
+        set
+        {
+            if (_plansStillOpen == value) return;
+            _plansStillOpen = value;
+            Raise(nameof(PlansStillOpen));
+            RaiseTheWarning();
+        }
+    }
+
+    private string? _plansStillOpen;
+
     /// <summary>The course a section row belongs to, for the warning's id; empty on any other row.</summary>
     public string CourseCode { get; init; } = "";
 
@@ -244,7 +263,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// was rejected on the mac and is not copied here.
     /// </summary>
     public Visibility WarningVisibility =>
-        PublishStopped is not null || HasProblems ? Visibility.Visible : Visibility.Collapsed;
+        PublishStopped is not null || HasProblems || PlansStillOpen is not null ? Visibility.Visible : Visibility.Collapsed;
 
     // The stopped deploy's sentence is the mac's (SidebarView.stoppedPublishTooltip),
     // word for word since #441 (v1.4.4). It names no date deliberately: the
@@ -264,6 +283,7 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     {
         PublishStopped is not null ? StoppedPublishWarning : "",
         HasProblems ? Plantoir.Core.Models.SectionProblemsWording.MarkerHelp : "",
+        PlansStillOpen ?? "",
     }.Where(sentence => sentence.Length > 0));
 
     /// <summary>
@@ -280,7 +300,8 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     /// stopped deploy when that applies, so a test that finds that one still
     /// does (the mac's <c>stoppedPublishBadge-</c> / <c>problemsBadge-</c>).
     /// </summary>
-    public string WarningId => PublishStopped is not null
+    public string WarningId => PlansStillOpen is not null ? $"plansStillOpenBadge-{Title}"
+        : PublishStopped is not null
         ? $"stoppedPublishBadge-{CourseCode}-section{SectionNumber}"
         : $"problemsBadge-{CourseCode}-section{SectionNumber}";
 }
@@ -477,7 +498,11 @@ public sealed partial class SidebarPane : UserControl
         if (_coursesGroup is null) return;
         string folder = Workspace.WorkspacePath ?? "";
         foreach (var row in _coursesGroup.Children)
+        {
             row.WorkUnderWay = CourseActivity.WorkUnderWay(folder, row.Title, IsZipping(folder, row.Title));
+            row.PlansStillOpen = Workspace.Courses.FirstOrDefault(one => one.Code == row.Title) is { } course
+                ? PlanShareWatcher.Shared.CourseRowMark(course.DirectoryPath) : null;
+        }
     }
 
     // ---- Building the tree ----------------------------------------------
@@ -942,6 +967,7 @@ public sealed partial class SidebarPane : UserControl
             row.Menu = CourseMenu(course);
             string folderHere = Workspace.WorkspacePath ?? "";
             row.WorkUnderWay = CourseActivity.WorkUnderWay(folderHere, course.Code, IsZipping(folderHere, course.Code));
+            row.PlansStillOpen = PlanShareWatcher.Shared.CourseRowMark(course.DirectoryPath);
             ReconcileSections(row, course);
             desired.Add(row);
         }

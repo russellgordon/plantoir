@@ -37,8 +37,11 @@ public static class StopQuestionWording
     public const string DeploySettingLabel = "Ask before stopping a deploy";
 
     public const string ShareTitle = "Stop this share?";
-    /// <summary>True today; becomes <c>messageOnceAllOrNothing</c> when #992's all-or-nothing share lands.</summary>
-    public const string ShareMessage = "The unit plans may be left partly shared until you share them again.";
+    /// <summary>
+    /// True of all three things a stop can meet: a share, a Stop Sharing and a
+    /// Change Password are each put back as they were (#992, #1153, ruling 205).
+    /// </summary>
+    public const string ShareMessage = "The unit plans stay as they were before this share began.";
     public const string ShareStopButton = "Stop Share";
     public const string ShareSettingLabel = "Ask before stopping a share of unit plans";
 

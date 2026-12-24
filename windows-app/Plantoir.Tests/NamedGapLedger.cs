@@ -263,17 +263,23 @@ internal static class NamedGapLedger
     /// </summary>
     internal const string LauncherRunnerRows = "windows-app/test_launcher_rules.ps1 → Report rows";
 
-    // Wired in by #868's held-by-name piece (2026-11-13, after the mac's
-    // #835 part 3, #855, #839 and #902 merged).
+    /// <summary>
+    /// <c>shared-rules.json</c> → <c>quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows</c>,
+    /// by kind: a kind of work the quit question can name and this app never
+    /// records, because it cannot do it yet. "Recorded here" is read off the
+    /// source, where <c>QuitConfirmation.UnderWay</c> is filled
+    /// (<c>QuitConfirmationTests.EveryKindThisAppCanDoIsHandedToTheQuestion</c>).
+    /// </summary>
+    internal const string QuitKindsNotRecordedHere = "shared-rules.json → quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows (kinds of work this app does not record yet)";
 
     /// <summary>
-    /// <c>shared-rules.json</c> → <c>quittingWhileWorkIsUnderWay.cases</c>, by case
-    /// <c>name</c>: a case naming <c>assistantsBeingSetUp</c>, which this app
-    /// cannot have yet (<c>QuitConfirmationTests.EveryQuitCaseIsDecidedAsTheContractSays</c>).
-    /// A held case must name a set-up and must still be decided DIFFERENTLY
-    /// here; every other case is asserted exactly.
+    /// The rules of a share that is stopped, watched or still open (#992,
+    /// #1087), by block: <c>unitPlanning.share.…</c> in shared-rules.json, and
+    /// <c>deployArguments.planPutBackCases</c> in app-rules.json. "Built here"
+    /// is a test of this suite reading the block
+    /// (<c>StoppedSharesOwedTests.EveryRuleOfAStoppedShareIsReadHereOrOwed</c>).
     /// </summary>
-    internal const string QuitCases = "shared-rules.json → quittingWhileWorkIsUnderWay.cases";
+    internal const string StoppedShareRules = "shared-rules.json → unitPlanning.share and app-rules.json → deployArguments (a share stopped, watched or still open)";
 
     // Wired in by the fourth hold of the night (2026-11-14, branch
     // issue/hold4-after-the-macs-fourteen, after the mac's fourteen pieces
@@ -575,7 +581,6 @@ internal static class NamedGapLedger
     // ledger fails, naming the entry, the moment a held thing exists here.
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
     private const string Reason823 = "importing a backup or archive zip for reference is #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";
-    private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
     private const string Reason826 = "replacing a reference course is #826's piece of v2.0.0, not built here yet";
     private const string Reason827 = "what a teacher sees of the groups on the reference shelf (#827) is not built here yet; the file, its rules and its Undo steps are (ReferenceShelf, ReferenceShelfStore)";
     private const string Reason827Doors = "this door does not write a course's place on the reference shelf here yet (#827): the wizard's joins when #823's landing goes through ReferenceShelfStore.LandAsOneStep, and a backup restored where its course is gone keeps a placement left behind";
@@ -645,8 +650,6 @@ internal static class NamedGapLedger
         Owed(PlanAUnitButtons, 884, V200, Reason884, "copilot"),
         Owed(ActivityTrailEvents, 811, V200, Reason811,
              "looked at a section's curriculum coverage", "asked to make a section's coverage map again"),
-        Owed(ActivityTrailEvents, 824, V200, Reason824,
-             "unit plans shared", "unit plan share refused", "unit plan sharing stopped", "unit plan password changed"),
 
         // ---- step 0: assist-wording.json → wording. #828's
         // deployRefusedWhileItsSectionIsBeingBuilt and #854's two sentences
@@ -655,15 +658,6 @@ internal static class NamedGapLedger
 
         // ---- step 0: app-rules.json → credentials and launcher flags
         // (#828's --for-deploy landed with 828a)
-        Owed(CredentialPromptCases, 824, V200, Reason824,
-             "Choose a username for these unit plans: ",
-             "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores: ",
-             "Choose a password for these unit plans (8 to 64 characters): ",
-             "Please choose a password of 8 to 64 letters, digits, spaces or symbols: "),
-        Owed(CredentialRequestNames, 824, V200, Reason824, "unitPlanUsername", "unitPlanPassword"),
-        Owed(DeployLauncherExtras, 824, V200, Reason824,
-             "--plans", "--protect", "--remove-password", "--change-password", "--send-answer-keys-openly",
-             "--password-only", "--include-answer-keys", "--stop-sharing", "--year"),
 
         // ---- step 0: shared-rules.json → deployWhileItsSectionDeploys, and
         // the launcher runner's rows: none held open. #828's fifteen
@@ -688,11 +682,6 @@ internal static class NamedGapLedger
         // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
         Owed(MachineWordUsedIn, 811, V200, Reason811,
              "shared-rules.json:coverageTab.tab.words.cannotShowDescription", "shared-rules.json:coverageTab.tab.words.noObsidian"),
-        // The unit-plan username request's explanation took {machine} on the
-        // mac (#863, dev 5df8602dc); the request itself is held for #824 above,
-        // and is said filled when that piece adds it.
-        Owed(MachineWordUsedIn, 824, V200, Reason824,
-             "app-rules.json:credentialRequests.requests[7].explanation"),
 
         // ---- #884's first part (2026-11-13): what the mac's #783 (GitHub
         // Copilot, and the busy sentences naming the assistant) and #850
@@ -719,7 +708,7 @@ internal static class NamedGapLedger
              "outside assistant set-up opened", "outside assistant set-up record set aside", "outside assistant set-up started",
              "outside assistant set up", "outside assistant could not be set up", "outside assistant set-up settled",
              "outside assistant sign-in opened", "outside assistant sign-in checked", "outside assistant removed"),
-        Owed(QuitCases, 903, V200, Reason903, "an outside assistant is being set up"),
+        Owed(QuitKindsNotRecordedHere, 903, V200, Reason903, "setUps"),
         // #990's Windows half (2026-11-19): the dimmed button's help text.
         Owed(FixWithWordsSaidDifferently, 903, V200, Reason903SetUpItem, "notInstalledHelp"),
 

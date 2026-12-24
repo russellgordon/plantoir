@@ -224,6 +224,33 @@ public sealed class ScriptRunner : INotifyPropertyChanged
 
     private string _launchedScriptName = "";
 
+    /// <summary>
+    /// The launcher and all it starts are held together (#992,
+    /// <see cref="LauncherTree"/>): the run is over only once every one of them
+    /// has gone, however the launcher itself ended, so what follows it (putting
+    /// a share of unit plans back) never meets a program of it still at work.
+    /// Off for every other run.
+    /// </summary>
+    public bool HoldsItsTree { get; init; }
+
+    /// <summary>False when some program of the last run could not be ended in time: nothing may be started beside it.</summary>
+    internal bool ItsTreeHasGone { get; private set; } = true;
+
+    /// <summary>
+    /// Set for a later try at a stopped share whose last one failed (#992, the
+    /// mac's <c>isRecordedOnlyIfItSucceeds</c>): it is on the trail and in the
+    /// problem report's records only if it succeeds. Offline there is one every
+    /// three minutes.
+    /// </summary>
+    public bool IsRecordedOnlyIfItSucceeds { get; set; }
+
+    /// <summary>
+    /// Told each line of the output once it is whole, and at the run's end the
+    /// line it left unfinished, before the run is over: how a share of unit
+    /// plans reads its own machine lines (<see cref="PlanShareRunner"/>).
+    /// </summary>
+    internal Action<string>? EachLine { get; set; }
+
     public ScriptRunner(SynchronizationContext? uiContext = null)
     {
         _ui = uiContext ?? SynchronizationContext.Current;
@@ -337,8 +364,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             LastExitCode = -1;
             Notify(nameof(LaunchProblem));
             Notify(nameof(LastExitCode));
-            ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
-                $"could not start {scriptName} — {notReady}");
+            if (!IsRecordedOnlyIfItSucceeds)
+                ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
+                    $"could not start {scriptName} — {notReady}");
             IsBetweenPhases = false;
             preflightReport?.Finish();
             return;
@@ -351,7 +379,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             // A task that never started still happened to the teacher — a
             // launch that fails silently is how a problem report arrives
             // carrying "the last 0 tasks" after three visible failures.
-            LaunchProblemDetail = ActivityTrail.NoteRunCouldNotBeLaunched(
+            LaunchProblemDetail = NoteItCouldNotBeLaunched(
                 scriptName, ActivityTrail.NoSuchLauncher(scriptName));
             Notify(nameof(LaunchProblem));
             IsBetweenPhases = false;
@@ -381,12 +409,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             // Wide, so a long machine line is not split on its way (#662).
             _process = ConPtyProcess.Start(commandLine.ToString(), workingDirectory,
                                            ConPtyProcess.LauncherColumns, rows: 30,
-                                           extraEnvironment, KeepsTheOutputPipeOpenForTests);
+                                           extraEnvironment, KeepsTheOutputPipeOpenForTests, HoldsItsTree);
         }
         catch (Exception error)
         {
             LaunchProblem = CouldNotGetStarted;
-            LaunchProblemDetail = ActivityTrail.NoteRunCouldNotBeLaunched(
+            LaunchProblemDetail = NoteItCouldNotBeLaunched(
                 scriptName, ActivityTrail.WhatTheSystemSaid(error));
             Notify(nameof(LaunchProblem));
             IsBetweenPhases = false;
@@ -408,7 +436,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         // "started preview.ps1 COMP 1" — the sentence a teacher would
         // recognise; Note() redacts the arguments on the way in.
         string argumentText = arguments.Count > 0 ? " " + string.Join(" ", arguments) : "";
-        ActivityTrail.Note(ActivityTrail.Event.TaskStarted, $"started {scriptName}{argumentText}");
+        if (!IsRecordedOnlyIfItSucceeds)
+            ActivityTrail.Note(ActivityTrail.Event.TaskStarted, $"started {scriptName}{argumentText}");
         NotifyRunState();
 
         var process = _process;
@@ -431,6 +460,10 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         _exitThread = new Thread(() => ExitWatch(process, thisRun, reading)) { IsBackground = true };
         _exitThread.Start();
     }
+
+    /// <summary>The trail's line for a run that could not be launched, and the detail it keeps.</summary>
+    private string NoteItCouldNotBeLaunched(string scriptName, string detail) =>
+        IsRecordedOnlyIfItSucceeds ? detail : ActivityTrail.NoteRunCouldNotBeLaunched(scriptName, detail);
 
     /// <summary>
     /// Where a run's reader is, as its exit watcher sees it (#1100): waiting at
@@ -480,6 +513,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         reading.Ended.Set();
         process.WaitForExit(10_000);
         int exitCode = process.ExitCode ?? -1;
+        process.EndWhatIsLeft();          // of a launcher whose tree is held (#992)
         Post(() => FinishRunNumber(runNumber, exitCode));
     }
 
@@ -487,6 +521,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
     {
         process.WaitForExit(-1);          // block until the child actually exits
         int exitCode = process.ExitCode ?? -1;
+        process.EndWhatIsLeft();          // of a launcher whose tree is held (#992): what it started may have outlived it
         process.ClosePty();               // the reader reads what is left, then its end of stream finishes the run
         if (!TheOutputStaysOpenWithNothingInIt(runNumber, reading)) return;
         Post(() =>
@@ -846,6 +881,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         string heldBack = _lineBreaks.Flush();
         if (heldBack.Length > 0) ReceiveProcessedOutput(heldBack, checkForQuestion: false);
         FlushUnfinishedPreviewLine();
+        // A machine line can come without its end: ConPTY holds a line's end
+        // back until the next drawing, and there is none after a stop.
+        if (_unscannedHealthOutput is { Length: > 0 } unfinishedLine) EachLine?.Invoke(unfinishedLine);
         // A report file the line never came to read (#899 Win-19): in the
         // builds folder, outside every course, so not a course write.
         _preflightReport?.Finish();
@@ -883,6 +921,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         _endBeingTold = thisRunEnded.Task;
         try
         {
+            // Asked before the process is let go, and before IsRunning says so (#992).
+            ItsTreeHasGone = _process?.NothingIsLeft ?? true;
             IsRunning = false;
             _process?.Dispose();
             _process = null;
@@ -929,6 +969,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         }
         string heldOpen = _outputWasHeldOpen ? " (another program still held its output open)" : "";
         _outputWasHeldOpen = false;
+        if (IsRecordedOnlyIfItSucceeds && exitCode != 0) return;
         ActivityTrail.Note(ActivityTrail.Event.TaskFinished,
             $"finished {_launchedScriptName} — {outcome}{duration}{heldOpen}");
         SaveRunTranscript(outcome + duration);
@@ -1039,6 +1080,7 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             string line = _unscannedHealthOutput[..lineEnd].TrimEnd('\r');
             _unscannedHealthOutput = _unscannedHealthOutput[(lineEnd + 1)..];
+            EachLine?.Invoke(line);
             RecordHealthFinding(line);
         }
 

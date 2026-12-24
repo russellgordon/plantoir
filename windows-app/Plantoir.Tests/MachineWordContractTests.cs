@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Tests;
 
@@ -28,6 +29,9 @@ public class MachineWordContractTests
     /// </summary>
     private static readonly Dictionary<string, Func<string, string?>> Said = new()
     {
+        // #824: the username a share of unit plans asks for.
+        ["app-rules.json:credentialRequests.requests[7].explanation"] = filled =>
+            filled == CredentialRequests.UnitPlanUsername.Explanation ? null : $"CredentialRequests says \"{CredentialRequests.UnitPlanUsername.Explanation}\"",
         // #987, D22: the question before a downloaded assistant is removed.
         ["shared-rules.json:assistantModelChoice.removal.words.message"] = filled =>
             filled == AssistModelRemovalWording.Message("{size}") ? null : $"AssistModelRemovalWording says \"{AssistModelRemovalWording.Message("{size}")}\"",

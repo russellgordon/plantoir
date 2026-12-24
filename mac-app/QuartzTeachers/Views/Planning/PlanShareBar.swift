@@ -26,6 +26,9 @@ struct PlanShareBar: View {
     /// Every school year this course shares, newest first.
     @State var markers: [PlanSharing.Marker] = []
 
+    /// What a stopped share left beside a year's marker, by year (#992).
+    @State var befores: [Int: PlanShareBefore] = [:]
+
     /// Before the first share this year: protect it with a password.
     @State var protect: Bool = false
 
@@ -69,8 +72,32 @@ struct PlanShareBar: View {
         return target.isEmpty || target == "netlify"
     }
 
+    /// Earlier school years with a stopped share still to be put back and no
+    /// marker of their own, newest first.
+    var earlierYearsToPutBack: [Int] {
+        var years: [Int] = []
+        for (year, before) in befores {
+            if before.phase != .sending || year == thisYear {
+                continue
+            }
+            var hasAMarker: Bool = false
+            for marker in markers {
+                if marker.year == year {
+                    hasAMarker = true
+                }
+            }
+            if !hasAMarker {
+                years.append(year)
+            }
+        }
+        years.sort(by: >)
+        return years
+    }
+
+    /// While a share runs, or a later try puts one back by itself, nothing
+    /// here can start another.
     var isBusy: Bool {
-        return planRunner.runner.isRunning
+        return planRunner.runner.isRunning || PlanShareLaterTries.shared.courseFolder == course.directoryURL.path
     }
 
     // MARK: - Body
@@ -79,13 +106,22 @@ struct PlanShareBar: View {
         VStack(alignment: .leading, spacing: 6) {
             Divider()
             Group {
-                if let marker = current {
+                if PlanSharing.barStatus(for: current, before: befores[thisYear]) == .notPutBack {
+                    notPutBackRow(year: thisYear, marker: current)
+                } else if let marker = current {
                     sharedRow(marker)
                 } else {
                     notSharedRow
                 }
                 ForEach(earlierYears, id: \.year) { (marker: PlanSharing.Marker) in
-                    earlierRow(marker)
+                    if PlanSharing.barStatus(for: marker, before: befores[marker.year]) == .notPutBack {
+                        notPutBackRow(year: marker.year, marker: marker)
+                    } else {
+                        earlierRow(marker)
+                    }
+                }
+                ForEach(earlierYearsToPutBack, id: \.self) { (year: Int) in
+                    notPutBackRow(year: year, marker: nil)
                 }
             }
             .padding(.horizontal, 12)
@@ -101,7 +137,16 @@ struct PlanShareBar: View {
             if !isRunning {
                 planRunner.finished()
                 lookAgain()
+                PlanShareWatcher.shared.read(course)
             }
+        }
+        .onChange(of: PlanShareWatcher.shared.noticesCleared) {
+            lookAgain()
+            planRunner.lookAgain()
+        }
+        .onChange(of: PlanShareLaterTries.shared.triesEnded) {
+            lookAgain()
+            planRunner.lookAgain()
         }
         .sheet(isPresented: Binding(
             get: { planRunner.isShowingSheet },
@@ -159,6 +204,50 @@ struct PlanShareBar: View {
         return PlanSharingWording.stopTitle.replacingOccurrences(of: "{year}", with: PlanSharing.yearLabel(year))
     }
 
+    /// A stopped share Plantoir has still to put back (#992): what may be
+    /// open, Try Again, and Stop Sharing when there is an address to stop.
+    /// Nothing that shares: a share puts the stopped one back first.
+    func notPutBackRow(year: Int, marker: PlanSharing.Marker?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let marker {
+                addressRow(marker)
+            }
+            PlanShareNoticeView(
+                notice: PlanSharing.notPutBackNotice(
+                    askedForProtection: befores[year]?.askedForProtection ?? false, inTheSheet: false
+                ),
+                isBusy: isBusy,
+                tryAgain: {
+                    planRunner.putBack(
+                        course: course, folder: folder, year: year,
+                        cloudflareAccountID: AppSettings.shared.cloudflareAccountID, showsTheSheet: true
+                    )
+                }
+            )
+            if let marker {
+                HStack {
+                    Spacer()
+                    Button(PlanSharingWording.stopSharing) {
+                        markerAwaitingStop = marker
+                    }
+                    .disabled(isBusy)
+                    .accessibilityIdentifier("planShareStop")
+                }
+            }
+        }
+    }
+
+    /// After a share stopped by a power cut was put back (#992): one line,
+    /// until the next share.
+    @ViewBuilder
+    func putBackLine(year: Int) -> some View {
+        if befores[year]?.saysTheLastShareDidNotFinish == true {
+            Text(PlanSharingWording.putBackAfterStopping)
+                .font(.callout)
+                .accessibilityIdentifier("planSharePutBackLine")
+        }
+    }
+
     /// Before the first share this school year.
     var notSharedRow: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -170,6 +259,7 @@ struct PlanShareBar: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            putBackLine(year: thisYear)
             HStack(spacing: 12) {
                 Toggle(PlanSharingWording.protect, isOn: $protect)
                     .accessibilityIdentifier("planShareProtect")
@@ -187,24 +277,30 @@ struct PlanShareBar: View {
         }
     }
 
+    /// The address, and Copy Link.
+    func addressRow(_ marker: PlanSharing.Marker) -> some View {
+        HStack(spacing: 8) {
+            if let address = URL(string: marker.address) {
+                Link(marker.address, destination: address)
+                    .accessibilityIdentifier("planShareAddress")
+            } else {
+                Text(marker.address)
+            }
+            Button(PlanSharingWording.copyLink) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(marker.address, forType: .string)
+            }
+            .accessibilityIdentifier("planShareCopyLink")
+            Spacer()
+        }
+    }
+
     /// Once shared this school year.
     func sharedRow(_ marker: PlanSharing.Marker) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                if let address = URL(string: marker.address) {
-                    Link(marker.address, destination: address)
-                        .accessibilityIdentifier("planShareAddress")
-                } else {
-                    Text(marker.address)
-                }
-                Button(PlanSharingWording.copyLink) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(marker.address, forType: .string)
-                }
-                .accessibilityIdentifier("planShareCopyLink")
-                Spacer()
-            }
+            addressRow(marker)
             statusLines(marker)
+            putBackLine(year: marker.year)
             if let flood = PlanSharing.floodSentence(for: marker) {
                 Text(flood)
                     .font(.callout)
@@ -293,8 +389,8 @@ struct PlanShareBar: View {
             StatusColour.warning.sentence(PlanSharingWording.lastShareUnfinished)
                 .font(.callout)
                 .accessibilityIdentifier("planShareUnfinished")
-        case .stopping, .stopNotChecked, .stillOpen:
-            // Said by the banner (`PlanSharing.notice`), always.
+        case .stopping, .stopNotChecked, .stillOpen, .notPutBack:
+            // Said by the banner (`PlanSharing.notice`, `notPutBackRow`), always.
             EmptyView()
         case .protected:
             Text(PlanSharingWording.withPassword)
@@ -319,6 +415,7 @@ struct PlanShareBar: View {
                     || !furtherLines(for: marker).isEmpty {
                     statusLines(marker)
                 }
+                putBackLine(year: marker.year)
             }
             Spacer()
             Button(PlanSharingWording.stopSharing) {
@@ -332,7 +429,7 @@ struct PlanShareBar: View {
 
     /// Whether a Stop Sharing of this school year is running now.
     func isStopping(_ marker: PlanSharing.Marker) -> Bool {
-        return isBusy && planRunner.choice == .stop && planRunner.year == marker.year
+        return planRunner.runner.isRunning && planRunner.choice == .stop && planRunner.year == marker.year
     }
 
     func notice(for marker: PlanSharing.Marker) -> PlanSharing.Notice? {
@@ -363,6 +460,7 @@ struct PlanShareBar: View {
 
     func lookAgain() {
         markers = PlanSharing.markers(courseDirectory: course.directoryURL)
+        befores = PlanShareBefore.all(courseDirectory: course.directoryURL)
     }
 
     /// A choice. The public-address warning, when it is owed, comes after
