@@ -36,7 +36,7 @@ struct ReplaceReferenceCourseAlert: ViewModifier {
                     },
                     goAhead: {
                         nameIsTaken = nil
-                        onAnswer(.replace(folderName: shown.folderName))
+                        onAnswer(.replace(folderName: shown.folderName, folderNumber: shown.folderNumber))
                     },
                     cancel: {
                         // Only this question's own answer clears it: a

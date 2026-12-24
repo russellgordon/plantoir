@@ -93,20 +93,32 @@ question and comes back with every choice kept on Stop, and on a refused Replace
 704), and the `ReferenceShelfTests` 878 exception. Red on Windows until then:
 `ReferenceCreationTests` (the two `codeCheck` cases).
 
+## The review's fixes, for Windows too
+
+- At each press read the shelf and the folder names from the DISK. Gone since:
+  nothing to ask, go on. Arrived since: ask.
+- Replace answered, and the course in the way is not that very folder any more
+  (gone, renamed, re-filed, or replaced by another window): make nothing, stay in
+  the window, say `notTheCourseInTheWay`. All three doors, and again in the act.
+- `replacedNote`'s `{group}` is the question's own group name, a renamed no-year
+  group included. The made line after a Replace names a made group.
+- #826's engine is only on `issue/826-replace-reference-win`; find the
+  `NamedGapLedger` and `ReferenceShelfTests` entries by name, not by line.
+
 ## Set aside (not built)
 
-- Another window lands a course of the same code between the question and the
-  arrival (minutes, in the wizard): two courses could both be "ICS3U 2".
+- Another window lands a course of the same code after Keep Both is pressed and
+  before the arrival (minutes, in the wizard): two courses could both be "ICS3U 2".
 - A course with no school year reads "…already exists in Reference Courses for
   Other." The ruled words with the sidebar's own name for the group.
 
 ## Proof
 
-- `ReferenceNameIsTakenTests` (new, 9): every contract case; each window for real,
+- `ReferenceNameIsTakenTests` (new, 19): every contract case; each window for real,
   its own button then each answer, Return and Escape; one Undo step.
 - Changed: `ReferenceReplacerTests`, `ReferenceCreationTests`, `QuestionKeysTests`,
   `FactsQuestionTests`, `OlderLayoutImportTests`, `NoBackupShowsASizeTests`.
-- Must-fail rows, written and not run: `guest/mac-1002-e-keep-both-mustfail.json` (11).
+- Must-fail rows, written and not run: `guest/mac-1002-e-keep-both-mustfail.json`.
 - NOT done: a picture of the question. The picture tool found the window and could
-  not take it ("could not create image from window"), so nobody has looked at the
+  not take it, tried twice ("could not create image from window"), so nobody has looked at the
   three buttons drawn. The Help picture `replace-reference-course-1` awaits capture.

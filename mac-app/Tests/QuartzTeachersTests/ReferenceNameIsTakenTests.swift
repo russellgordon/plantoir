@@ -45,6 +45,19 @@ final class ReferenceNameIsTakenTests: XCTestCase {
     // MARK: - Setting up
 
     override func setUp() async throws {
+        try writeTheWorkingFolder()
+        _ = useThrowawayTrail(prefix: "name-is-taken-trail")
+    }
+
+    /// A fresh working folder, for the next turn of a loop.
+    func setUpAgain() throws {
+        TemporaryFolders.unlockAndRemove(rootURL)
+        ReferenceStaging.claimedStagingKeys = []
+        try writeTheWorkingFolder()
+    }
+
+    /// A course being taught, and one kept for reference this school year.
+    func writeTheWorkingFolder() throws {
         rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("name-is-taken-\(UUID().uuidString)", isDirectory: true)
         try ReferenceReplacerTests.writeCourse(
@@ -58,7 +71,6 @@ final class ReferenceNameIsTakenTests: XCTestCase {
         ).utf8).write(to: oldURL.appendingPathComponent("course_config.json"))
         ReferenceLock.lock(courseDirectory: oldURL)
         UndoJournalLocation.folderOverride = rootURL.appendingPathComponent("list", isDirectory: true)
-        _ = useThrowawayTrail(prefix: "name-is-taken-trail")
     }
 
     override func tearDown() async throws {
@@ -123,6 +135,17 @@ final class ReferenceNameIsTakenTests: XCTestCase {
     /// The question over the window's own sheet, or nil.
     func questionSheet(of screen: ScreenUnderTest) -> NSWindow? {
         return screen.window.attachedSheet?.attachedSheet
+    }
+
+    /// Whether `words` are anywhere in the window: a line of its own, or, as
+    /// beside a row of the import sheet, inside the name of the row's box.
+    func says(_ words: String, on screen: ScreenUnderTest) -> Bool {
+        for element in AccessibilityTree(ofWindowTitled: screen.window.title).elements {
+            if element.value.contains(words) || element.label.contains(words) || element.title.contains(words) {
+                return true
+            }
+        }
+        return false
     }
 
     /// Presses a button of the question that is up over the sheet, and waits
@@ -307,6 +330,26 @@ final class ReferenceNameIsTakenTests: XCTestCase {
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
     }
 
+    /// Undo and Redo of a Keep Both, twice round: the second copy goes and
+    /// comes back as "ICS3U 2", and the first is never touched.
+    func testUndoAndRedoOfKeepBothTwiceRound() throws {
+        let workspace: WorkspaceModel = workspaceShowingTheFolder()
+        let made: ReferenceCopier.Made = try ReferenceCopier.keepACopy(
+            of: try liveCourse(in: workspace), named: "\(oldFolder)-2", schoolYear: year, copyNumber: 2,
+            coursesDirectoryURL: coursesDirectoryURL
+        )
+        let workingRoot: URL = workingFolderURL
+        let journal: UndoJournal = UndoJournal(folderURL: rootURL.appendingPathComponent("list", isDirectory: true))
+        for round in 1...2 {
+            XCTAssertEqual(journal.undoNewest(resolveRoot: { _ in workingRoot }), .undone(seq: 1), "round \(round)")
+            XCTAssertFalse(namesInCourses.contains(made.folderName), "round \(round)")
+            XCTAssertEqual(journal.redoNewest(resolveRoot: { _ in workingRoot }), .redone(seq: 1), "round \(round)")
+            XCTAssertEqual(shownName(ofFolder: made.folderName), "ICS3U 2", "round \(round)")
+            XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old", "round \(round)")
+            XCTAssertEqual(shownName(ofFolder: oldFolder), "ICS3U", "round \(round)")
+        }
+    }
+
     /// Replace is refused while the course there is busy, in the sheet, and
     /// the button stays live: pressed again once it is free, Replace replaces.
     func testReplaceAtKeepACopyIsRefusedWhileBusyThenReplaces() throws {
@@ -338,34 +381,49 @@ final class ReferenceNameIsTakenTests: XCTestCase {
 
     // MARK: - Import Courses for Reference
 
-    /// The import sheet over one course from another folder. Stop, then
-    /// `answer`; handed back are the folders it said it brought in.
-    func importOneCourse(answering answer: String) throws -> [String] {
+    /// The import sheet over one course from another folder, whose pages say
+    /// "new". Its year is proposed from when those pages last changed.
+    func importScreen(made: MadeFolders, pagesLastChanged: Date? = nil) throws -> ScreenUnderTest {
         let elsewhere: URL = rootURL.appendingPathComponent("Last year").appendingPathComponent("ICS3U")
         try ReferenceReplacerTests.writeCourse(at: elsewhere, reference: false, says: "new")
         try Data("{\"course_code\": \"ICS3U\", \"section_numbers\": [1]}\n".utf8)
             .write(to: elsewhere.appendingPathComponent("course_config.json"))
+        if let pagesLastChanged {
+            for page in ["section1/index.md", "Lessons/Lesson.md"] {
+                try FileManager.default.setAttributes(
+                    [.modificationDate: pagesLastChanged], ofItemAtPath: elsewhere.appendingPathComponent(page).path
+                )
+            }
+        }
         let workspace: WorkspaceModel = workspaceShowingTheFolder()
-        let made: MadeFolders = MadeFolders()
         let sheet: ImportCoursesForReferenceSheet = ImportCoursesForReferenceSheet(chosenURL: elsewhere) { (folders: [String]) in
             made.names.append(contentsOf: folders)
         }
-        let screen: ScreenUnderTest = ScreenUnderTest(showing: sheet.environment(workspace))
+        return ScreenUnderTest(showing: sheet.environment(workspace))
+    }
+
+    /// The import sheet over one course from another folder. Stop, then
+    /// `answer`; handed back are the folders it said it brought in.
+    func importOneCourse(answering answer: String, pagesLastChanged: Date? = nil, says note: String? = nil) throws -> [String] {
+        let made: MadeFolders = MadeFolders()
+        let screen: ScreenUnderTest = try importScreen(made: made, pagesLastChanged: pagesLastChanged)
         defer { screen.close() }
         let namesBefore: [String] = namesInCourses
         screen.wait("the course was found") {
             return AccessibilityTree(ofWindowTitled: screen.window.title).elements(identifiedAs: "importButton").count == 1
         }
-        XCTAssertEqual(
-            AccessibilityTree(ofWindowTitled: screen.window.title).elements(identifiedAs: "importTrouble-ICS3U").count, 0,
-            "something is said beside the row"
-        )
+        XCTAssertFalse(says("You already have", on: screen), "something is said beside the row")
         screen.press("importButton")
         screen.answer("replaceReferenceCourseCancel")
         XCTAssertEqual(namesInCourses, namesBefore, "Stop made something")
         screen.press("importButton")
         screen.answer(answer)
         screen.wait("the import has finished") { return !made.names.isEmpty }
+        if let note {
+            screen.wait("the summary says \(note)") {
+                return says(note, on: screen)
+            }
+        }
         return made.names
     }
 
@@ -382,6 +440,171 @@ final class ReferenceNameIsTakenTests: XCTestCase {
         XCTAssertEqual(try importOneCourse(answering: "replaceReferenceCourseGoAhead"), [oldFolder])
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "new")
         XCTAssertEqual(shownName(ofFolder: oldFolder), "ICS3U")
+    }
+
+    // MARK: - A course that came or went since the window was drawn
+
+    /// The course in the way was deleted in the Finder while the window was
+    /// up. There is nothing to ask about: the copy is made, under the name
+    /// that is free again. (Before: "Only a course kept for reference can be
+    /// replaced…", at every press.)
+    func testACourseGoneFromDiskIsNotAskedAboutAtKeepACopy() throws {
+        let workspace: WorkspaceModel = workspaceShowingTheFolder()
+        let made: MadeFolders = MadeFolders()
+        let screen: ScreenUnderTest = try keepACopyScreen(workspace, made: made)
+        defer { screen.close() }
+        TemporaryFolders.unlockAndRemove(oldURL)
+
+        screen.press("keepACopyButton")
+
+        screen.wait("the sheet is gone") { return screen.window.attachedSheet == nil }
+        XCTAssertEqual(made.names, [oldFolder])
+        XCTAssertEqual(shownName(ofFolder: oldFolder), "ICS3U")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "live")
+    }
+
+    func testACourseGoneFromDiskIsNotAskedAboutAtImport() throws {
+        let made: MadeFolders = MadeFolders()
+        let screen: ScreenUnderTest = try importScreen(made: made)
+        defer { screen.close() }
+        TemporaryFolders.unlockAndRemove(oldURL)
+
+        screen.press("importButton")
+
+        screen.wait("the import has finished") { return !made.names.isEmpty }
+        XCTAssertEqual(made.names, [oldFolder])
+        XCTAssertEqual(shownName(ofFolder: oldFolder), "ICS3U")
+    }
+
+    /// Another window kept the course after this one read the folder: the
+    /// question is asked about what is on disk, not what this window listed.
+    func testACourseThatArrivedSinceIsAskedAbout() throws {
+        let aside: URL = rootURL.appendingPathComponent("aside")
+        ReferenceLock.clearLock(at: oldURL)
+        try FileManager.default.moveItem(at: oldURL, to: aside)
+        let workspace: WorkspaceModel = workspaceShowingTheFolder()
+        let made: MadeFolders = MadeFolders()
+        let screen: ScreenUnderTest = try keepACopyScreen(workspace, made: made)
+        defer { screen.close() }
+        try FileManager.default.moveItem(at: aside, to: oldURL)
+
+        screen.press("keepACopyButton")
+        screen.press("replaceReferenceCourseOtherGoAhead")
+
+        screen.wait("the sheet is gone") { return screen.window.attachedSheet == nil }
+        XCTAssertEqual(made.names, ["\(oldFolder)-2"])
+        XCTAssertEqual(shownName(ofFolder: "\(oldFolder)-2"), "ICS3U 2")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
+    }
+
+    /// The summary of an import that replaced a course names the group as
+    /// the sidebar does, also when the teacher renamed the no-year group.
+    func testTheImportSummaryNamesTheGroupAsTheTeacherDid() throws {
+        try FileManager.default.createDirectory(
+            at: coursesDirectoryURL.appendingPathComponent(".internal"), withIntermediateDirectories: true
+        )
+        try Data("{\"version\": 1, \"noYearGroupName\": \"From colleagues\"}".utf8)
+            .write(to: ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL))
+        ReferenceLock.clearLock(at: oldURL)
+        try Data((
+            "{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"kept_for_reference\": true, "
+            + "\"deploy_target\": \"local_folder\"}\n"
+        ).utf8).write(to: oldURL.appendingPathComponent("course_config.json"))
+        ReferenceLock.lock(courseDirectory: oldURL)
+
+        let folders: [String] = try importOneCourse(
+            answering: "replaceReferenceCourseGoAhead",
+            pagesLastChanged: Date(timeIntervalSince1970: 0),
+            says: ReferenceReplaceWording.replacedNote(course: "ICS3U", group: "From colleagues", folder: oldFolder)
+        )
+        XCTAssertEqual(folders, [oldFolder])
+    }
+
+    // MARK: - A course that changed while the question was up
+
+    /// What another window, or the Finder, did to the course in the way
+    /// while the question was up.
+    func changeTheCourseInTheWay(_ change: String) throws {
+        TemporaryFolders.unlockAndRemove(oldURL)
+        if change == "replaced" {
+            try ReferenceReplacerTests.writeCourse(at: oldURL, reference: true, says: "old")
+            try Data((
+                "{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"kept_for_reference\": true, "
+                + "\"reference_school_year\": \(year), \"deploy_target\": \"local_folder\"}\n"
+            ).utf8).write(to: oldURL.appendingPathComponent("course_config.json"))
+        }
+        if change == "renamed" {
+            try ReferenceReplacerTests.writeCourse(
+                at: coursesDirectoryURL.appendingPathComponent("\(oldFolder)-9"), reference: true, says: "old"
+            )
+        }
+    }
+
+    /// Whether the window says that the course asked about is no longer the
+    /// one in the way.
+    func saysItIsNotInTheWay(_ screen: ScreenUnderTest) -> Bool {
+        return says(ReferenceReplaceWording.notTheCourseInTheWay(folder: oldFolder), on: screen)
+    }
+
+    /// Replace answered about a course that is no longer that course makes
+    /// nothing, and says so (`replacing.twoAtOnce`): New Course.
+    func testReplaceOfACourseThatChangedMakesNothingInTheWizard() throws {
+        for change in ["gone", "renamed", "replaced"] {
+            try setUpAgain()
+            let workspace: WorkspaceModel = workspaceShowingTheFolder()
+            try writeAStandInSetup()
+            let creator: NewCourseCreator = NewCourseCreator()
+            let wizard: NewCourseWizardView = NewCourseWizardView(
+                creator: creator, courseCode: "ICS3U", startsForReference: true
+            )
+            let screen: ScreenUnderTest = ScreenUnderTest(showing: wizard.environment(workspace))
+            screen.press("createCourseButton")
+            screen.wait("the question is up") { return screen.window.attachedSheet != nil }
+            try changeTheCourseInTheWay(change)
+            let namesBefore: [String] = namesInCourses
+            screen.answer("replaceReferenceCourseGoAhead")
+            screen.wait("it is said, \(change)") { return saysItIsNotInTheWay(screen) }
+            screen.wait("no run is going, \(change)") { return !creator.isCreating }
+            screen.close()
+            XCTAssertNil(creator.madeReferenceFolderName, change)
+            XCTAssertEqual(namesInCourses, namesBefore, change)
+        }
+    }
+
+    /// The same, for an import of one course.
+    func testReplaceOfACourseThatChangedMakesNothingAtImport() throws {
+        for change in ["gone", "renamed", "replaced"] {
+            try setUpAgain()
+            let made: MadeFolders = MadeFolders()
+            let screen: ScreenUnderTest = try importScreen(made: made)
+            screen.press("importButton")
+            screen.wait("the question is up") { return screen.window.attachedSheet != nil }
+            try changeTheCourseInTheWay(change)
+            let namesBefore: [String] = namesInCourses
+            screen.answer("replaceReferenceCourseGoAhead")
+            screen.wait("it is said, \(change)") { return saysItIsNotInTheWay(screen) }
+            screen.close()
+            XCTAssertEqual(made.names, [], change)
+            XCTAssertEqual(namesInCourses, namesBefore, change)
+        }
+    }
+
+    /// The same, at Keep a Copy for Reference.
+    func testReplaceOfACourseThatChangedMakesNothingAtKeepACopy() throws {
+        for change in ["gone", "renamed", "replaced"] {
+            try setUpAgain()
+            let made: MadeFolders = MadeFolders()
+            let screen: ScreenUnderTest = try keepACopyScreen(workspaceShowingTheFolder(), made: made)
+            screen.press("keepACopyButton")
+            screen.wait("the question is up") { return questionSheet(of: screen) != nil }
+            try changeTheCourseInTheWay(change)
+            let namesBefore: [String] = namesInCourses
+            answerOverTheSheet("replaceReferenceCourseGoAhead", screen)
+            screen.wait("it is said, \(change)") { return saysItIsNotInTheWay(screen) }
+            screen.close()
+            XCTAssertEqual(made.names, [], change)
+            XCTAssertEqual(namesInCourses, namesBefore, change)
+        }
     }
 
     // MARK: - New Course
@@ -412,6 +635,65 @@ final class ReferenceNameIsTakenTests: XCTestCase {
         screen.answer("replaceReferenceCourseGoAhead")
         XCTAssertEqual(namesInCourses, namesBefore, "a replace that must wait began to make the course")
         XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
+    }
+
+    /// A setup that writes what the real one does, in the folder it is given.
+    func writeAStandInSetup() throws {
+        try Data("""
+        #!/bin/bash
+        while [ $# -gt 0 ]; do
+            if [ "$1" = "--reference-staging-folder" ]; then name="$2"; fi
+            shift
+        done
+        course="$(dirname "$0")/courses/$name"
+        mkdir -p "$course/section1" "$course/Lessons" "$course/Media"
+        printf -- '---\\ntitle: Front\\n---\\nnew\\n' > "$course/section1/index.md"
+        printf -- '---\\ntitle: Variables\\n---\\nA page.\\n' > "$course/Lessons/Variables.md"
+        echo "\(ReferenceCreation.pagesInstalledMarker): 1 page"
+        """.utf8).write(to: workingFolderURL.appendingPathComponent("setup.sh"))
+    }
+
+    /// Create Reference Course, then `answer`, with a stand-in setup that
+    /// writes what the real one does. Waits for the course, or for the
+    /// reason there is none, and hands back the folder it was given.
+    func createInTheWizard(answering answer: String) throws -> String? {
+        let workspace: WorkspaceModel = workspaceShowingTheFolder()
+        try writeAStandInSetup()
+        let creator: NewCourseCreator = NewCourseCreator()
+        let wizard: NewCourseWizardView = NewCourseWizardView(
+            creator: creator, courseCode: "ICS3U", startsForReference: true
+        )
+        let screen: ScreenUnderTest = ScreenUnderTest(showing: wizard.environment(workspace))
+        defer { screen.close() }
+        screen.press("createCourseButton")
+        screen.answer(answer)
+        screen.wait("the course is made, or refused") {
+            return creator.madeReferenceFolderName != nil || creator.preparationProblem != nil
+                || creator.finishingProblem != nil
+        }
+        XCTAssertNil(creator.preparationProblem)
+        XCTAssertNil(creator.finishingProblem)
+        return creator.madeReferenceFolderName
+    }
+
+    /// Keep Both pressed in the wizard makes "ICS3U 2" and leaves the first.
+    func testKeepBothPressedInTheWizard() throws {
+        XCTAssertEqual(try createInTheWizard(answering: "replaceReferenceCourseOtherGoAhead"), "\(oldFolder)-2")
+        XCTAssertEqual(shownName(ofFolder: "\(oldFolder)-2"), "ICS3U 2")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
+        XCTAssertEqual(try steps(), 1)
+    }
+
+    /// Replace pressed in the wizard puts the new course in the old one's
+    /// place, once that one is backed up.
+    func testReplacePressedInTheWizard() throws {
+        XCTAssertEqual(try createInTheWizard(answering: "replaceReferenceCourseGoAhead"), oldFolder)
+        XCTAssertEqual(shownName(ofFolder: oldFolder), "ICS3U")
+        XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "new")
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: coursesDirectoryURL.appendingPathComponent("_backups/\(oldFolder)").path
+        ), "no backup was made")
+        XCTAssertEqual(try steps(), 1)
     }
 
     /// Keep Both in the wizard, in a group the teacher made: the new course

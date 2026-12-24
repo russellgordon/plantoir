@@ -151,29 +151,38 @@ enum ReferenceImporter {
             // course that cannot be filed is refused with a sentence, and the
             // rest of the run carries on. The teacher's answer is what lets a
             // course in past it (#1002): Keep Both, with a number of its own,
-            // or a replace, and only of the course the rule names (#572).
+            // or a replace, and only of the course the question was about
+            // (#572): when that is not the one in the way any more, nothing
+            // is made.
             var replacing: ReferenceReplacer.Asked?
             var copyNumber: Int?
             if request.answer == .keepBoth {
                 copyNumber = ReferenceCourseRule.copyNumberForAnArrival(
                     ofCode: displayCode, in: ReferenceShelf.Place.forYear(request.schoolYear), among: shelved
                 )
-            } else if let trouble = ReferenceCourseRule.trouble(
-                placing: displayCode, inYear: request.schoolYear, among: shelved
-            ) {
+            } else if case .replace(let askedFolder, let askedNumber) = request.answer {
                 let inTheWay: ReferenceCourseRule.Shelved? = ReferenceCourseRule.courseInTheWay(
                     placing: displayCode, inYear: request.schoolYear, among: shelved
                 )
-                if let inTheWay, request.answer == .replace(folderName: inTheWay.folderName) {
-                    replacing = ReferenceReplacer.Asked(
-                        folderName: inTheWay.folderName,
-                        source: "a course imported from \(sourceFolderURL.lastPathComponent)"
-                    )
-                } else {
-                    ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: trouble.sentence)
-                    outcomes.append(.notImported(course: displayCode, reason: trouble.sentence))
+                if !ReferenceReplacer.isStillInTheWay(
+                    folderName: askedFolder, folderNumber: askedNumber,
+                    inTheWayNow: inTheWay?.folderName, coursesDirectoryURL: coursesDirectoryURL
+                ) {
+                    let reason: String = ReferenceReplaceWording.notTheCourseInTheWay(folder: askedFolder)
+                    ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: reason)
+                    outcomes.append(.notImported(course: displayCode, reason: reason))
                     continue
                 }
+                replacing = ReferenceReplacer.Asked(
+                    folderName: askedFolder,
+                    source: "a course imported from \(sourceFolderURL.lastPathComponent)"
+                )
+            } else if let trouble = ReferenceCourseRule.trouble(
+                placing: displayCode, inYear: request.schoolYear, among: shelved
+            ) {
+                ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: trouble.sentence)
+                outcomes.append(.notImported(course: displayCode, reason: trouble.sentence))
+                continue
             }
 
             var folderName: String = ReferenceCourseRule.proposedFolderName(

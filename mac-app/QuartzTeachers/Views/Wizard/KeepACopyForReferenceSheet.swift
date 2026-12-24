@@ -78,16 +78,6 @@ struct KeepACopyForReferenceSheet: View {
         return entryProblem ?? replaceProblem
     }
 
-    /// The course on the shelf whose name the copy would take in the chosen
-    /// year, and the name it would have beside it, or nil.
-    var takenName: ReferenceCourseRule.TakenName? {
-        return ReferenceCourseRule.takenName(
-            placing: course.displayCode,
-            in: ReferenceShelf.Place.forYear(schoolYear),
-            among: workspace.shelvedReferenceCourses(on: today)
-        )
-    }
-
     var existingFolderNames: [String] {
         var names: [String] = []
         for candidate in workspace.courses {
@@ -177,8 +167,8 @@ struct KeepACopyForReferenceSheet: View {
             switch answer {
             case .keepBoth:
                 keepACopy(besideTheOther: true)
-            case .replace(let folderName):
-                keepACopy(replacing: folderName)
+            case .replace(let folderName, let folderNumber):
+                keepACopy(replacing: folderName, folderNumber: folderNumber)
             }
         }
         .onAppear {
@@ -210,6 +200,17 @@ struct KeepACopyForReferenceSheet: View {
         return ReferenceWording.keepACopyLeavesAddOnsBehind(course: course)
     }
 
+    /// The course on the shelf whose name the copy would take in the chosen
+    /// year, and the name it would have beside it, or nil. Read from the
+    /// disk, so asked only when a button is pressed.
+    func takenName(in coursesDirectoryURL: URL) -> ReferenceCourseRule.TakenName? {
+        return ReferenceCourseRule.takenName(
+            placing: course.displayCode,
+            in: ReferenceShelf.Place.forYear(schoolYear),
+            among: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL, on: today)
+        )
+    }
+
     func proposedFolderName() -> String {
         return ReferenceCourseRule.proposedFolderName(
             forCode: course.displayCode,
@@ -225,35 +226,44 @@ struct KeepACopyForReferenceSheet: View {
         guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
             return
         }
-        guard let taken = takenName else {
+        if folderName == proposedFolderName() {
+            // The name proposed, not one the teacher typed: proposed again
+            // from the folders that are there now.
+            folderName = ReferenceCourseRule.proposedFolderName(
+                forCode: course.displayCode,
+                schoolYear: schoolYear,
+                existingFolderNames: ReferenceShelfStore.folderNamesOnDisk(inCoursesDirectory: coursesDirectoryURL)
+            )
+        }
+        guard let taken = takenName(in: coursesDirectoryURL) else {
             keepACopy(besideTheOther: false)
             return
         }
         Task { @MainActor in
-            let asking: ReferenceReplacer.Asking = await ReferenceReplacer.question(
+            guard let question = await ReferenceReplacer.question(
                 about: taken, coursesDirectoryURL: coursesDirectoryURL
-            )
-            switch asking {
-            case .refused(let sentence):
-                replaceProblem = sentence
-            case .ask(let question):
-                nameIsTaken = question
+            ) else {
+                keepACopy(besideTheOther: false)
+                return
             }
+            nameIsTaken = question
         }
     }
 
     /// The copy, made in place of the course on the shelf the question was
     /// about (#572). The sheet stays up while the old course is backed up,
     /// and says why if it was not replaced.
-    func keepACopy(replacing folderName: String) {
+    func keepACopy(replacing folderName: String, folderNumber: UInt64?) {
         guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
             return
         }
         let world: ReferenceReplacer.World = ReferenceReplacer.World(obsidianOpening: workspace.obsidianOpening)
         if let refusal = ReferenceReplacer.refusal(
-            toReplace: folderName, coursesDirectoryURL: coursesDirectoryURL, world: world
+            toReplace: folderName, folderNumber: folderNumber,
+            inTheWayNow: takenName(in: coursesDirectoryURL),
+            coursesDirectoryURL: coursesDirectoryURL, world: world
         ) {
-            replaceProblem = refusal.localizedDescription
+            replaceProblem = refusal
             return
         }
         isCopying = true
@@ -264,7 +274,7 @@ struct KeepACopyForReferenceSheet: View {
                     replacing: folderName,
                     schoolYear: schoolYear,
                     coursesDirectoryURL: coursesDirectoryURL,
-                    shelved: workspace.shelvedReferenceCourses(on: today),
+                    shelved: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL, on: today),
                     world: world
                 )
                 dismiss()
@@ -287,7 +297,7 @@ struct KeepACopyForReferenceSheet: View {
             copyNumber = ReferenceCourseRule.copyNumberForAnArrival(
                 ofCode: course.displayCode,
                 in: ReferenceShelf.Place.forYear(schoolYear),
-                among: workspace.shelvedReferenceCourses(on: today)
+                among: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL, on: today)
             )
         }
         isCopying = true

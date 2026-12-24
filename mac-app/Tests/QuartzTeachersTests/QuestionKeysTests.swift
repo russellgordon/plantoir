@@ -413,7 +413,7 @@ final class QuestionKeysTests: XCTestCase {
         // MARK: - Stored properties
 
         @State var nameIsTaken: ReferenceReplacer.NameIsTaken? = ReferenceReplacer.NameIsTaken(
-            folderName: "EXC2O", question: QuestionKeysTests.replaceQuestion()
+            folderName: "EXC2O", folderNumber: nil, question: QuestionKeysTests.replaceQuestion()
         )
 
         let replaced: Answers

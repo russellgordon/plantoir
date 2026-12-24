@@ -203,13 +203,11 @@ final class ReferenceReplacerTests: XCTestCase {
     /// contract's order, with three buttons in the order drawn (#1002).
     func testTheQuestionNamesTheCourseItsBackupAndWhatKeepBothAdds() async throws {
         try prepareWorkingFolder()
-        let asking: ReferenceReplacer.Asking = await ReferenceReplacer.question(
+        let asked: ReferenceReplacer.NameIsTaken? = await ReferenceReplacer.question(
             about: ReferenceCourseRule.TakenName(folderName: "ICS3U-2025", keepBothAdds: "ICS3U 2"),
             coursesDirectoryURL: coursesDirectoryURL
         )
-        guard case .ask(let taken) = asking else {
-            return XCTFail("Nothing was asked: \(asking)")
-        }
+        let taken: ReferenceReplacer.NameIsTaken = try XCTUnwrap(asked, "Nothing was asked")
         XCTAssertEqual(
             taken.question.title,
             "A course named “ICS3U” already exists in Reference Courses for 2025–26. "
@@ -229,11 +227,11 @@ final class ReferenceReplacerTests: XCTestCase {
         XCTAssertEqual(taken.question.cancel, "Stop")
         XCTAssertEqual(taken.question.action, "Replace")
 
-        let live: ReferenceReplacer.Asking = await ReferenceReplacer.question(
+        let live: ReferenceReplacer.NameIsTaken? = await ReferenceReplacer.question(
             about: ReferenceCourseRule.TakenName(folderName: "ICS3U", keepBothAdds: "ICS3U 2"),
             coursesDirectoryURL: coursesDirectoryURL
         )
-        XCTAssertEqual(live, .refused(ReferenceReplaceWording.notOnTheShelf(course: "ICS3U")))
+        XCTAssertNil(live, "a course being taught is not in the way")
     }
 
     /// With no day to say, the "Kept on" row is absent, never blank (#834).
@@ -816,13 +814,11 @@ final class ReferenceReplacerTests: XCTestCase {
             + "\"placements\": {\"ICS3U-2025\": \"g-00000001\"}}"
         ).utf8).write(to: ReferenceShelfStore.fileURL(inCoursesDirectory: coursesDirectoryURL))
 
-        let asking: ReferenceReplacer.Asking = await ReferenceReplacer.question(
+        let asked: ReferenceReplacer.NameIsTaken? = await ReferenceReplacer.question(
             about: ReferenceCourseRule.TakenName(folderName: "ICS3U-2025", keepBothAdds: "ICS3U 2"),
             coursesDirectoryURL: coursesDirectoryURL
         )
-        guard case .ask(let taken) = asking else {
-            return XCTFail("Nothing was asked: \(asking)")
-        }
+        let taken: ReferenceReplacer.NameIsTaken = try XCTUnwrap(asked, "Nothing was asked")
         XCTAssertEqual(
             taken.question.title, ReferenceReplaceWording.title(course: "ICS3U", group: "From colleagues")
         )
@@ -852,6 +848,28 @@ final class ReferenceReplacerTests: XCTestCase {
         ).arrangement
         XCTAssertEqual(arrangement.placements["ICS3U-2025"], "g-00000001", "The replacement left the group.")
         XCTAssertTrue(trail.contains("(ICS3U, From colleagues)"), trail)
+        XCTAssertTrue(
+            trail.contains("from the ready-made pages written for it, in the group \"From colleagues\""),
+            "the made line leaves out the group: \(trail)"
+        )
+    }
+
+    /// Replace answered, and nothing of that name in the way any more: the
+    /// wizard's act makes nothing rather than an ordinary course
+    /// (`replacing.twoAtOnce`).
+    func testTheWizardsActMakesNothingWhenTheCourseInTheWayHasGone() throws {
+        try prepareWorkingFolder()
+        let before: [String] = try FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path).sorted()
+        XCTAssertThrowsError(try ReferenceCreation.prepare(
+            configuration: ["course_code": "ICS3U", "section_numbers": [1]], schoolYear: 2025,
+            coursesDirectoryURL: coursesDirectoryURL, existingFolderNames: ["ICS3U"], shelved: [],
+            answer: .replace(folderName: "ICS3U-2025")
+        )) { error in
+            XCTAssertEqual(
+                error.localizedDescription, ReferenceReplaceWording.notTheCourseInTheWay(folder: "ICS3U-2025")
+            )
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path).sorted(), before)
     }
 
     /// An import of one course replaces only the course it was told to; the
@@ -882,6 +900,16 @@ final class ReferenceReplacerTests: XCTestCase {
             }
             XCTAssertEqual(ReferenceReplacerTests.whatItSays(oldURL), "old")
         }
+
+        // Nothing in the way any more: Replace still makes nothing.
+        let gone: [ReferenceImporter.Outcome] = await ReferenceImporter.importCourses(
+            [ReferenceImporter.Request(course: row, schoolYear: 2025, answer: .replace(folderName: "ICS3U-2024"))],
+            into: coursesDirectoryURL, existingFolderNames: ["ICS3U"], alreadyShelved: [],
+            from: source.rootURL, replaceWorld: ReferenceReplacerTests.quietWorld(), progress: { _ in }
+        )
+        XCTAssertEqual(gone, [.notImported(
+            course: "ICS3U", reason: ReferenceReplaceWording.notTheCourseInTheWay(folder: "ICS3U-2024")
+        )])
 
         let results: [ReferenceImporter.Outcome] = await ReferenceImporter.importCourses(
             [ReferenceImporter.Request(course: row, schoolYear: 2025, answer: .replace(folderName: "ICS3U-2025"))],

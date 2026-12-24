@@ -355,6 +355,26 @@ final class UndoReplaceReferenceStepTests: XCTestCase {
         XCTAssertEqual(backups().count, 1, "the backup stays in Backups")
     }
 
+    /// Undo and Redo, twice round: each time the place holds one whole locked
+    /// course, and nothing piles up beside it or in Backups (#1002).
+    func testUndoAndRedoTwiceRound() async throws {
+        try await replace()
+        for round in 1...2 {
+            XCTAssertTrue(isUndone(undo()), "Undo, round \(round)")
+            try lockAfterTheMove()
+            XCTAssertEqual(whatThePlaceHolds(), "old", "round \(round)")
+            XCTAssertTrue(everyPageIsLocked(oldURL), "the old course is locked, round \(round)")
+            XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "after Undo, round \(round)")
+
+            XCTAssertTrue(isRedone(redo()), "Redo, round \(round)")
+            try lockAfterTheMove()
+            XCTAssertEqual(whatThePlaceHolds(), "new", "round \(round)")
+            XCTAssertTrue(everyPageIsLocked(oldURL), "the new course is locked, round \(round)")
+            XCTAssertEqual(coursesFolderNames(), ["ICS3U", "ICS3U-2025"], "after Redo, round \(round)")
+        }
+        XCTAssertEqual(backups().count, 1, "the one backup stays in Backups")
+    }
+
     // MARK: - Functions: 5, the new course changed since
 
     /// 5. A page added to the new course after Replace (in Obsidian, say):

@@ -276,8 +276,11 @@ enum ReferenceReplacer {
 
         // MARK: - Stored properties
 
-        /// The folder of the course already there.
+        /// The folder of the course already there, and the file system's own
+        /// number for it: a course another window puts in its place while
+        /// the question is up has the same name and another number.
         let folderName: String
+        let folderNumber: UInt64?
 
         /// What the sheet asks: the title, one sentence, the facts as rows,
         /// and the three buttons.
@@ -295,17 +298,9 @@ enum ReferenceReplacer {
     enum Answer: Equatable {
         /// It arrives beside the one already there, as "ICS3U 2".
         case keepBoth
-        /// It takes the place of the course in that folder.
-        case replace(folderName: String)
-    }
-
-    /// What pressing a door's own button comes to when the name is taken.
-    enum Asking: Equatable {
-        /// The question, to be answered.
-        case ask(NameIsTaken)
-        /// The course went from the shelf since the window was drawn: the
-        /// sentence the door shows.
-        case refused(String)
+        /// It takes the place of the course in that folder, and of that very
+        /// folder when its number is known (`NameIsTaken.folderNumber`).
+        case replace(folderName: String, folderNumber: UInt64? = nil)
     }
 
     /// What a sweep did about one leftover aside folder.
@@ -466,9 +461,67 @@ enum ReferenceReplacer {
         return ReferenceShelf.title(of: place, in: arrangement)
     }
 
-    /// Why that course cannot be replaced right now, or nil — asked by a
-    /// door when Replace is chosen, BEFORE the new course is made, so a teacher is not kept waiting
-    /// for a course that would then be refused. The act asks it all again.
+    /// The name of the group the course in that folder sits in, as the shelf
+    /// names it, or nil when it is not on the shelf.
+    static func groupLabel(ofFolder folderName: String, coursesDirectoryURL: URL) -> String? {
+        guard let course = ReferenceReplacer.courseOnTheShelf(
+            folderName: folderName, coursesDirectoryURL: coursesDirectoryURL
+        ) else {
+            return nil
+        }
+        return ReferenceReplacer.groupLabel(for: course, coursesDirectoryURL: coursesDirectoryURL)
+    }
+
+    /// The file system's own number for a folder, or nil when it is not there.
+    static func folderNumber(of folderURL: URL) -> UInt64? {
+        let attributes: [FileAttributeKey: Any]? = try? FileManager.default.attributesOfItem(atPath: folderURL.path)
+        return (attributes?[.systemFileNumber] as? NSNumber)?.uint64Value
+    }
+
+    /// Whether the course the teacher answered Replace about is still the one
+    /// in the way (`replacing.twoAtOnce`): not gone, renamed, moved to another
+    /// group, or replaced by another window since. When it is not, nothing is
+    /// made, and the sentence is `notTheCourseInTheWay`.
+    static func isStillInTheWay(
+        folderName: String,
+        folderNumber: UInt64?,
+        inTheWayNow: String?,
+        coursesDirectoryURL: URL
+    ) -> Bool {
+        if inTheWayNow != folderName {
+            return false
+        }
+        guard let folderNumber else {
+            return true
+        }
+        let folderURL: URL = coursesDirectoryURL.appendingPathComponent(folderName)
+        return ReferenceReplacer.folderNumber(of: folderURL) == folderNumber
+    }
+
+    /// Why a window that was answered Replace cannot go ahead, or nil, asked
+    /// BEFORE anything is made so the teacher is still in that window.
+    static func refusal(
+        toReplace folderName: String,
+        folderNumber: UInt64?,
+        inTheWayNow: ReferenceCourseRule.TakenName?,
+        coursesDirectoryURL: URL,
+        world: World
+    ) -> String? {
+        if !ReferenceReplacer.isStillInTheWay(
+            folderName: folderName, folderNumber: folderNumber,
+            inTheWayNow: inTheWayNow?.folderName, coursesDirectoryURL: coursesDirectoryURL
+        ) {
+            return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
+        }
+        return ReferenceReplacer.refusal(
+            toReplace: folderName, coursesDirectoryURL: coursesDirectoryURL, world: world
+        )?.localizedDescription
+    }
+
+    /// Why that course cannot be replaced right now, or nil: asked when
+    /// Replace is chosen, before the new course is made, so a teacher is not
+    /// kept waiting for a course that would then be refused. The act asks it
+    /// all again.
     static func refusal(
         toReplace folderName: String,
         coursesDirectoryURL: URL,
@@ -499,16 +552,20 @@ enum ReferenceReplacer {
     /// Asked whatever the course there is doing: only Replace is refused while
     /// it is previewing or open in Obsidian (`refusal`), once it is chosen.
     /// The walk that counts the pages runs off the main actor.
+    ///
+    /// Nil when that course is no longer on the shelf: nothing is in the way,
+    /// so there is nothing to ask.
     static func question(
         about taken: ReferenceCourseRule.TakenName,
         coursesDirectoryURL: URL
-    ) async -> Asking {
+    ) async -> NameIsTaken? {
         let folderName: String = taken.folderName
         guard let old = ReferenceReplacer.courseOnTheShelf(
             folderName: folderName, coursesDirectoryURL: coursesDirectoryURL
         ) else {
-            return .refused(ReferenceReplaceWording.notOnTheShelf(course: folderName))
+            return nil
         }
+        let folderNumber: UInt64? = ReferenceReplacer.folderNumber(of: old.directoryURL)
         let course: String = old.displayCode
         let group: String = ReferenceReplacer.groupLabel(for: old, coursesDirectoryURL: coursesDirectoryURL)
         let counted: (files: Int, pages: Int, bytes: Int64) = await ReferenceReplacer.counting(
@@ -538,7 +595,7 @@ enum ReferenceReplacer {
             otherAction: ReferenceReplaceWording.keepBothButton,
             otherActionLeads: true
         )
-        return .ask(NameIsTaken(folderName: folderName, question: question))
+        return NameIsTaken(folderName: folderName, folderNumber: folderNumber, question: question)
     }
 
     /// How many files and pages the course holds, and how large it is, by

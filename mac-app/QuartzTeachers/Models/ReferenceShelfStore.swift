@@ -1034,6 +1034,45 @@ nonisolated enum ReferenceShelfStore {
         return result
     }
 
+    /// The shelf as the folder holds it NOW, whatever a window last listed:
+    /// what the three doors ask about, and act on, when their own button is
+    /// pressed (#1002). Another window, or the Finder, may have added or
+    /// removed a course since.
+    @MainActor
+    static func shelvedOnDisk(
+        inCoursesDirectory coursesDirectoryURL: URL,
+        on day: CalendarDay = CalendarDay.today()
+    ) -> [ReferenceCourseRule.Shelved] {
+        var entries: [ReferenceShelf.Entry] = []
+        for name in ReferenceShelfStore.folderNamesOnDisk(inCoursesDirectory: coursesDirectoryURL) {
+            guard let course = ReferenceReplacer.courseOnTheShelf(
+                folderName: name, coursesDirectoryURL: coursesDirectoryURL
+            ) else {
+                continue
+            }
+            entries.append(ReferenceShelf.Entry(
+                folderName: name, displayCode: course.displayCode, schoolYear: course.schoolYear(on: day)
+            ))
+        }
+        let arrangement: ReferenceShelf.Arrangement = ReferenceShelfStore.read(
+            inCoursesDirectory: coursesDirectoryURL
+        ).arrangement
+        return ReferenceShelfStore.shelved(entries, in: arrangement)
+    }
+
+    /// The names inside `courses` that a new course folder cannot take,
+    /// hidden ones left out.
+    static func folderNamesOnDisk(inCoursesDirectory coursesDirectoryURL: URL) -> [String] {
+        let found: [String]? = try? FileManager.default.contentsOfDirectory(atPath: coursesDirectoryURL.path)
+        var names: [String] = []
+        for name in found ?? [] {
+            if !name.hasPrefix(".") {
+                names.append(name)
+            }
+        }
+        return names.sorted()
+    }
+
     /// `shelved` with one course's made group changed.
     static func replacing(
         _ folderName: String,
