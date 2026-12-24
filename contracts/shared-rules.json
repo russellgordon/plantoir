@@ -1464,6 +1464,16 @@
         "why": "#709. 'I stopped sharing and my colleague can still open it' is answerable only if the trail says whether the delete worked."
       },
       {
+        "event": "get ready now pressed",
+        "carries": "the course and the section, after the course's own prefix; whether it was Get Ready Now or Try Again",
+        "line": "asked Plantoir to get ready for the next scheduled deploy ({button})",
+        "why": "Added with #836. How it ended is the background warm-up's own finished or did not finish line, since it is the same work.",
+        "appliesOn": [
+          "mac"
+        ],
+        "appliesOnWhy": "firstScheduledDeployAfterAnUpdate.appliesOnWhy: Windows is measured first."
+      },
+      {
         "event": "scheduled deploy got its folder ready",
         "carries": "the course and the section, after the course's own prefix ({course}/{section} · ); which case of scheduledRunGetsItsFolderReady.cases it was (the line key); how many files were brought up to date and how many seconds the copy took; whether that means the website builder is built again; for a copy that could not finish, how many files failed and the first one with its error; and how long the run waited for another program's copy of the tools, with that program's process id. Never a path: the working folder is the course's.",
         "lines": {
@@ -47549,6 +47559,194 @@
         "given": {"isAWorkingFolder": true, "appCarriesTheTools": true, "launchersRefreshed": 0, "launchersFailed": 0, "toolsChanged": 0, "toolsFailed": 2, "waitedFor": 4711, "waitedSeconds": 300, "stoppedWaiting": true},
         "expect": {"goesAhead": true, "line": "couldNotFinish", "saysItWaited": false, "saysItStoppedWaiting": true, "saysTheBuilderIsBuiltAgain": false}
       }
+    ]
+  },
+  "firstScheduledDeployAfterAnUpdate": {
+    "note": "GitHub #836. The first scheduled deploy after an update builds the website builder again, so the website is up a minute or two later than set. The teacher is told in three places: above the section's website beforehand, in the same place while the run gets ready, and in the finished run's own notice. Words and places: Russell's rulings of 2026-11-13 (three places, Get Ready Now) and 154 (prototype page five, section F).",
+    "rule": "The line is there exactly when the next scheduled deploy will have to get the website builder ready first, and goes the moment that is no longer true. It is worked out from the builder's name for the recipe this Plantoir carries against the name in getting-ready/ready-for.txt (app-rules.json -> builderWarmUp.record), never from a date or a timer. The folder's own tools are not asked about: the run brings them up to this Plantoir's before it starts (scheduledRunGetsItsFolderReady), so this Plantoir's recipe is the one it will use.",
+    "appliesOn": [
+      "mac"
+    ],
+    "appliesOnWhy": "UNTIL MEASURED: Windows builds natively and has no website builder to get ready, so its first deploy after an update should be only seconds longer. A clerk measures it on a VM first (#836, B1w). Ten seconds or less: Windows says nothing, for good. More: Windows says the same words by the same rule, with 'the tools are copied' in the builder's place, and this becomes both platforms.",
+    "facts": {
+      "deployIsSet": "later: this section has a deploy set in this working folder whose moment has not come. itsMomentHasCome: it has a job whose moment has come, which is a run at work or one about to clear itself away. no: neither.",
+      "anotherProgramIsDeployingTheSection": "Another program holds a live publish lease on the section (workLeases). With itsMomentHasCome, that is the scheduled run.",
+      "builder": "notKnownYet: Plantoir has not worked out its recipe's name yet. ready: the record holds that name. gettingReadyByItself: the background warm-up is running. gettingReadyForTheTeacher: Get Ready Now (or Try Again) was pressed and is running. notReady: not recorded, and nothing is running (offline, Low Data Mode, or the background warm-up did not finish). couldNotFinish: the teacher's own Get Ready Now did not finish."
+    },
+    "cases": [
+      {
+        "name": "nothing is set",
+        "given": {
+          "deployIsSet": "no",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "notReady"
+        },
+        "expect": "nothing"
+      },
+      {
+        "name": "a deploy is set and the builder is ready",
+        "given": {
+          "deployIsSet": "later",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "ready"
+        },
+        "expect": "nothing"
+      },
+      {
+        "name": "a deploy is set and the builder is not ready",
+        "given": {
+          "deployIsSet": "later",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "notReady"
+        },
+        "expect": "before"
+      },
+      {
+        "name": "not worked out yet: nothing is claimed",
+        "given": {
+          "deployIsSet": "later",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "notKnownYet"
+        },
+        "expect": "nothing"
+      },
+      {
+        "name": "Plantoir is already getting ready by itself",
+        "given": {
+          "deployIsSet": "later",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "gettingReadyByItself"
+        },
+        "expect": "nothing"
+      },
+      {
+        "name": "Get Ready Now was pressed",
+        "given": {
+          "deployIsSet": "later",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "gettingReadyForTheTeacher"
+        },
+        "expect": "gettingReady"
+      },
+      {
+        "name": "Get Ready Now could not finish",
+        "given": {
+          "deployIsSet": "later",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "couldNotFinish"
+        },
+        "expect": "couldNotFinish"
+      },
+      {
+        "name": "it could not finish, and the deploy was then cancelled",
+        "given": {
+          "deployIsSet": "no",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "couldNotFinish"
+        },
+        "expect": "nothing"
+      },
+      {
+        "name": "the scheduled deploy is running and the builder is not ready",
+        "given": {
+          "deployIsSet": "itsMomentHasCome",
+          "anotherProgramIsDeployingTheSection": true,
+          "builder": "notReady"
+        },
+        "expect": "whileItRuns"
+      },
+      {
+        "name": "the scheduled deploy is running and waits for Plantoir's own getting ready",
+        "given": {
+          "deployIsSet": "itsMomentHasCome",
+          "anotherProgramIsDeployingTheSection": true,
+          "builder": "gettingReadyByItself"
+        },
+        "expect": "whileItRuns"
+      },
+      {
+        "name": "the scheduled deploy is running and the builder is ready",
+        "given": {
+          "deployIsSet": "itsMomentHasCome",
+          "anotherProgramIsDeployingTheSection": true,
+          "builder": "ready"
+        },
+        "expect": "nothing"
+      },
+      {
+        "name": "the scheduled deploy's moment came and nothing is deploying",
+        "given": {
+          "deployIsSet": "itsMomentHasCome",
+          "anotherProgramIsDeployingTheSection": false,
+          "builder": "notReady"
+        },
+        "expect": "nothing"
+      },
+      {
+        "name": "another program deploys the section by hand before the set moment",
+        "given": {
+          "deployIsSet": "later",
+          "anotherProgramIsDeployingTheSection": true,
+          "builder": "notReady"
+        },
+        "expect": "before"
+      }
+    ],
+    "wording": {
+      "before": "The next scheduled deploy will take up to two minutes longer, because Plantoir was updated.",
+      "getReadyNowButton": "Get Ready Now",
+      "gettingReady": "Getting ready for the next scheduled deploy…",
+      "couldNotFinish": "Plantoir could not finish getting ready.",
+      "couldNotFinishWhatToDo": "Check that this computer is online, then try again. The scheduled deploy will still run.",
+      "tryAgainButton": "Try Again",
+      "whileItRuns": "Getting the website builder ready for this version of Plantoir. The scheduled deploy will continue when it is done.",
+      "afterwards": "It took {time} longer because Plantoir had been updated."
+    },
+    "where": "Above the section's website, where a stopped scheduled deploy is told. before: grey, with a clock and Get Ready Now. gettingReady: a spinner and no button; Preview and Deploy still work. couldNotFinish: the warning symbol and Try Again. whileItRuns: a spinner; Deploy is grey, as during any scheduled deploy. afterwards: one sentence added to the finished run's notice (scheduledPublishStopped.sentences.succeeded), in the section only: the system notification keeps today's words.",
+    "getReadyNow": "The background warm-up's own route (app-rules.json -> builderWarmUp.launcher), never a second one. It does not ask about the network first: the teacher asked, and the run itself says whether it could.",
+    "theTime": {
+      "note": "What the run measured: the seconds its copy of the tools took, when it changed anything, plus the seconds each launcher in the run said the website builder took to build (marker). Rounded DOWN, so it never says more than was measured. Under ten seconds nothing is said. Waiting for other work and starting the builder are not counted: they happen without an update too.",
+      "marker": {
+        "prefix": "PLANTOIR_BUILDER_BUILT:",
+        "shape": "PLANTOIR_BUILDER_BUILT: <seconds>",
+        "why": "Printed by every launcher after it built the website builder, read by the run from its own log, and kept out of the console a teacher reads."
+      },
+      "record": "The succeeded record's third line, 'longer <seconds>', added by the run itself with the record's own moment kept.",
+      "cases": [
+        {
+          "seconds": 0,
+          "expect": null
+        },
+        {
+          "seconds": 9.9,
+          "expect": null
+        },
+        {
+          "seconds": 10,
+          "expect": "10 seconds"
+        },
+        {
+          "seconds": 59.9,
+          "expect": "59 seconds"
+        },
+        {
+          "seconds": 60,
+          "expect": "1 minute"
+        },
+        {
+          "seconds": 119,
+          "expect": "1 minute"
+        },
+        {
+          "seconds": 120,
+          "expect": "2 minutes"
+        }
+      ]
+    },
+    "rejected": [
+      "Saying it from the version number: a release that changes no recipe builds nothing.",
+      "Keeping the record in the app alone: a preview, the assistant's server and a scheduled run all get the builder ready, and the launchers are where every path meets.",
+      "Showing the line while the background warm-up runs: it would appear for a minute after most updates (ruling 154)."
     ]
   },
   "deployedFolderInBrowser": {
