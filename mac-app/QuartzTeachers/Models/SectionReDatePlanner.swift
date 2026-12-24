@@ -345,7 +345,7 @@ enum SectionReDatePlanner {
         // cannot be read stops it with nothing changed: `StoppedAfterWriting`
         // is no longer thrown from here.
         if outerStep == nil {
-            try await step.makeOffTheMainActor()
+            try await step.makeTryingAgain()
             if let repointed = SectionIndexPointer.repointIndex(forSection: sectionNumber, in: course) {
                 saved.append(repointed)
             }

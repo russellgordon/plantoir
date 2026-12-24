@@ -286,7 +286,7 @@ public sealed partial class AssistWorkspace
         // The Section menu's kind of copy (#1079's rider; the mac's pm-8 saves
         // BackupOccasion.menu(sectionNumber:inMenu: .section)): a fresh one at every
         // Publish, named and recorded as the Section menu's, never an assistant chat's.
-        try { MenuBackup(course, section, SubjectMenuLayout.Menu.Section); }
+        try { MenuCopy(course, section, SubjectMenuLayout.Menu.Section); }
         catch (AssistRefusal) { throw; }
         catch (Exception error) { throw new AssistRefusal(NothingWasChangedForACopy(error)); }
         using var recording = UndoHistory.Record(_undo, $"published pages that links lead to in {course.Code} Section {section}");
@@ -299,7 +299,7 @@ public sealed partial class AssistWorkspace
             // (the mac's catch around planning, AssistToolRefusal.unreadablePage).
             throw RefusalForAPressThatStopped(error, sheet, planning: true);
         }
-        try { MakeTheUndoStep(step); }
+        try { MakeTheUndoStep(step, tryingAgain: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw RefusalForAPressThatStopped(error, sheet, planning: false);
@@ -343,7 +343,9 @@ public sealed partial class AssistWorkspace
             if (refusal.Kind == UndoRefusalKind.CannotTellNow && UndoCurrent.Read(full) is UndoCurrent.CannotReadNow)
                 return new AssistRefusal(UnreadablePage(course.Code));
         }
-        return new AssistRefusal(NothingWasChanged(error));
+        // Every page put back: the page in the way, with Try Again (#1068).
+        var ticked = new SaveThatStopped.Change.Published(new SaveThatStopped.WhatWasAsked(SaveThatStopped.PagesYouTicked, true));
+        return RefusalForASaveThatStopped(error, ticked, LinksChecklistWording.PagesYouTicked, course, sheet.Section);
     }
 
     /// <summary>The page at <paramref name="fullPath"/> as the sheet names it, or null when it is not one of the course's pages (the answered record, the kept record).</summary>

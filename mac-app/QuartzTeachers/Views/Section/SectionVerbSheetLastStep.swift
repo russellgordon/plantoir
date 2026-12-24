@@ -34,6 +34,7 @@ extension SectionVerbSheetModel {
         reDateTable = outcome.reDateTable
         otherChanges = outcome.otherChanges
         rollOverStoppedAt = nil
+        saveStopped = nil
         // A new plan opens with its already-right pages folded (#622).
         showsAlreadyRight = false
         stage = .planned
@@ -44,6 +45,7 @@ extension SectionVerbSheetModel {
     func hasShown(_ outcome: AssistToolOutcome) -> Bool {
         return outcome.isPlan
             && outcome.forTheCard == body
+            && outcome.planTable == planTable
             && outcome.reDateTable == reDateTable
             && outcome.otherChanges == otherChanges
     }
@@ -71,7 +73,8 @@ extension SectionVerbSheetModel {
         // On the sheet that offers Try Again, the plan is kept to compare
         // the next one with (`hasShown`).
         rollOverStoppedAt = kind == .rollOver ? outcome.rollOverStoppedAt : nil
-        if rollOverStoppedAt == nil {
+        saveStopped = rollOverStoppedAt == nil ? outcome.saveStopped : nil
+        if rollOverStoppedAt == nil && saveStopped == nil {
             body = outcome.summary
         }
         stage = .finished

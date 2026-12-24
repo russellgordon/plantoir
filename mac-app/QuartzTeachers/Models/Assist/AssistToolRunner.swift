@@ -142,6 +142,13 @@ final class AssistToolRunner {
     /// makes none at all.
     private var conversationBackups: [String: URL] = [:]
 
+    /// The menu's runner: whether the running call is a Try Again of the
+    /// change just put back (#1068), set for one call by `SectionVerbs`.
+    @ObservationIgnored var isTryingAgain: Bool = false
+
+    /// The menu's runner: the copy the last change saved, which its Try Again uses.
+    @ObservationIgnored private var copyOfTheLastMenuChange: (courseCode: String, fileURL: URL)?
+
     /// The most recent backup this conversation made, for a window that wants
     /// to offer the teacher a way back to where the chat started. Nil until
     /// the conversation changes something.
@@ -1567,11 +1574,23 @@ final class AssistToolRunner {
                 at: SectionIndexPointer.indexURL(forSection: located.sectionNumber, in: located.course)
             )
             do {
-                try await unitStep.makeOffTheMainActor()
+                try await unitStep.makeTryingAgain()
             } catch {
                 // The door writes every class of the unit or none
                 // (`undo.rule.stagedThenSwapped`): a refusal wrote nothing.
-                return AssistToolOutcome.refused(saidWhenTheStepStopped(error, what: "\(located.course.configuration.unitWord) \(unit)", sectionNumber: located.sectionNumber))
+                let wholeUnit: String = "\(located.course.configuration.unitWord) \(unit)"
+                var asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(what: wholeUnit, isSeveral: false)
+                if located.course.configuration.classPageNaming.isNumbered {
+                    // No units to name in a numbered course.
+                    asked = SaveThatStopped.WhatWasAsked(
+                        what: surface == .menu ? SaveThatStopped.Wording.pagesYouTicked : SaveThatStopped.Wording.pagesYouNamed,
+                        isSeveral: true
+                    )
+                }
+                return refusedWhenTheSaveStopped(
+                    error, change: publishing ? .published(asked) : .hidden(asked), course: located.course,
+                    what: wholeUnit, sectionNumber: located.sectionNumber
+                )
             }
             // The front page follows the newest visible class once, after
             // the whole unit, as it did after the unit's last class.
@@ -1956,6 +1975,15 @@ final class AssistToolRunner {
         if surface != .menu && conversationBackups[code] != nil {
             return true
         }
+        // Try Again after a change that was put back (#1068): the copy that
+        // attempt saved still holds the course as it is, so none is added.
+        if surface == .menu {
+            if isTryingAgain, let copy = copyOfTheLastMenuChange, copy.courseCode == code,
+               FileManager.default.fileExists(atPath: copy.fileURL.path) {
+                return true
+            }
+            copyOfTheLastMenuChange = nil
+        }
         if let underWay = backupsInFlight[code] {
             let sharedURL: URL? = await underWay.value
             return sharedURL != nil
@@ -1995,6 +2023,7 @@ final class AssistToolRunner {
         if surface == .menu {
             conversationBackups[code] = backupURL
             conversationBackupURL = backupURL
+            copyOfTheLastMenuChange = (courseCode: code, fileURL: backupURL)
             return
         }
         if conversationBackups[code] != nil {
@@ -2186,7 +2215,18 @@ final class AssistToolRunner {
             // every page as it was. #412's `publishStoppedPartWay` ("Only
             // part of …") was true only while the write went page by page
             // (the first review of U3a, MEDIUM 1).
-            return AssistToolOutcome.refused(saidWhenTheStepStopped(error, what: "the pages you named", sectionNumber: sectionNumber))
+            var named: [URL] = []
+            for page in plan.namedPages {
+                named.append(page.fileURL)
+            }
+            let asked: SaveThatStopped.WhatWasAsked = SaveThatStopped.whatWasAsked(
+                for: named, classes: ClassPages.list(forSection: sectionNumber, in: course),
+                unitWord: course.configuration.unitWord, fromASheet: surface == .menu
+            )
+            return refusedWhenTheSaveStopped(
+                error, change: plan.publishes ? .published(asked) : .hidden(asked), course: course,
+                what: "the pages you named", sectionNumber: sectionNumber
+            )
         }
         history.record(change)
 
@@ -2428,6 +2468,29 @@ final class AssistToolRunner {
             return publishStoppedPartWay(what: what, problem: error.localizedDescription, sectionNumber: sectionNumber)
         }
         return "\(nothing): \(error.localizedDescription)"
+    }
+
+    /// The refusal of a change of several pages whose step did not go in
+    /// (#1068): what was not done, that nothing was changed, and the page in
+    /// the way, which the menu's sheet shows with Try Again. The model reads
+    /// the class form, the teacher the course's own word. A step left part
+    /// way keeps its own sentence (`saidWhenTheStepStopped`).
+    private func refusedWhenTheSaveStopped(
+        _ error: Error, change: SaveThatStopped.Change, course: Course,
+        nothing: String = "Nothing was changed", what: String, sectionNumber: Int
+    ) -> AssistToolOutcome {
+        let noun: ClassNoun = course.configuration.classNoun
+        guard let stopped = SaveThatStopped.from(
+                  error, change: change, noun: noun, workingFolder: course.workingFolderURL
+              ),
+              let forTheModel = SaveThatStopped.from(error, change: change, workingFolder: course.workingFolderURL) else {
+            return AssistToolOutcome.refused(
+                saidWhenTheStepStopped(error, nothing: nothing, what: what, sectionNumber: sectionNumber)
+            )
+        }
+        return AssistToolOutcome(
+            summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
+        )
     }
 
     /// What another program on this Mac holds that stands in the way of
@@ -3372,6 +3435,12 @@ final class AssistToolRunner {
                 ActivityTrail.startOfYearNotDoneLine(source: source, reason: "writeFailed"),
                 course: course.code, section: sectionNumber
             )
+            if let stopped = SaveThatStopped.from(
+                error, change: .madeReady(course: course.displayCode, section: sectionNumber),
+                workingFolder: course.workingFolderURL
+            ) {
+                return (AssistToolOutcome.refused(stopped.asSentences), false)
+            }
             let refusal: AssistToolOutcome = AssistToolOutcome.refused(
                 StartOfYearWording.writeFailed(backup: backupURL.lastPathComponent)
             )
@@ -4442,8 +4511,9 @@ final class AssistToolRunner {
                 request.plan, in: request.located.course, into: duplicateStep
             )
         } catch {
-            return AssistToolOutcome.refused(
-                saidWhenTheStepStopped(error, what: "the classes and the copy", sectionNumber: request.located.sectionNumber)
+            return refusedWhenTheSaveStopped(
+                error, change: .duplicated, course: request.located.course,
+                what: "the classes and the copy", sectionNumber: request.located.sectionNumber
             )
         }
 
@@ -4481,10 +4551,11 @@ final class AssistToolRunner {
             // The room alone, made or said as not made: never a reply about
             // classes that moved when none did (the U3 sweep, finding 4).
             do {
-                try await duplicateStep.makeOffTheMainActor()
+                try await duplicateStep.makeTryingAgain()
             } catch {
-                return AssistToolOutcome.refused(
-                    saidWhenTheStepStopped(error, what: "the classes", sectionNumber: request.located.sectionNumber)
+                return refusedWhenTheSaveStopped(
+                    error, change: .duplicated, course: request.located.course,
+                    what: "the classes", sectionNumber: request.located.sectionNumber
                 )
             }
             ActivityTrail.note(
@@ -4582,10 +4653,11 @@ final class AssistToolRunner {
             // "a blank class page is waiting" when none is (the U3 sweep,
             // finding 4).
             do {
-                try await duplicateStep.makeOffTheMainActor()
+                try await duplicateStep.makeTryingAgain()
             } catch {
-                return AssistToolOutcome.refused(
-                    saidWhenTheStepStopped(error, what: "the classes", sectionNumber: request.located.sectionNumber)
+                return refusedWhenTheSaveStopped(
+                    error, change: .duplicated, course: request.located.course,
+                    what: "the classes", sectionNumber: request.located.sectionNumber
                 )
             }
             ActivityTrail.note(
@@ -4617,10 +4689,11 @@ final class AssistToolRunner {
         let before: String? = nil
         duplicateStep.write(copied, to: request.newURL)
         do {
-            try await duplicateStep.makeOffTheMainActor()
+            try await duplicateStep.makeTryingAgain()
         } catch {
-            return AssistToolOutcome.refused(
-                saidWhenTheStepStopped(error, what: "the classes and the copy", sectionNumber: request.located.sectionNumber)
+            return refusedWhenTheSaveStopped(
+                error, change: .duplicated, course: request.located.course,
+                what: "the classes and the copy", sectionNumber: request.located.sectionNumber
             )
         }
 
@@ -5034,13 +5107,16 @@ final class AssistToolRunner {
         )
         copyStep.writeNew(Data(request.copyText.utf8), to: target)
         do {
-            try await copyStep.makeOffTheMainActor()
+            try await copyStep.makeTryingAgain()
         } catch JournaledStepError.refused(.changedSince, _) {
             return AssistToolOutcome.refused(AssistWording.menuTheNextPageIsAlreadyThere(page: request.newPage.title))
         } catch let error as CocoaError where error.code == .fileWriteFileExists {
             return AssistToolOutcome.refused(AssistWording.menuTheNextPageIsAlreadyThere(page: request.newPage.title))
         } catch {
-            return AssistToolOutcome.refused(saidWhenTheStepStopped(error, nothing: "Nothing was created", what: "the copy of the class", sectionNumber: request.located.sectionNumber))
+            return refusedWhenTheSaveStopped(
+                error, change: .duplicated, course: request.located.course,
+                nothing: "Nothing was created", what: "the copy of the class", sectionNumber: request.located.sectionNumber
+            )
         }
 
         history.record(AssistChange(
@@ -5679,10 +5755,10 @@ final class AssistToolRunner {
                     )
                 }
                 if !rolling {
-                    return AssistToolOutcome.refused(saidWhenTheRolloverStopped(
-                        error, what: "the section's class dates", course: asked.located.course,
-                        sectionNumber: asked.located.sectionNumber
-                    ))
+                    return refusedWhenTheSaveStopped(
+                        error, change: .reDated, course: asked.located.course,
+                        what: "the section's class dates", sectionNumber: asked.located.sectionNumber
+                    )
                 }
                 return refusedWhenTheRolloverStopped(
                     error, what: "the section's class dates", course: asked.located.course,
@@ -6127,7 +6203,7 @@ final class AssistToolRunner {
         while true {
             tries += 1
             do {
-                try await step.makeOffTheMainActor()
+                try await step.makeTryingAgain()
                 return outcome
             } catch JournaledStepError.refused(.couldNotWrite(let path, _, _), _)
                 where path.hasPrefix(UndoOp.scheduledDeployFamily + ":") && tries <= planned.schedules.count {
@@ -6802,8 +6878,9 @@ final class AssistToolRunner {
                         ))
                     )
                 }
-                return AssistToolOutcome.refused(
-                    saidWhenTheStepStopped(error, what: "the classes you made room among", sectionNumber: asked.located.sectionNumber)
+                return refusedWhenTheSaveStopped(
+                    error, change: .madeRoom, course: asked.located.course,
+                    what: "the classes you made room among", sectionNumber: asked.located.sectionNumber
                 )
             }
             // Written, with no undo entry (#531): counted, so the Section
@@ -7197,8 +7274,24 @@ final class AssistToolRunner {
                     asked.plan, in: asked.located.course, by: undoMaker(stepKey)
                 )
             } catch {
-                return AssistToolOutcome.refused(
-                    saidWhenTheStepStopped(error, nothing: "Nothing was created", what: "the classes you asked for", sectionNumber: asked.located.sectionNumber)
+                // Refused because the list was held by another change: Add
+                // Class's own ruled sentence, the model reading the class
+                // form, the teacher the course's own word.
+                if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                    let course: Course = asked.located.course
+                    let listIsBusy: Bool = RefusedForAnotherChange.listIsBusy(error)
+                    return AssistToolOutcome.refused(
+                        RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
+                            noun: .class, course: course.displayCode, listIsBusy: listIsBusy
+                        )),
+                        showingTheTeacher: RefusedForAnotherChange.said(RefusedForAnotherChange.addClass(
+                            noun: course.configuration.classNoun, course: course.displayCode, listIsBusy: listIsBusy
+                        ))
+                    )
+                }
+                return refusedWhenTheSaveStopped(
+                    error, change: .added, course: asked.located.course,
+                    nothing: "Nothing was created", what: "the classes you asked for", sectionNumber: asked.located.sectionNumber
                 )
             }
 

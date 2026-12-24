@@ -182,7 +182,7 @@ public sealed partial class AssistWorkspace
             if (alreadyThere)
                 throw new AssistRefusal(AssistWording.MenuTheNextPageIsAlreadyThere(request.NewTitle));
 
-            MakeTheUndoStep(step);
+            MakeTheUndoStep(step, tryingAgain: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -201,7 +201,7 @@ public sealed partial class AssistWorkspace
     /// since the plan, today's <see cref="AssistWording.MenuTheNextPageIsAlreadyThere"/>
     /// (the mac's <c>changedSince</c> and <c>fileWriteFileExists</c>); a stop
     /// that left the page holding the copy, the part-way sentence naming
-    /// each kept file; anything else "Nothing was created: …", as since #927.
+    /// each kept file; anything else what was not done and the page in the way (#1068).
     /// </summary>
     internal AssistRefusal RefusalForAMenuCopyThatStopped(Exception error, MenuDuplicateRequest request)
     {
@@ -212,6 +212,8 @@ public sealed partial class AssistWorkspace
         if (error is UndoStepRefusedException refused
             && (refused.Refusal.Kind == UndoRefusalKind.ChangedSince || File.Exists(request.NewPath)))
             return new AssistRefusal(AssistWording.MenuTheNextPageIsAlreadyThere(request.NewTitle));
-        return new AssistRefusal(NothingWasCreated(error));
+        return error is UndoStepRefusedException or UndoStepAnotherChangeException
+            ? RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), "the copy of the class", Course(request.CourseCode), request.Section)
+            : new AssistRefusal(NothingWasCreated(error));
     }
 }

@@ -481,7 +481,7 @@ enum ClassInsertionPlanner {
         }
         // The folder the new pages go in is made by the door with them.
         if outerStep == nil {
-            try await step.makeOffTheMainActor()
+            try await step.makeTryingAgain()
         }
 
         var message: String = "Made room for \(created.count) class\(created.count == 1 ? "" : "es") at \(plan.positionTitle). Renamed \(renamed.count), moved \(moved) onto later class days, and updated \(linksRewritten) link\(linksRewritten == 1 ? "" : "s"). The new pages are unpublished until you write them — look the section over before you deploy it."
