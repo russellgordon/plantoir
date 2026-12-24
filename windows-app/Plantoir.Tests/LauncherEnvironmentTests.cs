@@ -69,6 +69,25 @@ public class LauncherEnvironmentTests
     }
 
     /// <summary>
+    /// Every launcher is told which Plantoir started it
+    /// (<c>workLeases.launcherLeases.variable</c>, #962), so its two trail lines
+    /// are left out while that Plantoir runs. An inherited value is replaced:
+    /// an assistant's server names itself and not the window above it.
+    /// </summary>
+    [Fact]
+    public void ALauncherIsToldWhichPlantoirStartedIt()
+    {
+        string name = ContractLoader.LoadJson("shared-rules.json")["workLeases"]!["launcherLeases"]!["variable"]!.ToString();
+        Assert.Equal(name, LauncherEnvironment.LeasesHeldByVariable);
+        var info = new ProcessStartInfo("powershell.exe");
+        info.EnvironmentVariables[name] = "4";
+
+        LauncherEnvironment.Apply(info);
+
+        Assert.Equal(Environment.ProcessId.ToString(), info.EnvironmentVariables[name]);
+    }
+
+    /// <summary>
     /// #702: the scheduled publish's wrapper is handed the runtime of the app
     /// running the task, not only the trail, so a task registered from a Debug
     /// build no longer falls back to the INSTALLED copy's runtime. Through the

@@ -1,0 +1,513 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// The work leases <c>deploy.ps1</c> takes for itself and whose they are when
+/// they are read (#956, #962): <c>shared-rules.json</c> →
+/// <c>workLeases.ownDescendants</c>, <c>workLeases.launcherLeases</c> and
+/// <c>returningToASectionMidDeploy.heldElsewhere</c>. Real processes, and the
+/// real <c>deploy.ps1</c> in a scratch folder deploying to a scratch folder:
+/// its rebuild is a stand-in, and nothing reaches an account.
+/// </summary>
+public sealed class LauncherLeaseTests : IDisposable
+{
+    private const string Course = "EXC2O";
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "launcher-lease-" + Guid.NewGuid().ToString("N"));
+    private readonly string _folder;
+    private readonly string _trail;
+    private readonly List<Process> _started = new();
+    private readonly List<int> _startedByOthers = new();
+
+    public LauncherLeaseTests()
+    {
+        _folder = Path.Combine(_root, "folder");
+        _trail = Path.Combine(_root, "trail");
+        Directory.CreateDirectory(Path.Combine(_folder, "courses", Course));
+        Directory.CreateDirectory(_trail);
+    }
+
+    public void Dispose()
+    {
+        foreach (int id in _startedByOthers) EndById(id);
+        foreach (var process in _started)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            process.Dispose();
+        }
+        try { Directory.Delete(_root, recursive: true); } catch { }
+    }
+
+    private static JsonNode Rules => ContractLoader.LoadJson("shared-rules.json");
+
+    // ---- Whose lease it is ------------------------------------------------
+
+    [Fact]
+    public void EveryOwnDescendantsCaseIsDecidedAsTheContractSays()
+    {
+        var cases = Rules["workLeases"]!["ownDescendants"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 15, $"only {cases.Count} cases were read");
+        var wrong = new List<string>();
+        foreach (var c in cases)
+        {
+            var table = new Dictionary<int, WorkLease.ProcessFacts>();
+            foreach (var p in c!["processes"]!.AsArray())
+            {
+                int id = (int)p!["id"]!;
+                table[id] = new(id, (int)p["parent"]!, (long)p["started"]!, (bool?)p["plantoir"]);
+            }
+            bool own = WorkLease.HolderIsOwn((int)c["me"]!, (int)c["holder"]!, id => table.GetValueOrDefault(id));
+            if (own != (bool)c["own"]!) wrong.Add(c["name"]!.ToString());
+        }
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Fact]
+    public void ThePlantoirProgramsAreTheContractsAndTheRealOnesNames()
+    {
+        var names = Rules["workLeases"]!["ownDescendants"]!["plantoirPrograms"]!["names"]!.AsArray().Select(name => name!.ToString());
+        Assert.Equal(names, WorkLease.PlantoirPrograms);
+        foreach (var (project, name) in new[] { ("Plantoir", "Plantoir"), ("Plantoir.Mcp", "plantoir-mcp") })
+        {
+            string file = File.ReadAllText(Path.Combine(RepoRoot, "windows-app", project, project + ".csproj"));
+            Assert.Contains($"<AssemblyName>{name}</AssemblyName>", file);
+            Assert.Contains(name, WorkLease.PlantoirPrograms);
+        }
+    }
+
+    /// <summary>
+    /// The window's assistant works in <c>plantoir-mcp</c>, a child of Plantoir,
+    /// and its build lease is what stops the window building the same course at
+    /// the same time. So does a launcher that server started; a launcher this
+    /// program started itself never does.
+    /// </summary>
+    [Fact]
+    public void TheWindowsOwnAssistantServerHoldingTheBuildStopsTheWindowBuilding()
+    {
+        string server = Path.Combine(_root, "plantoir-mcp.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), server);
+        var assistant = Start(server, "/d /c powershell -NoProfile -Command \"$PID; [Console]::In.ReadLine()\"");
+        int itsLauncher = int.Parse(assistant.StandardOutput.ReadLine()!);
+        int myLauncher = AShell();
+
+        string lease = WriteLease(_folder, Course, WorkLease.Building, assistant.Id);
+        Assert.Equal(assistant.Id, WhatStopsTheWindow()?.Pid);
+        File.Delete(lease);
+
+        lease = WriteLease(_folder, Course, WorkLease.Building, itsLauncher);
+        Assert.Equal(itsLauncher, WhatStopsTheWindow()?.Pid);
+        File.Delete(lease);
+
+        WriteLease(_folder, Course, WorkLease.Building, myLauncher);
+        Assert.Null(WhatStopsTheWindow());
+        Assert.Empty(WorkLease.LiveLeasesOfOthers(_folder));
+    }
+
+    private WorkLease.Other? WhatStopsTheWindow() =>
+        WorkLease.InTheWay(WorkLease.Asker.ABuild, _folder, Course, claim: null);
+
+    /// <summary>
+    /// <c>heldElsewhere.cases</c>: whether Deploy can be pressed, with real
+    /// holders. Asked of <see cref="WorkLease.InTheWay"/>, which is what the
+    /// window asks. The folder that is not ready and the course kept for
+    /// reference are the window's own answers, given before it asks this.
+    /// </summary>
+    [Fact]
+    public void EveryDeployHeldElsewhereCaseIsDecidedAsTheContractSays()
+    {
+        var cases = Rules["returningToASectionMidDeploy"]!["heldElsewhere"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 21, $"only {cases.Count} cases were read");
+        var holders = new Dictionary<string, int>();
+        var wrong = new List<string>();
+        int held = 0;
+        foreach (var c in cases)
+        {
+            if (!(bool)c!["folderReady"]! || c["keptForReference"] is not null) continue;
+            string name = c["name"]!.ToString();
+            string folder = Path.Combine(_root, Guid.NewGuid().ToString("N"));
+            string elsewhere = folder + "-another";
+            foreach (string each in new[] { folder, elsewhere }) Directory.CreateDirectory(Path.Combine(each, "courses"));
+            var written = new List<string>();
+            var ids = new List<int>();
+            foreach (var hold in c["holds"]!.AsArray())
+            {
+                string who = hold!["holder"]!.ToString();
+                if (!holders.TryGetValue(who, out int id)) holders[who] = id = AHolder(who);
+                ids.Add(id);
+                written.Add(WriteLease(hold["folder"]!.ToString() == "this" ? folder : elsewhere,
+                    hold["course"]!.ToString(), hold["kind"]!.ToString(), id));
+            }
+            bool Available() => WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, Course, claim: null) is null;
+            bool available = Available();
+            bool right = available == (bool)c["deployAvailable"]!;
+            if (NamedGapLedger.Holding(NamedGapLedger.DeployHeldElsewhereCases, name) is { } gap)
+            {
+                held++;
+                Assert.False(right, NamedGapLedger.ClosedMessage(gap));
+                continue;
+            }
+            if (!right) wrong.Add($"{name}: available {available}");
+            switch (c["then"]!.ToString())
+            {
+                case "theHolderRemovesItsLease": foreach (string file in written) File.Delete(file); break;
+                case "theHolderIsKilled":
+                    foreach (int id in ids.Distinct()) EndById(id);
+                    holders.Clear();
+                    break;
+            }
+            if (c["afterThen"] is { } after && Available() != (bool)after) wrong.Add($"{name}: after {c["then"]}");
+        }
+        NamedGapLedger.StillNamed(NamedGapLedger.DeployHeldElsewhereCases, cases.Select(c => c!["name"]!.ToString()));
+        Assert.Equal(2, held);
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    private int AHolder(string who)
+    {
+        switch (who)
+        {
+            case "this": return Environment.ProcessId;
+            case "itsLauncher": return AShell();
+            case "gone":
+                int ended = AShell();
+                _gone = Facts(ended);
+                EndById(ended);
+                return ended;
+            default: return AStranger();   // "another", "aLeftBehindLauncher"
+        }
+    }
+
+    // ---- What deploy.ps1 holds --------------------------------------------
+
+    [Fact]
+    public void EveryLauncherLeasesCaseHoldsWhatTheContractSays()
+    {
+        var cases = Rules["workLeases"]!["launcherLeases"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 10, $"only {cases.Count} cases were read");
+        var wrong = new List<string>();
+        foreach (var c in cases)
+        {
+            var deploy = new Deploy(this, unreadableStart: c!["start"] is not null);
+            string heldBy = c["heldBy"]!.ToString();
+            int? app = heldBy is "running" or "endsDuringTheDeploy" ? AShell() : null;
+            deploy.HeldBy = heldBy switch
+            {
+                "absent" => null,
+                "notANumber" => "abc",
+                "gone" => AnEndedProcess().ToString(),
+                _ => app.ToString(),
+            };
+            var arguments = new List<string> { c["course"] is null ? Course : "NOSUCH", "1" };
+            arguments.AddRange(c["arguments"]!.AsArray().Select(a => a!.ToString() == "<a folder>" ? deploy.Target : a.ToString()));
+            deploy.Begin(arguments);
+            var held = new List<string>();
+            if (deploy.WaitUntilItBuilds())
+            {
+                held = deploy.LeaseFiles().Select(file => file.Split('.')[1]).Order().ToList();
+                if (heldBy == "endsDuringTheDeploy") EndById(app!.Value);
+                deploy.LetItGoOn();
+            }
+            deploy.WaitForItsEnd();
+
+            string name = c["name"]!.ToString();
+            var expected = c["expect"]!.AsArray().Select(kind => kind!.ToString()).Order().ToList();
+            if (!held.SequenceEqual(expected)) wrong.Add($"{name}: held [{string.Join(",", held)}]\n{deploy.Output}");
+            if (deploy.LeaseFiles().Count > 0) wrong.Add($"{name}: a lease was left behind");
+            if (Directory.Exists(deploy.Activity)) wrong.Add($"{name}: the folder it made was left behind");
+            string lines = c["linesOnTheTrail"]?.ToString() ?? (expected.Count > 0 ? "true" : "false");
+            foreach (var (line, there) in new[]
+            {
+                (Line("launcherLineWhenADeployRunningOutsidePlantoirHoldsItsSection"), lines == "true"),
+                (Line("launcherLineWhenItLetsItsSectionGo"), lines is "true" or "secondOnly"),
+            })
+            {
+                int times = deploy.TrailLines().Count(each => each.EndsWith(line, StringComparison.Ordinal));
+                if (times != (there ? 1 : 0)) wrong.Add($"{name}: \"{line}\" is there {times} times");
+            }
+        }
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    /// <summary>The contract's line for this course and section, found by its key.</summary>
+    private static string Line(string key)
+    {
+        string text = ContractLoader.LoadJson("shared-rules.json").ToJsonString();
+        var match = Regex.Match(text, "\"" + key + "\":(\"(?:[^\"\\\\]|\\\\.)*\")");
+        Assert.True(match.Success, key + " is not in the contract");
+        return JsonNode.Parse(match.Groups[1].Value)!.ToString().Replace("{course}", Course).Replace("{section}", "1");
+    }
+
+    /// <summary>
+    /// The body the reader needs: this process's name, its moment in the shape
+    /// both apps compare, its start exactly as <see cref="WorkLease.StartMoment"/>
+    /// writes it, an empty line and the one section.
+    /// </summary>
+    [Fact]
+    public void ALeaseSaysWhoHoldsItAndWhichSection()
+    {
+        var deploy = new Deploy(this);
+        deploy.Begin(new[] { Course, "1", "--to-folder", deploy.Target });
+        Assert.True(deploy.WaitUntilItBuilds(), deploy.Output);
+        string process = deploy.Process.ProcessName;
+        string start = WorkLease.StartMoment(deploy.Process.StartTime);
+        foreach (string kind in new[] { "build", "publish" })
+        {
+            string[] body = File.ReadAllText(Path.Combine(deploy.Activity, $"{Course}.{kind}.{deploy.Process.Id}.lease")).Split('\n');
+            Assert.Equal(new[] { deploy.Process.Id.ToString(), process, body[2], start, "", "sections 1=" + body[2], "" }, body);
+            Assert.True(WorkLease.IsMomentShape(body[2]), body[2]);
+        }
+        Assert.Equal(2, deploy.LeaseFiles().Count);
+        Assert.Null(WorkLease.InTheWay(WorkLease.Asker.ABuild, deploy.Folder, Course, claim: null));   // this program started it
+        deploy.LetItGoOn();
+        deploy.WaitForItsEnd();
+    }
+
+    /// <summary>A way out that is not a success gives them back too.</summary>
+    [Fact]
+    public void ADeployThatFailsGivesItsLeasesBack()
+    {
+        var deploy = new Deploy(this) { BuildFails = true };
+        deploy.Begin(new[] { Course, "1", "--to-folder", deploy.Target });
+        Assert.True(deploy.WaitUntilItBuilds(), deploy.Output);
+        Assert.Equal(2, deploy.LeaseFiles().Count);
+        deploy.LetItGoOn();
+        deploy.WaitForItsEnd();
+        Assert.Equal(1, deploy.Process.ExitCode);
+        Assert.Empty(deploy.LeaseFiles());
+    }
+
+    /// <summary>
+    /// Ended outright it gives nothing back, and its leases read as gone at
+    /// once. Started by a program that has ended, they are another program's
+    /// for as long as it runs (#439's leftover run).
+    /// </summary>
+    [Fact]
+    public void ALeftBehindDeployStopsTheWindowUntilItIsEnded()
+    {
+        var deploy = new Deploy(this);
+        deploy.Begin(new[] { Course, "1", "--to-folder", deploy.Target }, byAProgramThatEnds: true);
+        Assert.True(deploy.WaitUntilItBuilds(), deploy.Output);
+        int id = int.Parse(deploy.LeaseFiles()[0].Split('.')[2]);
+        _startedByOthers.Add(id);
+        Assert.NotNull(WorkLease.InTheWay(WorkLease.Asker.ABuild, deploy.Folder, Course, claim: null));
+
+        EndById(id);
+
+        Assert.Equal(2, deploy.LeaseFiles().Count);
+        Assert.Null(WorkLease.InTheWay(WorkLease.Asker.ABuild, deploy.Folder, Course, claim: null));
+        deploy.LetItGoOn();
+    }
+
+    /// <summary>
+    /// The real <c>deploy.ps1</c>, copied to a working folder of its own with a
+    /// built site. The runtime it is handed has no Python, so it builds again
+    /// first, through a stand-in <c>preview.bat</c> that says it has started and
+    /// waits to be let go.
+    /// </summary>
+    private sealed class Deploy
+    {
+        private readonly LauncherLeaseTests _test;
+        private readonly string _root;
+        private readonly EventWaitHandle _goOn;
+        private readonly string _goOnName = "launcher-lease-" + Guid.NewGuid().ToString("N");
+        private readonly List<string> _output = new();
+        private readonly TaskCompletionSource<bool> _builds = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string Folder { get; }
+        public string Target { get; }
+        public string Activity => Path.Combine(Folder, "courses", ".internal", "activity");
+        public string? HeldBy { get; set; }
+        public bool BuildFails { get; init; }
+        public Process Process { get; private set; } = null!;
+        public string Output { get { lock (_output) return string.Join("\n", _output); } }
+
+        public Deploy(LauncherLeaseTests test, bool unreadableStart = false)
+        {
+            _test = test;
+            _root = Path.Combine(test._root, Guid.NewGuid().ToString("N")[..8]);
+            Folder = Path.Combine(_root, "f");
+            Target = Path.Combine(_root, "out");
+            _goOn = new EventWaitHandle(false, EventResetMode.ManualReset, _goOnName);
+            Directory.CreateDirectory(Path.Combine(Folder, "courses", Course));
+            Directory.CreateDirectory(Path.Combine(_root, "runtime"));
+            File.WriteAllText(Path.Combine(_root, "runtime", "manifest.json"), "{}");
+
+            // No credential of this computer's is ever cleared: --reset-token's
+            // calls to Windows Credential Manager are taken out of the copy.
+            string script = File.ReadAllText(Path.Combine(RepoRoot, "deploy.ps1"));
+            script = Regex.Replace(script, @"\[CredApi\]::DeleteSecret\((\$\w+)\)", "$1");
+            Assert.DoesNotContain("::DeleteSecret(", script);
+            if (unreadableStart)
+            {
+                const string reads = "$me.StartTime";
+                Assert.Contains(reads, script);
+                script = script.Replace(reads, "$(throw 'unreadable')");
+            }
+            File.WriteAllText(Path.Combine(Folder, "deploy.ps1"), script);
+        }
+
+        public void Begin(IEnumerable<string> arguments, bool byAProgramThatEnds = false)
+        {
+            string standIn = Path.Combine(_root, "stand-in.ps1");
+            File.WriteAllText(standIn,
+                $"$go = [Threading.EventWaitHandle]::OpenExisting('{_goOnName}')\r\nWrite-Host 'STAND-IN BUILDS'\r\n" +
+                $"$null = $go.WaitOne()\r\nexit {(BuildFails ? 1 : 0)}\r\n");
+            File.WriteAllText(Path.Combine(Folder, "preview.bat"),
+                $"@powershell -NoProfile -ExecutionPolicy Bypass -File \"{standIn}\"\r\n@exit /b %ERRORLEVEL%\r\n");
+            string localData = Path.Combine(_root, "local");
+            string site = Path.Combine(localData, "Plantoir", "builds",
+                FolderContainers.FolderIdentifier(Folder), Course, "section1", "public");
+            Directory.CreateDirectory(site);
+            File.WriteAllText(Path.Combine(site, "index.html"), "<html></html>");
+
+            var info = new ProcessStartInfo("powershell.exe")
+            {
+                UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Folder,
+                RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
+            };
+            string deploy = Path.Combine(Folder, "deploy.ps1");
+            var words = new List<string> { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", deploy };
+            words.AddRange(arguments);
+            if (byAProgramThatEnds)
+            {
+                // The one in between starts the deploy in this same console and ends.
+                string between = Path.Combine(_root, "between.ps1");
+                File.WriteAllText(between, "Start-Process powershell.exe -NoNewWindow -ArgumentList '" +
+                    string.Join(" ", words.Select(word => "\"" + word + "\"")) + "'\r\n");
+                words = new List<string> { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", between };
+            }
+            foreach (string word in words) info.ArgumentList.Add(word);
+            info.EnvironmentVariables["LOCALAPPDATA"] = localData;
+            info.EnvironmentVariables["PLANTOIR_RUNTIME"] = Path.Combine(_root, "runtime");
+            info.EnvironmentVariables["PLANTOIR_TRAIL_DIR"] = Path.Combine(_root, "trail");
+            info.EnvironmentVariables.Remove("PLANTOIR_BUILD_ROOT");
+            info.EnvironmentVariables.Remove(LauncherEnvironment.LeasesHeldByVariable);
+            if (HeldBy is not null) info.EnvironmentVariables[LauncherEnvironment.LeasesHeldByVariable] = HeldBy;
+
+            Process = new Process { StartInfo = info };
+            DataReceivedEventHandler read = (_, line) =>
+            {
+                if (line.Data is null) return;
+                lock (_output) _output.Add(line.Data);
+                if (line.Data.Contains("STAND-IN BUILDS")) _builds.TrySetResult(true);
+            };
+            Process.OutputDataReceived += read;
+            Process.ErrorDataReceived += read;
+            Process.Start();
+            _test._started.Add(Process);
+            Process.BeginOutputReadLine();
+            Process.BeginErrorReadLine();
+            Process.StandardInput.Close();
+            _between = byAProgramThatEnds;
+        }
+
+        private bool _between;
+
+        /// <summary>True once the stand-in says it builds; false when the run ended first. Two minutes bound a run that hangs.</summary>
+        public bool WaitUntilItBuilds()
+        {
+            var ended = _between ? Task.Delay(Timeout.Infinite) : Process.WaitForExitAsync();
+            int first = Task.WaitAny(new Task[] { _builds.Task, ended }, TimeSpan.FromMinutes(2));
+            Assert.True(first >= 0, "deploy.ps1 neither built nor ended:\n" + Output);
+            return _builds.Task.IsCompleted;
+        }
+
+        public void LetItGoOn() => _goOn.Set();
+
+        public void WaitForItsEnd() =>
+            Assert.True(Process.WaitForExit(120_000), "deploy.ps1 did not end:\n" + Output);
+
+        public List<string> LeaseFiles() => Directory.Exists(Activity)
+            ? Directory.GetFiles(Activity).Select(file => Path.GetFileName(file)).ToList()
+            : new List<string>();
+
+        public string[] TrailLines()
+        {
+            string file = Path.Combine(_root, "trail", "activity.txt");
+            return File.Exists(file) ? File.ReadAllLines(file) : Array.Empty<string>();
+        }
+    }
+
+    // ---- Processes --------------------------------------------------------
+
+    private Process Start(string program, string arguments)
+    {
+        var process = Process.Start(new ProcessStartInfo(program, arguments)
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
+        })!;
+        _started.Add(process);
+        return process;
+    }
+
+    /// <summary>A shell this program started, waiting for a line.</summary>
+    private int AShell() => Start("cmd.exe", "/d /k").Id;
+
+    /// <summary>A shell started by a program that has ended since.</summary>
+    private int AStranger()
+    {
+        var between = Start("powershell.exe",
+            "-NoProfile -Command \"(Start-Process cmd.exe -ArgumentList '/d /k' -WindowStyle Hidden -PassThru).Id\"");
+        int id = int.Parse(between.StandardOutput.ReadLine()!);
+        _startedByOthers.Add(id);
+        between.WaitForExit();
+        return id;
+    }
+
+    private int AnEndedProcess()
+    {
+        int id = AShell();
+        EndById(id);
+        return id;
+    }
+
+    private static void EndById(int id)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            process.Kill();
+            process.WaitForExit();
+        }
+        catch { /* it has ended */ }
+    }
+
+    private (string Name, string Start)? _gone;
+
+    private static (string Name, string Start) Facts(int id)
+    {
+        using var process = Process.GetProcessById(id);
+        return (process.ProcessName, WorkLease.StartMoment(process.StartTime));
+    }
+
+    private string WriteLease(string folder, string course, string kind, int id)
+    {
+        (string name, string start) = _gone is { } gone && !IsRunning(id) ? gone : Facts(id);
+        string activity = Path.Combine(folder, "courses", ".internal", "activity");
+        Directory.CreateDirectory(activity);
+        string file = Path.Combine(activity, $"{course}.{kind}.{id}.lease");
+        File.WriteAllText(file, $"{id}\n{name}\n{DateTime.UtcNow:O}\n{start}\n");
+        return file;
+    }
+
+    private static bool IsRunning(int id)
+    {
+        try { using var process = Process.GetProcessById(id); return !process.HasExited; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private static string RepoRoot
+    {
+        get
+        {
+            string? folder = AppContext.BaseDirectory;
+            while (folder is not null && !File.Exists(Path.Combine(folder, "deploy.ps1"))) folder = Path.GetDirectoryName(folder);
+            return folder ?? throw new DirectoryNotFoundException("no deploy.ps1 above the tests");
+        }
+    }
+}

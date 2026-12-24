@@ -31,6 +31,8 @@ public static class LauncherEnvironment
     public const string RuntimeVariable = "PLANTOIR_RUNTIME";
     public const string TrailVariable = "PLANTOIR_TRAIL_DIR";
 
+    public const string LeasesHeldByVariable = "PLANTOIR_LEASES_HELD_BY";
+
     /// <summary>The variables for a runtime folder (or none) and a trail folder.</summary>
     public static IReadOnlyDictionary<string, string> Variables(string? runtime, string trailFolder)
     {

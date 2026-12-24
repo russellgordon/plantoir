@@ -373,6 +373,18 @@ public static class WorkLease
         return found;
     }
 
+    // ---- Whose lease it is: shared-rules.json → workLeases.ownDescendants ---
+
+    /// <summary>The names of the programs that are Plantoir (<c>ownDescendants.plantoirPrograms</c>).</summary>
+    internal static readonly IReadOnlyList<string> PlantoirPrograms = Array.Empty<string>();
+
+    /// <summary>One process, as the process table gives it.</summary>
+    /// <param name="Plantoir">Whether its name is one of <see cref="PlantoirPrograms"/>; null when it has no readable name.</param>
+    internal sealed record ProcessFacts(int Id, int Parent, long Started, bool? Plantoir);
+
+    /// <summary>Whether a live lease's holder is this program or a launcher of its own.</summary>
+    internal static bool HolderIsOwn(int me, int holder, Func<int, ProcessFacts?> table) => holder == me;
+
     // ---- Reading a lease: file-formats.json → workLease -------------------
 
     /// <summary>
