@@ -84,6 +84,26 @@ class PlatformTests(unittest.TestCase):
         self.assertNotIn("second-look", (resources / "en.lproj" / "index.html").read_text(encoding="utf-8"))
         self.assertNotIn("second-look", (resources / "anchors.json").read_text(encoding="utf-8"))
 
+    @unittest.skipIf(shutil.which("hiutil") is None, "hiutil comes with macOS")
+    def test_a_page_the_web_leaves_out_is_still_in_the_mac_book(self) -> None:
+        self.fixture.page("second-look", "Words.\n")
+        self.platforms("second-look", ["mac"])
+        book: Path = Path(self.fixture.temporary) / "Plantoir.help"
+        self.passes("--mac", str(book))
+        self.assertTrue((book / "Contents" / "Resources" / "en.lproj" / "second-look.html").exists())
+
+    def test_a_windows_pages_description_says_pc(self) -> None:
+        self.fixture.page("second-look", "Words.\n")
+        self.fixture.replace("help/pages/second-look.md", "description: A fixture page.", "description: Look at the {{machine}} again.")
+        self.platforms("second-look", ["web", "windows"])
+        self.assertIn("Look at the PC again.", (self.web() / "second-look.html").read_text(encoding="utf-8"))
+
+    def test_the_introductions_links_are_checked(self) -> None:
+        self.fixture.page("second-look", "Words.\n")
+        self.platforms("second-look", ["windows"])
+        self.fixture.write("help/pages/index.md", "See [this](page:second-look).\n")
+        self.refused("help/pages/index.md:1: links to page:second-look, which the outline leaves out of the mac form")
+
     def test_a_windows_page_on_the_web_speaks_of_windows(self) -> None:
         self.fixture.replace("help/menu-paths.json", '"Section ▸ Preview", "windows": null', '"Section ▸ Preview", "windows": "Section ▸ Look"')
         self.fixture.page("second-look", "Choose {{menu:preview}} on the {{machine}}.\n")

@@ -80,7 +80,8 @@ def search_index(source: HelpSource, renderer: PageRenderer, included: Set[str])
 
 def release_refusals(source: HelpSource, renderer: PageRenderer, included: Set[str]) -> List[str]:
     """What stops the web copy going live: any stub, any Windows passage with
-    a token that has no Windows words yet, any placeholder picture
+    a token that has no Windows words yet, any sentence still owed its fill, any
+    placeholder picture
     (for website/build.py --deploy to call when #840 P6 integrates /help/)."""
     refusals: List[str] = []
     for page in source.pages:
@@ -88,6 +89,8 @@ def release_refusals(source: HelpSource, renderer: PageRenderer, included: Set[s
             refusals.append(page.id + " is still a stub")
     for file, line, message in source.registries.windows_gaps:
         refusals.append(file + ":" + str(line) + ": " + message)
+    for file, line, reference in source.registries.fills_owed_used:
+        refusals.append(file + ":" + str(line) + ": {{say:" + reference + "}} still shows its placeholder")
     for scene_id in renderer.placeholders:
         refusals.append("scene " + scene_id + " is still a placeholder")
     return refusals

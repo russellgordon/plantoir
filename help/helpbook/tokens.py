@@ -14,7 +14,7 @@ fails the build instead of leaving Help wrong:
                      path with a list position, `[n]`, carries a pin,
                      `{{say:<file>#<key path> ~ <opening words>}}` (#952);
                      a sentence with a placeholder carries what fills it,
-                     `{{say:<file>#<key path> ; moment = Monday}}` (#1007);
+                     `{{say:<file>#<key path> ; section = Section 2}}` (#1007);
 - `{{fact:<id>}}`    help/facts.json;
 - `{{key:<id>}}`     a shortcut: a menu id's key from the golden, or
                      help/controls.json -> keys;
@@ -146,14 +146,15 @@ PIN_FLOOR_WORDS = 3
 
 
 # What fills a sentence's placeholders (#1007):
-# `{{say:<file>#<key path> ; moment = Monday at 7:00 ; section = Section 2}}`,
+# `{{say:<file>#<key path> ; section = Section 2 ; moment = Monday, November 2, 7:00 AM}}`,
 # after the pin when there is one. A `;` with no `name =` after it is an
 # ordinary semicolon. {machine} is never written: each form fills its own word.
 FILL_START = re.compile(r"\s*;\s*([A-Za-z][A-Za-z0-9 ]*?)\s*=")
 SAY_PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 MACHINE_PLACEHOLDER = "machine"
 # Unfilled sentences already on a page when the rule arrived: a warning, not a
-# failure, until the page's writer adds the fill. Never add to this list.
+# failure, until the page's writer adds the fill. --release-web refuses it, and
+# an entry its page no longer needs fails test_tokens.py. Never add to this list.
 FILLS_OWED: List[Tuple[str, str]] = [
     ("help/pages/schedule-deploy.md", "assist-wording#wording.scheduleReplaces"),
 ]
@@ -220,6 +221,8 @@ class Registries:
         # Tokens in Windows passages whose Windows column is still empty
         # (#1007): (file, line, message). build_help.py says what each stops.
         self.windows_gaps: List[Tuple[str, int, str]] = []
+        # The unfilled sentences FILLS_OWED let through: (file, line, reference).
+        self.fills_owed_used: List[Tuple[str, int, str]] = []
         self.used: Dict[str, Set[str]] = {"menu": set(), "control": set(), "fact": set(), "key": set(), "scene": set()}
 
     # MARK: checking the registries themselves
@@ -481,7 +484,10 @@ class Registries:
     def windows_gap(self, token: str, what: str, file: str, line: int) -> str:
         """A token in a Windows passage whose Windows column is empty: noted,
         and rendered as nothing (never as the Mac's words)."""
-        self.windows_gaps.append((file, line, "{{" + token + "}} has no Windows " + what + " yet"))
+        gap: Tuple[str, int, str] = (file, line, "{{" + token + "}} has no Windows " + what + " yet")
+        # The Mac and web renderings both meet it: note it once.
+        if gap not in self.windows_gaps:
+            self.windows_gaps.append(gap)
         return ""
 
     def render_say(self, argument: str, platform: str, file: str, line: int, problems: Problems) -> str:
@@ -511,6 +517,8 @@ class Registries:
                 problems.fail(file, line, named + "fills {" + name + "} twice")
             elif words == "":
                 problems.fail(file, line, named + "fills {" + name + "} with nothing: write the words a teacher would see there")
+            elif PIN_SEPARATOR in words:
+                problems.fail(file, line, named + "fills {" + name + "} with words that hold a ~: a pin comes before the fills, never after one")
             fills[name] = words
         missing: List[str] = []
         for name in placeholders:
@@ -524,6 +532,9 @@ class Registries:
             )
             if (file, reference) in FILLS_OWED:
                 problems.warn(file, line, message)
+                owed: Tuple[str, int, str] = (file, line, reference)
+                if owed not in self.fills_owed_used:
+                    self.fills_owed_used.append(owed)
             else:
                 problems.fail(file, line, message)
         sentence: str = fill_sentence(value, fills, platform)
@@ -548,7 +559,7 @@ class Registries:
                 return ""
             self.used["menu"].add(argument)
             path_text: Any = entry.get(platform)
-            if not isinstance(path_text, str) and platform == "windows":
+            if platform == "windows" and (not isinstance(path_text, str) or path_text.strip() == ""):
                 return self.windows_gap(token, "path", file, line)
             if not isinstance(path_text, str):
                 problems.fail(file, line, "{{menu:" + argument + "}} has no " + platform + " path yet")

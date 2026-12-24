@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import unittest  # noqa: E402
 
 from helpers import REPO, Fixture  # noqa: E402
-from helpbook.tokens import parse_menu_golden  # noqa: E402
+from helpbook.tokens import FILLS_OWED, parse_menu_golden  # noqa: E402
 
 
 class RealGoldenTests(unittest.TestCase):
@@ -234,7 +234,26 @@ class TokenTests(unittest.TestCase):
         self.assertNotIn("Section ▸ Preview", self.page_html("second-look"))
         code, output = self.fixture.run("--release-web", str(self.fixture.out))
         self.assertNotEqual(code, 0, output)
-        self.assertIn("help/pages/second-look.md:9: {{menu:preview}} has no Windows path yet", output)
+        # The warning above the refusal says the same words: read the refusal alone.
+        refusal: str = self.release_refusal(output)
+        self.assertEqual(refusal.count("help/pages/second-look.md:9: {{menu:preview}} has no Windows path yet"), 1, output)
+
+    def release_refusal(self, output: str) -> str:
+        """What --release-web refused, without the warnings printed before it."""
+        self.assertIn("the web copy is not ready to go live", output)
+        return output.split("the web copy is not ready to go live", 1)[1]
+
+    def test_an_empty_windows_menu_path_is_a_gap(self) -> None:
+        self.fixture.replace("help/menu-paths.json", '"Section ▸ Preview", "windows": null', '"Section ▸ Preview", "windows": ""')
+        self.fixture.page("second-look", "{{windows}}\nChoose {{menu:preview}}.\n{{/windows}}\n")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.assertIn("{{menu:preview}} has no Windows path yet", output)
+
+    def test_a_windows_column_that_names_no_label_is_refused(self) -> None:
+        source: str = '{"say": "shared-rules#fixtureNotice.wording.button"}, "windows": '
+        self.fixture.replace("help/controls.json", source + "null", source + '{"label": ""}')
+        self.refused("open-browser windows names no label")
 
     def test_a_filled_windows_column_is_what_the_run_shows(self) -> None:
         self.fixture.replace(
@@ -317,6 +336,38 @@ class TokenTests(unittest.TestCase):
         self.refused("fills {section} twice")
         self.say_sending(" ; section =")
         self.refused("fills {section} with nothing: write the words a teacher would see there")
+        self.say_sending(" ; section = Section 2 ~ Deploying Section 2 to")
+        self.refused("fills {section} with words that hold a ~: a pin comes before the fills, never after one")
+
+    def test_a_pins_neighbours_are_filled_too(self) -> None:
+        self.fixture.replace(
+            "contracts/shared-rules.json", '"forbidden": ["docker",',
+            '"forbidden": ["Deploying {section} to the folder.", "Deploying {section} to the web.",',
+        )
+        token: str = "{{say:shared-rules#userFacingLabelWords.forbidden[0] ~ Deploying Section 2 to ; section = Section 2}}"
+        self.fixture.page("second-look", "It says " + token + ".\n")
+        self.refused("that also opens userFacingLabelWords.forbidden[1]")
+
+    def test_a_sentence_owed_its_fill_warns_and_stops_the_release(self) -> None:
+        reference: str = "assist-wording#wording.scheduleReplaces"
+        self.fixture.replace("help/outline.json", '"id": "second-look", "anchor": "second-look"', '"id": "schedule-deploy", "anchor": "schedule-deploy"')
+        self.fixture.replace("contracts/assist-wording.json", '"greeting"', '"scheduleReplaces": "It is set for {moment}.",\n  "greeting"')
+        self.fixture.page("schedule-deploy", "It says {{say:" + reference + "}}.\n")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.assertIn("warning: help/pages/schedule-deploy.md:8: {{say:" + reference + "}} would show a teacher {moment}", output)
+        code, output = self.fixture.run("--release-web", str(self.fixture.out))
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("help/pages/schedule-deploy.md:8: {{say:" + reference + "}} still shows its placeholder", self.release_refusal(output))
+
+    def test_every_sentence_owed_its_fill_is_still_owed_it(self) -> None:
+        """An entry left behind would let its fill be taken out again with only
+        a warning: the commit that fills the sentence deletes the entry."""
+        for file, reference in FILLS_OWED:
+            self.assertIn(
+                "{{say:" + reference + "}}", (REPO / file).read_text(encoding="utf-8"),
+                file + " no longer shows this sentence unfilled: delete its entry from FILLS_OWED in help/helpbook/tokens.py",
+            )
 
     def test_a_fill_meets_the_pages_word_rules(self) -> None:
         self.say_sending(" ; section = the docker section")

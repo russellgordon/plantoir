@@ -155,15 +155,20 @@ every page, caption and alt text is written by Fable from a fact sheet
     sentence the app shows is a token, so it is never typed.
 
 24. **A sentence with a `{placeholder}` (#1007).** Say what stands in it, after
-    a `;`: `{{say:assist-wording#wording.scheduleReplaces ; moment = Monday at
-    7:00 AM}}` shows "This replaces the deploy already set for Monday at
-    7:00 AM." One `; name = words` for each placeholder, on one line, after
-    the pin when there is one; the pin is then the opening words AS SHOWN,
-    fills included. Use an invented, ordinary value ("Section 2"), never a real
+    a `;`: `{{say:assist-wording#wording.scheduleReplaces ; moment = Monday,
+    November 2, 7:00 AM}}` shows "This replaces the deploy already set for
+    Monday, November 2, 7:00 AM." One `; name = words` for each placeholder, on
+    one line, after the pin when there is one; the pin is then the opening
+    words AS SHOWN, fills included, and stops before the word a `{machine}`
+    gives. Copy the FORM the app gives the value: look at what fills it in the
+    Swift (a deploy's moment is `ScheduledDeploy.dayAndTimeText`, a day and a
+    time joined by a comma, never "at"). No check can see a wrong form. For a
+    count of one, use the contract's `…One` key when it has one; otherwise fill
+    2 or more. Use an invented, ordinary value ("Section 2"), never a real
     name. `{machine}` is filled by Help: do not write it. Refused: a
     placeholder with no fill ("would show a teacher {moment}"), a fill the
     sentence has no place for, a fill given twice or left empty, a fill for
-    `{machine}`, and a fill that breaks the word rules or says "Mac". Where no
+    `{machine}`, a fill that holds a `~`, and a fill that breaks the word rules or says "Mac". Where no
     value reads naturally, describe the sentence instead.
 
 ## What is here
@@ -206,8 +211,8 @@ than 60 days, an unused registry id, a sentence over 25 words, a scene with no
 - `--mac` writes the book (below) and prints its size. No size is refused
   (decision 11).
 - `--web` writes `index.html`, one `<id>.html` per page, `assets/` and the
-  pictures pages use. `--release-web` does the same and refuses any stub or
-  placeholder picture: it is what `website/build.py --deploy` will call when
+  pictures pages use. `--release-web` does the same and refuses any stub,
+  placeholder picture, empty Windows column or sentence still owed its fill: it is what `website/build.py --deploy` will call when
   #840's P6 puts `/help/` on plantoir.app.
 - `--serve` serves a built web copy on `127.0.0.1` at a free port and prints
   the address. It never opens a browser.
@@ -455,7 +460,9 @@ header.
     separator is `;` with `name =` after it, so a semicolon inside the words is
     ordinary. `FILLS_OWED` names the one sentence that was unfilled on a page
     when the rule arrived (`schedule-deploy`): a warning until its writer fills
-    it. Never add to it. Rejected: showing the placeholder's name as a word
+    it, and a refusal under `--release-web`. The commit that fills it deletes
+    the entry; an entry its page no longer needs fails `test_tokens.py`. Never add to
+    it. Rejected: showing the placeholder's name as a word
     ("for moment"), which reads as nonsense. Not covered: a `{{control:}}`
     label with a placeholder ("Restore Section {N}"), which the backups page
     shows and explains.
