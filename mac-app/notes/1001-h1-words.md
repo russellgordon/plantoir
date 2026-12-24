@@ -79,4 +79,10 @@ assistants. Windows' tool titles are "Hide pages" and "Plan hiding pages". The t
 
 ## Run
 
-@@RUN@@
+- Mac, at the last code commit: 3657 tests, 1 skipped, 0 failures. An earlier run of 63 classes (1171 tests) had three reds,
+  all tests that pinned old behaviour (`AssistBackupOffTheMainActorTests`, `PlanSharingTests`, `RefusedForAnotherChangeTests`);
+  each was corrected and all three classes ran in the last run. The new tests were not run against the old code: the rows do that.
+- Python: `test_reference_course`, `test_share_plan` (141), `test_isolation_headers`, `test_contracts`, the setup and deploy
+  tests, `website/shots`: green. Help: check 0 failures, 210 tests green.
+- `int/74-fifteenth-window` has moved on since the cut; `git merge-tree` against it shows no conflict (not merged, not tested).
+- Left of H1: nothing.
