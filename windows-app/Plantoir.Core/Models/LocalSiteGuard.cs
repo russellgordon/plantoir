@@ -168,7 +168,10 @@ public sealed class LocalSiteGuard
         if (uri.Host.Length > 0 && !localhost) return null;
         // .NET reads file://localhost/… as a UNC address; it names this PC.
         if (uri.IsUnc && !localhost) return null;
-        return PathFromUrlPath(uri.AbsolutePath);
+        // For file:///C:/… .NET's AbsolutePath is "C:/…", without the slash the
+        // address has before the drive; for an https address, and for localhost, it keeps it.
+        string urlPath = uri.AbsolutePath;
+        return PathFromUrlPath(urlPath.StartsWith('/') ? urlPath : "/" + urlPath);
     }
 
     private static string? PathFromUrlPath(string urlPath)
