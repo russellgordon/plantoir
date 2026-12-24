@@ -1,4 +1,114 @@
 {
+  "builderTrouble" : {
+    "appliesOn" : [
+      "mac"
+    ],
+    "appliesOnWhy" : "PERMANENT: Windows builds natively, so there is no website builder to start.",
+    "cases" : [
+      {
+        "course" : "ICS3U",
+        "expect" : [
+          "ICS3U was not added.",
+          "Restarting the Mac usually fixes this. Then add the course again.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "a new course",
+        "task" : "newCourse",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "expect" : [
+          "Restarting the Mac usually fixes this. Then add the course again.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "a course made for reference, whose own sentence under the panel says it was not made",
+        "task" : "newCourse",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "expect" : [
+          "The example course was not added.",
+          "Restarting the Mac usually fixes this. Then add the course again.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "the example course",
+        "task" : "exampleCourse",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "course" : "ICS3U",
+        "expect" : [
+          "Restarting the Mac usually fixes this. Then open ICS3U and choose Preview.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "a preview",
+        "task" : "preview",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "course" : "ICS3U",
+        "expect" : [
+          "ICS3U Section 1 was not deployed.",
+          "Restarting the Mac usually fixes this.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "a deploy",
+        "section" : 1,
+        "task" : "deploy",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "expect" : [
+          "Restarting the Mac usually fixes this.",
+          "If it happens again, choose Report a Problem… from the Help menu."
+        ],
+        "name" : "anything else: a share of unit plans",
+        "task" : "other",
+        "trouble" : "couldNotStart"
+      },
+      {
+        "course" : "ICS3U",
+        "expect" : [
+          "ICS3U was not added.",
+          "The builder needs a feature that this Mac does not have. This happens when macOS is running inside another computer’s virtual machine.",
+          "Open your working folder in Plantoir on another Mac."
+        ],
+        "name" : "a new course, on a Mac that can never run the builder",
+        "task" : "newCourse",
+        "trouble" : "cannotRunHere"
+      },
+      {
+        "course" : "ICS3U",
+        "expect" : [
+          "ICS3U Section 1 was not deployed.",
+          "The builder needs a feature that this Mac does not have. This happens when macOS is running inside another computer’s virtual machine.",
+          "Open your working folder in Plantoir on another Mac."
+        ],
+        "name" : "a deploy, on a Mac that can never run the builder",
+        "section" : 1,
+        "task" : "deploy",
+        "trouble" : "cannotRunHere"
+      },
+      {
+        "expect" : [
+          "The builder needs a feature that this Mac does not have. This happens when macOS is running inside another computer’s virtual machine.",
+          "Open your working folder in Plantoir on another Mac."
+        ],
+        "name" : "anything else, on a Mac that can never run the builder",
+        "task" : "other",
+        "trouble" : "cannotRunHere"
+      }
+    ],
+    "launcherLines" : {
+      "cannotRunHere" : "This Mac can't run the website builder.",
+      "couldNotStart" : "The website builder did not start."
+    },
+    "note" : "What a teacher reads when the website builder cannot be used (#969; drawing 12 of the third prototype page, rulings 103, 150 and 177). trouble is read from the launcher's own line, in launcherLines; task is what the teacher had asked for; expect is the short paragraphs under the title, in order. A course being made is never half there when this shows, so its teacher is told to add it again. The mac runs every case in BuilderTroubleTests.",
+    "titles" : {
+      "cannotRunHere" : "This Mac can’t run the website builder.",
+      "couldNotStart" : "The website builder could not start."
+    }
+  },
   "builderWarmUp" : {
     "appliesOn" : [
       "mac"
@@ -734,6 +844,7 @@
         "Anything that changes a file's metadata without changing what students see costs one build that was not needed: a Finder tag, a quarantine flag, a sync service's own marks, macOS noting when a file was last opened. So does a hidden file or folder being created, removed or replaced in ANY folder of the course (.publish_state, .netlify_sites or .cloudflare_sites at the top the first time, a .DS_Store Finder writes, an editor's swap file), because that folder's own time changes. Each errs toward building, once.",
         "A symbolic link INSIDE the course is not followed, by any reader: a folder linked in from elsewhere (a section folder kept outside the course, say) changes behind its link and reads as built, while the build follows it. A Windows JUNCTION inside the course is followed, by both Windows readers (os.walk descends into one, and BuildFreshness does the same), which errs toward building (#799). Such a link POINTED at another folder is seen (its own times change, and they are read). The course folder ITSELF being a link is followed (`courseFolderIsALink`). Media is a link only inside the BUILD's own folder (content/Media points at the course's Media, a real folder of the course), so every reader sees a changed picture where it really is.",
         "The clock guard holds only while the build is still dated later than now. Anything changed while the clock reads earlier than the build's date (a page edited, deleted or renamed), and deployed after real time has passed that date, is sent as last built by every reader: no time a reader can see is later than the build's. A deploy, or Deploy pressed, while the build is still dated ahead rebuilds and closes the window. A fingerprint that needs no clock is a later piece (a digest of every entry's path, size and times, which four readers would have to compute identically).",
+        "A folder inside the course that cannot be LISTED (its permission denied) counts as changed to the shared Python (toolchain_paths.something_in_the_course_is_newer, #870) and to the Windows app (#799). The mac app (BuildFreshness.newestChangeDate) and deploy.sh still read such a folder as unchanged, so no case here holds it.",
         "On Windows a file overwritten in place and given back its old modification time is not seen (`knownLimitOn`): the creation time is read there in place of Windows' change time, which every build changes for the course's pictures by hard-linking them (`rejected`). A reader on Windows skips that case by name and says so.",
         "A deploy typed at a command line for a section that has never been built still refuses (`typedByHand`).",
         "On Netlify and Cloudflare a build deploy.py makes for a new address writes no trail line on a Mac: it runs in the website builder, which cannot reach the trail. deploy.sh asks the preview's site, the toolchain, the pages and the clock before it, so on a Mac deploy.py's own builds for those are a backstop that should not fire."
@@ -2639,7 +2750,7 @@
         "usedFor" : [
 
         ],
-        "why" : "#799, Russell's ruling 2026-11-13. Until #799's review deploy.ps1 ran its folder branch for these flags as well, and with its freshness question skipped for them it mirrored a preview's pages and said \"Deployed.\" (measured on Windows); the first fix then cleared the PC's Netlify token instead, which a folder course never uses, so a scheduled deploy of ANOTHER course to Netlify stopped for its token next morning. A folder has nothing to sign out of, so the one answer that neither copies nor clears something unasked for is to refuse and say how to sign out of a service. A purely web course keeps signing out exactly as before. deploy.sh (the mac) is asked to refuse the same combination with the same words. windows-app/test_launcher_rules.ps1 runs the routes against deploy.ps1 and reads the sentence from here."
+        "why" : "#799, Russell's ruling 2026-11-13. Until #799's review deploy.ps1 ran its folder branch for these flags as well, and with its freshness question skipped for them it mirrored a preview's pages and said \"Deployed.\" (measured on Windows); the first fix then cleared the PC's Netlify token instead, which a folder course never uses, so a scheduled deploy of ANOTHER course to Netlify stopped for its token next morning. A folder has nothing to sign out of, so the one answer that neither copies nor clears something unasked for is to refuse and say how to sign out of a service. A purely web course keeps signing out exactly as before. deploy.sh (the mac) refuses the same combination with the same words since #914. windows-app/test_launcher_rules.ps1 runs the routes against deploy.ps1 and reads the sentence from here."
       },
       {
         "flag" : "--one-page <folder>",
@@ -2648,6 +2759,19 @@
           "an Undo of a section's first deploy, which stands one page in for the class site (Round 9 Q1, Round 12 R2)"
         ],
         "why" : "An Undo of a first deploy keeps the website's address and shows one page in place of the class site; a second uploader would be a second set of rules for the hosts, so the one page goes through deploy.py. The token reaches it only as the launcher hands every token over (a file read inside the container), never in an argument list, a log or an error."
+      },
+      {
+        "flag" : "--report-preflight-changes <file>",
+        "meaning" : "Plantoir's own use (#1097): a rebuild this deploy makes for itself, by the launcher (preview --build-only) or by deploy.py (its rebuild for the destination's address, one for each web host, or of a preview's or an older Plantoir's build), is given preview's flag of the same name and this file, so it writes nothing inside the course and prints the PLANTOIR_PREFLIGHT_CHANGES: line. The path reaches preview and deploy.py as ONE word (the builds folder's path has a space). Without a value it is refused, exit 1; a deploy given no file rebuilds and writes in the course as before.",
+        "usedFor" : [
+          "every leg of a deploy the app records as a step (undo.deployStep)",
+          "every leg of a deploy set for later, when it runs"
+        ],
+        "notUsedFor" : [
+          "an outside assistant's deploy, which is no step",
+          "a deploy typed at a command line"
+        ],
+        "why" : "The course as it stands is unchanged until the deploy's step is made, so each rebuild reports the same changes again, whole. The newest report that reads takes the place of the one before it, and it alone lands in the step (undo.deployStep.step). Before this the rebuild wrote the files itself, outside the step: Undo Deploy left them, and the held report no longer matched the course and was dropped under a trail line that blamed the teacher's own typing."
       },
       {
         "flag" : "--image <tag>",

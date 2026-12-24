@@ -205,15 +205,7 @@ public class TimetableTests
     public void TheAcademicYearIsNamedForTheCalendarYearItStartsIn(int y, int m, int d, int expected) =>
         Assert.Equal(expected, Timetable.AcademicYearStarting(new DateOnly(y, m, d)));
 
-    // ---- Spreading -------------------------------------------------------
-
-    [Fact]
-    public void AnEvenSpreadAnchorsTheFirstAndLastClassToTheYear()
-    {
-        var spread = Parse().EvenSpread(3);
-        Assert.Equal(1, spread[0].Number);
-        Assert.Equal(6, spread[^1].Number);
-    }
+    // ---- The first day of class ------------------------------------------
 
     [Fact]
     public void AFirstDayOfClassTrimsTheMeetingsBeforeIt()
@@ -242,13 +234,6 @@ public class TimetableTests
     {
         var timetable = Parse().From(new DateOnly(2027, 2, 1));
         Assert.DoesNotContain(timetable.NonTeachingDays, d => d.Date < new DateOnly(2027, 2, 1));
-    }
-
-    [Fact]
-    public void AskingForMoreClassesThanMeetingsGivesEveryMeetingOnce()
-    {
-        var spread = Parse().EvenSpread(99);
-        Assert.Equal(6, spread.Count);
     }
 }
 
@@ -308,8 +293,10 @@ public class ReDateTests : IDisposable
         File.ReadAllText(Path.Combine(_folder, "courses", "ICS3U",
             relative.Replace('/', Path.DirectorySeparatorChar)));
 
+    /// <summary>A timetable given with the call is taken by position, as the
+    /// dates on file are: two classes and four meetings take the first two.</summary>
     [Fact]
-    public void AnEvenSpreadGivesEveryClassAMeeting()
+    public void ATimetableGivenWithTheCallIsTakenByPosition()
     {
         Class("Unit 1, Day 1", "2026-09-08");
         Class("Unit 1, Day 2", "2026-09-09");
@@ -317,14 +304,100 @@ public class ReDateTests : IDisposable
         var plan = Open().PlanReDate("ICS3U", 1, Block(), Array.Empty<string>(), Array.Empty<int>());
 
         Assert.Equal(new DateOnly(2026, 10, 13), plan.Dates[0].New);
-        Assert.Equal(new DateOnly(2026, 11, 3), plan.Dates[1].New);   // anchored to the last meeting
+        Assert.Equal(new DateOnly(2026, 10, 20), plan.Dates[1].New);
+        Assert.Equal(2, plan.SpareDates);
+    }
+
+    /// <summary>An outside assistant's re-date writes its whole timetable down as
+    /// the dates on file, so the teacher's next Re-date Classes… goes by those: it
+    /// must find every class already on its day. MUST FAIL with the classes spread
+    /// over the timetable that came with the call (#1118 review, M2).</summary>
+    [Fact]
+    public void AnOrdinaryReDateAfterATimetableWasGivenMovesNothing()
+    {
+        Class("Unit 1, Day 1", "2025-09-08");
+        Class("Unit 1, Day 2", "2025-09-09");
+        var workspace = Open();
+        workspace.ApplyReDate(workspace.PlanReDate("ICS3U", 1, Block(), Array.Empty<string>(), Array.Empty<int>()));
+
+        var onFile = TimetableMemory.Read(_folder, "ICS3U", 1)!;
+        Assert.Equal(4, onFile.Dates.Count);
+        var next = workspace.PlanReDate("ICS3U", 1, Timetable.FromDates(onFile.Dates, onFile.Source),
+            Array.Empty<string>(), Array.Empty<int>());
+
+        Assert.Empty(next.Changing);
+    }
+
+    /// <summary>A sheet that lists a day twice, or out of order, gives its
+    /// distinct days in date order, as the mac's list of dates does, and as they
+    /// are written down: so the next re-date moves nothing. MUST FAIL with the
+    /// sheet's rows taken as they come (#1118 re-review, R1).</summary>
+    [Fact]
+    public void ADayListedTwiceIsOneClassDay()
+    {
+        Class("Unit 1, Day 1", "2025-09-08");
+        Class("Unit 1, Day 2", "2025-09-09");
+        Class("Unit 1, Day 3", "2025-09-10");
+        var workspace = Open();
+        var sheet = Timetable.FromDates(new DateOnly[] { new(2026, 10, 20), new(2026, 10, 13), new(2026, 10, 13) }, "a sheet");
+
+        var plan = workspace.PlanReDate("ICS3U", 1, sheet, Array.Empty<string>(), Array.Empty<int>());
+
+        Assert.Equal(new DateOnly[] { new(2026, 10, 13), new(2026, 10, 20), new(2026, 10, 20) }, plan.Dates.Select(d => d.New));
+        Assert.Equal(1, plan.Overflowing);
+        Assert.Equal(0, plan.SpareDates);
+        Assert.Equal("Unit 1, Day 3", Assert.Single(plan.Dates, d => d.Unpublishes).Title);
+        workspace.ApplyReDate(plan);
+        var onFile = TimetableMemory.Read(_folder, "ICS3U", 1)!;
+        Assert.Empty(workspace.PlanReDate("ICS3U", 1, Timetable.FromDates(onFile.Dates, onFile.Source),
+            Array.Empty<string>(), Array.Empty<int>()).Changing);
+    }
+
+    /// <summary>Re-dating one class leaves a page an earlier class uses first on
+    /// its day, and the year-round pages on the first day of class: the classes
+    /// not in the call still count, at the dates they have. A page only the moved
+    /// class uses goes with it. MUST FAIL with only the classes in the call walked
+    /// (#1118 review, M3).</summary>
+    [Fact]
+    public void ReDatingOneClassLeavesWhatAnEarlierClassUsesFirst()
+    {
+        Class("Unit 1, Day 1", "2026-10-13", "[[Variables]]");
+        Class("Unit 3, Day 1", "2026-10-27", "Again: [[Variables]]. New: [[Loops]]");
+        Material("Concepts/Variables.md", "2026-10-13");
+        Material("Concepts/Loops.md", "2026-10-27");
+        Write("section1/Key Links.md", "publish: true\ncreated: 2026-10-13T07:00:00.000-0400", "Links.");
+
+        var plan = Open().PlanReDate("ICS3U", 1, Block(), new[] { "Unit 3, Day 1" }, new[] { 4 });
+
+        var moved = plan.Changing.ToDictionary(d => d.Title, d => d.New);
+        Assert.Equal(new DateOnly(2026, 11, 3), moved["Unit 3, Day 1"]);
+        Assert.Equal(new DateOnly(2026, 11, 3), moved["Loops"]);
+        Assert.Equal(2, moved.Count);
+    }
+
+    /// <summary>A class not in the call that still carries last year's date is
+    /// not an earlier class of this year: it keeps neither the shared page nor
+    /// the first day of class back on last year.</summary>
+    [Fact]
+    public void AClassLeftOnLastYearsDateHoldsNothingBack()
+    {
+        Class("Unit 1, Day 1", "2025-09-08", "[[Variables]]");
+        Class("Unit 1, Day 2", "2025-09-09", "[[Variables]]");
+        Material("Concepts/Variables.md", "2025-09-08");
+        Write("section1/Key Links.md", "publish: true\ncreated: 2025-09-08T07:00:00.000-0400", "Links.");
+
+        var plan = Open().PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 2" }, new[] { 1 });
+
+        var moved = plan.Changing.ToDictionary(d => d.Title, d => d.New);
+        Assert.Equal(new DateOnly(2026, 10, 13), moved["Variables"]);
+        Assert.Equal(new DateOnly(2026, 10, 13), moved["Key Links"]);
     }
 
     [Fact]
-    public void AnExplicitAssignmentBeatsTheSpread()
+    public void AnExplicitAssignmentIsTakenAsGiven()
     {
         // Which lesson lands on which day is a judgement about content, so the
-        // caller has to be able to overrule the arithmetic.
+        // caller has to be able to overrule the order.
         Class("Unit 1, Day 1", "2026-09-08");
         Class("Unit 1, Day 2", "2026-09-09");
 
@@ -353,28 +426,116 @@ public class ReDateTests : IDisposable
         Assert.Equal("Block F has no meeting 99. It runs 1 to 4.", refusal.Message);
     }
 
+    /// <summary>A page a class brings takes the class's DAY, as on the mac and
+    /// as publishing dates it (class-planning.json, datingPagesAClassBrings), not
+    /// the class's shift: a class already right left its page on the old date (#1118).</summary>
     [Fact]
-    public void MaterialsMoveByTheSameAmountAndKeepTheirSpacing()
+    public void APageAClassBringsTakesTheClasssDay()
     {
-        // Moving classes and leaving materials behind breaks the relationship
-        // the build depends on. A delta preserves a gap the teacher set on
-        // purpose; assigning the class's date would flatten it.
         Class("Unit 1, Day 1", "2026-09-08", "Concept: [[Variables]]");
-        Material("Concepts/Variables.md", "2026-09-05");          // three days ahead of the lesson
+        Material("Concepts/Variables.md", "2026-09-05");
 
         var plan = Open().PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 1" }, new[] { 1 });
 
         var moved = Assert.Single(plan.Materials);
         Assert.Equal("Variables", moved.Title);
-        Assert.Equal(new DateOnly(2026, 10, 10), moved.New);       // still three days ahead
+        Assert.Equal(new DateOnly(2026, 10, 13), moved.New);
         Assert.Equal("createdSection1", moved.FrontmatterKey);
     }
 
+    private static Timetable OnFile(params DateOnly[] dates) => Timetable.FromDates(dates, "typed in by hand");
+    private Plantoir.Core.Assist.ReDatePlan PlanOntoTheDatesOnFile(params DateOnly[] dates) =>
+        Open().PlanReDate("ICS3U", 1, OnFile(dates), Array.Empty<string>(), Array.Empty<int>());
+
+    /// <summary>The first class takes the first date on file, the second the
+    /// second, and what is over is left at the end (the mac's "Position, and only
+    /// position"). MUST FAIL with the classes spread across the dates.</summary>
+    [Fact]
+    public void ClassesTakeTheDatesOnFileByPosition()
+    {
+        Class("Unit 1, Day 1", "2025-09-08");
+        Class("Unit 1, Day 2", "2025-09-09");
+
+        var plan = PlanOntoTheDatesOnFile(new(2026, 9, 8), new(2026, 9, 10), new(2026, 9, 14), new(2026, 9, 16));
+
+        Assert.Equal(new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10) }, plan.Dates.Select(d => d.New));
+        Assert.Equal(new DateOnly(2026, 9, 10), plan.LastDay);
+        Assert.Equal(2, plan.SpareDates);
+    }
+
+    /// <summary>By unit and day, Day 10 after Day 2, and a class with no number
+    /// keeps its date (class-planning.json, numberedClassOrder).</summary>
+    [Fact]
+    public void ClassesAreTakenByUnitAndDayAndOneWithNoNumberIsLeftAlone()
+    {
+        Class("Unit 1, Day 10", "2025-01-01");
+        Class("Unit 1, Day 2", "2025-02-01");
+        Class("Unit 2, Day 1", "2024-01-01");
+        Class("Field Trip", "2025-01-15");
+
+        var plan = PlanOntoTheDatesOnFile(new(2026, 9, 8), new(2026, 9, 10), new(2026, 9, 14));
+
+        Assert.Equal(new[] { "Unit 1, Day 2", "Unit 1, Day 10", "Unit 2, Day 1" }, plan.Dates.Select(d => d.Title));
+        Assert.DoesNotContain(plan.Changing, d => d.Title == "Field Trip");
+        Assert.Equal(0, plan.Overflowing);
+    }
+
+    [Fact]
+    public void ASectionWithNoNumberedClassHasNothingToReDate()
+    {
+        Class("Field Trip", "2025-01-15");
+        var refusal = Assert.Throws<AssistRefusal>(() => PlanOntoTheDatesOnFile(new DateOnly(2026, 9, 8)));
+        Assert.Equal(AssistWording.NoNumberedClassPagesToReDate("ICS3U", 1), refusal.Message);
+    }
+
+    /// <summary>The earliest class claims a shared page, through a page it links
+    /// to as well; the walk stops at a class; a page with no date yet is dated; and
+    /// the card names the class that brings each.</summary>
+    [Fact]
+    public void WhatAClassBringsIsFollowedThroughPagesAndStopsAtAClass()
+    {
+        Class("Unit 1, Day 1", "2025-09-08", "[[Variables]] then [[Unit 1, Day 2]]");
+        Class("Unit 1, Day 2", "2025-09-09", "[[Variables]] and [[Loops]]");
+        Material("Concepts/Variables.md", "2025-09-08", "[[Naming]]");
+        Write("Concepts/Naming.md", "publishForSection1: true", "Body.");
+        Material("Concepts/Loops.md", "2025-09-08");
+
+        var plan = PlanOntoTheDatesOnFile(new(2026, 9, 8), new(2026, 9, 10));
+
+        var brought = plan.Moves.Where(m => m.Reason == ReDateReason.BroughtBy)
+            .ToDictionary(m => m.Title, m => (m.To, m.ClassTitle));
+        Assert.Equal((new DateOnly(2026, 9, 8), "Unit 1, Day 1"), brought["Variables"]);
+        Assert.Equal((new DateOnly(2026, 9, 8), "Unit 1, Day 1"), brought["Naming"]);
+        Assert.Equal((new DateOnly(2026, 9, 10), "Unit 1, Day 2"), brought["Loops"]);
+        Assert.Equal(3, brought.Count);
+    }
+
+    /// <summary>A page Key Links points at stays with the first day of class
+    /// though a later class links to it, already there or not.</summary>
+    [Theory]
+    [InlineData("2025-08-01")]
+    [InlineData("2026-09-08")]
+    public void APageKeyLinksPointsAtIsNotClaimedByAClass(string dated)
+    {
+        Class("Unit 1, Day 1", "2025-09-08");
+        Class("Unit 1, Day 2", "2025-09-09", "[[How Marks Work]]");
+        Write("section1/Key Links.md", "publish: true\ncreated: 2025-08-01T07:00:00.000-0400", "- [[How Marks Work]]");
+        Material("Setup/How Marks Work.md", dated);
+        var workspace = Open();
+
+        workspace.ApplyReDate(workspace.PlanReDate("ICS3U", 1, OnFile(new(2026, 9, 8), new(2026, 9, 10)),
+            Array.Empty<string>(), Array.Empty<int>()));
+
+        Assert.Contains("createdSection1: 2026-09-08", Read("Setup/How Marks Work.md"));
+    }
+
+    /// <summary>Key Links, what it points at, and the curriculum belong to the
+    /// start of the year, not to a lesson. The section's front page is not among
+    /// them, as on the mac: its own rule dates it once the classes are written.
+    /// MUST FAIL with the front page moved and counted (#1118 review, M1).</summary>
     [Fact]
     public void TheYearRoundPagesMoveToTheFirstDayOfClass()
     {
-        // The section's front page, what Key Links points at, and the
-        // curriculum. They belong to the start of the year, not to a lesson.
         Class("Unit 1, Day 1", "2026-09-08");
         Class("Unit 1, Day 2", "2026-09-09");
         Write("section1/index.md", "draft: false\ncreated: 2025-08-01T07:00:00.000-0400", "# Most Recent Class");
@@ -388,7 +549,7 @@ public class ReDateTests : IDisposable
 
         // Block F's meeting 1 is 2026-10-13 — the first day of class.
         var moved = plan.Reference.ToDictionary(r => r.Title, r => r.New);
-        Assert.Equal(new DateOnly(2026, 10, 13), moved["index"]);
+        Assert.False(moved.ContainsKey("index"), "the front page is dated by its own rule, never by the plan");
         Assert.Equal(new DateOnly(2026, 10, 13), moved["Key Links"]);
         Assert.Equal(new DateOnly(2026, 10, 13), moved["How Marks Work"]);
         Assert.Equal(new DateOnly(2026, 10, 13), moved["A1.1"]);
@@ -397,11 +558,12 @@ public class ReDateTests : IDisposable
     [Fact]
     public void ThePlanSaysCurriculumDatesWillNotShowOnTheSite()
     {
-        // build_site.py gives every curriculum page the newest class's date
-        // when it builds, and that stays. Setting the source date is still
-        // right — the build only overwrites a date that is absent or OLDER,
-        // so a page left on a later date from a previous year would survive —
-        // but claiming a change the teacher cannot see would be dishonest.
+        // What Windows does today, not a settled rule: whether a re-date
+        // changes the dates inside curriculum pages waits for Russell's ruling
+        // (#1118). The build dates most of them itself: a page no class reaches
+        // gets the first day of class, whatever its own date, and one a class
+        // links to directly gets that class's day. Only a page reached through
+        // another page keeps the date in the teacher's file on the site.
         Class("Unit 1, Day 1", "2026-09-08");
         Material("Ontario Curriculum/A1.1.md", "2025-08-01");
         Material("Ontario Curriculum/A1.2.md", "2025-08-01");
@@ -453,6 +615,40 @@ public class ReDateTests : IDisposable
         Assert.Contains("created: 2026-10-13", Read("section1/index.md"));
         Assert.Contains("# Most Recent Class", Read("section1/index.md"));   // body untouched
         await Task.CompletedTask;
+    }
+
+    /// <summary>A folder's landing page that Key Links points at is left alone, as
+    /// on the mac, though the link leads to it. MUST FAIL with landing pages taken
+    /// for year-round pages (#1118 re-review, R3).</summary>
+    [Fact]
+    public void AFoldersLandingPageKeyLinksPointsAtIsLeftAlone()
+    {
+        Class("Unit 1, Day 1", "2026-09-08");
+        Write("section1/Key Links.md", "publish: true\ncreated: 2025-08-01T07:00:00.000-0400", "- [[Setup/index]]");
+        Material("Setup/index.md", "2025-08-01");
+        string course = Path.Combine(_folder, "courses", "ICS3U");
+        var leadsTo = Assert.Single(WikiLinks.Resolve(WikiLinks.PageLinks("- [[Setup/index]]"), course, 1,
+            Path.Combine(course, "section1", "Key Links.md")));
+        Assert.Equal(LinkOutcome.Resolved, leadsTo.Outcome);
+
+        var plan = Open().PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 1" }, new[] { 1 });
+
+        Assert.Equal("Key Links", Assert.Single(plan.Reference).Title);
+    }
+
+    /// <summary>With no class published the front page's rule has nothing to
+    /// say, so a re-date leaves its date alone, as the mac's does.</summary>
+    [Fact]
+    public void WithNoClassPublishedTheFrontPageKeepsItsDate()
+    {
+        Write("section1/All Classes/Unit 1, Day 1.md", "publish: false\ncreated: 2026-09-08T07:00:00.000-0400", "Body.");
+        Write("section1/index.md", "draft: false\ncreated: 2025-08-01T07:00:00.000-0400", "# Most Recent Class");
+        var workspace = Open();
+
+        workspace.ApplyReDate(workspace.PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 1" }, new[] { 1 }));
+
+        Assert.Contains("created: 2026-10-13", Read("section1/All Classes/Unit 1, Day 1.md"));
+        Assert.Contains("created: 2025-08-01", Read("section1/index.md"));
     }
 
     [Fact]
@@ -534,18 +730,18 @@ public class ReDateTests : IDisposable
         Assert.Contains(plan.Problems, p => p.Contains("classes share 2026-10-13"));
     }
 
+    /// <summary>A page duplicated for a new lesson whose date was never changed
+    /// joins its class, so the plan leaves nothing stranded to report.</summary>
     [Fact]
-    public void AMaterialStrandedFarFromEveryClassUsingItIsReported()
+    public void AMaterialStrandedFarFromItsClassJoinsIt()
     {
-        // The copy-paste case the teacher described: a page duplicated for a
-        // new lesson whose date was never changed.
         Class("Unit 1, Day 1", "2026-09-08", "Concept: [[Variables]]");
         Material("Concepts/Variables.md", "2026-02-01");
 
         var plan = Open().PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 1" }, new[] { 1 });
 
-        Assert.Contains(plan.Problems, p =>
-            p.Contains("Variables") && p.Contains("no class that links to it falls near that date"));
+        Assert.Equal(new DateOnly(2026, 10, 13), Assert.Single(plan.Materials).New);
+        Assert.DoesNotContain(plan.Problems, p => p.Contains("no class that links to it falls near that date"));
     }
 
     // ---- Bringing materials into date ------------------------------------

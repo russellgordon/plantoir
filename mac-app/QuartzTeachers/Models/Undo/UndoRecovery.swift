@@ -80,6 +80,9 @@ nonisolated enum UndoRecovery {
         // Undo or a Redo killed before its rename: the unzip folder goes,
         // the place is never touched. Never one a live process
         // is using (u7-11, C-L1 of the review of u7-8 to u7-10).
+        // Steps whose course another settle of this process is putting right
+        // at this moment (#1082): never judged by a half-moved course.
+        var beingSettledElsewhere: [Int: String] = [:]
         for record in writer.fold.stepsOnTheList where record.isReadable {
             var holdsAZip: Bool = false
             for op in record.step.ops where op.heldBy != nil {
@@ -97,7 +100,9 @@ nonisolated enum UndoRecovery {
             // settle may put back.
             let restoresACourse: Bool = UndoReplaceContents.holdsOne(record.step) || UndoRestoreBackupStep.isAnArrival(record.step)
             if restoresACourse, let root = UndoCheck.root(of: record.step, resolveRoot: resolveRoot) {
-                UndoReplaceContents.settleTheCourses(of: record.step, root: root, writer: writer)
+                if let place = UndoReplaceContents.settleTheCourses(of: record.step, root: root, writer: writer) {
+                    beingSettledElsewhere[record.step.seq] = place
+                }
             }
         }
         for record in writer.fold.inFlight {
@@ -119,6 +124,12 @@ nonisolated enum UndoRecovery {
                 if !leftHere {
                     continue
                 }
+            }
+            // Left in flight for the next recovery, which finds the course
+            // whole; an Undo or Redo asked for now is told to try again.
+            if let place = beingSettledElsewhere[record.step.seq] {
+                writer.leftByRecovery[record.step.seq] = .cannotTellNow(path: place)
+                continue
             }
             // A step this version cannot read, or whose working folder
             // cannot be found, is left as it is (ruling 10); the trail says

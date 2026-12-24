@@ -21,7 +21,7 @@ struct BorderedTextField: ViewModifier {
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.roundedBorder)
-            .handsOverWhatUndoChanges()
+            .handsOverWhatUndoChanges(isATextEditor: false)
     }
 }
 
@@ -29,36 +29,37 @@ struct BorderedTextField: ViewModifier {
 ///
 /// AppKit changes the box's text for them without the "text changed" notice
 /// typing gives, so SwiftUI never took the text, and what the teacher had
-/// undone was what got saved. While the box has the keyboard, `UndoListener`
-/// gives that notice.
+/// undone was what got saved. The window's `UndoListener` gives that notice.
+///
+/// It listens from the moment the box is in its window, not from when the
+/// box has the keyboard: SwiftUI hears of that a moment after AppKit has
+/// moved it, and an Undo in between was lost (#1137).
 struct HandsOverWhatUndoChanges: ViewModifier {
 
     // MARK: - Stored properties
 
-    @State private var listener: UndoListener = UndoListener()
-
-    @FocusState private var hasTheKeyboard: Bool
+    /// Whether the box is a text view of its own (a `TextEditor`), not a
+    /// field, which borrows the window's field editor.
+    let isATextEditor: Bool
 
     // MARK: - Body
 
     func body(content: Content) -> some View {
         content
-            .focused($hasTheKeyboard)
             .background(WindowAccessor { (window: NSWindow) in
-                listener.window = window
-            })
-            .onChange(of: hasTheKeyboard, initial: true) { (_: Bool, hasItNow: Bool) in
-                if hasItNow {
-                    listener.start()
-                } else {
-                    listener.stop()
+                let listener: UndoListener = UndoListener.listening(in: window)
+                if isATextEditor {
+                    listener.hearsTextEditors = true
                 }
-            }
+            })
     }
 }
 
 /// Hears the undo manager of the text being edited say that it has undone or
 /// redone something, and gives the notice typing gives.
+///
+/// A window has one, however many boxes are in it, so an Undo gives the box
+/// one notice. It lasts as long as the window does.
 ///
 /// It listens to the notification itself, not through SwiftUI's `onReceive`:
 /// that runs inside a SwiftUI update, where a `TextEditor` gets the form's
@@ -68,14 +69,24 @@ final class UndoListener: NSObject {
 
     // MARK: - Stored properties
 
-    /// The window the box is in, where the text being edited is found. Held
-    /// weakly: the window holds the form, and the form holds this.
-    weak var window: NSWindow? = nil
+    /// Each window's listener. The windows are held weakly, and a window's
+    /// listener goes with it.
+    private static let listeners: NSMapTable<NSWindow, UndoListener> = NSMapTable.weakToStrongObjects()
 
-    // MARK: - Functions
+    /// The window whose boxes this hears, where the text being edited is
+    /// found. Held weakly, so listening keeps no window.
+    private weak var window: NSWindow?
 
-    func start() {
-        stop()
+    /// Whether a `TextEditor` in the window asked to be heard. Another kind
+    /// of text view (`ClassDatesTextBox`) looks after its own Undo, and no
+    /// window holds both.
+    var hearsTextEditors: Bool = false
+
+    // MARK: - Initializer
+
+    private init(window: NSWindow) {
+        self.window = window
+        super.init()
         NotificationCenter.default.addObserver(
             self, selector: #selector(somethingWasUndoneOrRedone), name: .NSUndoManagerDidUndoChange, object: nil
         )
@@ -87,8 +98,16 @@ final class UndoListener: NSObject {
         )
     }
 
-    func stop() {
-        NotificationCenter.default.removeObserver(self)
+    // MARK: - Functions
+
+    /// The window's listener, made for the first box in it.
+    static func listening(in window: NSWindow) -> UndoListener {
+        if let already = listeners.object(forKey: window) {
+            return already
+        }
+        let listener: UndoListener = UndoListener(window: window)
+        listeners.setObject(listener, forKey: window)
+        return listener
     }
 
     @objc private func somethingWasUndoneOrRedone(_ notification: Notification) {
@@ -96,6 +115,9 @@ final class UndoListener: NSObject {
             return
         }
         guard let editor = window?.firstResponder as? NSTextView else {
+            return
+        }
+        guard editor.isFieldEditor || hearsTextEditors else {
             return
         }
         if editor.undoManager === undoManager {
@@ -111,6 +133,9 @@ final class UndoListener: NSObject {
     /// has it. The typing is in the window's undo manager, by the box's text
     /// storage; only that is taken out, never another's actions.
     @objc private func anEditHasEnded(_ notification: Notification) {
+        guard hearsTextEditors, let window else {
+            return
+        }
         guard let box = notification.object as? NSTextView, !box.isFieldEditor, box.window === window else {
             return
         }
@@ -133,7 +158,7 @@ extension View {
 
     /// Undo and Redo inside this box reach the form. Every text field has it
     /// from `borderedTextField()`; a `TextEditor` asks for it itself.
-    func handsOverWhatUndoChanges() -> some View {
-        return modifier(HandsOverWhatUndoChanges())
+    func handsOverWhatUndoChanges(isATextEditor: Bool) -> some View {
+        return modifier(HandsOverWhatUndoChanges(isATextEditor: isATextEditor))
     }
 }

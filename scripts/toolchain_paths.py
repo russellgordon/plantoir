@@ -770,9 +770,23 @@ def reference_time_ns(section_dir: Path):
     return front_page
 
 
+class _FolderCannotBeListed(Exception):
+    """Raised out of the walk below at a folder nobody can look into."""
+
+
+def _stop_at_a_folder_that_cannot_be_listed(error: OSError) -> None:
+    """os.walk's `onerror`. A folder that is not there is not one: its
+    parent's own time shows that it went (#870)."""
+    if isinstance(error, FileNotFoundError):
+        return
+    raise _FolderCannotBeListed() from error
+
+
 def something_in_the_course_is_newer(course_dir: Path, reference_ns: int) -> bool:
     """True when the course folder itself, or any entry under it that is not
-    hidden, changed strictly after reference_ns. Stops at the first one."""
+    hidden, changed strictly after reference_ns, or when a folder in it cannot
+    be listed: what is in that one is unknown, and building is the safe
+    direction (#870). Stops at the first one."""
     course_dir = Path(course_dir)
     try:
         if _the_later_change_ns(os.stat(course_dir)) > reference_ns:
@@ -788,7 +802,15 @@ def something_in_the_course_is_newer(course_dir: Path, reference_ns: int) -> boo
             return True
     except OSError:
         pass
-    for folder, folder_names, file_names in os.walk(course_dir):
+    try:
+        return _something_under_the_folder_is_newer(course_dir, reference_ns)
+    except _FolderCannotBeListed:
+        return True
+
+
+def _something_under_the_folder_is_newer(course_dir: Path, reference_ns: int) -> bool:
+    for folder, folder_names, file_names in os.walk(
+            course_dir, onerror=_stop_at_a_folder_that_cannot_be_listed):
         kept_folders = []
         for name in folder_names:
             if not name.startswith("."):

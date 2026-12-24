@@ -188,7 +188,7 @@ def read_fence(body: str) -> dict:
 def simulations_on_page(text: str) -> list:
     """The phet fences on one page, in order: [{"block", "line", "body", "key"}]."""
     found = []
-    for block in markdown_code.fenced_blocks(text):
+    for block in markdown_code.fenced_blocks_the_site_shows(text):
         if block["lang"] != LANGUAGE or block["nested"]:
             continue
         found.append({"block": len(found) + 1, "line": block["line"], "body": block["body"],

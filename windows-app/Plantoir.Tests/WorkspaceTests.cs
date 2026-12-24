@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text;
 using Plantoir.Core.Catalogs;
 using Plantoir.Core.Models;
@@ -137,6 +138,45 @@ public class CatalogTests
         Assert.Equal(27, LocaleCatalog.Codes.Count);
         Assert.Equal("nb-NO", LocaleCatalog.Codes[0]);   // deliberately first
         Assert.Equal("en-US — English (United States)", LocaleCatalog.DisplayName("en-US"));
+    }
+
+    /// <summary>
+    /// The settings preview hands WinUI only the font files the social card may
+    /// open (<c>shared-rules.json</c>, <c>socialCardFonts</c>; #809): a name in a
+    /// course's settings is never joined into a path unless Plantoir offers it.
+    /// A value that is not text never reaches here (the settings hold text).
+    /// </summary>
+    [Fact]
+    public void OnlyTheContractsFontsHaveAFileToPreview()
+    {
+        JsonNode rules = ContractLoader.LoadJson("shared-rules.json")["socialCardFonts"]!;
+        JsonObject fonts = rules["fonts"]!.AsObject();
+        foreach (var (name, file) in fonts) Assert.Equal((string)file!, FontCatalog.BundledFile(name));
+
+        int ran = 0;
+        foreach (JsonNode? one in rules["cases"]!.AsArray())
+            foreach (string part in new[] { "header", "body" })
+            {
+                JsonNode? value = one![part];
+                if (value is not null && value.GetValueKind() != System.Text.Json.JsonValueKind.String) continue;
+                string? name = (string?)value;
+                // The card falls back to Inter; the preview to the system font (no file).
+                string? expected = fonts.ContainsKey((name ?? "").Trim()) ? (string)one[part + "File"]! : null;
+                Assert.True(FontCatalog.BundledFile(name) == expected, $"{one["name"]}: {part} “{name}”");
+                ran++;
+            }
+        Assert.True(ran >= 25, $"only {ran} names were tried");
+    }
+
+    /// <summary>The preview asks that rule and builds no file name of its own.</summary>
+    [Fact]
+    public void TheFontPreviewAsksTheRule()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "FormBuilders.cs"));
+        int start = source.IndexOf("public static FontFamily BundledFontFamily(", StringComparison.Ordinal);
+        string body = source[start..source.IndexOf("/// <summary>", start, StringComparison.Ordinal)];
+        Assert.Contains("if (FontCatalog.BundledFile(familyName) is not { } file) return new FontFamily(\"Segoe UI\");", body);
+        Assert.DoesNotContain("FileBaseName", body);
     }
 
     [Fact]

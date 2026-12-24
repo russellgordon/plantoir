@@ -798,6 +798,7 @@ public class ScheduledPublishOutcomeTests : IDisposable
         var cases = ContractLoader.LoadJson("shared-rules.json")
             ["scheduledPublishStopped"]!["whichKind"]!["cases"]!.AsArray();
         Assert.Equal(6, cases.Count);
+        int built = 0;
 
         int row = 0;
         foreach (var c in cases)
@@ -818,6 +819,10 @@ public class ScheduledPublishOutcomeTests : IDisposable
             Assert.NotNull(result);
             Assert.True(c["kind"]!.ToString() == ScheduledPublishOutcome.ContractKey(result!.Outcome),
                 $"{leg} exit {code}: recorded {ScheduledPublishOutcome.ContractKey(result.Outcome)}, contract {c["kind"]}");
+            // #931: a build that worked leaves a line, in this test's own
+            // trail and never the teacher's.
+            if (leg != "build" || code == 0) built++;
+            Assert.Equal(built, BuiltFirstLines());
             bool names = result.Destination.Length > 0
                          && ScheduledPublishOutcome.Sentence("ICS3U", 1, result).Contains(result.Destination);
             Assert.True(c["namesADestination"]!.GetValue<bool>() == names, $"{leg} exit {code}: names={names}");
@@ -872,7 +877,23 @@ public class ScheduledPublishOutcomeTests : IDisposable
         return runnable;
     }
 
-    private static void Run(string script, string workingDirectory)
+    /// <summary>This test's own trail, which every wrapper it runs is handed (#931).</summary>
+    private string TrailFolder => Path.Combine(_dir, "trail");
+
+    /// <summary>How many "built the website before deploying it" lines this test's own trail holds.</summary>
+    private int BuiltFirstLines()
+    {
+        string trail = Path.Combine(TrailFolder, "activity.txt");
+        if (!File.Exists(trail)) return 0;
+        int lines = 0;
+        foreach (string line in File.ReadAllLines(trail))
+        {
+            if (line.Contains("built the website before deploying it", StringComparison.Ordinal)) lines++;
+        }
+        return lines;
+    }
+
+    private void Run(string script, string workingDirectory)
     {
         var info = new ProcessStartInfo("powershell.exe")
         {
@@ -883,6 +904,11 @@ public class ScheduledPublishOutcomeTests : IDisposable
         };
         // #179: the wrapper's $healthDir and $pendingDir follow this in the CHILD only.
         info.Environment[TaskScheduling.TestStateDirVariable] = AppDataRoot.Current;
+        // #931: started by hand here rather than by the app, so it is handed
+        // its trail folder here. Without it the wrapper's own lines went into
+        // the teacher's real trail: "ICS3U/1 · built the website before
+        // deploying it", six for every run of the suite.
+        info.Environment[LauncherEnvironment.TrailVariable] = TrailFolder;
         foreach (string a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script })
             info.ArgumentList.Add(a);
 

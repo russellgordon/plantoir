@@ -25,7 +25,7 @@
     {
       "platform": "macOS",
       "asset": "Plantoir-macOS.dmg",
-      "meta": "macOS 15 or later, Apple silicon",
+      "meta": "macOS 15.7.7 or later, Apple silicon",
       "pinned": null
     },
     {

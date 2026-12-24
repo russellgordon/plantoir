@@ -73,6 +73,16 @@ enum PreviewStartRecords {
         return .underWay
     }
 
+    /// What a start is answered with once its run has been asked for: nil when
+    /// the run began, otherwise why it could not, which the window shows in
+    /// its own alert (#1133).
+    static func answer(for standing: RunStanding) -> SectionWindowControllers.PreviewAnswer? {
+        if case .couldNotStart(let problem) = standing {
+            return SectionWindowControllers.PreviewAnswer(sentence: problem, isShownInTheWindow: true)
+        }
+        return nil
+    }
+
     /// Whether a start parked while old stops finished is still the
     /// window's own when it resumes, and so may run its launcher.
     ///
@@ -142,5 +152,46 @@ enum PreviewStartRecords {
             wait.end()
             return .refused(error.localizedDescription)
         }
+    }
+}
+
+/// What one start of a window's preview came to (#1133): settled once, when
+/// its launcher has been run or the start has been given up, and waited for
+/// by whoever tells the teacher about it. Every way out of the start settles
+/// it, so nobody waits for ever.
+@MainActor
+final class PreviewStartResult {
+
+    // MARK: - Stored properties
+
+    private var isSettled: Bool = false
+
+    private var settledAnswer: SectionWindowControllers.PreviewAnswer?
+
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    // MARK: - Functions
+
+    /// `answer` is nil when a run began. Only the first call counts.
+    func settle(_ answer: SectionWindowControllers.PreviewAnswer?) {
+        if isSettled {
+            return
+        }
+        isSettled = true
+        settledAnswer = answer
+        let toResume: [CheckedContinuation<Void, Never>] = waiting
+        waiting = []
+        for continuation in toResume {
+            continuation.resume()
+        }
+    }
+
+    func answer() async -> SectionWindowControllers.PreviewAnswer? {
+        if !isSettled {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                waiting.append(continuation)
+            }
+        }
+        return settledAnswer
     }
 }
