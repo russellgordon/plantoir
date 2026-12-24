@@ -14,6 +14,10 @@ keywords:
 - expectations
 - map
 - Curriculum connection
+- Curriculum connections
+- listed in full
+- folded into a box
+- callout
 - Make the Map
 - Make the Map Again
 - which expectations
@@ -44,6 +48,27 @@ In the example course, the page Testing Conductivity in the Investigations folde
 Showing the expectation's page this way, with the exclamation mark in front, is what counts. It counts wherever it is on the page. A plain link, such as `[[D2.1]]` or `[[D2.1|circuits]]`, does not count. Neither does an expectation's code typed as plain words.
 
 The heading does not make anything count. It keeps this part of the page off paper: the Curriculum connection part of a page is never printed.
+
+## Listed in full, or folded into a box
+
+A page that addresses several expectations ends with a long run of curriculum text. The course's settings let you choose how this part of every page looks. The setting is named Curriculum connections, and it has two choices:
+
+- **Listed in full** is the heading with each expectation shown under it, as in the steps above.
+- **Folded into a box** puts the same expectations in a box that shows one line until a reader opens it:
+
+```text wrap
+> [!INFO]- Curriculum connection
+- Curriculum connections
+- listed in full
+- folded into a box
+- callout
+>
+> ![[D2.1]]
+```
+
+When you choose one, Plantoir changes the pages of the course to match. Pages you add later follow the choice. To go back, choose the other one.
+
+Both count the same on the map, and neither is printed. [Change a course's settings](page:course-settings) says where the setting is.
 
 ## Which pages count
 
@@ -91,5 +116,5 @@ The map is made each time the section is previewed or deployed. To make it witho
 - **The tab says this:**
   {{say:shared-rules#coverageTab.tab.words.emptyOtherVersion}}
 - **There is no {{control:coverageTab}} tab.** The course's curriculum folder holds no expectation page.
-- **A lesson is missing from the map.** Check that the lesson shows the expectation's page with `![[` in front of its name, since a plain link does not count. Check also that a class page leads to the lesson.
+- **A lesson is missing from the map.** Check that the lesson shows the expectation's page with `![[` in front of its name, since a plain link does not count. Check also that a class page leads to the lesson. Whether the connection is listed in full or folded into a box makes no difference.
 - **The tab says the section is being deployed, or that another program is working on the course.** Wait for that to finish.
