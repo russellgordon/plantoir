@@ -161,8 +161,6 @@ public static class SubjectMenuRules
         public bool DeployButtonEnabled { get; init; }
         /// <summary>The section window is showing a preview.</summary>
         public bool PreviewIsShowing { get; init; }
-        /// <summary>The preview is the tab on screen: Back, Forward and Reload never reach one under Coverage or Problems (<c>coverageTab.tab.notLayered</c>).</summary>
-        public bool PreviewTakesCommands { get; init; } = true;
         /// <summary>A preview of the selected section is running, building or showing.</summary>
         public bool PreviewIsRunning { get; init; }
         /// <summary>One of the assistant's functions is running on the selected section.</summary>
@@ -225,7 +223,12 @@ public static class SubjectMenuRules
     }
 
     /// <summary>The items that can be used in <paramref name="situation"/>.</summary>
-    public static IReadOnlySet<Item> Enabled(Situation situation)
+    /// <param name="previewTakesCommands">
+    /// The preview is the tab on screen: Back, Forward and Reload never reach
+    /// one under Coverage or Problems (<c>coverageTab.tab.notLayered</c>). Not
+    /// one of the contract's <c>situationKeys</c>, so it is asked beside them.
+    /// </param>
+    public static IReadOnlySet<Item> Enabled(Situation situation, bool previewTakesCommands = true)
     {
         var enabled = new HashSet<Item>();
         if (situation.SheetIsUp) return enabled;
@@ -359,7 +362,7 @@ public static class SubjectMenuRules
         }
 
         // View: the embedded preview's own navigation.
-        if (situation.PreviewIsShowing && situation.PreviewTakesCommands)
+        if (situation.PreviewIsShowing && previewTakesCommands)
         {
             enabled.Add(Item.ReloadPage);
             if (situation.CanGoBack) enabled.Add(Item.Back);
