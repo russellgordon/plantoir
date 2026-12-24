@@ -623,9 +623,10 @@ internal sealed class SectionVerbDialog
     /// What happens to one custom domain (#957, the mac's
     /// <c>RollOverDomainStep</c>): what the domain does, naming only the
     /// service that holds it, then three choices, Remove it chosen. Change it
-    /// opens a box with the cursor in it; one that cannot be a domain is
-    /// marked, a space at once and anything else when the box is left, and
-    /// Continue is dimmed until it can be one.
+    /// opens a box with the cursor in it; one that cannot be a domain stays in
+    /// it, in the one mark (<see cref="RefusedEntry"/>, #1154), a space at once
+    /// and anything else when the box is left. The mark stays until it can be
+    /// one, and so long is Continue dimmed.
     /// </summary>
     private StackPanel DomainStep(RollOverCustomDomain.Question asked)
     {
@@ -636,22 +637,22 @@ internal sealed class SectionVerbDialog
 
         var box = new TextBox { Header = AssistWording.RollOverDomainLabel, Text = asked.Typed, IsSpellCheckEnabled = false };
         AutomationProperties.SetAutomationId(box, "rollOverDomainField");
-        var wrong = Words(AssistWording.RollOverDomainNotPossible);
-        wrong.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-        wrong.Visibility = Visibility.Collapsed;
-        AutomationProperties.SetAutomationId(wrong, "rollOverDomainNotPossible");
-        AutomationProperties.SetLiveSetting(wrong, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        var change = new StackPanel { Spacing = 4, Margin = new Thickness(28, 0, 0, 0) };
-        change.Children.Add(box);
-        change.Children.Add(wrong);
+        var domainEntry = new RefusedEntry(box, "rollOverDomainNotPossible") { Margin = new Thickness(28, 0, 0, 0) };
 
         var showing = asked;
+        void ShowTheBox(bool boxWasLeft)
+        {
+            bool isChange = showing.Choice == RollOverCustomDomain.Choice.Change;
+            domainEntry.Visibility = isChange ? Visibility.Visible : Visibility.Collapsed;
+            // Once marked, until it can be a domain.
+            bool isMarked = isChange && showing.IsMarked(boxWasLeft || domainEntry.Problem is not null);
+            domainEntry.Show(isMarked ? AssistWording.RollOverDomainNotPossible : null);
+        }
         void Take(RollOverCustomDomain.Question changed, bool boxWasLeft)
         {
             showing = changed;
             _rollOver!.Take(changed);
-            change.Visibility = changed.Choice == RollOverCustomDomain.Choice.Change ? Visibility.Visible : Visibility.Collapsed;
-            wrong.Visibility = changed.IsMarked(boxWasLeft) ? Visibility.Visible : Visibility.Collapsed;
+            ShowTheBox(boxWasLeft);
             UpdateRollOverButton();
         }
 
@@ -665,7 +666,8 @@ internal sealed class SectionVerbDialog
             radio.IsChecked = choice == asked.Choice;
             radio.Checked += (_, _) =>
             {
-                Take(showing with { Choice = choice }, boxWasLeft: false);
+                // What was typed before is still in the box, and was left.
+                Take(showing with { Choice = choice }, boxWasLeft: true);
                 // Laid out first: a box still collapsed cannot take the cursor.
                 if (choice != RollOverCustomDomain.Choice.Change) return;
                 box.UpdateLayout();
@@ -674,9 +676,9 @@ internal sealed class SectionVerbDialog
             choices.Children.Add(radio);
         }
         panel.Children.Add(choices);
-        panel.Children.Add(change);
+        panel.Children.Add(domainEntry);
 
-        change.Visibility = asked.Choice == RollOverCustomDomain.Choice.Change ? Visibility.Visible : Visibility.Collapsed;
+        ShowTheBox(boxWasLeft: true);
         box.Loaded += (_, _) => { if (showing.Choice == RollOverCustomDomain.Choice.Change) box.Focus(FocusState.Programmatic); };
         box.TextChanged += (_, _) => { if (box.Text != showing.Typed) Take(showing with { Typed = box.Text }, boxWasLeft: false); };
         box.LostFocus += (_, _) => Take(showing, boxWasLeft: true);

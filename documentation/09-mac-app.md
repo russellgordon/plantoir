@@ -1976,7 +1976,7 @@ applies (Add Section: a number that cannot be added marks the box, a remark
 about one that can is orange).
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
-207, `shared-rules.json` → `refusedEntry`): a red outline, a red
+207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
 `exclamationmark.circle.fill` at its trailing end, and the sentence under it
 in red with no symbol. It is drawn in one place, `RefusedEntry`
 (`Views/Helpers/RefusedEntry.swift`): `.refusedEntry(sentence)` on the box,
@@ -8813,6 +8813,8 @@ the only thing that changes `custom_domains`: an `editJSON` in the rollover's
 one step. It goes with the website records: an Undo after a deploy leaves the
 records and the domain apart together (`UndoOp.goesWithTheWebsiteRecords`), and
 Delete Website puts both back. An assistant is refused rather than guessing.
+The box under Change it wears the one mark (`RefusedEntry`, #1154) and keeps
+what was typed; once marked, it stays so until that can be a domain.
 The contract is `subjectMenus.rollOverSheet.customDomain`.
 
 ### The plan as a table (#524)

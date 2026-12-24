@@ -653,8 +653,6 @@ internal static class NamedGapLedger
 
     private static readonly Entry[] Entries = new IEnumerable<Entry>[]
     {
-        Owed(BoxesThatRefuse, 957, V200, "Roll Over's box for a changed custom domain (SectionVerbDialog.DomainStep) shows its sentence but does not wear RefusedEntry yet; owed since #957 and #1154 met.",
-             "Roll Over: the changed custom domain"),
         Owed(BoxesThatRefuse, 827, V200, "No screen names a group of reference courses yet (the file and its Undo steps are there); the box for its name comes with that screen.",
              "A group of reference courses: its name"),
         Owed(BoxesThatRefuse, 921, V200, "Tokens are not checked before they are saved yet, so no box refuses one; the box comes with that check.",

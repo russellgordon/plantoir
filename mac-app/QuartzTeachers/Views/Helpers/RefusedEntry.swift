@@ -3,7 +3,8 @@ import SwiftUI
 /// The one mark a text box wears when what was typed in it is refused
 /// (#1154, rulings 206 and 207): a red outline, a red exclamation mark at the
 /// box's trailing end, and under the box the sentence that says why, in red
-/// with no sign of its own (`contracts/shared-rules.json` → `refusedEntry`).
+/// with no sign of its own (`contracts/shared-rules.json` →
+/// `savingSettings.refusedEntry`).
 ///
 /// This is the only place it is drawn. A box asks for it with
 /// `.refusedEntry(sentence)`, and its sentence is `RefusedEntry.sentence`.
