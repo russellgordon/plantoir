@@ -2911,12 +2911,9 @@ as gone, as a three-line one does. So a live hold is never read as gone and
 a hold on section 2 is never read as free for section 2. (A mac and a
 Windows program never share leases anyway: liveness asks this machine's
 process table.) Pinned by
-`WorkLeaseContractTests.UntilTheSixthLineIsReadHere_EverySectionCaseIsDeclinedAtLeastAsOftenAsTheContractSays`,
-which runs the 14 `workLeases.declining.sections.cases` through
-`FirstInTheWay` with each lease's sections left unread: every case the
-contract declines must be declined here, and every case it allows is
-declined here too (the course-wide hold). The day #868 narrows a hold to its
-section that second half fails, saying to walk the cases exactly instead.
+`WorkLeaseContractTests.UntilTheSixthLineIsReadHere_...` until #868, when
+`EverySectionCaseIsDecidedAsTheContractSays` took its place: the 14
+`workLeases.declining.sections.cases`, each decided exactly.
 
 **Not red, so nothing held.** #839's Help: `help/tests/test_*.py` were not
 discovered by `PythonToolchainTests` when this was written (it found

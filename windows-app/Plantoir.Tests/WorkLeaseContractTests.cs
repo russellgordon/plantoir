@@ -60,26 +60,19 @@ public class WorkLeaseContractTests
     }
 
     /// <summary>
-    /// #868 (the mac's #835 part 3): a lease may name the SECTIONS it holds.
-    /// This app reads them for the sidebar's marks (#1089) and not for what a
-    /// lease declines, so every lease holds the whole course here. That is safe only while it holds MORE, never
-    /// less: every <c>workLeases.declining.sections</c> case the contract
-    /// declines must be declined here, and each case it allows is still
-    /// declined here (the course-wide hold). The day this app narrows a hold
-    /// to its section, the second half fails, saying so: walk the cases
-    /// exactly then, with each case's <c>me.section</c> and <c>sections</c>.
+    /// #868 (the mac's #835 part 3): a lease that names sections holds those
+    /// and no other, and one that names none, or whose sixth line does not
+    /// read, holds the whole course.
     /// </summary>
     [Fact]
-    public void UntilAHoldIsNarrowedHere_EverySectionCaseIsDeclinedAtLeastAsOftenAsTheContractSays()
+    public void EverySectionCaseIsDecidedAsTheContractSays()
     {
         var cases = ContractLoader.LoadJson("shared-rules.json")["workLeases"]!["declining"]!["sections"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 14, $"only {cases.Count} section cases were read");
-
-        var unsafeHere = new List<string>();
-        var narrowedHere = new List<string>();
-        int declinedByBoth = 0, widerHere = 0;
+        var wrong = new List<string>();
+        int ran = 0;
         foreach (var c in cases.Where(c => AppliesHere(c!)))
         {
+            ran++;
             var asker = c!["asker"]!.ToString() switch
             {
                 "aBuild" => WorkLease.Asker.ABuild,
@@ -91,8 +84,6 @@ public class WorkLeaseContractTests
             var claim = c["me"]!["claim"] is JsonObject claimed
                 ? new WorkLease.Claim(claimed["moment"]!.ToString(), claimed["pid"]!.GetValue<int>())
                 : null;
-            // Each other's sections are given as Others() gives a real lease's,
-            // so the day FirstInTheWay goes by them this test says so.
             var others = c["others"]!.AsArray().Select(o => new WorkLease.Other(
                 o!["course"]!.ToString(),
                 o["kind"]!.ToString(),
@@ -102,30 +93,36 @@ public class WorkLeaseContractTests
                 o["nameLine"]?.GetValue<bool>() ?? true,
                 SectionsOf(o))).ToList();
 
-            bool declinedHere = WorkLease.FirstInTheWay(asker, "ICS3U", myPid, claim, others) is not null;
-            bool contractDeclines = c["expect"]!.ToString() == "declined";
-            if (contractDeclines && !declinedHere) unsafeHere.Add($"\"{c["name"]}\"");
-            else if (contractDeclines) declinedByBoth++;
-            else if (declinedHere) widerHere++;
-            else narrowedHere.Add($"\"{c["name"]}\"");
+            string decided = WorkLease.FirstInTheWay(asker, "ICS3U", myPid, claim, others, c["me"]!["section"]?.GetValue<int>()) is null
+                ? "allowed" : "declined";
+            if (decided != c["expect"]!.ToString())
+                wrong.Add($"\"{c["name"]}\": expected {c["expect"]}, decided {decided}");
         }
-        Assert.True(unsafeHere.Count == 0,
-            "a lease the contract says holds this section was let through here, the unsafe direction: " + string.Join(", ", unsafeHere));
-        Assert.True(narrowedHere.Count == 0,
-            "these section cases are now allowed here, so this app narrows a hold to its section (#868): walk " +
-            "workLeases.declining.sections.cases exactly, and replace this test: " + string.Join(", ", narrowedHere));
-        Assert.True(declinedByBoth >= 1 && widerHere >= 1,
-            $"declined by both {declinedByBoth}, held wider here {widerHere}: the section cases no longer test both directions");
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+        Assert.True(ran >= 14, $"only {ran} section cases ran here");
     }
 
     /// <summary>The sections a case's lease names: listed, or its literal sixth line read by the real reader.</summary>
-    private static IReadOnlyList<int>? SectionsOf(JsonNode other)
+    private static IReadOnlyList<WorkLease.SectionEntry>? SectionsOf(JsonNode other)
     {
         if (other["sectionsLine"] is { } line) return WorkLease.ReadSections($"1\nPlantoir\n\n\n\n{line}\n");
         if (other["sections"] is not JsonArray listed) return null;
-        var sections = new List<int>();
-        foreach (JsonNode? one in listed) sections.Add(one!["section"]!.GetValue<int>());
+        var sections = new List<WorkLease.SectionEntry>();
+        foreach (JsonNode? one in listed)
+            sections.Add(new WorkLease.SectionEntry(one!["section"]!.GetValue<int>(), one["moment"]!.ToString()));
         return sections;
+    }
+
+    /// <summary>A caller that names no section, and one that names 0, ask for the whole course: held back more, never less.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    public void AnAskThatNamesNoSectionIsHeldBackByAnySection(int? section)
+    {
+        var other = new WorkLease.Other("ICS3U", WorkLease.Building, 2, "2026-11-13T12:00:00.1000000Z", Alive: true,
+            Sections: new[] { new WorkLease.SectionEntry(1, "2026-11-13T12:00:00.1000000Z") });
+        Assert.NotNull(WorkLease.FirstInTheWay(WorkLease.Asker.ABuild, "ICS3U", 1, null, new[] { other }, section));
+        Assert.Null(WorkLease.FirstInTheWay(WorkLease.Asker.ABuild, "ICS3U", 1, null, new[] { other }, 2));
     }
 
     [Fact]
@@ -299,6 +296,137 @@ public class WorkLeaseContractTests
         finally { try { Directory.Delete(folder, true); } catch { } }
     }
 
+    private static IReadOnlyList<WorkLease.SectionEntry>? SectionsOnDisk(string folder) =>
+        WorkLease.ReadSections(File.ReadAllText(BuildLeaseFile(folder)));
+
+    /// <summary>
+    /// #868: two sections in one file, each with its own moment, whichever is
+    /// let go first, and whatever whole-course work comes and goes beside them.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EachSectionKeepsTheMomentItWasTaken(bool theFirstIsLetGoFirst)
+    {
+        string folder = NewLeaseFolder();
+        try
+        {
+            var first = WorkLease.Take(folder, "ics3u", WorkLease.Building, 2);
+            string lineThree = File.ReadAllText(BuildLeaseFile(folder)).Split('\n')[2];
+            WaitForALaterMoment(first.Claim.Moment);
+            var second = WorkLease.Take(folder, "ics3u", WorkLease.Building, 1);
+            Assert.True(string.CompareOrdinal(first.Claim.Moment, second.Claim.Moment) < 0, "the second section was claimed from an earlier moment");
+            var both = new[] { new WorkLease.SectionEntry(1, second.Claim.Moment), new WorkLease.SectionEntry(2, first.Claim.Moment) };
+            Assert.Equal(both, SectionsOnDisk(folder)!);
+
+            using (WorkLease.Take(folder, "ics3u", WorkLease.Building)) Assert.Null(SectionsOnDisk(folder));
+            Assert.Equal(both, SectionsOnDisk(folder)!);
+
+            (theFirstIsLetGoFirst ? first : second).Dispose();
+            Assert.Equal(new[] { theFirstIsLetGoFirst ? both[0] : both[1] }, SectionsOnDisk(folder)!);
+            Assert.Equal(lineThree, File.ReadAllText(BuildLeaseFile(folder)).Split('\n')[2]);
+            (theFirstIsLetGoFirst ? second : first).Dispose();
+            Assert.False(File.Exists(BuildLeaseFile(folder)), "the file is still there after both sections were let go");
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
+    }
+
+    /// <summary>One section held twice here is one entry, taken when the first took it, until both let go.</summary>
+    [Fact]
+    public void ASectionHeldTwiceKeepsItsFirstMomentUntilBothLetGo()
+    {
+        string folder = NewLeaseFolder();
+        try
+        {
+            var first = WorkLease.Take(folder, "ics3u", WorkLease.Building, 1);
+            WaitForALaterMoment(first.Claim.Moment);
+            using var second = WorkLease.Take(folder, "ics3u", WorkLease.Building, 1);
+            Assert.Equal(first.Claim, second.Claim);
+            first.Dispose();
+            Assert.Equal(new[] { new WorkLease.SectionEntry(1, first.Claim.Moment) }, SectionsOnDisk(folder)!);
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
+    }
+
+    /// <summary>Until the clock gives a later moment than this one, so two takes never share theirs.</summary>
+    private static void WaitForALaterMoment(string moment) =>
+        Assert.True(SpinWait.SpinUntil(() => string.CompareOrdinal(DateTime.UtcNow.ToString("O"), moment) > 0, TimeSpan.FromSeconds(10)));
+
+    /// <summary>
+    /// A section that another program keeps from being written is not claimed,
+    /// so this one gives way to every other, a later one too; once the file is
+    /// let go, it names the section.
+    /// </summary>
+    [Fact]
+    public void ASectionTheFileDoesNotNameYetIsNotClaimed()
+    {
+        string folder = NewLeaseFolder();
+        try
+        {
+            using var first = WorkLease.Take(folder, "ics3u", WorkLease.Building, 1);
+            string file = BuildLeaseFile(folder);
+            using var written = new ManualResetEventSlim(false);
+            using var watcher = new FileSystemWatcher(Path.GetDirectoryName(file)!, Path.GetFileName(file));
+            watcher.Renamed += (_, _) => written.Set();
+            watcher.EnableRaisingEvents = true;
+
+            WorkLease.Held second;
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+                second = WorkLease.Take(folder, "ics3u", WorkLease.Building, 2);
+            using (second)
+            {
+                int otherPid = Environment.ProcessId + 1;
+                var later = new WorkLease.Other("ICS3U", WorkLease.Building, otherPid,
+                    DateTime.UtcNow.AddMinutes(1).ToString("O"), Alive: true);
+                Assert.NotNull(WorkLease.FirstInTheWay(WorkLease.Asker.ABuild, "ICS3U", Environment.ProcessId, second.Claim, new[] { later }, 2));
+                Assert.Null(WorkLease.FirstInTheWay(WorkLease.Asker.ABuild, "ICS3U", Environment.ProcessId, first.Claim, new[] { later }, 1));
+
+                Assert.True(written.Wait(TimeSpan.FromSeconds(10)), "the section was never written");
+                Assert.Equal(new[] { 1, 2 }, SectionsOnDisk(folder)!.Select(entry => entry.Section));
+            }
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
+    }
+
+    /// <summary>
+    /// Another program's lease read off disk: it holds the section it names,
+    /// and the whole course while it is there and cannot be read.
+    /// </summary>
+    [Fact]
+    public void ALeaseHoldsTheSectionItNamesAndTheWholeCourseWhileItCannotBeRead()
+    {
+        string folder = NewLeaseFolder();
+        using var other = StrangerProcess.Start();
+        try
+        {
+            string activity = Path.Combine(folder, "courses", ".internal", "activity");
+            Directory.CreateDirectory(activity);
+            string lease = Path.Combine(activity, $"ICS3U.{WorkLease.Building}.{other.Id}.lease");
+            const string moment = "2026-12-24T00:00:00.0000000Z";
+            File.WriteAllText(lease, $"{other.Id}\n{other.ProcessName}\n{moment}\n{WorkLease.StartMoment(other.StartTime)}\n\nsections 1={moment}\n");
+            bool Holds(int? section)
+            {
+                bool inTheWay = WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, "ICS3U", claim: null, section) is not null;
+                Assert.Equal(inTheWay, WorkLease.IsHeld(folder, "ICS3U", WorkLease.Building, section));
+                Assert.Equal(inTheWay ? WorkLease.OutsideMeeting.ABuild : WorkLease.OutsideMeeting.Nothing,
+                    WorkLease.WhatAnOutsideChangeMeets(folder, "ICS3U", section));
+                return inTheWay;
+            }
+            Assert.True(Holds(1));
+            Assert.False(Holds(2), "a build of Section 1 holds Section 2");
+            Assert.True(Holds(null), "a build of one section does not hold back work on the whole course");
+
+            using (new FileStream(lease, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.True(Holds(2), "a lease that cannot be read holds nothing");
+            Assert.False(Holds(2));
+        }
+        finally
+        {
+            try { other.Kill(entireProcessTree: true); } catch { }
+            try { Directory.Delete(folder, true); } catch { }
+        }
+    }
+
     [Fact]
     public void AHolderDisposedTwiceDoesNotRemoveTheFileAnotherHolderHolds()
     {
@@ -354,8 +482,8 @@ public class WorkLeaseContractTests
             var inTheWay = WorkLease.FirstInTheWay(WorkLease.Asker.ABuild, "ICS3U", otherPid, new WorkLease.Claim(otherMoment, otherPid),
                 new[] { new WorkLease.Other("ICS3U", WorkLease.Building, Environment.ProcessId, lineThree, Alive: true) });
             Assert.NotNull(inTheWay);
-            // Each holder keeps its own claim for this process's own asks.
-            Assert.Equal(Environment.ProcessId, second.Claim.Pid);
+            // The course is held here since the first claim, so that is the second's too, as the file says it.
+            Assert.Equal(first.Claim, second.Claim);
         }
         finally { try { Directory.Delete(folder, true); } catch { } }
     }
