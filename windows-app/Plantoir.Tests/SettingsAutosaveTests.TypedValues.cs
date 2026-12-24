@@ -140,7 +140,11 @@ public sealed partial class SettingsAutosaveTests
         Assert.True(wrong.Count == 0, string.Join(" | ", wrong));
     }
 
-    /// <summary>#1154: when the box is marked is the contract's, typed into a box that held a good address.</summary>
+    /// <summary>
+    /// #1154 and ruling 209.4: when the box is marked is the contract's, over a
+    /// good setting or the one a case says was found. MUST FAIL with a stored
+    /// address that cannot be one left unmarked.
+    /// </summary>
     [Fact]
     public void WhenTheDomainBoxIsMarkedIsTheContracts()
     {
@@ -149,12 +153,13 @@ public sealed partial class SettingsAutosaveTests
         var wrong = new List<string>();
         foreach (JsonNode? one in cases)
         {
-            string typed = one!["typed"]!.ToString();
+            string found = one!["found"]?.ToString() ?? "old.school.ca";
+            string typed = one["typed"]?.ToString() ?? found;
             var box = new CustomDomainEntry();
-            box.Take(typed, "old.school.ca");
+            box.Take(typed, found);
             if ((bool)one["editHasEnded"]!) box.EditEnded();
             bool marked = (bool)one["marked"]!;
-            if (box.IsMarked != marked || (marked && box.Shown("old.school.ca") != typed)) wrong.Add(one.ToJsonString());
+            if (box.IsMarked(found) != marked || (marked && box.Shown(found) != typed)) wrong.Add(one.ToJsonString());
         }
         Assert.True(wrong.Count == 0, string.Join(" | ", wrong));
         Assert.Equal(ContractLoader.LoadJson("shared-rules.json")["courseSettingsWording"]!["customDomainNotPossible"]!.ToString(),
@@ -162,33 +167,70 @@ public sealed partial class SettingsAutosaveTests
     }
 
     [Fact]
-    public void ARefusedDomainStaysInItsBoxUntilItCanBeOneAndAFoundOneIsNeverMarked()
+    public void ARefusedDomainStaysInItsBoxUntilItCanBeOne()
     {
         const string good = "old.school.ca";
         var box = new CustomDomainEntry();
         box.Take("nowhere", good);
         box.EditEnded();
         Assert.Equal("nowhere", box.Shown(good));   // the setting has gone back; the box has not
-        Assert.Equal(CourseSettingsWording.CustomDomainNotPossible, box.Problem);
+        Assert.Equal(CourseSettingsWording.CustomDomainNotPossible, box.Problem(good));
         box.Take("nowhere2", good);
-        Assert.True(box.IsMarked);                  // once marked, until it can be one
+        Assert.True(box.IsMarked(good));            // once marked, until it can be one
         box.Take("nowhere.ca", "nowhere2");
-        Assert.False(box.IsMarked);
+        Assert.False(box.IsMarked("nowhere2"));
         box.EditEnded();
         Assert.Equal("kept.ca", box.Shown("kept.ca"));
 
         // The setting typed back exactly takes the mark away too.
         box.Take("no where", good);
-        Assert.True(box.IsMarked);
+        Assert.True(box.IsMarked(good));
         box.Take(good, good);
-        Assert.Null(box.Problem);
+        Assert.Null(box.Problem(good));
 
         // What a released version stored, changed and put back as it was found.
         var found = new CustomDomainEntry();
         found.Take("ics3", "ics3u");
         found.Take("ics3u", "ics3");
         found.EditEnded();
-        Assert.False(found.IsMarked);
+        Assert.True(found.IsMarked("ics3u"));
+        Assert.Equal("kept.ca", found.Shown("kept.ca"));   // nothing was changed: the box shows the setting
+
+        // Changed to another that cannot be one, the setting is emptied: what was found, typed again, is then typed.
+        found.Take("my site", "ics3u");
+        found.EditEnded();
+        found.Take("ics3u", "");
+        found.EditEnded();
+        Assert.Equal("ics3u", found.Shown(""));
+        Assert.True(found.IsMarked(""));
+
+        // Advanced closed (ruling 209.24D): what was typed goes, and the box is as its setting is.
+        found.Drop();
+        Assert.Equal("", found.Shown(""));
+        Assert.False(found.IsMarked(""));
+    }
+
+    /// <summary>
+    /// Ruling 209.4: a domain a released version stored, gone through and left
+    /// as it was, writes nothing. MUST FAIL with a found one put right.
+    /// </summary>
+    [Fact]
+    public async Task AStoredImpossibleDomainLeftAsItWasFoundIsNotWritten()
+    {
+        Open(WithDomain("ics3u"));
+        byte[] opened = File.ReadAllBytes(ConfigPath);
+        int before = Steps().Count;
+        await InTheWindow(() => { _autosave.EditBegan("domain", Domains); _autosave.FieldWasLeft("domain"); });
+        await InTheWindow(() =>
+        {
+            _autosave.EditBegan("domain", Domains);
+            TypeDomain("ics3");
+            TypeDomain("ics3u");
+            _autosave.FieldWasLeft("domain");
+        });
+        Assert.Equal(opened, File.ReadAllBytes(ConfigPath));
+        Assert.Equal(before, Steps().Count);
+        Assert.Equal("ics3u", _course.Configuration.CustomDomain(1));
     }
 
     [Fact]
@@ -338,7 +380,9 @@ public sealed partial class SettingsAutosaveTests
     [Fact]
     public void ThePageShowsWhatWasPutRightAndMarksARefusedDomain()
     {
-        Assert.Contains("new DomainBox(holds, new RefusedEntry(domainBox, fieldId + \"-problem\"))", View);
+        Assert.Contains("new DomainBox(holds, new RefusedEntry(domainBox, fieldId + \"-problem\"), () => Config.CustomDomain(section, destinationType))", View);
+        // Ruling 209.24D: closing Advanced drops what is half typed.
+        Assert.Contains("_showsAdvanced = false;\n            DropWhatIsHalfTypedInTheDomains();", View);
         Assert.Equal(3, Regex.Matches(View, @"EndTheDomainsEdit\(domain\);|EndTheDomainsEdit\(drawn\?\.Domain\);").Count);
         // The section's box goes, and what was refused in it.
         Assert.Contains("EndTheSectionsEdits();\n        _domainEntries.Clear();", View);

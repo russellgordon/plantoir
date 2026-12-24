@@ -255,9 +255,9 @@ public sealed partial class CourseSettingsView : UserControl
     private sealed record TypedField(TextBox Box, string Key, Func<string> Get, Action Take, TypedText Shown, DomainBox? Domain = null);
 
     /// <summary>A custom domain's box: what it holds while that is refused, and what it is drawn in (#1154).</summary>
-    private sealed record DomainBox(CustomDomainEntry Holds, RefusedEntry Drawn)
+    private sealed record DomainBox(CustomDomainEntry Holds, RefusedEntry Drawn, Func<string> Setting)
     {
-        internal void Show() => Drawn.Show(Holds.Problem);
+        internal void Show() => Drawn.Show(Holds.Problem(Setting()));
     }
 
     /// <summary>
@@ -445,6 +445,7 @@ public sealed partial class CourseSettingsView : UserControl
 
     private static void ShowWhatIsKept(TypedField field)
     {
+        field.Domain?.Show();
         string kept = field.Get();
         if (TypedText.IsTheSame(field.Box.Text, kept)) return;
         field.Shown.Put(kept);
@@ -1710,6 +1711,24 @@ public sealed partial class CourseSettingsView : UserControl
         }
     }
 
+    /// <summary>
+    /// Advanced was closed: each domain's edit ends as if its box were left, so
+    /// a good one is kept, and what cannot be an address is dropped with
+    /// nothing said (ruling 209.24D). Taken here whether or not the box still
+    /// has the keyboard, since WinUI says it was left later.
+    /// </summary>
+    private void DropWhatIsHalfTypedInTheDomains()
+    {
+        foreach (string name in _sectionFields.ToList())
+        {
+            if (!_typedFields.TryGetValue(name, out TypedField? field) || field.Domain is not { } domain) continue;
+            field.Take();
+            _autosave.FieldWasLeft(name);
+            domain.Holds.Drop();
+            ShowWhatIsKept(field);
+        }
+    }
+
     /// <summary>Names the chosen section, marks its preview and makes its controls, new ones, so that no field carries one section's text to another.</summary>
     private void ShowTheChosenSection()
     {
@@ -1788,7 +1807,11 @@ public sealed partial class CourseSettingsView : UserControl
         };
         AutomationProperties.SetAutomationId(advanced, "sectionAdvanced");
         advanced.Expanding += (_, _) => _showsAdvanced = true;
-        advanced.Collapsed += (_, _) => _showsAdvanced = false;
+        advanced.Collapsed += (_, _) =>
+        {
+            _showsAdvanced = false;
+            DropWhatIsHalfTypedInTheDomains();
+        };
         var domainDestinations = Config.AllDeployDestinations.Where(d => d.Type != "local_folder").ToList();
         var domainArea = new StackPanel { Spacing = 8 };
         foreach (var destination in domainDestinations)
@@ -1807,7 +1830,7 @@ public sealed partial class CourseSettingsView : UserControl
                 IsSpellCheckEnabled = false,
             };
             string fieldId = $"customDomainField-section{section}-{destinationType}";
-            var domain = new DomainBox(holds, new RefusedEntry(domainBox, fieldId + "-problem"));
+            var domain = new DomainBox(holds, new RefusedEntry(domainBox, fieldId + "-problem"), () => Config.CustomDomain(section, destinationType));
             domain.Show();
             var domainPanel = FormBuilders.LabeledRow(label, domain.Drawn);
             var domainCaption = FormBuilders.ExampleCaption(

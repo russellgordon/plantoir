@@ -276,6 +276,69 @@ public class CourseSettingsAutosaveUiTests
         Assert.Null(app.OpenDialog());
     }
 
+    /// <summary>The course with <paramref name="domain"/> in its file as section 1's custom domain.</summary>
+    private static void WriteWithDomain(string coursesDir, string domain)
+    {
+        CourseFixtures.WriteBothAndAClub(coursesDir);
+        string path = Path.Combine(coursesDir, Code, "course_config.json");
+        var config = JsonNode.Parse(File.ReadAllText(path))!;
+        config["custom_domains"] = new JsonObject { ["sections"] = new JsonObject { ["section1"] = new JsonObject { ["netlify"] = domain } } };
+        File.WriteAllText(path, config.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>Ruling 209.4: a domain a released version stored that cannot be an address is marked before anything is typed, stays so when it is gone through, and nothing is written.</summary>
+    [UiFact]
+    public void AStoredDomainThatCannotBeAnAddressIsMarkedFromTheStart()
+    {
+        const string field = "customDomainField-section1-netlify";
+        using var app = new DrivenApp(coursesDir => WriteWithDomain(coursesDir, "ics3u"));
+        string path = ConfigPath(app), opened = Bytes(path);
+        app.SelectCourse(Code);
+        app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern.Expand();
+        Assert.Equal("ics3u", Shown(app, field));
+        IsMarked(app, field, true, "as the page opens");
+
+        app.Find(field, field).Focus();
+        Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the field never took the keyboard");
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Assert.True(Retry.WhileFalse(() => !app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "Tab did not leave the field");
+        IsMarked(app, field, true, "left as it was found");
+        Assert.Equal("ics3u", Shown(app, field));
+        Assert.Equal(opened, Bytes(path));
+
+        TypeIn(app, field, "cs.school.ca");
+        IsMarked(app, field, false, "with a good one");
+    }
+
+    /// <summary>Ruling 209.24D: closing Advanced drops a domain left half typed, with nothing said and nothing written; opened again, the box shows the setting.</summary>
+    [UiFact]
+    public void ClosingAdvancedDropsADomainLeftHalfTyped()
+    {
+        const string field = "customDomainField-section1-netlify";
+        using var app = new DrivenApp(coursesDir => WriteWithDomain(coursesDir, "cs.school.ca"));
+        string path = ConfigPath(app), opened = Bytes(path);
+        app.SelectCourse(Code);
+        var advanced = app.Find("sectionAdvanced", "Advanced").Patterns.ExpandCollapse.Pattern;
+        foreach (bool pressesReturn in new[] { false, true })
+        {
+            advanced.Expand();
+            TypeIn(app, field, "nowhere");
+            if (pressesReturn)
+            {
+                Keyboard.Type(VirtualKeyShort.RETURN);
+                IsMarked(app, field, true, "after Enter");
+            }
+            advanced.Collapse();
+            Assert.True(Retry.WhileFalse(() => advanced.ExpandCollapseState.ValueOrDefault == FlaUI.Core.Definitions.ExpandCollapseState.Collapsed, Patience).Result, "Advanced never closed");
+            Assert.Null(app.OpenDialog());
+            advanced.Expand();
+            Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, $"opened again, the box reads \"{Shown(app, field)}\"");
+            IsMarked(app, field, false, "opened again");
+            Assert.Equal(opened, Bytes(path));
+            advanced.Collapse();
+        }
+    }
+
     /// <summary>#986 d: the edit also ends when Plantoir leaves the front, when the page goes and when the window closes, and a value that cannot be kept reaches the file at none of them.</summary>
     [UiFact]
     public void ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds()

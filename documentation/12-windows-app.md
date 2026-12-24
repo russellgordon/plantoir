@@ -134,7 +134,10 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): a course
     name of only spaces becomes no name; a custom domain that cannot be an
     address goes back to the last good one, while its box keeps what was typed,
-    marked (`CustomDomainEntry`, #1154).
+    marked (`CustomDomainEntry`, #1154). One that was already wrong in the file
+    is marked from the start and nothing is written for it (ruling 209.4).
+    Closing Advanced ends each domain's edit and drops what was refused
+    (`DropWhatIsHalfTypedInTheDomains`, ruling 209.24D).
   - **Leaving ends the edit as Enter does** (`leaving`): `WriteWhatIsBeingTyped`
     from the window's Closing, from its Deactivated, and from
     `App.FinishWhatIsTypedInEveryWindow` before an update's installer starts
@@ -7621,6 +7624,8 @@ the Recycle Bin). Both ask one question, `BackupHolds.HeldPaths`, and act on
 the answer inside one lock, `BackupHolds.Gate`. Anything that starts to need a
 backup must take its hold through `BackupHolds.Hold`, before it leaves the
 window's thread. When the question cannot be answered, nothing is removed.
+The five say so on the trail ("older backups kept", ruling 209.24N), once for a
+working folder until it can be answered again, since a saved copy prunes twice.
 Only the app removes: `plantoir-mcp` saves copies and deletes none, so the app
 starts a pass when a call to its own server ends, and prunes every course when
 a window opens a folder. Settings ▸ Backups (`BackupsSettingsPane`) is the only
