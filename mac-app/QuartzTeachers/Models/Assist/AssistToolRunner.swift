@@ -5311,6 +5311,10 @@ final class AssistToolRunner {
     /// given, or one that is used: nil when it needs none.
     private func askingForAWord(_ arguments: [String: Any], _ located: Located) -> String? {
         var asked: String = AssistWording.menuRollOverWordLabel + "."
+        let question: RollOverAddressWord.Question? = RollOverFromTheMenu.wordQuestion(
+            forSection: located.sectionNumber, in: located.course, today: today
+        )
+        let example: String = RollOverAddressWord.example(kept: question?.kept ?? [], stem: question?.stem ?? "")
         switch wordOfTheRollover(arguments, located) {
         case .settled:
             return nil
@@ -5320,7 +5324,7 @@ final class AssistToolRunner {
             asked = AssistWording.menuRollOverWordUsed
         }
         return asked + "\n\n"
-            + "Say “\(AssistCardCommand.rollOverOntoANewWebsite), \(AssistCardCommand.exampleWord)”.\n\n"
+            + "Say “\(AssistCardCommand.rollOverOntoANewWebsite), \(example)”.\n\n"
             + AssistWording.rolloverWebsiteNotDecided
     }
 
@@ -5928,6 +5932,10 @@ final class AssistToolRunner {
         /// The file that names the next new website (#915), for today's undo.
         var addressFiles: [AssistSavedFile] = []
 
+        /// Whether a short word has already named the next new website, so
+        /// nobody is told that Plantoir will ask for the name.
+        var isNamedByAWord: Bool = false
+
         /// What was chosen for each custom domain, and the course's settings
         /// as they are planned with it (#957); nil when nothing changes.
         var domains: [RollOverCustomDomain.Question] = []
@@ -6153,6 +6161,9 @@ final class AssistToolRunner {
             // Read before the step sets any record aside.
             let noWebsite = fromTheMenu ? nil : noWebsiteToKeep(course, sectionNumber: sectionNumber)
             planTheHostsNotInUseAside(course: course, sectionNumber: sectionNumber, into: step, planned: &planned)
+            planAWordOffCloudflareAway(
+                located: Located(course: course, sectionNumber: sectionNumber), into: step, planned: &planned
+            )
             if let noWebsite {
                 planned.said = noWebsite.said
                 planned.note = (event: noWebsite.event, line: noWebsite.line)
@@ -6216,13 +6227,19 @@ final class AssistToolRunner {
             // From the menu the line says what is true of a course that also
             // deploys to a folder, or whose website a rollover set aside
             // before (the implementation review's M1); the window's is as it was.
+            // They are true from an assistant too once a word has named the
+            // next website.
+            let saysTheMenusWords: Bool = fromTheMenu || planned.isNamedByAWord
             planned.note = (
                 event: .sectionStartedANewWebsiteOnRollover,
-                line: fromTheMenu
+                line: (saysTheMenusWords
                     ? "rolled the section over onto a new website — it was not on a website at the moment"
-                    : "rolled the section over onto a new website — it had not been deployed anywhere yet"
+                    : "rolled the section over onto a new website — it had not been deployed anywhere yet")
+                    + AssistToolRunner.wordForTheTrail(planned) + AssistToolRunner.domainsForTheTrail(planned.domains)
             )
-            planned.said = fromTheMenu ? AssistWording.menuRollOverNotDeployedYet : AssistWording.rolloverHadNoWebsiteYet
+            planned.said = saysTheMenusWords
+                ? AssistWording.menuRollOverNotDeployedYet : AssistWording.rolloverHadNoWebsiteYet
+            planTheDomains(course: course, sectionNumber: sectionNumber, into: step, planned: &planned)
             return planned
         }
         planned.release = release
@@ -6242,6 +6259,7 @@ final class AssistToolRunner {
         )
         let before: String? = try? String(contentsOf: url, encoding: .utf8)
         if case .settled(let question?) = word {
+            planned.isNamedByAWord = true
             let after: String = RollOverAddressWord.waitingText(word: question.word, name: question.name)
             if before == after {
                 return
@@ -6253,7 +6271,33 @@ final class AssistToolRunner {
         let oneIsStillNeeded: Bool = RollOverFromTheMenu.wordQuestion(
             forSection: located.sectionNumber, in: located.course, today: today
         ) != nil
-        if before == nil || oneIsStillNeeded {
+        if !oneIsStillNeeded {
+            planTheWaitingNameAway(at: url, holding: before, into: step, planned: &planned)
+        }
+    }
+
+    /// Off Cloudflare, the name goes when the address is kept too: its record
+    /// is set aside, and a deploy to Cloudflare added back in a later year
+    /// would otherwise go on with the old website by this name.
+    private func planAWordOffCloudflareAway(
+        located: Located, into step: JournaledStep, planned: inout PlannedWebsite
+    ) {
+        for destination in located.course.configuration.allDeployDestinations
+        where destination.type == "cloudflare_pages" {
+            return
+        }
+        let url: URL = RollOverAddressWord.waitingURL(
+            forSection: located.sectionNumber, in: located.course.directoryURL
+        )
+        planTheWaitingNameAway(
+            at: url, holding: try? String(contentsOf: url, encoding: .utf8), into: step, planned: &planned
+        )
+    }
+
+    private func planTheWaitingNameAway(
+        at url: URL, holding before: String?, into step: JournaledStep, planned: inout PlannedWebsite
+    ) {
+        guard let before else {
             return
         }
         step.remove(url)
@@ -6315,6 +6359,12 @@ final class AssistToolRunner {
         recordsItsOwnChange: Bool,
         schedule: ScheduledPublishOutcome
     ) -> (said: String, files: [AssistSavedFile]) {
+        if let settings = planned.settings {
+            // Every open copy of the settings follows the file.
+            course.configuration.finishRecord(settings) { values in
+                return RollOverCustomDomain.carryingOut(planned.domains, forSection: sectionNumber, in: values)
+            }
+        }
         guard let release = planned.release else {
             if let note = planned.note {
                 ActivityTrail.note(note.event, note.line, course: course.code, section: sectionNumber)
@@ -6326,7 +6376,9 @@ final class AssistToolRunner {
                 + planned.addressFiles
             if recordsItsOwnChange {
                 history.record(AssistChange(
-                    whatHappened: "set aside old website records no deploy reads for Section \(sectionNumber)",
+                    whatHappened: planned.isNamedByAWord
+                        ? "started a new website for Section \(sectionNumber)"
+                        : "set aside old website records no deploy reads for Section \(sectionNumber)",
                     courseCode: course.code,
                     sectionNumber: sectionNumber,
                     rebuildsThePreview: false,
@@ -6336,12 +6388,6 @@ final class AssistToolRunner {
             return (planned.said, movedAway)
         }
         let fromTheMenu: Bool = surface == .menu
-        if let settings = planned.settings {
-            // Every open copy of the settings follows the file.
-            course.configuration.finishRecord(settings) { values in
-                return RollOverCustomDomain.carryingOut(planned.domains, forSection: sectionNumber, in: values)
-            }
-        }
         let movedAway: [AssistSavedFile] = AssistToolRunner.onlyTheHalvesMovedAway(release.savedFiles)
             + planned.addressFiles
         if recordsItsOwnChange {
@@ -6359,9 +6405,11 @@ final class AssistToolRunner {
         }
 
         // From the menu the last sentence is true on Cloudflare too, which
-        // asks for no name (the Fable sweep's T1); the window's is as it was.
+        // asks for no name (the Fable sweep's T1), and so it is from an
+        // assistant once a word has named the website (#915); otherwise the
+        // window's is as it was.
         var said: String = AssistWording.rolloverStartedANewWebsite
-        if fromTheMenu {
+        if fromTheMenu || planned.isNamedByAWord {
             said = AssistWording.rolloverStartedANewWebsiteFromTheMenu(
                 deploysToAFolder: RollOverFromTheMenu.deploysOnlyToAFolder(course)
             )
@@ -6382,10 +6430,17 @@ final class AssistToolRunner {
         ActivityTrail.note(
             .sectionStartedANewWebsiteOnRollover,
             "rolled the section over onto a new website — last year's details kept at "
-            + release.keptFiles.joined(separator: ", ") + AssistToolRunner.domainsForTheTrail(planned.domains),
+            + release.keptFiles.joined(separator: ", ") + AssistToolRunner.wordForTheTrail(planned)
+            + AssistToolRunner.domainsForTheTrail(planned.domains),
             course: course.code, section: sectionNumber
         )
         return (said, movedAway)
+    }
+
+    /// That a word was chosen, for the trail: why the address is not the
+    /// ordinary one.
+    private static func wordForTheTrail(_ planned: PlannedWebsite) -> String {
+        return planned.isNamedByAWord ? "; a short word in its address" : ""
     }
 
     /// What was chosen for each custom domain, for the trail: never the
