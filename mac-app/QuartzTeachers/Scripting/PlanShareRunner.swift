@@ -21,6 +21,20 @@ final class PlanShareRunner {
     /// The console's runner, reused for every share from this tab.
     let runner: ScriptRunner = ScriptRunner()
 
+    /// What stopping the current share has come to (#992).
+    enum Stopping: Equatable {
+        /// It is not being stopped.
+        case no
+        /// Cancel was pressed: the launcher is ending.
+        case endingTheShare
+        /// Everything is being put back as it was.
+        case puttingBack
+        /// It could not be put back yet.
+        case notPutBack
+    }
+
+    var stopping: Stopping = .no
+
     /// What the current or last share was.
     var choice: PlanSharing.Choice = .shareOpen
 
@@ -49,6 +63,12 @@ final class PlanShareRunner {
     private var lastIncludeAnswerKeys: Bool = false
     private var lastAccountID: String = ""
 
+    /// Whether what is being put back was stopped by the teacher.
+    private var putsBackACancel: Bool = true
+
+    /// Whether the stopped share asked for a password, for what may be open.
+    private var stoppedShareAskedForProtection: Bool = false
+
     /// The course this runner holds a lease for while it runs.
     private var heldCourseCode: String?
     private var heldFolderPath: String?
@@ -66,6 +86,49 @@ final class PlanShareRunner {
             return "Changing the password for the \(PlanSharing.yearLabel(year)) unit plans"
         }
         return "Sharing the \(PlanSharing.yearLabel(year)) unit plans"
+    }
+
+    var isPuttingBack: Bool {
+        return stopping == .endingTheShare || stopping == .puttingBack
+    }
+
+    /// Whether what runs is a share, which a stop puts back, and not a Stop
+    /// Sharing or a Change Password.
+    var isAShare: Bool {
+        return CourseActivity.PlanWork.of(choice) == .sharing
+    }
+
+    /// The lines under the sheet's title.
+    var statusLines: [String] {
+        if !isAShare {
+            return []
+        }
+        return PlanSharing.statusLines(steps: runner.planShareSteps, isPuttingBack: isPuttingBack && !isPastTakingBack)
+    }
+
+    /// Whether the new version is proved: the share is finished from here,
+    /// by a putting back as well, and never taken back.
+    var isPastTakingBack: Bool {
+        return runner.planShareSteps.contains(.tooLateToCancel)
+    }
+
+    /// Cancel is grey while things are put back, and from the moment the new
+    /// version is proved.
+    var cancelIsGrey: Bool {
+        return isPuttingBack || isPastTakingBack
+    }
+
+    /// The stop question's sentence where its own is not true.
+    var stopMessage: String? {
+        return isAShare ? nil : ShareStopWording.messageForOtherPlanWork
+    }
+
+    /// What the sheet says when it could not be put back.
+    var notPutBackNotice: PlanSharing.Notice? {
+        if stopping != .notPutBack {
+            return nil
+        }
+        return PlanSharing.notPutBackNotice(askedForProtection: stoppedShareAskedForProtection, inTheSheet: true)
     }
 
     // MARK: - Functions
@@ -88,20 +151,10 @@ final class PlanShareRunner {
         lastFolder = folder
         lastIncludeAnswerKeys = includeAnswerKeys
         lastAccountID = cloudflareAccountID
-        if let holding = WorkLeaseRegistry.claimAPublish(
-            folderPath: folder.path, courseCode: course.code, sectionNumber: PlanSharing.leaseSection
-        ) {
-            _ = holding
-            couldNotStart = PlanSharingWording.courseBusy
+        if !holdTheCourse(course, folder: folder, work: CourseActivity.PlanWork.of(choice)) {
             return
         }
-        heldCourseCode = course.code
-        heldFolderPath = folder.path
-        // What this run is doing, for the quit question (#863): the lease
-        // alone cannot tell a share from a Change Password or a Stop Sharing.
-        CourseActivity.beginPlanWork(
-            folderPath: folder.path, courseCode: course.code, work: CourseActivity.PlanWork.of(choice)
-        )
+        stopping = .no
         self.choice = choice
         self.year = year
         isShowingSheet = true
@@ -127,7 +180,25 @@ final class PlanShareRunner {
     /// Called when the runner stops running: the lease goes, and a new
     /// password that waits for a share asks the teacher what to do.
     func finished() {
+        if stopping == .endingTheShare && runner.lastExitCode != 0 {
+            // The course stays held: the putting back is the same work.
+            runThePuttingBack()
+            return
+        }
+        if stopping == .endingTheShare {
+            // It had finished before the Cancel reached it: it is shared, and
+            // the sheet says so.
+            runner.wasCancelled = false
+            runner.wasStoppedByUser = false
+        }
+        let wasPuttingBack: Bool = stopping == .puttingBack
+        stopping = .no
+        runner.isBetweenPhases = false
         releaseTheCourse()
+        if wasPuttingBack {
+            afterThePuttingBack()
+            return
+        }
         if PlanShareRunner.owesTheNewPasswordDialog(choice: choice, outcome: runner.planPasswordSaved) {
             isAskingAboutNewPassword = true
         }
@@ -156,9 +227,121 @@ final class PlanShareRunner {
         )
     }
 
-    /// Cancel, from the console.
+    /// Cancel, from the console. A share is ended where it runs, in the
+    /// website builder, by the ^C a deploy's Cancel types (SIGTERM to the
+    /// launcher alone never reached it, and the share went on to the end:
+    /// measured, #992), and then everything is put back (`finished`).
     func cancel() {
-        runner.stopByUser()
+        if !isAShare {
+            runner.stopByUser()
+            return
+        }
+        if !runner.isRunning || cancelIsGrey {
+            return
+        }
+        putsBackACancel = true
+        stopping = .endingTheShare
+        runner.isBetweenPhases = true
+        runner.cancelByUser()
+    }
+
+    /// Puts a stopped share back: Try Again in the Planning tab, and the one
+    /// function a later try calls, whoever makes it (#992: at the working
+    /// folder's next opening, and every few minutes while Plantoir is open).
+    /// False when it could not start. `showsTheSheet` is false for a try
+    /// nobody asked for.
+    @discardableResult
+    func putBack(course: Course, folder: URL, year: Int, cloudflareAccountID: String, showsTheSheet: Bool) -> Bool {
+        if runner.isRunning {
+            return false
+        }
+        if !holdTheCourse(course, folder: folder, work: .sharing) {
+            if !showsTheSheet {
+                couldNotStart = nil
+            }
+            return false
+        }
+        lastCourse = course
+        lastFolder = folder
+        lastAccountID = cloudflareAccountID
+        self.year = year
+        if !isAShare {
+            choice = .shareAgain
+        }
+        let before: PlanShareBefore? = PlanShareBefore.read(courseDirectory: course.directoryURL, year: year)
+        putsBackACancel = before?.wasCancelled ?? false
+        isShowingSheet = showsTheSheet
+        runThePuttingBack()
+        return true
+    }
+
+    /// Try Again, on the sheet.
+    func tryPuttingBackAgain() {
+        guard let course = lastCourse, let folder = lastFolder else {
+            return
+        }
+        putBack(
+            course: course, folder: folder, year: year, cloudflareAccountID: lastAccountID, showsTheSheet: true
+        )
+    }
+
+    private func runThePuttingBack() {
+        guard let course = lastCourse, let folder = lastFolder else {
+            stopping = .no
+            releaseTheCourse()
+            return
+        }
+        stopping = .puttingBack
+        runner.run(
+            scriptNamed: "deploy.sh",
+            arguments: PlanSharing.putBackArguments(
+                courseCode: course.code, year: year, wasCancelled: putsBackACancel, waits: true,
+                cloudflareAccountID: lastAccountID
+            ),
+            workingDirectory: folder
+        )
+        if !runner.isRunning {
+            // The launcher did not start: nothing was put back.
+            stopping = .no
+            runner.isBetweenPhases = false
+            releaseTheCourse()
+            afterThePuttingBack()
+        }
+    }
+
+    /// What the file beside the marker says decides, never the launcher's
+    /// status alone: one that could not start left everything as it was.
+    private func afterThePuttingBack() {
+        guard let course = lastCourse else {
+            return
+        }
+        let before: PlanShareBefore? = PlanShareBefore.read(courseDirectory: course.directoryURL, year: year)
+        if let before, before.phase == .sending {
+            stoppedShareAskedForProtection = before.askedForProtection
+            stopping = .notPutBack
+            return
+        }
+        if runner.lastExitCode == 0 && !isPastTakingBack {
+            isShowingSheet = false
+        }
+    }
+
+    /// Holds the course for this run's work; false, and why, when another
+    /// program has it.
+    private func holdTheCourse(_ course: Course, folder: URL, work: CourseActivity.PlanWork) -> Bool {
+        let holding = WorkLeaseRegistry.claimAPublish(
+            folderPath: folder.path, courseCode: course.code, sectionNumber: PlanSharing.leaseSection
+        )
+        if holding != nil {
+            couldNotStart = PlanSharingWording.courseBusy
+            return false
+        }
+        heldCourseCode = course.code
+        heldFolderPath = folder.path
+        // What this run is doing, for the quit question (#863): the lease
+        // alone cannot tell a share from a Change Password or a Stop Sharing.
+        CourseActivity.beginPlanWork(folderPath: folder.path, courseCode: course.code, work: work)
+        return true
     }
 
     private func releaseTheCourse() {

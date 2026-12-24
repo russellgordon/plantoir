@@ -43166,7 +43166,7 @@
           "phases": {
             "asking": "Nothing has been asked of Cloudflare: the marker's text is put back and that is all. The app says nothing of it.",
             "sending": "Due: everything is put back, at once after a Cancel, or when the working folder is next opened, and before the next share.",
-            "closing": "Past the point of no return: --put-back finishes the share instead, and says what a share says.",
+            "closing": "Past the point of no return: --put-back finishes the share instead, saying steps.tooLateToCancel first, and then what a share says: the sheet stays open and says how it ended.",
             "putBack": "Done. With `lookOnceMore`, --put-back looks once at the next opening for a copy that came late. Without `cancelled`, the Planning tab says words.putBackAfterStopping until the next share."
           }
         },
@@ -56730,9 +56730,9 @@
       },
       "share": {
         "title": "Stop this share?",
-        "message": "The unit plans may be left partly shared until you share them again.",
-        "messageOnceAllOrNothing": "The unit plans stay as they were before this share began.",
-        "messageOnceAllOrNothingWhy": "Russell's ruling 1 on #988: message is true today, since a stopped share may leave part of an upload; it becomes messageOnceAllOrNothing when #992's all-or-nothing share lands.",
+        "message": "The unit plans stay as they were before this share began.",
+        "messageForOtherPlanWork": "The unit plans may be left partly shared until you share them again.",
+        "messageForOtherPlanWorkWhy": "A stopped share is put back as it was (#992, ruling 191, unitPlanning.share.stopPutsBack), so message is true of every share. The same question over a Stop Sharing or a Change Password keeps the sentence it had, because nothing puts those back. The question closes, and Cancel is grey, once the share can no longer be stopped (steps.tooLateToCancel).",
         "stopButton": "Stop Share",
         "cancelButton": "Cancel",
         "settingLabel": "Ask before stopping a share of unit plans"

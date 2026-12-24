@@ -2444,12 +2444,17 @@ keys were left out while the address may still serve one (fix review M1);
 after the proof with the older copies counted, and their own addresses in
 `notSeenClosed`, before the deletes (`state: shared` for a share without a
 password, still `sending` for one with, #1087); and before a Stop Sharing with
-`state: stopping`. The bar reads `sending` as "may be open" (`words.lastShareUnfinished`, with
+`state: stopping`. A share stopped before its point of no return is then put
+back exactly as it was before it began, and one stopped after it is finished
+(`stopPutsBack`, #992): beside the marker, `plans-<year>.before` holds what the
+putting back needs, and while it says `sending` the bar shows
+`words.notPutBackTitle` whatever the marker says. Otherwise the bar reads
+`sending` as "may be open" (`words.lastShareUnfinished`, with
 Share Again and Stop Sharing) and `stopping` as the `words.stopUnconfirmed…`
 banner with Try Again (#1087), and
 shows `refusals.oldCopyStillThere` while `oldCopies` is above 0 (M2). Every
 point a share can stop at is a case (`interruptionCases`, 11, run by
-`test_share_plan.py`; `barCases`, 16, by `PlanSharingTests`); seven of the first eight
+`test_share_plan.py`; `barCases`, 19, by `PlanSharingTests`); seven of the first eight
 failed on the first version, and the eighth (stopped after the project was
 made, nothing sent) was already right. No account id and no project id: every call is by name. A reference
 copy of the course renames every year's marker aside

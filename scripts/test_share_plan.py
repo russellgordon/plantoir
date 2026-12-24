@@ -1481,6 +1481,7 @@ class PutBackTests(ShareTestCase):
                 marker = self.marker()
                 self.assertEqual((marker["state"], marker["protected"], marker["oldCopies"]), ("shared", False, 0), n)
                 self.assertIn("PLANTOIR_PLAN_SHARED:", text)
+                self.assertIn("PLANTOIR_PLAN_STEP: SNC2D tooLateToCancel", text)
                 self.assertNotIn(" putBack", text)
                 self.assertEqual(len(self.cloudflare.projects[marker["name"]]["deployments"]), 1, n)
         self.assertGreater(put_back, 5)

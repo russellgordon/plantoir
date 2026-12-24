@@ -1479,6 +1479,8 @@ def put_back(course: str, course_dir: Path, year: int, token: str, account: str,
         say_put_back(course, year, "nothingToPutBack")
         return 0
     if phase == "closing":
+        # Said again, so the sheet shows a share being finished.
+        say_step(course, "tooLateToCancel")
         older = older_deployments(token, account, before["record"]["name"])
         return finish_share(course, course_dir, year, before, older, token, account)
     if phase == "putBack":

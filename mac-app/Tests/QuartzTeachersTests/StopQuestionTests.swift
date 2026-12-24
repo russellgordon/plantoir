@@ -226,7 +226,7 @@ final class StopQuestionTests: XCTestCase {
     /// The words, as ruled.
     func testTheWordsAreTheRuledOnes() {
         XCTAssertEqual(ShareStopWording.title, "Stop this share?")
-        XCTAssertEqual(ShareStopWording.message, "The unit plans may be left partly shared until you share them again.")
+        XCTAssertEqual(ShareStopWording.message, "The unit plans stay as they were before this share began.")
         XCTAssertEqual(ShareStopWording.stopButton, "Stop Share")
         XCTAssertEqual(ShareStopWording.cancelButton, "Cancel")
         XCTAssertEqual(StopQuestionSettingsWording.dontAskAgain, "Don't ask again")
