@@ -731,7 +731,7 @@ public sealed class StopQuestionsContractTests : IDisposable
         using var own = new SettingsOfItsOwn();
         var settings = own.Settings;
         var heard = new List<StopQuestion>();
-        settings.StopQuestionSettingChanged += question => heard.Add(question);
+        ListeningFromNoThread.Add(() => settings.StopQuestionSettingChanged += question => heard.Add(question));
         var asking = new StopQuestionAsking(StopQuestion.Deploy, settings, note: _ => { });
         asking.PressCancel(taskCanStillBeStopped: true);
         asking.DontAskAgain = true;
