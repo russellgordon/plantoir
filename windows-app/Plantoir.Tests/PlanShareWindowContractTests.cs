@@ -346,7 +346,11 @@ public sealed class PlanShareWindowContractTests : IDisposable
         ActivityTrail.SetCustomLogPathForTesting(trail);
         try { ActivityTrail.Note(found, said); }
         finally { ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
-        Assert.Contains(trailEvent, File.ReadAllText(trail));
+        // A trail line is the time and the words: the event names the kind of line and is never written in it.
+        Assert.EndsWith(" · " + words, File.ReadAllText(trail).TrimEnd());
+        Assert.Equal(trailEvent, ActivityTrail.KeyFor(found));
+        Assert.Contains(ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray(),
+                        row => row!["event"]!.ToString() == trailEvent);
     }
 
     [Theory]

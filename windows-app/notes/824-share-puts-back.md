@@ -1,6 +1,6 @@
 # Sharing unit plans on Windows (#824, #992, #1087, #1153)
 
-Written 2026-12-24, not built: no compiler and no Windows machine has seen it. The runner's part began 01:06, hard stop 04:26. The third part, what a teacher sees and the review of the first part, began 01:20, hard stop 05:20. Branch `issue/824-share-puts-back-win`, on `batch/mac-1153-1151`.
+Written 2026-12-24 without a machine; its first build is below. The runner's part began 01:06, hard stop 04:26. The third part, what a teacher sees and the review of the first part, began 01:20, hard stop 05:20. Branch `issue/824-share-puts-back-win`, on `batch/mac-1153-1151`.
 
 **Premise.** Windows had only the question's words and the quit question. No plans flag, credential, marker reader, dialog or bar, so nothing could be stopped or put back.
 
@@ -47,6 +47,26 @@ In school year 2099: an open share; a protected one; a password kept with no fla
 - **Quit question.** `CourseActivity.BeginPlanWork` names each run for what it does. Its publish record is section 0, left out of the deploys.
 
 `batch/1jk-redactor-leases-win` splits `ScriptRunner.FinishRun`. When merging, `EachLine` for the unfinished line goes with the last output taken in, before the run ends, and both `EndWhatIsLeft` calls stay before the run is told to end.
+
+## First build, 2026-12-24 (6d6ca4703)
+
+It compiles; 266 passed, 5 failed. Both causes were in the tests, and the fixes are written, not built.
+
+- `AMachineLineIsReadIntoTheTrail` looked for the event's name in the trail. A trail line is the time and the words (`activityTrail`, each event's `line`; the Mac's `ActivityTrail.note`); the name is never written. The test now asks for the whole line, and for the event by its key.
+- `UndoWriterScanTests` had no entry for `PlanAddressLook.cs` (1) or `PlanShareMarker.cs` (4). Both write only `.cloudflare_sites/plans-<year>.json`, Plantoir's own record of a share.
+
+## When `fix/stop-sharing-unconfirmed` meets this branch
+
+Its contract adds a refused secure handshake to `watchedAddresses.cases` and `lookAgain.cases`. Not written here: `EveryAnswerMeansWhatTheContractSays` and `EveryLookEndsAsTheContractSays` go red at the merge until it is, and what .NET reports has to be measured on Windows first. Until then a refused handshake is `Unknown`, so a notice stays longer than it need and nothing is wrongly called closed. `share_plan.py` arrives whole and writes `createdOn` in the marker of a Stop Sharing. Copy from its `PlanAddressLook.swift` into `PlanAddressLook.cs`:
+
+1. **The answer.** `PlanAddressAnswer` gains `HandshakeRefused = false`.
+2. **What Cloudflare says.** `CloudflareAnswers` (a bool) becomes `WhatCloudflareSays`, answering `There` (200 to 299), `Gone` (404) or `Unknown` (any other status, no answer, no token, no account). Still at most once a turn, asked when a name is not found OR a handshake is refused.
+3. **The rule.** `MeaningOf` takes that answer and `projectHasSettled` in place of `cloudflareAnswers`. A name not found is closed unless the answer is `Unknown`, as now. Last, after every other line: a refused handshake is `Closed` only when stopping, and not the main address, and the answer is `Gone`, and the project has settled. Anything else is `Unknown`. The main address is never closed by a refusal, nor is a copy after a password.
+4. **The age.** `NewProjectSettledSeconds = 150` (`watchedAddresses.aNewProject.settledAt`). `Plans` gains `DateTimeOffset? ProjectMade`, read from the marker's `createdOn` only when it is exactly `yyyy-MM-ddTHH:mm:ssZ` (invariant culture, UTC): `TryParseExact`, since a loose parse takes words and local times. Settled is now minus made, at least 150. Missing, unreadable or in the future is NOT settled. It is worked out again at each address, so a project can settle during a look.
+5. **The clock.** `IPlanAddressAsking` gains the date now, beside `Seconds()`, which only measures the look.
+6. **The refusal itself.** `Visit` sets `HandshakeRefused` only for the server's own TLS alert `handshake_failure`: never a certificate that is not accepted, a reset, a connection cut off or a timeout. **Measure in a VM** what `SocketsHttpHandler` throws for that alert, for another fatal alert and for an untrusted certificate, against a local server. It is expected to be an `HttpRequestException` over an `AuthenticationException` over a `Win32Exception`, and Windows may give one code for several alerts. If it cannot tell them apart, that is a question for the director, not a wider match.
+
+Tests: `StandIn.Answer` sets `HandshakeRefused` for words that begin `handshakeRefused`; its Cloudflare answer is `Unknown` for a word ending `Offline`, `There` for `StillListed`, otherwise `Gone`; `TooYoung` means not settled. Its date begins at `lookAgain.looksAt` and moves with its clock. `EveryLookEndsAsTheContractSays` expects 26 cases, not 20. New: 150 against `settledAt`; only a 404 is `Gone` (200 is `There`; 301, 400, 401, 403, 429, 500 and 502 are `Unknown`); an age that is missing, "last week", 149 s or in the future is not settled, and 150 s is; the measured exceptions.
 
 ## Set aside
 
