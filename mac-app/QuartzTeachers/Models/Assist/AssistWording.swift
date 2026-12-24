@@ -2595,9 +2595,9 @@ nonisolated enum AssistWording {
     }
 
     /// A group's count in the tree of checkboxes (#900), shown in the
-    /// group's row and heard by VoiceOver as its box's value: "5 of 12
-    /// ticked", over every page under the group, shown or hidden by the
-    /// search.
+    /// group's row, in the Date column, where VoiceOver reads it with the
+    /// row: "5 of 12 ticked", over every page under the group, shown or
+    /// hidden by the search. The box itself says on, off or mixed.
     static func menuPageGroupTickedCount(ticked: Int, of total: Int) -> String {
         return "\(ticked) of \(total) ticked"
     }

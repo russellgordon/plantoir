@@ -81,6 +81,10 @@ The Mac's `Models/PageTickTree.swift` is the reference and has no interface in i
      `IsChecked` itself: give it the action instead); Right and Left unfold and fold;
    - `Status(...)` says "ticked" or "not ticked" for a page; a group's says its count;
    - Later classes at Deploy uses the same class and must not change.
+   - `TickTable.TickWithSpace` is also called by `Views/SectionProblemsView.cs` (line
+     143), and `SectionProblemsSourceTests.cs` (line 149) pins that exact call: add an
+     action beside it, and leave its shape alone. `PageTablesTests.cs` (lines 125 to 137)
+     pins `PageTableLayout.PickerRows`: pass it pages plus groups.
 6. Folding: open `OpenAtFirst(...)` with today's date. While the search has text every
    group it shows is open; clearing it puts back what was open. The height is counted
    from every page and every group (`PageTableLayout.PickerRows`).
@@ -97,7 +101,8 @@ Tests, seen red first:
   `PageTickTreeTests.testEveryCaseIsTheContracts` and
   `testTheCurrentUnitOpensAsTheContractSays`.
 - One unit's box sends the same `publish_pages` call as its pages one by one, and is
-  one Undo step (`testAUnitsBoxWritesWhatTickingItsPagesOneByOneWrote`).
+  one Undo step, which one Undo takes back to the byte
+  (`testAUnitsBoxWritesWhatTickingItsPagesOneByOneWrote`).
 - `ContractTests`, `ClubNounTests`, `SectionVerbsTests`, `ClassPlanningContractTests`.
 - `PageTablesUiTests` and `SectionVerbsUiTests` tick a page by its row: with the tree
   they must unfold its group first (or type in Find a page). Add: a mixed box, clicked,

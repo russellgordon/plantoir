@@ -236,7 +236,7 @@ final class PageTickTreeTests: XCTestCase {
         let section: [String: Any] = try PageTickTreeTests.contractSection()
         let opening: [String: Any] = try XCTUnwrap(section["whenTheSheetOpens"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(opening["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 9)
+        XCTAssertGreaterThanOrEqual(cases.count, 11)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let naming: ClassPageNaming = ClassPageNaming(
@@ -368,6 +368,7 @@ final class PageTickTreeTests: XCTestCase {
             XCTAssertEqual(Data(unitCall.function.arguments.utf8), Data(pageCall.function.arguments.utf8))
             XCTAssertEqual(unitCall.function.name, pageCall.function.name)
 
+            let before: [String: Data] = try PageTickTreeTests.everyPage(in: byUnit.made.course)
             UndoJournalLocation.folderOverride = byPage.list
             let pageOutcome: AssistToolOutcome = await byPage.made.runner.run(call: pageCall)
             UndoJournalLocation.folderOverride = byUnit.list
@@ -393,6 +394,18 @@ final class PageTickTreeTests: XCTestCase {
             }
             XCTAssertEqual(classesInTheStep.count, 3, "the one step does not hold every class of the unit: \(classesInTheStep)")
             XCTAssertEqual(record.step.madeBy, "menu")
+
+            // One Undo takes the whole unit back, to the byte.
+            XCTAssertNotEqual(try PageTickTreeTests.everyPage(in: byUnit.made.course), before, "nothing was written")
+            let root: URL = byUnit.made.root
+            let undone: UndoOutcome = await UndoJournal(folderURL: byUnit.list).undoNewestAndRederive(
+                resolveRoot: { _ in return root }, places: UndoMemoryPlaces()
+            )
+            guard case .undone = undone else {
+                XCTFail("the unit's one step could not be undone: \(undone)")
+                continue
+            }
+            XCTAssertEqual(try PageTickTreeTests.everyPage(in: byUnit.made.course), before, "Undo left a page changed")
         }
     }
 
@@ -419,12 +432,44 @@ final class PageTickTreeTests: XCTestCase {
         XCTAssertEqual(try PageTickTreeTests.spokenState(of: box), 2, "VoiceOver is not told the box is mixed")
         XCTAssertFalse((box.accessibilityValueDescription() ?? "").contains("ticked"),
                        "the count is spoken in place of the box's state")
-        PageTickTreeTests.click(box, in: host)
+        try PageTickTreeTests.click(box, in: host)
         XCTAssertEqual(model.ticked.count, 3, "a click on a mixed box did not tick every page")
         XCTAssertEqual(box.state, .on)
-        PageTickTreeTests.click(box, in: host)
+        try PageTickTreeTests.click(box, in: host)
         XCTAssertTrue(model.ticked.isEmpty, "a click on a ticked box did not clear its pages")
         XCTAssertEqual(box.state, .off)
+    }
+
+    /// The real keys on a unit's row, with the table holding the focus: Right
+    /// unfolds it, Space ticks its classes and no page outside it, Space
+    /// again clears them, and Left folds it.
+    func testSpaceAndTheArrowsWorkOnAUnitsRow() throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        roots.append(made.root)
+        let model: SectionVerbSheetModel = PageTickTreeTests.unitModel(course: made.course, classes: 3, pages: 2)
+        let sheet: SectionVerbSheet = SectionVerbSheet(model: model, pressDefault: {}, cancel: {})
+        let host: TableHost = TableHost(sheet, size: PageTablesSheetTests.fittingSize(of: sheet))
+        defer {
+            host.close()
+        }
+        let table: NSTableView = try XCTUnwrap(host.tables().first, "the picker is not a table")
+        XCTAssertEqual(table.numberOfRows, 2, "the groups do not start folded")
+        host.select(row: 0, in: table)
+        host.press(keyCode: 124, characters: "\u{F703}")
+        XCTAssertEqual(model.openGroups, [.group("unit 1")], "Right did not unfold the unit")
+        XCTAssertEqual(table.numberOfRows, 5)
+        XCTAssertTrue(model.ticked.isEmpty, "an arrow ticked a page")
+        host.pressSpace()
+        XCTAssertEqual(model.ticked, [
+            "section1/All Classes/Unit 1, Day 1", "section1/All Classes/Unit 1, Day 2", "section1/All Classes/Unit 1, Day 3",
+        ], "Space on a unit's row did not tick its classes")
+        let box: NSButton = try XCTUnwrap(PageTickTreeTests.button(identified: "sectionVerbGroup-unit 1", in: host.window))
+        XCTAssertEqual(box.state, .on)
+        host.pressSpace()
+        XCTAssertTrue(model.ticked.isEmpty, "a second Space did not clear the unit")
+        host.press(keyCode: 123, characters: "\u{F702}")
+        XCTAssertTrue(model.openGroups.isEmpty, "Left did not fold the unit")
+        XCTAssertEqual(table.numberOfRows, 2)
     }
 
     /// The box is what a mouse over its square meets: nothing in the table's
@@ -489,7 +534,7 @@ final class PageTickTreeTests: XCTestCase {
         host.pump()
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window), "the search hid Unit 1")
         XCTAssertEqual(box.state, .mixed, "the drawn box did not follow the search, or was read over the shown page only")
-        PageTickTreeTests.click(box, in: host)
+        try PageTickTreeTests.click(box, in: host)
         XCTAssertEqual(model.ticked.count, 3, "the box did not tick the one page the search shows")
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window))
         XCTAssertEqual(box.state, .on)
@@ -498,7 +543,7 @@ final class PageTickTreeTests: XCTestCase {
         model.search = "Day 1"
         host.pump()
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window))
-        PageTickTreeTests.click(box, in: host)
+        try PageTickTreeTests.click(box, in: host)
         XCTAssertEqual(model.ticked, ["section1/All Classes/Unit 1, Day 2", "section1/All Classes/Unit 1, Day 3"],
                        "a click after a change of search changed a page the search hides")
         box = try XCTUnwrap(PageTickTreeTests.button(identified: identifier, in: host.window))
@@ -666,11 +711,20 @@ final class PageTickTreeTests: XCTestCase {
         return pages
     }
 
-    /// AppKit's own click on the box. Never a mouse-down sent to it: the
-    /// button then follows the mouse until a mouse-up comes, which in a test
-    /// can be for ever.
-    static func click(_ box: NSButton, in host: TableHost) {
-        box.performClick(nil)
+    /// A real mouse click on the square of the box, through the window and
+    /// the table. The button follows the mouse from the press until a release
+    /// comes, so the release is queued before the press is sent; and
+    /// `MouseRelease` sends another each second, so the test cannot wait for
+    /// ever on one that was lost.
+    static func click(_ box: NSButton, in host: TableHost) throws {
+        let frame: NSRect = box.convert(box.bounds, to: nil)
+        let square: NSPoint = NSPoint(x: frame.minX + 8, y: frame.midY)
+        let release: MouseRelease = MouseRelease(window: host.window, point: square)
+        let press: NSEvent = try XCTUnwrap(MouseRelease.event(.leftMouseDown, at: square, in: host.window))
+        release.post()
+        release.keepPosting()
+        host.window.sendEvent(press)
+        release.stop()
         host.pump()
     }
 
@@ -697,5 +751,59 @@ final class PageTickTreeTests: XCTestCase {
             }
         }
         return nil
+    }
+}
+
+/// The release of a test's mouse click: queued once before the press, then
+/// again each second while a control follows the mouse, until stopped.
+@MainActor
+final class MouseRelease: NSObject {
+
+    // MARK: - Stored properties
+
+    let window: NSWindow
+    let point: NSPoint
+    var timer: Timer?
+
+    // MARK: - Initializer
+
+    init(window: NSWindow, point: NSPoint) {
+        self.window = window
+        self.point = point
+        super.init()
+    }
+
+    // MARK: - Functions
+
+    static func event(_ type: NSEvent.EventType, at point: NSPoint, in window: NSWindow) -> NSEvent? {
+        return NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 1
+        )
+    }
+
+    @objc func post() {
+        if let release = MouseRelease.event(.leftMouseUp, at: point, in: window) {
+            window.postEvent(release, atStart: false)
+        }
+    }
+
+    /// In the common modes, so it runs while a control follows the mouse.
+    func keepPosting() {
+        let repeating: Timer = Timer(timeInterval: 1, target: self, selector: #selector(post), userInfo: nil, repeats: true)
+        RunLoop.main.add(repeating, forMode: .common)
+        RunLoop.main.add(repeating, forMode: .eventTracking)
+        timer = repeating
+    }
+
+    /// Ends the repeating, and takes away a release nothing asked for.
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        while window.nextEvent(matching: .leftMouseUp, until: Date.distantPast, inMode: .eventTracking, dequeue: true) != nil {
+            continue
+        }
     }
 }

@@ -9333,14 +9333,14 @@ sequences on the four small courses to depth 4 plus 10,000 random walks on
 whose box still reads the shown pages gave 141 failures at depth 2. The
 byte comparison was rerun on the new tree: 888 calls, 0 differ.
 
-**Not measured tonight** (no app run, no test host): that the mixed dash is
-drawn and that the outline's own keys reach the rows in the real sheet, and
-what VoiceOver says. `PageTickTreeTests.testTheDrawnBoxIsMixedAndAClickTicksEveryPage`,
-`testTheDrawnBoxFollowsAPagesTickAndTheSearch` (the box redrawn after a tick
-made in the model, a page's own checkbox and a change of search) and the
-updated `PageTablesSheetTests` assert the first two off screen; the third is
-a listen by hand, and that the count is drawn in the real window is a UI
-test owed.
+**Drawn and pressed (2026-12-24).** The sheet was drawn off screen and looked at:
+a ticked unit, the open unit mixed, a folded one. In `PageTickTreeTests` a real mouse
+click on a unit's box ticks its classes and redraws it
+(`testTheDrawnBoxIsMixedAndAClickTicksEveryPage`,
+`testTheDrawnBoxFollowsAPagesTickAndTheSearch`), and the real keys work on its row:
+Right unfolds, Space ticks, Left folds (`testSpaceAndTheArrowsWorkOnAUnitsRow`). An
+AppKit checkbox takes a click on its square and its title, not on the empty part of
+its row. Still owed: a listen with VoiceOver, and a UI test in the real window.
 
 **REJECTED.** `Toggle(sources:isOn:)`, the plan's control: it typechecks in
 a hierarchical table cell, but which way a click on a mixed box goes is the

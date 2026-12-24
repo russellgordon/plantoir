@@ -2115,7 +2115,7 @@ With both merged on `batch/1jk-redactor-leases-win`: **706** re-taken with the w
 
 **Re-taken 2026-12-24 for #595's full disk** (ruling 217.4) with the walker below, on `int/74-fifteenth-window` with the pieces merged there so far: **776**, one more than that tree: `referenceCourses.importing.whenTheDiskFills.cases` (11), AUTHORED, run on the mac by `ReferenceImportDiskFullTests` and on Windows by `ReferenceImportDiskFullTests`.
 
-**Re-taken 2026-12-24 for #900** on `issue/900-publish-a-unit`, off `int/73-fourteenth-window` a3d8ac20e, with the walker: **763**, against that tree's **761**. With `int/74-fifteenth-window` merged in: **771**, against its **769**. Two lists added, both AUTHORED: `class-planning.json` → `pagesToTick.cases` (15) and `pagesToTick.whenTheSheetOpens.cases` (11), run on the mac by `PageTickTreeTests`. Windows owes a reader for both (#900).
+**Re-taken 2026-12-24 for #900** on `issue/900-publish-a-unit`, off `int/73-fourteenth-window` a3d8ac20e, with the walker: **763**, against that tree's **761**. With `int/74-fifteenth-window` 925f2bd2b merged in: **784**, against its **782**. Two lists added, both AUTHORED: `class-planning.json` → `pagesToTick.cases` (15) and `pagesToTick.whenTheSheetOpens.cases` (11), run on the mac by `PageTickTreeTests`. Windows owes a reader for both (#900).
 
 **Re-take it rather than trusting this paragraph** — a census nobody can repeat
 is a number that rots. A case list is *an array of objects reached through
