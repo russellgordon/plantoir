@@ -25,6 +25,9 @@ struct RefusedEntry: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // A form sets what is typed against the trailing end, under the
+            // mark. Always, not only while marked, or the words would jump.
+            .multilineTextAlignment(.leading)
             .overlay {
                 if problem != nil {
                     // `color`, not `style`: the box stays white in a

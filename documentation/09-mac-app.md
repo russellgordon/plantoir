@@ -1988,9 +1988,17 @@ before today, a domain that does not look like one, a page with no room for
 a key). Each also carries a symbol, so colour is never the only sign (HIG,
 Color, "Inclusive color"): `exclamationmark.triangle` for a caution,
 `xmark.octagon` for a stop. Where one place can be either, it asks which
-applies (Add Section: a number that cannot be added is red, a remark about
-one that can is orange; Cloudflare's Account ID: "it can wait" is orange,
-an ID that stops Create or Save is red).
+applies (Add Section: a number that cannot be added marks the box, a remark
+about one that can is orange).
+
+**A box that refuses what was typed wears one mark** (#1154, rulings 206 and
+207, `shared-rules.json` → `refusedEntry`): a red outline, a red
+`exclamationmark.circle.fill` at its trailing end, and the sentence under it
+in red with no symbol. It is drawn in one place, `RefusedEntry`
+(`Views/Helpers/RefusedEntry.swift`): `.refusedEntry(sentence)` on the box,
+`RefusedEntry.sentence` under it. What is typed in such a box starts at the
+leading edge, or the mark would cover it in a form. Trouble that no change to
+the box would put right keeps `xmark.octagon`.
 
 **One home: `StatusColour`** (`Views/Helpers/StatusColour.swift`), with
 the values in a Color Set each (`QuartzTeachers/StatusColours.xcassets`:
@@ -5240,14 +5248,15 @@ the file at once:
   (#986, Round 42 items 29 and 42); Deploying says what is missing beside the
   control. Nothing is held back, so `settings save held back` is gone.
 - **Two typed values put themselves right as their edit ends** (#986, Round 42
-  items 38 and 42), before anything is written and with nothing said. A course
+  items 38 and 42), before anything is written. A course
   name left empty stays empty, and so does the file (Round 43 ruling 84,
   2026-12-23; `course-management.json` → `defaultCourseName.whenEmptied`): the
   box's placeholder, and every other place that shows the name
   (`CourseConfiguration.shownCourseName`), show the name its code gives, else
   the code. New Course leaves the field empty in the same way. A custom domain
-  with a space or no dot goes back to the last good one, which writes nothing,
-  or is emptied when the one before it cannot be an address either (released
+  with a space or no dot goes back to the last good one in the settings, which
+  writes nothing, while its box (`CustomDomainField`) keeps what was typed,
+  marked (#1154); or is emptied when the one before it cannot be an address either (released
   versions saved one with only a warning)
   (`savingSettings.customDomainAtTheEndOfAnEdit`). The rules are in
   `CourseConfiguration.putRightAtTheEndOfAnEdit`, called by `SettingsAutosave`.

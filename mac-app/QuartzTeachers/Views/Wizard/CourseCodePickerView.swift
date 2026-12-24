@@ -249,7 +249,7 @@ struct CourseCodePickerView: View {
             .borderedTextField()
             // Before the chevron, as the identifier above is; the mark
             // stands to the left of it.
-            .refusedEntry(problem, trailingSpace: 20)
+            .refusedEntry(problem, trailingSpace: 24)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity)
             // The visual cue a Mac user already knows: a trailing

@@ -55,18 +55,40 @@ Start from this branch's head. Everything is in `contracts/`; nothing here is a 
 Built from `vm-tools/briefs/2026-12-23-page6-FACTS.md`, section B. The rule is `myProgress.settings.whenItRepeats`; the sentence `courseSettingsWording.myProgressHeadingRepeated`.
 
 - **When it is marked.** Only when the edit would have ended. HIG, Text fields, read live 2026-12-23: "The appropriate time to check the data depends on the context: when entering an email address, it's best to validate when people switch to another field". Entering data: "provide feedback as soon as you detect a problem"; so the mark goes at the keystroke that puts it right. Lists and tables says nothing about a wrong cell. Feedback: "When status feedback is available near the items it describes, people get important information without having to take action", so no alert.
-- **The sign.** The app has one symbol for a problem that stops (`StatusColour.blocking`, #994), so the box and the sentence wear that and not the drawing's exclamation mark. In the box it has the plain colour, because the box stays white in a selected row.
+- **The sign.** The one mark (`RefusedEntry`, #1154); see the last part of this file.
 - **VoiceOver.** The sentence is announced when the mark comes and is the box's hint; the sign itself is hidden from it.
 - **Not saved.** A repeat has never reached the settings (`renaming`, `adding` leave the list as it was), so closing and quitting have nothing to write. `closeTheEdit()` is for whatever cannot leave the row open.
-- **Decided here, not on the page he saw:** a click on another row leaves the marked row open and highlights the one clicked; +, Rename, Remove, − and Delete on another row, and the switch turned off, drop what was typed, as closing does.
+- What happens when another row is acted on: see the next part (ruling 207, 1a).
 
 What Windows must copy, besides the list above:
 
 1. `courseSettingsWording.myProgressHeadingRepeated`, with the OTHER row's spelling in it.
 2. `myProgress.settings.whenItRepeats`, all of it, and the changed `whenAnEditEnds`.
 3. `cases` with `marked`, and `whileTypingCases` with `marked`, `returnFirst`, `clickFirst`, `type` and `goesAway` (how: `casesHow`, `whileTypingCasesHow`).
-4. Windows' own sign for a problem that stops, in the box, and the sentence under the list; the sentence announced when it comes, and as the box's help text for a screen reader.
-5. The setting stays held while the marked row is open, though the keyboard may be elsewhere.
-6. Tests of the shapes of `testAHeadingAlreadyInTheListStaysMarkedAndIsNotSaved`, `testRemovingAnotherRowBesideAMarkedOne`, `testAMarkedRowIsDroppedWithTheSwitchAndWithTheWindow` and `testVoiceOverHearsWhyTheRowIsMarked`.
+4. The one mark (#1154) in the box, and the sentence under the list; the sentence announced when it comes, and as the box's help text for a screen reader.
+5. The setting is held only while a row is being TYPED in. A marked row does not hold it, or the removal beside it would not be written.
+6. Tests of the shapes of `testAHeadingAlreadyInTheListStaysMarkedAndIsNotSaved`, `testRemovingOtherRowsBesideAMarkedOne`, `testAddingBesideAMarkedRow`, `testAMarkedRowSavedLetsAnotherBeSaved`, `testAMarkedRowWaitsForTheSwitchAndIsDroppedWithTheWindow` and `testVoiceOverHearsWhyTheRowIsMarked`.
 
-Not looked at in the app, and not yet run: the screen was the owner's.
+## A marked row waits, and the one mark (rulings 206 and 207; #595, #1154; 2026-12-23, evening)
+
+Started 21:23, hard stop 01:23. HIG, Entering data, read live 2026-12-23: "When you verify values as soon as people enter them — and provide feedback as soon as you detect a problem — you give them the opportunity to correct errors right away."
+
+- **Several rows may be open** (`SuccessCriteriaHeadingsList.openRows`): one being typed in at most, the others marked. After each change of the list every marked row is asked again; what repeats nothing is saved as Return saves it, a step after the act's own. The list tells `SettingsAutosave` itself, so the steps come apart.
+- **One sentence for each heading repeated**, not for each row: two rows repeating one heading say it once.
+- **The binding asks the list for the text**, not the value the box was drawn with: with the drawn value, Return straight after typing gave the old name back (run g1, two tests red).
+- **The mark** is `RefusedEntry`: a modifier for the box and a plain red sentence. It announces its sentence when it appears or changes.
+- **Decided here:** what is typed in a box that can be marked starts at the leading edge (a form sets it against the trailing end, where the mark is), always, so nothing jumps when the mark comes. Course code was so already.
+- **Not marked**, because no change to the box puts it right: a rename, copy, group or section that failed when tried, a busy course, a copy already in the school year, a service that did not answer, a token not saved. These keep the stop sign.
+- **Custom domain** (page five, item 3): the box keeps what was typed (`CustomDomainField`); the setting goes back to the last good one as before.
+- **Roll Over's box is not here**: it is on `issue/957-roll-over-custom-domain`. When that line and this one meet, `RollOverDomainStep` takes `.refusedEntry` on its box and `RefusedEntry.sentence` under it, and a row in `RefusedEntryTests`. `assist-wording.json` > `rollOverDomainNotPossible` and `courseSettingsWording.customDomainNotPossible` are the same words.
+- Seen red with the product broken (run `red`): the contract's while-typing cases, `testRemovingOtherRowsBesideAMarkedOne`, `testAMarkedRowSavedLetsAnotherBeSaved`, `testTheRealDomainFieldKeepsWhatWasTypedMarked`, the outline in `testTheMarkIsDrawnInTheBox`. The other new tests have only been seen green.
+
+What Windows must copy, besides the lists above:
+
+1. `myProgress.settings.whenItRepeats` and `gestures` as they are now, and `whileTypingCases` with `waiting`, `finishes` and `switchOff`.
+2. `refusedEntry`: one shared style for every box in `boxes`, and `notMarked`. Narrator says the sentence. Boxes: those of the Mac, by the same list.
+3. `savingSettings.customDomainAtTheEndOfAnEdit`: the changed `rule`, and `markedCases`. `cases` and `canBeAnAddress` are unchanged. A Windows test that expects the BOX to show the last good address must change.
+4. `courseSettingsWording.customDomainNotPossible`.
+5. Cloudflare Account ID: the mark in place of the caution.
+
+Looked at in a scratch build with its own state folder (dark appearance): New Course with a code already there; in Course Settings "I can" renamed to "learning goals", marked, the old "Learning goals" clicked, then −: the list and the file hold "learning goals". The other boxes were not looked at.
