@@ -18,12 +18,16 @@ OFM's YouTube step is the one that ships, and a player the videos'
 transformer did not make, or made wrongly, shows here as OFM's.
 
 OFM is read as a build leaves it: with build_site.patch_video_embed_size,
-patch_picture_embed_size and patch_youtube_addresses made over a copy beside
+patch_pdf_and_sound_as_pictures, patch_picture_embed_size and patch_youtube_addresses made over a copy beside
 the original, so its other imports still resolve. The `OWN_VIDEOS` cases below
 are the teacher's own files, `![[clip.mp4|400]]` and `![words|400](clip.mp4)`,
 and what the site's `<video>` must carry (#1081); the `OWN_PICTURES` cases are
 the same for a picture's `<img>` (#1140). A sound file's `<audio>` and a PDF's
-`<iframe>`, and what a screen reader hears for each, are contract cases (#1168).
+`<iframe>`, and what a screen reader hears for each, are contract cases (#1168),
+in the double bracket form and in the picture form (#1174).
+
+Every page with a picture is also read by the same file WITHOUT
+patch_pdf_and_sound_as_pictures, and must give the same HTML to the byte.
 
 Also held to the contract: the fallback titles, every player attribute, and
 the notAVideo sentences, as videoRules.js carries them.
@@ -208,6 +212,9 @@ for (const c of block.cases) {
     // Nothing else of the tag changes: the page looks as it did.
     const others = Object.keys(shown[0].properties).filter((key) => key !== name).sort().join(" ")
     const stock = expect.sound ? "controls src" : "className src"
+    const src = (expect.sound ?? expect.pdf).src
+    if (src !== undefined && shown[0].properties.src !== src) failures.push(`${c.name}: the address ${shown[0].properties.src}, the contract's ${src}`)
+    if (elements.some((node) => node.tagName === "img")) failures.push(`${c.name}: a picture is still there`)
     if (others !== stock) failures.push(`${c.name}: the tag carries ${others}, expected ${stock}`)
   } else if (expect.link) {
     if (frames.length !== 0 || links.length !== 1) failures.push(`${c.name}: ${frames.length} players and ${links.length} links`)
@@ -238,6 +245,17 @@ for (const c of block.ownPictures) {
   const read = { width: written(width), height: written(height), alt: written(alt) }
   if (JSON.stringify(read) !== JSON.stringify(c.expect)) failures.push(`${c.page}: ${JSON.stringify(read)}, expected ${JSON.stringify(c.expect)}`)
 }
+// #1174: a page with a picture is the same to the byte with and without the
+// change that shows a PDF and a sound file.
+const before = await import(pathToFileURL(process.argv[4]).href)
+let samePictures = 0
+for (const c of [...block.cases.filter((one) => one.expect.picture), ...block.ownPictures]) {
+  const now = (await site.render(c.page)).html
+  const then = (await before.render(c.page)).html
+  if (now !== then) failures.push(`${c.page}: a picture's HTML changed: ${now.slice(0, 160)}, before ${then.slice(0, 160)}`)
+  samePictures += 1
+}
+if (samePictures <= block.ownPictures.length) failures.push("no picture case was compared")
 if (JSON.stringify(site.rules.FALLBACK_TITLES) !== JSON.stringify(block.titles)) failures.push(`titles: videoRules.js has ${JSON.stringify(site.rules.FALLBACK_TITLES)}`)
 if (JSON.stringify(site.rules.PLAYER_ATTRIBUTES) !== JSON.stringify(block.player.attributes)) failures.push(`attributes: videoRules.js has ${JSON.stringify(site.rules.PLAYER_ATTRIBUTES)}`)
 if (JSON.stringify(site.rules.NOT_A_VIDEO) !== JSON.stringify(block.notes.notAVideo)) failures.push("notAVideo: videoRules.js says it differently")
@@ -249,6 +267,7 @@ def main() -> int:
     block = contracts.section("shared-rules", "videoEmbeds")
     failures = []
     as_built = OFM_TS.with_name("ofm-as-a-build-leaves-it.ts")
+    without_the_change = OFM_TS.with_name("ofm-without-pdf-and-sound-as-pictures.ts")
     work = Path(tempfile.mkdtemp(prefix="plantoir-video-rules-"))
     try:
         shutil.copyfile(OFM_TS, as_built)
@@ -258,21 +277,29 @@ def main() -> int:
             failures.append("a build cannot give a teacher's own picture its size: ofm.ts has changed shape")
         if not build_site.patch_youtube_addresses(as_built):
             failures.append("a build cannot keep Quartz's YouTube step off a picture: ofm.ts has changed shape")
+        shutil.copyfile(as_built, without_the_change)
+        if not build_site.patch_pdf_and_sound_as_pictures(as_built):
+            failures.append("a build cannot show a PDF or a sound file written as a picture: ofm.ts has changed shape")
         (work / "package.json").write_text('{"type": "module"}\n', encoding="utf-8")
-        entry = (ENTRY.replace("__OFM__", json.dumps(str(as_built)))
-                 .replace("__VIDEO__", json.dumps(str(TRANSFORMERS / "plantoirVideo.ts")))
-                 .replace("__RULES__", json.dumps(str(TRANSFORMERS / "videoRules.js"))))
-        (work / "entry.ts").write_text(entry, encoding="utf-8")
+        for name, ofm in (("site", as_built), ("before", without_the_change)):
+            entry = (ENTRY.replace("__OFM__", json.dumps(str(ofm)))
+                     .replace("__VIDEO__", json.dumps(str(TRANSFORMERS / "plantoirVideo.ts")))
+                     .replace("__RULES__", json.dumps(str(TRANSFORMERS / "videoRules.js"))))
+            (work / f"{name}.ts").write_text(entry, encoding="utf-8")
         (work / "build.mjs").write_text(BUILD, encoding="utf-8")
         (work / "runner.mjs").write_text(RUNNER, encoding="utf-8")
         (work / "block.json").write_text(json.dumps(dict(block, ownVideos=OWN_VIDEOS, ownPictures=OWN_PICTURES)), encoding="utf-8")
-        built = subprocess.run(["node", str(work / "build.mjs"), str(MODULES), str(work / "entry.ts"),
-                                str(work / "site.mjs")], capture_output=True, text=True,
-                               env=dict(os.environ, NODE_PATH=str(MODULES)))
+        for name in ("site", "before"):
+            built = subprocess.run(["node", str(work / "build.mjs"), str(MODULES), str(work / f"{name}.ts"),
+                                    str(work / f"{name}.mjs")], capture_output=True, text=True,
+                                   env=dict(os.environ, NODE_PATH=str(MODULES)))
+            if built.returncode != 0:
+                break
         if built.returncode != 0:
             failures.append("the site's transformers did not bundle: " + (built.stderr or built.stdout).strip()[-600:])
         else:
-            said = subprocess.run(["node", str(work / "runner.mjs"), str(work / "site.mjs"), str(work / "block.json")],
+            said = subprocess.run(["node", str(work / "runner.mjs"), str(work / "site.mjs"), str(work / "block.json"),
+                                   str(work / "before.mjs")],
                                   capture_output=True, text=True)
             if said.returncode != 0:
                 failures.append("the rules did not run in Node: " + said.stderr.strip()[-600:])
@@ -281,6 +308,7 @@ def main() -> int:
     finally:
         shutil.rmtree(work, ignore_errors=True)
         as_built.unlink(missing_ok=True)
+        without_the_change.unlink(missing_ok=True)
     for failure in failures:
         print("   " + failure)
     print(f"{'FAIL' if failures else 'PASS'}: videoEmbeds cases through the site's own Markdown reader, "
