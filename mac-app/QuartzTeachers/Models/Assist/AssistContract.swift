@@ -135,6 +135,17 @@ enum AssistContract {
         )
     }
 
+    /// A backup's file name, for the sentences that say when one was made.
+    static let sampleBackup: String = "{course}_backup_2026-09-08_190000.zip"
+
+    /// A sentence built with `sampleBackup`, its moment put back as
+    /// `{when}`: a date reads as each computer writes it, so the file holds
+    /// the placeholder.
+    static func sayingWhen(_ sentence: String) -> String {
+        let shown: String = SharedMediaWording.shownInBackups(sampleBackup).when
+        return sentence.replacingOccurrences(of: shown, with: "{when}")
+    }
+
     /// The wording file's contents.
     ///
     /// Every value here comes from calling the real function with the
@@ -241,9 +252,9 @@ enum AssistContract {
             "planNothingWouldChange": AssistWording.planNothingWouldChange,
             "backingUpFirst": AssistWording.backingUpFirst(course: course),
             "changedWhileSavingACopy": AssistWording.changedWhileSavingACopy(course: course, section: section),
-            "backedUpCourse": AssistWording.backedUpCourse(
-                course: course, to: "{course}_backup_2026-09-08_190000.zip"
-            ),
+            "backedUpCourse": sayingWhen(AssistWording.backedUpCourse(
+                course: course, to: sampleBackup
+            )),
             // Two keys for one function again, for the same reason, and
             // with literal page names for the reason `linkedClassWasLeftAlone`
             // gives: half of what the other platform has to match is the
@@ -452,6 +463,9 @@ enum AssistContract {
             // render, and `backedUpCourse` above already passes a real file
             // name for the same reason.
             "duplicated": AssistWording.duplicated(page: pagePlaceholder, as: copyPlaceholder),
+            "everyLinkWorks": AssistWording.everyLinkWorks,
+            "pageIsNowHidden": AssistWording.pagesAreNowHidden(1),
+            "pagesAreNowHidden": AssistWording.pagesAreNowHidden(3),
             // The How I Teach page (#209): shared-rules.json -> howITeachPage.
             "howITeachRead": AssistWording.howITeachRead(course: course, text: "{text}"),
             "howITeachMissing": AssistWording.howITeachMissing(course: course),
@@ -526,33 +540,33 @@ enum AssistContract {
                 page: copyPlaceholder, backupNamed: nil, noun: .meeting
             ),
             "thePlaceForTheCopyIsStillTakenNamingTheBackupForAMeeting":
-                AssistWording.thePlaceForTheCopyIsStillTaken(
+                sayingWhen(AssistWording.thePlaceForTheCopyIsStillTaken(
                     page: copyPlaceholder,
-                    backupNamed: "{course}_backup_2026-09-08_190000.zip",
+                    backupNamed: sampleBackup,
                     noun: .meeting
-                ),
+                )),
             "theCopyCouldNotBeMadeHiddenForAMeeting": AssistWording.theCopyCouldNotBeMadeHidden(
                 page: pagePlaceholder, as: copyPlaceholder, backupNamed: nil, noun: .meeting
             ),
             "theCopyCouldNotBeMadeHiddenNamingTheBackupForAMeeting":
-                AssistWording.theCopyCouldNotBeMadeHidden(
+                sayingWhen(AssistWording.theCopyCouldNotBeMadeHidden(
                     page: pagePlaceholder, as: copyPlaceholder,
-                    backupNamed: "{course}_backup_2026-09-08_190000.zip",
+                    backupNamed: sampleBackup,
                     noun: .meeting
-                ),
+                )),
             "thePlaceForTheCopyIsStillTakenNamingTheBackup":
-                AssistWording.thePlaceForTheCopyIsStillTaken(
+                sayingWhen(AssistWording.thePlaceForTheCopyIsStillTaken(
                     page: copyPlaceholder,
-                    backupNamed: "{course}_backup_2026-09-08_190000.zip"
-                ),
+                    backupNamed: sampleBackup
+                )),
             "theCopyCouldNotBeMadeHidden": AssistWording.theCopyCouldNotBeMadeHidden(
                 page: pagePlaceholder, as: copyPlaceholder, backupNamed: nil
             ),
             "theCopyCouldNotBeMadeHiddenNamingTheBackup":
-                AssistWording.theCopyCouldNotBeMadeHidden(
+                sayingWhen(AssistWording.theCopyCouldNotBeMadeHidden(
                     page: pagePlaceholder, as: copyPlaceholder,
-                    backupNamed: "{course}_backup_2026-09-08_190000.zip"
-                ),
+                    backupNamed: sampleBackup
+                )),
             // A club's noun (#267). Every sentence a teacher reads that says
             // "class" in a club course has a `…ForAMeeting` twin here, rendered
             // from the same function with `noun: .meeting`, beside the "class"
@@ -668,12 +682,12 @@ enum AssistContract {
             "classDatesNoneGivenForAMeeting": AssistWording.classDatesNoneGiven(place: place, noun: .meeting),
             "classDatesNotWrittenAsDates": AssistWording.classDatesNotWrittenAsDates(offenders: "2026-13-01", count: 1, place: place),
             "classDatesNotWrittenAsDatesForAMeeting": AssistWording.classDatesNotWrittenAsDates(offenders: "2026-13-01", count: 1, place: place, noun: .meeting),
-            "classDatesOnFileUnreadable": AssistWording.classDatesOnFileUnreadable(offenders: "the file is not readable JSON", count: 1, place: place),
-            "classDatesOnFileUnreadableForAMeeting": AssistWording.classDatesOnFileUnreadable(offenders: "the file is not readable JSON", count: 1, place: place, noun: .meeting),
+            "classDatesOnFileUnreadable": AssistWording.classDatesOnFileUnreadable(place: place),
+            "classDatesOnFileUnreadableForAMeeting": AssistWording.classDatesOnFileUnreadable(place: place, noun: .meeting),
             "classDatesTooFarFromToday": AssistWording.classDatesTooFarFromToday(offenders: "2569-09-08", count: 1, place: place),
             "classDatesTooFarFromTodayForAMeeting": AssistWording.classDatesTooFarFromToday(offenders: "2569-09-08", count: 1, place: place, noun: .meeting),
-            "classDatesCouldNotBeSaved": AssistWording.classDatesCouldNotBeSaved(place: place, reason: "{reason}"),
-            "classDatesCouldNotBeSavedForAMeeting": AssistWording.classDatesCouldNotBeSaved(place: place, reason: "{reason}", noun: .meeting),
+            "classDatesCouldNotBeSaved": AssistWording.classDatesCouldNotBeSaved(place: place),
+            "classDatesCouldNotBeSavedForAMeeting": AssistWording.classDatesCouldNotBeSaved(place: place, noun: .meeting),
             "classDatesAreRemembered": AssistWording.classDatesAreRemembered(place: place),
             "classDatesAreRememberedForAMeeting": AssistWording.classDatesAreRemembered(place: place, noun: .meeting),
             "classDatesSetAside": AssistWording.classDatesSetAside(naming: "2569-09-08"),

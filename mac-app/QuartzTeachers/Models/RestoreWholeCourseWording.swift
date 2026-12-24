@@ -8,7 +8,7 @@ nonisolated enum RestoreWholeCourseWording {
 
     // MARK: - Stored properties
 
-    static let didNotFinishTitle: String = "A restore did not finish"
+    static let didNotFinishTitle: String = "A restore did not finish."
 
     /// The default button beside Cancel under `notRestoredTitle`: restores
     /// from the same backup at once (#873 R5m, Russell's ruling 5).
@@ -112,7 +112,7 @@ nonisolated enum RestoreWholeCourseWording {
     /// so the Mac's copy (`CourseArchiver.archive`, `/usr/bin/zip`) never
     /// meets this cause and has no way to tell it from any other failure.
     static func notRestoredTitle(course: String) -> String {
-        return "\(course) was not restored"
+        return "\(course) was not restored."
     }
 
     /// The message under `notRestoredTitle`; `name` is the open file's own

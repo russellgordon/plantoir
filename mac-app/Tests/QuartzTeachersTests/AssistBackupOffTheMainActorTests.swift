@@ -128,7 +128,7 @@ final class AssistBackupOffTheMainActorTests: XCTestCase {
     func testTheBackUpToolZipsOffTheMainThread() async throws {
         let made: AssistFixture.Made = try makeRunner()
         let outcome: AssistToolOutcome = await AssistFixture.run("back_up_course", with: [:], on: made.runner)
-        XCTAssertTrue(outcome.summary.hasPrefix("Backed up ICS3U to ICS3U_backup_"), outcome.summary)
+        XCTAssertTrue(outcome.summary.hasPrefix("Backed up ICS3U. The backup made "), outcome.summary)
         XCTAssertEqual(CourseArchiver.lastZipRanOnTheMainThread, false)
     }
 

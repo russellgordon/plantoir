@@ -241,7 +241,8 @@ public sealed class PlanShareBarView : UserControl
         if (marker.LastShared is { } when)
             AddLine(PlanSharingWording.LastShared.Replace("{when}", when.ToString("g", System.Globalization.CultureInfo.CurrentCulture)), isSecondary: true);
         if (!marker.IsProtected && marker.AnswerKeysLeftOut > 0)
-            AddLine(PlanSharingWording.AnswerKeysLeftOut.Replace("{n}", PlanSharing.Written(marker.AnswerKeysLeftOut)), isSecondary: true);
+            AddLine((marker.AnswerKeysLeftOut == 1 ? PlanSharingWording.AnswerKeysLeftOutOne
+                : PlanSharingWording.AnswerKeysLeftOut).Replace("{n}", PlanSharing.Written(marker.AnswerKeysLeftOut)), isSecondary: true);
 
         var actions = new List<Button> { ActionButton(PlanSharingWording.ShareAgain, "planShareAgain", () => Choose(PlanShareChoice.ShareAgain)) };
         if (marker.AskedForProtection)

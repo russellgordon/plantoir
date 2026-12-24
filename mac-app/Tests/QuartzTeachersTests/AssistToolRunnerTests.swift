@@ -661,7 +661,7 @@ final class AssistToolRunnerTests: XCTestCase {
         ))
 
         XCTAssertFalse(outcome.detail.contains("linked from nowhere"), outcome.detail)
-        XCTAssertTrue(outcome.detail.contains("None of the visible pages link to unpublished pages"),
+        XCTAssertTrue(outcome.detail.contains(AssistWording.everyLinkWorks),
                       outcome.detail)
     }
 
@@ -2870,11 +2870,11 @@ final class AssistToolRunnerTests: XCTestCase {
             linkedClassesLeftAlone: [], dateMoves: []
         )
         let mixed: String = AssistToolRunner.whatWasDone(plan, declinedNow: ["Unit 4, Day 2"]) { written in
-            return "Unpublished \(written) \(written == 1 ? "page" : "pages")."
+            return AssistWording.pagesAreNowHidden(written)
         }
         XCTAssertEqual(
             mixed,
-            "Unpublished 1 page. "
+            "1 page is now hidden. "
                 + AssistPublishPlan.sayingPagesWithNoRoomForAKey(named: ["Unit 4, Day 3", "Unit 4, Day 2"])
         )
 

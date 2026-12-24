@@ -18,7 +18,6 @@ public static class FailureExplainer
         ?? SectionDeployRefusalOf(output)?.Sentence
         ?? FolderCopyExplanation(output)
         ?? SetupExplanation(output)
-        ?? VaultLinkExplanation(output)
         ?? CloudflareAccountFullExplanation(output)
         ?? RateLimitExplanation(output)
         ?? AccountExplanation(output)
@@ -41,18 +40,6 @@ public static class FailureExplainer
     /// and could contain lines the broader matchers below would misread.
     /// </summary>
     /// <summary>
-    /// A Windows link (junction/symlink) inside the TEACHER's own course
-    /// folder. The toolchain itself creates none on Windows any more, so
-    /// this error can only come from their filesystem — commonly the
-    /// Obsidian trick of linking one shared Media folder into several
-    /// vaults, which current Windows refuses to traverse (WinError 448).
-    /// </summary>
-    private static string? VaultLinkExplanation(string output) =>
-        output.Contains("untrusted mount point")
-            ? "Part of this course folder is a link to another folder, and Windows won't let the website builder follow it. Replace the link with the real folder (the details above name which one), then try again."
-            : null;
-
-    /// <summary>
     /// A launcher refused a course kept for reference (#241,
     /// <c>app-rules.json → failureExplanations</c> cases 0–2): the refusal is
     /// LIFTED with its cross taken off, and the "cannot tell" refusal, which
@@ -71,6 +58,9 @@ public static class FailureExplainer
         {
             string line = lines[index].Trim().TrimStart('❌', ' ');
             if (line.EndsWith(refusalTail, StringComparison.Ordinal)) return line;
+            // Settings that could not be read: one line that says what to do (ruling 211.25D).
+            if (line.StartsWith("Plantoir could not read ", StringComparison.Ordinal)
+                && line.Contains("so it could not tell whether the course is kept for reference", StringComparison.Ordinal)) return line;
             if (line.StartsWith("Plantoir cannot tell whether ", StringComparison.Ordinal)
                 && line.TrimEnd('-', '—', ' ').EndsWith("is kept for reference", StringComparison.Ordinal)
                 && index + 1 < lines.Length)
@@ -498,8 +488,8 @@ public static class FailureExplainer
     /// (#221, #230): the daemon refused the bind mount with
     /// "bind source path does not exist". This app builds natively and has no
     /// mount, so the output cannot appear here today; the case is implemented
-    /// anyway so the two explainers stay ONE list of troubles, exactly as the
-    /// mac implements the Windows-only "untrusted mount point" case.
+    /// anyway so the two explainers stay ONE list of troubles, exactly as
+    /// every other case is.
     ///
     /// <para>Matched NARROWLY and asked LAST, both copied from the mac rather
     /// than re-derived: "Error response from daemon" was the tempting

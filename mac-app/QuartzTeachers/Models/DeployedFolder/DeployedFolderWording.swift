@@ -53,7 +53,7 @@ nonisolated enum DeployedFolderWording {
     static let stoppedFolderGone: String = "Your deployed folder is no longer where it was, so Plantoir stopped showing it."
 
     /// The alert when it could not be opened.
-    static let couldNotOpenTitle: String = "Your Deployed Folder Could Not Be Opened"
+    static let couldNotOpenTitle: String = "Your deployed folder could not be opened."
     static let couldNotOpen: String = "Plantoir could not show this folder in your web browser. Try again, or restart your computer if it happens again."
     static let couldNotOpenButton: String = "OK"
 

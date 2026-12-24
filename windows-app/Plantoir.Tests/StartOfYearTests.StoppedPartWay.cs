@@ -304,7 +304,7 @@ public partial class StartOfYearTests
         Assert.Equal(new[]
         {
             StartOfYearWording.Fill(StartOfYearWording.StoppedPartWay, ("section", "1"), ("course", Code)),
-            StartOfYearWording.Fill(StartOfYearWording.RestoreOffer, ("course", Code), ("backup", Path.GetFileName(stop.Backup.FilePath))),
+            StartOfYearWording.Fill(StartOfYearWording.RestoreOffer, ("course", Code), ("when", Path.GetFileName(stop.Backup.FilePath))),
         }, offer.Sentences);
         foreach (string sentence in offer.Sentences) Assert.DoesNotContain(".plantoir-undo", sentence, StringComparison.Ordinal);
     }

@@ -58,6 +58,7 @@ public sealed class ReportOfferTests : IDisposable
             says[row!["id"]!.ToString()] = row["says"]!.ToString();
         }
         Assert.Equal(says["nothingToReportYet"], ReportOffer.NothingToReportYetTitle);
+        Assert.Equal(says["reportCouldNotBeSaved"], ReportOffer.CouldNotBeSavedTitle);
         Assert.Equal(says["couldNotRename"], Plantoir.Core.Models.CourseRenamer.CouldNotRenameTitle);
         Assert.Contains("Title = ReportOffer.NothingToReportYetTitle,", File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs")));
         Assert.Contains("ShowError(CourseRenamer.CouldNotRenameTitle, ex.Message)", File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")));

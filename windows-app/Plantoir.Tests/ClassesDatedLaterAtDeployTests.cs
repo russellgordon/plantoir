@@ -257,6 +257,36 @@ public sealed class ClassesDatedLaterAtDeployTests : IDisposable
         Assert.Empty(ClassesDatedLater.FlaggedIn(TheCourse, 1, Today));
     }
 
+    /// <summary>
+    /// Two classes on the day named (ruling 222.4): BOTH are published and both
+    /// are kept at their date, so the next Deploy asks about neither. The same
+    /// when both were published already and only the record is written. MUST
+    /// FAIL with only the first class kept.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishingTwoClassesByTheirDate_KeepsBoth(bool alreadyPublished)
+    {
+        Class("Unit 2, Day 5", Today.AddDays(3), published: alreadyPublished);
+        Class("Unit 2, Day 6", Today.AddDays(3), published: alreadyPublished);
+        var workspace = new AssistWorkspace(_folder, _launcher, undo: new UndoHistory()) { Today = () => Today };
+
+        await new PlantoirTools(workspace).PublishClassOn("ICS3U", 1, DateText.Iso(Today.AddDays(3)),
+                                                          new Progress<ProgressNotificationValue>(_ => { }), default, preview: false);
+
+        Assert.Contains("publish: true", File.ReadAllText(PagePath("Unit 2, Day 5")));
+        Assert.Contains("publish: true", File.ReadAllText(PagePath("Unit 2, Day 6")));
+        string day = DateText.Iso(Today.AddDays(3));
+        Assert.Equal(new[]
+                     {
+                         new LaterClassesKept.Row("section1/All Classes/Unit 2, Day 5", day),
+                         new LaterClassesKept.Row("section1/All Classes/Unit 2, Day 6", day),
+                     },
+                     LaterClassesKept.Read(CourseDirectory, 1).OrderBy(row => row.Place, StringComparer.Ordinal));
+        Assert.Empty(ClassesDatedLater.FlaggedIn(TheCourse, 1, Today));
+    }
+
     /// <summary>Tomorrow's class, published by its date, leaves no record: it would never be asked about.</summary>
     [Fact]
     public async Task PublishingTomorrowsClass_LeavesNoRecord()

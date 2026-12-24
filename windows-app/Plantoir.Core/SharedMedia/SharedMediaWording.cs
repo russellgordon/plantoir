@@ -44,7 +44,7 @@ public static class SharedMediaWording
     public const string CopyDidNotMatch =
         "The copy of \"{PATH}\" did not match the original, so no backup was saved. Try again.";
     public const string TooManyEntries =
-        "The course's Media folder holds more than {COUNT} files and folders, so no backup was saved.";
+        "The course’s Media folder holds more than {COUNT} files and folders, so no backup was saved. Move what you no longer need out of Media, then try again.";
     public const string CouldNotSave =
         "The backup could not be saved. Try again.";
 
@@ -74,7 +74,7 @@ public static class SharedMediaWording
     public const string BackupDidNotReadBack =
         "The backup was not complete when it was checked, so no backup was saved. Try again.";
     public const string RestoreFolderUnreadable =
-        "A folder the restore needs could not be opened, so nothing was changed.";
+        "A folder the restore needs could not be opened, so nothing was changed. Wait for the working folder to finish syncing, then try again.";
     public const string CouldNotMakeAFolder =
         "The restore could not make the folder \"{PATH}\", so nothing was changed.";
     public const string ListUnreadable =
@@ -187,6 +187,16 @@ public static class SharedMediaWording
             return (code, WhenNotRead);
         }
         return (listed.CourseCode, listed.WhenDescription);
+    }
+
+    /// <summary>
+    /// How a sentence names a backup: by its course and when it was made, as
+    /// the Backups list shows them, never by its file (ruling 211.23).
+    /// </summary>
+    public static string TheBackup(string fileName)
+    {
+        (string Code, string When) shown = ShownInBackups(fileName);
+        return $"the backup of {shown.Code} made {shown.When}";
     }
 
     /// <summary>A template with <c>{PATH}</c> filled with the path inside the course.</summary>

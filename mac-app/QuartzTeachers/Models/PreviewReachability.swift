@@ -479,7 +479,7 @@ nonisolated enum PreviewReachability {
     /// help: the shared "Cannot Preview Yet" title this used to borrow reads
     /// as "wait and it will work" in front of a sentence whose remedy is
     /// restarting the Mac.
-    static let alertTitle: String = "Your Preview Did Not Appear"
+    static let alertTitle: String = "Your preview did not appear."
 
     /// The line the trail gets: a sentence a teacher would recognise as what
     /// just happened to them, with the thing support needs to know — WHICH of

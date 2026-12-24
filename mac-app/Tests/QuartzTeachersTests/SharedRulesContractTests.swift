@@ -2780,8 +2780,8 @@ final class SharedRulesContractTests: XCTestCase {
             (problems["busy"] as? String)?.replacingOccurrences(of: "{code}", with: "ICS3U")
         )
         XCTAssertEqual(
-            UnitWordRenameWording.problemRecordNotWritten(reason: "read-only"),
-            (problems["recordNotWritten"] as? String)?.replacingOccurrences(of: "{reason}", with: "read-only")
+            UnitWordRenameWording.problemRecordNotWritten(),
+            problems["recordNotWritten"] as? String
         )
 
         let preview: [String: Any] = try XCTUnwrap(rename["preview"] as? [String: Any])

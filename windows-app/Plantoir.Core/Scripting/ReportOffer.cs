@@ -14,8 +14,8 @@ namespace Plantoir.Core.Scripting;
 public static class ReportOffer
 {
     public const string HelpTitle = "Send a report about a problem";
-    public const string QuitUnexpectedlyTitle = "Plantoir quit unexpectedly";
-    public const string ForcedToQuitTitle = "Plantoir was forced to quit";
+    public const string QuitUnexpectedlyTitle = "Plantoir quit unexpectedly.";
+    public const string ForcedToQuitTitle = "Plantoir was forced to quit.";
     public const string UsualParagraphs =
         "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\n" +
         "It includes the messages Plantoir showed you while it worked, your course codes and section numbers, the names of your pages, " +
@@ -24,9 +24,11 @@ public static class ReportOffer
     public const string SaveReportButton = "Save Report…";
     public const string CancelButton = "Cancel";
     public const string NotNowButton = "Not Now";
-    public const string SavedTitle = "Your report is saved";
+    public const string SavedTitle = "Your report is saved.";
     /// <summary>Nothing to put in a report (ruling 220.16; <c>problemMessages</c>, <c>nothingToReportYet</c>).</summary>
     public const string NothingToReportYetTitle = "Nothing to report yet";
+    /// <summary>The save itself failed (<c>problemMessages</c>, <c>reportCouldNotBeSaved</c>).</summary>
+    public const string CouldNotBeSavedTitle = "The report could not be saved.";
     public const string DoneButton = "Done";
     public const string ShowInFileExplorerButton = "Show in File Explorer";
 

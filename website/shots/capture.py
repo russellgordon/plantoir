@@ -163,8 +163,8 @@ ASSISTANT_FRAME = "{{500, 60}, {560, 760}}"
 # The assistant photograph is of the "Shall I go ahead?" card — but that card
 # only appears when plan mode is on, and plan mode follows a Settings toggle
 # the developer's own Mac may have turned OFF. With it off the assistant
-# CARRIES OUT the request instead: the capture then shows "Unpublished 1
-# page.", and the demo course really has a page hidden in it afterwards. So
+# CARRIES OUT the request instead: the capture then shows "1 page
+# is now hidden.", and the demo course really has a page hidden in it afterwards. So
 # the setting is staged on for the run and put back, exactly like the window
 # frames. (The Windows capture harness has the same dependency if it ever
 # photographs an approval card — its app keeps an equivalent setting.)

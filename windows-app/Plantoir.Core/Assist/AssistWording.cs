@@ -178,11 +178,11 @@ public static partial class AssistWording
     /// sentence rather than a caller's the day "back up this course" turned
     /// into a fixed phrasing. The contract has pinned these words since the
     /// tool arrived; the mac has always said them.
-    /// <para>The file is named as <see cref="Plantoir.Core.Models.BackupItem.NameAsShown"/>
-    /// gives it, inside this builder (#912 W11b): a small backup as its whole twin.</para>
+    /// <para>The backup is named by when it was made, as the Backups list shows
+    /// it (ruling 211.23): a small backup reads as its whole twin.</para>
     /// </remarks>
     public static string BackedUpCourse(string course, string fileName) =>
-        $"Backed up {course} to {Plantoir.Core.Models.BackupItem.NameAsShown(fileName)}. It is in Plantoir's Backups list, and restoring " +
+        $"Backed up {course}. The backup made {Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(fileName).When} is in Backups, and restoring " +
         "from it puts the whole course back as it is right now.";
 
     /// <summary>
@@ -239,8 +239,15 @@ public static partial class AssistWording
     public const string NoCoursesYet =
         "This working folder has no courses in it yet. Add one in Plantoir, and it will appear here.";
 
+    /// <summary>What hiding pages did (ruling 132): the state they are in now, the word the plan the teacher agreed to uses.</summary>
+    public static string PagesAreNowHidden(int count) => $"{count} {(count == 1 ? "page is" : "pages are")} now hidden.";
+
+    /// <summary>The section check's answer when no page students can see links to one they cannot (ruling 132).</summary>
+    public const string EveryLinkWorks =
+        "None of the published pages link to hidden pages, so every link works for students.";
+
     public static string SectionIsBusy(string course, string section) =>
-        $"{course}-S{section} is already busy in Plantoir. Wait for that to finish, then deploy.";
+        $"{course} Section {section} is busy in Plantoir. Wait for that to finish, then deploy.";
 
     public static string CourseIsBusy(string course) =>
         $"{course} is busy in Plantoir — a preview or a deploy is running. Wait for that to finish, then ask again.";
@@ -329,7 +336,7 @@ public static partial class AssistWording
         $"Available once you finish revising with {assistant}";
 
     /// <summary>The title of the refusal a door gives at click time while the course is held.</summary>
-    public static string CourseIsAlreadyBeingRevised(string course) => $"{course} is already being revised";
+    public static string CourseIsAlreadyBeingRevised(string course) => $"{course} is already being revised.";
 
     /// <summary>The message under <see cref="CourseIsAlreadyBeingRevised"/> when an outside session holds it.</summary>
     public static string FinishTheClaudeSessionFirst(string assistant) =>

@@ -22,9 +22,10 @@ public sealed class TheWordsDroppedOn1217Tests
     [Fact]
     public void GetReadysFinishedTextPointsAtEditUndoAndNothingElse()
     {
-        string said = StartOfYearWording.FinishedText("Hidden: “Unit 1, Day 2”.", "TST1O 2026-12-17 09.00.zip");
+        string said = StartOfYearWording.FinishedText("Hidden: “Unit 1, Day 2”.", "TST1O_backup_2026-12-17_090000.zip");
+        string when = Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups("TST1O_backup_2026-12-17_090000.zip").When;
 
-        Assert.Equal("Hidden: “Unit 1, Day 2”.\n\nTo take this back, choose Edit > Undo. After that, the backup “TST1O 2026-12-17 09.00.zip” is the way back.", said);
+        Assert.Equal($"Hidden: “Unit 1, Day 2”.\n\nTo take this back, choose Edit > Undo. After that, the backup of TST1O made {when} is the way back.", said);
         Assert.DoesNotContain("Quitting ends it.", said);
     }
 

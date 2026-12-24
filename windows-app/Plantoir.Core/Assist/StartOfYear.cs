@@ -249,7 +249,7 @@ public static class StartOfYearWording
     public const string GoButton = "Hide These Pages";
     public const string NothingToDoTemplate = "There is nothing to do: every one of the {nouns} after “{first}” is already hidden, and so is every page only later {nouns} use.";
     public const string Done = "Hidden: {pages}. Nothing has changed for students yet — that happens when you deploy.";
-    public const string TakeThisBack = "To take this back, choose Edit > Undo. After that, the backup “{backup}” is the way back.";
+    public const string TakeThisBack = "To take this back, choose Edit > Undo. After that, the backup of {course} made {when} is the way back.";
     public const string ChangedSinceShown = "The section changed after this list was made, so nothing was changed. This is the list as it stands now.";
     public const string DeployUnderWay = "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.";
     public const string BackupFailed = "Plantoir could not save a copy of {course} first, so nothing was changed.";
@@ -262,10 +262,11 @@ public static class StartOfYearWording
     /// (<c>startOfYear.wording.takeThisBack</c>, the mac's half of #899 Mac A).
     /// </summary>
     public static string FinishedText(string message, string backupName) =>
-        message + "\n\n" + TakeThisBack.Replace("{backup}", backupName, StringComparison.Ordinal);
+        message + "\n\n" + Fill(TakeThisBack,
+            ("course", Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(backupName).Code), ("when", backupName));
     /// <summary>Go stopped part way (#899 W8c-2a, the mac's restore offer): what the sheet says, then <see cref="RestoreOffer"/>.</summary>
     public const string StoppedPartWay = "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.";
-    public const string RestoreOffer = "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.";
+    public const string RestoreOffer = "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup of {course} made {when}. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.";
     public const string LeaveAsItIsButton = "Leave As It Is";
     public const string RestoreCourseButton = "Restore Course";
     /// <summary>The sheet's wheel while Go runs, spoken to a screen reader (#912 D, the mac's pm-2; Russell's round 9). Nothing draws it.</summary>
@@ -299,7 +300,14 @@ public static class StartOfYearWording
             // {backup} is a backup's file name: named as Restore from Backup…
             // lists it, a small backup as its whole twin (#912 W11b), here and
             // nowhere else, so no caller can forget it.
-            string filled = key == "backup" ? Plantoir.Core.Models.BackupItem.NameAsShown(value) : value;
+            // {when} is given a backup's file name too, and says when that
+            // backup was made, as the Backups list shows it (ruling 211.23).
+            string filled = key switch
+            {
+                "backup" => Plantoir.Core.Models.BackupItem.NameAsShown(value),
+                "when" => Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups(value).When,
+                _ => value,
+            };
             text = text.Replace("{" + key + "}", filled, StringComparison.Ordinal);
         }
         return text;

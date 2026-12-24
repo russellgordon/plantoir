@@ -14,11 +14,12 @@ namespace Plantoir.Views;
 /// <c>savingSettings.refusedEntry</c>): a red outline, a red exclamation mark
 /// in a circle at its trailing end, and under it the sentence that says why,
 /// in the same red with no sign of its own. This is the only place it is
-/// drawn: a box is put in one of these, and told <see cref="Show"/>.
+/// drawn: a box is put in one of these, and told <see cref="Show"/>; a status
+/// line that went wrong asks for the circle alone (<see cref="Mark"/>, ruling 222.8).
 /// </summary>
 /// <remarks>
 /// <para>The circle and the mark are the two glyphs WinUI's own InfoBar is
-/// drawn with. They are laid over the box, so the box keeps its keyboard, its
+/// drawn with, in InfoBar's own two colours. They are laid over the box, so the box keeps its keyboard, its
 /// states and its automation; its text is kept clear of them while they show,
 /// and they stand before a control the box already has at its end (its ✕,
 /// the steps of a number box).</para>
@@ -72,11 +73,7 @@ public sealed class RefusedEntry : Grid
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
         };
-        _mark = new Grid { Width = MarkSize, Height = MarkSize };
-        _mark.Children.Add(Glyph(CircleGlyph, Red()));
-        TextBlock exclamation = Glyph(ExclamationGlyph, (Brush)Application.Current.Resources["TextFillColorInverseBrush"]);
-        AutomationProperties.SetAutomationId(exclamation, "refusedEntryMark");
-        _mark.Children.Add(exclamation);
+        _mark = Mark(MarkSize, "refusedEntryMark");
         // A Canvas asks for no room, so the box is as big marked as not.
         _overTheBox = new Canvas { IsHitTestVisible = false, Visibility = Visibility.Collapsed, Children = { _outline, _mark } };
         Children.Add(_overTheBox);
@@ -107,6 +104,21 @@ public sealed class RefusedEntry : Grid
         _overTheBox.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
         Place();
         if (Sentence is not null) Say(Sentence, problem);
+    }
+
+    /// <summary>The mark itself: a filled red circle with an exclamation mark. A screen reader is given the words beside it, not the mark.</summary>
+    public static Grid Mark(double size, string? automationId = null)
+    {
+        // InfoBar's own pair, red and its inverse in light and dark. In High
+        // Contrast those two are one colour, and InfoBar's pair is not.
+        var circleColour = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconBackground"];
+        var exclamationColour = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconForeground"];
+        var mark = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        mark.Children.Add(Glyph(CircleGlyph, circleColour, size));
+        TextBlock exclamation = Glyph(ExclamationGlyph, exclamationColour, size);
+        if (automationId is not null) AutomationProperties.SetAutomationId(exclamation, automationId);
+        mark.Children.Add(exclamation);
+        return mark;
     }
 
     /// <summary>A sentence under a marked box: red, with no sign. A screen reader hears it when it appears or changes.</summary>
@@ -201,13 +213,13 @@ public sealed class RefusedEntry : Grid
         return null;
     }
 
-    private static TextBlock Glyph(string glyph, Brush colour)
+    private static TextBlock Glyph(string glyph, Brush colour, double size)
     {
         var drawn = new TextBlock
         {
             Text = glyph,
             FontFamily = (FontFamily)Application.Current.Resources["SymbolThemeFontFamily"],
-            FontSize = MarkSize,
+            FontSize = size,
             Foreground = colour,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,

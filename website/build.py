@@ -571,8 +571,6 @@ def machinery_problems(name: str, body: str, first_line: int = 1) -> list[str]:
 # sentence that is allowed. A NEW sentence that marks a page goes here, with
 # its page; one that puts a site online says deploy.
 PUBLISH_MEANS_MARKING_A_PAGE: list[str] = [
-    # day-to-day.html, Start of the Year: mirrors startOfYear.wording.undoAvailable.
-    "publish any of its pages or put one into draft",
     # day-to-day.html and features.html: what a teacher asks the assistant.
     "Publish or hold back a class.",
     "Publish Thursday's class for section 2.",

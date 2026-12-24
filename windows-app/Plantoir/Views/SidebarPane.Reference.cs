@@ -328,14 +328,14 @@ public sealed partial class SidebarPane
         switch (ReferenceCourseUpkeep.SetSchoolYearJudged(course, ChosenYear(picker), Workspace.Courses, Today))
         {
             case SettingWriteResult.Refused refused:
-                await ShowError("The school year was not changed", refused.Sentence);
+                await ShowError(AlertTitles.SchoolYearNotChanged, refused.Sentence);
                 return;
             case SettingWriteResult.CouldNotFinish couldNotFinish:
                 // Stopped part way and not finished (#899 W8c-1b): the one
                 // alert, once the year dialog above has closed.
                 SettingPutBackAnswer answer = await SettingPutBackAlert.AskAsync(couldNotFinish.Offer, ShowDialogSafelyAsync);
                 if (SettingPutBack.AnswerForTheSchoolYear(answer, couldNotFinish.Offer, course) is { } stillNot)
-                    await ShowError("The school year was not changed", stillNot);
+                    await ShowError(AlertTitles.SchoolYearNotChanged, stillNot);
                 break;
         }
         Workspace.Reload();
@@ -510,7 +510,7 @@ public sealed partial class SidebarPane
         if (TheFolderMovedUnderThisConfirmation(askedIn))
         {
             // The window is on another folder now, so the dialog does not come back to say it.
-            if (failure is not null) await ShowError("No copy was made", failure);
+            if (failure is not null) await ShowError(AlertTitles.NoCopyMade, failure);
             return null;
         }
         Workspace.Reload();
@@ -518,7 +518,7 @@ public sealed partial class SidebarPane
         if (made is not null) Workspace.Selection = new SidebarSelection.CourseItem(made.FolderName);
         if (failure is null) return null;
         if (answer is ReferenceReplacer.Answer.Replace) return failure;
-        await ShowError("No copy was made", failure);
+        await ShowError(AlertTitles.NoCopyMade, failure);
         return null;
     }
 
@@ -728,73 +728,78 @@ public sealed partial class SidebarPane
         Validate();
         string coursesDirectory = Workspace.CoursesDirectory();
         ReferenceReplacer.World world = ReplaceWorld();
-        ReferenceReplacer.Answer? answer;
+        List<ReferenceImport.Outcome> outcomes;
         while (true)
         {
-            answer = null;
-            await TheSlotIsFree();   // again when the question has just closed
-            if (await ShowDialogSafelyAsync(importDialog) != ContentDialogResult.Primary) return;
-            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
-            notReplaced = null;
-            Validate();
-            if (!holdsOneCourse) break;   // a row of several keeps the shelf rule's sentence, and is never asked about
-            var only = rows[0];
-            async Task<ReferenceCourse.TakenName?> InTheWayNow() => ReferenceCourse.NameTaken(only.Course.CourseCode,
-                ReferenceShelf.Place.ForYear(ChosenYear(only.Year)), await ShelfAtThePress(coursesDirectory), rows.Count);
-            var taken = await InTheWayNow();
-            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
-            if (taken is null) break;
-            var question = await Task.Run(() => ReferenceReplacer.QuestionAbout(taken, coursesDirectory));
-            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
-            if (question is null) break;
-            answer = await AskAboutTheTakenName(question);
-            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
-            if (answer is null) continue;   // Stop: the dialog again, every choice kept
-            if (answer is not ReferenceReplacer.Answer.Replace replace) break;
-            // Before the import starts, so nobody waits for one that would then be refused.
-            var inTheWayNow = await InTheWayNow();
-            notReplaced = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(CourseCodeValidator.Normalize(only.Course.CourseCode), replace, inTheWayNow, coursesDirectory, world));
-            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
-            if (notReplaced is null) break;
-            Validate();
-        }
-
-        var requests = rows.Where(r => r.Tick.IsChecked == true && r.Course.Problem is null)
-            .Select(r => new ReferenceImport.Request(r.Course, ChosenYear(r.Year), answer)).ToList();
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(closing);
-        var working = WorkingDialog(ReferenceImport.Copying(CourseCodeValidator.Normalize(requests[0].Course.CourseCode)), "Stop", stop.Cancel);
-        var showing = ShowDialogSafelyAsync(working.Dialog);
-        List<ReferenceImport.Outcome> outcomes;
-        // On the interface's thread, for the reason KeepACopy's says: a
-        // Progress<T> made inside Task.Run reports on a pool thread.
-        var progress = new Progress<ReferenceImport.Progress>(p =>
-        {
-            working.Dialog.Title = ReferenceImport.Copying(p.Course);
-            working.Report(p.Copied, p.Total);
-        });
-        var existingCodes = ReferenceReplacer.FolderNamesOnDisk(coursesDirectory);
-        var shelf = await ShelfAtThePress(coursesDirectory);
-        try
-        {
-            _zipIsBeingCopied = openedZip is not null;
-            outcomes = await Task.Run(() =>
+            ReferenceReplacer.Answer? answer;
+            while (true)
             {
-                try { return ReferenceImport.ImportCourses(requests, coursesDirectory, existingCodes, shelf, sourceName, progress, stop.Token, world); }
-                finally { if (closing.IsCancellationRequested) ReferenceZipSource.Remove(openedZip); }
+                answer = null;
+                await TheSlotIsFree();   // again when the question has just closed
+                if (await ShowDialogSafelyAsync(importDialog) != ContentDialogResult.Primary) return;
+                if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+                notReplaced = null;
+                Validate();
+                if (!holdsOneCourse) break;   // a row of several keeps the shelf rule's sentence, and is never asked about
+                var only = rows[0];
+                async Task<ReferenceCourse.TakenName?> InTheWayNow() => ReferenceCourse.NameTaken(only.Course.CourseCode,
+                    ReferenceShelf.Place.ForYear(ChosenYear(only.Year)), await ShelfAtThePress(coursesDirectory), rows.Count);
+                var taken = await InTheWayNow();
+                if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+                if (taken is null) break;
+                var question = await Task.Run(() => ReferenceReplacer.QuestionAbout(taken, coursesDirectory));
+                if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+                if (question is null) break;
+                answer = await AskAboutTheTakenName(question);
+                if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+                if (answer is null) continue;   // Stop: the dialog again, every choice kept
+                if (answer is not ReferenceReplacer.Answer.Replace replace) break;
+                // Before the import starts, so nobody waits for one that would then be refused.
+                var inTheWayNow = await InTheWayNow();
+                notReplaced = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(CourseCodeValidator.Normalize(only.Course.CourseCode), replace, inTheWayNow, coursesDirectory, world));
+                if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+                if (notReplaced is null) break;
+                Validate();
+            }
+
+            var requests = rows.Where(r => r.Tick.IsChecked == true && r.Course.Problem is null)
+                .Select(r => new ReferenceImport.Request(r.Course, ChosenYear(r.Year), answer)).ToList();
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(closing);
+            var working = WorkingDialog(ReferenceImport.Copying(CourseCodeValidator.Normalize(requests[0].Course.CourseCode)), "Stop", stop.Cancel);
+            var showing = ShowDialogSafelyAsync(working.Dialog);
+            // On the interface's thread, for the reason KeepACopy's says: a
+            // Progress<T> made inside Task.Run reports on a pool thread.
+            var progress = new Progress<ReferenceImport.Progress>(p =>
+            {
+                working.Dialog.Title = ReferenceImport.Copying(p.Course);
+                working.Report(p.Copied, p.Total);
             });
-        }
-        finally { _zipIsBeingCopied = false; working.Dialog.Hide(); await showing; }
+            var existingCodes = ReferenceReplacer.FolderNamesOnDisk(coursesDirectory);
+            var shelf = await ShelfAtThePress(coursesDirectory);
+            try
+            {
+                _zipIsBeingCopied = openedZip is not null;
+                outcomes = await Task.Run(() =>
+                {
+                    try { return ReferenceImport.ImportCourses(requests, coursesDirectory, existingCodes, shelf, sourceName, progress, stop.Token, world); }
+                    finally { if (closing.IsCancellationRequested) ReferenceZipSource.Remove(openedZip); }
+                });
+            }
+            finally { _zipIsBeingCopied = false; working.Dialog.Hide(); await showing; }
 
-        Workspace.Reload();
-        _window.ApplyState();
+            Workspace.Reload();
+            _window.ApplyState();
 
-        // A Replace the disk had no room for has a message of its own, in place
-        // of the done screen (whenTheDiskFills.withReplace, ruling 221.11).
-        foreach (var outcome in outcomes)
-        {
-            if (!outcome.TheDiskFilledForAReplace) continue;
-            await ShowError(ReferenceImport.DiskIsFullTitle(outcome.Course), ReferenceImport.DiskIsFullMessage(outcome.Course));
-            return;
+            // A Replace the disk had no room for has a message of its own, in
+            // place of the done screen (whenTheDiskFills.withReplace, ruling
+            // 221.11). After OK the import is there again, every choice kept
+            // (ruling 223.18), and Import starts as if pressed for the first
+            // time. Only a sheet of one course is ever answered Replace, so
+            // nothing that did come across can be ticked in it.
+            if (outcomes.FirstOrDefault(outcome => outcome.TheDiskFilledForAReplace) is not { } full) break;
+            await ShowError(ReferenceImport.DiskIsFullTitle(full.Course), ReferenceImport.DiskIsFullMessage(full.Course));
+            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            Validate();
         }
 
         // The done screen: one line per course, in the same scroll region as

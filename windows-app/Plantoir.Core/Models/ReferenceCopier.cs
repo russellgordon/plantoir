@@ -49,9 +49,10 @@ public static class ReferenceCopier
         IProgress<ReferenceTreeCopier.Progress>? progress = null, CancellationToken stop = default, int? copyNumber = null) =>
         KeepACopy(course, folderName, schoolYear, coursesDirectory, progress, stop, undo: null, copyNumber: copyNumber);
 
-    /// <summary>The same on a given Undo list and door: a test's.</summary>
+    /// <summary>The same on a given Undo list and door, and at a given <paramref name="moment"/> (local time, in the kept names of the site markers): a test's.</summary>
     internal static Made KeepACopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
-        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door = null, int? copyNumber = null)
+        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, UndoForThisProcess? undo, UndoDoor? door = null, int? copyNumber = null,
+        DateTime? moment = null)
     {
         string shownFrom = ReferenceCourse.ShownCode(course);
         // The folder this copy claimed, "ICS3U-2025 2" when another window
@@ -59,7 +60,7 @@ public static class ReferenceCopier
         string claimedName = folderName;
         try
         {
-            return MakeTheCopy(course, folderName, schoolYear, coursesDirectory, progress, stop, ref claimedName, undo, door, copyNumber);
+            return MakeTheCopy(course, folderName, schoolYear, coursesDirectory, progress, stop, ref claimedName, undo, door, copyNumber, moment);
         }
         catch (Exception problem)
         {
@@ -128,7 +129,7 @@ public static class ReferenceCopier
 
     private static Made MakeTheCopy(Course course, string folderName, int? schoolYear, string coursesDirectory,
         IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, ref string claimedName,
-        UndoForThisProcess? undo, UndoDoor? door, int? copyNumber)
+        UndoForThisProcess? undo, UndoDoor? door, int? copyNumber, DateTime? moment)
     {
         string destination = Path.Combine(coursesDirectory, folderName);
         if (Directory.Exists(destination) || File.Exists(destination))
@@ -144,7 +145,7 @@ public static class ReferenceCopier
         string staging = Path.Combine(coursesDirectory, ReferenceStaging.StagingName(folderName));
         try
         {
-            var (staged, addOns) = StageTheCopy(course, staging, schoolYear, copyNumber, progress, stop);
+            var (staged, addOns) = StageTheCopy(course, staging, schoolYear, copyNumber, progress, stop, moment);
             try
             {
                 // Filed by its school year, in the same step as the course (#827).
@@ -168,7 +169,7 @@ public static class ReferenceCopier
 
     /// <summary>The copy made in its claimed staging folder, marked and locked there; the folder is removed when it cannot be.</summary>
     private static (Made Staged, ObsidianAddOns.Found AddOns) StageTheCopy(Course course, string staging, int? schoolYear, int? copyNumber,
-        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop)
+        IProgress<ReferenceTreeCopier.Progress>? progress, CancellationToken stop, DateTime? moment = null)
     {
         var addOns = ObsidianAddOns.FoundIn(course.DirectoryPath);
         try
@@ -178,7 +179,7 @@ public static class ReferenceCopier
                 throw new NotMade(ReferenceImport.CouldNotReadFolder(survey.UnreadableFolders[0]));
             ReferenceTreeCopier.Copy(survey, course.DirectoryPath, staging, progress, stop);
             FinishTheCopy(staging);
-            return (MakeIntoAReferenceCourse(staging, schoolYear, copyNumber), addOns);
+            return (MakeIntoAReferenceCourse(staging, schoolYear, copyNumber, moment), addOns);
         }
         catch
         {
@@ -207,12 +208,13 @@ public static class ReferenceCopier
     /// LAST, then reading view (into <c>.obsidian</c>, which is never locked).
     /// <paramref name="copyNumber"/> is <see cref="ReferenceCourse.CopyNumberForAnArrival"/>'s
     /// answer for a second copy ("ICS3U 2", #1002); none clears any it came with.
+    /// <paramref name="moment"/> is <see cref="ReleaseSiteMarkers"/>'s.
     /// </summary>
-    public static Made MakeIntoAReferenceCourse(string folder, int? schoolYear, int? copyNumber = null)
+    public static Made MakeIntoAReferenceCourse(string folder, int? schoolYear, int? copyNumber = null, DateTime? moment = null)
     {
         string configPath = Path.Combine(folder, "course_config.json");
         var configuration = CourseConfiguration.Load(configPath);
-        ReleaseSiteMarkers(folder);
+        ReleaseSiteMarkers(folder, moment);
         configuration.MarkKeptForReference(schoolYear, copyNumber);
         configuration.Write(configPath);
 
@@ -238,11 +240,14 @@ public static class ReferenceCopier
     /// last year's live one. Renamed, not deleted: it holds the site id and
     /// the admin address a teacher may still want. Every section's marker,
     /// listed or not. A name waiting for a section's next website is the live
-    /// section's own, so the copy's is removed.
+    /// section's own, so the copy's is removed. The markers of the course's
+    /// shared unit plans go the same way, every school year, under the same
+    /// moment (#824).
     /// </summary>
-    public static void ReleaseSiteMarkers(string folder)
+    /// <param name="moment">The moment in the kept names, in local time; now when it is not given.</param>
+    public static void ReleaseSiteMarkers(string folder, DateTime? moment = null)
     {
-        string stamp = DateText.Invariant(DateTime.Now, "yyyy-MM-dd_HHmmss");
+        string stamp = DateText.Invariant(moment ?? DateTime.Now, "yyyy-MM-dd_HHmmss");
         foreach (string markers in new[] { ".netlify_sites", ".cloudflare_sites" })
         {
             string directory = Path.Combine(folder, markers);
@@ -256,6 +261,7 @@ public static class ReferenceCopier
             foreach (string waiting in Directory.GetFiles(directory).Where(f => NameForANewWebsite.IsMatch(Path.GetFileName(f))))
                 File.Delete(waiting);
         }
+        PlanSharing.ReleasePlanMarkers(folder, stamp);
     }
 
     public const string ReadingViewKey = "defaultViewMode";

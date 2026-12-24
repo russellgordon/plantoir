@@ -179,6 +179,41 @@ public sealed class PlanShareWindowContractTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// <c>changePasswordCases</c>: whether the bar says that a new password waits
+    /// (<c>lineAfter</c>), from the marker each event leaves. Whether the question
+    /// comes (<c>dialog</c>) is PlanShareRunnerTests', through the real runner.
+    /// </summary>
+    [Fact]
+    public void ANewPasswordWaitsInTheMarkerWhenTheContractSays()
+    {
+        JsonArray cases = Share["changePasswordCases"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 6, $"only {cases.Count} cases");
+        foreach (JsonNode? row in cases)
+        {
+            string name = row!["name"]!.ToString();
+            bool hasAddress = row["markerHasAddress"]!.GetValue<bool>();
+            // What share_plan.py leaves; a marker of remembered choices alone has no address.
+            JsonObject marker = hasAddress
+                ? new JsonObject { ["address"] = "https://x.pages.dev/", ["state"] = "shared" }
+                : new JsonObject { ["documents"] = new JsonObject() };
+            foreach (var (key, value) in row["before"] as JsonObject ?? new JsonObject()) marker[key] = value?.DeepClone();
+            switch (row["event"]!.ToString())
+            {
+                case "passwordSaved": if (hasAddress) marker["newPasswordWaiting"] = true; break;
+                case "shareProved": marker.Remove("newPasswordWaiting"); break;
+                case "shareFailed": marker["state"] = "sending"; break;
+                case "relaunch" or "shareDeclined": break;
+                case var other: Assert.Fail("an event this test does not know: " + other); break;
+            }
+            WriteMarker(2026, marker.ToJsonString());
+
+            IReadOnlyList<PlanShareMarker> read = PlanSharing.Markers(_course);
+            Assert.True(read.Count == (hasAddress ? 1 : 0), $"{name}: {read.Count} years shared");
+            Assert.True(row["lineAfter"]!.GetValue<bool>() == read.Any(year => year.NewPasswordWaiting), name);
+        }
+    }
+
     [Fact]
     public void AMarkerThatCannotBeReadIsNotWrittenOver()
     {

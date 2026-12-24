@@ -290,7 +290,7 @@ public sealed class PlanShareTables
     }
 
     public static string ShareCounts(int shared, int heldBack) =>
-        PlanShareTableWording.ShareCounts.Replace("{shared}", PlanSharing.Written(shared)).Replace("{heldBack}", PlanSharing.Written(heldBack));
+        (shared == 1 ? PlanShareTableWording.ShareCountsOne : PlanShareTableWording.ShareCounts).Replace("{shared}", PlanSharing.Written(shared)).Replace("{heldBack}", PlanSharing.Written(heldBack));
 
     private static int Compare(PlanShareDocument one, PlanShareDocument other, PlanShareColumn column) => column switch
     {

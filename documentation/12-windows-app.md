@@ -7434,6 +7434,36 @@ and records `removal blocked`. A disabled list ignores both keys, asked in the h
 `FormBuilders.SidebarVisibilityTable`, de-duplicated by exact name. Unproven on
 screen: `ListTablesUiTests`, `MarksPoolRemovalUiTests` (now select-then-−).
 
+**A removal draws the whole form again, and the list keeps the keyboard.**
+`ChangedAndRedraw` queues the redraw, so `BuildFormKeepingTheField` asks
+`FormBuilders.ListWithTheKeyboard` before it and gives the keyboard to the list
+of the same title after it. A row menu's Remove is carried out when the menu has
+closed, or the redraw would come while the menu still had the keyboard.
+
+**F2 in these lists renames the selected folder, or does nothing** (ruling
+222.10, 2026-12-24). F2 is the Course menu's key and works from anywhere in the
+window, so with a folder selected it opened Rename for the whole course. The
+builder's panel now hears F2 in `PreviewKeyDown` and marks it handled in EVERY
+list, before it asks anything: the lists of files, an empty list and no row
+selected included. `PreviewKeyDown` and not `KeyDown`, because Microsoft's
+"Keyboard accelerators" page puts it before any accelerator. The + flyout is
+drawn outside the panel and spends F2 itself. The row's menu shows the key as
+text (`KeyboardAcceleratorTextOverride`), never as a second accelerator.
+A row's open menu, and the note behind its info button, are outside the panel
+too: `HearKeysIn` gives each the key when it opens, on its presenter and on its
+popup (a note has nothing to press, so the keyboard is on the popup). In a
+folder's menu F2 closes the menu and renames the folder the menu is for; in a
+file's menu and in a note it does nothing. The tick lists (Marks, the curriculum
+folders, Sidebar Visibility and its rows' menus) have no row to rename: F2 does
+nothing there.
+In the list of success criteria headings (`MyProgressSettingsView`, ruling
+223.17) F2 opens the one selected heading for typing, as Rename in its menu
+does. With none or several selected, on + and −, and in a row being typed in it
+does nothing. In a heading's open menu it opens that heading, once the menu has
+closed and given the keyboard back.
+Everywhere else F2 is as ruling 213.8 left it. Pinned by `ListTablesSourceTests`;
+in the window by `FolderListF2UiTests`.
+
 ### The front page's class line, and today's class (#274, #406)
 
 `SectionIndex.Repointed(text, Pointer)` replaces `WithMostRecent`: the line is
@@ -11030,7 +11060,10 @@ message box over the folder picker had one until then. `FactsQuestionDialog.Body
 draws a question and a problem alike, so its caller says which
 (`reportsAProblem`): a question keeps Plantoir's icon. The banner on the
 planning bar (`PlanShareNoticeView`) is not a dialog and keeps its sign, as does
-the outcome line of a run that has ended. `QuestionDialogScanTests` walks the
+the outcome line of a run that has ended: a tick, or, when it went wrong, the red
+circle with an exclamation mark that a refused box wears (ruling 222.8;
+`RefusedEntry.Mark`, in `TaskProgressView` and `PlanShareDialog.MakeEnded`).
+"Cancelled" is no problem and keeps its own cross. `QuestionDialogScanTests` walks the
 contract's table; a new row there must be placed in it.
 
 **Closing without an answer is Cancel.** A ContentDialog closes by its
@@ -11554,6 +11587,28 @@ never moved beside the wired adapter). Since #743 and #719 a `-FirstPublish`
 run asks a brand-new site again for a file before failing it, and every
 Cloudflare leg fails if wrangler handed it to Workers: "wrangler 4.156.0, a
 brand-new site's files asked again, and the loopback guard", below.
+
+**The unit plans leg (#824).** The twin of `verify-deploy.sh`'s, check by
+check and in its words (`documentation/07-deployment.md` → "Sharing a unit
+plan (#709)"): shared open, with a password, again, with a new password, open
+again, then Stop Sharing watched beside the launcher. Its requests are made
+inside the script's own process, not by `curl.exe`: a password would have to
+reach curl on standard input, and Windows PowerShell 5.1 can put a byte-order
+mark in front of what it pipes. `deploy.ps1`'s Credential Manager class and
+its name for a folder are cut from `deploy.ps1` itself, so the two cannot
+disagree about where a password is kept (`scripts/test_verify_deploy_stop.py`
+fails on any machine when either is no longer found there). What one fetch can
+miss just after a share is asked up to 15 times, 2 s apart, on both platforms:
+a header (`X-Robots-Tag`, the share's id) by `Expect-PlansHeader` and
+`plans_expect_header`, which write each answer that missed into the Result
+block with its status (#1173); robots.txt, `fail_open` and the count of
+deployments by `Test-PlansFact` and `plans_fact`. Whether the old open copy is
+closed is asked once, because waiting there would hide a copy still open. The
+last line of the Result block, on both platforms, is `SHARING LEG: RAN` or
+`SHARING LEG: DID NOT RUN (why)`, set by the leg itself; a run whose leg did not
+run (no Cloudflare credentials, a password kept already, a credential store that
+did not answer, a share that gave no address) exits 1. Written on
+2026-12-24 and not yet run on Windows.
 
 **Since 1.9.3 (#749, #739)** every Netlify call names `--target netlify`
 (a flagless call would deploy every saved leg), the plain run has two

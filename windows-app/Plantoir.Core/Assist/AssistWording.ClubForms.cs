@@ -66,7 +66,7 @@ public static partial class AssistWording
     /// path that says it: its plan shares the last day instead (<c>sharingTheLastDay</c>).
     /// </summary>
     public static string UnusedDatesRunShort(int free, int undated, ClassNoun noun = ClassNoun.Class) =>
-        $"Only {free} unused {One(noun)} date{(free == 1 ? "" : "s")} remain in the timetable, so the last {undated} " +
+        $"Only {free} unused {One(noun)} {(free == 1 ? "date remains" : "dates remain")} in the timetable, so the last {undated} " +
         $"can’t be dated. Add more {One(noun)} dates and ask again.";
     public static string UnusedDatesRunShortForAMeeting(int free, int undated) =>
         UnusedDatesRunShort(free, undated, ClassNoun.Meeting);

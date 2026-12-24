@@ -41,7 +41,7 @@ nonisolated enum CodexLauncher {
     /// `ClaudeCodeLauncher.menuItemTitle`.
     static let menuItemTitle: String = "Codex…"
 
-    static let didNotOpenTitle: String = "Codex didn’t open"
+    static let didNotOpenTitle: String = "Codex didn’t open."
 
     /// How long Codex may wait for the server to come up, in seconds.
     ///
