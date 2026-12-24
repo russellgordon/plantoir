@@ -96,7 +96,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Assist/OutsideDoor.cs"] = (1, "notAStep: names cmd.exe to open an outside assistant's terminal; that assistant's changes are plantoir-mcp.exe's, counted there"),
         ["Plantoir.Core/Assist/ScheduledDeployCompletion.cs"] = (1, "notAStep: a deploy set for later's finished record, a world record (rulings 17 and 18)"),
         ["Plantoir.Core/Assist/ScheduledHealthFindings.cs"] = (1, "notAStep: a deploy set for later's health record, a world record"),
-        ["Plantoir.Core/Assist/ScheduledPublishOutcome.cs"] = (16, "notAStep: a scheduled run's outcome record, a world record (the mac's ScheduledPublishOutcome)"),
+        ["Plantoir.Core/Assist/ScheduledPublishOutcome.cs"] = (17, "notAStep: a scheduled run's outcome record, a world record (the mac's ScheduledPublishOutcome)"),
         ["Plantoir.Core/Assist/ScheduledPublishWatcher.cs"] = (1, "notAStep: a scheduled run's outcome record's folder, a world record"),
         ["Plantoir.Core/Assist/ScheduledRun.cs"] = (2, "notAStep: a deploy set for later, run by Task Scheduler with no window: its own writes are the job's and the outcome's world records (rulings 17 and 18); the run's deploy goes through the door as one deploySection step (#1071 D6a2, ScheduledRunLegs through UndoDeployRecord.RecordTheDeploysStep)"),
         ["Plantoir.Core/Assist/ScheduledRunLegs.cs"] = (2, "notAStep: removes the run's own hand-over file and the build's report file beside the wrapper, never in the course (#1071 D6a2, D6b); the deploy itself is recorded through the door by UndoDeployRecord.RecordTheDeploysStep, and the stamp written directly only when the door made no step, as the app's deploy does"),

@@ -1123,7 +1123,7 @@ public sealed partial class SectionDetailView : UserControl
             ? "Your scheduled deploy did not go out"
             : "Your scheduled deploy went out";
         ScheduledPublishNotice.Message =
-            ScheduledPublishOutcome.Sentence(_course.Code, _sectionNumber, outcome);
+            ScheduledPublishOutcome.NoticeMessage(_course.Code, _sectionNumber, outcome);
         ScheduledPublishNotice.IsOpen = true;
     }
 
