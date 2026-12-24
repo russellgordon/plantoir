@@ -691,7 +691,7 @@
         "why": "Added for #572 (plan review M1). A quit or a crash part way through a replace leaves the old course in a hidden folder nothing can see. The next reading of the working folder puts it back, and this is the line that says so: without it, a course that vanished and reappeared would have no explanation."
       },
       {
-        "carries": "the code a course shows and its folder, the backup's FILE NAME, the archive made of the course as it was first (or that there was none), and whether the course that came back is kept for reference; for a whole course put back from Archived, the archive's FILE NAME, which that restore uses up (implementation review L5)",
+        "carries": "the code a course shows and its folder, the backup's FILE NAME, the archive made of the course as it was first (or that there was none), and whether the course that came back is kept for reference; for a whole course put back from Archived, the archive's FILE NAME, which that restore uses up (implementation review L5), and, when the course was in the sidebar, the archive made of it first (#1162)",
         "event": "course restored from a backup",
         "why": "Added for #572: a whole-course restore from Backups wrote no line at all (only a section's restore did), and it is now how a replaced reference course comes back. Written for EVERY whole-course restore, live or reference, once the restore has happened; a refused restore writes course restore left as it was instead (#909). Since #909 the restore is staged, and the line is written only once it has committed: a restore left as it was writes course restore left as it was (since the implementation review's I4; a refused restore writes it too, naming the refusal), one that stopped part way writes course restore stopped part way, and one a crash interrupted is settled at the next reading (unfinished restore settled)."
       },
@@ -5030,7 +5030,7 @@
         "provedBy": "sourceHasNoCancel",
         "source": "CourseRestorer.swift",
         "symbol": "enum CourseRestorer",
-        "why": "It ADDS. A section removed - its deploy cancelled by the rule above - and later restored comes back with nothing scheduled, and the teacher sets it again if they want it. That is the safe direction."
+        "why": "It cancels nothing. A course that is in the sidebar moves to Archived and the copy takes its place under the same name (#1162, ruling 211 question 14 of 2026-12-24), so a deploy set for it stays set, as when a backup is restored. Otherwise it ADDS. A section removed - its deploy cancelled by the rule above - and later restored comes back with nothing scheduled, and the teacher sets it again if they want it. That is the safe direction."
       },
       {
         "act": "delete an archive, or delete a backup",
@@ -30697,7 +30697,7 @@
         ]
       },
       {
-        "why": "An archived row: restored from File ▸ Restore from Archive, deleted from Course ▸ Delete Archive.",
+        "why": "An archived row: restored from File ▸ Restore from Archive, deleted from Course ▸ Delete Archive. Restore is enabled whether or not the course is in the sidebar too (#1162); it is grey only while the restore waits (course-management.json → backups.restoreWholeCourse.fromArchivedWaitsCases).",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -51811,6 +51811,12 @@
       {"name": "a removeTree without heldBy is unchanged: undo makes the folder from the list", "kind": "removeTree", "zip": "none", "then": ["undo"], "expect": "undone", "folderEndsAt": "there"}
     ],
     "replaceContentsCasesHow": "#899 u7-5a: file-formats.json -> undoJournal.opKinds.replaceContents, judged. Each row gives the direction asked (undo or redo); listing, what the course folder's listing hashes to now (after: after.listingSha; before: before.listingSha; other: neither; cannotTell: a section's op whose outside names files other than the restore's own list, so its listing cannot be told, u7-6b-2); beforeZip and afterZip, what each side's zip is now by identity alone (same: that very zip; gone: nothing at its path; changed: another file there, a copy included); leftOutZip (none: the op has no leftOut; same, gone, changed as above); unsettled (true: a restore record of the course's own is still unsettled). expect: undo or redo (that direction is offered and runs) or greyed (not available, nothing written, the list kept, never refused). Only the zip the direction opens is checked (before's and leftOut's for an undo, after's for a redo); the other side's zip, when gone, is only not used as the restore's archive, so the restore keeps the whole copy it replaces in Backups. replaceContentsSectionShapeCases (u7-6b-1): each row gives an op as it is written in the list, and readable, whether the list reads it as a replaceContents (true) or as an op it cannot read (false): a section's own folder with outside, or a course's own folder without it.",
+    "replaceContentsZipPlaceHow": "#1162: a side of a replaceContents names its zip where the step LEAVES it, and the same step may move that zip there (Restore from Archive over a course in the sidebar: after is the archive, moved from Archived to the held place), as heldBy's zip is. Each row gives where that very zip is now: at the move's to, at its from, or at neither, and place, where it is read, whichever way the step is going: a contents move is made before the step's own moves, and may have to be put back before they are. None: greyed. A side whose zip no move of the step names is read at its own place.",
+    "replaceContentsZipPlaceCases": [
+      {"name": "the step's move is made: read where it leaves it", "zipIsAt": ["to"], "place": "to"},
+      {"name": "the move is undone, or not made yet: read where it came from", "zipIsAt": ["from"], "place": "from"},
+      {"name": "gone from both: greyed", "zipIsAt": [], "place": null}
+    ],
     "replaceContentsSectionShapeCases": [
       {
         "name": "a section's own folder with its outside files",
