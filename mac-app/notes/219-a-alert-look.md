@@ -1,13 +1,13 @@
 # Which alerts show the caution triangle (ruling 219, packet 219-A)
 
 - `contracts/shared-rules.json` → `problemMessages`: 67 rows for the 53 alerts; the backup alert is ten rows, the preview's five, the quit question's two. One is critical: `deleteTheNewWebsiteToo`.
-- Four rows wait for the owner and stay not critical (`awaits`): `deleteABackupForGood` and `deleteAnArchiveForGood` (his question 4), `quitWhileWorkIsUnderWay` and `quitWhileAPasswordIsChanging` (question 5: answer b makes the second critical, c both; `quitAlert(about:)` already chooses between them). To answer one with yes: take `awaits` off, set `critical` true, add the case to `ProblemMessage.isCritical`.
+- The four rows that waited for the owner are answered, all without the triangle (rulings 221.4 and 221.5): `221-a-icon-on-every-alert.md`.
 - `Views/Helpers/AlertLook.swift` is the one place that applies a row: `alert.wearLook(of:)` on the line after `NSAlert()`, `.alertLook(…)` straight after a SwiftUI alert. A new alert needs a row, a case and that line, or `AlertLookTests` fails.
-- A message that is not critical applies nothing in SwiftUI. If question 4 is answered "the triangle", `SidebarView`'s two questions need a view of their own first, as `MainWindowView`'s `offerHost`; `testTheTriangleReachesNoOtherAlert` says so.
+- A message that is not critical takes the icon and no severity (ruling 221.1).
 - `testTheTriangleReachesNoOtherAlert` also refuses a critical alert put on a modifier's `content`: its severity would reach everything the modifier is on.
 - The two `informational` styles became the default, `warning`; the two look the same.
 
-## Measured, 2026-12-24, macOS 26, main Mac (question 1; NOT applied)
+## Measured, 2026-12-24, macOS 26, main Mac (question 1; applied since, ruling 221.1)
 
 A small program with Plantoir's icon, not Plantoir itself, one window per picture by `plantoir-shot.sh`. Pictures and program: `vm-tools/runs/219-alert-look/`.
 

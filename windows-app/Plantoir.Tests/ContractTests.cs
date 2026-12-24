@@ -443,6 +443,10 @@ public class ContractTests
         Pair("menuClassDatesLabel", RollOverWords.ClassDatesLabel(ClassNoun.Class), RollOverWords.ClassDatesLabel(ClassNoun.Meeting));
         Assert.Equal(wording["menuPagesWouldMove"]!.ToString(), AssistWording.MenuPagesWouldMove(5));
         Assert.Equal(wording["menuPagesWouldMoveOnePage"]!.ToString(), AssistWording.MenuPagesWouldMove(1));
+        // #900: a unit's or a folder's count, and the ticks a search hides.
+        Assert.Equal(wording["menuPageGroupTickedCount"]!.ToString(), AssistWording.MenuPageGroupTickedCount(5, 12));
+        Assert.Equal(wording["menuTickedButNotShown"]!.ToString(), AssistWording.MenuTickedButNotShown(2));
+        Assert.Equal(wording["menuTickedButNotShownOnePage"]!.ToString(), AssistWording.MenuTickedButNotShown(1));
         // #1151: Make Room's table.
         Assert.Equal(wording["menuMakeRoomBecomes"]!.ToString(), AssistWording.MenuMakeRoomBecomes("{page}"));
         Assert.Equal(wording["menuMakeRoomLinks"]!.ToString(), AssistWording.MenuMakeRoomLinks(2));

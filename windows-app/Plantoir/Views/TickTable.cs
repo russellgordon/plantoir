@@ -40,19 +40,43 @@ namespace Plantoir.Views;
 /// made while the focus stays on the row is told by the row's own toggle
 /// (<see cref="TickRow"/>, #777): Narrator reads an <c>ItemStatus</c> on
 /// arrival and said nothing when it changed.</para>
+///
+/// <para><b>Groups</b> (#900): Publish Pages… and Hide Pages… give rows that are
+/// a unit or a folder, with the rows under them one step in. Such a row has a
+/// chevron, a three-state box and its count in the last column. This class draws
+/// them and passes a press on (<see cref="GroupPressed"/>,
+/// <see cref="GroupOpened"/>); what is ticked and what is open is
+/// <c>PageTickChoice</c>'s. Space on the row presses its box. Right opens a
+/// closed group and otherwise goes to its first row; Left closes an open group
+/// and otherwise goes to the group the row is in, as File Explorer's folder
+/// tree does. Rejected: WinUI's <c>TreeView</c>, which has no columns and
+/// decides for itself what a press on a mixed box changes.</para>
 /// </remarks>
 internal sealed class TickTable
 {
     /// <summary>One page offered: its title, the box's own accessible name and id, the row's id, and the other cells.</summary>
-    public sealed record Offer(string Title, string BoxName, string BoxId, string RowId, IReadOnlyList<string> Cells, bool Ticked);
+    public sealed record Offer(string Title, string BoxName, string BoxId, string RowId, IReadOnlyList<string> Cells, bool Ticked)
+    {
+        /// <summary>How deep the row is in a tree; null in a plain list.</summary>
+        public int? Depth { get; init; }
+
+        /// <summary>The chevron's id, for a unit's or a folder's row; null for a page's.</summary>
+        public string? ChevronId { get; init; }
+    }
 
     public sealed class Row
     {
         public required int Index { get; init; }
         public required Offer Offer { get; init; }
         public required CheckBox Box { get; init; }
-        public required ListViewItem Item { get; init; }
+        public required TickRow Item { get; init; }
         public required Grid Cells { get; init; }
+
+        /// <summary>A group's chevron and its count's cell; null for a page.</summary>
+        public GroupChevron? Chevron { get; init; }
+        public TextBlock? Count { get; init; }
+
+        public bool IsGroup => Chevron is not null;
     }
 
     /// <summary>Plain words for Narrator, beside the box's own state.</summary>
@@ -71,7 +95,13 @@ internal sealed class TickTable
     public IReadOnlyList<Row> Rows => _rows;
 
     /// <summary>A box was ticked or unticked, by any means.</summary>
-    public event Action? Changed;
+    public event Action<Row>? Changed;
+
+    /// <summary>A group's box was pressed: by the pointer, by Space or by a screen reader.</summary>
+    public event Action<Row>? GroupPressed;
+
+    /// <summary>A group was asked to open (true) or close.</summary>
+    public event Action<Row, bool>? GroupOpened;
 
     /// <summary>Return with the table focused: the dialog's main button.</summary>
     public Action? Enter { get; set; }
@@ -108,17 +138,30 @@ internal sealed class TickTable
         {
             var offer = offers[index];
             var grid = Columns();
-            var box = new CheckBox
+            // The row is made below, and pressed only once it is there.
+            Row? made = null;
+            GroupChevron? chevron = offer.ChevronId is { } chevronId ? Chevron(chevronId, offer, () => Open(made!, !made!.Item.IsOpen)) : null;
+            CheckBox box = chevron is null ? new CheckBox() : new GroupTickBox(() => GroupPressed?.Invoke(made!));
+            box.Content = new TextBlock { Text = offer.Title, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+            box.IsChecked = offer.Ticked;
+            box.MinWidth = 0;
+            box.VerticalAlignment = VerticalAlignment.Center;
+            if (offer.Depth is { } depth)
             {
-                Content = new TextBlock { Text = offer.Title, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap },
-                IsChecked = offer.Ticked,
-                MinWidth = 0,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
+                double before = depth * PageTableLayout.TreeStep;
+                box.Margin = new Thickness(before + PageTableLayout.TreeStep, 0, 0, 0);
+                if (chevron is not null)
+                {
+                    chevron.Margin = new Thickness(before, 0, 0, 0);
+                    chevron.HorizontalAlignment = HorizontalAlignment.Left;
+                    grid.Children.Add(chevron);
+                }
+            }
             ToolTipService.SetToolTip(box, offer.Title);
             AutomationProperties.SetName(box, offer.BoxName);
             AutomationProperties.SetAutomationId(box, offer.BoxId);
             grid.Children.Add(box);
+            TextBlock? lastCell = null;
             for (int c = 0; c < offer.Cells.Count; c++)
             {
                 var cell = new TextBlock
@@ -132,6 +175,7 @@ internal sealed class TickTable
                 if (offer.Cells[c].Length > 0) ToolTipService.SetToolTip(cell, offer.Cells[c]);
                 Grid.SetColumn(cell, c + 1);
                 grid.Children.Add(cell);
+                lastCell = cell;
             }
             var item = new TickRow(box)
             {
@@ -142,11 +186,22 @@ internal sealed class TickTable
             };
             AutomationProperties.SetAutomationId(item, offer.RowId);
             AutomationProperties.SetName(item, string.Join(", ", new[] { offer.Title }.Concat(offer.Cells.Where(text => text.Length > 0))));
-            var row = new Row { Index = index, Offer = offer, Box = box, Item = item, Cells = grid };
-            Status(row);
-            box.Checked += (_, _) => { Status(row); Changed?.Invoke(); };
-            box.Unchecked += (_, _) => { Status(row); Changed?.Invoke(); };
+            if (offer.Depth is { } level) AutomationProperties.SetLevel(item, level + 1);
+            var row = new Row
+            {
+                Index = index, Offer = offer, Box = box, Item = item, Cells = grid,
+                Chevron = chevron, Count = chevron is null ? null : lastCell,
+            };
+            made = row;
             _rows.Add(row);
+            if (row.IsGroup)
+            {
+                item.MakeAGroup(() => GroupPressed?.Invoke(row), open => Open(row, open));
+                continue;
+            }
+            Status(row);
+            box.Checked += (_, _) => { Status(row); Changed?.Invoke(row); };
+            box.Unchecked += (_, _) => { Status(row); Changed?.Invoke(row); };
         }
         ShowOnly(_ => true);
 
@@ -160,7 +215,16 @@ internal sealed class TickTable
                 return;
             }
             if (RowWithTheFocus() is not { } row) return;
-            TickWithSpace(args, List, row.Item, row.Box);
+            if (args.Key is Windows.System.VirtualKey.Right or Windows.System.VirtualKey.Left)
+            {
+                if (row.Offer.Depth is null) return;
+                args.Handled = true;
+                if (args.Key == Windows.System.VirtualKey.Right) OpenOrGoIn(row);
+                else CloseOrGoOut(row);
+                return;
+            }
+            if (row.IsGroup) PressWithSpace(args, List, row.Item, () => GroupPressed?.Invoke(row));
+            else TickWithSpace(args, List, row.Item, row.Box);
         };
 
         Panel = new StackPanel { Spacing = 4 };
@@ -189,6 +253,86 @@ internal sealed class TickTable
 
     private static void Status(Row row) => Status(row.Item, row.Box);
 
+    // ---- Groups (#900) -----------------------------------------------------
+
+    /// <summary>The chevron of a unit or a folder, named by it.</summary>
+    private static GroupChevron Chevron(string id, Offer offer, Action press)
+    {
+        var chevron = new GroupChevron(press);
+        AutomationProperties.SetAutomationId(chevron, id);
+        AutomationProperties.SetName(chevron, offer.Title);
+        return chevron;
+    }
+
+    /// <summary>
+    /// A group as the choice says it is: its box ticked, clear or mixed (null),
+    /// its count beside it, and its chevron. The row tells a screen reader its
+    /// name and state, and the count as its status.
+    /// </summary>
+    public static void ShowGroup(Row row, bool? ticked, string count, bool open)
+    {
+        row.Box.IsChecked = ticked;
+        if (row.Count is { } cell) cell.Text = count;
+        AutomationProperties.SetItemStatus(row.Item, count);
+        if (row.Chevron is { } chevron) chevron.IsOpen = open;
+        row.Item.IsOpen = open;
+    }
+
+    /// <summary>Opens or closes a group. Closing it over the row the keyboard is in leaves the keyboard on the group, as File Explorer does.</summary>
+    private void Open(Row row, bool open)
+    {
+        if (!open && RowWithTheFocus() is { } focused && IsUnder(focused, row))
+        {
+            if (HasTheKeyboard()) GoTo(row.Item);
+            else List.SelectedItem = row.Item;
+        }
+        GroupOpened?.Invoke(row, open);
+    }
+
+    private bool HasTheKeyboard()
+    {
+        if (List.XamlRoot is not { } root) return false;
+        var node = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) as DependencyObject;
+        while (node is not null && !ReferenceEquals(node, List)) node = VisualTreeHelper.GetParent(node);
+        return node is not null;
+    }
+
+    private bool IsUnder(Row row, Row group)
+    {
+        if (row.Index <= group.Index) return false;
+        for (int index = group.Index + 1; index <= row.Index; index++)
+            if (_rows[index].Offer.Depth <= group.Offer.Depth) return false;
+        return true;
+    }
+
+    private void OpenOrGoIn(Row row)
+    {
+        if (!row.IsGroup) return;
+        if (!row.Item.IsOpen) { Open(row, true); return; }
+        int next = List.Items.IndexOf(row.Item) + 1;
+        if (next < List.Items.Count && List.Items[next] is ListViewItem first) GoTo(first);
+    }
+
+    private void CloseOrGoOut(Row row)
+    {
+        if (row.IsGroup && row.Item.IsOpen) { Open(row, false); return; }
+        for (int index = row.Index - 1; index >= 0; index--)
+        {
+            if (!_rows[index].IsGroup || _rows[index].Offer.Depth >= row.Offer.Depth) continue;
+            GoTo(_rows[index].Item);
+            return;
+        }
+    }
+
+    /// <summary>Selects a row and gives it the keyboard, scrolled into view first.</summary>
+    private void GoTo(ListViewItem item)
+    {
+        List.SelectedItem = item;
+        List.ScrollIntoView(item);
+        List.UpdateLayout();
+        item.Focus(FocusState.Keyboard);
+    }
+
     // ---- The tick rules, shared with the Problems table (#734) -------------
     //
     // ONE copy of them, so the section's Problems table (SectionProblemsView)
@@ -209,10 +353,16 @@ internal sealed class TickTable
     /// </summary>
     internal static void TickWithSpace(Microsoft.UI.Xaml.Input.KeyRoutedEventArgs args, ListView list, ListViewItem item, CheckBox box)
     {
+        PressWithSpace(args, list, item, () => box.IsChecked = box.IsChecked != true);
+    }
+
+    /// <summary>The same Space, for a box that does more than flip: a unit's or a folder's (#900).</summary>
+    private static void PressWithSpace(Microsoft.UI.Xaml.Input.KeyRoutedEventArgs args, ListView list, ListViewItem item, Action press)
+    {
         if (args.Key != Windows.System.VirtualKey.Space) return;
         args.Handled = true;
         if (args.KeyStatus.WasKeyDown) return;
-        box.IsChecked = box.IsChecked != true;
+        press();
         list.SelectedItem = item;
     }
 
@@ -243,11 +393,19 @@ internal sealed class TickTable
     private Row? RowWithTheFocus() =>
         ItemWithTheFocus(List) is { } item ? _rows.FirstOrDefault(row => ReferenceEquals(row.Item, item)) : null;
 
-    /// <summary>Shows the rows <paramref name="shown"/> keeps, in their order, banded by their shown position. Ticks are kept.</summary>
+    /// <summary>
+    /// Shows the rows <paramref name="shown"/> keeps, in their order, banded by
+    /// their shown position. Ticks are kept. A row that stays is never taken out
+    /// and put back, so it keeps the selection and the keyboard.
+    /// </summary>
     public void ShowOnly(Func<Row, bool> shown)
     {
-        List.Items.Clear();
-        foreach (var row in _rows.Where(shown)) List.Items.Add(row.Item);
+        var wanted = _rows.Where(shown).Select(row => (object)row.Item).ToList();
+        var kept = wanted.ToHashSet();
+        for (int at = List.Items.Count - 1; at >= 0; at--)
+            if (!kept.Contains(List.Items[at])) List.Items.RemoveAt(at);
+        for (int at = 0; at < wanted.Count; at++)
+            if (at == List.Items.Count || !ReferenceEquals(List.Items[at], wanted[at])) List.Items.Insert(at, wanted[at]);
         Band(List);
     }
 
