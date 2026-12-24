@@ -12437,7 +12437,12 @@ file in the temporary folder is on the same full disk, and the line was lost
 there. Free space cannot be asked instead: `zip` has removed its part-made file
 before it ends, and the room is back. `FullDisk` asks all of them. Keep a Copy and the wizard say what they said. On Windows the same:
 `NotReplaced.DiskIsFull`, `Outcome.TheDiskFilledForAReplace`, and the cause kept
-on `SharedMediaProblem.CouldNotSave` when it is a full disk.
+on `SharedMediaProblem.CouldNotSave` when it is a full disk. Windows shows one
+dialog at a time, so there the sheet has closed when the message is up; until
+ruling 223.18 that was the end of the import. Now `ImportFrom` goes round again
+after OK with the same sheet, so every tick and year is as it was left, while the
+courses folder, the shelf and the question about the name are read and asked
+afresh. A zip the course came from stays opened until the import ends.
 
 **Keep a Copy for Reference… has its own failure line**, "course could not be
 kept for reference": which course it was copied from, the folder it was to be
