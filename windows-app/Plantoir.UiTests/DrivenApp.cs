@@ -97,6 +97,63 @@ public sealed class DrivenApp : IDisposable
         FlaUI.Core.Input.Mouse.Click(MiddleOf(element, (inWindow ?? Window).BoundingRectangle));
     }
 
+    /// <summary>
+    /// Scrolls Course Settings, as a teacher does, until the element can be
+    /// seen, and gives it back standing still, ready for a real click. The
+    /// form's own Scroll pattern: a button in it offers no ScrollItem, and
+    /// giving it the keyboard instead would end an edit in progress. A page at
+    /// a time, not by percentage (measured, <c>CourseSettingsCaptionUiTests</c>).
+    /// </summary>
+    public AutomationElement ShowInCourseSettings(string automationId, string describedAs)
+    {
+        AutomationElement form = Find("courseSettingsForm", "the Course Settings form");
+        var scroll = form.Patterns.Scroll.Pattern;
+        double At() => scroll.VerticalScrollPercent.Value;
+        // Taking the keyboard scrolls too, and slides: looked at only once it stands still.
+        void StandsStill()
+        {
+            double last = double.NaN;
+            Retry.WhileFalse(() =>
+            {
+                double now = At();
+                bool still = now == last;
+                last = now;
+                return still;
+            }, Patience, TimeSpan.FromMilliseconds(150));
+        }
+        void Move(Action how)
+        {
+            double before = At();
+            how();
+            Retry.WhileFalse(() => At() != before, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50));
+            StandsStill();
+        }
+
+        StandsStill();
+        bool fromTheTop = false;
+        for (int step = 0; step < 100; step++)
+        {
+            AutomationElement element = Find(automationId, describedAs);
+            System.Drawing.Rectangle box = element.BoundingRectangle, view = form.BoundingRectangle;
+            bool isSeen = !element.IsOffscreen && box.Width > 0 && box.Height > 0
+                          && view.Contains(new System.Drawing.Point(box.Left + box.Width / 2, box.Top + box.Height / 2));
+            bool isCutOff = isSeen && box.Bottom >= view.Bottom;
+            if (isSeen && !isCutOff) return element;
+            if (!scroll.VerticallyScrollable.Value) break;
+            if (At() >= 99.9)
+            {
+                if (isSeen) return element;
+                if (fromTheTop) break;
+                fromTheTop = true;
+                Move(() => scroll.SetScrollPercent(-1, 0));
+                continue;
+            }
+            var by = isCutOff ? FlaUI.Core.Definitions.ScrollAmount.SmallIncrement : FlaUI.Core.Definitions.ScrollAmount.LargeIncrement;
+            Move(() => scroll.Scroll(FlaUI.Core.Definitions.ScrollAmount.NoAmount, by));
+        }
+        throw new InvalidOperationException($"Course Settings never scrolled to {describedAs} (automation id '{automationId}').");
+    }
+
     /// <summary>The right-click twin of <see cref="ClickMiddleOf"/> (#428 item 4), for a row's menu.</summary>
     public void RightClickMiddleOf(AutomationElement element)
     {

@@ -309,7 +309,7 @@ public class SectionVerbsUiTests
         CaptureTheWindowIfAsked(app, "windows-roll-over-step-2.png");
         WaitFor(app, "rollOverDomainChoice-change", "Change it").AsRadioButton().IsChecked = true;
         var box = WaitFor(app, "rollOverDomainField", "the box");
-        Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
+        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over an empty box");
         box.AsTextBox().Text = "ics3u 2.example-school.ca";
         WaitFor(app, "rollOverDomainNotPossible", "the red line");
@@ -329,7 +329,8 @@ public class SectionVerbsUiTests
         Assert.Equal(notPossible, box.Properties.HelpText.ValueOrDefault);
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over what cannot be a domain");
         box.AsTextBox().Text = another;
-        Assert.True(app.WaitAnsweringDialogs(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), TimeSpan.FromSeconds(10)), "a good domain stayed marked");
+        // Not WaitAnsweringDialogs: the dialog it would answer, with Cancel, is this sheet.
+        Assert.True(Retry.WhileFalse(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), TimeSpan.FromSeconds(10), ignoreException: true).Result, "a good domain stayed marked");
         Press(app, "SecondaryButton", "Roll Over… (Back)");
         Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step again").AsRadioButton().IsChecked, "Back lost the first answer");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");

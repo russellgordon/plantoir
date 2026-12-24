@@ -58,6 +58,8 @@ public sealed class RefusedEntryTests
             Assert.Contains(told, Source("NewCourseDialog.cs"));
         Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text))", Source("DeployingSettingsPane.cs"));
         Assert.Contains("_numberEntry.Show(refused);", Source("AddSectionDialog.cs"));
+        // An emptied number box is the contract's "" (entryProblems), never "0".
+        Assert.Contains("string entry = double.IsNaN(_numberBox.Value) ? \"\" : CurrentValue.ToString();", Source("AddSectionDialog.cs"));
         Assert.Contains("domainEntry.Show(isMarked ? AssistWording.RollOverDomainNotPossible : null);", Source("SectionVerbDialog.cs"));
         Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));
         Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));

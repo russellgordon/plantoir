@@ -45,17 +45,21 @@ public class MyProgressSettingsUiTests
 
     private static AutomationElement Row(DrivenApp app, string heading) => app.Find("successCriteriaHeading:" + heading, heading);
 
+    /// <summary>The group is far down a long form: a click is made only once what it is on has been scrolled to.</summary>
+    private static AutomationElement RowInSight(DrivenApp app, string heading) => app.ShowInCourseSettings("successCriteriaHeading:" + heading, heading);
+
+    private static void Click(DrivenApp app, string buttonId) => app.ClickMiddleOf(app.ShowInCourseSettings(buttonId, buttonId));
+
     private static void DoubleClick(DrivenApp app, string heading)
     {
-        AutomationElement row = Row(app, heading);
-        row.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
-        Wait.UntilInputIsProcessed();
-        Mouse.DoubleClick(DrivenApp.MiddleOf(Row(app, heading), app.Window.BoundingRectangle));
+        AutomationElement row = RowInSight(app, heading);
+        app.BringToFront();
+        Mouse.DoubleClick(DrivenApp.MiddleOf(row, app.Window.BoundingRectangle));
     }
 
     private static void Add(DrivenApp app, string heading)
     {
-        app.ClickMiddleOf(app.Find("addSuccessCriteriaHeading", "Add"));
+        Click(app, "addSuccessCriteriaHeading");
         Type(app, heading);
         Keyboard.Type(VirtualKeyShort.RETURN);
     }
@@ -88,10 +92,10 @@ public class MyProgressSettingsUiTests
         SentenceIs(app, "Learning goals", "after Enter on a repeat");
         FileHolds(app, """["I can","Learning goals"]""", "while it is marked");
 
-        app.ClickMiddleOf(Row(app, "Learning goals"));
+        app.ClickMiddleOf(RowInSight(app, "Learning goals"));
         Assert.True(Retry.WhileFalse(() => Row(app, "Learning goals").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault, Patience).Result, "the row clicked is not selected");
         Assert.Equal("learning goals", app.Find(Field, Field).AsTextBox().Text);
-        app.ClickMiddleOf(app.Find("removeSuccessCriteriaHeading", "Remove"));
+        Click(app, "removeSuccessCriteriaHeading");
         FileHolds(app, """["learning goals"]""", "once nothing repeats");
         SentenceIs(app, null, "once it is saved");
         Assert.Null(app.FindOrNull(Field, TimeSpan.Zero));
@@ -110,8 +114,9 @@ public class MyProgressSettingsUiTests
         Type(app, "Z");
         // Held: the box loses the keyboard while the button is down, and the
         // rows must not move until it is let go. A click at once hides that.
+        AutomationElement other = RowInSight(app, "B");
         app.BringToFront();
-        Mouse.MoveTo(DrivenApp.MiddleOf(Row(app, "B"), app.Window.BoundingRectangle));
+        Mouse.MoveTo(DrivenApp.MiddleOf(other, app.Window.BoundingRectangle));
         Mouse.Down(MouseButton.Left);
         try
         {
@@ -124,7 +129,7 @@ public class MyProgressSettingsUiTests
         FileHolds(app, """["B","C","Z"]""", "after the click");
         Assert.True(Retry.WhileFalse(() => Row(app, "B").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault, Patience).Result, "B is not selected");
         Assert.False(Row(app, "Z").Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault);
-        app.ClickMiddleOf(app.Find("removeSuccessCriteriaHeading", "Remove"));
+        Click(app, "removeSuccessCriteriaHeading");
         FileHolds(app, """["C","Z"]""", "after -");
     }
 
@@ -146,7 +151,7 @@ public class MyProgressSettingsUiTests
 
     private static void FromTheMenuOf(DrivenApp app, string heading, string itemId)
     {
-        app.RightClickMiddleOf(Row(app, heading));
+        app.RightClickMiddleOf(RowInSight(app, heading));
         DrivenApp.PressMenuItem(app.Find(itemId, itemId));
         Assert.True(Retry.WhileFalse(() => app.FindOrNull(itemId, TimeSpan.Zero) is null, Patience).Result, "the menu stayed open");
     }
@@ -176,10 +181,10 @@ public class MyProgressSettingsUiTests
         app.SelectCourse(Code);
         foreach (bool byEscape in new[] { false, true })
         {
-            app.ClickMiddleOf(app.Find("addSuccessCriteriaHeading", "Add"));
+            Click(app, "addSuccessCriteriaHeading");
             Type(app, "Not kept");
             if (byEscape) Keyboard.Type(VirtualKeyShort.ESCAPE);
-            else app.ClickMiddleOf(app.Find("removeSuccessCriteriaHeading", "Remove"));
+            else Click(app, "removeSuccessCriteriaHeading");
             Assert.True(Retry.WhileFalse(() => app.FindOrNull(Field, TimeSpan.Zero) is null, Patience).Result, "the new row stayed");
             Assert.Equal("absent", InTheFile(app));
         }
