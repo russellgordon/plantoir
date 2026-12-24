@@ -282,6 +282,21 @@ public sealed class LauncherLeaseTests : IDisposable
     }
 
     /// <summary>
+    /// The app's Cancel sends Control-C, and that way out gives them back too.
+    /// The app ends a run that has not stopped two seconds later; this asks only
+    /// that Control-C alone is enough, with a bound for a run that hangs.
+    /// </summary>
+    [Fact]
+    public void ACancelledDeployGivesItsLeasesBack()
+    {
+        var deploy = new Deploy(this);
+        var (held, ended) = deploy.CancelInATerminal();
+        Assert.Equal(2, held);
+        Assert.True(ended, "Control-C did not end deploy.ps1:\n" + deploy.Output);
+        Assert.Empty(deploy.LeaseFiles());
+    }
+
+    /// <summary>
     /// Ended outright it gives nothing back, and its leases read as gone at
     /// once. Started by a program that has ended, they are another program's
     /// for as long as it runs (#439's leftover run).
@@ -351,7 +366,8 @@ public sealed class LauncherLeaseTests : IDisposable
             File.WriteAllText(Path.Combine(Folder, "deploy.ps1"), script);
         }
 
-        public void Begin(IEnumerable<string> arguments, bool byAProgramThatEnds = false)
+        /// <summary>The stand-in build and the built site; answers the folder that stands for the app's data folder.</summary>
+        private string Prepare()
         {
             string standIn = Path.Combine(_root, "stand-in.ps1");
             File.WriteAllText(standIn,
@@ -364,7 +380,56 @@ public sealed class LauncherLeaseTests : IDisposable
                 FolderContainers.FolderIdentifier(Folder), Course, "section1", "public");
             Directory.CreateDirectory(site);
             File.WriteAllText(Path.Combine(site, "index.html"), "<html></html>");
+            return localData;
+        }
 
+        /// <summary>
+        /// The same run in a pseudo-terminal, as the app runs it, cancelled with
+        /// the app's Control-C while it builds. Answers the leases it held then
+        /// and whether it ended by itself.
+        /// </summary>
+        public (int Held, bool Ended) CancelInATerminal()
+        {
+            string localData = Prepare();
+            using var terminal = ConPtyProcess.Start(
+                $"powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(Folder, "deploy.ps1")}\" {Course} 1 --to-folder \"{Target}\"",
+                Folder, columns: ConPtyProcess.LauncherColumns,
+                extraEnvironment: new Dictionary<string, string>(LauncherEnvironment.Variables(Path.Combine(_root, "runtime"), Path.Combine(_root, "trail")))
+                {
+                    ["LOCALAPPDATA"] = localData,
+                });
+            // A thread of its own, as the product's reader has.
+            var reader = new Thread(() =>
+            {
+                var buffer = new byte[8192];
+                int count;
+                while ((count = terminal.ReadOutput(buffer)) > 0)
+                {
+                    lock (_output) _output.Add(System.Text.Encoding.UTF8.GetString(buffer, 0, count));
+                    if (string.Concat(OutputPieces()).Contains("STAND-IN BUILDS")) _builds.TrySetResult(true);
+                }
+            }) { IsBackground = true };
+            reader.Start();
+            try
+            {
+                Assert.True(_builds.Task.Wait(TimeSpan.FromMinutes(2)), "deploy.ps1 did not build:\n" + Output);
+                int held = LeaseFiles().Count;
+                terminal.WriteInput(new byte[] { 3 });
+                return (held, terminal.WaitForExit(120_000));
+            }
+            finally
+            {
+                _goOn.Set();
+                terminal.Kill();
+                terminal.ClosePty();
+            }
+        }
+
+        private string[] OutputPieces() { lock (_output) return _output.ToArray(); }
+
+        public void Begin(IEnumerable<string> arguments, bool byAProgramThatEnds = false)
+        {
+            string localData = Prepare();
             var info = new ProcessStartInfo("powershell.exe")
             {
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Folder,
