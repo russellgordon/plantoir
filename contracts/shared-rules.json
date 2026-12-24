@@ -1092,9 +1092,9 @@
         "line": "howITeachPage.keptOffTrailLine"
       },
       {
-        "carries": "the course and section built, and how many files kept by Undo the build left off its site. Never a name.",
+        "carries": "the course and section built, and how many files and folders kept by Undo the build left off its site. Never a name.",
         "event": "pages kept by Undo left off the website",
-        "why": "#1068, ruling 211.11. A teacher who finds a page in the course folder and not on the site needs an answer after the build's console is gone. Read from the build's PLANTOIR_KEPT_BY_UNDO: line (keptByUndoOffTheWebsite.marker), from the console of a run the app started and from a scheduled deploy's own log (on Windows also from a run plantoir-mcp started).",
+        "why": "#1068, rulings 211.11 and 218.1. A teacher who finds a page or a folder in the course folder and not on the site needs an answer after the build's console is gone. Read from the build's PLANTOIR_KEPT_BY_UNDO: line (keptByUndoOffTheWebsite.marker), from the console of a run the app started and from a scheduled deploy's own log (on Windows also from a run plantoir-mcp started).",
         "line": "keptByUndoOffTheWebsite.trailLine"
       },
       {
@@ -26405,13 +26405,15 @@
   }
 ,
   "keptByUndoOffTheWebsite": {
-    "note": "#1068, ruling 211.11 (2026-12-24): “Never put a page whose name ends in “(kept by Undo)” on a class website. It stays in your folder.” When another program holds a page's place, Undo keeps the other version beside it under a visible name (undo.rule.aRaceOnOneFile, and recovery). Before this rule the next preview or deploy found it like any new page and published it, half-typed or not.",
+    "note": "#1068, ruling 211.11 (2026-12-24): “Never put a page whose name ends in “(kept by Undo)” on a class website. It stays in your folder.” When another program holds a page's place, Undo keeps the other version beside it under a visible name (undo.rule.aRaceOnOneFile, and recovery). Before this rule the next preview or deploy found it like any new page and published it, half-typed or not. Ruling 218.1 (2026-12-24) takes in a FOLDER kept by Undo: “Keep the folder off the website too, with everything in it.” Ruling 218.2 is `line`.",
     "appliesOn": [
       "mac",
       "windows"
     ],
-    "rule": "A FILE whose name is `<name> (kept by Undo)` or `<name> (kept by Undo) <N>`, before its extension, is never copied into a section's site: not from the top of the course, the top of a section, a shared folder or a section's own folder, at any depth. The check is made where the pages are copied, so no list, link, coverage map or date pass of the build ever sees it. The file in the course folder is never changed or removed. A preview, a deploy, a deploy set for later and an assistant's rebuild are the same build (scripts/build_site.py, scripts/how_i_teach.py).",
-    "matching": "The whole file name after Unicode NFC, with only the letters A-Z folded to a-z, as howITeachPage.matching. N is ASCII digits, 2 or more, with no leading zero. Any extension, because Undo names every file it keeps this way: a kept course_config.json would otherwise be published as a file of the course.",
+    "rule": "A FILE whose name is `<name> (kept by Undo)` or `<name> (kept by Undo) <N>`, before its extension, is never copied into a section's site: not from the top of the course, the top of a section, a shared folder or a section's own folder, at any depth. A FOLDER whose name is `<name> (kept by Undo)` or `<name> (kept by Undo) <N>` is never copied either, with everything in it, whatever the names inside: not at the top of the course, the top of a section, inside a shared folder or inside a section's own folder, at any depth. One the course's settings list (shared_folders, per_section_folders, expandable) is taken off the list, as a listed page is; `hidden` is the teacher's and is left as it is. The check is made where the pages are copied, so no list, link, coverage map or date pass of the build ever sees the file or the folder. The site's content is made afresh by every build, so a kept folder an earlier build copied goes at the next one. The file or folder in the course folder is never changed or removed: the build does not even keep its note about excluded folders in a kept folder's index.md. A preview, a deploy, a deploy set for later and an assistant's rebuild are the same build (scripts/build_site.py, scripts/how_i_teach.py).",
+    "matching": "The whole file name after Unicode NFC, with only the letters A-Z folded to a-z, as howITeachPage.matching. N is ASCII digits, 2 or more, with no leading zero. Any extension, because Undo names every file it keeps this way: a kept course_config.json would otherwise be published as a file of the course. A folder has no extension, so its words and number are at the very end of its name.",
+    "editedMark": "Nothing kept by Undo makes a section say “— Edited” (ruling 218.4): app-rules.json → publishedFreshness.fingerprintRules, rule 3. Each app asks the two name questions with one predicate for a file and one for a folder, and runs nameCases over them.",
+    "nameCasesRule": "One name each, never a path. `isAFolder` true: the name of a folder; without it, of a file. What is inside a kept folder is off the website whatever its own name says.",
     "nameCases": [
       {"name": "index (kept by Undo).md", "keptOffTheWebsite": true},
       {"name": "Unit 1, Day 3 (kept by Undo).md", "keptOffTheWebsite": true},
@@ -26426,20 +26428,33 @@
       {"name": "Unit 1, Day 3 (kept by Undo) and more.md", "keptOffTheWebsite": false},
       {"name": "Unit 1, Day 3 kept by Undo.md", "keptOffTheWebsite": false},
       {"name": "(kept by Undo).md", "keptOffTheWebsite": false},
-      {"name": "Unit 1, Day 3.md", "keptOffTheWebsite": false}
+      {"name": "Unit 1, Day 3.md", "keptOffTheWebsite": false},
+      {"name": "Unit 1 (kept by Undo)", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Unit 1 (kept by Undo) 2", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Unit 1 (kept by Undo) 12", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "UNIT 1 (KEPT BY UNDO)", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Résumés (kept by Undo)", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Version 1.5 (kept by Undo)", "isAFolder": true, "keptOffTheWebsite": true},
+      {"name": "Unit 1 (kept by Undo) 1", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "Unit 1 (kept by Undo) 02", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "Unit 1 (kept by Undo).old", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "Unit 1 (kept by Undo) and more", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "(kept by Undo) notes", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "(kept by Undo)", "isAFolder": true, "keptOffTheWebsite": false},
+      {"name": "Unit 1", "isAFolder": true, "keptOffTheWebsite": false}
     ],
-    "line": "🔒 A page whose name ends in “(kept by Undo)” is never put on a class website. It stays in your folder.",
-    "lineWhen": "Once per build that left at least one such file out, in the build's own output, without the page's name. A kept version of How I Teach at the top of the course or the section is said by howITeachPage.keptOffTheWebsiteLine instead, and is not counted here.",
+    "line": "🔒 A page or folder whose name ends in “(kept by Undo)” is never put on a class website. It stays in your folder.",
+    "lineWhen": "Once per build that left at least one such file or folder out, in the build's own output, without its name. A kept version of How I Teach at the top of the course or the section is said by howITeachPage.keptOffTheWebsiteLine instead, and is not counted here.",
     "marker": {
       "prefix": "PLANTOIR_KEPT_BY_UNDO:",
-      "rule": "One line on stdout beside `line`: the prefix, then a single-line JSON object with course, section and count (how many files were left out). No name. The apps keep it out of the console a teacher reads and write trailLine, from the same readers as PLANTOIR_KEPT_OFF: (howITeachPage.keptOffMarker). A count below 1 is not a report.",
+      "rule": "One line on stdout beside `line`: the prefix, then a single-line JSON object with course, section and count (how many files and folders were left out: a kept folder counts as one, and what is inside it is not counted). No name. The apps keep it out of the console a teacher reads and write trailLine, from the same readers as PLANTOIR_KEPT_OFF: (howITeachPage.keptOffMarker). A count below 1 is not a report.",
       "examples": [
         "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 1, \"count\": 1}",
         "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 2, \"count\": 3}"
       ]
     },
-    "trailLine": "the build left {count} page(s) kept by Undo off the website",
-    "leftAlone": "A FOLDER kept as `<name> (kept by Undo)` (undo recovery) is still a folder of the course, so its pages are published. No ruling says so: Russell's ruling of 2026-11-19 (#899) gave the folder its name, and publishing its pages is a consequence of that, told to him on 2026-11-20. The “— Edited” fingerprint counts a kept page like any other file, so a section can be marked Edited though its website would not change; it errs towards building again."
+    "trailLine": "the build left {count} page(s) or folder(s) kept by Undo off the website",
+    "leftAlone": "What is kept inside `Media` is not looked for: the site shares the teacher's own Media folder instead of copying it."
   },
   "howITeachPage": {
     "note": "GitHub #209, decided by Russell 2026-09-26: each course may have ONE page, in plain Markdown in the course folder, that says how the course is taught - written by the teacher, or drafted by an outside assistant from the course's own pages and saved only once the teacher agrees. Both outside doors (Claude, Codex; outsideAgents in app-rules.json) ask the session to read it and keep to it. It is NEVER on the website. Rejected by Russell: a Course Settings field in course_config.json. The build's half of this is shared Python (scripts/how_i_teach.py), so Windows inherits it; the rest is each app's.",
@@ -42841,7 +42856,7 @@
     "note": "A course that holds a folder Plantoir cannot open (#870, rulings 209.23, 211.3 and 211.4 of 2026-12-24). AUTHORED. Until this the shared folders were copied by a walk that passed over such a folder without a word, so the next deploy took its pages off the website, and a preview opened without them.",
     "rule": "No deploy and no preview goes on without a folder Plantoir could not open, and it says which one. Before a build (build_site.py, serving a preview or --build-only) reads or changes anything in the course, it looks into every folder the website is made from; at the first one it cannot open it prints the reason, the advice for this computer when there is one, and the marker, and exits 1. Nothing is built, shown, mirrored or sent. A serving run says words.preview, a --build-only one the deploy's words.",
     "whichFolders": {
-      "rule": "Every folder of the course at any depth: the shared folders, Media, and the folders of the section being built, listed in the settings or not. Not looked into: a name that starts with a dot, and at the top of the course node_modules, merged_output, another section's folder and a folder the teacher excluded (excluded_items.shared at the top of the course, excluded_items.per_section at the top of the section). The folders are looked into by name, in order, a folder before what is in it, so one folder is named even when several cannot be opened.",
+      "rule": "Every folder of the course at any depth: the shared folders, Media, and the folders of the section being built, listed in the settings or not. Not looked into: a name that starts with a dot; a folder kept by Undo (keptByUndoOffTheWebsite), which is never on the website, except inside Media, which is shared whole; and at the top of the course node_modules, merged_output, another section's folder and a folder the teacher excluded (excluded_items.shared at the top of the course, excluded_items.per_section at the top of the section). The folders are looked into by name, in order, a folder before what is in it, so one folder is named even when several cannot be opened.",
       "cannotBeOpened": "The folder's names cannot be read, whatever error the computer gives, while the folder it is in still lists it. The error alone does not say: inside the mac's website builder a folder the teacher's account may not open answers \"No such file or directory\" as often as \"Permission denied\" (measured 2026-12-24). A folder that has gone by the time it is looked into is not one.",
       "caseShape": "folders are made in the course ICS3U, section 1; those in closed are then closed to this account; excluded is excluded_items. expect is the marker's folder, or null when the build goes on.",
       "cases": [
@@ -42984,6 +42999,42 @@
             "Handouts/.trash"
           ],
           "expect": null
+        },
+        {
+          "name": "a folder kept by Undo at the top of the course is never on the website",
+          "folders": [
+            "Handouts",
+            "Labs (kept by Undo)",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Labs (kept by Undo)"
+          ],
+          "expect": null
+        },
+        {
+          "name": "nor is one inside a shared folder or the section's own, with everything in it",
+          "folders": [
+            "Handouts/Labs (kept by Undo) 2/Old",
+            "section1/All Classes/Labs (kept by Undo)"
+          ],
+          "closed": [
+            "Handouts/Labs (kept by Undo) 2/Old",
+            "section1/All Classes/Labs (kept by Undo)"
+          ],
+          "expect": null
+        },
+        {
+          "name": "one inside Media is shared with the website as Media is",
+          "folders": [
+            "Handouts",
+            "Media/Labs (kept by Undo)",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Media/Labs (kept by Undo)"
+          ],
+          "expect": "Media/Labs (kept by Undo)"
         },
         {
           "name": "every folder opens",

@@ -1111,7 +1111,8 @@ class ScriptRunner {
         // A How I Teach page the course had listed for the website, kept off
         // it by this build (#209).
         HowITeachKeptOffReport.noteOnTheTrail(from: text)
-        // How many files kept by Undo this build left off the website (#1068).
+        // How many files and folders kept by Undo this build left off the
+        // website (#1068).
         KeptByUndoLeftOffReport.noteOnTheTrail(from: text)
         // Something the build put right in the teacher's own files, such as
         // a front page's title it quoted (#584).

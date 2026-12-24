@@ -282,8 +282,8 @@ public static class ActivityTrail
         /// </summary>
         HowITeachPageKeptOff,
         /// <summary>
-        /// A build left files kept by Undo off the website (#1068, ruling
-        /// 211.11; the build's PLANTOIR_KEPT_BY_UNDO: line). How many, never a name.
+        /// A build left files or folders kept by Undo off the website (#1068,
+        /// rulings 211.11 and 218.1; the build's PLANTOIR_KEPT_BY_UNDO: line). How many, never a name.
         /// </summary>
         PagesKeptByUndoLeftOff,
         /// <summary>
