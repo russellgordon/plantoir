@@ -3975,14 +3975,14 @@ struct ScheduledDeployPlan {
         lines.append("")
         lines.append("On battery, a Mac goes to sleep sooner, so be sure to keep it awake until then.")
         lines.append("")
-        lines.append("Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — \(AssistWording.couldBeWellAfterTheClass(noun: noun))")
+        lines.append(ScheduledDeployWording.whenAsleepThen(noun: noun))
         lines.append("")
         // The agent rebuilds only when something has changed and then
         // deploys, which is what the Deploy button does. So a page written
         // after the alarm was set IS in what goes out, and the teacher is
         // told that plainly — otherwise they would keep previewing out of
         // caution the night before.
-        lines.append("Anything you write between now and then goes out with it: if the section has changed since it was last built, it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.")
+        lines.append(ScheduledDeployWording.whatGoesOut)
 
         return lines.joined(separator: "\n")
     }

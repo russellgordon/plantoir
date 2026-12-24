@@ -33,6 +33,21 @@ public sealed record ScheduleReading(
     ColumnOrdering? ChosenOrdering = null)
 {
     public IReadOnlyList<string> DatesText => Dates.Select(d => DateText.Iso(d)).ToList();
+
+    /// <summary>
+    /// Where these came from, in the teacher's words where they gave any
+    /// (<c>schedule-rules.json</c>, <c>whereTheyCameFrom</c>; the mac's
+    /// <c>Reading.cameFrom</c>). An answer about which way round the dates are
+    /// is said too: months later it explains a date somebody is squinting at.
+    /// </summary>
+    public string CameFrom(string teachersWords)
+    {
+        string described = teachersWords.Trim();
+        if (described.Length == 0) described = SuggestedSource;
+        if (ChosenOrdering is { } ordering && !described.Contains(ordering.Note(), StringComparison.OrdinalIgnoreCase))
+            described += ", " + ordering.Note();
+        return described;
+    }
 }
 
 public sealed class OrderingQuestion
@@ -180,12 +195,25 @@ public static class SectionScheduleSource
         return today.AddDays(forward);
     }
 
+    /// <summary>Where typed or pasted dates came from, when the teacher does not say.</summary>
+    public const string TypedSource = "pasted by hand";
+
+    /// <summary>Where a Google Sheet's dates came from, when the teacher does not say.</summary>
+    public const string GoogleSheetSource = "a Google Sheet";
+
+    /// <summary>What a Google Sheet holds, as Google gives it: one date to a line.</summary>
+    public static ScheduleOutcome ReadGoogleSheet(string csv, ColumnOrdering? ordering = null, ClassNoun noun = ClassNoun.Class)
+    {
+        var lines = csv.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        return Read(lines, "that Google Sheet", GoogleSheetSource, ordering, noun);
+    }
+
     /// <param name="noun">The course's noun, for the one refusal that names classes (#1027): the Class Dates
     /// dialog passes the course's; everything the model reads keeps the default.</param>
     public static ScheduleOutcome ReadTypedText(string text, ColumnOrdering? ordering = null, ClassNoun noun = ClassNoun.Class)
     {
         var lines = text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-        return Read(lines, "what you pasted", "pasted by hand", ordering, noun);
+        return Read(lines, "what you pasted", TypedSource, ordering, noun);
     }
 
     public static ScheduleOutcome Read(

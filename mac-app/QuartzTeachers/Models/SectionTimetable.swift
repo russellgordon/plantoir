@@ -591,15 +591,15 @@ struct RememberTimetablePlan {
             noun: noun
         ))
         lines.append("")
-        lines.append("Where they came from: \(source).")
+        lines.append(AssistWording.classDatesCameFrom(source))
 
         if let replacing {
             lines.append("")
-            var recordedNote: String = ""
-            if let when = replacing.recorded {
-                recordedNote = ", recorded \(when.text)"
-            }
-            lines.append("This replaces the \(replacing.dates.count) date\(replacing.dates.count == 1 ? "" : "s") already remembered\(recordedNote) — from \(replacing.source).")
+            lines.append(AssistWording.classDatesReplace(
+                count: replacing.dates.count,
+                recorded: replacing.recorded?.text,
+                source: replacing.source
+            ))
         }
 
         lines.append("")

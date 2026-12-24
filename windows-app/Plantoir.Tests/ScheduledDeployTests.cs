@@ -265,7 +265,7 @@ public sealed class ScheduledDeployTests : IDisposable
         // woke (StartWhenAvailable), so "nothing happens" was untrue. The
         // sentence says the late run and the window that stops it.
         Assert.DoesNotContain("nothing happens", described);
-        Assert.Contains("If it is asleep at that time, Windows runs the deploy when the computer next wakes instead", described);
+        Assert.Contains("If it is off or asleep at that time, Windows runs the deploy when the computer next wakes instead", described);
         Assert.Contains("If that is more than 1 week after the time you chose, Plantoir cancels the deploy", described);
     }
 
@@ -291,6 +291,55 @@ public sealed class ScheduledDeployTests : IDisposable
         Assert.Equal(offered.Count, choices.Count);
         foreach (var days in offered)
             Assert.Equal((string)choices[days!.ToString()]!, ScheduledDeploy.WindowInWords((int)days!));
+    }
+
+    /// <summary>The dialog says what the Mac's sheet does: the label and what goes out in the Mac's own words, and what becomes of it on a PC asleep then, as the assistant's plan says it.</summary>
+    [Fact]
+    public void TheDialogSaysWhatGoesOutAndWhatBecomesOfItOnAPcThatIsAsleep()
+    {
+        var closing = ContractLoader.LoadJson("shared-rules.json")["scheduledDeployRefusals"]!["planClosing"]!;
+        Assert.Equal(closing["whatGoesOut"]!.ToString(), ScheduledDeploy.WhatYouWriteGoesOutWithIt);
+        string template = closing["whenAsleepThenOnWindows"]!.ToString();
+        foreach (var (noun, word) in new[] { (ClassNoun.Class, "class"), (ClassNoun.Meeting, "meeting") })
+            foreach (int days in new[] { 1, 7 })
+                Assert.Equal(template.Replace("{class}", word).Replace("{window}", ScheduledDeploy.WindowInWords(days)),
+                             ScheduledDeploy.WhenAsleepAtThatTime(days, noun));
+        // What the assistant's model reads keeps the class form.
+        Assert.Contains(ScheduledDeploy.WhenAsleepAtThatTime(7), Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow).Describe());
+
+        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        Assert.Contains("Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays, course.Configuration.ClassNoun) });", sidebar);
+        Assert.Contains("Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });", sidebar);
+        Assert.Contains("FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day)", sidebar);
+        Assert.Contains("AutomationProperties.SetName(time, ScheduledDeploy.DeployAtLabel);", sidebar);
+    }
+
+    /// <summary>
+    /// The dialog's order is the Mac's: the day, the time, the reason, the cost, and last the words, which are
+    /// the one part that scrolls, so a small window never cuts off the time or the reason Schedule is grey.
+    /// </summary>
+    [Fact]
+    public void TheDialogPutsTheTimeAndTheReasonBeforeTheWordsWhichScroll()
+    {
+        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        int last = -1;
+        foreach (string added in new[]
+                 {
+                     "body.Children.Add(FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day));", "body.Children.Add(time);",
+                     "body.Children.Add(warning);", "body.Children.Add(note);", "body.Children.Add(wordsScroller);",
+                     "DialogScroller.KeepTheRestOnScreen(dialog, body, wordsScroller);",
+                 })
+        {
+            int at = sidebar.IndexOf(added, StringComparison.Ordinal);
+            Assert.True(at > last, added + " is gone or out of the Mac's order");
+            last = at;
+        }
+
+        // At the smallest window (900 x 600 epx, a root of 563) the words give way, and are never less than two lines.
+        Assert.Equal(563 - PlanTableLayout.TitleAndButtons - 250, PlanTableLayout.LeftToScroll(563, 250));
+        Assert.Equal(PlanTableLayout.FewestToScroll, PlanTableLayout.LeftToScroll(563, 380));
+        // A dialog is never taller than 756, however tall the window.
+        Assert.Equal(PlanTableLayout.LeftToScroll(PlanTableLayout.DialogMaxHeight, 250), PlanTableLayout.LeftToScroll(1400, 250));
     }
 
     [Fact]

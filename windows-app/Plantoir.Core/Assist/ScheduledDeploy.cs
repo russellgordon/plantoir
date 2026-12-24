@@ -343,6 +343,32 @@ public sealed class ScheduledDeploy
         "Plantoir does not wake it up.";
 
     /// <summary>
+    /// What becomes of the deploy when the PC is off or asleep at the time
+    /// (<c>scheduledDeployRefusals.planClosing.whenAsleepThenOnWindows</c>;
+    /// "off or asleep" is ruling 211.19A's): one sentence for
+    /// <see cref="Describe"/> and the sidebar's dialog, each of which has just
+    /// said that Plantoir does not wake the computer up.
+    /// </summary>
+    /// <param name="noun">The course's own in the dialog; what the model reads keeps the class form.</param>
+    public static string WhenAsleepAtThatTime(int mayRunLateDays, Models.ClassNoun noun = Models.ClassNoun.Class) =>
+        "If it is off or asleep at that time, Windows runs the deploy " +
+        $"when the computer next wakes instead — which could be well after the {Models.ClassPageSchemes.Say(noun, "class", "meeting")} it was meant for. " +
+        $"If that is more than {WindowInWords(mayRunLateDays)} after the time you chose, Plantoir cancels " +
+        "the deploy and the site stays as it is.";
+
+    /// <summary>The sidebar dialog's label for the day and the time: the mac's.</summary>
+    public const string DeployAtLabel = "Deploy at";
+
+    /// <summary>
+    /// What goes out, the mac's sentence too
+    /// (<c>scheduledDeployRefusals.planClosing.whatGoesOut</c>). True of the run here too, which
+    /// builds first unless nothing has changed (<see cref="TaskScheduling"/>, #799).
+    /// </summary>
+    public const string WhatYouWriteGoesOutWithIt =
+        "Anything you write between now and then goes out with it: if the section has changed since it was last built, " +
+        "it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.";
+
+    /// <summary>
     /// What the teacher is agreeing to — including everything that has to be
     /// true of the computer, said plainly and up front.
     /// </summary>
@@ -362,10 +388,7 @@ public sealed class ScheduledDeploy
             "",
             OnBatterySleepsSooner,
             "",
-            "Plantoir does not wake the computer up. If it is asleep at that time, Windows runs the deploy " +
-            $"when the computer next wakes instead — which could be well after the {ClassPageSchemes.Say(noun, "class", "meeting")} it was meant for. " +
-            $"If that is more than {WindowInWords(MayRunLateDays)} after the time you chose, Plantoir cancels " +
-            "the deploy and the site stays as it is.",
+            "Plantoir does not wake the computer up. " + WhenAsleepAtThatTime(MayRunLateDays, noun),
         };
 
         // The only class check left (#400): the classes the caller NAMED, each

@@ -625,7 +625,8 @@
     "file": "mac-app/QuartzTeachers/Views/Section/ScheduleDeploySheet.swift"
    },
    "windows": {
-    "none": "The dialog shows a day and a time to pick, with no label on either."
+    "label": "Deploy at",
+    "file": "windows-app/Plantoir.Core/Assist/ScheduledDeploy.cs"
    }
   },
   "scheduleButton": {
@@ -1479,7 +1480,8 @@
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
    "windows": {
-    "none": "New Course has no fold-down of that name; Language and region is a row of its first part."
+    "label": "Advanced",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
    }
   },
   "newCourseSheetCreateCourse": {
@@ -1688,7 +1690,8 @@
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
    "windows": {
-    "none": "There is no part of that name; the locked rows are in the first part of the settings."
+    "label": "Meeting Pages",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
    }
   },
   "courseSettingsClassPagesPart": {
@@ -1697,7 +1700,8 @@
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
    "windows": {
-    "none": "There is no part of that name; the locked rows are in the first part of the settings."
+    "label": "Class Pages",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
    }
   },
   "courseSettingsFooterPart": {
@@ -1949,7 +1953,8 @@
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
    "windows": {
-    "none": "A folder list has no right-click menu."
+    "label": "Rename\u2026",
+    "file": "windows-app/Plantoir/Views/FormBuilders.cs"
    }
   },
   "folderRenameSheetNewName": {
@@ -1978,7 +1983,8 @@
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
    "windows": {
-    "none": "A folder list has no right-click menu."
+    "label": "Remove",
+    "file": "windows-app/Plantoir/Views/FormBuilders.cs"
    }
   },
   "specialFoldersLink": {

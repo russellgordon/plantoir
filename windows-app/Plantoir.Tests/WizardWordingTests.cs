@@ -16,6 +16,19 @@ namespace Plantoir.Tests;
 /// </summary>
 public class WizardWordingTests
 {
+    /// <summary>Language and region is under Advanced, the last thing in the form after the footer, as on the Mac.</summary>
+    [Fact]
+    public void AdvancedIsLastAndHoldsLanguageAndRegion()
+    {
+        string dialog = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs")).Replace("\r\n", "\n");
+        Assert.Contains("Content = FormBuilders.LabeledRow(CourseSettingsWording.LocaleLabel, _localeBox),", dialog);
+        Assert.Equal(2, dialog.Split("CourseSettingsWording.LocaleLabel").Length);
+        Assert.Contains("form.Children.Add(advanced);\n\n        return form;", dialog);
+        Assert.True(dialog.IndexOf("form.Children.Add(footerBox);", StringComparison.Ordinal)
+                    < dialog.IndexOf("form.Children.Add(advanced);", StringComparison.Ordinal), "Advanced is not after the footer");
+    }
+
     [Fact]
     public void TheCreateButtonIsTheOneInTheContract()
     {
