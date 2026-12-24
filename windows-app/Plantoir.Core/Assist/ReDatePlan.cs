@@ -25,12 +25,10 @@ public sealed class ReDatePlan
     public required IReadOnlyList<PlannedDate> Materials { get; init; }
 
     /// <summary>
-    /// Year-round reference pages moved to the first day of class: everything
-    /// Key Links points at, and every curriculum page.
+    /// Year-round reference pages moved to the first day of class: Key Links
+    /// and everything it points at. Never a curriculum page (#1118).
     /// </summary>
     public IReadOnlyList<PlannedDate> Reference { get; init; } = Array.Empty<PlannedDate>();
-
-    public int CurriculumCount { get; init; }
 
     /// <summary>Date problems this change would leave behind, in plain words.</summary>
     public required IReadOnlyList<string> Problems { get; init; }

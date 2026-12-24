@@ -289,6 +289,15 @@ public class ReDateTests : IDisposable
         File.WriteAllText(full, $"---\n{frontmatter}\n---\n{body}\n");
     }
 
+    /// <summary>The course says this folder holds its curriculum, whatever the folder is called (#614).</summary>
+    private void DeclareCurriculumFolder(string name)
+    {
+        string path = Path.Combine(_folder, "courses", "ICS3U", "course_config.json");
+        var config = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        config["curriculum_folders"] = new System.Text.Json.Nodes.JsonArray(name);
+        File.WriteAllText(path, config.ToJsonString());
+    }
+
     private string Read(string relative) =>
         File.ReadAllText(Path.Combine(_folder, "courses", "ICS3U",
             relative.Replace('/', Path.DirectorySeparatorChar)));
@@ -529,10 +538,11 @@ public class ReDateTests : IDisposable
         Assert.Contains("createdSection1: 2026-09-08", Read("Setup/How Marks Work.md"));
     }
 
-    /// <summary>Key Links, what it points at, and the curriculum belong to the
-    /// start of the year, not to a lesson. The section's front page is not among
-    /// them, as on the mac: its own rule dates it once the classes are written.
-    /// MUST FAIL with the front page moved and counted (#1118 review, M1).</summary>
+    /// <summary>Key Links and what it points at belong to the start of the year,
+    /// not to a lesson. The section's front page is not among them, as on the mac:
+    /// its own rule dates it once the classes are written. Nor is a curriculum
+    /// page, even one Key Links points at (ruling 190). MUST FAIL with the front
+    /// page or a curriculum page moved and counted (#1118).</summary>
     [Fact]
     public void TheYearRoundPagesMoveToTheFirstDayOfClass()
     {
@@ -540,9 +550,10 @@ public class ReDateTests : IDisposable
         Class("Unit 1, Day 2", "2026-09-09");
         Write("section1/index.md", "draft: false\ncreated: 2025-08-01T07:00:00.000-0400", "# Most Recent Class");
         Write("section1/Key Links.md", "draft: false\ncreated: 2025-08-01T07:00:00.000-0400",
-              "- [[How Marks Work]]");
+              "- [[How Marks Work]]\n- [[A1.2]]");
         Material("Setup/How Marks Work.md", "2025-08-01");
         Material("Ontario Curriculum/A1.1.md", "2025-08-01");
+        Material("Ontario Curriculum/A1.2.md", "2025-08-01");
 
         var plan = Open().PlanReDate("ICS3U", 1, Block(),
             new[] { "Unit 1, Day 1", "Unit 1, Day 2" }, new[] { 1, 2 });
@@ -552,40 +563,40 @@ public class ReDateTests : IDisposable
         Assert.False(moved.ContainsKey("index"), "the front page is dated by its own rule, never by the plan");
         Assert.Equal(new DateOnly(2026, 10, 13), moved["Key Links"]);
         Assert.Equal(new DateOnly(2026, 10, 13), moved["How Marks Work"]);
-        Assert.Equal(new DateOnly(2026, 10, 13), moved["A1.1"]);
+        Assert.Equal(2, moved.Count);
     }
 
+    /// <summary>The plan says curriculum pages are left alone, and they are: one
+    /// a class links to, one reached through a page the class uses, one nothing
+    /// links to, and one in a folder the course only declares. None is planned,
+    /// none is written, and none is reported as a date problem: the build dates
+    /// them on the site (ruling 190, #1118). MUST FAIL with curriculum pages
+    /// among the year-round pages, brought by a class, or audited.</summary>
     [Fact]
-    public void ThePlanSaysCurriculumDatesWillNotShowOnTheSite()
+    public void AReDateLeavesCurriculumPagesAloneAsItsPlanSays()
     {
-        // What Windows does today, not a settled rule: whether a re-date
-        // changes the dates inside curriculum pages waits for Russell's ruling
-        // (#1118). The build dates most of them itself: a page no class reaches
-        // gets the first day of class, whatever its own date, and one a class
-        // links to directly gets that class's day. Only a page reached through
-        // another page keeps the date in the teacher's file on the site.
-        Class("Unit 1, Day 1", "2026-09-08");
-        Material("Ontario Curriculum/A1.1.md", "2025-08-01");
-        Material("Ontario Curriculum/A1.2.md", "2025-08-01");
+        Class("Unit 1, Day 1", "2026-09-08", "[[A1.1]] and [[Worksheet]]");
+        Material("Concepts/Worksheet.md", "2026-09-08", "[[A1.2]] and [[B1.1]]");
+        string[] curriculum =
+        {
+            "Ontario Curriculum/A1.1.md", "Ontario Curriculum/A1.2.md",
+            "Ontario Curriculum/A1.3.md", "Expectations/B1.1.md",
+        };
+        foreach (string page in curriculum) Material(page, "2025-08-01");
+        DeclareCurriculumFolder("Expectations");
+        var before = curriculum.ToDictionary(page => page, Read);
+        var workspace = Open();
 
-        var plan = Open().PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 1" }, new[] { 1 });
+        var plan = workspace.PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 1" }, new[] { 1 });
 
-        Assert.Equal(2, plan.CurriculumCount);
+        Assert.Equal(new[] { "Unit 1, Day 1", "Worksheet" }, plan.Changing.Select(each => each.Title).Order());
         Assert.Contains("Curriculum pages are left alone", plan.Describe());
-        // …and they are still re-dated in the teacher's files.
-        Assert.Contains(plan.Reference, r => r.Title == "A1.1" && r.New == new DateOnly(2026, 10, 13));
-    }
+        Assert.Empty(plan.Problems);
 
-    [Fact]
-    public void APlanWithNoCurriculumDoesNotMentionIt()
-    {
-        Class("Unit 1, Day 1", "2026-09-08");
-        Write("section1/index.md", "draft: false\ncreated: 2025-08-01T07:00:00.000-0400", "# Most Recent Class");
+        var result = workspace.ApplyReDate(plan);
 
-        var plan = Open().PlanReDate("ICS3U", 1, Block(), new[] { "Unit 1, Day 1" }, new[] { 1 });
-
-        Assert.Equal(0, plan.CurriculumCount);
-        Assert.DoesNotContain("curriculum pages", plan.Describe());
+        Assert.StartsWith("Re-dated 1 class and 1 page they use.", result.Message);
+        foreach (string page in curriculum) Assert.Equal(before[page], Read(page));
     }
 
     [Fact]

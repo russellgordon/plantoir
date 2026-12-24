@@ -423,8 +423,7 @@ public sealed partial class AssistWorkspace
 
     /// <summary>
     /// Year-round reference pages, which belong to the start of the year
-    /// rather than to any one lesson: Key Links, everything it points at, and
-    /// every curriculum page.
+    /// rather than to any one lesson: Key Links and everything it points at.
     ///
     /// A rollover moves the classes but leaves these behind on last year's
     /// dates, where they sort oddly and show up as stragglers in the date
@@ -435,11 +434,14 @@ public sealed partial class AssistWorkspace
     /// that Key Links points at) is never one of them, as on the mac: the front
     /// page's own rule dates it once the classes are written, so counting it
     /// here said a page had moved on every re-date of a section already right
-    /// (#1118).
+    /// (#1118). Nor is a curriculum page, even one Key Links points at: a
+    /// re-date leaves those alone, because the build dates them (ruling 190;
+    /// <c>class-planning.json</c>, <c>datingNonClassPages.curriculumPages</c>).
     /// </summary>
     private HashSet<string> ReferencePages(Course course, int section)
     {
         var reference = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var declared = course.Configuration.CurriculumFolders;
 
         string keyLinks = Path.Combine(course.SectionDirectory(section), KeyLinksFileName);
         if (File.Exists(keyLinks))
@@ -449,15 +451,13 @@ public sealed partial class AssistWorkspace
             {
                 foreach (var resolution in WikiLinks.Resolve(
                              WikiLinks.PageLinks(ReadPlanned(keyLinks)), course.DirectoryPath, section, keyLinks))
-                    if (resolution.Outcome == LinkOutcome.Resolved && !LinkGraph.IsLandingPage(resolution.Path!))
+                    if (resolution.Outcome == LinkOutcome.Resolved && !LinkGraph.IsLandingPage(resolution.Path!)
+                        && !IsCurriculum(course.DirectoryPath, Path.GetFullPath(resolution.Path!), declared))
                         reference.Add(Path.GetFullPath(resolution.Path!));
             }
             catch { }
         }
 
-        var declared = course.Configuration.CurriculumFolders;
-        foreach (string page in PagePaths.MarkdownPages(course.DirectoryPath, section))
-            if (IsCurriculum(course.DirectoryPath, page, declared)) reference.Add(Path.GetFullPath(page));
         return reference;
     }
 
@@ -2913,11 +2913,6 @@ public sealed partial class AssistWorkspace
             AllMeetings = timetable.Meetings.Select(meeting => meeting.Date).ToList(),
             Materials = materials,
             Reference = reference,
-            CurriculumCount = reference.Count(r =>
-            {
-                try { return PagePaths.IsCurriculum(course, PagePaths.ResolveInside(_folder, r.RelativePath)); }
-                catch { return false; }
-            }),
             NonTeachingDays = timetable.NonTeachingDays,
             UnusedMeetings = spareDates,
             Overflowing = Math.Max(0, numbered.Count - days.Count),
@@ -2992,6 +2987,7 @@ public sealed partial class AssistWorkspace
         var classPaths = new HashSet<string>(
             ClassPages(course, section).Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
         var spokenFor = new HashSet<string>(yearRound, StringComparer.OrdinalIgnoreCase);
+        var declared = course.Configuration.CurriculumFolders;
 
         foreach (var entry in classes)
         {
@@ -3005,10 +3001,11 @@ public sealed partial class AssistWorkspace
                 {
                     string page = Path.GetFullPath(target);
                     if (classPaths.Contains(page) || !seen.Add(page)) continue;
-                    // A page already spoken for, or a folder's landing page,
-                    // is not dated here but is still followed.
+                    // A page already spoken for, a folder's landing page or a
+                    // curriculum page is not dated here but is still followed.
                     queue.Enqueue(page);
                     if (LinkGraph.IsLandingPage(page) || !spokenFor.Add(page)) continue;
+                    if (IsCurriculum(course.DirectoryPath, page, declared)) continue;
                     if (!entry.InTheCall) continue;
 
                     DateOnly? current = DateOf(course, section, page);
@@ -3030,7 +3027,9 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// The date problems this re-date would LEAVE — audited against the new
     /// dates, not the current ones, so the teacher sees the world the change
-    /// would create rather than the one it replaces.
+    /// would create rather than the one it replaces. A curriculum page has no
+    /// date here: the plan leaves the file's alone and the build gives the site
+    /// its own, so last year's date in the file is not a problem (#1118).
     /// </summary>
     private List<string> ProblemsAfter(Course course, int section, IReadOnlyList<PlannedDate> dates, string tail)
     {
@@ -3041,10 +3040,11 @@ public sealed partial class AssistWorkspace
             catch { }
         }
 
+        var declared = course.Configuration.CurriculumFolders;
         DateOnly? Resolve(string path) =>
-            planned.TryGetValue(Path.GetFullPath(path), out var moved)
-                ? moved
-                : DateOf(course, section, path);
+            planned.TryGetValue(Path.GetFullPath(path), out var moved) ? moved
+            : IsCurriculum(course.DirectoryPath, Path.GetFullPath(path), declared) ? null
+            : DateOf(course, section, path);
 
         LinkGraph graph;
         try { graph = LinkGraph.Build(course, section); }

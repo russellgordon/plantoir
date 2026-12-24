@@ -529,7 +529,7 @@ needs the plain `[[Thread 2, Day 8]]` form.
 
 Pages listing folder contents in Quartz sort by date, and this toolchain
 [configures dates to mean *created*](06-quartz-customizations.md#c1-applied-on-first-build--full-rebuild)
-(from frontmatter, never from git). Two passes run on EVERY build, in the
+(from frontmatter, never from git). Four passes run on EVERY build, in the
 ALWAYS part of `build_section_site`, after the content has been copied and read
 for this section (`process_frontmatter` has already turned `createdSection<N>`
 into `created` in the build's copy):
@@ -537,11 +537,7 @@ into `created` in the build's copy):
 1. **Pages no class brings** — `_sync_non_class_pages_created`. Sidebar pages,
    Key Links, Curriculum pages and anything no class page links to, directly or
    through other pages, take the first class's date (`class-planning.json` → `datingNonClassPages`), in the
-   build's COPY only. (This section used to describe a "bump every curriculum
-   page up to the newest date". Nothing does that any more: measured
-   2026-09-24, `_is_in_curriculum_folder` is defined and called nowhere, and
-   curriculum pages get the first class's date from this pass like every other
-   page nothing links to.)
+   build's COPY only.
 2. **The front page and the pages a class links to directly** — `_date_pages_from_their_classes`
    (GitHub #275, #276, 2026-09-25). This one REWRITES THE TEACHER'S OWN FILES.
 
@@ -555,7 +551,16 @@ and tag page that sorts by date (62 pages and the sitemap on EXC2O section 1).
 This is not the rejected walk below: it gives the first day of class, never a
 class's date found through a page in between.
 
-3. **Any page still undated** — `_date_the_pages_still_undated`, last. A section
+3. **Curriculum pages no class dates** — `_date_curriculum_pages_no_class_brings`
+   (ruling 190, #1118, 2026-12-23), right after the second pass. The exception
+   to the paragraph above: a page in a curriculum folder (a folder the course
+   declares, or one named for the curriculum) that no visible, dated class links
+   to directly takes the first day of class even over a date of its own, however
+   it is reached. A re-date and a Roll Over leave curriculum pages alone because
+   the build dates them; before this, one reached only through another page went
+   on showing last year's date. The build's COPY only
+   (`datingNonClassPages.curriculumPages`).
+4. **Any page still undated** — `_date_the_pages_still_undated`, last. A section
    with no dated class, or a class page with no date: the build's copy takes the
    day the teacher last changed the page. `process_frontmatter` notes the
    modified time of the teacher's own file (`_vault_sources`);
@@ -644,7 +649,8 @@ Dockerfile over `/opt/quartz` with a `verify.sh` check against the image, and
     touched — the first pass writes the build's copy only.
   - **Reached only THROUGH such a link** (a hub page carrying `[[P#h|a]]`, and
     what it leads to) — likewise now reached, so it keeps its own date on the
-    site instead of the first class's; the file is not touched.
+    site instead of the first class's; the file is not touched. (Since #1118 a
+    curriculum page in either of these two places takes the first class's date.)
 
   The last two are the rule stated above ("a page reached only THROUGH another
   shared page … keeps its own date") applying to links it used to miss. It is
@@ -1196,9 +1202,9 @@ publishes and dates the ticked pages. The rule is shared Python, so Windows
 inherits it; the sheet and the writes are each app's.
 
 **The rule** (`_links_checklist_offer` in `build_site.py`; contract
-`class-planning.json` → `datingPagesAClassBrings.fromTheLinksChecklist`, 21
+`class-planning.json` → `datingPagesAClassBrings.fromTheLinksChecklist`, 23
 cases run by `scripts/test_links_checklist.py`). After the merge, the How I
-Teach sweep and BOTH date passes, from every VISIBLE, DATED class of the
+Teach sweep and the class and curriculum date passes, from every VISIBLE, DATED class of the
 section, links are followed up to TWO steps — by the #333 finding's own
 reader (path first, then name; a shared name lands on a hidden page only when
 every one is hidden). A link onto a class is not entered; a hidden class is
@@ -1212,14 +1218,14 @@ not walked from; the walk does not go through a folder index or Key Links.
   writes no date for it (`why: datedByTheBuild`). This is recorded as an
   exception to Russell's decision 4 (director's ruling N8): for those pages
   the build's rule wins even over "published before". Decision 4 governs
-  step-2 and other-group pages.
+  step-2 and other-group pages. A curriculum page the build did not date from
+  a class takes the first class's date (`why: datedAsTheFirstClass`), the day
+  its site shows (#1118).
 - **Linked from other pages** (`notReachedByAClass`): every other hidden page
-  a visible page, OR an offered page, links to — closed transitively, stopping
-  at class pages — so publishing everything ticked leaves no new dead link and
-  the checklist does not come back one layer at a time (Q8). Dated as the
+  a page students can see links to. Dated as the
   first class of the year (`datingNonClassPages`).
 - **Classes not yet published** (`class`): hidden classes such a link lands
-  on. Never walked through, never dated, never ticked by default (decision 1).
+  on. Never dated, never ticked by default (decision 1).
   A class ticked by the teacher is published the way the assistant's publish
   of that class would be (Q2): its own pages come with it, dated by that class,
   its date untouched. Where a page is both a row and brought by a ticked class,
@@ -1227,6 +1233,10 @@ not walked from; the walk does not go through a folder index or Key Links.
   (ruling F2). It does NOT repoint the front page (ruling F1): `apply` gained
   `repointsTheFrontPage`, false from the checklist only, and the sheet says so
   in one sentence when a class row is shown.
+- **Only what students can reach** (#991). In every group a page is offered
+  only when a page students can SEE links to it. One that only hidden pages
+  link is left out and joins the list once a page linking it is published, so
+  `dependsOn` is `[]` on every row the build writes.
 - **Ticking.** Everything in the two page groups starts ticked (decision 1),
   EXCEPT a page that a hidden class links directly while no visible class
   does: it starts unticked, saying which class uses it first ("first used in
@@ -1249,7 +1259,9 @@ not walked from; the walk does not go through a folder index or Key Links.
   `CalendarDay` exactly as the assistant's date moves do (ruling N9).
 - **Folder indexes and Key Links** can be offered (a hidden one is still a
   dead link) but are never given a date (`structuralNeverDated`).
-- **Rows that come under another row (#385).** A page no page students can
+- **Rows that come under another row (#385), as it was before #991.** The
+  build no longer offers such a page, so this is the record of why the key
+  and the apps' `followingARow` exist. A page no page students can
   see links, reached only through other offered pages, carries `dependsOn`:
   the offered, NON-class rows that link it, nearest to a visible page first
   (fewest offered pages between, a breadth-first count), then by place, never
