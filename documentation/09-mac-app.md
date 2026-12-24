@@ -13203,10 +13203,17 @@ restore has happened, and so does a whole course put back from Archived
 the replacement a restore archived comes back. Until #572 only a section's
 restore did.
 
-**Keep a Copy asks the shelf rule again when Replace is pressed**, as the
-wizard and the import already did (L4): if another window re-filed the old
-course meanwhile, `wording.notTheCourseInTheWay` is said and nothing is
-made or backed up.
+**The shelf is read from the disk at each press** (#1002 review,
+`ReferenceShelfStore.shelvedOnDisk`), never from the list the window last drew:
+a course deleted in the Finder since is not in the way, so nothing is asked, and
+one another window added is asked about.
+
+**All three doors ask the rule again when Replace is pressed** (L4,
+`replacing.twoAtOnce`): if the course in the way has gone, was renamed or
+re-filed, or is another folder of the same name (`NameIsTaken.folderNumber`, the
+file system's number), `wording.notTheCourseInTheWay` is said in the window that
+asked and nothing is made or backed up. Until this review the wizard and the
+import went on and made an ordinary new course when it had gone.
 
 The replacement takes the replaced course's folder name and so keeps its
 group, a group the teacher made included (#572's third piece; "Groups on the

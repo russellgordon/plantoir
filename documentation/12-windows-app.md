@@ -3020,11 +3020,11 @@ teacher. The store's code is in `Plantoir.Core/SharedMedia/`.
   by this rule. Windows replaces no reference course yet (#826); that piece
   reads one the same way when it comes (W10).
 - **785b-7** (`importing.wording.courseSectionsAndPages`;
-  `replacing.wording.beingReplacedValue`): built on Windows by its piece
+  `replacing.wording.alreadyThereValue`): built on Windows by its piece
   `2026-12-07-windows-no-backup-shows-a-size` (notes
   `windows-app/notes/785b-7-windows-no-backup-shows-a-size.md`): no backup
   size anywhere ("Backups: no size shown, and deleting several" below).
-  `replacing.wording.beingReplacedValue` ("{sections}, {pages}") reaches
+  `replacing.wording.alreadyThereValue` ("{sections}, {pages}") reaches
   Windows with #826.
 - **785b-8** (`backups.sharedMedia.sweepRunsWhen`): a picture leaves
   `courses\_backups\.shared-media\` only by `SharedMediaStore.Sweep()`, the

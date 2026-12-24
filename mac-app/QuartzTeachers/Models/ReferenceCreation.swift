@@ -145,6 +145,9 @@ enum ReferenceCreation {
         /// took the name after the wizard asked, or with no answer given.
         case onTheShelfAlready(ReferenceCourseRule.Trouble, sentence: String)
         case folderAlreadyExists(String)
+        /// Replace was answered about a course that is not the one in the way
+        /// any more (`replacing.twoAtOnce`).
+        case notTheCourseInTheWay(String)
         /// A replace met another replace of the same course (#899 night-5;
         /// Russell's words, round 6 Q1).
         case alreadyBeingReplaced(String)
@@ -162,6 +165,8 @@ enum ReferenceCreation {
                 return sentence
             case .folderAlreadyExists(let folderName):
                 return ReferenceCopier.Problem.folderAlreadyExists(folderName).errorDescription
+            case .notTheCourseInTheWay(let folderName):
+                return ReferenceReplaceWording.notTheCourseInTheWay(folder: folderName)
             case .alreadyBeingReplaced(let folderName):
                 return ReferenceReplaceWording.alreadyBeingReplaced(folder: folderName)
             case .couldNotBeMade(let code):
@@ -275,24 +280,31 @@ enum ReferenceCreation {
 
         // The shelf rule again, at the act. The teacher's answer is what lets
         // a course in past it: Keep Both, with a number of its own, or a
-        // replace, and only of the course the question was about.
+        // replace, and only of the course the question was about: when that is
+        // not the one in the way any more, nothing is made.
         var replacingFolder: String?
         var copyNumber: Int?
         if answer == .keepBoth {
             copyNumber = ReferenceCourseRule.copyNumberForAnArrival(ofCode: code, in: place, among: shelved)
-        } else if let trouble = ReferenceCourseRule.trouble(
-            placing: code, in: place, named: groupName, among: shelved
-        ) {
+        } else if case .replace(let askedFolder, let askedNumber) = answer {
             let inTheWay: ReferenceCourseRule.Shelved? = ReferenceCourseRule.courseInTheWay(
                 placing: code, in: place, among: shelved
             )
-            if let inTheWay, answer == .replace(folderName: inTheWay.folderName) {
-                replacingFolder = inTheWay.folderName
-            } else {
-                let problem: Problem = .onTheShelfAlready(trouble, sentence: trouble.sentence)
+            if !ReferenceReplacer.isStillInTheWay(
+                folderName: askedFolder, folderNumber: askedNumber,
+                inTheWayNow: inTheWay?.folderName, coursesDirectoryURL: coursesDirectoryURL
+            ) {
+                let problem: Problem = .notTheCourseInTheWay(askedFolder)
                 ReferenceCreation.noteNotMade(code: code, folderName: nil, because: problem)
                 throw problem
             }
+            replacingFolder = askedFolder
+        } else if let trouble = ReferenceCourseRule.trouble(
+            placing: code, in: place, named: groupName, among: shelved
+        ) {
+            let problem: Problem = .onTheShelfAlready(trouble, sentence: trouble.sentence)
+            ReferenceCreation.noteNotMade(code: code, folderName: nil, because: problem)
+            throw problem
         }
 
         var folderName: String = ReferenceCourseRule.proposedFolderName(
@@ -505,7 +517,9 @@ enum ReferenceCreation {
             schoolYear: staged.schoolYear,
             sectionCount: staged.sectionCount
         )
-        ActivityTrail.note(.courseCreatedForReference, ReferenceCreation.trailLine(for: made))
+        ActivityTrail.note(
+            .courseCreatedForReference, ReferenceCreation.trailLine(for: made, inGroup: prepared.madeGroupName)
+        )
         return made
     }
 

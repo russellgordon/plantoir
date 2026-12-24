@@ -184,11 +184,18 @@ struct ImportCoursesForReferenceSheet: View {
             // values are optional REMOVES the key, and "no year" is a year.
             years[course.id] = .some(schoolYear(for: course))
         }
+        // A sheet of one says nothing of the shelf beside its row, so the
+        // shelf is not read for it (it is read from the disk, and this is
+        // asked at every drawing).
+        var onTheShelf: [ReferenceCourseRule.Shelved] = []
+        if courses.count > 1 {
+            onTheShelf = workspace.shelvedReferenceCourses(on: today)
+        }
         return ImportCoursesForReferenceSheet.troubleByCourse(
             courses: courses,
             ticked: ticked,
             years: years,
-            onTheShelf: workspace.shelvedReferenceCourses(on: today)
+            onTheShelf: onTheShelf
         )
     }
 
@@ -271,15 +278,16 @@ struct ImportCoursesForReferenceSheet: View {
 
     /// What Import asks about before it starts: the course already there and
     /// the name the new one would have beside it, or nil. Only for an import
-    /// of ONE course (plan review M6), ticked and readable.
-    var takenName: ReferenceCourseRule.TakenName? {
+    /// of ONE course (plan review M6), ticked and readable. Read from the
+    /// disk, so asked only when a button is pressed.
+    func takenName(in coursesDirectoryURL: URL) -> ReferenceCourseRule.TakenName? {
         guard let request = requests.first else {
             return nil
         }
         return ReferenceCourseRule.takenName(
             placing: request.course.courseCode,
             in: ReferenceShelf.Place.forYear(request.schoolYear),
-            among: workspace.shelvedReferenceCourses(on: today),
+            among: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL, on: today),
             rowsInTheSheet: courses.count
         )
     }
@@ -338,7 +346,10 @@ struct ImportCoursesForReferenceSheet: View {
             startImporting(answer: answer)
         }
         // Why the course in one year was not replaced is not true of another.
-        .onChange(of: takenName) {
+        .onChange(of: schoolYears) {
+            replaceRefusal = nil
+        }
+        .onChange(of: ticked) {
             replaceRefusal = nil
         }
         .task {
@@ -946,20 +957,18 @@ struct ImportCoursesForReferenceSheet: View {
         guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
             return
         }
-        guard let taken = takenName else {
+        guard let taken = takenName(in: coursesDirectoryURL) else {
             startImporting()
             return
         }
         Task { @MainActor in
-            let asking: ReferenceReplacer.Asking = await ReferenceReplacer.question(
+            guard let question = await ReferenceReplacer.question(
                 about: taken, coursesDirectoryURL: coursesDirectoryURL
-            )
-            switch asking {
-            case .refused(let sentence):
-                replaceRefusal = sentence
-            case .ask(let question):
-                nameIsTaken = question
+            ) else {
+                startImporting()
+                return
             }
+            nameIsTaken = question
         }
     }
 
@@ -972,30 +981,33 @@ struct ImportCoursesForReferenceSheet: View {
         }
         let world: ReferenceReplacer.World = ReferenceReplacer.World(obsidianOpening: workspace.obsidianOpening)
         var replacing: String?
-        if case .replace(let folderName) = answer {
+        // The group as the question named it: a year, or the teacher's own
+        // name for the courses with none.
+        var replacedGroup: String = ""
+        if case .replace(let folderName, let folderNumber) = answer {
             // Before the import starts, so a teacher is not kept waiting for
             // a course that would then be refused.
             if let refusal = ReferenceReplacer.refusal(
-                toReplace: folderName, coursesDirectoryURL: coursesDirectoryURL, world: world
+                toReplace: folderName, folderNumber: folderNumber,
+                inTheWayNow: takenName(in: coursesDirectoryURL),
+                coursesDirectoryURL: coursesDirectoryURL, world: world
             ) {
-                replaceRefusal = refusal.localizedDescription
+                replaceRefusal = refusal
                 return
             }
             replacing = folderName
+            replacedGroup = ReferenceReplacer.groupLabel(
+                ofFolder: folderName, coursesDirectoryURL: coursesDirectoryURL
+            ) ?? ""
         }
         var chosen: [ReferenceImporter.Request] = requests
         if let answer, chosen.count == 1 {
             chosen[0].answer = answer
         }
-        var replacedGroup: String = SchoolYear.otherGroupName
-        if let year = chosen.first?.schoolYear {
-            replacedGroup = SchoolYear.label(forStartingYear: year)
-        }
-        var folderNames: [String] = []
-        for course in workspace.courses {
-            folderNames.append(course.code)
-        }
-        let shelved: [ReferenceCourseRule.Shelved] = workspace.shelvedReferenceCourses(on: today)
+        let folderNames: [String] = ReferenceShelfStore.folderNamesOnDisk(inCoursesDirectory: coursesDirectoryURL)
+        let shelved: [ReferenceCourseRule.Shelved] = ReferenceShelfStore.shelvedOnDisk(
+            inCoursesDirectory: coursesDirectoryURL, on: today
+        )
         stage = .copying
 
         run = Task { @MainActor in

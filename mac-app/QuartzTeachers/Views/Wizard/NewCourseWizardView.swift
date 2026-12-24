@@ -470,34 +470,31 @@ struct NewCourseWizardView: View {
     }
 
     /// The course on the shelf whose name a reference course of this code
-    /// would take, and the name it would have beside it, or nil.
-    var takenName: ReferenceCourseRule.TakenName? {
+    /// would take, and the name it would have beside it, or nil. Read from
+    /// the disk, so asked only when a button is pressed.
+    func takenName(in coursesDirectoryURL: URL) -> ReferenceCourseRule.TakenName? {
         if !makesAReferenceCourse {
             return nil
         }
         return ReferenceCourseRule.takenName(
             placing: courseCode,
             in: referencePlace,
-            among: workspace.shelvedReferenceCourses(on: today)
+            among: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL, on: today)
         )
     }
 
     /// Asks Keep Both, Stop or Replace, once Create Reference Course is
     /// pressed.
-    func askAboutTheTakenName(_ taken: ReferenceCourseRule.TakenName) {
-        guard let coursesDirectoryURL = workspace.coursesDirectoryURL else {
-            return
-        }
+    func askAboutTheTakenName(_ taken: ReferenceCourseRule.TakenName, in coursesDirectoryURL: URL) {
         Task { @MainActor in
-            let asking: ReferenceReplacer.Asking = await ReferenceReplacer.question(
+            guard let question = await ReferenceReplacer.question(
                 about: taken, coursesDirectoryURL: coursesDirectoryURL
-            )
-            switch asking {
-            case .refused(let sentence):
-                validationProblem = sentence
-            case .ask(let question):
-                nameIsTaken = question
+            ) else {
+                // It has gone since: pressed again, for the teacher.
+                startCreation()
+                return
             }
+            nameIsTaken = question
         }
     }
 
@@ -543,6 +540,7 @@ struct NewCourseWizardView: View {
                     prepopulatesExampleContent = true
                 }
                 keepsForReference = newValue
+                validationProblem = nil
             }
         )
     }
@@ -913,7 +911,7 @@ struct NewCourseWizardView: View {
             }
             // Why the course in one group was not replaced is not true of
             // another group, or of another code.
-            .onChange(of: takenName) {
+            .onChange(of: referencePlace) {
                 validationProblem = nil
             }
             // Resolves the anchor `CourseCodePickerView` published for the
@@ -1064,6 +1062,7 @@ struct NewCourseWizardView: View {
                 if let validationProblem {
                     StatusColour.blocking.sentence(validationProblem)
                         .font(.callout)
+                        .accessibilityIdentifier("createCourseProblem")
                 }
                 if let problem = creator.preparationProblem {
                     StatusColour.blocking.sentence(problem)
@@ -1756,6 +1755,10 @@ struct NewCourseWizardView: View {
             return
         }
         let wasAClub: Bool = isClubCourse
+        if makesAReferenceCourse {
+            // Why the course of the last code was not replaced.
+            validationProblem = nil
+        }
         courseCode = newCode
         // Typing invalidates an Escape-driven dismissal — a teacher who
         // closed the popup and kept typing should see it reopen against what
@@ -2136,19 +2139,23 @@ struct NewCourseWizardView: View {
             let world: ReferenceReplacer.World = ReferenceReplacer.World(
                 obsidianOpening: workspace.obsidianOpening
             )
-            if let taken = takenName, answer == nil {
-                askAboutTheTakenName(taken)
+            let coursesDirectoryURL: URL = workspaceURL.appendingPathComponent("courses")
+            let taken: ReferenceCourseRule.TakenName? = takenName(in: coursesDirectoryURL)
+            if let taken, answer == nil {
+                askAboutTheTakenName(taken, in: coursesDirectoryURL)
                 return
             }
-            if case .replace(let folderName) = answer,
+            if case .replace(let folderName, let folderNumber) = answer,
                let refusal = ReferenceReplacer.refusal(
                    toReplace: folderName,
-                   coursesDirectoryURL: workspaceURL.appendingPathComponent("courses"),
+                   folderNumber: folderNumber,
+                   inTheWayNow: taken,
+                   coursesDirectoryURL: coursesDirectoryURL,
                    world: world
                ) {
                 // Before the course is made, so a teacher is not kept waiting
                 // for one that would then be refused.
-                validationProblem = refusal.localizedDescription
+                validationProblem = refusal
                 return
             }
             let referenceName: String = NewCourseWizardView.nameToWrite(typed: courseName)
@@ -2158,8 +2165,8 @@ struct NewCourseWizardView: View {
                 configuration: buildConfigurationDictionary(code: code, name: referenceName),
                 schoolYear: referenceSchoolYear,
                 workspaceURL: workspaceURL,
-                existingFolderNames: courseFolderNamesHere,
-                shelved: workspace.shelvedReferenceCourses(on: today),
+                existingFolderNames: ReferenceShelfStore.folderNamesOnDisk(inCoursesDirectory: coursesDirectoryURL),
+                shelved: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL, on: today),
                 answer: answer,
                 replaceWorld: world,
                 madeGroupID: chosenReferenceGroup?.id
