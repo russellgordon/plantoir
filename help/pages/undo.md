@@ -145,9 +145,31 @@ alt: The question Plantoir asks after an Undo when a section's website still sho
 
 Plantoir does not ask after a Redo, or when more than one section's website is affected. Deploy each section when you want its website to match your course.
 
+## A page or folder named kept by Undo
+
+Now and then a page or a folder that Undo is putting back finds another in its place, written there by you or by another program. Undo writes over neither. It keeps one of the two beside the other, under a name that ends in (kept by Undo). A later one has a number after that.
+
+- It is a spare copy for you to look through, and its pages may be old ones.
+- It stays in your working folder only. Plantoir never puts it on a class website, with everything in it.
+- A folder kept this way is not offered under {{control:foldersWhoseWorkCountsForMarks}} in the course's settings, because its pages count for nothing.
+
 ## If it does not work
 
 - **Plantoir says a page has been changed since.** A page the action changed was edited after the action. Nothing is changed. The message then says:
   {{say:shared-rules#undo.wording.editUndoEarlierChangesGone}}
 - **Plantoir asks to close Obsidian.** Some actions rename or remove a course's folder when they are taken back. If that course is open in Obsidian, Plantoir asks to close Obsidian first. Cancel leaves everything as it is.
 - **Plantoir says a file could not be changed.** The message names the cause, such as a locked file or a full disk, and says what to do. Then choose {{menu:editUndo}} again.
+
+{{mac}}
+When one of your own pages is locked, the message names the page and says how to put that right:
+
+{{say:shared-rules#undo.wording.editUndoPageLocked ; action = Roll Over ; page = Unit 1, Day 3}}
+{{/mac}}
+
+{{windows}}
+When one of your own pages is read-only, the message names the page and says how to change that:
+
+{{say:shared-rules#undo.wording.editUndoPageReadOnlyOnWindows ; action = Roll Over ; page = Unit 1, Day 3}}
+{{/windows}}
+
+Redo says the same, with redo in place of undo. Plantoir never changes this on a page of yours for you.
