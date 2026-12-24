@@ -68,6 +68,7 @@ struct DeployingSettingsView: View {
                 LabeledContent("Cloudflare Account ID") {
                     TextField("", text: $settings.cloudflareAccountID, prompt: Text("32 letters and digits"))
                         .borderedTextField()
+                        .refusedEntry(DeployingSettingsView.problem(with: settings.cloudflareAccountID))
                         .accessibilityIdentifier("cloudflareAccountField")
                         .focused($accountFieldIsFocused)
                         .onSubmit {
@@ -92,7 +93,7 @@ struct DeployingSettingsView: View {
                 // Cloudflare has no reason to fill it in, and the course
                 // that needs one says so itself.
                 if let problem = DeployingSettingsView.problem(with: settings.cloudflareAccountID) {
-                    StatusColour.warning.sentence(problem)
+                    RefusedEntry.sentence(problem)
                         .font(.caption)
                         .accessibilityIdentifier("cloudflareAccountProblem")
                 }

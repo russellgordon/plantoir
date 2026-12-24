@@ -79,6 +79,7 @@ struct DeployTokenRows: View {
                 confirmTitle: DeployTokenWording.changeConfirm,
                 title: DeployTokenWording.filled(DeployTokenWording.changeTitle, ["service": service]),
                 problem: panel.sheetProblem,
+                problemIsTheAnswer: panel.sheetProblemIsTheToken,
                 isBusy: panel.isSaving,
                 busyMessage: DeployTokenWording.filled(DeployTokenWording.checkingNewToken, ["service": service]),
                 helpAnchor: DeployTokenWording.helpAnchor,

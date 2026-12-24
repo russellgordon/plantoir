@@ -236,9 +236,11 @@ final class MyProgressSettingsTests: XCTestCase {
                 XCTAssertNotNil(list.edit?.repeatedHeading, name)
                 list.type(try XCTUnwrap(one["typed"] as? String, name), in: course)
             case "goesAway":
-                list.closeTheEdit()
+                list.closeEveryRow()
+            case "switchOff":
+                list.finishTheRowBeingTyped()
             case "menuRemove":
-                list.removeFromTheRowMenu(Set(rows), from: course, autosave: nil)
+                list.removeFromTheRowMenu(Set(rows), from: course)
             case "plus":
                 list.add(to: course)
             case "menuRename":
@@ -255,10 +257,23 @@ final class MyProgressSettingsTests: XCTestCase {
             default:
                 XCTFail("not known: " + name)
             }
+            if let finished = one["finishes"] as? String {
+                list.type(finished, in: course)
+                list.endEdit(try XCTUnwrap(list.edit?.id, name))
+            }
             XCTAssertEqual(course.configuration.values[key] as? [String], one["after"] as? [String], name)
             XCTAssertEqual(list.selected, Set(try XCTUnwrap(one["selected"] as? [String])), name)
             XCTAssertEqual(list.edit?.text, one["nowTyping"] as? String, name)
-            XCTAssertEqual(list.edit?.repeatedHeading, one["marked"] as? String, name)
+            var marked: [String] = []
+            if let heading = one["marked"] as? String {
+                marked = [heading]
+            }
+            XCTAssertEqual(list.repeatedHeadings(for: course), marked, name)
+            var waiting: [String] = []
+            for row in list.openRows where row.id != list.edit?.id {
+                waiting.append(row.text)
+            }
+            XCTAssertEqual(waiting, one["waiting"] as? [String] ?? [], name)
         }
     }
 
@@ -667,55 +682,123 @@ final class MyProgressSettingsTests: XCTestCase {
         XCTAssertEqual(try stepCount(), steps + 1)
     }
 
-    /// Another row removed beside a marked one: that row goes, and what was
-    /// typed is dropped, so nothing of it is ever written.
-    func testRemovingAnotherRowBesideAMarkedOne() async throws {
+    /// The box of a row renamed to `heading`, left, and marked.
+    func leaveAMarkedRow(
+        renaming original: String, to heading: String, list: SuccessCriteriaHeadingsList, course: Course, host: TableHost
+    ) async throws {
+        list.rename(original, in: course)
+        try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
+        try type(heading, into: try XCTUnwrap(box(in: host.window.contentView)))
+        try await wait("the model has it", until: { return list.edit?.text == heading })
+        host.pump()
+        host.window.makeFirstResponder(nil)
+        try await wait("the row is marked", until: { return list.edit?.repeatedHeading != nil })
+        host.pump()
+    }
+
+    /// Ruling 207, 1a. Another row removed beside a marked one: only that
+    /// row goes, and it is written although the marked row is still open.
+    /// The row it repeats removed: what was typed is saved, a step of its own.
+    func testRemovingOtherRowsBesideAMarkedOne() async throws {
         let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
         course.configuration.successCriteriaHeadings = ["A", "B", "C"]
         let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
         let host: TableHost = host(course, list: list)
         defer { host.close() }
-        list.rename("A", in: course)
-        try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
-        try type("b", into: try XCTUnwrap(box(in: host.window.contentView)))
-        try await wait("the model has it", until: { return list.edit?.text == "b" })
-        host.pump()
+        let autosave: SettingsAutosave = session.autosave(for: course)
+        await autosave.untilEverythingIsWritten()
+        let steps: Int = try stepCount()
+        try await leaveAMarkedRow(renaming: "A", to: "b", list: list, course: course, host: host)
+
         host.select(row: 2, in: try XCTUnwrap(host.tables().first))
-        try await wait("the row is marked", until: { return list.edit?.repeatedHeading == "B" })
         host.pump()
         XCTAssertEqual(list.selected, ["C"])
         XCTAssertEqual(host.tables().first?.selectedRowIndexes, IndexSet(integer: 2))
         host.pressDelete()
         try await wait("the file has it", until: { return try headingsOnDisk(course) == ["A", "B"] })
-        XCTAssertNil(list.edit)
+        await autosave.untilEverythingIsWritten()
+        host.pump()
+        XCTAssertEqual(box(in: host.window.contentView)?.stringValue, "b", "what was typed is gone")
+        XCTAssertEqual(list.repeatedHeadings(for: course), ["B"])
+        XCTAssertEqual(try stepCount(), steps + 1)
+
+        host.select(row: 1, in: try XCTUnwrap(host.tables().first))
+        host.pump()
+        XCTAssertEqual(list.selected, ["B"])
+        host.pressDelete()
+        try await wait("the file has what was typed", until: { return try headingsOnDisk(course) == ["b"] })
+        await autosave.untilEverythingIsWritten()
+        host.pump()
+        XCTAssertNil(box(in: host.window.contentView))
+        XCTAssertEqual(list.selected, ["b"])
+        XCTAssertEqual(try stepCount(), steps + 3, "the removal and the new heading are a step each")
+        _ = UndoJournal(folderURL: listFolder).undoNewest(resolveRoot: { _ in self.root })
+        XCTAssertEqual(try headingsOnDisk(course), ["A"], "the new heading is undone first")
+        _ = UndoJournal(folderURL: listFolder).undoNewest(resolveRoot: { _ in self.root })
+        XCTAssertEqual(try headingsOnDisk(course), ["A", "B"], "then the removal")
     }
 
-    /// The switch turned off, and the window closed, with a row marked: what
-    /// was typed is dropped.
-    func testAMarkedRowIsDroppedWithTheSwitchAndWithTheWindow() async throws {
-        for windowCloses in [false, true] {
-            session = CourseSettingsSession()
-            let course: Course = try makeCourse(with: ["A", "B"], in: root.appendingPathComponent("Closes \(windowCloses)"))
-            let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
-            let host: TableHost = host(course, list: list)
-            defer { host.close() }
-            list.rename("A", in: course)
-            try await wait("the row has the keyboard", until: { return box(in: host.window.contentView)?.currentEditor() != nil })
-            try type("b", into: try XCTUnwrap(box(in: host.window.contentView)))
-            try await wait("the model has it", until: { return list.edit?.text == "b" })
-            host.window.makeFirstResponder(nil)
-            try await wait("the row is marked", until: { return list.edit?.repeatedHeading == "B" })
-            if windowCloses {
-                host.close()
-            } else {
-                course.configuration.includesMyProgress = false
-                try await wait("the row is closed", until: { return list.edit == nil })
-                host.pump()
-                XCTAssertNil(box(in: host.window.contentView))
-            }
-            await session.autosave(for: course).untilEverythingIsWritten()
-            XCTAssertEqual(try headingsOnDisk(course), ["A", "B"], "window closes: \(windowCloses)")
-        }
+    /// + with a row marked opens a second box, which has the keyboard; what
+    /// is typed there is saved while the first waits.
+    func testAddingBesideAMarkedRow() async throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.successCriteriaHeadings = ["A", "B"]
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        await session.autosave(for: course).untilEverythingIsWritten()
+        try await leaveAMarkedRow(renaming: "A", to: "b", list: list, course: course, host: host)
+        list.add(to: course)
+        try await wait("the new row has the keyboard", until: {
+            return boxWithTheKeyboard(in: host)?.stringValue == ""
+        })
+        try type("C", into: try XCTUnwrap(boxWithTheKeyboard(in: host)))
+        try await wait("the model has it", until: { return list.edit?.text == "C" })
+        host.pump()
+        XCTAssertEqual(try headingsOnDisk(course), ["A", "B"], "a keystroke is written")
+        host.window.makeFirstResponder(nil)
+        try await wait("the file has it", until: { return try headingsOnDisk(course) == ["A", "B", "C"] })
+        host.pump()
+        XCTAssertEqual(box(in: host.window.contentView)?.stringValue, "b")
+        XCTAssertEqual(list.repeatedHeadings(for: course), ["B"])
+    }
+
+    /// Two rows that take each other's place: the second is saved once the
+    /// first is.
+    func testAMarkedRowSavedLetsAnotherBeSaved() {
+        let course: Course = course([key: ["A", "B", "C"]])
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        list.rename("C", in: course)
+        list.type("a", in: course)
+        list.rename("A", in: course)
+        list.type("b", in: course)
+        list.finishTheRowBeingTyped()
+        XCTAssertEqual(list.repeatedHeadings(for: course), ["A", "B"])
+        list.removeFromTheRowMenu(["B"], from: course)
+        XCTAssertEqual(course.configuration.successCriteriaHeadings, ["a", "b"])
+        XCTAssertTrue(list.openRows.isEmpty)
+    }
+
+    /// The switch turned off and on with a row marked: grey with no box or
+    /// sentence, then marked as before. The window closed: dropped.
+    func testAMarkedRowWaitsForTheSwitchAndIsDroppedWithTheWindow() async throws {
+        let course: Course = try makeCourse(with: ["A", "B"], in: root.appendingPathComponent("Marked"))
+        let list: SuccessCriteriaHeadingsList = SuccessCriteriaHeadingsList()
+        let host: TableHost = host(course, list: list)
+        defer { host.close() }
+        try await leaveAMarkedRow(renaming: "A", to: "b", list: list, course: course, host: host)
+        course.configuration.includesMyProgress = false
+        try await wait("the box is gone", until: { return box(in: host.window.contentView) == nil })
+        XCTAssertEqual(list.edit?.text, "b")
+        course.configuration.includesMyProgress = true
+        try await wait("the box is back", until: { return box(in: host.window.contentView)?.stringValue == "b" })
+        host.pump()
+        XCTAssertNil(boxWithTheKeyboard(in: host), "the box took the keyboard from the switch")
+        XCTAssertEqual(list.repeatedHeadings(for: course), ["B"])
+
+        host.close()
+        await session.autosave(for: course).untilEverythingIsWritten()
+        XCTAssertEqual(try headingsOnDisk(course), ["A", "B"])
     }
 
     /// The sentence is under the list for as long as the row is marked, and

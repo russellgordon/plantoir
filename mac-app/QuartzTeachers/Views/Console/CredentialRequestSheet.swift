@@ -35,6 +35,10 @@ struct CredentialRequestSheet: View {
     /// console instead.
     var problem: String? = nil
 
+    /// Whether `problem` is about what was typed, so the box is marked, and
+    /// not that the service could not be asked or the answer not saved.
+    var problemIsTheAnswer: Bool = false
+
     /// True while the answer is being checked: the buttons wait and
     /// `busyMessage` says what is happening (#696).
     var isBusy: Bool = false
@@ -51,6 +55,11 @@ struct CredentialRequestSheet: View {
     @State var answer: String = ""
 
     // MARK: - Computed properties
+
+    /// Why what was typed is refused, for the box's mark.
+    var refusedAnswer: String? {
+        return problemIsTheAnswer && !isBusy ? problem : nil
+    }
 
     /// Whitespace either side of a pasted code is invisible and breaks the
     /// sign-in, so it never reaches the launcher.
@@ -102,6 +111,7 @@ struct CredentialRequestSheet: View {
                 if request.isSecret {
                     SecureField(request.fieldPlaceholder, text: $answer)
                         .borderedTextField()
+                        .refusedEntry(refusedAnswer)
                         .labelsHidden()
                         // Named by the label printed above it (#1012).
                         .accessibilityLabel(Text(request.fieldLabel))
@@ -112,6 +122,7 @@ struct CredentialRequestSheet: View {
                 } else {
                     TextField(request.fieldPlaceholder, text: $answer)
                         .borderedTextField()
+                        .refusedEntry(refusedAnswer)
                         .labelsHidden()
                         // Named by the label printed above it (#1012).
                         .accessibilityLabel(Text(request.fieldLabel))
@@ -132,7 +143,7 @@ struct CredentialRequestSheet: View {
                 }
                 .accessibilityIdentifier("credentialBusy")
             } else if let problem {
-                StatusColour.blocking.sentence(problem)
+                (problemIsTheAnswer ? RefusedEntry.sentence(problem) : StatusColour.blocking.sentence(problem))
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("credentialProblem")

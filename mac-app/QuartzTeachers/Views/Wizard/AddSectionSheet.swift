@@ -43,18 +43,33 @@ struct AddSectionSheet: View {
         return SectionAdder.entryProblem(entry, existing: existingSections, courseCode: course.displayCode)
     }
 
+    /// Why the number typed cannot be added, for the box's mark (#1154): not
+    /// a press of Add that failed, nor a remark about one that can be added.
+    var refusedNumber: String? {
+        if addProblem != nil || canAdd {
+            return nil
+        }
+        return entryProblem
+    }
+
     /// What kind of problem the line under the field is (#994): a press of
-    /// Add that failed, or a number that cannot be added, stops the teacher
-    /// (red); a remark about a number that can be added is a caution
+    /// Add that failed stops the teacher (red); a remark about a number that can be added is a caution
     /// (orange); nil when there is nothing to say.
     var entryProblemKind: StatusColour? {
         if entryProblem == nil {
             return nil
         }
-        if addProblem != nil || !canAdd {
+        if addProblem != nil {
             return .blocking
         }
         return .warning
+    }
+
+    var lineUnderTheBox: Text {
+        if let refusedNumber {
+            return RefusedEntry.sentence(refusedNumber)
+        }
+        return StatusColour.sentence(entryProblem ?? " ", wornAs: entryProblemKind)
     }
 
     var canAdd: Bool {
@@ -95,8 +110,8 @@ struct AddSectionSheet: View {
                 Text("Section number:")
                 TextField("", text: $entry)
                     .borderedTextField()
+                    .refusedEntry(refusedNumber)
                     .frame(width: 56)
-                    .multilineTextAlignment(.trailing)
                     .accessibilityLabel(Text(AccessibilityNames.sectionNumber))
                     .accessibilityIdentifier("addSectionNumberField")
                     .onChange(of: entry) {
@@ -126,7 +141,7 @@ struct AddSectionSheet: View {
 
             // The warning keeps a reserved line so the sheet does not jump
             // as it appears and disappears.
-            StatusColour.sentence(entryProblem ?? " ", wornAs: entryProblemKind)
+            lineUnderTheBox
                 .font(.caption)
                 .frame(minHeight: 26, alignment: .topLeading)
                 .accessibilityIdentifier("addSectionWarning")

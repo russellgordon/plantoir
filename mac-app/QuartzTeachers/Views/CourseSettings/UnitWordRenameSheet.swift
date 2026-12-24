@@ -93,6 +93,7 @@ struct UnitWordRenameSheet: View {
             LabeledContent(UnitWordRenameWording.fieldLabel) {
                 TextField("", text: $proposedWord, prompt: Text(ClassPageTerm.standard))
                     .borderedTextField()
+                    .refusedEntry(failure == nil && !isRenaming ? problem : nil)
                     .accessibilityIdentifier("unitWordRenameField")
                     .disabled(isRenaming)
                     .onChange(of: proposedWord) {
@@ -134,7 +135,8 @@ struct UnitWordRenameSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if let sentence = failure ?? problem {
-                StatusColour.blocking.sentence(sentence)
+                // A rename that failed is not the box's to correct.
+                (failure == nil ? RefusedEntry.sentence(sentence) : StatusColour.blocking.sentence(sentence))
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("unitWordRenameProblem")

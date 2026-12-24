@@ -1415,6 +1415,17 @@ class CourseConfiguration {
         return !domain.contains(" ") && domain.contains(".")
     }
 
+    /// Whether the custom domain box is marked with this in it: once the edit
+    /// has ended, whatever cannot be an address; while typing, only a space,
+    /// which no address has (`customDomainAtTheEndOfAnEdit.markedCases`).
+    static func customDomainIsMarked(typed: String, editHasEnded: Bool) -> Bool {
+        let domain: String = normalizedCustomDomain(typed)
+        if canBeAnAddress(domain) {
+            return false
+        }
+        return editHasEnded || domain.contains(" ")
+    }
+
     /// What the file holds once an edit of the course name has ended with
     /// `typed` in the field: exactly that, or nothing when it is empty or
     /// only spaces (`contracts/course-management.json` →

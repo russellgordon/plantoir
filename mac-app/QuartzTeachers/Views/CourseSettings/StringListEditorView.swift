@@ -108,6 +108,10 @@ struct StringListEditorView: View {
     /// reason showing rather than refusing after the fact.
     var renameProblem: ((_ oldName: String, _ newName: String, _ finishing: Bool) -> String?)? = nil
 
+    /// Whether what `renameProblem` says is about the course being busy, and
+    /// not about the name typed.
+    var courseIsBusy: () -> Bool = { return false }
+
     /// Asked once when the rename sheet opens, not on every keystroke: it
     /// touches the filesystem.
     var interruptedRenameTarget: ((_ oldName: String) -> String?)? = nil
@@ -458,10 +462,14 @@ struct StringListEditorView: View {
         // one a problem would otherwise name as under way.
         let isRenaming: Bool = renameRun.isRenaming
         let problem: String? = isRenaming ? nil : renameProblem?(item, proposedName, finishing)
+        // The mark is for the name typed. A rename that failed, or cannot
+        // begin while the course is busy, is not the box's to correct.
+        let nameProblem: String? = renameFailure == nil && !courseIsBusy() ? problem : nil
         let cancelIsDisabled: Bool = !renameRun.canBeHalted
         VStack(alignment: .leading, spacing: 12) {
             TextField("New name", text: $proposedName)
                 .borderedTextField()
+                .refusedEntry(nameProblem)
                 // Its placeholder's words (#1012): the sheet prints no
                 // label of its own.
                 .accessibilityLabel(Text("New name"))
@@ -475,7 +483,7 @@ struct StringListEditorView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let sentence = renameFailure ?? problem {
-                StatusColour.blocking.sentence(sentence)
+                (nameProblem == nil ? StatusColour.blocking.sentence(sentence) : RefusedEntry.sentence(sentence))
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("renameProblem")

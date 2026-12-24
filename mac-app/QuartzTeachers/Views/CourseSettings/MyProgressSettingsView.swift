@@ -93,7 +93,7 @@ struct SuccessCriteriaHeadingsTable: View {
         // from inside a cell (`StringListEditorView.nameTable`).
         let rows: [ListTableRow] = list.rows(for: course)
         let showsPlaceholders: Bool = list.showsPlaceholders(for: course)
-        let edit: SuccessCriteriaHeadingsList.Edit? = list.edit(in: course)
+        let openRows: [SuccessCriteriaHeadingsList.Edit] = list.openRows(in: course)
         // A disabled `Table` does not dim its text by itself.
         var textColour: Color = .primary
         if !isEnabled {
@@ -105,7 +105,7 @@ struct SuccessCriteriaHeadingsTable: View {
             Text(title)
                 .font(.headline)
             VStack(alignment: .leading, spacing: 0) {
-                table(rows: rows, textColour: textColour, showsPlaceholders: showsPlaceholders, edit: edit)
+                table(rows: rows, textColour: textColour, showsPlaceholders: showsPlaceholders, openRows: openRows)
                 ListAddRemoveFooter(
                     addLabel: "Add",
                     removeLabel: "Remove",
@@ -122,27 +122,30 @@ struct SuccessCriteriaHeadingsTable: View {
                     EmptyView()
                 }
             }
-            if let repeated = edit?.repeatedHeading {
-                StatusColour.blocking.sentence(CourseSettingsWording.myProgressHeadingRepeated(repeated))
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("problem-\(title)")
+            if isEnabled {
+                ForEach(list.repeatedHeadings(for: course), id: \.self) { (repeated: String) in
+                    RefusedEntry.sentence(CourseSettingsWording.myProgressHeadingRepeated(repeated))
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("problem-\(title)")
+                }
             }
         }
         .padding(.vertical, 4)
-        .onChange(of: edit?.repeatedHeading) { (_: String?, repeated: String?) in
-            // The sentence appears away from where VoiceOver is.
-            if let repeated {
-                PlanShareAnnouncer.say(CourseSettingsWording.myProgressHeadingRepeated(repeated))
-            }
+        .onAppear {
+            list.isShown(for: course, autosave: autosave)
+        }
+        .onChange(of: ObjectIdentifier(course)) {
+            list.isShown(for: course, autosave: autosave)
         }
         .onChange(of: isEnabled) { (_: Bool, isEnabledNow: Bool) in
-            // Nothing in a greyed list is typed in.
+            // Nothing in a greyed list is typed in. A marked row waits, and
+            // is marked again with the switch.
             if !isEnabledNow {
-                list.closeTheEdit()
+                list.finishTheRowBeingTyped()
             }
         }
-        .onChange(of: list.edit?.id) { (before: UUID?, now: UUID?) in
+        .onChange(of: list.rowBeingTyped?.id) { (before: UUID?, now: UUID?) in
             // The new row first, so that one is always held while typed in.
             if let now {
                 autosave?.editBegan(field: now, key: SuccessCriteriaHeadingsList.key)
@@ -152,10 +155,7 @@ struct SuccessCriteriaHeadingsTable: View {
             }
         }
         .onDisappear {
-            if let edit = list.edit {
-                list.closeTheEdit()
-                autosave?.fieldWasLeft(field: edit.id)
-            }
+            list.closeEveryRow()
         }
         .onChange(of: Shown(course: course, headings: course.configuration.successCriteriaHeadings)) {
             (before: Shown, after: Shown) in
@@ -170,13 +170,19 @@ struct SuccessCriteriaHeadingsTable: View {
     // MARK: - Functions
 
     func table(
-        rows: [ListTableRow], textColour: Color, showsPlaceholders: Bool, edit: SuccessCriteriaHeadingsList.Edit?
+        rows: [ListTableRow], textColour: Color, showsPlaceholders: Bool,
+        openRows: [SuccessCriteriaHeadingsList.Edit]
     ) -> some View {
         return Table(rows, selection: selection) {
             TableColumn(title) { (row: ListTableRow) in
-                if let edit, edit.rowID == row.id {
-                    SuccessCriteriaHeadingBox(title: title, course: course, list: list, edit: edit)
-                        .id(edit.id)
+                if let open = openRow(row, among: openRows) {
+                    if isEnabled {
+                        SuccessCriteriaHeadingBox(title: title, course: course, list: list, edit: open)
+                            .id(open.id)
+                    } else {
+                        Text(open.text)
+                            .foregroundStyle(textColour)
+                    }
                 } else {
                     Text(row.name)
                         .foregroundStyle(textColour)
@@ -200,7 +206,7 @@ struct SuccessCriteriaHeadingsTable: View {
                     Divider()
                 }
                 Button("Remove", role: .destructive) {
-                    list.removeFromTheRowMenu(headings, from: course, autosave: autosave)
+                    list.removeFromTheRowMenu(headings, from: course)
                 }
             }
         } primaryAction: { (ids: Set<String>) in
@@ -211,14 +217,25 @@ struct SuccessCriteriaHeadingsTable: View {
             }
         }
         .onDeleteCommand {
-            // Delete does what − does. While a row is typed in it is the
-            // text's, unless another row was chosen beside a marked one.
-            if isEnabled && (edit == nil || !list.selected.isEmpty) && list.canRemove(from: course) {
+            // Delete does what − does, but in an open row it is the text's.
+            if isEnabled && !list.selected.isEmpty && list.canRemove(from: course) {
                 list.removeSelected(from: course)
             }
         }
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier("table-\(title)")
+    }
+
+    /// The open row this row of the table is, or nil.
+    func openRow(
+        _ row: ListTableRow, among openRows: [SuccessCriteriaHeadingsList.Edit]
+    ) -> SuccessCriteriaHeadingsList.Edit? {
+        for open in openRows {
+            if open.rowID == row.id {
+                return open
+            }
+        }
+        return nil
     }
 }
 
@@ -247,11 +264,10 @@ struct SuccessCriteriaHeadingBox: View {
 
     // MARK: - Computed properties
 
-    /// The sentence under the list, for VoiceOver on the box; empty when the
-    /// row is not marked.
-    var whatIsWrong: String {
+    /// The sentence under the list, or nil when the row is not marked.
+    var whatIsWrong: String? {
         guard let repeated = edit.repeatedHeading else {
-            return ""
+            return nil
         }
         return CourseSettingsWording.myProgressHeadingRepeated(repeated)
     }
@@ -262,41 +278,36 @@ struct SuccessCriteriaHeadingBox: View {
         TextField(
             title,
             text: Binding(
-                get: { return list.edit?.text ?? edit.text },
-                set: { (text: String) in list.type(text, in: course) }
+                // Asked of the list, not of `edit`: straight after a keystroke
+                // the box asks again, before it is drawn again.
+                get: { return list.text(ofRow: edit.id) ?? edit.text },
+                set: { (text: String) in list.type(text, inRow: edit.id, in: course) }
             )
         )
         .labelsHidden()
         .borderedTextField()
-        .overlay(alignment: .trailing) {
-            if edit.repeatedHeading != nil {
-                // `color`, not `style`: the box stays white in a selected row.
-                Image(systemName: StatusColour.blocking.filledSymbolName)
-                    .foregroundStyle(StatusColour.blocking.color)
-                    .padding(.trailing, 6)
-                    .allowsHitTesting(false)
-                    // The box says the sentence.
-                    .accessibilityHidden(true)
-            }
-        }
+        .refusedEntry(whatIsWrong)
         .padding(.vertical, -SuccessCriteriaHeadingBox.spaceAroundARowsText)
         .focused($hasTheKeyboard)
         .onSubmit {
             list.endEdit(edit.id)
         }
         .onExitCommand {
-            list.cancelEdit(in: course)
+            list.cancelEdit(edit.id, in: course)
         }
         .background(WindowAccessor { (_: NSWindow) in
-            takeTheKeyboard()
+            if edit.takesTheKeyboard {
+                takeTheKeyboard()
+            }
         })
         .onChange(of: hasTheKeyboard) { (hadIt: Bool, hasItNow: Bool) in
             if hadIt && !hasItNow {
                 endTheEditOnceTheClickIsOver()
+            } else if hasItNow && !hadIt {
+                chooseTheRowOnceTheClickIsOver()
             }
         }
         .accessibilityLabel(Text(title))
-        .accessibilityHint(Text(whatIsWrong))
         .accessibilityIdentifier("editing-\(title)")
     }
 
@@ -325,6 +336,18 @@ struct SuccessCriteriaHeadingBox: View {
         RunLoop.main.perform(inModes: [.default]) {
             MainActor.assumeIsolated {
                 list.endEdit(endedEdit)
+            }
+        }
+    }
+
+    /// A click in a marked row's box highlights that row, once the table has
+    /// finished with the click (`endTheEditOnceTheClickIsOver`).
+    func chooseTheRowOnceTheClickIsOver() {
+        let list: SuccessCriteriaHeadingsList = list
+        let chosen: UUID = edit.id
+        RunLoop.main.perform(inModes: [.default]) {
+            MainActor.assumeIsolated {
+                list.boxTookTheKeyboard(chosen)
             }
         }
     }

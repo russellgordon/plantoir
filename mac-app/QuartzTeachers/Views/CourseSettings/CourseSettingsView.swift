@@ -240,6 +240,9 @@ struct CourseSettingsView: View {
                                 oldName, to: newName, scope: .shared, finishing: finishing
                             )
                         },
+                        courseIsBusy: {
+                            return whyAFolderRenameWaits() != nil
+                        },
                         interruptedRenameTarget: { oldName in
                             return SpecialFolderRenamer.interruptedRenameTarget(
                                 from: oldName, scope: .shared,
@@ -307,6 +310,9 @@ struct CourseSettingsView: View {
                             return folderRenameProblem(
                                 oldName, to: newName, scope: .perSection, finishing: finishing
                             )
+                        },
+                        courseIsBusy: {
+                            return whyAFolderRenameWaits() != nil
                         },
                         interruptedRenameTarget: { oldName in
                             return SpecialFolderRenamer.interruptedRenameTarget(
@@ -383,7 +389,9 @@ struct CourseSettingsView: View {
                     FormSectionHeader("Sidebar Visibility")
                 }
 
-                ChosenSectionSettingsView(configuration: configuration, session: settingsSession)
+                ChosenSectionSettingsView(
+                    configuration: configuration, session: settingsSession, settingsFile: course.configFileURL
+                )
             }
             .formStyle(.grouped)
 
@@ -1166,23 +1174,9 @@ struct CourseSettingsView: View {
 
     // MARK: - Renaming a folder
 
-    /// Why this folder cannot take that name, or nil when it can.
-    ///
-    /// The names it is checked against are the ones in its OWN scope. A shared
-    /// folder and a per-section folder may legitimately share a name — they
-    /// live in different places on disk, and `discover_shared_items` and
-    /// `discover_section_items` scan for them separately — so checking both
-    /// lists would refuse a rename that is perfectly fine.
-    func folderRenameProblem(
-        _ oldName: String, to newName: String, scope: FolderScope, finishing: Bool = false
-    ) -> String? {
-        let namesInScope: [String]
-        switch scope {
-        case .shared:
-            namesInScope = course.configuration.sharedFolders
-        case .perSection:
-            namesInScope = course.configuration.perSectionFolders
-        }
+    /// Why no folder of this course can be renamed now, whatever name is
+    /// typed, or nil.
+    func whyAFolderRenameWaits() -> String? {
         // A rename of this course under way in any window (#899 U4b): the
         // sheet's Rename is disabled, and says why.
         if course.isRenamingAFolder {
@@ -1201,6 +1195,29 @@ struct CourseSettingsView: View {
         // seven's review, L1).
         if CourseActivity.courseIsBeingCopied(folderPath: course.workingFolderPath, courseCode: course.code) {
             return AssistWording.courseIsBeingCopiedFromTheMenu(course: course.displayCode)
+        }
+        return nil
+    }
+
+    /// Why this folder cannot take that name, or nil when it can.
+    ///
+    /// The names it is checked against are the ones in its OWN scope. A shared
+    /// folder and a per-section folder may legitimately share a name — they
+    /// live in different places on disk, and `discover_shared_items` and
+    /// `discover_section_items` scan for them separately — so checking both
+    /// lists would refuse a rename that is perfectly fine.
+    func folderRenameProblem(
+        _ oldName: String, to newName: String, scope: FolderScope, finishing: Bool = false
+    ) -> String? {
+        let namesInScope: [String]
+        switch scope {
+        case .shared:
+            namesInScope = course.configuration.sharedFolders
+        case .perSection:
+            namesInScope = course.configuration.perSectionFolders
+        }
+        if let whyItWaits = whyAFolderRenameWaits() {
+            return whyItWaits
         }
         // `finishing` is settled once when the sheet opens, not here: it
         // touches the filesystem, and this runs on every keystroke.

@@ -54,6 +54,10 @@ enum CourseSettingsWording {
         return myProgressHeadingRepeated.replacingOccurrences(of: "{heading}", with: heading)
     }
 
+    /// Under a custom domain box that holds what cannot be an address.
+    nonisolated static let customDomainNotPossible: String =
+        "A custom domain looks like ics3u.yourschool.ca, with no spaces."
+
     // MARK: Printing (#454) - Course Settings' Printing section
 
     nonisolated static let printingHeader: String = "Printing"
