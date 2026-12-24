@@ -59,5 +59,5 @@ Nothing has been sent to students by these steps. Hiding a page changes your cou
 
 ## If it does not work
 
-- **A page was not put back.** Undo leaves alone a page that has been edited since the change, and says so.
-- **The section had already been deployed.** Undo does not change a website that students can already see. Deploy the section again when you want that website to match.
+- **The Undo item is greyed.** The page has been edited since you hid it. Undo never takes away your later work. Publish the page again with {{menu:publishPages}}.
+- **The section had already been deployed.** Undo changes your course, not a website that is already deployed. Take back the deploy first, or deploy the section again. See [Undo and redo](page:undo).

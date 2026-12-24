@@ -56,6 +56,8 @@ alt: Two curriculum maps on the class website, one for each ticked folder.
 
 A lesson is linked to an expectation of the second set in the same way as the first. The lesson's page shows the expectation's page by its name. A lesson may link to expectations from both folders.
 
+The course's setting for how a curriculum connection looks, listed in full or folded into a box, applies to both sets.
+
 {{assistant}}
 [Curriculum expectations and the coverage map](page:coverage) has the steps, and says which pages count.
 {{/assistant}}

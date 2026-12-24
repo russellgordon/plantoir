@@ -16,10 +16,14 @@ from . import BOOK_TITLE, CONTENTS_ANCHOR, LANGUAGE_TAG
 from .frontmatter import read_front_matter
 from .markdown import continues_steps, parse_body, split_inline, step_sequence, walk_blocks
 from .problems import HelpError, Problems
-from .tokens import MACHINE_TOKEN, Registries, fill_machine, read_json
+from .tokens import Registries, fill_machine, read_json, split_fills
 from .words import WordRules
 
 CONTENTS_FILE = "index.html"
+# The forms Help is built in. An outline page may carry `platforms`, a list of
+# the forms it is in; without it, it is in all of them (#1007). The Windows
+# form is not built yet (#886): its pages are rendered only to be checked.
+FORMS = ("mac", "web", "windows")
 INTRO_PAGE = "index"
 
 
@@ -57,6 +61,25 @@ class Page:
         return self.entry.get("indexed", True) is True
 
     @property
+    def platforms(self) -> List[str]:
+        """The forms this page is in; checks.py refuses a value that is not one."""
+        written: Any = self.entry.get("platforms")
+        if not isinstance(written, list):
+            return list(FORMS)
+        return written
+
+    def in_form(self, form: str) -> bool:
+        return form in self.platforms
+
+    @property
+    def words_platform(self) -> str:
+        """Whose menus, labels and {{machine}} the page's own passages use:
+        Windows' for a page that is for Windows and not for the Mac."""
+        if self.in_form("windows") and not self.in_form("mac"):
+            return "windows"
+        return "mac"
+
+    @property
     def scene_ids(self) -> List[str]:
         return list(self.entry.get("sceneIds", []))
 
@@ -65,7 +88,7 @@ class Page:
         if self.is_stub:
             return self.question
         # The Mac book and the web copy are the only forms today (tokens.py).
-        return fill_machine(str(self.fields.get("description", "")), "mac")
+        return fill_machine(str(self.fields.get("description", "")), self.words_platform)
 
     @property
     def keywords(self) -> List[str]:
@@ -179,6 +202,15 @@ def webp_size(path: Path) -> Tuple[int, int]:
 
 # MARK: the page renderer
 
+def pages_in_form(source: HelpSource, form: str) -> Set[str]:
+    """The ids of the pages whose outline entry puts them in a form."""
+    ids: Set[str] = set()
+    for page in source.pages:
+        if page.in_form(form):
+            ids.add(page.id)
+    return ids
+
+
 def slug(text: str) -> str:
     lowered: str = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     if lowered == "":
@@ -187,7 +219,8 @@ def slug(text: str) -> str:
 
 
 class PageRenderer:
-    """Renders pages for one form: "mac" (the Help book) or "web"."""
+    """Renders pages for one form: "mac" (the Help book) or "web". The form
+    "windows" only checks the Windows-only pages today (build_help.py)."""
 
     def __init__(self, source: HelpSource, form: str, included_ids: Set[str]) -> None:
         self.source = source
@@ -237,6 +270,7 @@ class PageRenderer:
             elif kind == "code":
                 parts.append("<code>" + html.escape(str(value), quote=False) + "</code>")
             elif kind == "token":
+                self.check_fill_words(str(value), page, line)
                 parts.append(self.registries.render_inline(str(value), platform, file, line, self.problems))
             elif kind == "bold":
                 parts.append("<strong>" + self.inline(str(value), page, line, platform) + "</strong>")
@@ -247,6 +281,18 @@ class PageRenderer:
                 parts.append(self.link(words, target, page, line, platform))
         return "".join(parts)
 
+    def check_fill_words(self, token: str, page: Page, line: int) -> None:
+        """A say token's fills are the page's own words inside the app's
+        sentence, so they meet the page's word rules (#1007)."""
+        if not token.startswith("say:"):
+            return
+        file: str = self.source.page_file_label(page)
+        _reference, fills = split_fills(token)
+        for name, words in fills:
+            self.source.words.check(page.id, file, line, words, self.problems)
+            if re.search(r"\bMac\b", words) is not None:
+                self.problems.fail(file, line, "fills {" + name + "} with words that say \"Mac\": the page is built for Windows too (#898)")
+
     def link(self, words: str, target: str, page: Page, line: int, platform: str) -> str:
         file: str = self.source.page_file_label(page)
         inner: str = self.inline(words, page, line, platform)
@@ -254,6 +300,9 @@ class PageRenderer:
             page_id: str = target[5:]
             if page_id not in self.source.pages_by_id:
                 self.problems.fail(file, line, "links to page:" + page_id + ", which is not in help/outline.json")
+                return inner
+            if not self.source.pages_by_id[page_id].in_form(self.form):
+                # Not a page of this form: checks.py refuses the link wherever this form shows it.
                 return inner
             if page_id not in self.included_ids:
                 # Left out of this form (the assistant section on the web): the words stay, the link goes,
@@ -274,6 +323,8 @@ class PageRenderer:
 
     def shown_runs(self) -> Tuple[str, ...]:
         """The runs this form shows a reader (hidden Windows runs excluded)."""
+        if self.form == "windows":
+            return ("windows", "assistant")
         if self.form == "mac" or self.registries.assistant_on_the_web:
             return ("mac", "assistant")
         return ("mac",)
@@ -356,19 +407,19 @@ class PageRenderer:
                 run_platform: str = block["platform"]
                 inner_output: List[str] = []
                 if run_platform == "assistant":
-                    # Kept in the Mac book; on the web only once the switch is on (#804).
-                    if self.form == "mac":
+                    # Kept in the apps' Help; on the web only once the switch is on (#804).
+                    if self.form != "web":
                         self._render_blocks(block["children"], page, platform, page_has_windows, inner_output, heading_ids)
                         output.extend(inner_output)
                     elif self.registries.assistant_on_the_web:
                         self._render_blocks(block["children"], page, platform, page_has_windows, inner_output, heading_ids)
                         output.append('<div data-assistant="true">\n' + "\n".join(inner_output) + "\n</div>")
                     continue
-                if self.form == "mac":
-                    if run_platform == "mac":
-                        self._render_blocks(block["children"], page, "mac", page_has_windows, inner_output, heading_ids)
+                if self.form != "web":
+                    if run_platform == self.form:
+                        self._render_blocks(block["children"], page, run_platform, page_has_windows, inner_output, heading_ids)
                         output.extend(inner_output)
-                    else:
+                    elif run_platform == "windows":
                         # Not shown in the Mac book; rendered only to check its tokens.
                         PageRenderer(self.source, "web", self.included_ids)._render_blocks(
                             block["children"], page, "windows", page_has_windows, inner_output, set()
@@ -558,7 +609,7 @@ class PageRenderer:
             parts.append('<p class="question">' + html.escape(page.question) + "</p>")
             parts.append('<div class="being-written" role="note"><p>' + html.escape(self.source.interface["stubSentence"]) + "</p></div>")
         else:
-            parts.append(self.blocks(page.blocks, page, "mac", self.page_has_windows(page)))
+            parts.append(self.blocks(page.blocks, page, page.words_platform, self.page_has_windows(page)))
             facts_line: str = self.facts_checked_html(page)
             if facts_line != "":
                 self.scan_web(facts_line, page, 1)

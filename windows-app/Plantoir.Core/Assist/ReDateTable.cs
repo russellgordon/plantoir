@@ -17,13 +17,21 @@ namespace Plantoir.Core.Assist;
 /// sent beside the card, under <see cref="AssistToolAnswer.ReDateTableKey"/>,
 /// from the menu's server only, as <see cref="PlanTable"/> is: the window
 /// never reads it back out of the card's text.
+/// <para>Make Room for Classes… is the same table (#1151, <see cref="InsertPlan.Tabulate"/>;
+/// <c>class-planning.json</c> → <c>insertion.table</c>) with
+/// <paramref name="SaysWhatChanges"/>: its last column is headed What changes, not Why.</para>
 /// </remarks>
-public sealed record ReDateTable(IReadOnlyList<string> Sentences, IReadOnlyList<ReDateTable.Row> Rows, string Note)
+/// <param name="Note">The grey sentence under the table, or empty for none.</param>
+public sealed record ReDateTable(IReadOnlyList<string> Sentences, IReadOnlyList<ReDateTable.Row> Rows, string Note,
+                                 bool SaysWhatChanges = false)
 {
     /// <summary>One page. <paramref name="Position"/> is its place in the order the table opens in, which sorting falls back on.</summary>
     /// <param name="DateNow">Its date, or <see cref="AssistWording.MenuNoDateNow"/>.</param>
-    /// <param name="Why">Empty for a class with a date of its own.</param>
+    /// <param name="Why">The last column's cell: empty for a class with a date of its own, and for a page Make Room only moves.</param>
     public sealed record Row(int Position, string Title, string DateNow, string NewDate, string Why);
+
+    /// <summary>The heading of the last column.</summary>
+    public string LastHeading => SaysWhatChanges ? AssistWording.MenuPlanChangeColumn : AssistWording.MenuWhyColumn;
 
     /// <summary>The table as it travels in <c>_meta</c>, its rows in the order it opens in.</summary>
     public JsonObject ToJson()
@@ -38,7 +46,7 @@ public sealed record ReDateTable(IReadOnlyList<string> Sentences, IReadOnlyList<
                 ["title"] = row.Title, ["dateNow"] = row.DateNow, ["newDate"] = row.NewDate, ["why"] = row.Why,
             });
         }
-        return new JsonObject { ["sentences"] = sentences, ["rows"] = rows, ["note"] = Note };
+        return new JsonObject { ["sentences"] = sentences, ["rows"] = rows, ["note"] = Note, ["saysWhatChanges"] = SaysWhatChanges };
     }
 
     /// <summary>The table back out of a <c>_meta</c> value, or null when it is missing or not this shape: the dialog then shows the text card.</summary>
@@ -64,7 +72,7 @@ public sealed record ReDateTable(IReadOnlyList<string> Sentences, IReadOnlyList<
                     return null;
                 rows.Add(new Row(rows.Count, title, dateNow, newDate, why));
             }
-            return new ReDateTable(sentences, rows, note);
+            return new ReDateTable(sentences, rows, note, value["saysWhatChanges"]?.GetValue<bool>() == true);
         }
         catch (Exception error) when (error is InvalidOperationException or FormatException)
         {
@@ -74,7 +82,7 @@ public sealed record ReDateTable(IReadOnlyList<string> Sentences, IReadOnlyList<
 
     // Records compare lists by reference; Try Again compares two plans by content.
     public bool Equals(ReDateTable? other) =>
-        other is not null && Note == other.Note
+        other is not null && Note == other.Note && SaysWhatChanges == other.SaysWhatChanges
         && Sentences.SequenceEqual(other.Sentences) && Rows.SequenceEqual(other.Rows);
 
     public override int GetHashCode() => HashCode.Combine(Note, Sentences.Count, Rows.Count);

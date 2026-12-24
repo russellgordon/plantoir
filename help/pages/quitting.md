@@ -30,12 +30,16 @@ When you choose {{menu:plantoirQuitPlantoir}} ({{key:plantoirQuitPlantoir}}), Pl
 - saving a copy of a course.
 
 {{assistant}}
-It also asks while it is sharing a course's unit plans, changing the password for the plans, or stopping the sharing.
+It also asks while it is sharing a course's unit plans, changing the password for the plans, or stopping the sharing. It asks while it is setting up an assistant's command-line tool as well.
 {{/assistant}}
 
 ## What the question says
 
-The question says that Plantoir is still at work and names the work, for example deploying a section, with the section and the course named. When more than one thing is running, the question lists each one, and what happens to it if you quit.
+The question has two forms. Which one you see depends on how many kinds of work are running.
+
+### One kind of work
+
+The question says that Plantoir is still at work and names the work, for example deploying a section, with the section and the course named. When several sections are deploying, it gives their number.
 
 Under that, it says what quitting now could leave unfinished.
 
@@ -55,7 +59,35 @@ For unit plans, the message names what each kind of work could leave:
 - Stopping the sharing: the plans' address could still be working. Stop the sharing again.
 
 See [Share a unit plan with a colleague](page:share-plan).
+
+While an assistant's tool is being set up, the message is:
+
+{{say:shared-rules#quittingWhileWorkIsUnderWay.whileAnAssistantIsSetUp.words.message}}
 {{/assistant}}
+
+### Two or more kinds of work
+
+When two or more kinds of work are running, such as a deploy and a preview being made, the question is a short list. Its title is:
+
+{{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.severalThingsTitle}}
+
+Under the words {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.severalThingsMessage}} there is a row for each kind of work. The row names the work, and beside it says what quitting would do to that work:
+
+- A deploy: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.deploys.ifYouQuit}}
+- A preview being made: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.previews.ifYouQuit}}
+- A copy of a course being saved: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.copies.ifYouQuit}}
+
+{{assistant}}
+- Unit plans being shared: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuit}}
+- Unit plans being shared, near the end: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.shares.ifYouQuitPastTakingBack}}
+- A password for the plans being changed: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.passwordChanges.ifYouQuit}}
+- The sharing being stopped: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.stops.ifYouQuit}}
+- An assistant's tool being set up: {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.rows.setUps.ifYouQuit}}
+{{/assistant}}
+
+Several things of one kind share a row. Two sections deploying at once, with nothing else running, are one kind of work, so the first form is shown.
+
+The buttons are the same in both forms.
 
 ## Cancel or Quit Anyway
 
@@ -69,6 +101,7 @@ Neither button is chosen by pressing Return, so a question you have not read is 
 - **A preview that is only open.** Quitting stops Plantoir's previews, as {{control:stopPreview}} does.
 - **Work that belongs to another program.** A scheduled deploy, or a command typed in Terminal, is not Plantoir's to ask about.
 - **When the {{machine}} is logging out, restarting or shutting down.** Plantoir never holds the {{machine}} up with a question.
+- **{{menu:getReadyForStartOfYear}}.** Plantoir finishes it, then quits.
 - **An update.** An update never stops you from quitting. See [Updating Plantoir](page:updates).
 
 {{assistant}}

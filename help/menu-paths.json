@@ -237,6 +237,42 @@
    "mac": "Edit \u25b8 Redo",
    "windows": null,
    "system": true
+  },
+  "changeDeployTime": {
+   "mac": "Section \u25b8 Change Deploy Time\u2026",
+   "windows": null
+  },
+  "stopShowingDeployedFolder": {
+   "mac": "Section \u25b8 Stop Showing Deployed Folder",
+   "windows": null
+  },
+  "courseReviseWith": {
+   "mac": "Course \u25b8 Revise With",
+   "windows": null
+  },
+  "sectionReviseWith": {
+   "mac": "Section \u25b8 Revise With",
+   "windows": null
+  },
+  "sectionReviseWithSetUpAnAssistant": {
+   "mac": "Section \u25b8 Revise With \u25b8 Set Up an Assistant\u2026",
+   "windows": null
+  },
+  "courseShowInFinder": {
+   "mac": "Course \u25b8 Show in Finder",
+   "windows": null
+  },
+  "courseNewTerminalAtFolder": {
+   "mac": "Course \u25b8 New Terminal at Folder",
+   "windows": null
+  },
+  "sectionShowInFinder": {
+   "mac": "Section \u25b8 Show in Finder",
+   "windows": null
+  },
+  "sectionNewTerminalAtFolder": {
+   "mac": "Section \u25b8 New Terminal at Folder",
+   "windows": null
   }
  }
 }

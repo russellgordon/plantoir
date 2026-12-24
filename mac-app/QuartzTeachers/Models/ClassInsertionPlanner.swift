@@ -217,7 +217,8 @@ enum ClassInsertionPlanner {
                 from: page.title,
                 to: newTitle,
                 fromURL: page.fileURL,
-                toURL: folderURL.appendingPathComponent(newTitle + ".md")
+                toURL: folderURL.appendingPathComponent(newTitle + ".md"),
+                date: page.date
             ))
         }
 
@@ -628,7 +629,8 @@ enum ClassInsertionPlanner {
                 from: page.title,
                 to: newTitle,
                 fromURL: page.fileURL,
-                toURL: folderURL.appendingPathComponent(newTitle + ".md")
+                toURL: folderURL.appendingPathComponent(newTitle + ".md"),
+                date: page.date
             ))
             newNames[page.title] = newTitle
             firstClearNumber += 1
@@ -865,13 +867,17 @@ struct ClassRename {
     let fromURL: URL
     let toURL: URL
 
+    /// The day the page has now, or nil when it has none.
+    let date: CalendarDay?
+
     // MARK: - Initializer
 
-    init(from: String, to: String, fromURL: URL, toURL: URL) {
+    init(from: String, to: String, fromURL: URL, toURL: URL, date: CalendarDay?) {
         self.from = from
         self.to = to
         self.fromURL = fromURL
         self.toURL = toURL
+        self.date = date
     }
 }
 

@@ -84,7 +84,6 @@ Folded boxes suit answers, so that students try before they look.
 - **A box inside a box** takes one more `>` for each level, as in `> > [!hint]- Hint`.
 - **Three kinds are kept for another use.** `quiz`, `answer` and `explain` make a question students check themselves. See [Questions students check themselves](page:quizzes).
 - **On a page that prints**, a folded box whose kind is `success`, `solution` or `answer` goes to the answers page. See [A handout that prints](page:printing).
-- **A formula on a centred line**, inside a box, must be typed all on one line.
 
 ## A footnote
 

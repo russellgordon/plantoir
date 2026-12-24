@@ -383,9 +383,10 @@ extension SectionDetailView {
     }
 
     /// The plan twin, run with nothing written: the three page plans show its
-    /// rows (`planTable`, #524), Re-date and Roll Over theirs (`reDateTable`,
-    /// #1118), Make Room its card as the sheet's body, and Go then runs the write with the same arguments. A twin that
-    /// refuses, or finds nothing to do, ends the sheet with its sentence.
+    /// rows (`planTable`, #524), Re-date, Roll Over and Make Room theirs
+    /// (`reDateTable`, #1118, #1151), and Go then runs the write with the same
+    /// arguments. A twin that refuses, or finds nothing to do, ends the sheet
+    /// with its sentence.
     func planTheChoice(_ model: SectionVerbSheetModel) {
         guard let verbs = workspace.sectionVerbs() else {
             return

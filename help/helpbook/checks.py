@@ -12,8 +12,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Set, Tuple
 
-from .markdown import readable_inline, walk_blocks
-from .render import HelpSource, Page
+from .markdown import readable_inline, split_inline, walk_blocks
+from .render import FORMS, HelpSource, Page
 from .tokens import MACHINE_TOKEN
 
 SCENE_FIELDS = ["page", "shows", "labels", "expectText", "awaiting_capture", "waiting_on", "setup", "windows", "raw"]
@@ -54,6 +54,16 @@ def check_outline(source: HelpSource) -> None:
                     file, None,
                     page_id + ": a page is `assistant: true` exactly when it sits in the assistant section",
                 )
+            if "platforms" in entry:
+                platforms: Any = entry["platforms"]
+                if not isinstance(platforms, list) or len(platforms) == 0:
+                    problems.fail(file, None, page_id + ": `platforms` is a list of one or more of " + ", ".join(FORMS) + "; leave it out for a page in every form")
+                else:
+                    for platform in platforms:
+                        if platform not in FORMS:
+                            problems.fail(file, None, page_id + ": `platforms` holds " + repr(platform) + ", which is not one of " + ", ".join(FORMS))
+                        elif platforms.count(platform) > 1:
+                            problems.fail(file, None, page_id + ": `platforms` names " + platform + " twice")
             scene_ids: List[str] = list(entry.get("sceneIds", []))
             if entry.get("scenes") != len(scene_ids):
                 problems.fail(file, None, page_id + ": `scenes` is " + str(entry.get("scenes")) + " but it lists " + str(len(scene_ids)))
@@ -256,6 +266,77 @@ def check_machine_word(source: HelpSource) -> None:
                 )
 
 
+# MARK: pages and runs for one platform
+
+# The runs each form does not show a reader. The web copy holds the Windows
+# runs hidden, so a link in one is not a link its reader can press.
+RUNS_NOT_SHOWN: Dict[str, Tuple[str, ...]] = {"mac": ("windows",), "web": ("windows",), "windows": ("mac",)}
+
+
+def _block_lines(block: Dict[str, Any]) -> List[Tuple[int, str]]:
+    """The source lines of a block that may hold a link."""
+    lines: List[Tuple[int, str]] = []
+    if block["kind"] == "heading":
+        lines.append((block["line"], block["text"]))
+    elif block["kind"] == "paragraph":
+        lines.extend(block["lines"])
+    elif block["kind"] == "list":
+        for item in _list_items(block):
+            lines.extend(item["lines"])
+    elif block["kind"] == "table":
+        for cell in block["header"]:
+            lines.append((block["line"], cell))
+        for number, cells in block["rows"]:
+            for cell in cells:
+                lines.append((number, cell))
+    return lines
+
+
+def _linked_pages(text: str) -> List[str]:
+    ids: List[str] = []
+    for kind, value in split_inline(text):
+        if kind == "link":
+            _words, target = value
+            if target.startswith("page:"):
+                ids.append(target[5:])
+        elif kind in ("bold", "italic"):
+            ids.extend(_linked_pages(str(value)))
+    return ids
+
+
+def check_platforms(source: HelpSource) -> None:
+    """A page left out of a form is never linked to there (#1007), and a page
+    holds no run its own platforms make pointless. Checked on the source, for
+    all three forms, so the Windows form's links are true before it is built."""
+    pages: List[Page] = list(source.pages)
+    if source.intro is not None:
+        pages.append(source.intro)
+    for page in pages:
+        file: str = source.page_file_label(page)
+        for block in walk_blocks(page.blocks):
+            if block["kind"] != "platform":
+                continue
+            run: str = block["platform"]
+            if run in ("mac", "windows") and not page.in_form(run):
+                source.problems.fail(file, block["line"], "a {{" + run + "}} run on a page whose outline `platforms` leave " + run + " out: no one would read it")
+            elif run == "windows" and page.words_platform == "windows":
+                source.problems.fail(file, block["line"], "a {{windows}} run on a page that is for Windows only: take the two markers away")
+        for form in FORMS:
+            if not page.in_form(form):
+                continue
+            for block in walk_blocks(page.blocks, RUNS_NOT_SHOWN[form]):
+                for line, text in _block_lines(block):
+                    for page_id in _linked_pages(text):
+                        target = source.pages_by_id.get(page_id)
+                        if target is None or target.in_form(form):
+                            continue
+                        source.problems.fail(
+                            file, line,
+                            "links to page:" + page_id + ", which the outline leaves out of the " + form + " form: put the "
+                            "link in a run for a platform that has the page, or take it away",
+                        )
+
+
 # MARK: contract sentences typed by hand
 
 def _collect_strings(value: Any, into: List[str]) -> None:
@@ -380,4 +461,5 @@ def run_structural_checks(source: HelpSource) -> None:
     check_withheld_file(source)
     check_words(source)
     check_machine_word(source)
+    check_platforms(source)
     check_contract_sentences(source)

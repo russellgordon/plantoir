@@ -1,7 +1,7 @@
 ---
 id: github-education
 checked: 2.0.0
-factsChecked: 2026-11-13
+factsChecked: 2026-12-24
 authority: https://github.com/education/teachers
 covers:
 - contracts/app-rules.json
@@ -69,7 +69,7 @@ The steps are GitHub's, from [Apply to GitHub Education as a teacher](https://do
 {{picture:github-education-2}}
 alt: GitHub's public instructions for applying to GitHub Education as a teacher.
 
-As proof, GitHub asks for a faculty ID or an employment verification letter. It asks that at least one date showing your current status be clearly visible.
+GitHub's page for teachers asks for proof of academic employment, such as a faculty ID or an employment verification letter.
 
 GitHub's pages do not say how long an application takes.
 
@@ -77,7 +77,7 @@ GitHub's pages do not say how long an application takes.
 
 GitHub's page [Why wasn't my application to GitHub Education for teachers approved?](https://docs.github.com/en/education/about-github-education/github-education-for-teachers/why-wasnt-my-application-to-github-education-for-teachers-approved) gives these reasons and what to do.
 
-- **The picture you uploaded does not clearly show your current employment with a school.** Apply again with another picture of your faculty ID or employment verification letter.
+- **The picture you uploaded does not clearly show your current employment with a school.** Apply again with another picture of your faculty ID or employment verification letter. GitHub asks that at least one date showing your current status be clearly visible.
 - **GitHub has not verified your school's email addresses.** GitHub may ask for more proof. Apply again with a different picture, with at least one date clearly visible.
 - **Your school lets alumni and retired faculty keep their email addresses.** GitHub may ask for more proof, in the same way. For questions about the school's addresses, GitHub asks that your school's IT staff contact it.
 - **You did not apply as a teacher.** When you apply again, choose Faculty to describe your status.
@@ -105,13 +105,13 @@ alt: GitHub's public instructions for turning on GitHub Copilot Pro as a verifie
 
 ## GitHub paused sign-ups for a time
 
-In April 2026 GitHub announced that it was pausing new sign-ups for several of its GitHub Copilot plans. Its announcement to its community said:
+In April 2026 GitHub announced that it was pausing new sign-ups for several of its GitHub Copilot plans. [Its announcement to its community](https://github.com/orgs/community/discussions/192963) said:
 
 "These updates apply across Copilot plans, including Education users."
 
 "When signups resume, you will be able to activate the Education benefit if you are still eligible."
 
-In June 2026 GitHub announced that sign-ups for those plans were reopening gradually. That notice does not mention teachers or GitHub Education. GitHub's pages for teachers, as read for this page, carry no notice of a pause.
+In June 2026 [GitHub announced](https://github.blog/changelog/2026-06-17-copilot-individual-plan-sign-ups-are-reopening/) that sign-ups for those plans were reopening over the following weeks.
 
 So Help cannot tell you whether the benefit can be turned on for your account today. Your Copilot settings on GitHub show what is offered to you.
 
@@ -125,10 +125,12 @@ Whether the limits of Copilot Free are enough for work with Plantoir has not bee
 
 ## What else GitHub lists for teachers
 
-GitHub's documentation lists more for a verified teacher. The list includes applying for GitHub Team, an overview of your GitHub Classroom, discussions with other teachers, and events for students.
+GitHub's documentation lists more for a verified teacher. The list includes applying for GitHub Team, an overview of your GitHub Classroom, discussions posted by your peers, and events for students.
 
 One thing is left out. GitHub says: "Teachers are not eligible for the partner offers that come with the GitHub Student Developer Pack."
 
 ## Use it with Plantoir
 
-Install GitHub Copilot's command-line tool yourself and sign in to it. Plantoir then lists GitHub Copilot in its menus. See [Use GitHub Copilot with Plantoir](page:copilot).
+Plantoir can set up GitHub Copilot's command-line tool for you, or you can install it yourself. Either way, you sign in to it with your own GitHub account. See [Set up an assistant's command-line tool](page:set-up-assistant).
+
+Once the tool is set up, GitHub Copilot can be chosen in Plantoir's menus. See [Use GitHub Copilot with Plantoir](page:copilot).
