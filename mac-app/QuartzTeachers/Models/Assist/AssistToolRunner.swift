@@ -2480,8 +2480,10 @@ final class AssistToolRunner {
         nothing: String = "Nothing was changed", what: String, sectionNumber: Int
     ) -> AssistToolOutcome {
         let noun: ClassNoun = course.configuration.classNoun
-        guard let stopped = SaveThatStopped.from(error, change: change, noun: noun),
-              let forTheModel = SaveThatStopped.from(error, change: change) else {
+        guard let stopped = SaveThatStopped.from(
+                  error, change: change, noun: noun, workingFolder: course.workingFolderURL
+              ),
+              let forTheModel = SaveThatStopped.from(error, change: change, workingFolder: course.workingFolderURL) else {
             return AssistToolOutcome.refused(
                 saidWhenTheStepStopped(error, nothing: nothing, what: what, sectionNumber: sectionNumber)
             )
@@ -3434,7 +3436,8 @@ final class AssistToolRunner {
                 course: course.code, section: sectionNumber
             )
             if let stopped = SaveThatStopped.from(
-                error, change: .madeReady(course: course.displayCode, section: sectionNumber)
+                error, change: .madeReady(course: course.displayCode, section: sectionNumber),
+                workingFolder: course.workingFolderURL
             ) {
                 return (AssistToolOutcome.refused(stopped.asSentences), false)
             }

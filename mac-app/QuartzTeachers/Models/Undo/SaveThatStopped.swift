@@ -106,7 +106,26 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     /// teacher can see to name.
     let row: FactsQuestionRow?
 
+    /// Whether the page itself is locked or read-only.
+    var problem: UndoWriteProblem = .notTold
+
     // MARK: - Computed properties
+
+    /// For a page that is locked or read-only, which it is and how to put it
+    /// right (ruling 216): the sheet says it in place of the row.
+    var howToPutItRight: String? {
+        guard let row else {
+            return nil
+        }
+        switch problem {
+        case .locked:
+            return AssistWording.rollOverPageLocked(row.value)
+        case .readOnly:
+            return AssistWording.rollOverPageReadOnly(row.value)
+        case .notTold:
+            return nil
+        }
+    }
 
     /// The same facts for an assistant, which has no sheet.
     var asSentences: String {
@@ -121,14 +140,21 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
 
     /// What to say for `error`, or nil when this is not a change whose every
     /// page was put back: a step left part way or not finished, and any error
-    /// that is not the door's, keep their own sentences.
-    static func from(_ error: Error, change: Change, noun: ClassNoun = .class) -> SaveThatStopped? {
+    /// that is not the door's, keep their own sentences. The page is looked
+    /// at in `workingFolder`, to say when it is locked or read-only.
+    static func from(
+        _ error: Error, change: Change, noun: ClassNoun = .class, workingFolder: URL
+    ) -> SaveThatStopped? {
         guard let stepError = error as? JournaledStepError else {
             return nil
         }
         switch stepError {
         case .refused(let refusal, _):
-            return SaveThatStopped(title: change.title(noun: noun), row: row(forPath: JournaledStep.path(in: refusal), program: nil))
+            let path: String = JournaledStep.path(in: refusal)
+            return SaveThatStopped(
+                title: change.title(noun: noun), row: row(forPath: path, program: nil),
+                problem: refusal.problemOfTheFileItself(at: workingFolder.appendingPathComponent(path))
+            )
         case .couldNotRecordTheStep, .anotherChangeIsUnderWay, .theListIsBusy:
             return SaveThatStopped(title: change.title(noun: noun), row: nil)
         case .leftPartWay, .couldNotFinish, .notMade, .stoppedByATest, .aStepWithNoWorkingFolderNamesAPath:

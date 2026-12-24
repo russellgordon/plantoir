@@ -56548,6 +56548,10 @@
           }
         ]
       },
+      "aPageLockedOrReadOnly": {
+        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too, for an assistant has no Try Again to choose. Any other cause, a full disk among them, keeps the row.",
+        "sheet": ["title", "nothingChanged", "sentence"]
+      },
       "theCopyOfTheCourse": "Try Again uses the copy of the course the stopped attempt saved, for the menus, the links checklist and Get Ready alike: nothing was changed, so one copy serves the whole chain of attempts and none is left over. A new one is saved when that copy is gone, or when the plan is no longer the one the teacher read. A change begun afresh saves its own, as ever.",
       "wording": {
         "onePublished": "{what} was not published.",

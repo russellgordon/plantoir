@@ -13,6 +13,9 @@ final class SaveThatStoppedTests: XCTestCase {
     // MARK: - Stored properties
 
     private var roots: [URL] = []
+
+    /// Pages a test locked, unlocked again before their folder is removed.
+    private var lockedPages: [URL] = []
     private var previousTrail: ProblemReportStore = ActivityTrail.store
 
     /// Tries that do not make a test wait three seconds.
@@ -29,6 +32,10 @@ final class SaveThatStoppedTests: XCTestCase {
     override func tearDown() async throws {
         UndoKillPoints.fileInUseAtSwap = nil
         ActivityTrail.store = previousTrail
+        for page in lockedPages {
+            try? RollOverLastStepTests.putRight(page)
+        }
+        lockedPages = []
         for root in roots {
             try? FileManager.default.removeItem(at: root)
         }
@@ -332,6 +339,199 @@ final class SaveThatStoppedTests: XCTestCase {
         XCTAssertEqual(pages(of: made.course), before)
     }
 
+    // MARK: - A page that is itself locked or read-only (ruling 216)
+
+    private func rollOversRule() throws -> [String: Any] {
+        let menus: [String: Any] = try XCTUnwrap(
+            UndoContractReplay.contract("shared-rules.json")["subjectMenus"] as? [String: Any]
+        )
+        let sheet: [String: Any] = try XCTUnwrap(menus["rollOverSheet"] as? [String: Any])
+        let stops: [String: Any] = try XCTUnwrap(sheet["whenItCannotFinish"] as? [String: Any])
+        return try XCTUnwrap(stops["aPageLockedOrReadOnly"] as? [String: Any])
+    }
+
+    /// The contract's sentence for a Mac page that is `cause`.
+    private func sentence(for cause: String, page: String) throws -> String {
+        let sentences: [String: [String: String]] = try XCTUnwrap(
+            rollOversRule()["sentences"] as? [String: [String: String]]
+        )
+        let key: String = try XCTUnwrap(sentences[cause]?["mac"], cause)
+        let wording: [String: Any] = try XCTUnwrap(
+            UndoContractReplay.contract("assist-wording.json")["wording"] as? [String: Any]
+        )
+        return try XCTUnwrap(wording[key] as? String, key).replacingOccurrences(of: "{page}", with: page)
+    }
+
+    /// Locks `page` as Get Info does, until the test ends.
+    private func lock(_ page: URL) throws {
+        lockedPages.append(page)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: page.path)
+    }
+
+    private func unlock(_ page: URL) throws {
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: page.path)
+    }
+
+    /// Every Mac case of the contract, on a real page: the sheet says which
+    /// it is and how to put it right, and with that done Try Again goes in.
+    /// MUST FAIL with the cause not told.
+    func testAPageLockedOrReadOnlySaysWhichAndHowToPutItRight() async throws {
+        XCTAssertNotNil(try rules()["aPageLockedOrReadOnly"])
+        let pagesAsked: [String: Any] = ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]]
+        var casesRun: Int = 0
+        for contractCase in try XCTUnwrap(rollOversRule()["cases"] as? [[String: Any]]) {
+            guard contractCase["platform"] as? String == "mac" else {
+                continue
+            }
+            casesRun += 1
+            let how: String = try XCTUnwrap(contractCase["page"] as? String)
+            let made: AssistFixture.Made = try aSection(surface: .menu)
+            let page: URL = AssistFixture.pageURL(of: "Unit 1, Day 2", in: made.course)
+            let before: [String: Data] = pages(of: made.course)
+            switch how {
+            case "locked":
+                try lock(page)
+            case "deniedByItsAccessList":
+                lockedPages.append(page)
+                try RollOverLastStepTests.setMyOwnAccess(to: page, "deny:write,delete")
+            case "readOnlyPermissions":
+                try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: page.path)
+            default:
+                XCTFail("a case this test cannot make: \(how)")
+            }
+            let outcome: AssistToolOutcome = await AssistFixture.run("publish_pages", with: pagesAsked, on: made.runner)
+            guard let cause = contractCase["cause"] as? String else {
+                XCTAssertNil(outcome.saveStopped, "\(how): \(outcome.summary)")
+                continue
+            }
+            let stopped: SaveThatStopped = try XCTUnwrap(outcome.saveStopped, "\(how): \(outcome.summary)")
+            XCTAssertEqual(stopped.title, "The pages you ticked were not published.", how)
+            XCTAssertEqual(stopped.howToPutItRight, try sentence(for: cause, page: "Unit 1, Day 2"), how)
+            XCTAssertEqual(
+                outcome.summary,
+                "The pages you ticked were not published. Nothing was changed. Could not be saved: Unit 1, Day 2.", how
+            )
+            XCTAssertEqual(pages(of: made.course), before, how)
+
+            if cause == "locked" {
+                try unlock(page)
+            } else {
+                try RollOverLastStepTests.setMyOwnAccess(to: page, "allow:read,write")
+            }
+            let again: AssistToolOutcome = await AssistFixture.run("publish_pages", with: pagesAsked, on: made.runner)
+            XCTAssertNil(again.saveStopped, "\(how): \(again.summary)")
+            XCTAssertNotEqual(pages(of: made.course), before, how)
+        }
+        XCTAssertEqual(casesRun, 3)
+    }
+
+    /// Hide, Make Room and Re-date, each stopped by a locked page, and each
+    /// done by Try Again once it is unlocked.
+    func testEachChangeStoppedByALockedPageSaysHowToUnlockIt() async throws {
+        let changes: [(tool: String, arguments: [String: Any], page: String)] = [
+            ("unpublish_pages", ["pages": ["Unit 1, Day 1", "Unit 1, Day 2"]], "Unit 1, Day 2"),
+            ("make_room_for_classes", ["unit": 1, "atDay": 2], "Unit 1, Day 2"),
+            ("re_date_classes", [:], "Unit 1, Day 1"),
+        ]
+        for change in changes {
+            let made: AssistFixture.Made
+            if change.tool == "re_date_classes" {
+                made = try AssistFixture.makeSectionNeedingReDating(surface: .menu, for: self)
+                keep(made)
+            } else {
+                made = try aSection(surface: .menu)
+            }
+            if change.tool == "unpublish_pages" {
+                for number in 1...3 {
+                    try AssistFixture.write(page: "Unit 1, Day \(number)", publish: "true", body: "Body.", in: made.course)
+                }
+            }
+            let page: URL = AssistFixture.pageURL(of: change.page, in: made.course)
+            let before: [String: Data] = pages(of: made.course)
+            try lock(page)
+            let outcome: AssistToolOutcome = await AssistFixture.run(change.tool, with: change.arguments, on: made.runner)
+            let stopped: SaveThatStopped = try XCTUnwrap(outcome.saveStopped, "\(change.tool): \(outcome.summary)")
+            XCTAssertEqual(stopped.howToPutItRight, try sentence(for: "locked", page: change.page), change.tool)
+            XCTAssertEqual(pages(of: made.course), before, change.tool)
+
+            try unlock(page)
+            let again: AssistToolOutcome = await AssistFixture.run(change.tool, with: change.arguments, on: made.runner)
+            XCTAssertNil(again.saveStopped, "\(change.tool): \(again.summary)")
+            XCTAssertNotEqual(pages(of: made.course), before, change.tool)
+        }
+    }
+
+    /// The links checklist and Get Ready for the Start of the Year, the same.
+    func testTheTwoOtherSheetsSayHowToUnlockAPage() async throws {
+        let testCase: [String: Any] = try LinksChecklistTests.publishCase("iv-e.")
+        let checklist: AssistFixture.Made = try AssistFixture.makeRunner()
+        keep(checklist)
+        _ = try LinksChecklistTests.layOut(testCase, made: checklist)
+        let sheet: LinksChecklistSheetModel = LinksChecklistSheetModel(
+            course: checklist.course, sectionNumber: 1, workspaceURL: checklist.root,
+            offer: try LinksChecklistTests.offer(from: try XCTUnwrap(testCase["offer"] as? [[String: Any]])),
+            answered: nil, occasion: .fromTheBand
+        )
+        sheet.ticked = ["Concepts/Glossary"]
+        let glossary: URL = checklist.course.directoryURL.appendingPathComponent("Concepts/Glossary.md")
+        try lock(glossary)
+        await sheet.publish()
+        guard case .saveStopped(let notPublished) = sheet.stage else {
+            return XCTFail("not stopped: \(sheet.stage)")
+        }
+        XCTAssertEqual(notPublished.howToPutItRight, try sentence(for: "locked", page: "Glossary"))
+        try unlock(glossary)
+        await sheet.publish()
+        guard case .done = sheet.stage else {
+            return XCTFail("Try Again did not publish: \(sheet.stage)")
+        }
+
+        let year: [String: Any] = try XCTUnwrap((StartOfYearTests.rules("startOfYear")["cases"] as? [[String: Any]])?.first)
+        let made: AssistFixture.Made = try AssistFixture.makeRunner(surface: .mcp)
+        keep(made)
+        let laidOut: [String: URL] = try StartOfYearTests.layOut(
+            try XCTUnwrap(year["pages"] as? [[String: Any]]), in: made.course
+        )
+        let planned: String = try XCTUnwrap((year["expectDraft"] as? [String])?.first)
+        let page: URL = try XCTUnwrap(laidOut[planned])
+        let model: StartOfYearSheetModel = StartOfYearSheetModel(
+            course: made.course, sectionNumber: 1, workspaceURL: made.root
+        )
+        model.load()
+        try lock(page)
+        await model.goAhead()
+        guard case .saveStopped(let notReady, _) = model.stage else {
+            return XCTFail("not stopped: \(model.stage)")
+        }
+        XCTAssertEqual(
+            notReady.howToPutItRight,
+            try sentence(for: "locked", page: page.deletingPathExtension().lastPathComponent)
+        )
+        try unlock(page)
+        await model.tryAgain()
+        guard case .done = model.stage else {
+            return XCTFail("Try Again did not make it ready: \(model.stage)")
+        }
+    }
+
+    /// A page neither locked nor read-only, whatever the system refused, and
+    /// a full disk keep the row.
+    func testAnyOtherCauseKeepsTheRow() throws {
+        let made: AssistFixture.Made = try aSection(surface: .menu)
+        let path: String = "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md"
+        let refusals: [UndoRefusal] = [
+            .couldNotWrite(path: path, problem: .locked), .couldNotWrite(path: path, problem: .readOnly),
+            .couldNotWrite(path: path, diskIsFull: true), .couldNotWrite(path: path), .fileIsInUse(path: path),
+        ]
+        for refusal in refusals {
+            let stopped: SaveThatStopped = try XCTUnwrap(SaveThatStopped.from(
+                JournaledStepError.refused(refusal, fileName: "a page"), change: .duplicated, workingFolder: made.root
+            ))
+            XCTAssertNil(stopped.howToPutItRight, "\(refusal)")
+            XCTAssertEqual(stopped.row, FactsQuestionRow(label: "Could not be saved", value: "Unit 1, Day 2"))
+        }
+    }
+
     /// The model reads the class form, the teacher the course's own word.
     func testAClubSaysItsOwnWord() {
         let error: JournaledStepError = JournaledStepError.anotherChangeIsUnderWay
@@ -341,7 +541,7 @@ final class SaveThatStoppedTests: XCTestCase {
             (.added, "The meeting was not added."),
         ]
         for each in titles {
-            XCTAssertEqual(SaveThatStopped.from(error, change: each.change, noun: .meeting)?.title, each.title)
+            XCTAssertEqual(SaveThatStopped.from(error, change: each.change, noun: .meeting, workingFolder: URL(fileURLWithPath: "/"))?.title, each.title)
         }
     }
 
@@ -350,8 +550,8 @@ final class SaveThatStoppedTests: XCTestCase {
         let error: JournaledStepError = JournaledStepError.leftPartWay(
             .fileIsInUse(path: "a.md"), fileName: "a.md", keptOriginals: []
         )
-        XCTAssertNil(SaveThatStopped.from(error, change: .added))
-        XCTAssertNil(SaveThatStopped.from(JournaledStepError.couldNotFinish(seq: 1, fileName: "a.md"), change: .added))
+        XCTAssertNil(SaveThatStopped.from(error, change: .added, workingFolder: URL(fileURLWithPath: "/")))
+        XCTAssertNil(SaveThatStopped.from(JournaledStepError.couldNotFinish(seq: 1, fileName: "a.md"), change: .added, workingFolder: URL(fileURLWithPath: "/")))
     }
 
     // MARK: - One copy of the course for the whole chain of attempts

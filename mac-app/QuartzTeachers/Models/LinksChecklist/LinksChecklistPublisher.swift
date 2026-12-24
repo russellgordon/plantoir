@@ -602,7 +602,7 @@ enum LinksChecklistPublisher {
             ))
         }
         guard case JournaledStepError.refused(let refusal, _) = error else {
-            return theSaveStopped(error)
+            return theSaveStopped(error, in: course)
         }
         switch refusal {
         case .changedSince(let firstPath, _):
@@ -620,16 +620,18 @@ enum LinksChecklistPublisher {
         case .fileIsInUse, .couldNotWrite, .contentMissing, .notReadable, .websiteBeforeUnknown:
             break
         }
-        return theSaveStopped(error)
+        return theSaveStopped(error, in: course)
     }
 
     /// The press's own title over the page that could not be saved: always
     /// "The pages you ticked" (page four, row 5).
-    private static func theSaveStopped(_ error: Error) -> Result {
+    private static func theSaveStopped(_ error: Error, in course: Course) -> Result {
         let ticked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
             what: SaveThatStopped.Wording.pagesYouTicked, isSeveral: true
         )
-        guard let stopped = SaveThatStopped.from(error, change: .published(ticked)) else {
+        guard let stopped = SaveThatStopped.from(
+            error, change: .published(ticked), workingFolder: course.workingFolderURL
+        ) else {
             return .refused(nothingWasChanged(error.localizedDescription))
         }
         return .saveStopped(stopped)

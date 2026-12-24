@@ -274,7 +274,8 @@ enum StartOfYearPreparation {
                 controller.startPreview()
             }
             if let stopped = SaveThatStopped.from(
-                error, change: .madeReady(course: course.displayCode, section: sectionNumber)
+                error, change: .madeReady(course: course.displayCode, section: sectionNumber),
+                workingFolder: workspaceURL
             ) {
                 return .saveStopped(stopped, copy: backupURL)
             }

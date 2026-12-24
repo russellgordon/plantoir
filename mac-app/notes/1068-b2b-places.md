@@ -46,7 +46,11 @@ When Plantoir cannot tell which course the other change is in, each ends "becaus
 - An assistant's form: "Unit 3 was not published. Nothing was changed. Could not be saved: Unit 3, Day 2."
 - Several classes added at once by an assistant still read "The class was not added."
 
-**Not done here:** a locked or read-only page and a full disk still read "Could not be saved" (review M1), which waits for `issue/1160-locked-page`.
+**A page that is itself locked or read-only (ruling 216; review M1).** These sheets say ruling 216's sentence in place of the row, on both platforms, and Try Again goes in once it is put right. The cause is told by the check Roll Over and Undo use: `UndoRefusal.problemOfTheFileItself(at:)` on the Mac, `UndoSwap.IsRefusedForBeingReadOnly` on Windows. Contract: `undo.savesOfSeveralPages.aPageLockedOrReadOnly`.
+
+- An assistant's words are unchanged ("Could not be saved: Unit 3, Day 2."): ruling 216's sentence ends "Then choose Try Again.", which an assistant does not have. For the owner, if he wants them to say more.
+- A locked front page reads "“Front page” is locked. To unlock it, select it in the Finder…", but its file there is named "index". For the owner, with the coined "Front page" above.
+- **A full disk** is unchanged: the title, "Nothing was changed." and the row "Could not be saved: Unit 3, Day 2", with Cancel and Try Again. It does not mention the disk. The owner is being asked on page six.
 
 **Set aside:** the same course changed from another window between a stopped attempt and its Try Again. Try Again then uses a copy from before that other change.
 

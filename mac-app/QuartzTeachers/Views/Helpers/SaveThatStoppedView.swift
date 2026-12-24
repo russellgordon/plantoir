@@ -27,7 +27,11 @@ struct SaveThatStoppedFacts: View {
             Text(SaveThatStopped.Wording.nothingChanged)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(identifier + "StoppedNothingChanged")
-            if let row = stopped.row {
+            if let howToPutItRight = stopped.howToPutItRight {
+                Text(howToPutItRight)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(identifier + "StoppedHowToPutItRight")
+            } else if let row = stopped.row {
                 FactsQuestionFacts(rows: [row], identifier: identifier + "Stopped")
             }
         }
