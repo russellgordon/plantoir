@@ -539,14 +539,11 @@ public sealed partial class AssistWorkspace
         try
         {
             LinksChecklist.PlanReleaseOfPublishedPages(step, course.DirectoryPath, section, MomentOfTheRollover ?? DateTime.Now);
+            if (newWebsite is not null) PlanTheAddress(step, course, section, newWebsite);
             released = newWebsite is null ? null
                 : PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
             StopWhenAnOlderRecordStays(released);
-            if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
-            {
-                PlanTheDomains(step, course, section, newWebsite);
-                PlanScheduledPublishesOff(step, course, section, newWebsite);
-            }
+            PlanWhatGoesWithTheOldWebsite(step, course, section, newWebsite, released);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -577,7 +574,7 @@ public sealed partial class AssistWorkspace
             if (SpeaksFromTheMenu)
                 DoneAsTheMenusRollover(recording);
             else
-                recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released));
+                recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released, newWebsite));
         }
         if (newWebsite is not null) newWebsite.Released = released;
     }
@@ -603,18 +600,20 @@ public sealed partial class AssistWorkspace
     /// page record's or the re-date's (the mac's <c>finishTheWebsite</c>):
     /// "started a new website" (AssistToolRunner 5998), or, when only
     /// leftovers moved (no record), their own (5985-5993), as for the records
-    /// of hosts no longer used when the website is kept (#960). The mac's
+    /// of hosts no longer used when the website is kept (#960). A word names
+    /// the next website, so it is a new one whatever moved (#915). The mac's
     /// literals; no contract key holds them.
     /// </summary>
     private static string TheWebsitesEntry(SiteRelease? released, WebsiteRelease? newWebsite, int section) =>
-        newWebsite is { KeepsTheWebsite: true } || released is { Moved.Count: 0, SetAside.Count: > 0 }
+        newWebsite is { KeepsTheWebsite: true } || (newWebsite?.Word is null && released is { Moved.Count: 0, SetAside.Count: > 0 })
             ? $"set aside old website records no deploy reads for Section {section}"
             : $"started a new website for Section {section}";
 
-    /// <summary>The places the records and set-aside leftovers left, as today's undo was told of them (never the kept copies', #959): the mac's "started a new website" entry, or its leftovers' own entry.</summary>
-    private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released)
+    /// <summary>The places the records and set-aside leftovers left, as today's undo was told of them (never the kept copies', #959), and the file naming the next new website (#915): the mac's "started a new website" entry, or its leftovers' own entry.</summary>
+    private static List<string> TheRecordsMoved(UndoActionStep step, SiteRelease? released, WebsiteRelease? newWebsite)
     {
         var paths = new List<string>();
+        if (newWebsite?.AddressFile is { } addressFile) paths.Add(addressFile);
         if (released is null) return paths;
         var moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string record in released.Moved) moved.Add(Path.GetFullPath(record));

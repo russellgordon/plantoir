@@ -203,6 +203,7 @@ enum OneSectionRestore {
         OutsideFile(pathTemplate: ".publish_state/section{N}.json", isFolder: false, treatment: .leftAsItIs),
         OutsideFile(pathTemplate: ".netlify_sites/section{N}.json", isFolder: false, treatment: .leftAsItIs),
         OutsideFile(pathTemplate: ".cloudflare_sites/section{N}.json", isFolder: false, treatment: .leftAsItIs),
+        OutsideFile(pathTemplate: ".cloudflare_sites/section{N}.address.json", isFolder: false, treatment: .leftAsItIs),
     ]
 
     /// The folders at the TOP of a course that Quartz never publishes

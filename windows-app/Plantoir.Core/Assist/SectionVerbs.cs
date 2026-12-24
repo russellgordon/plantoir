@@ -224,11 +224,12 @@ public sealed class SectionVerbs : IAsyncDisposable
     /// <paramref name="domains"/> is what was chosen for each custom domain
     /// (#957), which only the menu's call carries.
     /// </summary>
-    public static JsonObject RollOver(string course, int section, string website, bool plan, JsonObject? domains = null)
+    public static JsonObject RollOver(string course, int section, string website, bool plan, JsonObject? domains = null, string? word = null)
     {
         var arguments = Place(course, section);
         arguments["rollover"] = "yes";
         arguments["website"] = website;
+        if (word is not null) arguments[RollOverAddressWord.Argument] = word;
         if (domains is not null) arguments[RollOverCustomDomain.MenuArgument] = domains;
         return Call(plan ? "plan_re_date_classes" : "re_date_classes", arguments);
     }

@@ -293,12 +293,17 @@ final class SectionVerbs {
     /// chose (`RollOverFromTheMenu.websiteSent`), always "new" or "same".
     /// Both are arguments the runner already read; the local schema shows
     /// neither, so nothing the built-in assistant is shown moves.
+    /// `word` tells the new website's address from the old one's (#915).
     /// `domains` is what was chosen for each custom domain (#957), which only
     /// the menu's call carries: the runner ignores it from anywhere else.
     static func rollOver(
-        course: String, section: Int, website: String, domains: [String: [String: String]] = [:], planning: Bool
+        course: String, section: Int, website: String, word: String? = nil,
+        domains: [String: [String: String]] = [:], planning: Bool
     ) -> AssistToolCall {
         var arguments: [String: Any] = ["course": course, "section": section, "rollover": "yes", "website": website]
+        if let word {
+            arguments[RollOverAddressWord.argument] = word
+        }
         if !domains.isEmpty {
             arguments[AssistToolRunner.menuCustomDomainsArgument] = domains
         }

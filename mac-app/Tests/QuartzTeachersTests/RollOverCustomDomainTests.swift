@@ -335,7 +335,7 @@ final class RollOverCustomDomainTests: XCTestCase {
                 )
                 XCTAssertEqual(
                     RollOverFromTheMenu.website(forSection: 1, in: made.course, today: CalendarDay.today()),
-                    .aNewWebsiteWouldReuseItsAddress
+                    .asked
                 )
                 let before: [String] = try everything(made)
                 for turn in [["rollover": "yes"], ["rollover": "yes", "website": "new"]] {

@@ -445,7 +445,7 @@
         "why": "The failure that left NOTHING behind, which is exactly the report that arrived on 2026-09-19 (GitHub issue #225). A teacher pressed Preview three times in four minutes on a Mac that had stopped passing new addresses through from the builder; the website was built and served every time and never appeared; and the trail recorded only that a task started and was stopped on purpose - so an evening of a broken Mac reads, months later, as somebody changing their mind three times. WHICH of them it was is the whole value of the line, because the first two are one sentence apart when a teacher describes it (\"the preview never came up\") and a world apart in what to do: one is their pages, one is their Mac. The seconds are recorded rather than the total run because the run is not the fault - a first preview legitimately takes minutes, and what cannot be explained is a run that announced its server and then said nothing. DELIBERATELY WITHOUT `appliesOn`, and the red Windows suite that follows is the request rather than damage: Windows has its own wait for a preview to appear and owes the same line, so this is an obligation and not a permanent platform difference - the two cases appliesOn exists for. The `windows` issue opened with this work says so, and the choice on that side is theirs: record it, or hold it open by name in NamedGapLedger with the issue and milestone that own it. What Windows is NOT exposed to is the CAUSE - there is no container in their preview path, so the question this line's second half answers (can the builder see its own site?) has no counterpart there and they should not build one. What they owe is the bounded quiet time and the line."
       },
       {
-        "carries": "the course code, the section number, and — when there was a website to move away from — where last year's details were kept",
+        "carries": "the course code, the section number, and — when there was a website to move away from — where last year's details were kept; that a short word is in the new address when one was chosen (#915), never the word",
         "event": "section started a new website",
         "why": "A rollover that cuts a section loose is the moment its published address changes, and nothing else on the trail records it. The same act turns off any publish that was set to happen on its own — a section with no agreed website and a scheduled run with nobody to ask would otherwise create a website nobody named — so a teacher whose overnight publish stops happening has one line explaining both."
       },
@@ -1185,7 +1185,7 @@
       },
       {
         "event": "ran from a menu",
-        "carries": "the course and section, where the item is in the menus, by the menu the layout puts it in (#990, subjectMenus.layout) under the title the course's menu bar gives that menu (Meetings in place of Classes in a club, layout.titleForAMeeting), and the item by the title it is drawn with there (Add Meeting... in a club, layout.itemTitles, #1027; its ranFromAMenuCases): Section > Publish Pages..., Hide Pages..., Publish Class for a Date... or Rebuild Preview; Classes > Add Class... (#897, which replaced Add Next Class: its counts say which way, 'the next class in this unit', 'in a new unit' or 'as a copy of a class', and in a club 'the next meeting' or 'as a copy of a meeting', since a club has no units: subjectMenus.layout.itemTitles.countsCases, assist-wording.json -> addClassCounts...; the hide Deploy runs for classes dated later counts '3 classes dated later, unticked at Deploy', '3 meetings ...' in a club, untickedAtDeployCounts), Class Dates..., Re-date Classes..., Make Room for Classes... or Roll Over... (#897 piece B: its counts say which way the website went, 'website: new', 'website: kept', 'website: not deployed yet', 'website: deploys to a folder' or 'website: kept, a new one would have the same address'); or Help > Publishing and Deploying..., how it ended - carried out, changed nothing, took the last change back, took part of the last change back (an undo that put some files back and kept the entry because others were edited since, #531), cancelled at the plan, rebuilt or not rebuilt - and counts (pages ticked), never a page's title.",
+        "carries": "the course and section, where the item is in the menus, by the menu the layout puts it in (#990, subjectMenus.layout) under the title the course's menu bar gives that menu (Meetings in place of Classes in a club, layout.titleForAMeeting), and the item by the title it is drawn with there (Add Meeting... in a club, layout.itemTitles, #1027; its ranFromAMenuCases): Section > Publish Pages..., Hide Pages..., Publish Class for a Date... or Rebuild Preview; Classes > Add Class... (#897, which replaced Add Next Class: its counts say which way, 'the next class in this unit', 'in a new unit' or 'as a copy of a class', and in a club 'the next meeting' or 'as a copy of a meeting', since a club has no units: subjectMenus.layout.itemTitles.countsCases, assist-wording.json -> addClassCounts...; the hide Deploy runs for classes dated later counts '3 classes dated later, unticked at Deploy', '3 meetings ...' in a club, untickedAtDeployCounts), Class Dates..., Re-date Classes..., Make Room for Classes... or Roll Over... (#897 piece B: its counts say which way the website went, 'website: new', 'website: kept', 'website: not deployed yet' or 'website: deploys to a folder'); or Help > Publishing and Deploying..., how it ended - carried out, changed nothing, took the last change back, took part of the last change back (an undo that put some files back and kept the entry because others were edited since, #531), cancelled at the plan, rebuilt or not rebuilt - and counts (pages ticked), never a page's title.",
         "line": "{course}/{section} · Section ▸ Publish Pages… — {carried out|changed nothing|cancelled at the plan|…}, {N pages ticked}",
         "why": "#457 batch B. The assistant's functions now run from the menu bar for a teacher who never opened the assistant, and the assistant's own trail lines are written by its conversation, which the menu does not have. Without this a page published from the menu is a page nobody can say who published. Not 'section menu item ran': Help is not in the Section menu (the plan review's note 11)."
       },
@@ -24891,6 +24891,7 @@
         "Course Settings: a section's custom domain",
         "Course Settings: a folder's new name",
         "Course Settings: the new word for a unit",
+        "Roll Over: the short word for a new address",
         "Roll Over: the changed custom domain",
         "New Course: course code",
         "New Course: timetable section numbers",
@@ -31256,17 +31257,17 @@
       ]
     },
     "rollOverSheet": {
-      "note": "GitHub #897 piece B (Russell, 2026-11-13: in the SECTION menu, above Get Ready for the Start of the Year..., rolling the one section; both in the Classes menu since #990, layout above): Classes > Roll Over... runs the rollover the built-in assistant's window asks about in words, through the same tool call (re_date_classes with rollover \"yes\" and website \"new\" or \"same\"; plan_re_date_classes first), and asks the website question in its sheet. Live exactly where Re-date Classes... is (subjectMenus.cases), with no situation key of its own. The question is asked ONLY where there is a website to keep or leave (the plan review's amendment 12): sectionIsPinned is true when a marker the release walks, of a host the course deploys to now (#960), is on disk for the section (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json, and the legacy .merged_output/section<N>/.netlify_site.json; one that cannot be read counts, since the release reports it still pinned), and hasAHostedDestination is true when the primary or any additional destination is not a folder. Where it is asked, NOTHING is chosen, and the sheet cannot go on until one answer is (the window's decision, 2026-09-08: neither answer is guessed). The call never carries anything but \"new\" or \"same\", so rolloverWebsiteNotDecided cannot reach the menu. With no class dates on file the window's Class Dates sheet comes first, with the reason wording.datesToReDate. When the last date on file is before today the sheet says so (wording.menuRollOverDatesAreOld) and points at Class Dates...; it does not open that sheet from inside its own (the plan review's amendment 16: one sheet is up at a time). From the menu the whole rollover is ONE undo entry (the re-date, the published-pages record set aside, and the website's markers), a copy of the course is saved first on the path where the dates are already right too, and the website is settled before the preview is rebuilt; the window keeps its two entries and its order (the plan review's amendments 1, 10 and 11). A new website the sheet cannot truthfully offer is not offered (the implementation review's W1, measured): a Cloudflare website is named for the course, the section and the CALENDAR year (deploy.py suggest_pages_name), and deploying reuses a website of that name, so a section first deployed in February and rolled over onto a \"new\" website in September would be deployed onto February's again. Where the course deploys to Cloudflare and a record the section keeps there (.cloudflare_sites/section<N>.json, or a section<N>.previous-<stamp>.json a rollover set aside) holds the name a new website would get this year, the sheet asks nothing, sends \"same\", and says why in the sheet, the plan and the finished line (wording.menuRollOverANewWebsiteWouldReuseItsAddress). The deploy path's own fix is GitHub #915, which this does not make. The mac runs these cases in RollOverFromTheMenuTests.testTheWebsiteRuleIsTheContracts, and the name cases in RollOverFromTheMenuTests.testTheCloudflareNameRuleIsTheContracts.",
+      "note": "GitHub #897 piece B (Russell, 2026-11-13: in the SECTION menu, above Get Ready for the Start of the Year..., rolling the one section; both in the Classes menu since #990, layout above): Classes > Roll Over... runs the rollover the built-in assistant's window asks about in words, through the same tool call (re_date_classes with rollover \"yes\" and website \"new\" or \"same\"; plan_re_date_classes first), and asks the website question in its sheet. Live exactly where Re-date Classes... is (subjectMenus.cases), with no situation key of its own. The question is asked ONLY where there is a website to keep or leave (the plan review's amendment 12): sectionIsPinned is true when a marker the release walks, of a host the course deploys to now (#960), is on disk for the section (.netlify_sites/section<N>.json, .cloudflare_sites/section<N>.json, and the legacy .merged_output/section<N>/.netlify_site.json; one that cannot be read counts, since the release reports it still pinned), and hasAHostedDestination is true when the primary or any additional destination is not a folder. Where it is asked, NOTHING is chosen, and the sheet cannot go on until one answer is (the window's decision, 2026-09-08: neither answer is guessed). The call never carries anything but \"new\" or \"same\", so rolloverWebsiteNotDecided cannot reach the menu. With no class dates on file the window's Class Dates sheet comes first, with the reason wording.datesToReDate. When the last date on file is before today the sheet says so (wording.menuRollOverDatesAreOld) and points at Class Dates...; it does not open that sheet from inside its own (the plan review's amendment 16: one sheet is up at a time). From the menu the whole rollover is ONE undo entry (the re-date, the published-pages record set aside, and the website's markers), a copy of the course is saved first on the path where the dates are already right too, and the website is settled before the preview is rebuilt; the window keeps its two entries and its order (the plan review's amendments 1, 10 and 11). A Cloudflare website is named for the course, the section and the CALENDAR year (deploy.py suggest_pages_name), and deploying goes on with a website of that name, so a section first deployed in February and rolled over to a new address in September would land on February's again: there Roll Over asks for a short word that makes the address the new website's own (#915, addressWord below), and offers a new address like any other. The mac runs these cases in RollOverFromTheMenuTests.testTheWebsiteRuleIsTheContracts, and the name cases in RollOverFromTheMenuTests.testTheCloudflareNameRuleIsTheContracts.",
       "factKeys": {
         "sectionIsPinned": "A marker the release walks is on disk for the section, of a destination type the course deploys to NOW (primary or additional), an unreadable one included; the legacy marker is a Netlify one. A marker of a host the course no longer deploys to counts as no marker (#960): recordsThatCount below has the cases.",
         "hasAHostedDestination": "The course's primary or any additional destination is a web host (not local_folder).",
-        "aNewWebsiteWouldReuseItsAddress": "The course deploys to Cloudflare (primary or additional), and a record this section keeps there, its own or one set aside by an earlier rollover, holds a name for which cloudflareAddressReuse below is true this calendar year."
+        "aNewWebsiteWouldReuseItsAddress": "The course deploys to Cloudflare (primary or additional), and a record this section keeps there, its own or one set aside by an earlier rollover, holds a name for which cloudflareAddressReuse below is true this calendar year. A new address then needs a word (addressWord).",
+        "aNewNameIsWaiting": "An earlier rollover left a name for the section's next new website (addressWord.file) and none of the section's Cloudflare records has that name."
       },
       "websites": {
         "asked": "wording.rolloverWebsiteQuestion over wording.menuRollOverNewWebsite and wording.menuRollOverKeepWebsite, each with its grey line under it (wording.menuRollOverNewWebsiteLine, wording.menuRollOverKeepWebsiteLine), in that order, nothing chosen; in a club the question and the line under the same address are their ...ForAMeeting forms (ruling of 2026-12-23: the new club, never a class or a year), and an assistant's teacher reads the club's question too while the model's copy stays the ordinary one; then customDomain below",
         "notDeployedYet": "wording.menuRollOverNotDeployedYet, no question",
-        "deploysToAFolder": "wording.menuRollOverDeploysToAFolder, no question",
-        "aNewWebsiteWouldReuseItsAddress": "wording.menuRollOverANewWebsiteWouldReuseItsAddress, no question"
+        "deploysToAFolder": "wording.menuRollOverDeploysToAFolder, no question"
       },
       "sheet": {
         "title": "wording.menuRollOverTitle",
@@ -31275,7 +31276,7 @@
         "goButton": "wording.menuRollOverButton",
         "lastStep": "lastStep below: the re-date's table, then a row for each other change, with Back",
         "finishedInPlaceOf": {
-          "rolloverKeptTheSameWebsite": "wording.rolloverDeploysToAFolderFromTheMenu, for a course that deploys only to a folder; wording.menuRollOverANewWebsiteWouldReuseItsAddress, where a new website would reuse the address",
+          "rolloverKeptTheSameWebsite": "wording.rolloverDeploysToAFolderFromTheMenu, for a course that deploys only to a folder",
           "rolloverHadNoWebsiteYet": "wording.menuRollOverNotDeployedYet, which is true of Cloudflare (no name is asked) and of a course that also deploys to a folder",
           "rolloverCouldNotStartANewWebsite": "wording.rolloverCouldNotStartANewWebsiteFromTheMenu",
           "rolloverCouldNotTell": "wording.rolloverCouldNotTellFromTheMenu, when the current website record exists but cannot be read and no older one is beside it; a record that was read and cannot be moved stops the rollover whole instead, and so does an older record that cannot be read or cannot leave the built website: nothing is changed and whenItCannotFinish says so (theOldWebsite)",
@@ -31285,63 +31286,70 @@
       "cases": [
         {
           "why": "Deployed to a web host: asked, and nothing goes until an answer is chosen.",
-          "facts": {"sectionIsPinned": true, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": false},
+          "facts": {"sectionIsPinned": true, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": false, "aNewNameIsWaiting": false},
           "website": "asked",
           "answer": null,
           "websiteSent": null
         },
         {
           "why": "Asked, answered: a new website.",
-          "facts": {"sectionIsPinned": true, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": false},
+          "facts": {"sectionIsPinned": true, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": false, "aNewNameIsWaiting": false},
           "website": "asked",
           "answer": "new",
           "websiteSent": "new"
         },
         {
           "why": "Asked, answered: the same website.",
-          "facts": {"sectionIsPinned": true, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": false},
+          "facts": {"sectionIsPinned": true, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": false, "aNewNameIsWaiting": false},
           "website": "asked",
           "answer": "same",
           "websiteSent": "same"
         },
         {
           "why": "A folder only, with a marker left from a host the course no longer deploys to: that marker counts as no marker (#960, Russell 2026-11-20), so keeping the same website is not offered on the strength of it. No question; 'same'. The marker is set aside (recordsThatCount).",
-          "facts": {"sectionIsPinned": false, "hasAHostedDestination": false, "aNewWebsiteWouldReuseItsAddress": false},
+          "facts": {"sectionIsPinned": false, "hasAHostedDestination": false, "aNewWebsiteWouldReuseItsAddress": false, "aNewNameIsWaiting": false},
           "website": "deploysToAFolder",
           "answer": null,
           "websiteSent": "same"
         },
         {
           "why": "A web host and no marker: never deployed. No question; 'new', which says there was no website to move away from.",
-          "facts": {"sectionIsPinned": false, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": false},
+          "facts": {"sectionIsPinned": false, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": false, "aNewNameIsWaiting": false},
           "website": "notDeployedYet",
           "answer": null,
           "websiteSent": "new"
         },
         {
           "why": "A folder only: a folder keeps no marker, so 'never deployed' would be false. No question; 'same', with the folder's finished line.",
-          "facts": {"sectionIsPinned": false, "hasAHostedDestination": false, "aNewWebsiteWouldReuseItsAddress": false},
+          "facts": {"sectionIsPinned": false, "hasAHostedDestination": false, "aNewWebsiteWouldReuseItsAddress": false, "aNewNameIsWaiting": false},
           "website": "deploysToAFolder",
           "answer": null,
           "websiteSent": "same"
         },
         {
-          "why": "Deployed to Cloudflare in February, rolled over in September of the same year: a new website would get February's name and replace it. No question; 'same', and the sheet says why.",
-          "facts": {"sectionIsPinned": true, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": true},
-          "website": "aNewWebsiteWouldReuseItsAddress",
-          "answer": null,
-          "websiteSent": "same"
+          "why": "Deployed to Cloudflare in February, rolled over in September of the same year: asked like any other, and a new address needs a word (addressWord).",
+          "facts": {"sectionIsPinned": true, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": true, "aNewNameIsWaiting": false},
+          "website": "asked",
+          "answer": "new",
+          "websiteSent": "new"
         },
         {
-          "why": "Rolled onto a new website once this year and not deployed since: only the set-aside record holds this year's name, and the next deploy would reuse it. Still no question, still 'same'.",
-          "facts": {"sectionIsPinned": false, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": true},
-          "website": "aNewWebsiteWouldReuseItsAddress",
+          "why": "Not deployed since a rollover earlier this year, and no word waiting: the next deploy would go on with the old website by its name, so the question is asked.",
+          "facts": {"sectionIsPinned": false, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": true, "aNewNameIsWaiting": false},
+          "website": "asked",
           "answer": null,
-          "websiteSent": "same"
+          "websiteSent": null
+        },
+        {
+          "why": "Rolled over with a word and not deployed since: the next deploy makes a website of its own, so nothing is asked and the word stays.",
+          "facts": {"sectionIsPinned": false, "hasAHostedDestination": true, "aNewWebsiteWouldReuseItsAddress": true, "aNewNameIsWaiting": true},
+          "website": "notDeployedYet",
+          "answer": null,
+          "websiteSent": "new"
         }
       ],
       "recordsThatCount": {
-        "note": "#960 (Russell, 2026-11-20): a website record of a host the course no longer deploys to counts as no record. destinations is every destination of the course, the primary first; records the markers on disk for the section, each naming a site (legacyNetlify: the older marker in the built output); sectionIsPinned the fact above. setAsideOnSame: the records a rollover answered 'same' sets aside, in the rollover's one step, under the name firstDeployMarkers.releasedWhenASectionRollsOver gives: those of a host NOT in use, and no other, so that a deploy to that host, added back later, does not go on with the old website from its record. On Netlify it then makes a new website. On Cloudflare it does so only from the next calendar year: a new Cloudflare website is named for the course, the section and the calendar year, so within the same year the deploy still goes on with the old website (GitHub #915). 'new' sets EVERY record aside. A record of a host no longer used that cannot be READ (or, for the older one in the built output, brought in) is left where it is, is not mentioned, and does not stop the rollover. One that can be read and cannot be MOVED, because it or its folder is locked, stops the rollover with nothing changed, on either answer (whenARecordCannotGo). From the assistant's window and for an outside assistant, the records set aside on 'same' are the rollover's second change, as leftovers no deploy reads are.",
+        "note": "#960 (Russell, 2026-11-20): a website record of a host the course no longer deploys to counts as no record. destinations is every destination of the course, the primary first; records the markers on disk for the section, each naming a site (legacyNetlify: the older marker in the built output); sectionIsPinned the fact above. setAsideOnSame: the records a rollover answered 'same' sets aside, in the rollover's one step, under the name firstDeployMarkers.releasedWhenASectionRollsOver gives: those of a host NOT in use, and no other, so that a deploy to that host, added back later, does not go on with the old website from its record. On Netlify it then makes a new website. On Cloudflare it does so only from the next calendar year: a new Cloudflare website is named for the course, the section and the calendar year, so within the same year the deploy still goes on with the old website unless the section is rolled over to a new address, which asks for a word (addressWord). 'new' sets EVERY record aside. A record of a host no longer used that cannot be READ (or, for the older one in the built output, brought in) is left where it is, is not mentioned, and does not stop the rollover. One that can be read and cannot be MOVED, because it or its folder is locked, stops the rollover with nothing changed, on either answer (whenARecordCannotGo). From the assistant's window and for an outside assistant, the records set aside on 'same' are the rollover's second change, as leftovers no deploy reads are.",
         "cases": [
           {"why": "A record of the host in use counts.", "destinations": ["netlify"], "records": ["netlify"], "sectionIsPinned": true, "setAsideOnSame": []},
           {"why": "The older Netlify record of a course on Netlify counts, and stays where it is.", "destinations": ["netlify"], "records": ["legacyNetlify"], "sectionIsPinned": true, "setAsideOnSame": []},
@@ -31373,15 +31381,12 @@
         },
         "oneStep": "The change is an editJSON of custom_domains in the rollover's ONE Undo step. It goes with the section's website records: an Undo or a Redo that leaves the step's moveApart records apart, because a deploy since filled their place, leaves an editJSON whose keyPath begins custom_domains apart too, whatever the file holds, and does not name it in leftApart. So after Roll Over, a deploy and Undo, the new website keeps the domain the teacher chose for it. Delete Website, which puts the old website's record back, puts that host's domain back with it, unless it was changed since; Keep Website leaves it.",
         "openSettings": "A Course Settings window open meanwhile takes the file's addresses, one address at a time: an address typed there and not yet written stays, and every other follows the file, with the cursor in a box or not. It never writes an old address back.",
-        "assistants": "The built-in assistant and an outside assistant do not ask about the domain: a rollover of a section that is on a website (asked, or aNewWebsiteWouldReuseItsAddress) and has a domain for a host in use is refused with wording.rollOverDomainNeedsTheMenu, unless it is answered 'same'. That is so on the FIRST turn, with no answer yet, in the plan and in the change, before a copy is saved or any date is moved: the assistant never offers a choice it would then refuse, and 'Nothing was changed' stays true of the whole conversation. assistantsCases.",
+        "assistants": "The built-in assistant and an outside assistant do not ask about the domain: a rollover of a section that is on a website (asked) and has a domain for a host in use is refused with wording.rollOverDomainNeedsTheMenu, unless it is answered 'same'. That is so on the FIRST turn, with no answer yet, in the plan and in the change, before a copy is saved or any date is moved: the assistant never offers a choice it would then refuse, and 'Nothing was changed' stays true of the whole conversation. assistantsCases.",
         "assistantsHow": "answer null: none given yet. hasADomain: at least one host the course deploys to now holds a domain for the section.",
         "assistantsCases": [
           {"why": "A new address.", "website": "asked", "answer": "new", "hasADomain": true, "needsTheMenu": true},
           {"why": "No answer yet: refused before the dates move.", "website": "asked", "answer": null, "hasADomain": true, "needsTheMenu": true},
           {"why": "The same address needs no answer about the domain.", "website": "asked", "answer": "same", "hasADomain": true, "needsTheMenu": false},
-          {"why": "Started in February, rolled over in September: a new address.", "website": "aNewWebsiteWouldReuseItsAddress", "answer": "new", "hasADomain": true, "needsTheMenu": true},
-          {"why": "The same, with no answer yet.", "website": "aNewWebsiteWouldReuseItsAddress", "answer": null, "hasADomain": true, "needsTheMenu": true},
-          {"why": "The same, keeping the address.", "website": "aNewWebsiteWouldReuseItsAddress", "answer": "same", "hasADomain": true, "needsTheMenu": false},
           {"why": "No domain: asked as before.", "website": "asked", "answer": null, "hasADomain": false, "needsTheMenu": false},
           {"why": "On no website: no website is left.", "website": "notDeployedYet", "answer": "new", "hasADomain": true, "needsTheMenu": false}
         ],
@@ -31602,7 +31607,7 @@
         ]
       },
       "theAssistantsWindow": {
-        "note": "#960: the assistant's window and an outside assistant use the same website rule. Where there is no website to keep (notDeployedYet, deploysToAFolder) they do not ask, and any answer but 'new' is taken as 'same': the reply is the sentence here, and where the dates are already right the plan's line is planLine. Where website is asked, or aNewWebsiteWouldReuseItsAddress, nothing is different from before: 'same' says wording.rolloverKeptTheSameWebsite, and (unless customDomain.assistantsCases hands it to the menu) no answer is asked for with wording.rolloverWebsiteQuestion and wording.rolloverWebsiteNotDecided.",
+        "note": "#960: the assistant's window and an outside assistant use the same website rule. Where there is no website to keep (notDeployedYet, deploysToAFolder) they do not ask, and any answer but 'new' is taken as 'same': the reply is the sentence here, and where the dates are already right the plan's line is planLine. Where website is asked, nothing is different from before: 'same' says wording.rolloverKeptTheSameWebsite, and (unless customDomain.assistantsCases hands it to the menu) no answer is asked for with wording.rolloverWebsiteQuestion and wording.rolloverWebsiteNotDecided.",
         "cases": [
           {"why": "Moved to another web host.", "destinations": ["cloudflare_pages"], "records": ["netlify"], "answer": "same", "says": "menuRollOverNotDeployedYet", "planLine": "menuRollOverNotDeployedYet"},
           {"why": "Moved to another web host, and no answer given.", "destinations": ["cloudflare_pages"], "records": ["netlify"], "answer": null, "says": "menuRollOverNotDeployedYet", "planLine": "menuRollOverNotDeployedYet"},
@@ -31631,12 +31636,12 @@
           {"why": "A new address: the domain kept, nothing scheduled.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "keep", "typed": ""}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainKeptValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "A new address: another domain, no record.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "netlify", "domain": "ics3u.example.ca", "choice": "change", "typed": "new.example.ca"}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": false, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainChangedValue"]]},
           {"why": "A domain on each of two hosts: a row for each.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "remove", "typed": ""}, {"destination": "netlify", "domain": "ics3u.example.ca", "choice": "keep", "typed": ""}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainRemovedValue"], ["rollOverDomainLabel", "menuRollOverDomainKeptValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
+          {"why": "A new address with a short word in it (#915): the rows say no more.", "website": "asked", "startsANewWebsite": true, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "The same address: a deploy set for later stays set, so it has no row.", "website": "asked", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": true, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverSameAddressValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "The same address, in a club.", "website": "asked", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": true, "rows": [["menuRollOverWebsiteLabel", "menuRollOverSameAddressValueForAMeeting"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "Not on a website now.", "website": "notDeployedYet", "startsANewWebsite": true, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": false, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNoWebsiteYetValue"]]},
           {"why": "Not on a website now, the course having moved to another web host, with a deploy still set for later: it is turned off.", "website": "notDeployedYet", "startsANewWebsite": true, "domains": [], "aDeployIsScheduled": true, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNoWebsiteYetValue"], ["menuRollOverScheduledDeployLabel", "menuRollOverTurnedOff"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
-          {"why": "Deploys to a folder.", "website": "deploysToAFolder", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverFolderValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
-          {"why": "A new website would have the same address, so it is kept: the first step has said why.", "website": "aNewWebsiteWouldReuseItsAddress", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverSameAddressValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]}
+          {"why": "Deploys to a folder.", "website": "deploysToAFolder", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverFolderValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]}
         ]
       },
       "whenItCannotFinish": {
@@ -31659,6 +31664,62 @@
           {"why": "The record's folder is locked, so no file can leave it.", "locked": "theRecordsFolder"}
         ]
       },
+      "addressWord": {
+        "note": "#915 (Russell, 2026-12-23: rulings 114, 124, 125, 132 and 163). A word is needed when the answer is a new address, website is asked and aNewWebsiteWouldReuseItsAddress. Never on Netlify, whose next deploy asks for the whole name. The box starts empty and Plantoir never makes a word up. The new name is the section's newest record of this year, less that record's own word, then a hyphen and the word; the start is cut, never the word, when it would pass 58 characters. A word is used when a record of this section has that name, or a name of this year ending in the word. deploy.py takes the name whole from the file.",
+        "longest": 12,
+        "layout": "Under A new address, before The same address, while A new address is chosen and a word is needed: wording.menuRollOverWordLabel over the box (wording.menuRollOverWordExample grey in it while empty), then wording.menuRollOverStudentsWillOpen in grey, or, for a word that is used, wording.menuRollOverWordUsed at once as the one mark (savingSettings.refusedEntry). The box takes only letters and digits, makes capitals small and is full at longest: a letter typed into a full box is refused where it is typed, and no letter already there goes (fullCases). The sheet cannot go on until there is a word that is not used.",
+        "file": "courses/<CODE>/.cloudflare_sites/section<N>.address.json, {\"name\", \"word\"} (file-formats.json -> firstDeployMarkers.theNameForANewWebsite), written in the rollover's ONE step, so Undo takes it back with the rest.",
+        "goesAway": "A rollover to a new address that needs no word removes a name left by an earlier one. One that is not on a website and whose waiting name is still needed leaves it. The same address leaves it while the course deploys to Cloudflare, and removes it when it does not: the record is set aside then (recordsThatCount), and a deploy to Cloudflare added back in a later year would otherwise go on with the old website by this name.",
+        "assistants": "The built-in assistant and an outside assistant never start a new website without a usable word. With no usable word given, the reply is wording.rolloverNeedsAWord, wording.rolloverSayTheWord and wording.rolloverUntilAWordIsChosen, as three paragraphs (Russell, ruling 209.5). With a used word it is wording.menuRollOverWordUsed, then Say “<wording.rolloverSayToStartANewWebsite>, <example>”., then wording.rolloverWebsiteNotDecided, as three paragraphs. In both, {example} is the first of exampleWords that is not used (exampleCases). The dates move as they do when the website question is unanswered, and nothing about the website changes. The built-in assistant reads the word after the comma (saidCases); an outside one sends address_word, small letters or capitals. Once a word is taken, the finished reply is the menu's, since the website has its name and nothing will ask for one: wording.rolloverStartedANewWebsiteFromTheMenu, or wording.menuRollOverNotDeployedYet for a section on no website. A call from the menu without a usable word is refused with wording.menuRollOverWordUsed and changes nothing.",
+        "domains": "Where the question is asked of a section on no website (only a record set aside this year, no name waiting), what was chosen for its custom domains is carried out in the same step, as for a section on one.",
+        "trail": "The line for 'section started a new website' ends with '; a short word in its address' when a word was chosen, before what was chosen for a custom domain; never the word.",
+        "knownLimit": "Only this computer's records are read: a website of the same name made on another computer, or for a course that was removed and made again, is not seen, and the deploy goes on with it.",
+        "settledCases": [
+          {"typed": "fall", "word": "fall"},
+          {"typed": "Fall", "word": "fall"},
+          {"typed": "Fall 2", "word": "fall2"},
+          {"typed": "sem-2!", "word": "sem2"},
+          {"typed": "été", "word": "t"},
+          {"typed": "e\u0301t", "word": "t"},
+          {"typed": "abcdefghijklmnop", "word": "abcdefghijkl"},
+          {"typed": " ", "word": ""}
+        ],
+        "fullCases": [
+          {"why": "Typed at the end of a full box.", "before": "abcdefghijklm", "after": "", "isBefore": "abcdefghijkl", "isAfter": ""},
+          {"why": "Typed in the middle of a full box: refused there.", "before": "abcz", "after": "defghijkl", "isBefore": "abc", "isAfter": "defghijkl"},
+          {"why": "Pasted into the middle: as much as there is room for.", "before": "abXY-Z", "after": "defghijk", "isBefore": "abxy", "isAfter": "defghijk"},
+          {"why": "Room for it.", "before": "F", "after": "all", "isBefore": "f", "isAfter": "all"}
+        ],
+        "saidCases": [
+          {"said": "roll this section over onto a new website, fall", "word": "fall"},
+          {"said": "roll this section over onto a new website, Fall.", "word": "fall"},
+          {"said": "roll this section over onto a new website, please", "word": null},
+          {"said": "roll this section over onto a new website,please", "word": null},
+          {"said": "roll this section over onto a new website, fall, please", "word": "fall"},
+          {"said": "roll this section over onto a new website,fall,please", "word": "fall"},
+          {"said": "roll this section over onto a new website, fall please.", "word": "fall"},
+          {"said": "roll this section over onto a new website, fall term", "word": "fall term"}
+        ],
+        "exampleWords": ["fall", "winter", "spring", "summer", "fall2"],
+        "exampleCases": [
+          {"kept": [{"name": "ics3u-s1-2026-lastname", "word": ""}], "stem": "ics3u-s1-2026", "example": "fall"},
+          {"kept": [{"name": "ics3u-s1-2026-lastname-fall", "word": "fall"}, {"name": "ics3u-s1-2026-lastname", "word": ""}], "stem": "ics3u-s1-2026", "example": "winter"},
+          {"kept": [{"name": "ics3u-s1-2026-lastname-winter", "word": "winter"}, {"name": "ics3u-s1-2026-lastname-fall", "word": "fall"}, {"name": "ics3u-s1-2026-lastname", "word": ""}], "stem": "ics3u-s1-2026", "example": "spring"},
+          {"kept": [{"name": "ics3u-s1-2026-lastname-summer", "word": "summer"}, {"name": "ics3u-s1-2026-lastname-spring", "word": "spring"}, {"name": "ics3u-s1-2026-lastname-winter", "word": "winter"}, {"name": "ics3u-s1-2026-lastname-fall", "word": "fall"}, {"name": "ics3u-s1-2026-lastname", "word": ""}], "stem": "ics3u-s1-2026", "example": "fall2"}
+        ],
+        "how": "kept: the section's Cloudflare records, the one deploying reads first, then those set aside, the newest first; each its name and, when it has one, its word. name: the whole name the new website gets, null when the word is used. address: what wording.menuRollOverStudentsWillOpen shows.",
+        "cases": [
+          {"why": "February 2026, rolled over in September.", "courseCode": "ICS3U", "section": 1, "year": 2026, "kept": [{"name": "ics3u-s1-2026-lastname"}], "word": "fall", "used": false, "name": "ics3u-s1-2026-lastname-fall", "address": "https://ics3u-s1-2026-lastname-fall.pages.dev"},
+          {"why": "Nothing typed yet: where the word goes.", "courseCode": "ICS3U", "section": 1, "year": 2026, "kept": [{"name": "ics3u-s1-2026-lastname"}], "word": "", "used": false, "name": null, "address": "https://ics3u-s1-2026-lastname-….pages.dev"},
+          {"why": "No surname in the name.", "courseCode": "ICS3U", "section": 1, "year": 2026, "kept": [{"name": "ics3u-s1-2026"}], "word": "fall", "used": false, "name": "ics3u-s1-2026-fall", "address": "https://ics3u-s1-2026-fall.pages.dev"},
+          {"why": "Rolled over a second time in the year: the last word goes, the surname stays.", "courseCode": "ICS3U", "section": 1, "year": 2026, "kept": [{"name": "ics3u-s1-2026-lastname-fall", "word": "fall"}, {"name": "ics3u-s1-2026-lastname"}], "word": "late", "used": false, "name": "ics3u-s1-2026-lastname-late", "address": "https://ics3u-s1-2026-lastname-late.pages.dev"},
+          {"why": "The same word again.", "courseCode": "ICS3U", "section": 1, "year": 2026, "kept": [{"name": "ics3u-s1-2026-lastname-fall", "word": "fall"}, {"name": "ics3u-s1-2026-lastname"}], "word": "fall", "used": true, "name": null, "address": null},
+          {"why": "The word of a website set aside before the last.", "courseCode": "ICS3U", "section": 1, "year": 2026, "kept": [{"name": "ics3u-s1-2026-lastname-late", "word": "late"}, {"name": "ics3u-s1-2026-lastname-fall", "word": "fall"}, {"name": "ics3u-s1-2026-lastname"}], "word": "fall", "used": true, "name": null, "address": null},
+          {"why": "The word is used although the surname in the name has changed since.", "courseCode": "ICS3U", "section": 1, "year": 2026, "kept": [{"name": "ics3u-s1-2026-lastname"}, {"name": "ics3u-s1-2026-fall", "word": "fall"}], "word": "fall", "used": true, "name": null, "address": null},
+          {"why": "Last year's word is free.", "courseCode": "ICS3U", "section": 1, "year": 2026, "kept": [{"name": "ics3u-s1-2026-lastname"}, {"name": "ics3u-s1-2025-lastname-fall", "word": "fall"}], "word": "fall", "used": false, "name": "ics3u-s1-2026-lastname-fall", "address": "https://ics3u-s1-2026-lastname-fall.pages.dev"},
+          {"why": "A long name: its end is cut and the word kept, 58 characters in all.", "courseCode": "Junior Robotics and Engineering Design Club", "section": 1, "year": 2026, "kept": [{"name": "junior-robotics-and-engineering-design-club-s1-2026-lastna"}], "word": "fall", "used": false, "name": "junior-robotics-and-engineering-design-club-s1-2026-l-fall", "address": null}
+        ]
+      },
       "cloudflareAddressReuse": {
         "note": "Whether a new Cloudflare website started in `year` would get a name one of `keptNames` already holds. The name deploy.py gives a new website is sanitize_pages_name(\"<course>-s<section>-<year>\"), with \"-<surname>\" on the end when a surname is saved; the app does not keep the surname, so a kept name matches when it IS that stem or begins with the stem and a hyphen. Cleaning is sanitize_pages_name's: lower case, anything outside a to z, 0 to 9 and the hyphen to a hyphen, runs of hyphens to one, none at either end, at most 58 characters.",
         "cases": [
@@ -31676,7 +31737,8 @@
         "A Change Class Dates... button inside the sheet that returns to it: one sheet is up at a time, and Cancel there would lose the chosen answer (the plan review's amendment 16).",
         "The Course menu, rolling every section of the course at once (Russell, 2026-11-13).",
         "The section row's right-click menu: a once-a-year act.",
-        "Offering 'new' on a Cloudflare section whose new website would reuse its address, with a warning beside it (the implementation review's W1): an answer whose result is the opposite of its words is not an answer. Changing deploy.py's name rule from this piece: that is GitHub #915.",
+        "Offering 'new' on a Cloudflare section whose new website would reuse its address, with a warning beside it (the implementation review's W1): an answer whose result is the opposite of its words is not an answer. Since #915 the word makes the address a new one.",
+        "A number or the month in place of the word (Russell, 2026-12-23, ruling 114: ask the teacher).",
         "Recording both halves of each marker's move in the menu's undo entry (the implementation review's I1, measured there): a deploy between the rollover and Undo Last Change left the new marker alone and DELETED the kept copy, last year's website's only record. The menu records the half that left the marker's place only, so an undo never deletes a kept copy.",
         "Going on with a rollover from the menu when the copy of the course saved first could not be made (the director's ruling on the implementation review's I2): it is refused before anything is written, with wording.startOfYearNeedsABackup.",
         "Turning a scheduled deploy back on when the rollover is undone (the plan review's amendment 15, a SHOULD): left to #899's journal, which needs an operation for it; until then Edit > Undo puts the markers back and the schedule stays off, as the finished sheet already says."

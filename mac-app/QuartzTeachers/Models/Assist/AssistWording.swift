@@ -773,6 +773,19 @@ nonisolated enum AssistWording {
         "I have not changed which website this section deploys to — deploying it will still "
         + "go to the old website. Ask me to roll it over again if you would like to choose."
 
+    /// The reply when a new address needs a word and none that can be used was
+    /// given (#915, ruling 209.5): this and the next two, a paragraph each.
+    static func rolloverNeedsAWord(example: String) -> String {
+        return "The new website needs a short word to tell it from the old one, such as “\(example)”."
+    }
+
+    static func rolloverSayTheWord(example: String) -> String {
+        return "To choose it, say “\(AssistCardCommand.rollOverOntoANewWebsite), \(example)”."
+    }
+
+    static let rolloverUntilAWordIsChosen: String =
+        "Until then, this section still deploys to the old website."
+
     /// A destination that could not be released, so the section is still
     /// pinned to it.
     ///
@@ -2798,19 +2811,21 @@ nonisolated enum AssistWording {
         "This section is not on a website at the moment, so there is no website to keep. A new "
         + "website is made the next time it is deployed."
 
-    /// No question: a new website started now would get the address the
-    /// section's website already has, and replace it (the implementation
-    /// review's W1; the deploy path's fix is GitHub #915). Said in the sheet,
-    /// in the plan and when it is done, which is why it is in the present.
-    /// Its last sentence is the way forward, and it is true as the name rule
-    /// stands: the name a new website gets carries the calendar year
-    /// (`RollOverFromTheMenu.cloudflareNameStem`), so from January the
-    /// kept names no longer match and the sheet offers a new website again.
-    static let menuRollOverANewWebsiteWouldReuseItsAddress: String =
-        "This section's website was started this calendar year, and a new website started now "
-        + "would get the same address. It keeps deploying to the same website, so links students "
-        + "saved keep working. A new website can be started for this section once the calendar "
-        + "year changes."
+    // MARK: Roll Over's word for a second website in one year (#915)
+
+    /// The box's label, under A new address (rulings 125, 132 and 163).
+    static let menuRollOverWordLabel: String =
+        "A short word to tell the new website from the old one"
+
+    /// The grey example in the empty box: never an answer.
+    static let menuRollOverWordExample: String = "For example, fall"
+
+    static func menuRollOverStudentsWillOpen(address: String) -> String {
+        return "Students will open \(address)"
+    }
+
+    static let menuRollOverWordUsed: String =
+        "This section already has a website with that word. Choose another."
 
     /// No question: the section deploys only to a folder.
     static let menuRollOverDeploysToAFolder: String =

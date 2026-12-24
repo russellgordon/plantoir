@@ -47,6 +47,7 @@ final class RefusedEntryTests: XCTestCase {
             NamedBox(name: "Course Settings: a section's custom domain", file: "CourseSettings/CustomDomainField.swift", mark: ".refusedEntry(problem)", times: 1),
             NamedBox(name: "Course Settings: a folder's new name", file: "CourseSettings/StringListEditorView.swift", mark: ".refusedEntry(nameProblem)", times: 1),
             NamedBox(name: "Course Settings: the new word for a unit", file: "CourseSettings/UnitWordRenameSheet.swift", mark: ".refusedEntry(failure == nil && !isRenaming ? problem : nil)", times: 1),
+            NamedBox(name: "Roll Over: the short word for a new address", file: "Section/RollOverAddressWordField.swift", mark: ".refusedEntry(problem)", times: 1),
             NamedBox(name: "Roll Over: the changed custom domain", file: "Section/RollOverDomainStep.swift", mark: ".refusedEntry(problem)", times: 1),
             NamedBox(name: "New Course: course code", file: "Wizard/CourseCodePickerView.swift", mark: ".refusedEntry(problem, trailingSpace: 24)", times: 1),
             NamedBox(name: "New Course: timetable section numbers", file: "Wizard/NewCourseWizardView.swift", mark: ".refusedEntry(sectionNumbersProblem)", times: 1),

@@ -52,11 +52,17 @@ public static partial class AssistWording
     public const string MenuRollOverNotDeployedYet =
         "This section is not on a website at the moment, so there is no website to keep. A new website is made the next time it is deployed.";
 
-    /// <summary>No question: a new website started now would get the address the section's website already has.</summary>
-    public const string MenuRollOverANewWebsiteWouldReuseItsAddress =
-        "This section's website was started this calendar year, and a new website started now would get the same address. " +
-        "It keeps deploying to the same website, so links students saved keep working. " +
-        "A new website can be started for this section once the calendar year changes.";
+    /// <summary>The label of the box under <see cref="MenuRollOverNewWebsite"/>, when a new address would be used twice (#915).</summary>
+    public const string MenuRollOverWordLabel = "A short word to tell the new website from the old one";
+
+    /// <summary>The grey example in the empty box: never an answer.</summary>
+    public const string MenuRollOverWordExample = "For example, fall";
+
+    /// <summary>Under the box: the address the word makes.</summary>
+    public static string MenuRollOverStudentsWillOpen(string address) => $"Students will open {address}";
+
+    /// <summary>Under the box, in place of the address: an earlier website of the section has the word.</summary>
+    public const string MenuRollOverWordUsed = "This section already has a website with that word. Choose another.";
 
     /// <summary>No question: the section deploys only to a folder.</summary>
     public const string MenuRollOverDeploysToAFolder =

@@ -2010,6 +2010,12 @@ Per-section state lives in `courses/<CODE>/.cloudflare_sites/section<N>.json`,
 mirroring the Netlify marker, so re-publishing reuses the same project rather
 than creating a second one.
 
+A section with no marker gets a new project named for the course, section,
+calendar year and surname, unless Roll Over left a name in
+`.cloudflare_sites/section<N>.address.json` (#915): that name is then used
+whole and the surname is not asked for. It is there when the ordinary name is
+already an old website's, which `ensure_pages_project` would go on with.
+
 **The one real limit: 25 MB per file.** Cloudflare refuses anything larger,
 and the failure otherwise surfaces from deep inside the upload as an
 unhelpful error — so `deploy.py` checks sizes *before* uploading anything and

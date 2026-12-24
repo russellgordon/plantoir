@@ -3194,7 +3194,7 @@ public sealed partial class AssistWorkspace
     /// website passes, those are the ONLY records planned: left in its place,
     /// one would send a deploy to last year's website, unasked, once a teacher
     /// adds that host back (on Cloudflare, within the same calendar year, the
-    /// name alone still does: #915). Cases: <c>rollOverSheet.recordsThatCount</c>.</para>
+    /// name alone still does, unless a rollover to a new address gave it a word: #915). Cases: <c>rollOverSheet.recordsThatCount</c>.</para>
     /// </summary>
     internal SiteRelease PlanSiteRelease(UndoActionStep step, Course course, int sectionNumber, bool onlyHostsNotInUse = false)
     {
@@ -3761,6 +3761,12 @@ public sealed partial class AssistWorkspace
         /// <summary>What the teacher chose for each custom domain of the old website (#957), carried out in the same step.</summary>
         public IReadOnlyList<RollOverCustomDomain.Question> Domains { get; init; } = [];
 
+        /// <summary>The word that tells the new website's address from the old one's (#915); null when none is needed.</summary>
+        public RollOverAddressWord.Question? Word { get; init; }
+
+        /// <summary>The file naming the next new website, when the step writes or removes it: today's undo keeps it with the records.</summary>
+        internal string? AddressFile { get; set; }
+
         /// <summary>What was planned and made; null until the step is made.</summary>
         public SiteRelease? Released { get; internal set; }
 
@@ -3788,6 +3794,23 @@ public sealed partial class AssistWorkspace
     public enum RolloverScheduleOutcome { NoneWasSet, TurnedOff, CouldNotTurnOff }
 
     /// <summary>
+    /// What a rollover onto a new website plans besides its records: the
+    /// custom domains' choices, carried out for a section on no website now
+    /// too, whose old one the question was about (#915,
+    /// <c>addressWord.domains</c>); and its deploys set for later off, only
+    /// when it is cut loose from a website (#949 S7b2b). Neither when nothing
+    /// was released because a record is still in place or could not be read:
+    /// the reply then says that no new website was started.
+    /// </summary>
+    private void PlanWhatGoesWithTheOldWebsite(UndoActionStep step, Course course, int section, WebsiteRelease? newWebsite, SiteRelease? released)
+    {
+        if (newWebsite is null || released is null || newWebsite.KeepsTheWebsite) return;
+        if (!released.ReleasedAnything && (released.SomethingIsStillPinned || released.ARecordCouldNotBeRead)) return;
+        PlanTheDomains(step, course, section, newWebsite);
+        if (released.ReleasedAnything) PlanScheduledPublishesOff(step, course, section, newWebsite);
+    }
+
+    /// <summary>
     /// The teacher's choice for each custom domain, planned into the
     /// rollover's step (#957; the mac's <c>planTheDomains</c>). Settings that
     /// cannot be read stop the rollover: the choice is never dropped in silence.
@@ -3809,6 +3832,36 @@ public sealed partial class AssistWorkspace
         {
             throw new IOException(error.Message, error);
         }
+    }
+
+    /// <summary>
+    /// The name the next new Cloudflare website gets, planned into the
+    /// rollover's step (#915; the mac's <c>planTheAddress</c>): the chosen
+    /// word's, or none, a word from an earlier rollover then going, unless it
+    /// is still waiting to be used. Planned before the records are, so that
+    /// what they say of the address is still what the teacher saw. A rollover
+    /// that keeps the website leaves the file while the course deploys to
+    /// Cloudflare. When it does not, the file goes with the old record, or a
+    /// deploy to Cloudflare added back in a later year would go on with the old
+    /// website by this name.
+    /// </summary>
+    private static void PlanTheAddress(UndoActionStep step, Course course, int section, WebsiteRelease release)
+    {
+        if (release.KeepsTheWebsite && RollOverFromTheMenu.DeploysToCloudflare(course)) return;
+        string path = RollOverAddressWord.WaitingPath(course.DirectoryPath, section);
+        string? before = step.ReadTextIfAny(path);
+        if (release.Word is { } chosen)
+        {
+            string after = RollOverAddressWord.WaitingText(chosen.Word, chosen.Name);
+            if (before == after) return;
+            step.Write(path, after);
+        }
+        else
+        {
+            if (before is null || RollOverFromTheMenu.WordQuestion(course, section, DateTime.Now.Year) is not null) return;
+            step.Remove(path);
+        }
+        release.AddressFile = path;
     }
 
     /// <summary>The deploys set for later of this working folder's section.</summary>
@@ -4010,15 +4063,12 @@ public sealed partial class AssistWorkspace
                 // rollOverOntoANewWebsite orders them (#949 S7b2a).
                 // Keeping the website, only those of hosts not in use (#960).
                 if (isARollover && newWebsite is not null)
-                    released = PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
-                StopWhenAnOlderRecordStays(released);
-                // Its deploys set for later off in the same step, when the
-                // section is cut loose from a website (#949 S7b2b).
-                if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
                 {
-                    PlanTheDomains(step, course, section, newWebsite);
-                    PlanScheduledPublishesOff(step, course, section, newWebsite);
+                    PlanTheAddress(step, course, section, newWebsite);
+                    released = PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
                 }
+                StopWhenAnOlderRecordStays(released);
+                PlanWhatGoesWithTheOldWebsite(step, course, section, newWebsite, released);
                 if (plan.AllMeetings.Count > 0)
                 {
                     try
@@ -4067,7 +4117,7 @@ public sealed partial class AssistWorkspace
         if (isARollover && SpeaksFromTheMenu)
             DoneAsTheMenusRollover(recording);
         else if (isARollover && newWebsite is not null)
-            recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released));
+            recording.DoneInTwo(TheWebsitesEntry(released, newWebsite, section), TheRecordsMoved(step, released, newWebsite));
         else
             recording.Done();
 

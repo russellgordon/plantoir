@@ -51,7 +51,7 @@ public sealed class RollOverFromTheMenuTests : IDisposable
 
     // ---- The rules, from the contract ----------------------------------------------
 
-    /// <summary>The four websites are the contract's names, in its order.</summary>
+    /// <summary>The three websites are the contract's names, in its order.</summary>
     [Fact]
     public void TheWebsitesAreTheContracts()
     {
@@ -60,23 +60,24 @@ public sealed class RollOverFromTheMenuTests : IDisposable
     }
 
     /// <summary>
-    /// Every <c>rollOverSheet.cases</c> case: the rule over its three facts,
+    /// Every <c>rollOverSheet.cases</c> case: the rule over its four facts,
     /// and what the call sends for the answer chosen (null while the question
-    /// is up and unanswered). MUST FAIL with the reuse fact read after the
-    /// marker, or a pinned section with no web host sent "new" unasked.
+    /// is up and unanswered). MUST FAIL with a
+    /// website whose name is taken said to be none yet (#915), or a pinned section with no web host sent "new" unasked.
     /// </summary>
     [Fact]
     public void TheWebsiteRuleIsTheContracts()
     {
         var cases = Sheet["cases"]!.AsArray();
-        Assert.Equal(8, cases.Count);
+        Assert.Equal(9, cases.Count);
         foreach (var c in cases)
         {
             var facts = c!["facts"]!;
             var website = RollOverFromTheMenu.WebsiteFor(
                 facts["sectionIsPinned"]!.GetValue<bool>(),
                 facts["hasAHostedDestination"]!.GetValue<bool>(),
-                facts["aNewWebsiteWouldReuseItsAddress"]!.GetValue<bool>());
+                facts["aNewWebsiteWouldReuseItsAddress"]!.GetValue<bool>(),
+                facts["aNewNameIsWaiting"]!.GetValue<bool>());
             string why = c["why"]!.ToString();
             Assert.True(c["website"]!.ToString() == Camel(website.ToString()), why);
             string? answer = c["answer"]?.GetValue<string>();
@@ -183,9 +184,9 @@ public sealed class RollOverFromTheMenuTests : IDisposable
 
     /// <summary>
     /// A Cloudflare section whose record holds this calendar year's name: a
-    /// "new" that reaches the server anyway (a deploy between opening the
-    /// dialog and pressing Roll Over) keeps the website and says why; the
-    /// marker stays. MUST FAIL with the reuse rule skipped at the write.
+    /// "new" that reaches the server without a word (a deploy between opening
+    /// the dialog and pressing Roll Over) is refused, and the marker stays
+    /// (#915). MUST FAIL with the word not asked for at the write.
     /// </summary>
     [Fact]
     public async Task ANewWebsiteThatWouldReuseItsAddressIsNotStarted()
@@ -196,7 +197,7 @@ public sealed class RollOverFromTheMenuTests : IDisposable
         string said = Summary(await Apply(Menu(), "new"));
 
         Assert.True(File.Exists(marker));
-        Assert.Contains(AssistWording.MenuRollOverANewWebsiteWouldReuseItsAddress, said);
+        Assert.Equal(AssistWording.MenuRollOverWordUsed, said);
     }
 
     /// <summary>

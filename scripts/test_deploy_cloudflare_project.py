@@ -297,6 +297,89 @@ class FakeClock:
         self.seconds += seconds
 
 
+class ASectionRolledOverToANewAddress(unittest.TestCase):
+    """#915: two websites for one section in one calendar year."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.course_dir = Path(self.temporary.name) / "ADA1O"
+        self.public_dir = Path(self.temporary.name) / "section1" / "public"
+        self.public_dir.mkdir(parents=True)
+        (self.public_dir / "index.html").write_text("<html></html>", encoding="utf-8")
+        self.records = self.course_dir / ".cloudflare_sites"
+        self.records.mkdir(parents=True)
+        self.old_name = deploy.suggest_pages_name("ADA1O", "1", "Testing")
+        self.uploaded_to: list = []
+
+    def publish(self, fake: FakeCloudflare, last_name="Testing"):
+        def fake_upload(public_dir, project_name, token, account_id):
+            self.uploaded_to.append(project_name)
+
+        environment = {"CLOUDFLARE_API_TOKEN": "a-token", "CLOUDFLARE_ACCOUNT_ID": "an-account"}
+        with mock.patch.dict("os.environ", environment, clear=True), \
+             mock.patch.object(deploy, "cloudflare_api", fake), \
+             mock.patch.object(deploy, "deploy_to_cloudflare", fake_upload), \
+             mock.patch.object(deploy, "ensure_base_url_and_rebuild", lambda *arguments: None), \
+             mock.patch.object(deploy, "get_or_prompt_teacher_last_name", self.fail), \
+             redirect_stdout(io.StringIO()):
+            deploy.publish_to_cloudflare(self.public_dir, self.course_dir, "ADA1O", "1", last_name)
+
+    def leave_a_name(self, word: str):
+        (self.records / "section1.address.json").write_text(
+            json.dumps({"name": f"{self.old_name}-{word}", "word": word}), encoding="utf-8")
+
+    def saved(self) -> dict:
+        return json.loads((self.records / "section1.json").read_text(encoding="utf-8"))
+
+    def test_the_new_class_gets_a_website_of_its_own(self):
+        self.leave_a_name("fall")
+        fake = FakeCloudflare(existing={self.old_name})
+        self.publish(fake, last_name=None)
+        self.assertEqual(self.uploaded_to, [f"{self.old_name}-fall"])
+        self.assertEqual(self.saved()["name"], f"{self.old_name}-fall")
+        self.assertEqual(self.saved()["word"], "fall")
+
+    def test_twice_in_one_year_is_two_more_websites(self):
+        existing = {self.old_name}
+        for word in ["fall", "late"]:
+            record = self.records / "section1.json"
+            if record.exists():
+                record.rename(self.records / f"section1.previous-{word}.json")
+            self.leave_a_name(word)
+            self.publish(FakeCloudflare(existing=existing))
+            existing.add(self.uploaded_to[-1])
+        self.assertEqual(self.uploaded_to, [f"{self.old_name}-fall", f"{self.old_name}-late"])
+
+    def test_the_sections_own_record_comes_first(self):
+        deploy.save_cloudflare_marker(self.course_dir, "1", {"name": self.old_name})
+        self.leave_a_name("fall")
+        self.publish(FakeCloudflare(existing={self.old_name}))
+        self.assertEqual(self.uploaded_to, [self.old_name])
+
+    def test_a_website_made_again_keeps_its_word(self):
+        deploy.save_cloudflare_marker(
+            self.course_dir, "1", {"name": f"{self.old_name}-fall", "word": "fall"})
+        self.publish(FakeCloudflare(existing=set()))
+        self.assertEqual(self.saved()["word"], "fall")
+
+    def test_a_file_that_cannot_be_read_is_no_name(self):
+        for text in ["", "[]", "null", "{}", '{"name": ""}']:
+            (self.records / "section1.address.json").write_text(text, encoding="utf-8")
+            self.assertIsNone(deploy.load_name_for_a_new_website(self.course_dir, "1"), text)
+
+    def test_a_longest_name_from_the_contract_is_taken_whole(self):
+        contract = json.loads((Path(__file__).resolve().parent.parent / "contracts" / "shared-rules.json")
+                              .read_text(encoding="utf-8"))
+        cases = contract["subjectMenus"]["rollOverSheet"]["addressWord"]["cases"]
+        named = 0
+        for case in cases:
+            if case["name"]:
+                self.assertEqual(deploy.sanitize_pages_name(case["name"]), case["name"], case["why"])
+                named += 1
+        self.assertGreaterEqual(named, 5)
+
+
 class TheUploadWaitsUntilCloudflareKnowsANewProject(unittest.TestCase):
     """#1072: a project made seconds earlier can be known to one part of
     Cloudflare and not yet to the one wrangler asks for its upload token,

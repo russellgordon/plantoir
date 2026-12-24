@@ -127,7 +127,7 @@ public sealed class UndoWriterScanTests
         ["Plantoir.Core/Models/PlanShareMarker.cs"] = (4, "notAStep: WriteMarker makes .cloudflare_sites and writes Plantoir's own record of a year's share there (plans-<year>.json) by a temporary file beside it: the places settled for a share (#833), and a notice taken out once every address is seen closed (#1087) (ruling 18, the mac's PlanSharing); no page or setting of a teacher's changes"),
         ["Plantoir.Core/Models/PlanningAssets.cs"] = (5, "notAStep: the Planning tab's assets mirror (#801), made the same as the app's own copy at every look, as the toolchain mirror is"),
         ["Plantoir.Core/Models/ProblemsAcknowledgements.cs"] = (3, "notAStep: folder-problem acknowledgements (plan 7: not steps)"),
-        ["Plantoir.Core/Models/ReferenceCopier.cs"] = (5, "notAStep: what is done to the copy in its staged folder; the landing is one step (#827, ReferenceShelfStore.LandAsOneStep)"),
+        ["Plantoir.Core/Models/ReferenceCopier.cs"] = (6, "notAStep: what is done to the copy in its staged folder; the landing is one step (#827, ReferenceShelfStore.LandAsOneStep)"),
         ["Plantoir.Core/Models/ReferenceLock.cs"] = (3, W8 + " (a reference course's locks, lifted and put back inside the step that changes it, plan 2.6)"),
         ["Plantoir.Core/Models/ReferenceReplacer.cs"] = (2, "notAStep: puts back a course an older Plantoir on a Mac moved aside, before the courses are listed, and deletes the left-out zip of a replace that was not made; the replace itself is one replaceReferenceCourse step (#826)"),
         ["Plantoir.Core/Models/ReferenceShelfStore.cs"] = (1, "notAStep: makes courses/.internal, the folder of the shelf's lock; every change to the shelf's file is a step (#827)"),

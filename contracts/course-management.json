@@ -2600,6 +2600,12 @@
           "folder": false,
           "treatment": "leftAsItIs",
           "why": "The same, for Cloudflare Pages."
+        },
+        {
+          "path": ".cloudflare_sites/section{N}.address.json",
+          "folder": false,
+          "treatment": "leftAsItIs",
+          "why": "The name Roll Over left for the section's next new website (#915): about the website, not the pages."
         }
       ],
       "filesOutsideTheSectionWhy": "Measured 2026-11-13 by a grep of every section\\(...) file name under mac-app/QuartzTeachers (the #897 plan review, amendment 17): seven files outside section<N>/ plus the website markers. The legacy Netlify marker kept INSIDE the section's built output (.merged_output/section<N>/.netlify_site.json, which deploy.py still reads) is kept across the discarded build for the same reason the markers are left. The section's entries inside course_config.json (fonts, emoji, shown grade and section marker) are left as they are: they are Course Settings choices in a file every section shares, no Section menu change makes them, and rewriting them would mean merging JSON the teacher may have changed for other sections since. Moved, not copied: everything moves aside into courses/.internal/restoring/<id>/ (the same volume, so each move is a rename) before the backup's files move in, and a failed move sends every moved file back (sectionLeftAsItWas). If sending them back fails too, the set-aside files are moved to courses/_backups/<CODE>/Section N before a restore <stamp> (a folder Finder shows, on the same volume, where nothing reads a folder: the backup and archive lists read zip names only), the trail gets section restore stopped part way, and the teacher is told the section may be a mix, where the files are and, on this route, that the course as it was is in Archived (stoppedPartWay). Measured by the implementation review: 91 double-failure cases kept every file; 12 of them left section<N>/ a mix of old and new.",
