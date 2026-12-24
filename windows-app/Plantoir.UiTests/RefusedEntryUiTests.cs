@@ -88,7 +88,7 @@ public sealed class RefusedEntryUiTests
         MenuBar.CloseDialog(app);
     }
 
-    /// <summary>The number box has its −, its + and its ✕ as well as the mark: the number is still to be seen, with the keyboard in the box.</summary>
+    /// <summary>The number box has its −, its + and its ✕ as well as the mark: the number is still to be seen, with the keyboard in the box. Emptied, it has nothing to refuse.</summary>
     [UiFact]
     public void TheNumberOfASectionThatExistsIsSeenBesideTheMark()
     {
@@ -101,7 +101,10 @@ public sealed class RefusedEntryUiTests
             ?? throw new Xunit.Sdk.XunitException("the number box has no box to type in");
         NoSignIn(app, number, "with the number suggested");
 
-        app.ClickMiddleOf(typedIn);
+        // On the number itself: the middle of the box is its ✕, which empties it.
+        app.BringToFront();
+        Rectangle digits = Words(typedIn);
+        Mouse.Click(new Point(digits.Left + digits.Width / 2, digits.Top + digits.Height / 2));
         Assert.True(Retry.WhileFalse(() => typedIn.Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the number box never took the keyboard");
         Keyboard.Type(VirtualKeyShort.DOWN);   // from 2 to 1, which exists, the keyboard still in the box
         Rectangle sign = SignIn(app, number, "with section 1");
@@ -110,6 +113,16 @@ public sealed class RefusedEntryUiTests
         Assert.True(Words(typedIn).Right <= sign.Left, "the mark covers the number");
         // The box with the keyboard says why, not only the control round it.
         Assert.Equal(SectionAdder.EntryProblem("1", new[] { 1 }, Code), typedIn.Properties.HelpText.ValueOrDefault);
+
+        // Emptied (entryProblems, ""): no mark and no sentence, and nothing to add.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        Keyboard.Type(VirtualKeyShort.DOWN);   // the box takes what it holds, which is nothing
+        NoSignIn(app, number, "with the box emptied");
+        Assert.Equal("", typedIn.AsTextBox().Text);
+        Assert.Equal("", typedIn.Properties.HelpText.ValueOrDefault ?? "");
+        app.AssertAbsent("addSectionRefused", "a sentence under an empty box");
+        Assert.False(app.Find("PrimaryButton", "Add Section").IsEnabled, "Add Section was live over an empty box");
         MenuBar.CloseDialog(app);
     }
 

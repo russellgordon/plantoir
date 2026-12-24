@@ -58,6 +58,14 @@ public sealed class SettingsWindow : Window
     private readonly NavigationViewItem _obsidianItem;
     private readonly NavigationViewItem _deployingItem;
     private readonly NavigationViewItem _backupsItem;
+
+    /// <summary>
+    /// The space round every section's content. Leading: where NavigationView
+    /// puts the section's title, so the two line up. Trailing: the
+    /// scrollbar's gutter, since WinUI draws it over the content.
+    /// </summary>
+    internal static readonly Thickness PanePadding = new(56, 0, 20, 0);
+
     private readonly AssistantSettingsPane _assistant;
     private readonly PreviewSettingsPane _preview;
     private readonly ObsidianSettingsPane _obsidian;

@@ -12,23 +12,40 @@ internal static class MenuBar
     /// <summary>Open one of the menu bar's menus and return its items, by AutomationId, once they are on screen.</summary>
     public static Dictionary<string, AutomationElement> Open(DrivenApp app, string menu, string anyItemId)
     {
-        var top = app.Window.FindFirstDescendant(cf => cf.ByName(menu).And(cf.ByControlType(ControlType.MenuItem)))
-                  ?? throw new Xunit.Sdk.XunitException($"the menu bar has no {menu} menu");
+        var top = Menu(app, menu);
         if (top.Patterns.ExpandCollapse.IsSupported) top.Patterns.ExpandCollapse.Pattern.Expand();
         else app.ClickMiddleOf(top);
-        var first = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(anyItemId)),
+        var first = Retry.WhileNull(() => DrivenApp.Once(anyItemId, () => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId(anyItemId))),
                                     TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)).Result
                     ?? throw new Xunit.Sdk.XunitException($"the {menu} menu never showed {anyItemId}");
         Thread.Sleep(300);   // the enablement the flyout's opening re-reads
-        var parent = first.Parent;
-        var items = new Dictionary<string, AutomationElement>();
-        foreach (var item in parent.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem)))
+        // An item whose id could not be read in time (a busy machine) is not
+        // an item that is missing: read again until every one has answered.
+        return Retry.WhileNull(() => ItemsBeside(first), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+               ?? throw new Xunit.Sdk.XunitException($"the {menu} menu's items could not all be read");
+    }
+
+    /// <summary>One of the menu bar's menus, by its name: a query that was not answered in time is asked again.</summary>
+    internal static AutomationElement Menu(DrivenApp app, string menu) =>
+        Retry.WhileNull(() => DrivenApp.Once(menu, () => app.Window.FindFirstDescendant(cf => cf.ByName(menu).And(cf.ByControlType(ControlType.MenuItem)))),
+                        TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200)).Result
+        ?? throw new Xunit.Sdk.XunitException($"the menu bar has no {menu} menu");
+
+    /// <summary>The items of the menu <paramref name="one"/> is in, by AutomationId, or null when one of them did not answer.</summary>
+    private static Dictionary<string, AutomationElement>? ItemsBeside(AutomationElement one)
+    {
+        try
         {
-            string id;
-            try { id = item.AutomationId; } catch { continue; }
-            if (!string.IsNullOrEmpty(id)) items[id] = item;
+            var items = new Dictionary<string, AutomationElement>();
+            foreach (var item in one.Parent.FindAllChildren(cf => cf.ByControlType(ControlType.MenuItem)))
+            {
+                // Without an id: a greyed line under an item.
+                if (item.Properties.AutomationId.ValueOrDefault is { Length: > 0 } id) items[id] = item;
+            }
+            return items.ContainsKey(one.AutomationId) ? items : null;
         }
-        return items;
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or TimeoutException
+                                          or FlaUI.Core.Exceptions.PropertyNotSupportedException) { return null; }
     }
 
     /// <summary>Close whatever menu is open.</summary>
@@ -123,9 +140,12 @@ public class MenuGreysUnderADialogUiTests
     [UiFact]
     public void EveryCourseAndSectionItemIsGreyedUnderADialog_AndDeploysKeyRunsNothing()
     {
-        string missing = Path.Combine(Path.GetTempPath(), "plantoir-ui-no-such-folder-" + Guid.NewGuid().ToString("N")[..8]);
+        // Cloudflare Pages with no Account ID on this PC: Deploy is live, and the
+        // press refuses before anything is built. Not a deploy folder that is
+        // gone, which greys Deploy (#986).
         using var app = new DrivenApp(courses =>
-            EndToEnd.WriteCourse(courses, Code, "Menu Course", new[] { "Concepts" }, EndToEnd.PublishesTo(missing)));
+            EndToEnd.WriteCourse(courses, Code, "Menu Course", new[] { "Concepts" },
+                                 config => config["deploy_target"] = "cloudflare_pages"));
         app.SelectSection(Code, 1);
 
         // With no dialog: Section ▸ Deploy… is live (the control for the greying).
@@ -134,7 +154,7 @@ public class MenuGreysUnderADialogUiTests
         MenuBar.Close();
 
         // The key's control: Ctrl+Shift+D with no dialog arrives, and the
-        // deploy refuses (its folder does not exist) in a dialog of its own.
+        // deploy refuses (there is no Account ID) in a dialog of its own.
         app.Window.Focus();
         int before = Arrivals(app).Count;
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_D);
@@ -143,6 +163,7 @@ public class MenuGreysUnderADialogUiTests
                     $"Ctrl+Shift+D, pressed with no dialog up, never reached Section > Deploy… Recorded: {string.Join(", ", Arrivals(app))}");
         var refusal = MenuBar.Dialog(app, "Ctrl+Shift+D");
         string refusalTitle = refusal.Name;
+        Assert.Equal("This section can't be deployed yet", refusalTitle);
 
         // Under that dialog: the key again, and nothing passes.
         int under = Arrivals(app).Count;

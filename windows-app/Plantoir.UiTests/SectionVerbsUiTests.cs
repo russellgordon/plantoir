@@ -129,7 +129,10 @@ public class SectionVerbsUiTests
 
     private struct Edges { public int Left, Top, Right, Bottom; }
 
-    private static DrivenApp ACourseWithTwoClasses(Action<System.Text.Json.Nodes.JsonObject>? more = null)
+    /// <param name="more">Anything more in the course's own settings.</param>
+    /// <param name="secondClassOn">The second class's date; the second date on file by default, so that nothing would move.</param>
+    private static DrivenApp ACourseWithTwoClasses(Action<System.Text.Json.Nodes.JsonObject>? more = null,
+                                                   string secondClassOn = "2026-09-10")
     {
         var app = new DrivenApp(courses =>
         {
@@ -137,7 +140,7 @@ public class SectionVerbsUiTests
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 1.md"),
                                "title: Unit 1, Day 1\npublish: true\ncreated: 2026-09-08T07:00:00.000-0400", "The first lesson.");
             EndToEnd.WritePage(Path.Combine(courses, Code, "section1", "All Classes", "Unit 1, Day 2.md"),
-                               "title: Unit 1, Day 2\npublish: false\ncreated: 2026-09-10T07:00:00.000-0400", "The second lesson.");
+                               $"title: Unit 1, Day 2\npublish: false\ncreated: {secondClassOn}T07:00:00.000-0400", "The second lesson.");
         });
         var dates = new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 14), new DateOnly(2026, 9, 16) };
         Assert.True(Plantoir.Core.Assist.TimetableMemory.Write(app.WorkspacePath, Code, 1, dates, "test", new DateOnly(2026, 9, 1)));
@@ -260,7 +263,8 @@ public class SectionVerbsUiTests
     [UiFact]
     public void RollOverAsksAboutTheWebsiteWithNothingChosen_ThenKeepsIt()
     {
-        using var app = ACourseWithTwoClasses();
+        // A day off its date on file, so there is a page to move and a table to show it in.
+        using var app = ACourseWithTwoClasses(secondClassOn: "2026-09-11");
         string marker = Path.Combine(app.WorkspacePath, "courses", Code, ".netlify_sites", "section1.json");
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
         File.WriteAllText(marker, """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
@@ -282,7 +286,7 @@ public class SectionVerbsUiTests
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         var plan = WaitFor(app, "sectionVerbPlan", "the rollover's plan");
         Assert.Contains(" run from ", plan.Name);
-        WaitFor(app, "sectionVerbReDateRow0", "the first page that would move");
+        Assert.Equal("Unit 1, Day 2, 2026-09-11, 2026-09-10", WaitFor(app, "sectionVerbReDateRow0", "the first page that would move").Name);
         Assert.Equal("Website: " + Plantoir.Core.Assist.AssistWording.MenuRollOverSameAddressValue,
                      WaitFor(app, "sectionVerbPlanChange0", "what happens to the website").Name);
         WaitFor(app, "sectionVerbReDateSortPage", "the Page header").AsButton().Invoke();
@@ -300,6 +304,7 @@ public class SectionVerbsUiTests
         Assert.Contains(Plantoir.Core.Assist.AssistWording.RolloverKeptTheSameWebsite, result.Name);
         MenuBar.CloseDialog(app);
 
+        Assert.Contains("2026-09-10", File.ReadAllText(Page(app, "Unit 1, Day 2")));
         Assert.True(File.Exists(marker), "keeping the website moved its marker");
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
         Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip"));
@@ -338,7 +343,7 @@ public class SectionVerbsUiTests
         CaptureTheWindowIfAsked(app, "windows-roll-over-step-2.png");
         WaitFor(app, "rollOverDomainChoice-change", "Change it").AsRadioButton().IsChecked = true;
         var box = WaitFor(app, "rollOverDomainField", "the box");
-        Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
+        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over an empty box");
         box.AsTextBox().Text = "ics3u 2.example-school.ca";
         WaitFor(app, "rollOverDomainNotPossible", "the red line");
@@ -358,7 +363,8 @@ public class SectionVerbsUiTests
         Assert.Equal(notPossible, box.Properties.HelpText.ValueOrDefault);
         Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over what cannot be a domain");
         box.AsTextBox().Text = another;
-        Assert.True(app.WaitAnsweringDialogs(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), TimeSpan.FromSeconds(10)), "a good domain stayed marked");
+        // Not WaitAnsweringDialogs: the dialog it would answer, with Cancel, is this sheet.
+        Assert.True(Retry.WhileFalse(() => string.IsNullOrEmpty(box.Properties.HelpText.ValueOrDefault), TimeSpan.FromSeconds(10), ignoreException: true).Result, "a good domain stayed marked");
         Press(app, "SecondaryButton", "Roll Over… (Back)");
         Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step again").AsRadioButton().IsChecked, "Back lost the first answer");
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
@@ -395,7 +401,8 @@ public class SectionVerbsUiTests
         WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
         var box = WaitFor(app, "rollOverAddressWord", "the word's box");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverWordLabel, box.Name);
-        Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
+        // Not WaitAnsweringDialogs, here or below: the dialog it would answer, with Cancel, is this sheet.
+        Assert.True(Retry.WhileFalse(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10), ignoreException: true).Result, "the cursor was not in the box");
         bool GoesOn() => MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled;
         Assert.False(GoesOn(), "Continue was live before there was a word");
         CaptureTheWindowIfAsked(app, "windows-roll-over-word-empty.png");
@@ -414,9 +421,9 @@ public class SectionVerbsUiTests
         FlaUI.Core.Input.Keyboard.Type("z");
         FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.BACK);
         FlaUI.Core.Input.Keyboard.Type("z");
-        Assert.True(app.WaitAnsweringDialogs(() => box.AsTextBox().Text == "abzdefghijkl", TimeSpan.FromSeconds(10)), "a full box did not refuse the letter in place: " + box.AsTextBox().Text);
+        Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "abzdefghijkl", TimeSpan.FromSeconds(10), ignoreException: true).Result, "a full box did not refuse the letter in place: " + box.AsTextBox().Text);
         box.AsTextBox().Text = "Fall 2!";
-        Assert.True(app.WaitAnsweringDialogs(() => box.AsTextBox().Text == "fall2", TimeSpan.FromSeconds(10)), "the box kept more than letters and digits");
+        Assert.True(Retry.WhileFalse(() => box.AsTextBox().Text == "fall2", TimeSpan.FromSeconds(10), ignoreException: true).Result, "the box kept more than letters and digits");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverStudentsWillOpen($"https://{name}-fall2.pages.dev"),
                      WaitFor(app, "rollOverAddress", "the address it makes").Name);
         CaptureTheWindowIfAsked(app, "windows-roll-over-word.png");

@@ -35,7 +35,7 @@ public sealed class BackupsSettingsPane
     private readonly TextBlock _folderName;
     private readonly TextBlock _uses;
     private readonly ComboBox _limits;
-    private readonly StackPanel _overTheLimit;
+    private readonly Grid _overTheLimit;
     private readonly TextBlock _overTheLimitWords;
     private readonly Button _showAllBackups;
     private readonly SettingsControlPutBack<BackupSpaceLimit> _putBack;
@@ -52,14 +52,15 @@ public sealed class BackupsSettingsPane
     public BackupsSettingsPane(AppSettings settings)
     {
         _settings = settings;
-        var panel = new StackPanel { Spacing = 12, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 18, 0, 0) };
+        var panel = new StackPanel { Spacing = 12, Margin = new Thickness(0, 18, 0, 0) };
 
         _folderName = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         AutomationProperties.SetAutomationId(_folderName, "backupsSettingsFolder");
         panel.Children.Add(_folderName);
 
-        var row = new Grid { ColumnSpacing = 24, MinWidth = 440 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // The words give way first in a narrow window, so the choices stay in it.
+        var row = new Grid { ColumnSpacing = 24 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 276 });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _uses = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(_uses, "backupsSettingsUses");
@@ -73,10 +74,14 @@ public sealed class BackupsSettingsPane
         panel.Children.Add(row);
 
         var caution = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        _overTheLimitWords = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = caution, MaxWidth = 520 };
+        _overTheLimitWords = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = caution, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetAutomationId(_overTheLimitWords, "backupsSettingsOverTheLimit");
-        _overTheLimit = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Visibility = Visibility.Collapsed };
+        // A Grid, not a horizontal StackPanel, so that the words wrap at the window's edge.
+        _overTheLimit = new Grid { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
+        _overTheLimit.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _overTheLimit.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _overTheLimit.Children.Add(new FontIcon { Glyph = "\uE7BA", FontSize = 16, Foreground = caution, VerticalAlignment = VerticalAlignment.Top });
+        Grid.SetColumn(_overTheLimitWords, 1);
         _overTheLimit.Children.Add(_overTheLimitWords);
         panel.Children.Add(_overTheLimit);
 
@@ -95,7 +100,7 @@ public sealed class BackupsSettingsPane
         {
             Content = panel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Padding = new Thickness(0, 0, 20, 0),   // the scrollbar's gutter, as the other sections have
+            Padding = SettingsWindow.PanePadding,
         };
         AppSettings.BackupSpaceLimitChanged += LimitChanged;
         WorkspaceViewModel.BackupsRead += FollowTheFrontFolderSoon;

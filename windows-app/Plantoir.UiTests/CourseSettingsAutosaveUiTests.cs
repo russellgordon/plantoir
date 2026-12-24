@@ -603,32 +603,44 @@ public class CourseSettingsAutosaveUiTests
         }
     }
 
-    /// <summary>#1131: the same when only this window closes, Plantoir going on in another.</summary>
-    [UiFact]
-    public void ClosingOneWindowAfterAnUndoInABoxKeepsWhatItShowed()
+    /// <summary>
+    /// #1131: the same when only this window closes, Plantoir going on in
+    /// another. A test for each box: four launches and four second windows in
+    /// one test ran past the five minutes a run allows a test to say nothing.
+    /// </summary>
+    private static void ClosingOneWindowKeeps((string Box, string Stored, string[] InTheFile) typed)
     {
-        foreach (var typed in TypedBoxes)
-        {
-            using var app = new DrivenApp(WriteWithEveryBoxFilled);
-            string path = ConfigPath(app);
-            app.BringToFront();
-            Control(VirtualKeyShort.KEY_N);   // File > New Window
-            IntPtr first = app.Window.Properties.NativeWindowHandle.Value;
-            Assert.True(Retry.WhileFalse(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
-                            .Any(top => top.Properties.NativeWindowHandle.ValueOrDefault != first
-                                        && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code)) is not null),
-                        TimeSpan.FromSeconds(30), ignoreException: true).Result, "File > New Window opened no second window");
-            app.BringToFront();
-            ShowTheCourse(app);
-            TypeInTwoSteps(app, typed.Box, "a", "b");
-            Control(VirtualKeyShort.KEY_Z);
-            Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
-            app.Window.Close();
-            Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == typed.Stored + "a", Patience).Result,
-                        $"{typed.Box} read \"{typed.Stored}a\" as the window closed and the file says \"{Written(path, typed.InTheFile)}\"");
-            Assert.False(app.HasExited, "closing one of two windows quit Plantoir");
-        }
+        using var app = new DrivenApp(WriteWithEveryBoxFilled);
+        string path = ConfigPath(app);
+        app.BringToFront();
+        Control(VirtualKeyShort.KEY_N);   // File > New Window
+        IntPtr first = app.Window.Properties.NativeWindowHandle.Value;
+        Assert.True(Retry.WhileFalse(() => app.Desktop.FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
+                        .Any(top => top.Properties.NativeWindowHandle.ValueOrDefault != first
+                                    && top.FindFirstDescendant(cf => cf.ByAutomationId("sidebar-" + Code)) is not null),
+                    TimeSpan.FromSeconds(30), ignoreException: true).Result, "File > New Window opened no second window");
+        app.BringToFront();
+        ShowTheCourse(app);
+        TypeInTwoSteps(app, typed.Box, "a", "b");
+        Control(VirtualKeyShort.KEY_Z);
+        Reads(app, typed.Box, typed.Stored + "a", "after Ctrl+Z");
+        app.Window.Close();
+        Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == typed.Stored + "a", Patience).Result,
+                    $"{typed.Box} read \"{typed.Stored}a\" as the window closed and the file says \"{Written(path, typed.InTheFile)}\"");
+        Assert.False(app.HasExited, "closing one of two windows quit Plantoir");
     }
+
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInCourseNameKeepsWhatItShowed() => ClosingOneWindowKeeps(CourseName);
+
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInTheSchoolsNameKeepsWhatItShowed() => ClosingOneWindowKeeps(TypedBoxes[1]);
+
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInAWebAddressKeepsWhatItShowed() => ClosingOneWindowKeeps(TypedBoxes[2]);
+
+    [UiFact]
+    public void ClosingOneWindowAfterAnUndoInTheFooterKeepsWhatItShowed() => ClosingOneWindowKeeps(Footer);
 
     private static void IsWritten(string path, (string Box, string Stored, string[] InTheFile) typed, string text, string when) =>
         Assert.True(Retry.WhileFalse(() => Written(path, typed.InTheFile) == text, Patience).Result,
