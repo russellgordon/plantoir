@@ -34,7 +34,7 @@ keywords:
 - undo
 description: Add Class makes the page for a section's next class. It can be the next class in the unit under way, the first class of a new unit, or a copy of an earlier class.
 ---
-{{menu:addClass}} makes the page for a section's next class. There are three ways to add it. It can be the next class in the unit under way, the first class of a new unit, or a copy of an earlier class. Each way gives a page dated with the section's next class day and left unpublished until you have written it.
+{{menu:addClass}} makes the page for a section's next class. There are three ways to add it. It can be the next class in the unit under way, the first class of a new unit, or a copy of an earlier class. Each way gives a page dated with the section's next class day and hidden until you publish it.
 
 ## Steps
 

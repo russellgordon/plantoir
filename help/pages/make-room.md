@@ -48,7 +48,7 @@ alt: The plan for making room, as a table of pages with their dates and what cha
 - **Later days of the same unit are renamed.** Make room for one class at Day 3, and the old Day 3 becomes Day 4. The old Day 4 becomes Day 5, and so on to the end of that unit.
 - **Every class from that point on moves to a later class day.** This includes the classes of later units. They keep their names: the first day of the next unit is still its Day 1. Where pages are numbered without units, as a club's Week 8 is, a page moves only as far as it must.
 - **Links follow the pages.** A link that pointed at a renamed page is changed to point at it under its new name.
-- **The new class pages are blank and unpublished.** Plantoir makes them in the room it opened. Publish each one when it is written.
+- **The new class pages are blank and hidden.** Plantoir makes them in the room it opened. Publish each one when it is written.
 - **A page named another way is passed over.** A page such as Field Trip keeps its name and its date.
 
 Students see none of this until the section is next deployed.

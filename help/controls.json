@@ -134,6 +134,28 @@
     "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
    }
   },
+  "pageGroupOtherMeetings": {
+   "label": "Other meetings",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift"
+   },
+   "windows": {
+    "label": "Other meetings",
+    "say": "assist-wording#wording.menuPageGroupOtherClassesForAMeeting",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.ClubForms.cs"
+   }
+  },
+  "pageGroupAllMeetings": {
+   "label": "All meetings",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift"
+   },
+   "windows": {
+    "label": "All meetings",
+    "say": "assist-wording#wording.menuPageGroupAllClassesForAMeeting",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.ClubForms.cs"
+   }
+  },
   "findAPage": {
    "label": "Find a page",
    "mac": {
