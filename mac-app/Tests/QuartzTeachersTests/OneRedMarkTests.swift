@@ -1,0 +1,161 @@
+import SwiftUI
+import XCTest
+@testable import QuartzTeachers
+
+/// The one red mark (rulings 221.2, 221.3 and 221.16): a sheet's sentence and
+/// a task's panel have no sign, and a row or a line has the red circle with an
+/// exclamation mark. The sign with a cross is nowhere.
+@MainActor
+final class OneRedMarkTests: XCTestCase {
+
+    // MARK: - Functions
+
+    /// The circle is already the filled one: asking for ".fill" once more
+    /// names a symbol that does not exist and draws nothing.
+    func testTheMarkIsTheFilledCircleInBothForms() {
+        XCTAssertEqual(StatusColour.blocking.symbolName, "exclamationmark.circle.fill")
+        XCTAssertEqual(StatusColour.blocking.filledSymbolName, "exclamationmark.circle.fill")
+        XCTAssertEqual(StatusColour.blocking.symbolName, RefusedEntry.symbolName)
+        XCTAssertNotNil(NSImage(systemSymbolName: StatusColour.blocking.filledSymbolName, accessibilityDescription: nil))
+        XCTAssertEqual(StatusColour.warning.symbolName, "exclamationmark.triangle")
+        XCTAssertEqual(StatusColour.warning.filledSymbolName, "exclamationmark.triangle.fill")
+        XCTAssertEqual(StatusColour.finished.filledSymbolName, "checkmark.circle.fill")
+    }
+
+    func testTheSignWithACrossIsNowhere() throws {
+        let files: [URL] = ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL())
+        XCTAssertGreaterThan(files.count, 100, "the scan found the app's sources")
+        for file in files {
+            let source: String = try String(contentsOf: file, encoding: .utf8)
+            XCTAssertFalse(source.contains("octagon"), file.lastPathComponent)
+        }
+    }
+
+    /// Only a row of a list and a status line lead a red sentence with the
+    /// mark. A new place is added here when it is one of those; a sheet that
+    /// is being filled in says it with `RefusedEntry.sentence`.
+    func testOnlyRowsAndStatusLinesLeadARedSentenceWithTheMark() throws {
+        let expected: [String: Int] = [
+            "WorkspacePickerView.swift": 1,
+            "AssistantSettingsView.swift": 1,
+            "AssistSupportingViews.swift": 1,
+            "TaskConsoleView.swift": 1,
+            "TaskProgressView.swift": 1,
+            "ImportCoursesForReferenceSheet.swift": 3,
+            "CourseSettingsView.swift": 2,
+        ]
+        var found: [String: Int] = [:]
+        for file in ActivityTrailWiringTests.swiftFiles(under: ActivityTrailWiringTests.productSourceFolderURL()) {
+            let source: String = try String(contentsOf: file, encoding: .utf8)
+            let count: Int = source.components(separatedBy: "StatusColour.blocking.sentence(").count - 1
+            if count > 0 {
+                found[file.lastPathComponent] = count
+            }
+        }
+        XCTAssertEqual(found, expected)
+    }
+
+    /// The three panels a task ends badly in: nothing in them has a colour,
+    /// so neither the red sign nor the orange triangle is drawn.
+    func testThePanelsOfATaskThatEndedBadlyHaveNoSign() throws {
+        for (name, panel) in OneRedMarkTests.panels() {
+            XCTAssertEqual(try colouredPixels(in: panel), 0, name)
+        }
+        XCTAssertGreaterThan(try colouredPixels(in: AnyView(StatusColour.warning.sentence("Words"))), 20, "the count sees a triangle")
+        XCTAssertGreaterThan(try colouredPixels(in: AnyView(StatusColour.blocking.sentence("Words"))), 20, "the count sees a red sentence")
+    }
+
+    /// Add Section draws a stop and a caution on the same line: only the stop
+    /// has no sign. Both of its stops are drawn as one: a number refused, and
+    /// a press of Add that failed.
+    func testAddSectionsStopHasNoSignAndItsCautionKeepsItsTriangle() throws {
+        let words: String = "Section 2 of ICS3U already exists."
+        let plain: CGFloat = width(of: Text(words))
+        XCTAssertEqual(width(of: AddSectionSheet.line(words, wornAs: .blocking)), plain, accuracy: 0.5, "a sign before a stop")
+        XCTAssertGreaterThan(width(of: AddSectionSheet.line(words, wornAs: .warning)), plain + 8, "no triangle before a caution")
+
+        let made: AssistFixture.Made = try AssistFixture.makeRunner()
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let pressed: AddSectionSheet = AddSectionSheet(
+            course: made.course, onAdd: { (_: Int) in }, entry: "77", addProblem: words
+        )
+        XCTAssertEqual(pressed.entryProblemKind, .blocking)
+        let refused: AddSectionSheet = AddSectionSheet(course: made.course, onAdd: { (_: Int) in }, entry: "0")
+        XCTAssertEqual(refused.entryProblemKind, .blocking)
+        let addable: AddSectionSheet = AddSectionSheet(course: made.course, onAdd: { (_: Int) in }, entry: "77")
+        XCTAssertNil(addable.entryProblemKind)
+    }
+
+    /// The outcome of a task and of one destination keep their mark.
+    func testAnOutcomeThatWentWrongWearsTheMark() throws {
+        let panel: String = try AccessibilityNamesTests.source("Views/Console/TaskProgressView.swift")
+        XCTAssertTrue(panel.contains("Label(\"Something went wrong\", systemImage: StatusColour.blocking.filledSymbolName)"))
+        let console: String = try AccessibilityNamesTests.source("Views/Console/TaskConsoleView.swift")
+        XCTAssertTrue(console.contains("Label(\"Failed (exit \\(exitCode))\", systemImage: StatusColour.blocking.filledSymbolName)"))
+        let destinations: String = try AccessibilityNamesTests.source("Views/Section/DeployDestinationChecklist.swift")
+        XCTAssertTrue(destinations.contains("StatusColour.blocking.filledSymbolName"))
+    }
+
+    /// `savingSettings.refusedEntry.notMarked` says the same.
+    func testTheContractSaysASheetsSentenceHasNoSign() throws {
+        let url: URL = ActivityTrailWiringTests.productSourceFolderURL()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("contracts/shared-rules.json")
+        let rules: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any]
+        )
+        let savingSettings: [String: Any] = try XCTUnwrap(rules["savingSettings"] as? [String: Any])
+        let refusedEntry: [String: Any] = try XCTUnwrap(savingSettings["refusedEntry"] as? [String: Any])
+        let notMarked: String = try XCTUnwrap(refusedEntry["notMarked"] as? String)
+        XCTAssertTrue(notMarked.contains("in the same red, with NO sign before it (ruling 221.2)"), notMarked)
+        XCTAssertTrue(notMarked.contains("a filled red circle with an exclamation mark (ruling 221.16)"), notMarked)
+    }
+
+    /// The builder that could not start, a share not put back, and plans that
+    /// may still be open, in the contract's words.
+    static func panels() -> [(name: String, panel: AnyView)] {
+        let notPutBack: PlanSharing.Notice = PlanSharing.Notice(
+            title: PlanSharingWording.notPutBackTitle,
+            lines: [PlanSharingWording.notPutBackOpen, PlanSharingWording.notPutBackAdvice, PlanSharingWording.notPutBackKeepsTrying],
+            isCaution: true
+        )
+        let stillOpen: PlanSharing.Notice = PlanSharing.Notice(
+            title: PlanSharingWording.stopUnconfirmedTitle,
+            lines: [PlanSharingWording.stopUnconfirmedMessage, PlanSharingWording.stopUnconfirmedAdvice],
+            isCaution: true
+        )
+        return [
+            ("builder", AnyView(BuilderTroubleView(trouble: .couldNotStart, task: .newCourse(named: "ICS3U")))),
+            ("notPutBack", AnyView(PlanNotPutBackSummary(notice: notPutBack))),
+            ("stillOpen", AnyView(PlanStillOpenSummary(notice: stillOpen))),
+        ]
+    }
+
+    func width(of words: Text) -> CGFloat {
+        return NSHostingView(rootView: words.fixedSize()).fittingSize.width
+    }
+
+    /// How many points of a view, drawn in Light, are not a grey.
+    func colouredPixels(in panel: AnyView) throws -> Int {
+        let view: NSHostingView = NSHostingView(rootView: panel.frame(width: 480))
+        view.appearance = NSAppearance(named: .aqua)
+        view.frame = NSRect(origin: .zero, size: view.fittingSize)
+        view.layoutSubtreeIfNeeded()
+        let picture: NSBitmapImageRep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        var count: Int = 0
+        for x in 0..<picture.pixelsWide {
+            for y in 0..<picture.pixelsHigh {
+                guard let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else {
+                    continue
+                }
+                if colour.alphaComponent > 0.5 && colour.redComponent > colour.blueComponent + 0.3 {
+                    count += 1
+                }
+            }
+        }
+        return count
+    }
+}

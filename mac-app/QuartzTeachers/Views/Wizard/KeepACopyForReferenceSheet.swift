@@ -117,8 +117,7 @@ struct KeepACopyForReferenceSheet: View {
             }
 
             if let sentenceShown {
-                (entryProblem != nil && whyNotWhateverItsName == nil
-                    ? RefusedEntry.sentence(sentenceShown) : StatusColour.blocking.sentence(sentenceShown))
+                RefusedEntry.sentence(sentenceShown)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("keepACopyProblem")
             }

@@ -135,8 +135,7 @@ struct UnitWordRenameSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if let sentence = failure ?? problem {
-                // A rename that failed is not the box's to correct.
-                (failure == nil ? RefusedEntry.sentence(sentence) : StatusColour.blocking.sentence(sentence))
+                RefusedEntry.sentence(sentence)
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("unitWordRenameProblem")

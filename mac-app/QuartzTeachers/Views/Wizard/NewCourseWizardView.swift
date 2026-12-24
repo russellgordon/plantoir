@@ -1064,16 +1064,16 @@ struct NewCourseWizardView: View {
                 Spacer()
 
                 if let validationProblem {
-                    StatusColour.blocking.sentence(validationProblem)
+                    RefusedEntry.sentence(validationProblem)
                         .font(.callout)
                         .accessibilityIdentifier("createCourseProblem")
                 }
                 if let problem = creator.preparationProblem {
-                    StatusColour.blocking.sentence(problem)
+                    RefusedEntry.sentence(problem)
                         .font(.callout)
                 }
                 if let problem = creator.finishingProblem {
-                    StatusColour.blocking.sentence(problem)
+                    RefusedEntry.sentence(problem)
                         .font(.callout)
                         .accessibilityIdentifier("referenceCourseNotMade")
                 }
