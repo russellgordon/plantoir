@@ -96,6 +96,22 @@ public sealed class RefusedEntryTests
     }
 
     /// <summary>
+    /// In High Contrast the red of a problem and the inverse text colour are
+    /// one colour, so a mark in those two is a plain disc. InfoBar's own two
+    /// for its error sign differ in every theme.
+    /// </summary>
+    [Fact]
+    public void TheMarkIsInInfoBarsOwnTwoColours()
+    {
+        string source = Source("RefusedEntry.cs");
+        Assert.Contains("var circleColour = (Brush)Application.Current.Resources[\"InfoBarErrorSeverityIconBackground\"];", source);
+        Assert.Contains("var exclamationColour = (Brush)Application.Current.Resources[\"InfoBarErrorSeverityIconForeground\"];", source);
+        Assert.Contains("Glyph(CircleGlyph, circleColour, size)", source);
+        Assert.Contains("Glyph(ExclamationGlyph, exclamationColour, size)", source);
+        Assert.DoesNotContain("TextFillColorInverseBrush", source);
+    }
+
+    /// <summary>
     /// A custom domain half typed when another app comes to the front is not
     /// marked: its edit has not ended (<c>customDomainAtTheEndOfAnEdit</c>).
     /// In the real window: <c>ADomainThatCannotBeAnAddressIsNeverWrittenHoweverTheEditEnds</c>.

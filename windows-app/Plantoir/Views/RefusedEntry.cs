@@ -19,7 +19,7 @@ namespace Plantoir.Views;
 /// </summary>
 /// <remarks>
 /// <para>The circle and the mark are the two glyphs WinUI's own InfoBar is
-/// drawn with. They are laid over the box, so the box keeps its keyboard, its
+/// drawn with, in InfoBar's own two colours. They are laid over the box, so the box keeps its keyboard, its
 /// states and its automation; its text is kept clear of them while they show,
 /// and they stand before a control the box already has at its end (its ✕,
 /// the steps of a number box).</para>
@@ -109,9 +109,13 @@ public sealed class RefusedEntry : Grid
     /// <summary>The mark itself: a filled red circle with an exclamation mark. A screen reader is given the words beside it, not the mark.</summary>
     public static Grid Mark(double size, string? automationId = null)
     {
+        // InfoBar's own pair, red and its inverse in light and dark. In High
+        // Contrast those two are one colour, and InfoBar's pair is not.
+        var circleColour = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconBackground"];
+        var exclamationColour = (Brush)Application.Current.Resources["InfoBarErrorSeverityIconForeground"];
         var mark = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
-        mark.Children.Add(Glyph(CircleGlyph, Red(), size));
-        TextBlock exclamation = Glyph(ExclamationGlyph, (Brush)Application.Current.Resources["TextFillColorInverseBrush"], size);
+        mark.Children.Add(Glyph(CircleGlyph, circleColour, size));
+        TextBlock exclamation = Glyph(ExclamationGlyph, exclamationColour, size);
         if (automationId is not null) AutomationProperties.SetAutomationId(exclamation, automationId);
         mark.Children.Add(exclamation);
         return mark;

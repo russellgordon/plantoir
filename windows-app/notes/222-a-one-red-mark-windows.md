@@ -15,6 +15,8 @@ Written 2026-12-24 with no machine: **written, not built**. Base: int/74 at 879e
 
 Read live: Apple, Color ("Avoid relying solely on color to ... communicate essential information"); Microsoft, InfoBar ("Icons and color should not be the only UI components signifying meaning"). The words stay beside the mark.
 
-**For the clerk.** Build the app and the tests. Classes: `RefusedEntryTests`, `QuestionDialogScanTests`, `ContractTests`. Rows: `vm-tools/guest/222-a-mustfail.json`, 1 to 7.
+**For the clerk.** Build the app and the tests. Classes: `RefusedEntryTests`, `QuestionDialogScanTests`, `ContractTests`. Rows: `vm-tools/guest/222-a-mustfail.json`, 1 to 9.
 
-**To look at on a screen:** a deploy that fails, in light and in dark.
+**After the review (A1).** `RefusedEntry.Mark` draws its circle and its exclamation mark in InfoBar's own two brushes, `InfoBarErrorSeverityIconBackground` and `InfoBarErrorSeverityIconForeground`. Read in Microsoft's `InfoBar_themeresources.xaml`: in light and dark they are the two brushes used before; in High Contrast they are the highlight colour and its text colour, where the old two were one colour and the mark was a plain disc. The mark in a refused box is put right with it. Its outline and its sentence keep the red they had.
+
+**To look at on a screen:** a deploy that fails, in light, in dark and in High Contrast; a refused box in High Contrast.
