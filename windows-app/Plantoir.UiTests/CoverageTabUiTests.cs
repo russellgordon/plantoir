@@ -133,6 +133,45 @@ public class CoverageTabUiTests
         Assert.True(Retry.WhileFalse(() => !Showing(app, "coverageLine-asOf"), Patience).Result, "the map's lines stay over Website");
     }
 
+    /// <summary>
+    /// #838, on a laid-out window: the bar, the map's lines and its button stay
+    /// inside the window with the map under them, at its smallest size and when
+    /// it is wide and short.
+    /// </summary>
+    [UiFact]
+    public void TheBarAndTheMapsLinesStayInTheWindowAtEverySize()
+    {
+        using var app = new DrivenApp(WithACurriculum, beforeLaunch: SeedAMap);
+        app.SelectSection(Code, 1);
+        WaitToShow(app, "sectionTabCoverage");
+        app.ClickMiddleOf(app.Find("sectionTabCoverage", "the Coverage tab"));
+        WaitToShow(app, "coverageLine-asOf");
+        WaitToShow(app, "coverageWebView");
+
+        // Asked for less than the window's minimum (900 by 600 epx, #542), so it is given that.
+        foreach (var (width, height) in new[] { (400, 400), (1500, 400) })
+        {
+            app.Window.Patterns.Transform.Pattern.Resize(width, height);
+            WindowMinimumUiTests.Settle(app.Window);
+            var window = app.Window.BoundingRectangle;
+            System.Drawing.Rectangle Inside(string id)
+            {
+                WaitToShow(app, id);
+                var box = app.Find(id, id).BoundingRectangle;
+                Assert.True(box.Width > 0 && box.Height > 0, $"{id} has no size in {window}");
+                Assert.True(box.Left >= window.Left - 1 && box.Top >= window.Top - 1 && box.Right <= window.Right + 1 && box.Bottom <= window.Bottom + 1,
+                            $"{id} is outside the window: {box} in {window}");
+                return box;
+            }
+            int barEnds = Math.Max(Inside("sectionTabWebsite").Bottom, Inside("sectionTabCoverage").Bottom);
+            var date = Inside("coverageLine-asOf");
+            var button = Inside("coverageMakeAgainButton");
+            var map = Inside("coverageWebView");
+            Assert.True(barEnds <= Math.Min(date.Top, button.Top) + 1, $"the bar ends at {barEnds}, over the map's lines at {date} and {button}");
+            Assert.True(Math.Max(date.Bottom, button.Bottom) <= map.Top + 1, $"the map at {map} covers its lines at {date} and {button}");
+        }
+    }
+
     [UiFact]
     public void ACourseWithACurriculumAndNoMapShowsTheEmptyTab()
     {

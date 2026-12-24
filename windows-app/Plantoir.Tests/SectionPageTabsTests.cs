@@ -187,6 +187,24 @@ public class SectionPageTabsTests
         Assert.Contains("await SayAFolderThatCouldNotBeOpenedAsync();", raises);
     }
 
+    /// <summary><c>alertsWait</c>: why a repair's Preview Again could not start waits too, at the press and after the stop, and goes with the page.</summary>
+    [Fact]
+    public void ARepairsRefusalWaitsWhileCoverageShows()
+    {
+        string refusal = Body(Page, "    private async Task PresentTheRepairsRefusalAsync(");
+        int asks = refusal.IndexOf("if (SectionTabBar.AlertsWait(ShownTab))", StringComparison.Ordinal);
+        int keeps = refusal.IndexOf("_repairRefusalHeldOnCoverage = outcome;", StringComparison.Ordinal);
+        int shows = refusal.IndexOf("await PresentRepairOutcomeAsync(outcome);", StringComparison.Ordinal);
+        Assert.True(asks >= 0 && keeps > asks && shows > keeps);
+        Assert.Contains("await PresentTheRepairsRefusalAsync(instead);", Body(Page, "    private async Task PreviewAgainAfterRepairAsync("));
+        Assert.Contains("_ = PresentTheRepairsRefusalAsync(nowInstead);", Body(Page, "    private void StartPreviewAgainAfterTheStop("));
+
+        string raises = Body(Tabs, "    private async void RaiseWhatWaitedForCoverage(");
+        int taken = raises.IndexOf("_repairRefusalHeldOnCoverage = null;", StringComparison.Ordinal);
+        Assert.True(taken >= 0 && taken < raises.IndexOf("await PresentTheRepairsRefusalAsync(refusal);", StringComparison.Ordinal));
+        Assert.Contains("_repairRefusalHeldOnCoverage = null;", Body(Tabs, "    private void FollowTheCoverage("));
+    }
+
     /// <summary>Greyed by whatever would refuse the build, another program's preview and copy included; and by this page's start before its launcher runs.</summary>
     [Fact]
     public void TheButtonIsGreyedByWhatWouldRefuseIt()

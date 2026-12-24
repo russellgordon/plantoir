@@ -23,9 +23,11 @@ namespace Plantoir.Views;
 /// (<see cref="CoverageTabWording"/>).
 /// </summary>
 /// <remarks>
-/// <para><b>It reads nothing from the disk while it draws.</b> The record is
+/// <para><b>It never reads the map's record while it draws.</b> The record is
 /// <see cref="SectionCoverage"/>'s, read by the section's page at the moments
-/// <c>readingTheRecord</c> names; the page then has this view drawn again.</para>
+/// <c>readingTheRecord</c> names; the page then has this view drawn again.
+/// Drawing does ask the page whether the folder waits, which looks at the
+/// lease files on the disk, as the page's Preview button does.</para>
 ///
 /// <para><b>The map is shown by <see cref="GuardedSite"/></b>, the Planning
 /// tab's, with the section's <c>.coverage-tab</c> as the only folder it may

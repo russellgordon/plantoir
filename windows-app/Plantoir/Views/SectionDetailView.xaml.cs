@@ -1676,7 +1676,7 @@ public sealed partial class SectionDetailView : UserControl
             // dialog shape, rather than swallowing the press.
             if (WhyTheRepairCannotBePreviewedNow() is { } instead)
             {
-                await PresentRepairOutcomeAsync(instead);
+                await PresentTheRepairsRefusalAsync(instead);
                 return;
             }
 
@@ -1703,11 +1703,19 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>
-    /// The refusal after the stop, shown without holding up the press's end
-    /// (the review's L5): its own catch, since nothing awaits it.
+    /// Why Preview Again could not start: at the press, or after the stop,
+    /// where it is shown without holding up the press's end (the review's L5),
+    /// so it has its own catch. Over the Coverage tab it waits until the
+    /// teacher leaves the tab (<c>alertsWait</c>, the mac's
+    /// <c>pendingRepairOutcome</c>).
     /// </summary>
     private async Task PresentTheRepairsRefusalAsync(SiteHealthRepair.Outcome outcome)
     {
+        if (SectionTabBar.AlertsWait(ShownTab))
+        {
+            _repairRefusalHeldOnCoverage = outcome;
+            return;
+        }
         try { await PresentRepairOutcomeAsync(outcome); }
         catch (Exception ex) { App.LogDiagnostic($"Preview Again's refusal could not be shown: {ex}"); }
     }

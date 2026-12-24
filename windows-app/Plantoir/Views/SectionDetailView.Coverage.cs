@@ -43,6 +43,9 @@ public sealed partial class SectionDetailView
     /// <summary>"The preview did not appear", which came while Coverage showed: raised when the teacher leaves the tab.</summary>
     private string? _heldOnCoverage;
 
+    /// <summary>Why a repair's Preview Again could not start, which came while Coverage showed. It goes with the page.</summary>
+    private SiteHealthRepair.Outcome? _repairRefusalHeldOnCoverage;
+
     /// <summary>The tab on screen.</summary>
     private SectionProblems.Tab ShownTab => SectionProblems.TabFor(_window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
 
@@ -87,6 +90,7 @@ public sealed partial class SectionDetailView
                 SectionCoverage.Shared.AbandonRefresh(leaving, _course.Code, _sectionNumber, _coverageOwner);
             if (_heldOnCoverage is { } unsaid) SectionCoverage.Shared.HoldALateAlert(unsaid, key);
             _heldOnCoverage = null;
+            _repairRefusalHeldOnCoverage = null;
             _coverageView?.LetGo();
             return;
         }
@@ -321,6 +325,11 @@ public sealed partial class SectionDetailView
                 if (!DialogGate.IsOpen(EffectiveXamlRoot)) break;
             }
             if (!_isTornDown) await SayAFolderThatCouldNotBeOpenedAsync();
+            if (_repairRefusalHeldOnCoverage is null) return;
+            await DialogGate.WhenFreeAsync(() => EffectiveXamlRoot);
+            if (_isTornDown || !IsLoaded || SectionTabBar.AlertsWait(ShownTab) || _repairRefusalHeldOnCoverage is not { } refusal) return;
+            _repairRefusalHeldOnCoverage = null;
+            await PresentTheRepairsRefusalAsync(refusal);
         }
         catch (Exception error) { App.LogDiagnostic($"Showing what waited for the Coverage tab: {error.Message}"); }
     }

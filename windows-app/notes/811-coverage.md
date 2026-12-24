@@ -26,7 +26,7 @@ Started 2026-12-24 09:10, hard stop 11:00. Written on the Mac: nothing here was 
 - A click on a code goes through `SidebarPane.OpenInObsidian`, whose new optional `chosen` page carries the click's own trail words (`PreviewedPageSource.Page.ChosenTrailWords`).
 - The last ledger row of #811 is gone: the "looked at" event is written.
 - Review of 3g-2: `MakeAgainAsync`'s start is given `mayLaunch`, asked once just before the launch, so a page that leaves in the middle of the start launches nothing; an old map's walk never lands on a new map; a walk that fails says "cannot tell"; the walk has a seam, and the latest-walk rule a test. `AnotherProgramIsBuilding` asks about the whole COURSE until #868, which must widen it.
-- `help/controls.json` still has `"windows": null` for the tab's controls, as for Planning's: Help's to fill.
+- `help/controls.json`: the tab's five entries have their Windows words, from the contract.
 
 ## Piece 3g-4: Make the Map (Again) (2026-12-24, 09:36, hard stop 11:26; written, not built)
 
@@ -40,9 +40,15 @@ Started 2026-12-24 09:10, hard stop 11:00. Written on the Mac: nothing here was 
 - `AnotherProgramIsBuilding` and the grey ask about the whole COURSE until #868, which must widen both.
 - Nothing is owed in a file another writer holds.
 
+After the review of 3g-3 and 3g-4 (its lows; written, not built):
+
+- Why a repair's Preview Again could not start waits while Coverage shows (`_repairRefusalHeldOnCoverage`), as the mac's `pendingRepairOutcome`. The contract's `alertsWait` does not name it.
+- #838: `CoverageTabUiTests.TheBarAndTheMapsLinesStayInTheWindowAtEverySize` measures the bar, the lines, the button and the map in a small window.
+- `CoverageTabView`'s remark no longer says drawing reads no disk: it asks for the leases.
+
 ## For the clerk
 
-Build Core, the app and the tests. Unit classes: `CoverageTabTests`, `SectionCoverageTests`, `SectionPageTabsTests`, `SectionProblemsStoreTests`, `SectionProblemsSourceTests`, `SubjectMenusContractTests`, `ObsidianRouteSourceTests`, `MachineWordContractTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `ContractTests`, `DateTextTests`, `PlanNavigationTests`, `LocalSiteGuardTests`; for 3g-4 also `PreviewStartRecordTests`, `PreviewNavigationSourceTests`, `QuitGoingAheadTests`, `FolderRenameCloseTests`, `FolderRenameRefusalTests`, `CopyGreysPreviewAndDeployTests`, `CourseFolderNotOpenedTests`, `SectionDetailTeardownSourceTests`, `ServedPreviewEndTests`, `PreviewWaitWakesOnTheRunTests`, `PreviewWhileDeployingTests`, `DialogTitleScanTests`, `LeaseWatcherTests`. Window classes: `CoverageTabUiTests` (its new test runs a stand-in `preview.ps1`), `PreviewThatCannotStartUiTests`, then `ProblemsTabUiTests` (the bar changed under it). Must-fail rows: `vm-tools/guest/811-win-mustfail.json` (42).
+Build Core, the app and the tests. Unit classes: `CoverageTabTests`, `SectionCoverageTests`, `SectionPageTabsTests`, `SectionProblemsStoreTests`, `SectionProblemsSourceTests`, `SubjectMenusContractTests`, `ObsidianRouteSourceTests`, `MachineWordContractTests`, `NamedGapLedgerTests`, `ActivityTrailWiringTests`, `ContractTests`, `DateTextTests`, `PlanNavigationTests`, `LocalSiteGuardTests`; for 3g-4 also `PreviewStartRecordTests`, `PreviewNavigationSourceTests`, `QuitGoingAheadTests`, `FolderRenameCloseTests`, `FolderRenameRefusalTests`, `CopyGreysPreviewAndDeployTests`, `CourseFolderNotOpenedTests`, `SectionDetailTeardownSourceTests`, `ServedPreviewEndTests`, `PreviewWaitWakesOnTheRunTests`, `PreviewWhileDeployingTests`, `DialogTitleScanTests`, `LeaseWatcherTests`. Window classes: `CoverageTabUiTests` (its new test runs a stand-in `preview.ps1`), `PreviewThatCannotStartUiTests`, then `ProblemsTabUiTests` (the bar changed under it). Must-fail rows: `vm-tools/guest/811-win-mustfail.json` (45).
 
 Pictures (one window): the map with a caution line, light and dark; the empty tab; the map at 200% text size; the map with the refusal line under it; the greyed button with the keyboard on it.
 
