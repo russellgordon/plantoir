@@ -125,7 +125,7 @@ public class MenuBarReachUiTests
         app.SelectSection("ICS3U", 1);
         EndToEnd.PressMenuBarItem(app, "Section", "sectionScheduleDeploy");
         var schedule = MenuBar.Dialog(app, "Section > Schedule Deploy…");
-        Assert.Equal("Schedule a deploy", schedule.Name);
+        Assert.Equal("Schedule a deploy of ICS3U Section 1", schedule.Name);   // ruling 223.15
         List<string> said = DrivenApp.TextsUnder(schedule);
         // The label, and each fact as a row, its label read with its value (ruling 222.11).
         Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.DeployAtLabel, said);

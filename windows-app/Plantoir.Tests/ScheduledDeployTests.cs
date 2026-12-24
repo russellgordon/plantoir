@@ -77,6 +77,25 @@ public sealed class ScheduledDeployTests : IDisposable
         }
     }
 
+    /// <summary>The title names the course and the section, which no row does (ruling 223.15), and the dialog wears it.</summary>
+    [Fact]
+    public void TheDialogsTitleNamesTheSection()
+    {
+        string title = ContractLoader.LoadJson("shared-rules.json")["scheduledDeployRefusals"]!["dialogRowsOnWindows"]!["title"]!.ToString();
+        Assert.Equal(title.Replace("{course}", "ICS3U").Replace("{section}", "2"), ScheduledDeploy.DialogTitle("ICS3U", 2));
+        Assert.StartsWith(ScheduledDeploy.DialogName, title);
+        Assert.Contains("Title = ScheduledDeploy.DialogTitle(course.Code, number),", TheDialogsSource());
+    }
+
+    /// <summary>The source of the sidebar's dialog, from its signature to its end.</summary>
+    private static string TheDialogsSource()
+    {
+        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")).Replace("\r\n", "\n");
+        int start = sidebar.IndexOf("private async void AskWhenToDeploy(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        return sidebar[start..sidebar.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_folder, recursive: true); } catch { }
@@ -282,10 +301,12 @@ public sealed class ScheduledDeployTests : IDisposable
         // #554, measured 2026-10-31 on a Lenovo 20QES70500 (i5-8365U, Windows
         // 11 Pro 26200): a PC asleep at the moment ran the deploy when it next
         // woke (StartWhenAvailable), so "nothing happens" was untrue. The
-        // sentence says the late run and the window that stops it.
+        // sentence says the late run and the window that stops it, for a PC
+        // that was switched off too (ruling 223.16).
         Assert.DoesNotContain("nothing happens", described);
-        Assert.Contains("If it is off or asleep at that time, Windows runs the deploy when the computer next wakes instead", described);
-        Assert.Contains("If that is more than 1 week after the time you chose, Plantoir cancels the deploy", described);
+        Assert.Contains("If it is off or asleep at that time, Windows deploys the next time the PC is on and you are signed in.", described);
+        Assert.DoesNotContain("next wakes", described);
+        Assert.Contains("If that is more than 1 week late, the deploy is cancelled, and the site stays as it is.", described);
     }
 
     [Fact]
@@ -297,7 +318,7 @@ public sealed class ScheduledDeployTests : IDisposable
 
         string described = Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow).Describe();
 
-        Assert.Contains("If that is more than 1 day after the time you chose", described);
+        Assert.Contains("If that is more than 1 day late, the deploy is cancelled", described);
     }
 
     [Fact]
@@ -312,17 +333,14 @@ public sealed class ScheduledDeployTests : IDisposable
             Assert.Equal((string)choices[days!.ToString()]!, ScheduledDeploy.WindowInWords((int)days!));
     }
 
-    /// <summary>What becomes of it on a PC off or asleep then, as the assistant's plan says it: the contract's sentence, which the dialog's rows did not change.</summary>
+    /// <summary>What becomes of it on a PC off or asleep then, as the assistant's plan says it: the contract's sentence (ruling 223.16), the same in a club, since it names no class.</summary>
     [Fact]
     public void ThePlanSaysWhatBecomesOfItOnAPcThatIsAsleep()
     {
         var closing = ContractLoader.LoadJson("shared-rules.json")["scheduledDeployRefusals"]!["planClosing"]!;
         string template = closing["whenAsleepThenOnWindows"]!.ToString();
-        foreach (var (noun, word) in new[] { (ClassNoun.Class, "class"), (ClassNoun.Meeting, "meeting") })
-            foreach (int days in new[] { 1, 7 })
-                Assert.Equal(template.Replace("{class}", word).Replace("{window}", ScheduledDeploy.WindowInWords(days)),
-                             ScheduledDeploy.WhenAsleepAtThatTime(days, noun));
-        // What the assistant's model reads keeps the class form.
+        foreach (int days in Plantoir.Core.Models.CourseConfiguration.OfferedMayRunLateDays)
+            Assert.Equal(template.Replace("{window}", ScheduledDeploy.WindowInWords(days)), ScheduledDeploy.WhenAsleepAtThatTime(days));
         Assert.Contains("Plantoir does not wake the computer up. " + ScheduledDeploy.WhenAsleepAtThatTime(7),
                         Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow).Describe().Split('\n').Select(line => line.TrimEnd('\r')));
     }
@@ -331,14 +349,14 @@ public sealed class ScheduledDeployTests : IDisposable
     [Fact]
     public void TheDialogSaysItsFactsInRowsAndNoParagraph()
     {
-        string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs")).Replace("\r\n", "\n");
-        int start = sidebar.IndexOf("private async void AskWhenToDeploy(", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        string dialog = sidebar[start..sidebar.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        string dialog = TheDialogsSource();
         Assert.Contains("FactsQuestionDialog.TheFacts(ScheduledDeploy.DialogRows(course.Configuration), \"scheduleDeploy\");", dialog);
         Assert.Contains("new ScrollViewer { Content = facts, IsTabStop = true };", dialog);
         Assert.Contains("AutomationProperties.SetName(factsScroller, (string)dialog.Title);", dialog);
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(dialog, @"new TextBlock\b").Count);
+        // The day, the time, the reason, the note and the facts: a paragraph made by a helper would be a sixth.
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(dialog, @"body\.Children\.").Count);
+        Assert.Contains("Content = new ScrollViewer { Content = body },", dialog);
         Assert.DoesNotContain("OnBatterySleepsSooner", dialog);
         Assert.DoesNotContain("WhenAsleepAtThatTime", dialog);
         Assert.Contains("FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day)", dialog);

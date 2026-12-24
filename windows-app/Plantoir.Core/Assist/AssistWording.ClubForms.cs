@@ -167,7 +167,7 @@ public static partial class AssistWording
     public static string TheClassesThisDeployCarries(ClassNoun noun = ClassNoun.Class) => $"The {Many(noun)} this deploy is meant to carry:";
     public static string TheClassesThisDeployCarriesForAMeeting() => TheClassesThisDeployCarries(ClassNoun.Meeting);
 
-    /// <summary>The end of the sentence about a computer asleep at a deploy's time.</summary>
+    /// <summary>The end of the Mac's sentence about a computer asleep at a deploy's time. Windows' own no longer says it (ruling 223.16); the contract check still reads it.</summary>
     public static string CouldBeWellAfterTheClass(ClassNoun noun = ClassNoun.Class) => $"which could be well after the {One(noun)} it was meant for.";
     public static string CouldBeWellAfterTheClassForAMeeting() => CouldBeWellAfterTheClass(ClassNoun.Meeting);
 

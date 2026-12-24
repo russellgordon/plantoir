@@ -29,6 +29,8 @@ public sealed class DialogsAtTheSmallestWindowUiTests
     {
         app.Window.Patterns.Transform.Pattern.Resize(400, 400);
         WindowMinimumUiTests.Settle(app.Window);
+        // A window that stayed large would show every dialog whole and prove nothing.
+        WindowMinimumUiTests.IsAtItsSmallest(app.Window);
     }
 
     private static AutomationElement Part(AutomationElement dialog, string automationId) =>

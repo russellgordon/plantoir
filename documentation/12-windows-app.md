@@ -1875,7 +1875,9 @@ destination (#668)", and the rules are `contracts/app-rules.json` →
   (`PublishingDestinations.ScheduleNote`). What it says of the deploy is six
   rows (`ScheduledDeploy.DialogRows`, ruling 222.11), in the one part that
   scrolls (`scheduleDeployFacts`), under the day, the time, the reason and
-  this note.
+  this note. Its title names the section (`ScheduledDeploy.DialogTitle`, ruling
+  223.15), which no row does. Should the facts have given all they can, as with
+  Windows' largest text in the smallest window, the whole of it scrolls.
 - **The Deploy button's refusal** (`SectionDetailView.DeployAsync`, the one
   path the button and the in-app assistant share) keeps its title, "This
   section can't be deployed yet" (the mac's alert is "Cannot Deploy Yet"),
@@ -16955,7 +16957,8 @@ would stop every Windows build).
 
 Course Settings, at the end of Deploying, has the mac's
 `ScheduledDeployLatenessPicker`: a combo box of `theSetting.offered` in
-`wording.settingChoices`' words, its caption under it. It sets
+`wording.settingChoices`' words, its caption under it. The caption is Windows'
+own (`settingCaptionOnWindows`, ruling 223.16). It sets
 `CourseConfiguration.ScheduledDeployMayRunLateDays`, written at once by the
 page's autosave, so it is one Save Course Settings step for Edit > Undo.
 Nothing greys it, as on the mac. The New Course window does not have it: a

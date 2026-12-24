@@ -1629,8 +1629,10 @@ public sealed partial class SidebarPane : UserControl
 
         var dialog = new ContentDialog
         {
-            Title = "Schedule a deploy",
-            Content = body,
+            Title = ScheduledDeploy.DialogTitle(course.Code, number),
+            // Scrolls whole only when the facts have given all they can, as with
+            // Windows' largest text in the smallest window: nothing is out of reach.
+            Content = new ScrollViewer { Content = body },
             PrimaryButtonText = "Schedule",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,

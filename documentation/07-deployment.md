@@ -6665,11 +6665,13 @@ So **"If it is asleep at that time, nothing happens" was untrue.** A moment
 missed while the PC slept ran when it next woke, inside the window (the
 default week), and the run SURVIVED a second hibernation mid-build and finished
 on the wake after — 42 min 49 s after T in all. `Describe()` now says so:
-"Plantoir does not wake the computer up. If it is asleep at that time, Windows
-runs the deploy when the computer next wakes instead — which could be well after
-the class it was meant for. If that is more than {window} after the time you
-chose, Plantoir cancels the deploy and the site stays as it is." — the mac's
-own shape (its `plan_scheduled_deploy` line), with the course's own window
+"Plantoir does not wake the computer up. If it is off or asleep at that time,
+Windows deploys the next time the PC is on and you are signed in. If that is
+more than {window} late, the deploy is cancelled, and the site stays as it is."
+(ruling 223.16 of 2026-12-24, #1179; before it the sentence said "when the
+computer next wakes instead", which is not what happens to a PC that was
+switched off). Course Settings' caption, Help and the dialog's rows say the
+same thing. The course's own window is
 named in the setting's words (`ScheduledDeploy.WindowInWords`, pinned against
 `scheduledDeployCancellation.wording.settingChoices` by
 `ScheduledDeployTests.TheWindowIsSaidInTheSettingsOwnWords`; Windows offers no

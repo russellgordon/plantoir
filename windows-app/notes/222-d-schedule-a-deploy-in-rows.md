@@ -10,7 +10,7 @@ Every place was found again on this tree. The dialog had four paragraphs (`Sideb
 
 - Contract: `scheduledDeployRefusals.dialogRowsOnWindows`, the six rows. The notes of `planClosing` and `planOpening` say what the dialog does now.
 - `ScheduledDeploy.DialogRows` makes them; `FactsQuestionDialog.TheFacts` draws them, so Narrator reads each value with its label. `DialogOpening` and `WhatYouWriteGoesOutWithIt` are gone: only the dialog used them.
-- `OnBatterySleepsSooner` and `WhenAsleepAtThatTime` stay: `Describe()`, which an assistant reads, still says them (question 7 is open).
+- `OnBatterySleepsSooner` and `WhenAsleepAtThatTime` stay: `Describe()`, which an assistant reads, says them (question 7 is ruling 223.16: see `223-j-the-section-and-a-missed-deploy.md`).
 - The scroller is named by the dialog's title. Its id is `scheduleDeployFacts` (it was `scheduleDeployWords`); the rows are `scheduleDeployRow0` to `Row5`.
 - The Netlify note, and the line for what is wrong or what this replaces, are as they were.
 
@@ -58,7 +58,7 @@ The script returns the VM to its dev snapshot and gives back the lock, also afte
 
 Only after the rehearsal agrees. A PC's Shut down may be a kind of sleep (Fast Startup), which a VM does not show; and here the real deploy runs.
 
-**The owner's hands: four times**, by day, once for each run below: he presses the power button and signs in. Everything else is done over the network. Run `vm-tools/pc-mute.sh` before the first run and after every sign-in, and see `muted=True`. No wake timer, no change to a power or Fast Startup setting, nothing left set overnight.
+**The owner's hands: four times**, by day, once for each run below: he presses the power button and signs in. Everything else is done over the network. Run `vm-tools/pc-mute.sh` before the first run and after every sign-in, and see `muted=True`. Before the first run, run `vm-tools/pc-awake.sh status` and see `awake=True`: otherwise the PC goes to sleep while it waits, and a run fails for that reason alone. No wake timer, no change to a power or Fast Startup setting, nothing left set overnight.
 
 **Before.**
 - The app built from this branch, run from its own build folder. The installed Plantoir is not opened.
@@ -121,10 +121,9 @@ Also the job and its record under Plantoir's app data, and, if Task Scheduler's 
 
 ## Owed elsewhere
 
-- Help, `schedule-deploy.md`: step 4 and "the dialog says three things" in the Windows part, and "when it next wakes" (the Help writer).
 - The website's Windows picture of the dialog, when pictures are next taken.
 - #554 is closed, measured for sleep only: this needs an issue of its own, or that one opened again.
 
 ## For the owner to know
 
-The dialog no longer says which section it is for: the drawing he accepted has the title "Schedule a deploy" and no row for it. Built as drawn.
+Settled by ruling 223.15: the title names the section (packet 223-J, on this branch).
