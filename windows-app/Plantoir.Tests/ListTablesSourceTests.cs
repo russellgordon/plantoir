@@ -43,10 +43,26 @@ public class ListTablesSourceTests
         Assert.Contains("bool canRemove = !neededAsDrawn.Contains(item);", source);
         Assert.Contains("if (canRemove)\n            {\n                if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());", source);
         Assert.Contains("rename.Click += (_, _) => onRenameRequested(item);", source);
-        Assert.Contains("remove.Click += (_, _) => { removed = true; Remove(item); };", source);
-        Assert.Contains("menu.Closed += (_, _) => { if (removed) KeepTheKeyboardHere(); };", source);
+        Assert.Contains("remove.Click += (_, _) => chosen = true;", source);
+        Assert.Contains("                    chosen = false;\n                    Remove(item);\n                    KeepTheKeyboardHere();\n", source);
         Assert.Contains("list.DoubleTapped += (_, args) =>", source);
         Assert.Contains("if (at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return;", source);
+    }
+
+    /// <summary>
+    /// A removal in Course Settings draws the WHOLE form again, a moment
+    /// later: the list that had the keyboard is asked for before, and the one
+    /// in its place is given it after. In the window:
+    /// <c>MarksPoolRemovalUiTests.AFoldersRowHasAMenuAndADoubleClickRenames</c>.
+    /// </summary>
+    [Fact]
+    public void TheListKeepsTheKeyboardWhenTheFormIsDrawnAgain()
+    {
+        Assert.Contains("panel.Tag = new KeyboardOfAList(title, KeepTheKeyboardHere);", FormBuilders());
+        string settings = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "CourseSettingsView.xaml.cs")).Replace("\r\n", "\n");
+        Assert.Contains("        string? list = FormBuilders.ListWithTheKeyboard(Form);\n        BuildForm();\n", settings);
+        Assert.Contains("        if (list is not null) FormBuilders.GiveTheKeyboardToTheList(Form, list);\n", settings);
     }
 
     /// <summary>

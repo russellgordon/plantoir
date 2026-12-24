@@ -23,6 +23,10 @@ Microsoft, "Keyboard accelerators", read live on 2026-12-24: "The preview input 
 - **C2, the tick lists.** `MembershipToggleList` and `SidebarVisibilityTable` spend F2.
 - `KeyboardAcceleratorTextOverride` has a line of its own now: inside the braces it turned `SameWordsAsTheMacTests` red.
 
+## The keyboard after Remove (`MarksPoolRemovalUiTests`, red twice in VM C)
+
+`AFoldersRowHasAMenuAndADoubleClickRenames`: "after Remove the keyboard is on no row of the table". By reading: a removal in Course Settings asks for the whole form to be drawn again (`ChangedAndRedraw`, `RebuildProtectedRows`), and that comes before the menu has finished closing. `menu.Closed` then gave the keyboard to a table no longer on the page. Delete had the same end: it gave the table the keyboard, and the redraw then took the table away. Two changes: the removal is carried out when the menu has closed, and `BuildFormKeepingTheField` gives the keyboard to the list that takes the old one's place. The window test looks at the keyboard after the file is written, since before that it could see the table about to go.
+
 ## For the clerk
 
 - Build the app, Plantoir.Tests and Plantoir.UiTests.

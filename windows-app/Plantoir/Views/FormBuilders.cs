@@ -118,6 +118,35 @@ public static class FormBuilders
         return panel;
     }
 
+    // ---- The keyboard when a form is drawn again ---------------------------
+
+    /// <summary>What a list's panel carries as its Tag: the list's title, and what gives the list the keyboard.</summary>
+    private sealed record KeyboardOfAList(string Title, Action Take);
+
+    /// <summary>The title of the folder or file list with the keyboard, or null: asked before the form is drawn again.</summary>
+    public static string? ListWithTheKeyboard(Panel form)
+    {
+        if (form.XamlRoot is not { } root) return null;
+        for (var at = FocusManager.GetFocusedElement(root) as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is StackPanel { Tag: KeyboardOfAList list }) return list.Title;
+        }
+        return null;
+    }
+
+    /// <summary>After the form was drawn again: the keyboard goes to the list now in that one's place.</summary>
+    public static void GiveTheKeyboardToTheList(Panel form, string title)
+    {
+        foreach (UIElement drawn in form.Children)
+        {
+            if (drawn is StackPanel { Tag: KeyboardOfAList list } && list.Title == title)
+            {
+                list.Take();
+                return;
+            }
+        }
+    }
+
     // ---- F2 in a list (ruling 222.10) ------------------------------------
 
     /// <summary>F2 where nothing can be renamed: spent, or the Course menu's F2 would rename the COURSE.</summary>
@@ -311,10 +340,18 @@ public static class FormBuilders
                 if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
                 var remove = new MenuFlyoutItem { Text = "Remove" };
                 AutomationProperties.SetAutomationId(remove, $"rowMenuRemove:{title}:{display}");
-                bool removed = false;
-                remove.Click += (_, _) => { removed = true; Remove(item); };
-                // Closed comes last, after the menu has given the keyboard back to a row that is gone.
-                menu.Closed += (_, _) => { if (removed) KeepTheKeyboardHere(); };
+                bool chosen = false;
+                remove.Click += (_, _) => chosen = true;
+                // Carried out once the menu has closed and given the keyboard
+                // back. Before that the form could be drawn again while the
+                // menu still had it, and no list would have it afterwards.
+                menu.Closed += (_, _) =>
+                {
+                    if (!chosen) return;
+                    chosen = false;
+                    Remove(item);
+                    KeepTheKeyboardHere();
+                };
                 menu.Items.Add(remove);
             }
             // F2 here is what the menu shows beside "Rename…": the folder the
@@ -521,6 +558,7 @@ public static class FormBuilders
         panel.Children.Add(buttons);
         Rebuild();
         givesRedraw?.Invoke(Rebuild);
+        panel.Tag = new KeyboardOfAList(title, KeepTheKeyboardHere);
         return panel;
     }
 

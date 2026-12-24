@@ -7430,6 +7430,12 @@ and records `removal blocked`. A disabled list ignores both keys, asked in the h
 `FormBuilders.SidebarVisibilityTable`, de-duplicated by exact name. Unproven on
 screen: `ListTablesUiTests`, `MarksPoolRemovalUiTests` (now select-then-−).
 
+**A removal draws the whole form again, and the list keeps the keyboard.**
+`ChangedAndRedraw` queues the redraw, so `BuildFormKeepingTheField` asks
+`FormBuilders.ListWithTheKeyboard` before it and gives the keyboard to the list
+of the same title after it. A row menu's Remove is carried out when the menu has
+closed, or the redraw would come while the menu still had the keyboard.
+
 **F2 in these lists renames the selected folder, or does nothing** (ruling
 222.10, 2026-12-24). F2 is the Course menu's key and works from anywhere in the
 window, so with a folder selected it opened Rename for the whole course. The
