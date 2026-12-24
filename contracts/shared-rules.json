@@ -13924,7 +13924,7 @@
       "why": "Explains why index.md cannot be removed from per-section files."
     },
     "neededItemsAreGreyed": {
-      "rule": "Course Settings and the New Course wizard: what may go goes at once and asks nothing (the list, `excluded_items` and the marks pool change together, as one change that Edit > Undo takes back). What the course needs is GREYED, not refused: the − button, the row's own Remove, and the tick of a folder that must stay ticked, all from the protection the table was drawn with. Where a list lets several rows be selected, − and Remove are greyed if any one of them is needed. The Delete key does what − does, so it does nothing while − is greyed; Space does what a click on the tick does. The reason is one of the `...Blocked` sentences of this section, shown when the teacher presses the row's ⓘ, and pressing it leaves the `removal blocked` trail line. The act asks the protection again, from the disk as it is then: if a row has become needed since the table was drawn, nothing is removed or unticked, nothing is said, and the table is drawn again, now greyed.",
+      "rule": "Course Settings and the New Course wizard: what may go goes at once and asks nothing (the list, `excluded_items` and the marks pool change together, as one change that Edit > Undo takes back). What the course needs is GREYED, not refused: the − button and the tick of a folder that must stay ticked, all from the protection the table was drawn with. The row's right-click menu LEAVES Remove OUT for what the course needs, with the divider above it (HIG, Context menus: 'Hide unavailable menu items, don't dim them'; Russell, ruling 209.24K, 2026-12-24: 'Remove is left out when it cannot be used. The − button under the list still shows grey.'). Where a list lets several rows be selected, − is greyed and Remove left out if any one of them is needed. The Delete key does what − does, so it does nothing while − is greyed; Space does what a click on the tick does. The reason is one of the `...Blocked` sentences of this section, shown when the teacher presses the row's ⓘ, and pressing it leaves the `removal blocked` trail line. The act asks the protection again, from the disk as it is then: if a row has become needed since the table was drawn, nothing is removed or unticked, nothing is said, and the table is drawn again, now greyed.",
       "why": "#986 f. Russell, Round 42 number 5 of 2026-12-12-RULINGS-pm (2026-12-22): 'Anything that can be undone does not need a confirmation.' Replaces removeGradedFolderConfirmation, removeCurriculumFolderConfirmation and removeCurriculumFolderWithItsMapConfirmation, deleted rather than kept unused. In the wizard nothing exists yet, so there is nothing to ask about there either."
     },
     "curriculumFoldersResolution": {
@@ -20877,10 +20877,11 @@
       "setSchoolYear": "Set School Year... keeps its meaning for a course in its year group (it moves to the new year, and the shelf rule is asked of the new year, as before). For a course in a made group it changes the year its summary shows and leaves it where it is, so no year group is asked.",
       "theSummary": "The read-only summary of a course in a made group shows that group by name, under wording.summaryGroupLabel. A course in its year group or the no-year group shows nothing more: its school year already says where it is.",
       "foldState": "Remembered per window with the folder, beside the years: the year and no-year groups keep the remembered starting years (the no-year group as 0) exactly as before, and made groups are remembered by id under a key of their own, so an entry written before groups restores as it did.",
+      "theRow": "A group's row is SELECTED like any other row of the sidebar, of every kind of group, an empty made group included (Russell, ruling 210, 2026-12-24: 'we should make a group selectable if it makes sense to do so. Having a right click menu that operates on the group that is activated by clicking on a child item does not make sense.'): by a click, the arrow keys or a screen reader. Its disclosure triangle still opens and closes it and does not select it. A right-click acts on the row under the pointer, selected or not, and choosing an item selects that row first, as every row's menu does. The selection is remembered and forgotten exactly as a course's is; its stored form is the word referenceGroup and the group's id (made-<id>, year-<year> or other). A group that is not drawn (removed, emptied of its last course, or narrowed away by the filter) is not selected: the menus then read row none. While a group is selected the rest of the window shows what it shows with nothing selected, and the window has the title it has then. Removing the selected group leaves nothing selected.",
       "whereItIsOffered": [
         "New Group...: on the Reference Courses heading's menu, beside New Reference Course..., and inside every Move to Group submenu (it makes the group and moves that course into it).",
-        "Rename Group...: on a made group's row and on the no-year group's row. A year group offers neither Rename nor Remove: its name is its year.",
-        "Remove Group: on a made group's row only. As the Finder does with a folder, the group and every course in it go, to Archived, at once and with nothing asked, as ONE step on the Undo list; Undo brings all of it back (#1002, Round 42 of 2026-12-12-RULINGS-pm). An empty group just goes. Greyed while any of its courses is previewing, deploying or being copied, and while any of them is open in Obsidian; Redo Remove Group is greyed for that last reason too.",
+        "Rename Group...: on a made group's row and on the no-year group's row, and in the menu bar's Course menu (subjectMenus item renameGroup), where it acts on the SELECTED GROUP and is greyed for every other selection, a course inside the group included. A year group offers neither Rename nor Remove: its name is its year.",
+        "Remove Group: on a made group's row, and in the menu bar's Course menu (subjectMenus item removeGroup), where it acts on the selected group. As the Finder does with a folder, the group and every course in it go, to Archived, at once and with nothing asked, as ONE step on the Undo list; Undo brings all of it back (#1002, Round 42 of 2026-12-12-RULINGS-pm). An empty group just goes. It cannot be used while any of its courses is previewing, deploying or being copied, or while any of them is open in Obsidian: the menu bar's item is then greyed and the right-click menu leaves it out (Russell, ruling 209.17). Redo Remove Group is greyed for that last reason too.",
         "Start the Groups Again: on the Reference Courses heading's menu ONLY while the arrangement cannot be read (file-formats.json -> referenceShelf.startingAgain), under the sentence couldNotReadGroups, and nothing is asked: Edit > Undo takes it back (#1002). It moves the unreadable arrangement aside under a dated name, never deleting it, and the shelf is the year layout with every control working again. While a NEWER Plantoir's arrangement is there, the heading's menu says arrangedByANewerPlantoir instead and offers nothing: an older app never moves a newer one's file.",
         "Move to Group: a submenu on a reference course's row and in the menu bar's Course menu after Set School Year... (live where Set School Year is: subjectMenus item moveToGroup), so a teacher can reach it from the keyboard through menu search. It lists where the course's school year puts it first, named by what it is (the year label or the no-year group's name), then every made group A to Z, then a divider and New Group.... The group the course is in now carries a checkmark and does nothing.",
         "The Group picker: in the New Course wizard's reference mode ONLY (plan review M8), drawn only when the teacher has made at least one group, defaulting to wording.groupPickerDefault. Every other door (Import, Keep a Copy, Restore from Archived, a backup restored where its course is gone) lands the course by its school year, and Move to Group does the rest."
@@ -29892,7 +29893,7 @@
   },
   "subjectMenus": {
     "note": "GitHub #457 (Russell, 2026-10-07/08). Every action a teacher can take on a course or a section is in the menu bar, in two subject menus — Course and Section, between View and Window (since #990, 2026-11-20, three: Course, Section and Classes, and `layout` says which of Section and Classes each section item is in) — as well as in the sidebar's context menus and the windows' own buttons, which stay as second routes and call the SAME code. This section is the rule for which items can be USED; it is written in neutral item names so either platform can run it, and the mac runs it in SubjectMenuRulesTests. The mac's titles, order and key equivalents are pinned separately, by a golden of the real menu bar (mac-app/Tests/Goldens/menu-bar.txt), because a menu's shape is platform mechanics and WinUI's menu bar is a different animal (documentation/09-mac-app.md → 'Mac conventions').",
-    "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses and classDates - are live on a live SECTION row when the course is neither deploying nor being copied and none of them is running on it (verbIsRunning). ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live wherever the section's preview is running and the Preview button is enabled, a reference course included (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule. A RENAME FOLDER (#1067, Russell 2026-12-07: grey them too) greys Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… while it holds the selected course, or the selected section's course (folderRenameUnderWay), and each is live again the moment the rename ends; structuralHold cannot carry it, because a preview and an open outside assistant set it too, and those leave the four live. The refusal at the click stays as the backstop.",
+    "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses and classDates - are live on a live SECTION row when the course is neither deploying nor being copied and none of them is running on it (verbIsRunning). ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live wherever the section's preview is running and the Preview button is enabled, a reference course included (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule. A RENAME FOLDER (#1067, Russell 2026-12-07: grey them too) greys Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… while it holds the selected course, or the selected section's course (folderRenameUnderWay), and each is live again the moment the rename ends; structuralHold cannot carry it, because a preview and an open outside assistant set it too, and those leave the four live. The refusal at the click stays as the backstop. THE ASSISTANT'S EIGHT FUNCTIONS wait for it too (Russell, ruling 209.18, 2026-12-24: 'Make all eight grey until the rename has finished, on both the Mac and Windows'): until then they looked ready and only beeped. A DEPLOY BY ANY PROGRAM (#1152, ruling 209.19): Rename and Add Section… wait while any section of the course is being deployed, by this app or another program; Rebuild Preview waits for a deploy of ITS section only, as Preview does. THE GROUPS OF THE SHELF (#1014, rulings 209.17 and 210): renameGroup and removeGroup act on the group whose own row is selected, never on the group of a selected course; every item that acts on a course, a section, a backup or an archive is greyed on a group's row, moveToGroup and setSchoolYear included. Rename Group… is live on a made group and the no-year group, Remove Group on a made group that nothing holds. In the Course menu the two are a group of their own, after Move to Group and Keep a Copy for Reference….",
     "situationDefaults": {
       "hasFolder": false,
       "folderGettingReady": false,
@@ -29903,6 +29904,7 @@
       "busy": false,
       "copying": false,
       "deploying": false,
+      "sectionDeploying": false,
       "folderRenameUnderWay": false,
       "hasSchedule": false,
       "hasLinksOffer": false,
@@ -29916,19 +29918,23 @@
       "canGoBack": false,
       "canGoForward": false,
       "deployedFolderReady": false,
-      "deployedFolderShown": false
+      "deployedFolderShown": false,
+      "groupKind": "none",
+      "groupsCannotChange": false,
+      "groupHeld": false
     },
     "situationKeys": {
       "hasFolder": "A Plantoir window is in front with a working folder open. False with no window, or with the assistant, Settings or About in front.",
       "folderGettingReady": "The folder's tools are still being copied after an update, or the copy failed (#476).",
       "sheetIsUp": "A sheet or alert is attached to the window in front, or the app is in a modal session. Greys EVERY item here, Open Working Folder… and Open Recent included: with a sheet up they would open a second window behind it.",
-      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups.",
+      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups, referenceGroup (a group's own row on the Reference Courses shelf).",
       "keptForReference": "The selected course, or the selected section's course, is kept for reference.",
       "structuralHold": "Rename and Add Section must wait: the course is previewing or deploying, or a session from an outside door is open on it in another program (#458).",
       "busy": "The course is previewing or deploying.",
       "copying": "A copy of the course is being zipped — a backup, or the archive before a restore or removal (#351).",
-      "deploying": "A deploy of the course is running.",
-      "folderRenameUnderWay": "A Rename Folder holds the selected course, or the selected section's course (#1067): Get Ready for the Start of the Year…, its Undo, Publish Pages That Links Lead To… and Copy a Page… wait for it.",
+      "deploying": "A deploy of the course is running, any section of it, by this app or by another program (#1152).",
+      "sectionDeploying": "A deploy of the SELECTED SECTION is running, by this app or by another program, or another program's deploy that names no section. A deploy of a sibling section leaves it false (#835): the section's Preview button is greyed by the same question.",
+      "folderRenameUnderWay": "One of the long changes holds the selected course, or the selected section's course, in any window (#1067): a Rename Folder, a Rename Course, a rename of the Unit word, a restore of the whole course, or an Undo or Redo moving part of it. Get Ready for the Start of the Year…, Publish Pages That Links Lead To…, Copy a Page… and the assistant's eight functions wait for it.",
       "hasSchedule": "The selected section has a deploy scheduled.",
       "hasLinksOffer": "The selected section's last build left a links checklist (#379).",
       "reviseBlocked": "Which Revise targets are greyed for a reason (#458): claude, codex, copilot (#783), localAssistant.",
@@ -29941,7 +29947,10 @@
       "canGoBack": "The preview can go back a page.",
       "canGoForward": "The preview can go forward a page.",
       "deployedFolderReady": "The selected section's deployed folder can be opened in the browser: deployedFolderInBrowser.offeredCases decides 'offered' (#850).",
-      "deployedFolderShown": "The selected section's deployed folder is being shown in the browser by this app (#850)."
+      "deployedFolderShown": "The selected section's deployed folder is being shown in the browser by this app (#850).",
+      "groupKind": "Which kind of group the selected group is (row referenceGroup): year, noYear or made; none for every other row, a course inside a group included.",
+      "groupsCannotChange": "Row referenceGroup only: the arrangement of the groups is there and cannot be read, or was written by a newer Plantoir (referenceCourses.groups), so no group can be changed.",
+      "groupHeld": "Row referenceGroup only: a course of the selected made group is previewing, deploying, being copied, held by a long change or open in Obsidian, or the group is already being removed. Always false for an empty group."
     },
     "items": [
       "openWorkingFolder",
@@ -29956,6 +29965,8 @@
       "setSchoolYear",
       "moveToGroup",
       "keepACopyForReference",
+      "renameGroup",
+      "removeGroup",
       "backUpNow",
       "restoreFromBackup",
       "courseReviseWithClaude",
@@ -30351,7 +30362,7 @@
         ]
       },
       {
-        "why": "A course kept for reference: only what reads it, its school year, and the folder actions. Nothing that changes it.",
+        "why": "A course kept for reference: only what reads it, its school year, and the folder actions. Nothing that changes it. Rename Group… and Remove Group are greyed even when it is in a group the teacher made: they act on a selected group, never on the group of a selected course (ruling 210).",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -30777,7 +30788,7 @@
         ]
       },
       {
-        "why": "#1067: a live section row while a Rename Folder holds its course, with a start-of-the-year undo held and a links checklist waiting: Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… wait for the rename (folderRenameUnderWay), and are live again the moment it ends; Add Section and Rename wait as they already did (structuralHold).",
+        "why": "#1067: a live section row while a Rename Folder holds its course, with a start-of-the-year undo held and a links checklist waiting: Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… wait for the rename (folderRenameUnderWay), and are live again the moment it ends; Add Section and Rename wait as they already did (structuralHold). The assistant's eight functions wait too (ruling 209.18, 2026-12-24): each would only have beeped.",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -30787,22 +30798,229 @@
           "hasLinksOffer": true
         },
         "enabled": [
-          "addClass",
           "backUpNow",
-          "classDates",
-          "hidePages",
           "importCoursesForReference",
           "keepACopyForReference",
-          "makeRoomForClasses",
           "newCourse",
           "openRecent",
           "openWorkingFolder",
-          "publishClassForADate",
-          "publishPages",
-          "reDateClasses",
           "reloadCourses",
           "removeSection",
-          "rollOverToANewYear",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "Ruling 210: a YEAR group selected on the Reference Courses shelf. Its name is its year, so neither group command applies, and nothing that acts on a course does.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "year"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "Ruling 210: the NO-YEAR group selected. Rename Group… is live, Remove Group is not.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "noYear"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "Ruling 210: a group the teacher MADE selected, with courses in it or EMPTY (groupHeld is false for an empty one): both group commands, and nothing else of the Course menu, Move to Group and Remove Course included.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "removeGroup",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "Ruling 209.17: a made group while one of its courses is previewing, deploying, being copied or open in Obsidian: Remove Group waits, Rename Group… does not, since it touches no course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "groupHeld": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "The no-year group while the groups cannot be changed (the arrangement cannot be read, or a newer Plantoir wrote it).",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "noYear",
+          "groupsCannotChange": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A made group while the groups cannot be changed.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "groupsCannotChange": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A made group behind a sheet or alert: everything greys.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "sheetIsUp": true
+        },
+        "enabled": []
+      },
+      {
+        "why": "Ruling 209.19 (#1152): a live course row while ANOTHER PROGRAM deploys one of its sections, so this app is not busy: Rename and Add Section… wait. Back Up Now, Copy a Page… and Keep a Copy for Reference… only read the course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "course",
+          "deploying": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "courseNewTerminalAtFolder",
+          "courseOpenInObsidian",
+          "courseReviseWithClaude",
+          "courseReviseWithCodex",
+          "courseReviseWithCopilot",
+          "courseShowInFinder",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "removeCourse"
+        ]
+      },
+      {
+        "why": "Ruling 209.19 (#1152): a section previewing while another program deploys a SIBLING section of its course: Rebuild Preview stays live, as Preview does (#835). The assistant's functions wait for any deploy of the course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "deploying": true,
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": true,
+          "previewIsShowing": true,
+          "previewIsRunning": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "deploy",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "rebuildPreview",
+          "reloadCourses",
+          "reloadPage",
+          "removeSection",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "Ruling 209.19 (#1152): the same section while its OWN deploy runs: Rebuild Preview waits. The running preview can still be stopped (preview is Stop Preview).",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "deploying": true,
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": false,
+          "previewIsShowing": true,
+          "previewIsRunning": true,
+          "sectionDeploying": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "reloadCourses",
+          "reloadPage",
+          "removeSection",
           "scheduleDeploy",
           "sectionNewTerminalAtFolder",
           "sectionOpenInObsidian",
@@ -31645,6 +31863,7 @@
       { "row": "section", "item": "removeSection" },
       { "row": "backup", "item": "deleteBackup" },
       { "row": "archived", "item": "deleteArchive" },
+      { "row": "referenceGroup", "item": "removeGroup" },
       { "row": "allBackups", "item": null },
       { "row": "none", "item": null }
     ],
