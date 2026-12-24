@@ -84,12 +84,22 @@ public sealed partial class AssistWorkspace
     /// the flag out in full, which is how such a page is mended (the mac's
     /// <c>SectionVerbSheetModel.rows</c>). Read in-process, changing nothing.
     /// </summary>
-    public IReadOnlyList<MenuPage> PagesToOffer(string courseCode, int section, bool publishing)
+    public IReadOnlyList<MenuPage> PagesToOffer(string courseCode, int section, bool publishing) =>
+        PagesToTick(courseCode, section, publishing).Offered;
+
+    /// <summary>What Publish Pages… or Hide Pages… opens with (#900).</summary>
+    /// <param name="Offered">The pages to tick, as <see cref="PagesToOffer"/> says.</param>
+    /// <param name="Classes">EVERY class page of the section, offered or not, which the current unit is judged by (<c>class-planning.json</c> → <c>pagesToTick.whenTheSheetOpens</c>).</param>
+    public sealed record MenuPages(IReadOnlyList<MenuPage> Offered, IReadOnlyList<MenuPage> Classes);
+
+    /// <summary>The pages to tick and the section's classes, from one reading of its pages. Changes nothing.</summary>
+    public MenuPages PagesToTick(string courseCode, int section, bool publishing)
     {
         var course = Course(courseCode);
         int number = Section(course, section);
         var classes = new List<MenuPage>();
         var others = new List<MenuPage>();
+        var everyClass = new List<MenuPage>();
         foreach (string page in PagePaths.MarkdownPages(course.DirectoryPath, number).Where(p => ListsAsAPage(course, p)))
         {
             string text;
@@ -97,13 +107,13 @@ public sealed partial class AssistWorkspace
             bool visible = !PageFrontmatter.IsDraft(text, number);
             bool certain = PageFrontmatter.Visibility(text, number) != PageVisibility.CannotTell;
             bool offered = publishing ? (!visible || !certain) : visible;
-            if (!offered) continue;
             var planned = Plan(course, number, page, draft: !publishing, viaLink: false);
             string name = SectionVerbs.PageName(course.DirectoryPath, page);
             int slash = name.LastIndexOf('/');
             var row = new MenuPage(name, planned.DisplayTitle ?? planned.Title, slash > 0 ? name[..slash] : "",
                                    planned.IsClassPage, planned.Date);
-            (row.IsClass ? classes : others).Add(row);
+            if (row.IsClass) everyClass.Add(row);
+            if (offered) (row.IsClass ? classes : others).Add(row);
         }
         var orderedClasses = classes
             .OrderBy(row => row.Date is null)
@@ -112,7 +122,7 @@ public sealed partial class AssistWorkspace
         var orderedOthers = others
             .OrderBy(row => row.Folder, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase);
-        return orderedClasses.Concat(orderedOthers).ToList();
+        return new MenuPages(orderedClasses.Concat(orderedOthers).ToList(), everyClass);
     }
 
     /// <summary>A class Make Room for Classes… can make room in front of.</summary>
@@ -192,7 +202,7 @@ public sealed partial class AssistWorkspace
     /// way has said since #165.
     /// </summary>
     internal static string ReasonItStopped(Exception error) => error is UnauthorizedAccessException
-        ? "Plantoir doesn’t have permission to change one of them."
+        ? UndoActionStep.NoPermissionToChangeAFile
         : error.Message;
 
     /// <summary>

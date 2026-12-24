@@ -96,6 +96,14 @@ public static partial class AssistWording
     public static string ClassDatesToRememberForAMeeting(int count, string course, string section, string first, string last) =>
         ClassDatesToRemember(count, course, section, first, last, ClassNoun.Meeting);
 
+    /// <summary>Where a list of dates came from: a line of the dialog's plan, and of the answer that shows a section's dates.</summary>
+    public static string ClassDatesCameFrom(string source) => $"Where they came from: {source}.";
+
+    /// <summary>The plan's line about the dates it would replace.</summary>
+    /// <param name="recorded">The day they were recorded, "2026-09-01", or null when it is not known.</param>
+    public static string ClassDatesReplace(int count, string? recorded, string source) =>
+        $"This replaces the {count} {(count == 1 ? "date" : "dates")} already remembered{(recorded is null ? "" : $", recorded {recorded}")} — from {source}.";
+
     /// <summary>A column read with something in it that is not a date (<c>SectionScheduleSource</c>).</summary>
     public static string ClassDatesHalfRead(IReadOnlyList<string> offenders, string source, ClassNoun noun = ClassNoun.Class) =>
         $"{ListedForTheDates(offenders)} {(offenders.Count == 1 ? "isn’t a date" : "aren’t dates")} Plantoir can read, " +
@@ -146,4 +154,23 @@ public static class ClassDatesDialogWords
                                            $"{DateText.Iso(dates[0])} ({dates[0].DayOfWeek})",
                                            $"{DateText.Iso(dates[^1])} ({dates[^1].DayOfWeek})",
                                            course.Configuration.ClassNoun);
+
+    /// <summary>
+    /// The whole plan the dialog shows once the dates are read, the mac's
+    /// (<c>RememberTimetablePlan.description</c>, word for word): what would be
+    /// remembered, where the dates came from, and what they replace — or that
+    /// nothing would change. Its last line, that the dates travel with the
+    /// course, is already the dialog's <see cref="Purpose"/>.
+    /// </summary>
+    /// <param name="replacing">What is remembered for the section now, or null.</param>
+    public static string Plan(IReadOnlyList<DateOnly> dates, string source, TimetableMemory? replacing, Course course, int section)
+    {
+        if (replacing is not null && replacing.Source == source && replacing.Dates.SequenceEqual(dates))
+            return AssistWording.ClassDatesAlreadyRecorded(dates.Count, course.Code, section.ToString(), course.Configuration.ClassNoun);
+
+        string plan = Found(dates, course, section) + "\n\n" + AssistWording.ClassDatesCameFrom(source);
+        if (replacing is null) return plan;
+        string? recorded = replacing.Recorded == default ? null : DateText.Iso(replacing.Recorded);
+        return plan + "\n\n" + AssistWording.ClassDatesReplace(replacing.Dates.Count, recorded, replacing.Source);
+    }
 }

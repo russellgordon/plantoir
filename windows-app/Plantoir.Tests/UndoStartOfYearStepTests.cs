@@ -129,7 +129,7 @@ public sealed class UndoStartOfYearStepTests : IDisposable
     /// <summary>
     /// A page that cannot be written: the door refuses before anything is
     /// written, so every page and the front page are as they were, and the
-    /// answer names what was not done and the page (#1068), never the sentence
+    /// answer names what was not done and why (#1068), never the sentence
     /// of a write that could not finish.
     /// </summary>
     [Fact]
@@ -142,8 +142,8 @@ public sealed class UndoStartOfYearStepTests : IDisposable
 
         Assert.False(outcome.Changed);
         Assert.Empty(outcome.Written);
-        string first = Path.GetFileName(RecordedPaths()[0]);
-        Assert.EndsWith($" Section 1 was not made ready for the start of the year. Nothing was changed. Could not be saved: {Path.GetFileNameWithoutExtension(first)}.",
+        // Refused as a full disk refuses it (ruling 221.7).
+        Assert.EndsWith(" Section 1 was not made ready for the start of the year. Nothing was changed. " + SaveThatStoppedTests.AskAgainWhenTheDiskIsFull,
             outcome.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("could not finish", outcome.Message, StringComparison.Ordinal);
         AssertSamePages(before, PagesNow());

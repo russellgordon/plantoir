@@ -5794,6 +5794,16 @@
       "note": "How a case is run. saved is the course_config.json keys on disk; {folder} is an existing folder the harness makes. The harness writes the first-deploy marker for every non-folder type and passes a Cloudflare Account ID that works, so the plan is SCHEDULABLE and what is compared is the plan, not a refusal (assert that first: a refusal also names destinations). Section 1 of course ICS3U. Which surface compares what: the mac's Schedule a deploy sheet, the first line of plan_scheduled_deploy's result, and Windows' ScheduledDeploy.Describe() compare their FIRST LINE WHOLE with message rendered with the case's sheet as {destinations} and the moment as that surface writes it. Windows' sidebar Schedule Deploy dialog names no moment in its first sentence (the time is picked below it): there, the first sentence must CONTAIN 'to ' + sheet (+ ' ' or '.' after it), rather than adopt message. The assistant's schedule_deploy card must CONTAIN 'to ' + card + ' at '. The schedule_deploy RESULT ('Scheduled: ... deploys to {destinations} at ...') must contain 'deploys to ' + sheet + ' at '. And the destinations a plan names equal, in order, the destinations the scheduled job is written to deploy to (the mac records them as PLANTOIR_SCHEDULED_TO).",
       "why": "#396, Russell's decision (R10, 2026-09-30): the sheet's first sentence names EVERY destination the deploy goes to, not only the primary. {destinations} is every destination, primary first then each additional in the order saved, in the words the schedule sheet has always used for one ('Netlify', 'Cloudflare Pages', a folder's path), joined 'A', 'A and B', 'A, B and C' - no comma before 'and', the same joining an immediate multi-destination deploy's result uses (deployWentOutTo). It is the list the scheduled run deploys to, read from the SAVED settings (actsUseTheSavedSettings, #335); if the settings are saved differently afterwards, the run goes where they say then (#323) and the Save says so (specialNames.settingsSaveScheduledDeployGoesWhereTheCourseDeploysNow). Each entry the file lists is named once, as the run deploys to each: the app never writes the same type twice, but a hand-edited file can, and the sentence then names both, because the run deploys to both."
     },
+    "planClosing": {
+      "appliesOn": [
+        "mac",
+        "windows"
+      ],
+      "note": "The last two sentences of the plan, and of the Schedule a deploy sheet (a dialog on Windows), each pinned WHOLE. What becomes of a deploy whose time finds the computer asleep or switched off is one sentence for each platform, because macOS and Windows do different things. {class} is class, and meeting in a club. {window} is the course's own setting, in the words of scheduledDeployCancellation.wording.settingChoices. Windows says off or asleep, the words of its Course Settings caption (ruling 211.19A), and has just said that Plantoir does not wake the computer up.",
+      "whatGoesOut": "Anything you write between now and then goes out with it: if the section has changed since it was last built, it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.",
+      "whenAsleepThenOnTheMac": "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — which could be well after the {class} it was meant for.",
+      "whenAsleepThenOnWindows": "If it is off or asleep at that time, Windows runs the deploy when the computer next wakes instead — which could be well after the {class} it was meant for. If that is more than {window} after the time you chose, Plantoir cancels the deploy and the site stays as it is."
+    },
     "wording": {
       "note": "Since #322 the two never-deployed refusals are pinned WHOLE, rendered from these templates with {course}, {section} and {destination} filled in, and compared as a whole sentence rather than by a substring: both contain 'has never been deployed to', so a Contains check cannot tell the primary's refusal from an additional destination's. {destination} is 'Netlify' or 'Cloudflare Pages' - a folder keeps no first-deploy marker and never reaches either. The runner that reads these may still classify the OTHER refusals by a phrase.",
       "neverDeployed": "{course} Section {section} has never been deployed to {destination}, so deploying it there asks what to call the website. Nobody would be there to answer that at the scheduled time, and it would wait. Deploy it to {destination} once from Plantoir, and after that it can be scheduled.",
@@ -57139,7 +57149,7 @@
       ]
     },
     "savesOfSeveralPages": {
-      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
+      "note": "#1068, places 4, 5, 6 and 8 (page four, drawings 25 and 26, accepted by rulings 127, 129 and 132; the full stop is ruling 211.F4). A change of several pages is one step through the door, so when a page cannot be saved every page already changed is put back. The app first makes the whole step again by itself for a few seconds (retry); if that works the teacher sees nothing. If not, the sheet the change was asked from says this: the title, wording.nothingChanged, one row for the page, and Cancel with Try Again as the default. Try Again does the same thing again from the start: planned again, and a plan that differs from the one the teacher read is shown first. An assistant's window and an outside assistant read the same facts as sentences (wording.asSentences), and for a page locked or read-only and a full disk the reason and what to do, ending “ask again” (asAnAssistant in both blocks below; ruling 221.7). NOT said for a step left part way or one that could not be finished (drawings 25b, 25c and 26b, a later piece), for a refusal with a sentence of its own (another change still being made, which is anotherChange below; a page changed since the links checklist was checked; a page that cannot be read), or for Roll Over, which has subjectMenus.rollOverSheet.whenItCannotFinish.",
       "retry": {
         "forSeconds": 3,
         "everyMilliseconds": 250,
@@ -57192,15 +57202,60 @@
         ]
       },
       "aPageLockedOrReadOnly": {
-        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too, for an assistant has no Try Again to choose. Any other cause keeps the row, but for a full disk (aFullDisk).",
-        "sheet": ["title", "nothingChanged", "sentence"]
+        "note": "Ruling 216 (Russell, 2026-12-24), in these sheets too. When the page that could not be saved is itself locked or read-only, one sentence stands in place of the row: it says which it is and how to put it right, and Try Again then works. The sentences, how the cause is told and the cases (each a page made really so) are subjectMenus.rollOverSheet.whenItCannotFinish.aPageLockedOrReadOnly, read from there; {page} is the page as the row names it. The title, wording.nothingChanged, Cancel and Try Again stay. The section's own front page (ruling 221.6) says theFrontPage's sentence instead, which names the file as the Finder and File Explorer show it: “Front page” is Plantoir's name for it, and no file has that name. An assistant has no Try Again to choose, so it says the title, wording.nothingChanged and the sentence of asAnAssistant (ruling 221.7), a space between them, for the model and for the teacher alike. The two endings are two written sentences, never one made from the other. That the page is the front page is carried as data (on Windows through _meta too), never read out of the words wording.frontPage: a teacher may have a page of that name, and it is named as itself. cases: a page at path, made really locked or read-only, for each cause the platform has: says is the sentence, page what {page} is. Any other cause keeps the row, and asSentences for an assistant, but for a full disk (aFullDisk).",
+        "sheet": ["title", "nothingChanged", "sentence"],
+        "theFrontPage": {
+          "locked": {
+            "mac": "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then choose Try Again."
+          },
+          "readOnly": {
+            "mac": "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then choose Try Again.",
+            "windows": "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Try Again."
+          }
+        },
+        "asAnAssistant": {
+          "aPage": {
+            "locked": {
+              "mac": "“{page}” is locked. To unlock it, select it in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            },
+            "readOnly": {
+              "mac": "“{page}” is read-only. To change that, select it in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again.",
+              "windows": "“{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."
+            }
+          },
+          "theFrontPage": {
+            "locked": {
+              "mac": "The section’s front page is locked. To unlock it, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and clear the Locked checkbox. Then ask again."
+            },
+            "readOnly": {
+              "mac": "The section’s front page is read-only. To change that, select “index” in the section’s folder in the Finder, choose File ▸ Get Info, and under Sharing & Permissions set your own name to Read & Write. Then ask again.",
+              "windows": "The section’s front page is read-only. To change that, right-click “index” in the section’s folder in File Explorer, choose Properties, and clear the Read-only checkbox. Then ask again."
+            }
+          }
+        },
+        "cases": [
+          {"why": "A class page.", "path": "courses/ICS3U/section1/All Classes/Unit 3, Day 2.md", "says": "aPage", "page": "Unit 3, Day 2"},
+          {"why": "The section's own front page.", "path": "courses/ICS3U/section1/index.md", "says": "theFrontPage"},
+          {"why": "A page the teacher named Front page: it is named as itself.", "path": "courses/ICS3U/section1/Front page.md", "says": "aPage", "page": "Front page"},
+          {"why": "A unit's own index is not the front page.", "path": "courses/ICS3U/section1/Unit 3/index.md", "says": "aPage", "page": "index"}
+        ]
+      },
+      "aFileWithNoPermission": {
+        "note": "Ruling 221.12 (Russell, 2026-12-24), Windows only. The reason said after “Nothing was changed: ”, or in place of the system's own words, when Windows refuses a change for want of permission and the change has no sheet of its own: Roll Over from an assistant, How I Teach, curriculum mentions, and every other step or write that stops so. It replaces “change one of them”, which named nothing.",
+        "sentences": {
+          "windows": "Plantoir doesn’t have permission to change one of this course’s files."
+        }
       },
       "aFullDisk": {
-        "note": "Ruling 220.1 (Russell, 2026-12-24). When the change could not be saved because the disk is full, one sentence stands in place of the row, on the sheet: each platform's own, below. It is said wherever the disk filled: at a page (stoppedBy page), or, most often, at the Undo list, which keeps what the pages held and is written before any page (stoppedBy theList), when there is no page to name. Told by the system's error, never by its words, and carried as data to whatever shows the sheet. The title, wording.nothingChanged, Cancel and Try Again stay. asSentences stays too: the row's words when a page was refused, the title and nothingChanged alone when the list was. Never tried again by itself (retry.cases).",
+        "note": "Ruling 220.1 (Russell, 2026-12-24). When the change could not be saved because the disk is full, one sentence stands in place of the row, on the sheet: each platform's own, below. It is said wherever the disk filled: at a page (stoppedBy page), or, most often, at the Undo list, which keeps what the pages held and is written before any page (stoppedBy theList), when there is no page to name. Told by the system's error, never by its words, and carried as data to whatever shows the sheet. The title, wording.nothingChanged, Cancel and Try Again stay. An assistant, which has no Try Again, says the title, wording.nothingChanged and the sentence of asAnAssistant (ruling 221.7), whichever was full, and never the row. Never tried again by itself (retry.cases).",
         "sheet": ["title", "nothingChanged", "sentence"],
         "sentences": {
           "mac": "This Mac’s disk is full. Make some room, then choose Try Again.",
           "windows": "Your PC’s disk is full. Make some room, then choose Try Again."
+        },
+        "asAnAssistant": {
+          "mac": "This Mac’s disk is full. Make some room, then ask again.",
+          "windows": "Your PC’s disk is full. Make some room, then ask again."
         },
         "cases": [
           {"stoppedBy": "page", "row": true},
@@ -57247,7 +57302,7 @@
         "tryAgainButton": "Try Again",
         "asSentences": "{title} {nothingChanged} {label}: {value}."
       },
-      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged.",
+      "fill": "{what} is a whole unit in the course's own word (\"Unit 3\"), when the pages asked for are every class of one unit and there are at least two; the page's name when one page was asked for; otherwise pagesYouTicked from a sheet's list and pagesYouNamed from an assistant. {noun} and {nouns} are the course's word: class or meeting. severalAdded is said when more than one was to be added, added for one (addedCases). {page} is the page's name as Obsidian shows it, without its extension; the section's own index.md is wording.frontPage. A file that is not a page (.md), or one inside a folder whose name begins with a dot, has no row at all: a hidden file is never named. The row is wording.inUse with wording.inUseBy when the one program holding the page is known (Windows), else wording.couldNotBeSaved with the page alone. asSentences without a row is the title and nothingChanged. It is said for every cause but a page locked or read-only and a full disk, whose asAnAssistant is said (ruling 221.7).",
       "whatCases": [
         {
           "name": "every page of a numbered course, which has no units",
@@ -61628,13 +61683,13 @@
     ]
   },
   "problemMessages": {
-    "rule": "Ruling 219 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's icon as the system draws it, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The caution triangle, the system's critical alert, is shown exactly when something of the teacher's could be lost: `critical` below. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
+    "rule": "Rulings 219 and 221.1 (2026-12-24). A message that reports a problem has the standard look of a system alert: Plantoir's large icon, the bold sentence, the smaller text, then the buttons; no small symbol before the sentence. The system draws the icon by itself only on an alert that stands alone, so on a Mac Plantoir sets it on every alert: on a window, over a sheet or alone. Where the icon and the words stand is the system's own layout, and is left alone. The caution triangle, the system's critical alert, always comes with the icon, and is shown only where `critical` below is true: something of the teacher's could be lost, and no ruling says otherwise. Apple, Alerts: \"Use a caution symbol sparingly… Use the symbol only when extra attention is really needed, as when confirming an action that might result in unexpected loss of data. Don’t use the symbol for tasks whose only purpose is to overwrite or remove data, such as a save or empty trash.\"",
     "appliesTo": "Every alert the system draws for Plantoir. Marks beside a row, banners and status lines in a window, a task's outcome line and the question sheets are not alerts and are not here.",
     "onWindows": "No icon and no symbol in any of these dialogs, critical or not: the standard look there.",
-    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `awaits` is the one exception, and says whose answer it waits for. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet; ruling 220.16) are the row's own, letter for letter, and each app's tests read them here. Messages that share one alert are all critical or none is, except the quit question, whose row is chosen as it is made. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
+    "messagesHow": "One row for each alert, and one for each kind of message where one alert says several. `says` is the contract key that holds its title or question (a file, a space, the path), or, where no contract holds it, its words or what it says. `couldBeLost` is what of the teacher's could be lost, or null. `critical` is true exactly when `couldBeLost` is not null; a row with `ruled` is the one exception: `ruled` is the number of the owner's ruling that it shows no triangle, though something could be lost. The words two platforms share and no other contract holds (couldNotRename, nothingToReportYet; ruling 220.16) are the row's own, letter for letter, and each app's tests read them here. Messages that share one alert are all critical or none is. The quit question's row is chosen as it is made: quitWhileAPasswordIsChanging when the password of a share is being changed, whatever else is under way. An alert that is not in this table is a fault: the mac's AlertLookTests looks for one in the app's source.",
     "messages": [
-      { "id": "quitWhileWorkIsUnderWay", "says": "shared-rules.json quittingWhileWorkIsUnderWay", "couldBeLost": "a website part way updated, until it is deployed again", "critical": false, "awaits": "Not critical until the owner answers question 5 of 2026-12-24 on ruling 219: the triangle never (a), only when a new password may not be saved (b), or always (c). This row is critical for c alone." },
-      { "id": "quitWhileAPasswordIsChanging", "says": "shared-rules.json quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words", "couldBeLost": "a new password that may not be saved yet", "critical": false, "awaits": "The quit question when the password of a share is being changed, whatever else is under way. Not critical until the owner answers question 5, as the row above; critical for b and c." },
+      { "id": "quitWhileWorkIsUnderWay", "says": "shared-rules.json quittingWhileWorkIsUnderWay", "couldBeLost": "a website part way updated, until it is deployed again", "critical": false, "ruled": "221.5" },
+      { "id": "quitWhileAPasswordIsChanging", "says": "shared-rules.json quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words", "couldBeLost": "a new password that may not be saved yet", "critical": false, "ruled": "221.5" },
       { "id": "deleteTheNewWebsiteToo", "says": "shared-rules.json undo.wording.undoRollOverNewWebsiteTitle", "couldBeLost": "the new website and the links students have saved to it; Undo cannot bring it back", "critical": true },
       { "id": "newWebsiteWasNotDeleted", "says": "shared-rules.json undo.wording.undoRollOverNewWebsiteNotDeletedTitle", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianBeforeUndoOrRedo", "says": "shared-rules.json undo.wording.undoObsidianHoldTitle", "couldBeLost": null, "critical": false },
@@ -61649,8 +61704,8 @@
       { "id": "backupsCloseToTheirLimit", "says": "course-management.json backups.spaceLimit.alert.title", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianAndRemoveCourse", "says": "shared-rules.json undo.wording.removeCourseObsidianQuestion", "couldBeLost": null, "critical": false },
       { "id": "deployAfterAnUndo", "says": "After an Undo that left one section's website showing what was undone: Deploy or Cancel", "couldBeLost": null, "critical": false },
-      { "id": "deleteABackupForGood", "says": "course-management.json deleteBackup.noTrashQuestion.title", "couldBeLost": "the backup, on a drive with no Trash", "critical": false, "awaits": "Not critical until the owner answers question 4 of 2026-12-24 on ruling 219; then this line goes and critical is his answer." },
-      { "id": "deleteAnArchiveForGood", "says": "course-management.json deleteBackup.noTrashQuestion.title", "couldBeLost": "the archive, on a drive with no Trash", "critical": false, "awaits": "Not critical until the owner answers question 4 of 2026-12-24 on ruling 219; then this line goes and critical is his answer." },
+      { "id": "deleteABackupForGood", "says": "course-management.json deleteBackup.noTrashQuestion.title", "couldBeLost": "the backup, on a drive with no Trash", "critical": false, "ruled": "221.4" },
+      { "id": "deleteAnArchiveForGood", "says": "course-management.json deleteBackup.noTrashQuestion.title", "couldBeLost": "the archive, on a drive with no Trash", "critical": false, "ruled": "221.4" },
       { "id": "backUpFailed", "says": "course-management.json backups.sharedMedia.wording.backupCouldNotBeSavedTitle", "couldBeLost": null, "critical": false },
       { "id": "courseWasRestored", "says": "course-management.json backups.restoreWholeCourse.wording.restoredTitle", "couldBeLost": null, "critical": false },
       { "id": "sectionWasRestored", "says": "course-management.json backups.restoreOneSection.wording.doneTitle", "couldBeLost": null, "critical": false },

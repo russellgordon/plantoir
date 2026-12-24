@@ -399,6 +399,10 @@ public class ContractTests
         Pair("classDatesSetAside", AssistWording.ClassDatesSetAside("2569-09-08"), AssistWording.ClassDatesSetAsideForAMeeting("2569-09-08"));
         Pair("classDatesAlreadyRecorded", AssistWording.ClassDatesAlreadyRecorded(12, "{course}", "{section}"),
              AssistWording.ClassDatesAlreadyRecordedForAMeeting(12, "{course}", "{section}"));
+        Assert.Equal(wording["classDatesCameFrom"]!.ToString(), AssistWording.ClassDatesCameFrom("{source}"));
+        Assert.Equal(wording["classDatesReplace"]!.ToString(), AssistWording.ClassDatesReplace(12, "2026-09-01", "{source}"));
+        Assert.Equal(wording["classDatesReplaceNamingOne"]!.ToString(), AssistWording.ClassDatesReplace(1, "2026-09-01", "{source}"));
+        Assert.Equal(wording["classDatesReplaceWithNoDay"]!.ToString(), AssistWording.ClassDatesReplace(12, null, "{source}"));
         Pair("classDatesToRemember",
              AssistWording.ClassDatesToRemember(12, "{course}", "{section}", "2026-09-08 (Tuesday)", "2026-12-15 (Tuesday)"),
              AssistWording.ClassDatesToRememberForAMeeting(12, "{course}", "{section}", "2026-09-08 (Tuesday)", "2026-12-15 (Tuesday)"));
@@ -439,6 +443,10 @@ public class ContractTests
         Pair("menuClassDatesLabel", RollOverWords.ClassDatesLabel(ClassNoun.Class), RollOverWords.ClassDatesLabel(ClassNoun.Meeting));
         Assert.Equal(wording["menuPagesWouldMove"]!.ToString(), AssistWording.MenuPagesWouldMove(5));
         Assert.Equal(wording["menuPagesWouldMoveOnePage"]!.ToString(), AssistWording.MenuPagesWouldMove(1));
+        // #900: a unit's or a folder's count, and the ticks a search hides.
+        Assert.Equal(wording["menuPageGroupTickedCount"]!.ToString(), AssistWording.MenuPageGroupTickedCount(5, 12));
+        Assert.Equal(wording["menuTickedButNotShown"]!.ToString(), AssistWording.MenuTickedButNotShown(2));
+        Assert.Equal(wording["menuTickedButNotShownOnePage"]!.ToString(), AssistWording.MenuTickedButNotShown(1));
         // #1151: Make Room's table.
         Assert.Equal(wording["menuMakeRoomBecomes"]!.ToString(), AssistWording.MenuMakeRoomBecomes("{page}"));
         Assert.Equal(wording["menuMakeRoomLinks"]!.ToString(), AssistWording.MenuMakeRoomLinks(2));
