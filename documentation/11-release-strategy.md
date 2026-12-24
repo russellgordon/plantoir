@@ -70,7 +70,7 @@ The automated script executes the following sequence:
 ## 3. Windows Release Architecture
 
 ### One-Time Prerequisites
-1. **Inno Setup**:
+1. **Inno Setup**, 6.6 or later:
    ```powershell
    winget install --exact --id JRSoftware.InnoSetup
    ```

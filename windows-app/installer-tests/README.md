@@ -17,7 +17,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File windows-app\installer-tests\
 powershell -NoProfile -ExecutionPolicy Bypass -File windows-app\installer-tests\run-harness.ps1 -MustFail
 ```
 
-About three minutes for the cases and two for the must-fails on the build PC. Needs Inno Setup 6 (`ISCC.exe`, where `publish.ps1` finds it). Exit 0 when
+About three minutes for the cases and two for the must-fails on the build PC. Needs Inno Setup 6.6 or later (`ISCC.exe`, where `publish.ps1` finds it). Exit 0 when
 every case passed, 1 otherwise, 2 when it could not run. Every installer run is
 `/VERYSILENT /SUPPRESSMSGBOXES`, so no wizard, no box and no sound. The
 `window-*` and `*-relaunch` cases do show the installer's own waiting window

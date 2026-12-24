@@ -422,6 +422,23 @@ $cases['window-install-later'] = {
     [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and -not $node.HasExited -and $r.SurvivedClose -and $r.Seconds -lt 12 -and $reopened -eq 1 -and (Get-MarkerReason) -eq 'work'); Detail = "exit $($r.Exit) in $($r.Seconds) s; still there after Alt+F4: $($r.SurvivedClose); tree byte-identical: $same; the deploy still running: $(-not $node.HasExited); Plantoir reopened with --update-not-installed-for-work: $reopened" }
 }
 
+# Install Later with a preview typed beside the work (#781 review): the preview
+# is still the teacher's, and it did not hold the window back.
+$cases['window-install-later-keeps-the-preview'] = {
+    param($setup)
+    Install-Version1
+    $before = @(Get-Tree)
+    $preview = Start-Launcher (New-PreviewFolder 'a preview beside the work') 'preview.ps1'
+    $node = Start-StandIn 'runtime\node\node.exe' 'C:\builds\x\EXC2O\section2\quartz\bootstrap-cli.mjs build --concurrency 1'
+    $serving = Wait-PreviewServer
+    $r = Invoke-Version2Watched $setup "$updateArgs /RELAUNCH=1 $returnTo" 'window-install-later-keeps-the-preview' -Press
+    Start-Sleep 2
+    $same = ((@(Get-Tree) -join "`n") -eq ($before -join "`n"))
+    $open = $serving -and (-not $preview.HasExited) -and [bool](Get-PreviewServer)
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $r.Seen -and $open -and -not $node.HasExited -and $r.Seconds -lt 12 -and (Get-MarkerReason) -eq 'work'); Detail = "exit $($r.Exit) in $($r.Seconds) s; the window seen: $($r.Seen); the preview still open: $open; the build still running: $(-not $node.HasExited); tree byte-identical: $same" }
+    if (-not $preview.HasExited) { $preview.Kill() }
+}
+
 # Only the app still quitting, for longer than the window's two seconds: no window.
 $cases['window-not-for-quitting'] = {
     param($setup)
@@ -583,19 +600,22 @@ $cases['hand-preview'] = {
     [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and $v2 -and $ended -and $afterTheLook -and -not $asked -and $python.HasExited); Detail = "exit $($r.Exit) in $($r.Seconds) s; server ended: $ended; only once Cancel was past: $afterTheLook; the Retry/Cancel box asked: $asked; its python gone: $($python.HasExited); tree is version 2: $v2" }
 }
 
-# The teacher cancels on the page after the look (#781): the preview is still theirs.
+# The teacher cancels on the page after the look (#781): the preview is still
+# theirs. Started as preview.bat starts it, so its launcher's PowerShell is
+# above the python: that must not be asked about either.
 $cases['hand-cancel-after-the-look'] = {
     param($setup)
     Install-Version1
     $before = @(Get-Tree)
-    $python = Start-StandIn 'runtime\python\python.exe' ("-u C:\wf\.toolchain\scripts\build_site.py --course=EXC2O --section=1 --port=8081 --child `"$appDir\runtime\node\node.exe`" C:\builds\x\EXC2O\section1\quartz\bootstrap-cli.mjs build --concurrency 1 --serve --port 8081 --wsPort 9081")
-    Start-Sleep 2
+    $preview = Start-Launcher (New-PreviewFolder 'a typed preview') 'preview.ps1'
+    $serving = Wait-PreviewServer
     $r = Invoke-Version2 $setup "$handArgs /HARNESSCANCELS=1" 'hand-cancel-after-the-look'
     Start-Sleep 1
     $same = ((@(Get-Tree) -join "`n") -eq ($before -join "`n"))
     $asked = (Select-String -Path $r.Log -Pattern 'the teacher chose' -Quiet)
-    $open = -not $python.HasExited
+    $open = $serving -and (-not $preview.HasExited) -and [bool](Get-PreviewServer)
     [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $open -and -not $asked); Detail = "exit $($r.Exit) in $($r.Seconds) s; the preview still open: $open; the Retry/Cancel box asked: $asked; tree byte-identical to version 1: $same" }
+    if (-not $preview.HasExited) { $preview.Kill() }
 }
 
 # The same preview, plus a build that never ends: the box is asked, says the
@@ -626,6 +646,20 @@ function New-WorkingFolder([string]$name, [int]$seconds, [switch]$WithoutCourses
 }
 function Start-Launcher([string]$folder, [string]$script) {
     Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$folder\$script`" EXC2O 1" -PassThru -WindowStyle Hidden
+}
+# A working folder whose preview.ps1 serves for real: PowerShell, then the
+# python, then the serving node, each started by the one before.
+function New-PreviewFolder([string]$name) {
+    $folder = New-WorkingFolder $name 1
+    Set-Content (Join-Path $folder 'preview.ps1') "& '$appDir\runtime\python\python.exe' -u C:\wf\.toolchain\scripts\build_site.py --course=EXC2O --section=1 --port=8081 --child '$appDir\runtime\node\node.exe' C:\builds\x\EXC2O\section1\quartz\bootstrap-cli.mjs build --concurrency 1 --serve --port 8081 --wsPort 9081" -Encoding ascii
+    $folder
+}
+function Get-PreviewServer {
+    Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($appDir, [StringComparison]::OrdinalIgnoreCase) -and $_.CommandLine -match ' --serve ' }
+}
+function Wait-PreviewServer {
+    for ($i = 0; $i -lt 60; $i++) { if (Get-PreviewServer) { return $true }; Start-Sleep -Milliseconds 250 }
+    $false
 }
 $cases['typed-launcher'] = {
     param($setup)
@@ -694,13 +728,17 @@ $mustFails = @(
        To = "            (DirExists(Folder + '\courses') or True);"
        Expect = { param($r) $r.Exit -eq 7 } ; Says = 'another program''s deploy refuses the update' },
     @{ Name = 'a preview ended while the teacher can still cancel'; Case = 'hand-cancel-after-the-look'
-       From = "      if not PastCancelling then"
+       From = "      if (not Silent) and (not PastCancelling) then"
        To = "      if False then"
        Expect = { param($r) $r.Exit -eq 7 } ; Says = 'a cancelled install has closed the preview' },
     @{ Name = 'a preview''s python counted as work'; Case = 'hand-cancel-after-the-look'
        From = "    Result := RwDword(Buffer, 20)"
        To = "    Result := 0"
        Expect = { param($r) $r.Exit -eq 7 } ; Says = 'the box asks "still building or deploying" about a preview' },
+    @{ Name = 'a preview ended while other work holds the update'; Case = 'window-install-later-keeps-the-preview'
+       From = "    if (Work = 0) and (Previews > 0) then"
+       To = "    if Previews > 0 then"
+       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'Install Later has closed the preview for nothing' },
     @{ Name = 'no waiting window'; Case = 'window-while-waiting'
        From = "        RwShowWaitingWindow;"
        To = "        OtherSeen := True;"
@@ -730,7 +768,7 @@ try {
             $outcome = @(& $cases[$name] $setupFor | Where-Object { $_ -is [PSCustomObject] -and $_.PSObject.Properties['Pass'] })[-1]
             # Every case: a refusal leaves the refusal marker, a finished install
             # none, and no installing marker is ever left behind.
-            $refuses = $name -in @('never', 'never-relaunch', 'window-install-later', 'assistant', 'ssinstall', 'came-back', 'open-at-start', 'hand-build-and-preview')
+            $refuses = $name -in @('never', 'never-relaunch', 'window-install-later', 'window-install-later-keeps-the-preview', 'assistant', 'ssinstall', 'came-back', 'open-at-start', 'hand-build-and-preview')
             $marker = Test-Path $refusalMarker
             $left = Test-InstallingLeft
             $markersRight = ($marker -eq $refuses) -and -not $left

@@ -19,10 +19,11 @@
 // [InstallDelete], which a hand-run wizard can reach minutes later):
 //   - a preview's serving node.exe is ENDED, with its children: a preview is
 //     not work a teacher loses (appUpdates.mayNotInstallWhile: an open preview
-//     does not hold an update), and it never exits by itself. On a hand-run
-//     install it is ended only at ssInstall, and only once nothing else is
-//     working (#781): until then the teacher can still Cancel, and a cancelled
-//     install must not have cost them their preview;
+//     does not hold an update), and it never exits by itself. It is ended only
+//     once nothing else is working, and on a hand-run install only at ssInstall,
+//     when the copying is about to begin (#781): until then the teacher can
+//     still choose Cancel or Install Later, or the wait can run out, and an
+//     install that did not happen must not have cost them their preview;
 //   - llama-server.exe on the update path is ended too: the local assistant's
 //     engine, which the app that started it has already quit;
 //   - any other process whose executable is under {app} (a build's python or
@@ -50,6 +51,12 @@
 // be read (another account's, or a protected one) cannot be under this
 // per-user {app}. A command line that cannot be read makes a node.exe count as
 // WORK, never as a preview: the safe direction is to wait, not to kill.
+
+// CreateCustomForm takes its size since 6.6.0, so an older compiler cannot
+// build the waiting window (#781).
+#if Ver < 0x06060000
+  #error The Plantoir installer needs Inno Setup 6.6 or later. Install the newest Inno Setup 6, then try again.
+#endif
 
 #ifndef RunningWorkWaitSeconds
   // Ten minutes. The longest work the documentation has measured on this
@@ -143,6 +150,9 @@ function RwQueryFullProcessImageName(hProcess: THandle; dwFlags: Cardinal; lpExe
 function RwNtQueryInformationProcess(ProcessHandle: THandle; ProcessInformationClass: Integer;
   ProcessInformation: AnsiString; ProcessInformationLength: Cardinal; var ReturnLength: Cardinal): Integer;
   external 'NtQueryInformationProcess@ntdll.dll stdcall';
+// A FILETIME is one 64-bit number.
+function RwGetProcessTimes(hProcess: THandle; var CreationTime, ExitTime, KernelTime, UserTime: Int64): BOOL;
+  external 'GetProcessTimes@kernel32.dll stdcall';
 function RwGetTickCount: Cardinal;
   external 'GetTickCount@kernel32.dll stdcall';
 
@@ -173,6 +183,7 @@ var
   // One look: the processes under {app} and the launchers, in parallel arrays.
   RwPids: array of Cardinal;
   RwParents: array of Cardinal;
+  RwStarted: array of Int64;
   RwPaths: TArrayOfString;
   RwCommandLines: TArrayOfString;
   // Processes this installer has already tried to end. One still there on the
@@ -258,6 +269,16 @@ begin
     Result := RwDword(Buffer, 40);
 end;
 
+// When this process started, or 0 when that cannot be read.
+function RwStartOf(Handle: THandle): Int64;
+var
+  Created, Exited, Kernel, User: Int64;
+begin
+  Result := 0;
+  Created := 0;
+  if RwGetProcessTimes(Handle, Created, Exited, Kernel, User) then Result := Created;
+end;
+
 // A launcher running from a working folder (#779): powershell.exe started on
 // that folder's preview.ps1 or deploy.ps1, as preview.bat, deploy.bat and
 // Plantoir itself start them. PowerShell is outside {app}, and so for the
@@ -293,7 +314,7 @@ begin
             DirExists(Folder + '\courses');
 end;
 
-// Fill RwPids/RwParents/RwPaths/RwCommandLines with every process whose executable is
+// Fill RwPids/RwParents/RwStarted/RwPaths/RwCommandLines with every process whose executable is
 // under AppDir, and every launcher (RwIsLauncher). False when the list of processes itself could not be had.
 function RwLookUnder(const AppDir: String): Boolean;
 var
@@ -307,6 +328,7 @@ begin
   Result := False;
   SetArrayLength(RwPids, 0);
   SetArrayLength(RwParents, 0);
+  SetArrayLength(RwStarted, 0);
   SetArrayLength(RwPaths, 0);
   SetArrayLength(RwCommandLines, 0);
   Prefix := Lowercase(AddBackslash(AppDir));
@@ -350,10 +372,12 @@ begin
         N := GetArrayLength(RwPids);
         SetArrayLength(RwPids, N + 1);
         SetArrayLength(RwParents, N + 1);
+        SetArrayLength(RwStarted, N + 1);
         SetArrayLength(RwPaths, N + 1);
         SetArrayLength(RwCommandLines, N + 1);
         RwPids[N] := Pid;
         RwParents[N] := RwParentOf(Handle);
+        RwStarted[N] := RwStartOf(Handle);
         RwPaths[N] := Path;
         RwCommandLines[N] := RwCommandLineOf(Handle);
       end;
@@ -423,11 +447,20 @@ begin
             ((Name = 'powershell.exe') and (Pos('preview.ps1', Line) > 0));
 end;
 
+// Whether this look's process Parent started its process Child. Windows keeps
+// the id of a parent that has gone, and gives that id to a new program in time,
+// so the id alone is not enough: a parent also started before its child.
+function RwStartedBy(Child, Parent: Integer): Boolean;
+begin
+  Result := (RwParents[Child] = RwPids[Parent]) and
+            (RwStarted[Parent] > 0) and (RwStarted[Parent] <= RwStarted[Child]);
+end;
+
 // Fill RwOfPreview (#781): each preview server of this look, the python and
 // the launcher that are only waiting for it, and whatever any of those started.
 // Without this a preview that is kept open would be counted as work through
 // its python, which is the same python.exe as a build's. Found by who started
-// whom; a parent that cannot be read leaves the process counted as WORK, the
+// whom; a parent or a start that cannot be read leaves the process counted as WORK, the
 // safe direction (the teacher is asked, and nothing is ended). A server this
 // setup has already tried to end no longer makes a preview.
 procedure RwFindPreviews;
@@ -445,7 +478,7 @@ begin
       if not RwOfPreview[I] then
         for J := 0 to Count - 1 do
           if RwOfPreview[J] and (not RwOfPreview[I]) then
-            if (RwParents[I] = RwPids[J]) or ((RwParents[J] = RwPids[I]) and RwRunsAPreview(I)) then
+            if RwStartedBy(I, J) or (RwStartedBy(J, I) and RwRunsAPreview(I)) then
             begin
               RwOfPreview[I] := True;
               Changed := True;
@@ -516,6 +549,14 @@ begin
   CanClose := False;
 end;
 
+procedure RwHideWaitingWindow;
+begin
+  if RwWaitingWindow = nil then Exit;
+  RwWaitingWindow.Free;
+  RwWaitingWindow := nil;
+  Log('Running work: the waiting window is closed');
+end;
+
 // Show the window, once. It is never put over what the teacher is doing: it
 // does not take the keyboard, and it goes directly BEHIND the window in use,
 // with a taskbar button of its own (TSetupForm gives itself no owner in a
@@ -584,15 +625,9 @@ begin
   except
     RwWaitingWindowFailed := True;
     Log('Running work: the waiting window could not be shown: ' + GetExceptionMessage);
+    // Never a half-made one, without its button.
+    RwHideWaitingWindow;
   end;
-end;
-
-procedure RwHideWaitingWindow;
-begin
-  if RwWaitingWindow = nil then Exit;
-  RwWaitingWindow.Free;
-  RwWaitingWindow := nil;
-  Log('Running work: the waiting window is closed');
 end;
 
 // One second until the next look. While the window is shown its messages are
@@ -630,9 +665,11 @@ end;
 // update (/PLANTOIRUPDATE=1). Silent: a silent install (wait up to
 // RwWaitSeconds; no box can be answered) as against a hand-run wizard (Retry
 // or Cancel, no time limit). Relaunch: Install and Reopen, the one install that
-// shows the waiting window (never at quit). PastCancelling: the teacher has no
-// page left to Cancel from (ssInstall), so an open preview may be ended; a
-// silent install has none at any point.
+// shows the waiting window (never at quit). PastCancelling: the copying is about
+// to begin (ssInstall), with no page left before it to Cancel from. Until then a
+// hand-run install ends no preview. A silent one has no pages, so it ends a
+// preview as soon as nothing else is working; not before, because Install Later
+// or the end of the wait can still stop it.
 function RunningWorkRefusal(const AppDir: String; Updating, Relaunch, Silent, PastCancelling: Boolean): String;
 var
   Started, Elapsed, OtherSince: Cardinal;
@@ -684,7 +721,7 @@ begin
       Line := RwCommandLines[I];
       if RwOfPreview[I] then
       begin
-        // Not work. Ended below, once nothing in this look has refused.
+        // Not work, and kept while there is any: ended below.
         if RwIsPreviewServer(RwPaths[I], Line) then Previews := Previews + 1;
       end
       else if RwAlreadyTried(RwPids[I]) then
@@ -755,11 +792,6 @@ begin
       end;
     end;
 
-    // A silent install has nothing to cancel, so its previews go now; the next
-    // look sees them gone. A hand-run one's are kept while there is work, or a
-    // page left to Cancel from.
-    if Silent then Ended := Ended + RwEndPreviews;
-
     if Silent and Updating and Relaunch then
     begin
       if Other = 0 then
@@ -776,14 +808,16 @@ begin
         RwShowWaitingWindow;
     end;
 
-    if (Work = 0) and (Previews > 0) and (not Silent) then
+    // Previews go only once nothing else is working, so that an install which
+    // stops while it waits has closed nothing.
+    if (Work = 0) and (Previews > 0) then
     begin
-      if not PastCancelling then
+      if (not Silent) and (not PastCancelling) then
       begin
         Log('Running work: only a preview is open; it stays open until the copying begins');
         Exit;
       end;
-      Ended := RwEndPreviews;
+      Ended := Ended + RwEndPreviews;
     end;
     if (Work = 0) and (Ended = 0) then
     begin

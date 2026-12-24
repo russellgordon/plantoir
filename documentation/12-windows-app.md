@@ -15757,7 +15757,7 @@ the harness's logs show the order). Then:
 
 | Found under `{app}` | Updater (`/PLANTOIRUPDATE=1`) | Hand-run |
 |---|---|---|
-| a preview's server: `node.exe` whose command line has `bootstrap-cli.mjs` and the whole token `--serve` | **ended**, with its children (`taskkill /F /T /PID`) | left open by the first look; ended at `ssInstall`, once nothing else is working (#781) |
+| a preview's server: `node.exe` whose command line has `bootstrap-cli.mjs` and the whole token `--serve` | **ended**, with its children (`taskkill /F /T /PID`), once nothing else is working (#781) | the same, and only at `ssInstall`, when the copying is about to begin |
 | what only waits for that server: its `build_site.py` python, its launcher, anything they started (#781, found by who started whom) | goes by itself once the server is ended | not asked about, and left open with the preview |
 | `llama-server.exe` | ended (the app that started it has quit) | left to the `taskkill` at `ssInstall`, as before |
 | `plantoir-mcp.exe` | **refused at once**, as `InitializeSetup` already refuses (one may be publishing in a folder the app never opened, and it serves for days) | left to the `taskkill` at `ssInstall`, as before |
@@ -15776,21 +15776,25 @@ The second look, at `ssInstall`, refuses by `Abort`: exit **3** (measured on the
 The look repeats every second, so what was ended is seen gone and work that
 STARTS during the wait (a scheduled deploy firing) is seen and waited for too.
 
-**A hand-run install keeps a preview until nothing can be cancelled (#781).**
+**A preview is kept until the copying is about to begin (#781).**
 `PrepareToInstall` runs before Restart Manager's page, where the teacher can
 still Cancel, so it only looks. The preview is ended by the look at `ssInstall`,
 and there only when no work is left: the Retry/Cancel box, at either look, adds
 "A preview that is open will be closed." when one is open, and its Cancel leaves
-the preview serving. To do that the look must tell a preview's python from a
+the preview serving. An update waits the same way: Install Later, the end of the
+ten minutes and a refusal on sight all leave the preview open, and it is ended
+only at a look that finds no other work. To do that the look must tell a preview's python from a
 build's, so it reads each process's parent (`RwParentOf`,
 `NtQueryInformationProcess(ProcessBasicInformation)`) and `RwFindPreviews`
 follows it from the server up to a `build_site.py` python and a `preview.ps1`
 launcher, and down to whatever those started. #700 rejected reading parents as
-too much trust in a process tree; it is accepted here because every mistake is
-on the safe side: a parent that cannot be read leaves the process counted as
-work, which asks and ends nothing, and still only the server itself is ended. A
-silent install has nothing to cancel, so its previews still go at the first look
-that has not refused.
+too much trust in a process tree, and it can be wrong in two ways. A parent or a
+start time that cannot be read leaves the process counted as work, which waits
+and ends nothing. And Windows gives the id of a program that has gone to a new
+one in time, so an id alone could make a running deploy look like part of a
+preview, and it would not be waited for: a parent must therefore also have
+started before its child (`GetProcessTimes`, `RwStartedBy`). Still only the
+server itself is ever ended.
 
 **Install and Reopen shows that it is waiting (#781).** The app has quit and the
 install is `/VERYSILENT`, so up to ten minutes used to pass with nothing on the
@@ -15811,8 +15815,9 @@ mac's updater is Sparkle.
 - Between looks `RwWaitASecond` answers the window's messages as they arrive
   (`MsgWaitForMultipleObjects`), so Install Later acts at once; `Sleep(1000)`
   froze it. A window that cannot be made is logged and the wait goes on.
-- Rejected: `ShowModal` with a timer (it takes the keyboard when it opens). It
-  needs Inno Setup 6.6 or later (`CreateCustomForm` with its size).
+- Rejected: `ShowModal` with a timer (it takes the keyboard when it opens).
+- It needs Inno Setup 6.6 or later (`CreateCustomForm` with its size); an older
+  one stops at a plain `#error`.
 
 **The hand-run wizard does not ask about a preview it has just closed.** For
 **5 s** after it ends something (`RunningWorkGraceAfterEndingMs`), the
@@ -16129,7 +16134,7 @@ it at every Windows cut. Results, this PC, 2026-11-12:
 | scheduled-that-waits-breaks-it (must-fail) | the same run behaving as the first build did: WAITING while the marker is there | **5**, 6.6 s: the copy of `Plantoir.exe` met it "in use" four times, the hidden box defaulted to Abort, rollback (case B in miniature) |
 | hand-preview | the hand-run path (`RunningWorkSilent=False`), the serve shape with its python outliving the ended server by 2 s (`--linger-ms 2000`) | **0**, 3.5 s; no box asked; the python gone by itself; tree exactly version 2. Since #781 the server is ended only after the first look (not yet run) |
 | hand-build-and-preview | the hand-run path, the same preview plus a build node that never ends | **7**, 6.1 s; the server ended, the box asked after the 5 s grace (Cancel, its suppressed default); the build untouched; tree byte-identical; marker `work`. Since #781 the box is asked at once, says the preview will be closed, and Cancel leaves it open (not yet run) |
-| hand-cancel-after-the-look, window-while-waiting, window-install-later, window-not-for-quitting | #781's cases | written, not yet run |
+| hand-cancel-after-the-look, window-while-waiting, window-install-later, window-install-later-keeps-the-preview, window-not-for-quitting | #781's cases | written, not yet run |
 
 Every case also checks the markers: a refusal leaves `update-not-installed.txt`
 with its reason, a finished install leaves none, and no `installing.*` is ever

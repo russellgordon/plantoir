@@ -212,21 +212,18 @@ public sealed class InstallerRunningWorkTests
     // MARK: - #781: a preview the teacher could still keep is never ended, and a wait is never silent
 
     /// <summary>
-    /// A hand-run install ends a preview only at <c>ssInstall</c> (nothing left
-    /// to cancel from; the two calls' last argument is pinned above) and only
-    /// when nothing else is working, so a Cancel at the box keeps it too.
+    /// A preview is ended in one place, only when nothing else is working, so
+    /// Cancel at the box, Install Later and the end of the wait all keep it;
+    /// and on a hand-run install only at <c>ssInstall</c>, when the copying is
+    /// about to begin (the two calls' last argument is pinned above).
     /// </summary>
     [Fact]
-    public void AHandRunInstallEndsAPreviewOnlyOnceNothingCanBeCancelled()
+    public void APreviewIsEndedOnlyOnceNothingCanStopTheInstall()
     {
         string body = Body(Include, RefusalHeader);
-        Assert.Matches(new Regex(@"if \(Work = 0\) and \(Previews > 0\) and \(not Silent\) then\s+begin\s+"
-                                 + @"if not PastCancelling then\s+begin\s+Log\([^\n]*\);\s+Exit;\s+end;\s+Ended := RwEndPreviews;\s+end;"), body);
-        Assert.Contains("if Silent then Ended := Ended + RwEndPreviews;", body);
-        Assert.Equal(2, Regex.Matches(body, "RwEndPreviews").Count);
-        // The silent ending comes after every refusal made on sight, so an update
-        // refused at once has closed nothing.
-        Assert.True(body.IndexOf("if Silent then Ended", StringComparison.Ordinal) > body.LastIndexOf("Result := RwRefusedReopened;", StringComparison.Ordinal));
+        Assert.Matches(new Regex(@"if \(Work = 0\) and \(Previews > 0\) then\s+begin\s+"
+                                 + @"if \(not Silent\) and \(not PastCancelling\) then\s+begin\s+Log\([^\n]*\);\s+Exit;\s+end;\s+Ended := Ended \+ RwEndPreviews;\s+end;"), body);
+        Assert.Single(Regex.Matches(body, "RwEndPreviews"));
     }
 
     /// <summary>What only waits for an open preview is not work: its python and its launcher, found by who started whom.</summary>
@@ -235,12 +232,16 @@ public sealed class InstallerRunningWorkTests
     {
         string find = Body(Include, "procedure RwFindPreviews;");
         Assert.Contains("RwIsPreviewServer(RwPaths[I], RwCommandLines[I]) and (not RwAlreadyTried(RwPids[I]))", find);
-        Assert.Contains("(RwParents[I] = RwPids[J]) or ((RwParents[J] = RwPids[I]) and RwRunsAPreview(I))", find);
+        Assert.Contains("RwStartedBy(I, J) or (RwStartedBy(J, I) and RwRunsAPreview(I))", find);
         string runs = Body(Include, "function RwRunsAPreview(I: Integer): Boolean;");
         Assert.Contains("Pos('build_site.py', Line)", runs);
         Assert.Contains("Pos('preview.ps1', Line)", runs);
         Assert.DoesNotContain("deploy.ps1", runs);
-        // A parent that cannot be read is nobody's: the process stays work.
+        // An id Windows has given to a newer program is not the parent: a parent started first.
+        Assert.Matches(new Regex(@"\(RwParents\[Child\] = RwPids\[Parent\]\) and\s+\(RwStarted\[Parent\] > 0\) and \(RwStarted\[Parent\] <= RwStarted\[Child\]\);"),
+                       Body(Include, "function RwStartedBy(Child, Parent: Integer): Boolean;"));
+        // A parent or a start that cannot be read is nobody's: the process stays work.
+        Assert.Contains("Result := 0;", Body(Include, "function RwStartOf(Handle: THandle): Int64;"));
         Assert.Contains("Result := 0;", Body(Include, "function RwParentOf(Handle: THandle): Cardinal;"));
     }
 
@@ -292,6 +293,14 @@ public sealed class InstallerRunningWorkTests
         int behind = window.IndexOf("RwSetWindowPos(RwWaitingWindow.Handle, InUse, 0, 0, 0, 0, $13);", StringComparison.Ordinal);
         Assert.True(quiet >= 0 && shown > quiet && behind > shown, "shown without taking the keyboard, then put behind the window in use");
         Assert.Contains("RwPeekMessage(Message, RwWaitingWindow.Handle, 0, 0, 1)", Body(Include, "procedure RwWaitASecond;"));
+    }
+
+    /// <summary>An Inno Setup too old for the window stops the build with a plain message, never a puzzling one.</summary>
+    [Fact]
+    public void AnInnoSetupTooOldForTheWindowIsRefusedInPlainWords()
+    {
+        Assert.Matches(new Regex(@"#if Ver < 0x06060000\s+#error [^\n]*needs Inno Setup 6\.6 or later[^\n]*\n#endif"), Include);
+        Assert.Contains("Inno Setup 6.6 or later", File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "RELEASING.md")));
     }
 
     /// <summary>Install Later refuses exactly as the time limit does, so the marker and the reopening are the same.</summary>
