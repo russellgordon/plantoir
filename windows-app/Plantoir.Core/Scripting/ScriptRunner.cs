@@ -908,8 +908,12 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             _unscannedHealthOutput = "";
             EachLine?.Invoke(unfinishedLine);
-            // The last thing a deploy says: its Undo step needs it.
-            if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(unfinishedLine)) RecordHealthFinding(unfinishedLine);
+            // The last thing a deploy says: its Undo step needs it. And the
+            // last thing a build that could not open a folder says (#870): the
+            // dialog, the trail and the assistant's answer need it.
+            if (Plantoir.Core.Undo.UndoDeployRecord.IsTheLine(unfinishedLine)
+                || Plantoir.Core.Models.CourseFolderNotOpened.Parse(unfinishedLine) is not null)
+                RecordHealthFinding(unfinishedLine);
         }
         // A report file the line never came to read (#899 Win-19): in the
         // builds folder, outside every course, so not a course write.

@@ -38,11 +38,6 @@ public sealed record CourseFolderNotOpened
     /// <summary><c>words.done</c>.</summary>
     public const string Done = "Done";
 
-    // Around the folder's name in the progress of a run plantoir-mcp starts,
-    // in letters that read the same whatever encoding the run's text was read in.
-    private const string ReasonStartInPlainLetters = "Plantoir could not open the folder ";
-    private const string DeployReasonEndInPlainLetters = ", so the website was left as it was.";
-
     /// <summary>
     /// What stopped: the marker's word, except for a preview an assistant
     /// rebuilds, which is a <c>--build-only</c> run (<see cref="ForAPreview"/>).
@@ -182,9 +177,9 @@ public sealed record CourseFolderNotOpened
     public static string SaidAsAPreview(string line)
     {
         string end = line.TrimEnd();
-        if (line.Contains(ReasonStartInPlainLetters, StringComparison.Ordinal)
-            && end.EndsWith(DeployReasonEndInPlainLetters, StringComparison.Ordinal))
-            return end[..^DeployReasonEndInPlainLetters.Length] + ".";
+        string reasonsEnd = ReasonEnd(Purpose.Deploy);
+        if (line.Contains(ReasonStart, StringComparison.Ordinal) && end.EndsWith(reasonsEnd, StringComparison.Ordinal))
+            return end[..^reasonsEnd.Length] + ReasonEnd(Purpose.Preview);
         string deploys = AdviceFor(Purpose.Deploy);
         return end.EndsWith(deploys, StringComparison.Ordinal)
             ? end[..^deploys.Length] + AdviceFor(Purpose.Preview)

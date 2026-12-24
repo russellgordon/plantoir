@@ -19397,8 +19397,10 @@ Windows does with it, all from `CourseFolderNotOpened` (Core):
 - **An assistant's rebuild** is a `--build-only` run, which prints a deploy's
   words. `AssistWorkspace` knows what it asked for, so the answer is
   `ForAPreview()` and the progress goes through `InAPreviewsWords`: an assistant
-  that reads "Then deploy again." may tell the teacher to deploy. The swap
-  matches on plain letters only.
+  that reads "Then deploy again." may tell the teacher to deploy.
+- **The marker is the last line the run prints**, and the pseudo console can
+  hold a last line's end back, so `ScriptRunner.TakeInTheLastOutput` reads it
+  without one, as it does a deploy's replaced-website line.
 - **A deploy set for later.** The wrapper copies the marker's line, whole, as
   the FIFTH line of the record it was about to write. Rejected: having the app
   add it afterwards, because the watcher may already have shown the record, and

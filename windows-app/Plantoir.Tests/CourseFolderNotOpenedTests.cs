@@ -191,6 +191,29 @@ public sealed class CourseFolderNotOpenedTests : IDisposable
         Assert.Null(CourseFolderNotOpened.Reading(new ScriptRunner()));
     }
 
+    /// <summary>The marker is the last line a run prints, and the console can hold back its end: one trail line all the same.</summary>
+    [Fact]
+    public void AMarkerWithoutItsLineEndStillReachesTheTrailOnce()
+    {
+        var runner = new ScriptRunner();
+        int run = runner.StageARunForTests(null);
+        runner.ReceiveOutput(DeployMarker);
+        Assert.Empty(TrailLinesOfTheFolder());
+        runner.FinishRunNumber(run, 1);
+        Assert.EndsWith("ICS3U/1 · " + TrailLine, Assert.Single(TrailLinesOfTheFolder()));
+    }
+
+    /// <summary>A new run on the same runner starts with no folder, whatever becomes of it.</summary>
+    [Fact]
+    public void TheNextRunForgetsTheLastOnesFolder()
+    {
+        ScriptRunner runner = EndedAt(DeployMarker, 1);
+        Assert.NotNull(runner.FolderNotOpened);
+        runner.Run("deploy.ps1", [], _root);   // no launcher here: it ends as it begins
+        Assert.Null(runner.FolderNotOpened);
+        Assert.Null(CourseFolderNotOpened.Reading(runner));
+    }
+
     [Fact]
     public void TheWindowsAssistantIsAnsweredInADeploysWords()
     {
@@ -357,14 +380,11 @@ public sealed class CourseFolderNotOpenedTests : IDisposable
         Assert.EndsWith(". " + Ruled("preview", "ICS3U", "1", "Handouts"), wholeUnit.Message);
     }
 
-    /// <summary>The swap is made on plain letters, so quotation marks read in another encoding do not stop it.</summary>
+    /// <summary>Only the build's two lines are changed; with no one listening there is nothing to wrap.</summary>
     [Fact]
-    public void AGarbledLineIsStillSaidAsAPreviews()
+    public void AnotherLinesWordsAreItsOwn()
     {
-        string said = CourseFolderNotOpened.SaidAsAPreview(
-            "?? Plantoir could not open the folder ???Labs???, so the website was left as it was.");
-        Assert.Equal("?? Plantoir could not open the folder ???Labs???.", said);
-        Assert.Equal("Then deploy again.", CourseFolderNotOpened.SaidAsAPreview("Then deploy again."));   // another line's words are its own
+        Assert.Equal("Then deploy again.", CourseFolderNotOpened.SaidAsAPreview("Then deploy again."));
         Assert.Null(CourseFolderNotOpened.InAPreviewsWords(null));
     }
 
