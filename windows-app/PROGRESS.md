@@ -1264,7 +1264,9 @@ mac; the director is telling him. No sentence on screen says it yet (the only
 sentence is the trail line `undo found a folder set aside`, contract wording);
 whatever sentence a teacher is first told about a kept folder (W7 on, with the
 mac) must say plainly that it is a real folder that a build and a deploy
-include, until a ruling says otherwise.
+include, until a ruling says otherwise. (2026-12-24: ruling 211.11 keeps a
+FILE kept by Undo off every website, `keptByUndoOffTheWebsite`; a folder is
+still built.)
 
 ### For W7: the front page re-derived twice (from W4's re-review)
 

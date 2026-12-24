@@ -282,6 +282,11 @@ public static class ActivityTrail
         /// </summary>
         HowITeachPageKeptOff,
         /// <summary>
+        /// A build left files kept by Undo off the website (#1068, ruling
+        /// 211.11; the build's PLANTOIR_KEPT_BY_UNDO: line). How many, never a name.
+        /// </summary>
+        PagesKeptByUndoLeftOff,
+        /// <summary>
         /// A teacher put a section back to how it was when an assistant
         /// conversation started. Carries the course, the section and the
         /// backup's file name -- never a page. The one line that explains a
@@ -1192,6 +1197,7 @@ public static class ActivityTrail
         Event.HowITeachPageRead => "How I Teach page read",
         Event.HowITeachPageWritten => "How I Teach page written",
         Event.HowITeachPageKeptOff => "How I Teach page kept off the website",
+        Event.PagesKeptByUndoLeftOff => "pages kept by Undo left off the website",
         Event.SectionRestored => "section restored",
         Event.UndoRolledBack => "undo rolled back",
         Event.UndoFoundAFolderSetAside => "undo found a folder set aside",

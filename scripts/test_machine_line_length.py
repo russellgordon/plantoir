@@ -144,6 +144,8 @@ class TheCapHolds(unittest.TestCase):
             # #870: one folder's place in the course, at the longest a path can be.
             "PLANTOIR_FOLDER_NOT_OPENED: " + json.dumps({"for": "preview", "course": long_code, "section": 99,
                                                          "folder": "F" * 1024}),
+            # #1068: a count, never a page or a name.
+            "PLANTOIR_KEPT_BY_UNDO: " + json.dumps({"course": long_code, "section": 99, "count": 99999}),
             # #674: counts and a reason, never a page or a name.
             "PLANTOIR_DOWNLOADED: " + json.dumps({"kind": "phet", "course": long_code, "section": 99,
                                                   "downloaded": 99999, "bytes": 99999999999, "seconds": 99999.9}),

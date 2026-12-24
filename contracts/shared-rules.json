@@ -1082,6 +1082,12 @@
         "line": "howITeachPage.keptOffTrailLine"
       },
       {
+        "carries": "the course and section built, and how many files kept by Undo the build left off its site. Never a name.",
+        "event": "pages kept by Undo left off the website",
+        "why": "#1068, ruling 211.11. A teacher who finds a page in the course folder and not on the site needs an answer after the build's console is gone. Read from the build's PLANTOIR_KEPT_BY_UNDO: line (keptByUndoOffTheWebsite.marker), from the console of a run the app started and from a scheduled deploy's own log (on Windows also from a run plantoir-mcp started).",
+        "line": "keptByUndoOffTheWebsite.trailLine"
+      },
+      {
         "carries": "the course, and that Course Settings made an EMPTY page (so no counts); or that it could not, and why.",
         "event": "How I Teach page started",
         "why": "#329: Course Settings' 'Create and Open' puts a page the teacher did not write into the course folder, and the assistant then calls it 'not written yet' (howITeachPage.emptyPageIsNotWritten) - so 'where did this page come from?' is answerable by this line and nothing else. The #209 lines cover reads and ASSISTANT writes, not this door. Opening a page that is there writes nothing, as Course Settings' Open in Obsidian writes nothing (a SECTION's Open in Obsidian writes 'page opened in Obsidian' since #518). No appliesOn: Windows gets the same row and owes the same line.",
@@ -26387,6 +26393,43 @@
     ]
   }
 ,
+  "keptByUndoOffTheWebsite": {
+    "note": "#1068, ruling 211.11 (2026-12-24): “Never put a page whose name ends in “(kept by Undo)” on a class website. It stays in your folder.” When another program holds a page's place, Undo keeps the other version beside it under a visible name (undo.rule.aRaceOnOneFile, and recovery). Before this rule the next preview or deploy found it like any new page and published it, half-typed or not.",
+    "appliesOn": [
+      "mac",
+      "windows"
+    ],
+    "rule": "A FILE whose name is `<name> (kept by Undo)` or `<name> (kept by Undo) <N>`, before its extension, is never copied into a section's site: not from the top of the course, the top of a section, a shared folder or a section's own folder, at any depth. The check is made where the pages are copied, so no list, link, coverage map or date pass of the build ever sees it. The file in the course folder is never changed or removed. A preview, a deploy, a deploy set for later and an assistant's rebuild are the same build (scripts/build_site.py, scripts/how_i_teach.py).",
+    "matching": "The whole file name after Unicode NFC, with only the letters A-Z folded to a-z, as howITeachPage.matching. N is ASCII digits, 2 or more, with no leading zero. Any extension, because Undo names every file it keeps this way: a kept course_config.json would otherwise be published as a file of the course.",
+    "nameCases": [
+      {"name": "index (kept by Undo).md", "keptOffTheWebsite": true},
+      {"name": "Unit 1, Day 3 (kept by Undo).md", "keptOffTheWebsite": true},
+      {"name": "Unit 1, Day 3 (kept by Undo) 2.md", "keptOffTheWebsite": true},
+      {"name": "Unit 1, Day 3 (kept by Undo) 12.md", "keptOffTheWebsite": true},
+      {"name": "UNIT 1, DAY 3 (KEPT BY UNDO).MD", "keptOffTheWebsite": true},
+      {"name": "Résumé (kept by Undo).md", "keptOffTheWebsite": true},
+      {"name": "How I Teach (kept by Undo).md", "keptOffTheWebsite": true},
+      {"name": "course_config (kept by Undo).json", "keptOffTheWebsite": true},
+      {"name": "Unit 1, Day 3 (kept by Undo) 1.md", "keptOffTheWebsite": false},
+      {"name": "Unit 1, Day 3 (kept by Undo) 02.md", "keptOffTheWebsite": false},
+      {"name": "Unit 1, Day 3 (kept by Undo) and more.md", "keptOffTheWebsite": false},
+      {"name": "Unit 1, Day 3 kept by Undo.md", "keptOffTheWebsite": false},
+      {"name": "(kept by Undo).md", "keptOffTheWebsite": false},
+      {"name": "Unit 1, Day 3.md", "keptOffTheWebsite": false}
+    ],
+    "line": "🔒 A page whose name ends in “(kept by Undo)” is never put on a class website. It stays in your folder.",
+    "lineWhen": "Once per build that left at least one such file out, in the build's own output, without the page's name. A kept version of How I Teach at the top of the course or the section is said by howITeachPage.keptOffTheWebsiteLine instead, and is not counted here.",
+    "marker": {
+      "prefix": "PLANTOIR_KEPT_BY_UNDO:",
+      "rule": "One line on stdout beside `line`: the prefix, then a single-line JSON object with course, section and count (how many files were left out). No name. The apps keep it out of the console a teacher reads and write trailLine, from the same readers as PLANTOIR_KEPT_OFF: (howITeachPage.keptOffMarker). A count below 1 is not a report.",
+      "examples": [
+        "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 1, \"count\": 1}",
+        "PLANTOIR_KEPT_BY_UNDO: {\"course\": \"ICS3U\", \"section\": 2, \"count\": 3}"
+      ]
+    },
+    "trailLine": "the build left {count} page(s) kept by Undo off the website",
+    "leftAlone": "A FOLDER kept as `<name> (kept by Undo)` (undo recovery) is still a folder of the course, as ruled on 2026-11-19. The “— Edited” fingerprint counts a kept page like any other file, so a section can be marked Edited though its website would not change; it errs towards building again."
+  },
   "howITeachPage": {
     "note": "GitHub #209, decided by Russell 2026-09-26: each course may have ONE page, in plain Markdown in the course folder, that says how the course is taught - written by the teacher, or drafted by an outside assistant from the course's own pages and saved only once the teacher agrees. Both outside doors (Claude, Codex; outsideAgents in app-rules.json) ask the session to read it and keep to it. It is NEVER on the website. Rejected by Russell: a Course Settings field in course_config.json. The build's half of this is shared Python (scripts/how_i_teach.py), so Windows inherits it; the rest is each app's.",
     "fileName": "How I Teach.md",
@@ -26396,7 +26439,7 @@
       "why": "Case-insensitive because APFS and NTFS are, and a teacher typing 'How I teach' in Obsidian must get the same guarantee. ASCII-only folding rather than each language's own case folding, because Python's casefold and Swift's lowercased disagree on a handful of letters (the Kelvin sign, a dotted capital I): with only A-Z folded, the two implementations cannot disagree about any name, and the name itself is ASCII. Exact rather than 'starts with', because a rule nobody can state is one nobody can rely on; the build SAYS so when a name looks like the page and is not (lookAlikeLine)."
     },
     "keptByUndo": {
-      "rule": "#1068. When another program saves the page in the instant an assistant's write does, its version is kept beside the page as `How I Teach (kept by Undo).md`, then `How I Teach (kept by Undo) 2.md` and on (undo.rule.aRaceOnOneFile). It is the same private page, so the BUILD keeps it off the website wherever it keeps How I Teach.md off, says keptOffTheWebsiteLine, and never lookAlikeLine. It is not THE page: no door reads it. Compared as `matching` says; the number is ASCII digits, 2 or more, with no leading zero.",
+      "rule": "#1068. When another program saves the page in the instant an assistant's write does, its version is kept beside the page as `How I Teach (kept by Undo).md`, then `How I Teach (kept by Undo) 2.md` and on (undo.rule.aRaceOnOneFile). It is the same private page, so the BUILD keeps it off the website wherever it keeps How I Teach.md off, says keptOffTheWebsiteLine, and never lookAlikeLine. A kept copy of any OTHER page is kept off too, by keptByUndoOffTheWebsite, which speaks for itself. It is not THE page: no door reads it. Compared as `matching` says; the number is ASCII digits, 2 or more, with no leading zero.",
       "cases": [
         {"name": "How I Teach (kept by Undo).md", "keptOffTheWebsite": true},
         {"name": "how i teach (KEPT BY UNDO).md", "keptOffTheWebsite": true},
@@ -26405,7 +26448,7 @@
         {"name": "How I Teach (kept by Undo) 1.md", "keptOffTheWebsite": false},
         {"name": "How I Teach (kept by Undo) two.md", "keptOffTheWebsite": false},
         {"name": "How I Teach (my copy).md", "keptOffTheWebsite": false},
-        {"name": "index (kept by Undo).md", "keptOffTheWebsite": false}
+        {"name": "index (kept by Undo).md", "keptOffTheWebsite": true}
       ]
     },
     "nameCases": [
@@ -43068,7 +43111,8 @@
       "PLANTOIR_DOWNLOADED:",
       "PLANTOIR_PREFLIGHT_CHANGES:",
       "PLANTOIR_SITE_LANDED:",
-      "PLANTOIR_FOLDER_NOT_OPENED:"
+      "PLANTOIR_FOLDER_NOT_OPENED:",
+      "PLANTOIR_KEPT_BY_UNDO:"
     ],
     "boundedNote": "PLANTOIR_CLOUDFLARE_REMADE: is space-separated rather than JSON (deploy.py) and names one project and one address. The others carry counts, one page or one reason; PLANTOIR_PREFLIGHT_CHANGES: carries only the SHA-256 of the file a preview's build writes its whole report to (#899 U4d-P1, file-formats.json → sidebarHiding.buildKeepsHidden), so it is never shortened. scripts/test_machine_line_length.py holds each under the cap at its worst plausible size, so a list added to one of them later is caught there.",
     "why": "The mac's kernel pseudo terminal never splits a line, but Windows' pseudo console has a width: a line longer than the console that wraps on the bottom row while Quartz's spinner redraws comes back as two lines (CR LF, a cursor move, then the rest), and its reader gets a cut-off JSON head and records nothing (#662, measured 2026-10-23 on a Lenovo 20QES70500, i5-8365U, Windows 11 Pro 26200: a 611-character finding split at 400 columns). #662 widened the app's console to 8,192 columns, the widest Windows PowerShell 5.1 can afford (documentation/12 -> How wide the console is, and why), but nothing bounded the lines: PLANTOIR_DATED: names every re-dated page, about 40 characters each, so roughly 200 pages pass 8,192; PLANTOIR_MAPS: every map; a ten-block health finding is about 2,300. 4,000 is half the narrowest of the limits a line meets on the way, because 'characters' are counted three ways: Python counts code points, the app's carry guard (ScriptRunner, 8,000) counts UTF-16 units, and the console counts cells, and a CJK character or an emoji is two of either; so 2 x maxCharacters must fit both 8,000 and ConPtyProcess.LauncherColumns, which the Windows suite pins. A cap protects any future reader with a width, not only Windows'.",
