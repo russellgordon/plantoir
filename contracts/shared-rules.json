@@ -1129,6 +1129,7 @@
         "event": "builder got ready in the background: finished",
         "carries": "how many seconds it took",
         "line": "this Mac is ready to build websites (got ready in the background in {N}s)",
+        "lineWhenTheTeacherAsked": "this Mac is ready to build websites (got ready in {N}s after Get Ready Now)",
         "why": "Added with bundle B. The seconds are the wait the feature exists to take off the teacher's first preview, measured on the teacher's own Mac and network.",
         "appliesOn": [
           "mac"
@@ -1139,6 +1140,7 @@
         "event": "builder got ready in the background: did not finish",
         "carries": "how it ended (could not start, stopped with an exit status) and after how many seconds",
         "line": "did not finish getting this Mac ready in the background ({how}, after {N}s) — it will be done at the first preview",
+        "lineWhenTheTeacherAsked": "did not finish getting this Mac ready after Get Ready Now ({how}, after {N}s) — the scheduled deploy will do it",
         "why": "Added with bundle B. Nothing is said to the teacher when it fails - the first preview does it the old way - so this line is the only record that it was tried.",
         "appliesOn": [
           "mac"
@@ -47569,8 +47571,8 @@
     ],
     "appliesOnWhy": "UNTIL MEASURED: Windows builds natively and has no website builder to get ready, so its first deploy after an update should be only seconds longer. A clerk measures it on a VM first (#836, B1w). Ten seconds or less: Windows says nothing, for good. More: Windows says the same words by the same rule, with 'the tools are copied' in the builder's place, and this becomes both platforms.",
     "facts": {
-      "deployIsSet": "later: this section has a deploy set in this working folder whose moment has not come. itsMomentHasCome: it has a job whose moment has come, which is a run at work or one about to clear itself away. no: neither.",
-      "anotherProgramIsDeployingTheSection": "Another program holds a live publish lease on the section (workLeases). With itsMomentHasCome, that is the scheduled run.",
+      "deployIsSet": "later: this section has a deploy set in this working folder whose moment has not come. no: it has none.",
+      "itsScheduledDeployIsRunning": "Another program holds a live publish lease on the section that says it is a scheduled deploy (file-formats.json -> workLease.lines, line 7). Read from the lease, which lasts as long as the run, and never from the job's own file, which the run's script removes before it builds anything. A deploy an outside assistant or Terminal makes holds the lease without that word.",
       "builder": "notKnownYet: Plantoir has not worked out its recipe's name yet. ready: the record holds that name. gettingReadyByItself: the background warm-up is running. gettingReadyForTheTeacher: Get Ready Now (or Try Again) was pressed and is running. notReady: not recorded, and nothing is running (offline, Low Data Mode, or the background warm-up did not finish). couldNotFinish: the teacher's own Get Ready Now did not finish."
     },
     "cases": [
@@ -47578,7 +47580,7 @@
         "name": "nothing is set",
         "given": {
           "deployIsSet": "no",
-          "anotherProgramIsDeployingTheSection": false,
+          "itsScheduledDeployIsRunning": false,
           "builder": "notReady"
         },
         "expect": "nothing"
@@ -47587,7 +47589,7 @@
         "name": "a deploy is set and the builder is ready",
         "given": {
           "deployIsSet": "later",
-          "anotherProgramIsDeployingTheSection": false,
+          "itsScheduledDeployIsRunning": false,
           "builder": "ready"
         },
         "expect": "nothing"
@@ -47596,7 +47598,7 @@
         "name": "a deploy is set and the builder is not ready",
         "given": {
           "deployIsSet": "later",
-          "anotherProgramIsDeployingTheSection": false,
+          "itsScheduledDeployIsRunning": false,
           "builder": "notReady"
         },
         "expect": "before"
@@ -47605,7 +47607,7 @@
         "name": "not worked out yet: nothing is claimed",
         "given": {
           "deployIsSet": "later",
-          "anotherProgramIsDeployingTheSection": false,
+          "itsScheduledDeployIsRunning": false,
           "builder": "notKnownYet"
         },
         "expect": "nothing"
@@ -47614,7 +47616,7 @@
         "name": "Plantoir is already getting ready by itself",
         "given": {
           "deployIsSet": "later",
-          "anotherProgramIsDeployingTheSection": false,
+          "itsScheduledDeployIsRunning": false,
           "builder": "gettingReadyByItself"
         },
         "expect": "nothing"
@@ -47623,7 +47625,7 @@
         "name": "Get Ready Now was pressed",
         "given": {
           "deployIsSet": "later",
-          "anotherProgramIsDeployingTheSection": false,
+          "itsScheduledDeployIsRunning": false,
           "builder": "gettingReadyForTheTeacher"
         },
         "expect": "gettingReady"
@@ -47632,7 +47634,7 @@
         "name": "Get Ready Now could not finish",
         "given": {
           "deployIsSet": "later",
-          "anotherProgramIsDeployingTheSection": false,
+          "itsScheduledDeployIsRunning": false,
           "builder": "couldNotFinish"
         },
         "expect": "couldNotFinish"
@@ -47641,16 +47643,16 @@
         "name": "it could not finish, and the deploy was then cancelled",
         "given": {
           "deployIsSet": "no",
-          "anotherProgramIsDeployingTheSection": false,
+          "itsScheduledDeployIsRunning": false,
           "builder": "couldNotFinish"
         },
         "expect": "nothing"
       },
       {
-        "name": "the scheduled deploy is running and the builder is not ready",
+        "name": "the scheduled deploy is running, its job's file is gone, and the builder is not ready",
         "given": {
-          "deployIsSet": "itsMomentHasCome",
-          "anotherProgramIsDeployingTheSection": true,
+          "deployIsSet": "no",
+          "itsScheduledDeployIsRunning": true,
           "builder": "notReady"
         },
         "expect": "whileItRuns"
@@ -47658,38 +47660,38 @@
       {
         "name": "the scheduled deploy is running and waits for Plantoir's own getting ready",
         "given": {
-          "deployIsSet": "itsMomentHasCome",
-          "anotherProgramIsDeployingTheSection": true,
+          "deployIsSet": "no",
+          "itsScheduledDeployIsRunning": true,
           "builder": "gettingReadyByItself"
+        },
+        "expect": "whileItRuns"
+      },
+      {
+        "name": "the scheduled deploy is running and waits for Get Ready Now",
+        "given": {
+          "deployIsSet": "no",
+          "itsScheduledDeployIsRunning": true,
+          "builder": "gettingReadyForTheTeacher"
         },
         "expect": "whileItRuns"
       },
       {
         "name": "the scheduled deploy is running and the builder is ready",
         "given": {
-          "deployIsSet": "itsMomentHasCome",
-          "anotherProgramIsDeployingTheSection": true,
+          "deployIsSet": "no",
+          "itsScheduledDeployIsRunning": true,
           "builder": "ready"
         },
         "expect": "nothing"
       },
       {
-        "name": "the scheduled deploy's moment came and nothing is deploying",
-        "given": {
-          "deployIsSet": "itsMomentHasCome",
-          "anotherProgramIsDeployingTheSection": false,
-          "builder": "notReady"
-        },
-        "expect": "nothing"
-      },
-      {
-        "name": "another program deploys the section by hand before the set moment",
+        "name": "the scheduled deploy is running, and another was set meanwhile",
         "given": {
           "deployIsSet": "later",
-          "anotherProgramIsDeployingTheSection": true,
+          "itsScheduledDeployIsRunning": true,
           "builder": "notReady"
         },
-        "expect": "before"
+        "expect": "whileItRuns"
       }
     ],
     "wording": {
@@ -47746,7 +47748,8 @@
     "rejected": [
       "Saying it from the version number: a release that changes no recipe builds nothing.",
       "Keeping the record in the app alone: a preview, the assistant's server and a scheduled run all get the builder ready, and the launchers are where every path meets.",
-      "Showing the line while the background warm-up runs: it would appear for a minute after most updates (ruling 154)."
+      "Showing the line while the background warm-up runs: it would appear for a minute after most updates (ruling 154).",
+      "Telling a run at work from the job's own file: the run's script removes it in its second line, so the line went before the builder was built (the review's H1)."
     ]
   },
   "deployedFolderInBrowser": {
