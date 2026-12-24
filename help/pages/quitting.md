@@ -94,7 +94,13 @@ The buttons are the same in both forms.
 - {{control:quitQuestionKeepWorkingButton}} keeps Plantoir open, and nothing is stopped. Pressing Escape chooses it too.
 - {{control:quitQuestionQuitAnywayButton}} quits Plantoir. Plantoir does not stop a deploy on purpose, but the deploy may be left unfinished.
 
+{{mac}}
 Neither button is chosen by pressing Return, so a question you have not read is never answered by accident.
+{{/mac}}
+
+{{windows}}
+The question opens with {{control:quitQuestionKeepWorkingButton}} ready, so pressing Enter or the Space bar keeps Plantoir open. A question you have not read never quits Plantoir by accident.
+{{/windows}}
 
 ## When Plantoir does not ask
 
