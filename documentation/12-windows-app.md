@@ -1174,6 +1174,16 @@ notification).
 - **Preview** is greyed by it with "Available once deploy completed"
   (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on every
   section of the course until a Windows lease names its sections (#868).
+- **Deploy** is greyed by whatever would have its press refused (#828): another
+  program's build, deploy, preview or copy of the course (`DeployHolds.Of`, over the
+  press's own rule, `WorkLease.FirstInTheWay`). The watcher keeps the leases its last
+  look read, off the window's thread, and `LeaseWatcher.HoldOn` answers from them, for
+  the button and for the offer to deploy after an Undo (`DeployIsGreyedFor`); Section ▸
+  Deploy… reads the button. It says `returningToASectionMidDeploy.heldElsewhere.help`,
+  for the whole course until #868. This app's own assistant keeps "Available in a
+  moment"; a copy being saved adds no reason. The pointer reaching the button has the
+  leases looked at again. A press that meets a lease taken since the last look is
+  still refused in words.
 - **Two buttons read Dismiss.** Narrator's name for each is that word and its line
   (`SectionProblemsWording.DismissNamed`).
 - **Dismiss** on that line is one Undo step, `dismissHiddenPagesLine`; its Undo and
@@ -16481,7 +16491,8 @@ already runs it on the real `help/` in the gate.
 ## The launchers refuse an overlapping build (#828, mac #729), and #835's scheduled-deploy words (#854, #868)
 
 The first of #828's two pieces (828a). The second, Deploy greying while
-another program holds the course, is 828b and is not described here yet.
+another program holds the course, is described with "Another program's deploy
+is followed live" (#1152), whose watcher it uses.
 
 ### What was built
 

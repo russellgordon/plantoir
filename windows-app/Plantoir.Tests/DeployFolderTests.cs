@@ -97,14 +97,14 @@ public sealed class DeployFolderTests : IDisposable
     {
         Assert.Equal("Select a new folder to make it possible to deploy your site.", Gone);
         Assert.Equal(Gone, CourseSettingsWording.DeployFolderGone);
-        var greyed = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false,
+        var greyed = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: null, renamingAFolder: false,
                                            copying: false, courseCode: "ICS3U", deployFoldersAreUsable: false);
         Assert.Equal(new SectionButtons.Look(false, Gone, Gone), greyed);
-        var usable = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false,
+        var usable = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: null, renamingAFolder: false,
                                            copying: false, courseCode: "ICS3U", deployFoldersAreUsable: true);
         Assert.Equal(new SectionButtons.Look(true, SectionButtons.DeployOrdinaryHelp, ""), usable);
         // The folder's readiness is said first, as on the mac.
-        var notReady = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: "not ready", renamingAFolder: false,
+        var notReady = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: "not ready", renamingAFolder: false,
                                              copying: false, courseCode: "ICS3U", deployFoldersAreUsable: false);
         Assert.Equal("not ready", notReady.Tip);
     }

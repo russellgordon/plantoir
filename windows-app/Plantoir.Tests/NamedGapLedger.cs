@@ -360,6 +360,8 @@ internal static class NamedGapLedger
     /// number met must equal the entries; every other case is decided exactly.
     /// </summary>
     internal const string DeployHeldElsewhereCases = "shared-rules.json → returningToASectionMidDeploy.heldElsewhere.cases";
+    /// <summary>The same cases, by <c>name</c>: Deploy greys as the contract says, and says the course-wide <c>help</c> where the contract names the section (#828).</summary>
+    internal const string DeployHeldElsewhereHelp = "shared-rules.json → returningToASectionMidDeploy.heldElsewhere.cases, help";
     internal const string LeaseLivenessCases = "shared-rules.json → workLeases.liveness.cases";
 
     /// <summary>
@@ -844,6 +846,11 @@ internal static class NamedGapLedger
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
         Owed(DeployHeldElsewhereCases, 868, V200, Reason868Sections,
              "another program deploys a SIBLING section, and its leases say so", "another program previews a sibling section"),
+        Owed(DeployHeldElsewhereHelp, 868, V200, Reason868Sections,
+             "another program deploys THIS section, and its leases say so", "another program holds both sections",
+             "another program deploys THIS section and then ends: Deploy comes back with no click",
+             "a deploy typed in Terminal holds leases naming its section (#829)",
+             "a scheduled deploy left running after its Plantoir was ended (#962)"),
         // Stack 14 (dev 39d83a0a7), folded into the same hold on 2026-11-18.
         Owed(ActivityTrailEvents, 901, V200, Reason901, "site leaves off files no published page uses"),
         Owed(FailureExplanationCases, 901, V200, Reason901,

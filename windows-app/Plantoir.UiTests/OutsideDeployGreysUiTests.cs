@@ -11,8 +11,8 @@ namespace Plantoir.UiTests;
 /// <summary>
 /// #1152 through a real window that stays in front: another program (this
 /// test's process) deploys the course. Preview greys with the reason, and
-/// Publish Pages… greys in a section row's menu that is already open; both
-/// come back as the deploy ends, with nothing pressed. Every wait is on an
+/// Publish Pages… greys in a section row's menu that is already open, and
+/// Deploy greys with its own reason (#828); all come back as the deploy ends, with nothing pressed. Every wait is on an
 /// element's state.
 /// </summary>
 [Collection("drives the real app")]
@@ -57,6 +57,29 @@ public sealed class OutsideDeployGreysUiTests
                         "Preview's help is \"" + Preview().Properties.HelpText.ValueOrDefault + "\"");
         }
         Assert.True(Becomes(() => Preview().IsEnabled), "Preview stayed greyed after the deploy ended");
+    }
+
+    /// <summary>#828: Deploy greys for another program's deploy and for its preview, says so, and comes back with nothing pressed.</summary>
+    [UiFact]
+    public void DeployGreysWithItsReasonAndComesBack()
+    {
+        using var app = Started();
+        app.SelectSection(Code, 1);
+        AutomationElement Deploy() => app.Find("deployButton", "the section's Deploy button");
+        Assert.True(Becomes(() => Deploy().IsEnabled), "Deploy was not live before the other program began");
+
+        void GreysDuring(Func<IDisposable> work, string what)
+        {
+            using (work())
+            {
+                Assert.True(Becomes(() => !Deploy().IsEnabled), $"Deploy stayed live during another program's {what}");
+                Assert.True(Becomes(() => Deploy().Properties.HelpText.ValueOrDefault == SectionButtons.DeployIsHeldElsewhere(Code)),
+                            $"during another program's {what} Deploy's help is \"" + Deploy().Properties.HelpText.ValueOrDefault + "\"");
+            }
+            Assert.True(Becomes(() => Deploy().IsEnabled), $"Deploy stayed greyed after another program's {what} ended");
+        }
+        GreysDuring(() => new ADeploy(app.WorkspacePath), "deploy");
+        GreysDuring(() => WorkLease.Take(app.WorkspacePath, Code, WorkLease.Previewing), "preview");
     }
 
     [UiFact]
