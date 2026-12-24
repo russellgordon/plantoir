@@ -26,7 +26,7 @@ Contract: `shared-rules.json` → `sidebarDeleteKey`: `minusButton` (7 cases), `
 
 ## For the Windows clerk
 
-Unit classes: SidebarDeleteKeyContractTests SidebarRowInTheListTests ReferenceGroupRowTests SubjectMenusContractTests RemoveAndRestoreAskNothingTests AcceleratorDialogGateTests ReferenceInterfaceTests ReferenceGroupActionsTests SharedRuleContractTests ContractTextShapeTests
+Unit classes: SidebarDeleteKeyContractTests SidebarRowInTheListTests ReferenceGroupRowTests SubjectMenusContractTests RemoveAndRestoreAskNothingTests AcceleratorDialogGateTests ReferenceInterfaceTests ReferenceGroupActionsTests SharedRuleContractTests
 
 Window classes: ReferenceGroupsUiTests SidebarDeleteKeyUiTests SidebarNamesUiTests AcceleratorUnderDialogUiTests MenuBarReachUiTests ReferenceCourseUiTests
 
@@ -37,3 +37,7 @@ Must-fail rows: `vm-tools/guest/213-ab-mustfail.json` (Mac, 6) and `vm-tools/gue
 ## Help
 
 Nothing in the pages changed. The Help writer owes `reference-groups` one line each for 213.8 and 213.9 (packet 213-I).
+
+## Proof
+
+On this Mac, 2026-12-24, one held run: the six Mac rows put in together turned every new test red; the code put back, ten classes (107 tests) passed, the real window's Return and − among them. The whole suite and `verify.sh` were not run. No Windows code has met a compiler.
