@@ -9,7 +9,7 @@ Started 05:49 on 2026-12-24. From `origin/issue/915-a-new-address` e6c780c89. **
 - The word's label is a line of its own, not the box's `Header`: a header is no wider than its box, and the box is sized for twelve letters. Read live at learn.microsoft.com, "Text box": "Give the text box an appropriate width for the range of values that can be entered"; "Placeholder text is displayed inside the text input box and disappears once a value has been entered"; "MaxLength does not restrict the length of pasted text" (so the box settles its own text before it is drawn, as the club's short label does).
 - `address_word` is on the plan as well (the binder drops what is not declared) and on `roll_over_section`, which only Windows has and which would otherwise have started a website on the old address.
 - `deploy.ps1` needs nothing, as `deploy.sh` needs nothing: neither names a website; the shared `deploy.py` reads the file. The record scan in `batch/win-3d-5`'s `deploy.ps1` takes only `section<N>.json`, so it does not count the new file.
-- `batch/win-3d-5` also changes `AssistWorkspace.cs`, `ContractTests.cs`, `RefusedEntryTests.cs`, `UndoWriterScanTests.cs`, `FormBuilders`' neighbours and `12-windows-app.md`'s other sections: small separate places, to be watched at the merge.
+- `batch/win-3d-5` also changes `AssistWorkspace.cs`, `ContractTests.cs`, `RefusedEntryTests.cs`, `UndoWriterScanTests.cs` and `12-windows-app.md`; a trial merge had no conflicts.
 
 ## For the clerk
 1. Build app, server and tests.
@@ -20,6 +20,7 @@ Started 05:49 on 2026-12-24. From `origin/issue/915-a-new-address` e6c780c89. **
 
 ## Contract and Mac
 - `savingSettings.refusedEntry.boxes` does not name this box. `RefusedEntryTests` pins it apart until it does.
+- `contracts/README.md` line 704 still says three facts and 8 cases: four and 9 now.
 - When the section has no current record but the question is asked (its only Cloudflare record was set aside, and no name waits), the custom domain's step is shown and its choice is then not carried out, on the Mac and here: both act on the domain only when a record was set aside.
 
 ## Set aside
