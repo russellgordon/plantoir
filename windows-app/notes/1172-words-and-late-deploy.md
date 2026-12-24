@@ -16,14 +16,14 @@ Branch `issue/1172-win-words-and-late-deploy`, from `origin/int/74-fifteenth-win
 | Report not saved, title | Could not save report | The report could not be saved | `MainWindow.xaml.cs` |
 | Report not saved, its sentence | Plantoir could not gather the report files to save. | Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice. | `MainWindow.xaml.cs` |
 | All Backups, one chosen | Delete 1 Backup | no change: it was the contract's already | |
-| Set School Year's button | Save | **owed, below** | `Views/SidebarPane.Reference.cs` |
+| Set School Year's button | Save | Set School Year | `Views/SidebarPane.Reference.cs` |
 
 - The three toolbar buttons keep their tooltips ("Go back a page" and so on): the Mac's tooltips say the same.
 - The limit of 12 left the Short label's name, so the Mac's caption is under the box: "Shown beside the emoji — 12 characters at most".
 - `help/controls.json` recorded the All Backups button by its right-click menu's words; it now has the button's on the Mac too.
 - `SameWordsAsTheMacTests` holds each to `help/controls.json`, whose `label` every Help build holds to the Swift source.
 
-### Owed: Set School Year (`SidebarPane.Reference.cs` was not this piece's to edit)
+### Set School Year: applied on `issue/213-ab-group-keys`, 2026-12-24
 
 All four in ONE commit, or the Help build fails:
 

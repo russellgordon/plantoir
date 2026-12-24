@@ -30,6 +30,7 @@ public class SameWordsAsTheMacTests
     [InlineData("explainTheMapOnThePage", "Views/CourseSettingsView.xaml.cs", @"LabeledRow\(""WORDS"", notesToggle\);")]
     [InlineData("explainTheMapOnThePage", "Views/NewCourseDialog.cs", @"LabeledRow\(""WORDS"", coverageNotesToggle\);")]
     [InlineData("problemReportCouldNotBeSavedTitle", "MainWindow.xaml.cs", @"Title = ""WORDS"",")]
+    [InlineData("setSchoolYearSheetSetSchoolYearButton", "Views/SidebarPane.Reference.cs", @"PrimaryButtonText = ""WORDS"",\s+CloseButtonText = ""Cancel"",")]
     public void TheControlSaysTheMacsWords(string id, string file, string drawnBy)
     {
         JsonNode control = Control(id);
@@ -60,6 +61,17 @@ public class SameWordsAsTheMacTests
         Assert.True(said.Success, "the Mac's caption is not where it was");
         string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
         Assert.Contains("_shortRow.Children.Add(FormBuilders.ExampleCaption(\"" + said.Groups[1].Value + "\"));", windows);
+    }
+
+    /// <summary>The Set School Year sheet's title, the course's code filled in on each.</summary>
+    [Fact]
+    public void TheSetSchoolYearSheetAsksTheMacsQuestion()
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "Views", "Wizard", "SetSchoolYearSheet.swift"));
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.Reference.cs"));
+        Match asked = Regex.Match(mac, @"\.sheetTitle\(""([^""]*)""\)");
+        Assert.True(asked.Success, "the Mac's title is not where it was");
+        Assert.Contains("Title = $\"" + asked.Groups[1].Value.Replace(@"\(course.displayCode)", "{shown}") + "\",", windows);
     }
 
     /// <summary>All Backups with one backup chosen: the contract's words, on both.</summary>
