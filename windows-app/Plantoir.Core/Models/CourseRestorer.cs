@@ -752,7 +752,7 @@ public static class CourseRestorer
         WholeCourseRefusal.UnitWordRenameUnderWay => RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreCourse(courseCode, listIsBusy: false)),
         WholeCourseRefusal.ClaudeIsRevisingTheCourseRestore =>
             CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore)
-            ?? Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode),
+            ?? Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode, Assist.OutsideAssistantNaming.AnyAssistant),
         WholeCourseRefusal.AnotherRestoreUnderWay => RestoreWholeCourseWording.AnotherRestoreUnderWay(courseCode),
         WholeCourseRefusal.AnEarlierRestoreDidNotFinish => RestoreWholeCourseWording.EarlierRestoreNotTidied(courseCode),
         _ => Assist.AssistWording.CourseIsBeingBuiltElsewhere(courseCode),
@@ -1385,7 +1385,8 @@ public static class CourseRestorer
             ? Path.Combine(BuildOutputLocation.ForSection(root, courseCode, sectionNumber), ".netlify_site.json")
             : null;
         byte[]? kept = null;
-        try { if (marker is not null && File.Exists(marker)) kept = File.ReadAllBytes(marker); } catch { kept = null; }
+        // Asked again while it is held (#1037): what is not read here is not put back.
+        if (marker is not null) kept = HeldFiles.ReadBytes(marker).Data;
         CourseArchiver.DiscardBuilds(coursesDirectory, courseCode, sectionNumber);
         if (kept is null || marker is null) return;
         try

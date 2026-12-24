@@ -512,6 +512,12 @@ else
   fail "Help: the web copy, its assistant switch, platform runs, search (run with node), --release-web and --serve (help/tests/test_web_search.py, #839)"
   cat /tmp/verify_help_test_web_search.log
 fi
+if PYTHONDONTWRITEBYTECODE=1 python3 help/tests/test_windows_form.py >/tmp/verify_help_test_windows_form.log 2>&1; then
+  pass "Help: the Windows app's Help folder: every page in Windows' words, PC for the computer, Windows' own pictures or none, and a release refused while a name has no Windows words (help/tests/test_windows_form.py, #886)"
+else
+  fail "Help: the Windows app's Help folder: every page in Windows' words, PC for the computer, Windows' own pictures or none, and a release refused while a name has no Windows words (help/tests/test_windows_form.py, #886)"
+  cat /tmp/verify_help_test_windows_form.log
+fi
 
 if (cd scripts && python3 "$(ran_by_name test_getting_ready_turn.py)") >/tmp/verify_getting_ready_turn_test.log 2>&1; then
   pass "Launchers: one at a time gets the website builder ready, and setup.sh --prepare-builder does only that (scripts/test_getting_ready_turn.py, bundle B)"
@@ -3314,6 +3320,7 @@ fi
 restore_hit_fixture() {
   [[ -n "${HIT_CONFIG_BACKUP:-}" && -f "$HIT_CONFIG_BACKUP" ]] || return 0
   rm -f "$HIT_COURSE/How I Teach.md" "$HIT_COURSE/section1/HOW I TEACH.md" "$HIT_COURSE/How I Teach 1.md"
+  rm -f "$HIT_COURSE/section1/index (kept by Undo).md" "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo) 2.md"
   rm -f "$HIT_COURSE/Plain Long Page.md"
   rm -f "$HIT_COURSE/Discussions/Marker Fixture Long.md" "$HIT_COURSE/Discussions/Marker Fixture Word.md"
   # Only a Discussions/Tasks this run made: it carries the marker file.
@@ -3390,6 +3397,10 @@ trap 'end_print_server; restore_hit_fixture; release_verify_lock' EXIT
 printf 'I teach by plantoir-hit-sentinel-course-7f3a.\n' > "$HIT_COURSE/How I Teach.md"
 printf 'I teach by plantoir-hit-sentinel-section-7f3a.\n' > "$HIT_COURSE/section1/HOW I TEACH.md"
 printf 'A look-alike page: plantoir-hit-sentinel-lookalike-7f3a.\n' > "$HIT_COURSE/How I Teach 1.md"
+# #1068, ruling 211.11: two copies kept by Undo, one at the top of the section
+# and one inside a shared folder, looked for by their words with the same check.
+printf 'Half-typed: plantoir-kept-sentinel-section-7f3a.\n' > "$HIT_COURSE/section1/index (kept by Undo).md"
+printf 'Half-typed: plantoir-kept-sentinel-folder-7f3a.\n' > "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo) 2.md"
 python3 - "$HIT_COURSE/course_config.json" <<'PY'
 import json, sys
 path = sys.argv[1]
@@ -4987,9 +4998,10 @@ fi
 # that built nothing would pass the first half alone.
 HIT_OK="true"
 if [[ -d "$SITE_PUBLIC" ]]; then
-  for sentinel in plantoir-hit-sentinel-course-7f3a plantoir-hit-sentinel-section-7f3a; do
+  for sentinel in plantoir-hit-sentinel-course-7f3a plantoir-hit-sentinel-section-7f3a \
+                  plantoir-kept-sentinel-section-7f3a plantoir-kept-sentinel-folder-7f3a; do
     if grep -rIliq -- "$sentinel" "$SITE_PUBLIC"; then
-      fail "A How I Teach page reached the built site: '$sentinel' is in $(grep -rIli -- "$sentinel" "$SITE_PUBLIC" | head -3 | tr '\n' ' ')"
+      fail "A How I Teach page or a copy kept by Undo reached the built site: '$sentinel' is in $(grep -rIli -- "$sentinel" "$SITE_PUBLIC" | head -3 | tr '\n' ' ')"
       HIT_OK="false"
     fi
   done
@@ -5012,13 +5024,14 @@ then :; else
   fail "The course's settings still list a How I Teach page after a build — preflight did not drop it"
   HIT_OK="false"
 fi
-for planted in "$HIT_COURSE/How I Teach.md" "$HIT_COURSE/section1/HOW I TEACH.md"; do
+for planted in "$HIT_COURSE/How I Teach.md" "$HIT_COURSE/section1/HOW I TEACH.md" \
+               "$HIT_COURSE/section1/index (kept by Undo).md" "$HIT_COURSE/Discussions/Plantoir Verify (kept by Undo) 2.md"; do
   if [[ ! -f "$planted" ]]; then
     fail "The build removed the teacher's own $planted — only the site's copy may ever be removed"
     HIT_OK="false"
   fi
 done
-[[ "$HIT_OK" == "true" ]] && pass "No How I Teach page reaches the built site, the look-alike does, and the teacher's own pages are untouched (#209)"
+[[ "$HIT_OK" == "true" ]] && pass "No How I Teach page and no copy kept by Undo reaches the built site, the look-alike does, and the teacher's own pages are untouched (#209, #1068)"
 
 # ---- 6h, continued: an overall expectation's backlinks (#505) ----
 # The two pages planted above, read from the built pages. The "When did we do

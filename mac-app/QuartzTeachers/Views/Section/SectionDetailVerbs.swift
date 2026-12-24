@@ -340,12 +340,14 @@ extension SectionDetailView {
         if somethingIsUpOnThisWindow {
             return
         }
-        if let folder = folderThePreviewCouldNotOpen {
+        // A build's sheet waits while Coverage shows (`alertsWait`); an answer
+        // to the teacher's own act does not.
+        if !alertsWaitForCoverage, let folder = folderThePreviewCouldNotOpen {
             folderThePreviewCouldNotOpen = nil
             folderNotOpened = folder
             return
         }
-        if let folder = deployRun.folderNotOpenedToShow() {
+        if !alertsWaitForCoverage, let folder = deployRun.folderNotOpenedToShow() {
             deployRun.noteFolderNotOpenedShown()
             folderNotOpened = folder
             return

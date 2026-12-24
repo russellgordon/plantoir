@@ -316,13 +316,14 @@ public class AppUpdatesContractTests
     public void TheInstallerLeavesTheMarkerOnlyAfterAFinishedUpdate()
     {
         string iss = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "installer.iss"));
-        Assert.Contains(@"{localappdata}\Plantoir\" + AppUpdates.UpdatedByItselfMarker, iss);
+        // In the state folder the app was started with, as the installer's other markers are (#781).
+        Assert.Contains($"Result := AddBackslash(RunningWorkStateFolder) + '{AppUpdates.UpdatedByItselfMarker}';", iss);
         string code = iss[iss.IndexOf("procedure CurStepChanged", StringComparison.Ordinal)..];
         int install = code.IndexOf("CurStep = ssInstall", StringComparison.Ordinal);
         int delete = code.IndexOf("DeleteFile(UpdatedByItselfMarker)", StringComparison.Ordinal);
         int taskkill = code.IndexOf("if not IsUpdate then", StringComparison.Ordinal);
         Assert.True(install >= 0 && delete > install && delete < taskkill, "every install deletes the marker at ssInstall, outside the update-only branch");
         Assert.Contains("(CurStep = ssPostInstall) and IsUpdate", code);
-        Assert.Contains("SaveStringToFile(UpdatedByItselfMarker, '{#AppVersion}'", code);
+        Assert.Matches(new System.Text.RegularExpressions.Regex(@"ForceDirectories\(RunningWorkStateFolder\);\s+SaveStringToFile\(UpdatedByItselfMarker, '\{#AppVersion\}'"), code);
     }
 }

@@ -1084,12 +1084,10 @@ public class AssistWorkspaceTests : IDisposable
         {
             WriteAssistLease("ICS3U", child.Id, child.ProcessName);
 
-            // An outside session (#468): the contract's sentence, both doors
-            // named (held as said in older words until #884 item 7 names the
-            // assistant; NamedGapLedger).
-            ContractTests.SaidAsTheContract(ContractLoader.LoadJson("assist-wording.json")["wording"]!.AsObject(),
-                "availableOnceYouFinishRevisingWithClaude", Plantoir.Core.Models.CourseActivity.BusyReason(_folder, "ICS3U")!);
-            Assert.Equal(Plantoir.Core.Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude,
+            // An outside session (#468) whose lease names no assistant: the
+            // contract's sentence, with all three in its slot (#884).
+            Assert.Equal(ContractLoader.LoadJson("assist-wording.json")["wording"]!["availableOnceYouFinishRevisingWithClaude"]!.ToString()
+                    .Replace("{assistant}", Plantoir.Core.Assist.OutsideAssistantNaming.AnyAssistant),
                 Plantoir.Core.Models.CourseActivity.BusyReason(_folder, "ICS3U"));
             Assert.Null(Plantoir.Core.Models.CourseActivity.BusyReason(_folder, "SNC1W"));
             Assert.Null(Plantoir.Core.Models.CourseActivity.BusyReason(_folder, "EXC2O"));

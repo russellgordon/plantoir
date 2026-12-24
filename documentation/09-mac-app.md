@@ -1811,7 +1811,8 @@ and its Cancel holds the stop keys as the deploy's does. The title is not
 Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
 types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
 with Cancel grey, and the sheet closes by itself or says it could not
-(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`notPutBackNotice`, by cause: when part of the share still runs, the sheet says to
+restart the Mac, `stopPutsBack.macWording.stillInUse`, ruling 217.9). Quit Anyway does the same before the app goes
 (`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
 `.terminateLater`), without waiting out the address's minute; a log out, and a
 share past its point of no return, are left to the next opening.
@@ -2284,7 +2285,9 @@ run (`CoverageTabTests` here); this section says why they are what they are.
 **When the tab is there.** `SectionTabs.shown`: Website, then Coverage, then
 Problems, and no bar when Website would be alone. Coverage is in the bar when
 the course has a curriculum folder holding an expectation page
-(`CurriculumFolderRule.resolvedFolders`, the build's own rule), or when the
+(`CurriculumFolderRule.mappedFolders`, the build's own rule; never
+`resolvedFolders`, which falls back to an EMPTY curriculum folder so that Course
+Settings can protect it, and would bring a tab with nothing to map), or when the
 section's last map names at least one map (a curriculum folder inside a
 section folder, which the course root does not show). It is there whatever the
 section's WEBSITE says about its coverage map (Russell, 2026-11-12: that
@@ -2520,7 +2523,9 @@ review's LOW).
 **Nothing pops up over the tab** (Russell, 2026-11-12). While Coverage shows,
 `SectionTabs.alertsWait` holds what could be raised: what a build found is a
 line in the band above the tabs (#991), which interrupts nothing, and a late "the preview did not appear" (`showALateRefusal`, which arrives long
-after any press) is held until the teacher leaves the tab. The refusal of the
+after any press) is held until the teacher leaves the tab, and so is the sheet
+about a folder a preview or a deploy could not open (#870,
+`showAVerbResultIfWaiting`). The refusal of the
 tab's own START is said in the tab instead, and only that: it is taken only
 while the start's own synchronous call runs (`SectionTabs.refusalIsTheTabs`,
 `ownStartRunning`), so a refusal of anybody else's press, in this window or
@@ -8747,7 +8752,13 @@ being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
 refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
 `AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
 (`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
-is never named; the sheet never reads the sentence. A full disk keeps the
+is never named; the sheet never reads the sentence. A page that is itself locked
+or read-only says so, and how to put it right (ruling 216,
+`aPageLockedOrReadOnly`): `UndoRefusal.problemOfTheFileItself(at:)` needs both the
+system's reason (EPERM, or EACCES) and the page as it is on the disk (the
+Finder's Locked flag, or no write permission in a folder that can be written).
+A page whose permissions alone say Read only stops nothing: a Mac replaces it
+through its folder. A full disk keeps the
 assistant's words with OK, since no other program caused it, and so does any
 other file, such as the course's settings. Try
 Again plans again with the same answers and carries the plan out only if it is
@@ -25610,7 +25621,7 @@ Notes: `mac-app/notes/`, by issue number.
 
 - **Get Ready's own undo mode is gone (Mac C).** Edit ▸ Undo is the way back.
 - **The front page's runner is registered at the app's start (Mac D).** `UndoAppStartUp.registerTheAppsMaintainers` runs from `PlantoirMain.main`, before any window. Without it the real app could not run a step's `recompute sectionFrontPage`, which publishing and hiding pages record; only the tests had registered it.
-- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only (`editUndoFileLocked`, `editUndoFileReadOnly`). When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
+- **A file that cannot be written (Mac E, Round 38).** For a file that is not a teacher's page, the message says whether it is locked or read-only, (`editUndoFileLocked`, `editUndoFileReadOnly`). It gives the steps too (`…WithSteps`, ruling 216) only when the file itself is, by the check Roll Over makes: a locked or read-only folder keeps the words without them. When the Mac cannot tell why, it says only that Plantoir could not undo the change, and to choose Edit > Undo again. The Mac never says that another program is using a file.
 - **Remove Course (Mac E, Round 38 number 2).** The Obsidian question carries the plain question's sentence about deploys set for later.
 - **Kept files gone (#1071 batch 2).** Every Undo or Redo refused because a step's kept files were deleted says `editUndoKeptFilesDeleted` or `editRedoKeptFilesDeleted`, whatever file the refusal names; a Settings change says it with "this change".
 - **Kept copies no step owns (#1071 batch 6).** They are removed when the list is next pruned, by the contract's `keptPlaceSweepCases`: a folder is kept while the process its name carries is running, and a name of any other shape is kept.

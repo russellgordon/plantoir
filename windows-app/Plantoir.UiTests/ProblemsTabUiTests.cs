@@ -387,6 +387,46 @@ public class ProblemsTabUiTests
         Assert.Equal(Word("fixedInTheSource"), fixedText.Name);
     }
 
+    // ---- 2b. A tick is told (#777) -------------------------------------------
+
+    /// <summary>
+    /// The row the keyboard is on is a toggle: it reads on, a Space turns it
+    /// off, another turns it on, its box always agrees, and UI Automation is
+    /// told once per press. What Narrator then says is heard by a person.
+    /// </summary>
+    [UiFact]
+    public void SpaceOnARowTellsItsNewStateOnce()
+    {
+        using var app = new DrivenApp(TwoSections, beforeLaunch: workspace =>
+            Seed(workspace, Code, 1, SeededRecord(Code, 1, "TOGGLE", 2, DateTime.UtcNow)));
+        app.SelectSection(Code, 1);
+        app.Find("newProblemsShow", "Show").AsButton().Invoke();
+        const string Id = "pageSettingsUnreadable|Unit 1/Lesson 1 — 50% & <more> | \"quoted\"";
+        var row = app.Find("problemRow-" + Id, "the first row");
+        Assert.True(row.Patterns.Toggle.IsSupported, "the row is not a toggle");
+        ToggleState RowState() => app.Find("problemRow-" + Id, "the first row").Patterns.Toggle.Pattern.ToggleState.Value;
+        ToggleState BoxState() => app.Find("problemTick-" + Id, "its box").AsCheckBox().ToggleState;
+        Assert.Equal(ToggleState.On, RowState());
+
+        var told = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var listener = row.RegisterPropertyChangedEvent(TreeScope.Element, (_, _, value) => told.Enqueue($"{value}"),
+                                                              app.Window.Automation.PropertyLibrary.Toggle.ToggleState);
+        row.Focus();
+        int presses = 0;
+        foreach (var expected in new[] { ToggleState.Off, ToggleState.On })
+        {
+            Keyboard.Type(VirtualKeyShort.SPACE);
+            presses++;
+            Assert.True(Retry.WhileFalse(() => RowState() == expected, TimeSpan.FromSeconds(3)).Result, $"press {presses}: the row does not read {expected}");
+            Assert.Equal(expected, BoxState());
+            Assert.True(Retry.WhileFalse(() => told.Count >= presses, TimeSpan.FromSeconds(5)).Result, $"press {presses}: UI Automation was told nothing");
+            // A second telling would come at once behind the first: give it the chance to be seen.
+            Assert.False(Retry.WhileFalse(() => told.Count > presses, TimeSpan.FromSeconds(1)).Result,
+                         $"press {presses}: told more than once ({string.Join(", ", told)})");
+        }
+        Measured($"the row told UI Automation: {string.Join(", ", told)}.");
+    }
+
     // ---- 3. Seeded records: a build this window did not watch ---------------
 
     private static string SeededRecord(string course, int section, string alertKey, int rows, DateTime builtAt)

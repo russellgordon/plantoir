@@ -167,12 +167,12 @@ extension SectionVerbSheet {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(title))
                 .accessibilityIdentifier("sectionVerbSheetStoppedTitle")
-            Text(stop.sentence(noun: model.noun) + " " + stop.likelyCause)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sectionVerbSheetStoppedAt")
-            Text(AssistWording.rollOverWaitAndTryAgain)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sectionVerbSheetStoppedNext")
+            let paragraphs: [String] = stop.paragraphs(noun: model.noun)
+            ForEach(0..<paragraphs.count, id: \.self) { (position: Int) in
+                Text(paragraphs[position])
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(position == 0 ? "sectionVerbSheetStoppedAt" : "sectionVerbSheetStoppedNext")
+            }
         }
     }
 

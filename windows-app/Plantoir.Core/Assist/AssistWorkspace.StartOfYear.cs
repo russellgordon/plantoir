@@ -255,7 +255,7 @@ public sealed partial class AssistWorkspace
             // The front page catches up AFTER the hides, by its rule, or it
             // keeps embedding the class just put into draft.
             step.KeepsTheFrontPageTrue(section, index);
-            try { if (File.Exists(index)) frontBefore = File.ReadAllText(index); } catch { }
+            frontBefore = TextIn(HeldFiles.ReadBytes(index));
             MakeTheUndoStep(step, tryingAgain: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -297,8 +297,7 @@ public sealed partial class AssistWorkspace
             };
         }
         // The front page as the rule left it, among what was written.
-        string? frontAfter = null;
-        try { if (File.Exists(index)) frontAfter = File.ReadAllText(index); } catch { }
+        string? frontAfter = TextIn(HeldFiles.ReadBytes(index));
         if (frontBefore is not null && frontAfter is not null && frontAfter != frontBefore)
             written[index] = (frontBefore, frontAfter);
         recording.Done();

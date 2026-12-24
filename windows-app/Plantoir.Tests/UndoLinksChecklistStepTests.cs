@@ -242,6 +242,32 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
         Assert.Equal(0, LinksChecklistShowing.BandCount(new Plantoir.Core.Models.Course(Course, CourseDirectory, CourseConfiguration.Load(Path.Combine(CourseDirectory, "course_config.json"))), 1));
     }
 
+    /// <summary>
+    /// #1037: Dismiss writes back the pages left unticked before, so an answer
+    /// another program holds is waited for, and past the bound the line stays
+    /// and the answer is as it was, never written over as if there were none.
+    /// </summary>
+    [Fact]
+    public void DismissWaitsForAHeldAnswerAndNeverWritesOverOneItCouldNotRead()
+    {
+        AssistWorkspace workspace = Open();
+        WriteTheOffer();
+        string ticked = LinksChecklist.Key(_case["offer"]!.AsArray().First(r => r!["ticked"]!.GetValue<bool>())!["place"]!.ToString());
+        Directory.CreateDirectory(Path.GetDirectoryName(Answered)!);
+        File.WriteAllText(Answered, new JsonObject { ["version"] = 1, ["offered"] = new JsonArray(ticked), ["leftUnticked"] = new JsonArray(ticked) }.ToJsonString());
+        byte[] before = File.ReadAllBytes(Answered);
+
+        using (new FileStream(Answered, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+            Assert.False(workspace.DismissTheHiddenPagesLine(Course, 1));
+        Assert.Equal(before, File.ReadAllBytes(Answered));
+
+        using (var holder = new FileStream(Answered, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => holder.Dispose()))
+            Assert.True(workspace.DismissTheHiddenPagesLine(Course, 1));
+        Assert.True(LinksChecklist.ReadAnswered(CourseDirectory, 1).LeftUnticked.Contains(ticked), "a page left unticked before came back ticked");
+    }
+
     /// <summary>The offer as the build leaves it, from the contract's case.</summary>
     private void WriteTheOffer()
     {

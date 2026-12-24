@@ -1,334 +1,491 @@
 {
- "about": "Control labels a page names with {{control:<id>}}. Each entry: \"label\" as the app shows it; \"mac\" names ONE place the label is checked against: {\"file\": \"<repository path>\"} (a Swift string literal in that file), {\"wording\": \"Type.member\"} (the literal of a static let or var under mac-app/QuartzTeachers), or {\"say\": \"<contract file>#<key path>\"}; \"windows\" is null until the Windows side fills it. \"keys\" holds shortcuts that are not menu items, for {{key:<id>}}: {\"mac\": \"\u21e7\u2318P\", \"windows\": null, \"source\": \"<where it is set>\"}.",
+ "about": "Control labels a page names with {{control:<id>}}. Each entry: \"label\" as the app shows it; \"mac\" names ONE place the label is checked against: {\"file\": \"<repository path>\"} (a Swift string literal in that file), {\"wording\": \"Type.member\"} (the literal of a static let or var under mac-app/QuartzTeachers), or {\"say\": \"<contract file>#<key path>\"}; \"windows\" is null until it is filled, and then says what the Windows app shows and where that is read: {\"label\", \"file\"} (a whole string of that .cs or .xaml file, outside its comments), with \"say\" beside them where the contract holds the same words; {\"say\"} alone where the words are on the website or are put together from parts; or {\"none\": \"<why>\"} for a control Windows does not have. \"keys\" holds shortcuts that are not menu items, for {{key:<id>}}: {\"mac\": \"\u21e7\u2318P\", \"windows\": null, \"source\": \"<where it is set>\"}.",
  "entries": {
   "newCourseOrClub": {
    "label": "New Course or Club",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "New Course or Club",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newToThis": {
    "label": "New to this?",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "New to this?",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "addExampleCourse": {
    "label": "Add Example Course",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Add Example Course",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "wizardClose": {
    "label": "Close",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Close",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "previewButton": {
    "label": "Preview",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Preview",
+    "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
+   }
   },
   "deployButton": {
    "label": "Deploy",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploy",
+    "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
+   }
   },
   "referenceCourses": {
    "label": "Reference Courses",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Reference Courses",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceCourse.cs"
+   }
   },
   "deployingPart": {
    "label": "Deploying",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploying",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "unitWordField": {
    "label": "What do you call a unit?",
    "mac": {
     "wording": "UnitWordRenameWording.fieldLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "What do you call a unit?",
+    "file": "windows-app/Plantoir.Core/Models/UnitWordRenameWording.cs"
+   }
   },
   "unitWordRename": {
    "label": "Rename\u2026",
    "mac": {
     "wording": "UnitWordRenameWording.renameButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Rename\u2026",
+    "file": "windows-app/Plantoir.Core/Models/UnitWordRenameWording.cs"
+   }
   },
   "ok": {
    "label": "OK",
    "mac": {
     "say": "assist-wording#wording.menuDoneButton"
    },
-   "windows": null
+   "windows": {
+    "label": "OK",
+    "say": "assist-wording#wording.menuDoneButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "findAPage": {
    "label": "Find a page",
    "mac": {
     "say": "assist-wording#wording.menuFindAPage"
    },
-   "windows": null
+   "windows": {
+    "label": "Find a page",
+    "say": "assist-wording#wording.menuFindAPage",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "continueButton": {
    "label": "Continue",
    "mac": {
     "say": "assist-wording#wording.menuContinueButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Continue",
+    "say": "assist-wording#wording.menuContinueButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "hideButton": {
    "label": "Hide",
    "mac": {
     "say": "assist-wording#wording.menuHideButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Hide",
+    "say": "assist-wording#wording.menuHideButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "showOnFrontPage": {
    "label": "Show on Front Page",
    "mac": {
     "say": "class-planning#todaysClassOnTheFrontPage.wording.show"
    },
-   "windows": null
+   "windows": {
+    "label": "Show on Front Page",
+    "say": "class-planning#todaysClassOnTheFrontPage.wording.show",
+    "file": "windows-app/Plantoir.Core/Assist/TodaysClassOnTheFrontPage.cs"
+   }
   },
   "notToday": {
    "label": "Not Now",
    "mac": {
     "say": "class-planning#todaysClassOnTheFrontPage.wording.notToday"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "say": "class-planning#todaysClassOnTheFrontPage.wording.notToday",
+    "file": "windows-app/Plantoir.Core/Assist/TodaysClassOnTheFrontPage.cs"
+   }
   },
   "openInObsidian": {
    "label": "Open in Obsidian",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Open in Obsidian",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "stopPreview": {
    "label": "Stop Preview",
    "mac": {
     "say": "shared-rules#previewStartPage.wording.stopPreview"
    },
-   "windows": null
+   "windows": {
+    "label": "Stop Preview",
+    "say": "shared-rules#previewStartPage.wording.stopPreview",
+    "file": "windows-app/Plantoir.Core/Models/PreviewStartPage.cs"
+   }
   },
   "previewAtLastViewed": {
    "label": "Preview at Last Viewed",
    "mac": {
     "say": "shared-rules#previewStartPage.wording.previewAtLastViewed"
    },
-   "windows": null
+   "windows": {
+    "label": "Preview at Last Viewed",
+    "say": "shared-rules#previewStartPage.wording.previewAtLastViewed",
+    "file": "windows-app/Plantoir.Core/Models/PreviewStartPage.cs"
+   }
   },
   "back": {
    "label": "Back",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Back",
+    "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
+   }
   },
   "forward": {
    "label": "Forward",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Forward",
+    "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
+   }
   },
   "reload": {
    "label": "Reload",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Reload",
+    "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
+   }
   },
   "openInBrowser": {
    "label": "Open in Browser",
    "mac": {
     "wording": "DeployedFolderWording.menuItem"
    },
-   "windows": null
+   "windows": {
+    "label": "Open in Browser",
+    "file": "windows-app/Plantoir.Core/Models/DeployedFolderOffer.cs"
+   }
   },
   "websiteTab": {
    "label": "Website",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/SectionProblemsWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Website",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "noPreviewRunning": {
    "label": "No Preview Running",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/NoPreviewPlaceholderView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "No Preview Running",
+    "file": "windows-app/Plantoir/Views/SectionDetailView.xaml"
+   }
   },
   "previewPane": {
    "label": "Preview",
    "mac": {
     "say": "shared-rules#previewStartPage.wording.paneTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Preview",
+    "say": "shared-rules#previewStartPage.wording.paneTitle",
+    "file": "windows-app/Plantoir.Core/Models/PreviewStartPage.cs"
+   }
   },
   "previewOpensSetting": {
    "label": "When you press Preview, open",
    "mac": {
     "say": "shared-rules#previewStartPage.wording.settingLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "When you press Preview, open",
+    "say": "shared-rules#previewStartPage.wording.settingLabel",
+    "file": "windows-app/Plantoir.Core/Models/PreviewStartPage.cs"
+   }
   },
   "frontPageChoice": {
    "label": "The site's front page",
    "mac": {
     "say": "shared-rules#previewStartPage.wording.frontPageChoice"
    },
-   "windows": null
+   "windows": {
+    "label": "The site's front page",
+    "say": "shared-rules#previewStartPage.wording.frontPageChoice",
+    "file": "windows-app/Plantoir.Core/Models/PreviewStartPage.cs"
+   }
   },
   "lastViewedChoice": {
    "label": "The page you last viewed",
    "mac": {
     "say": "shared-rules#previewStartPage.wording.lastViewedChoice"
    },
-   "windows": null
+   "windows": {
+    "label": "The page you last viewed",
+    "say": "shared-rules#previewStartPage.wording.lastViewedChoice",
+    "file": "windows-app/Plantoir.Core/Models/PreviewStartPage.cs"
+   }
   },
   "rebuildPreviewTitle": {
    "label": "Rebuild preview",
    "mac": {
     "say": "assist-wording#wording.menuRebuildPreviewTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Rebuild preview",
+    "say": "assist-wording#wording.menuRebuildPreviewTitle",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "pageColumn": {
    "label": "Page",
    "mac": {
     "say": "assist-wording#wording.menuPlanPageColumn"
    },
-   "windows": null
+   "windows": {
+    "label": "Page",
+    "say": "assist-wording#wording.menuPlanPageColumn",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.PlanTable.cs"
+   }
   },
   "folderColumn": {
    "label": "Folder",
    "mac": {
     "say": "assist-wording#wording.menuPlanFolderColumn"
    },
-   "windows": null
+   "windows": {
+    "label": "Folder",
+    "say": "assist-wording#wording.menuPlanFolderColumn",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.PlanTable.cs"
+   }
   },
   "dateColumn": {
    "label": "Date",
    "mac": {
     "say": "assist-wording#wording.menuPickDateColumn"
    },
-   "windows": null
+   "windows": {
+    "label": "Date",
+    "say": "assist-wording#wording.menuPickDateColumn",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "whatChangesColumn": {
    "label": "What changes",
    "mac": {
     "say": "assist-wording#wording.menuPlanChangeColumn"
    },
-   "windows": null
+   "windows": {
+    "label": "What changes",
+    "say": "assist-wording#wording.menuPlanChangeColumn",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.PlanTable.cs"
+   }
   },
   "publishButton": {
    "label": "Publish",
    "mac": {
     "say": "assist-wording#wording.menuPublishButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Publish",
+    "say": "assist-wording#wording.menuPublishButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "cancel": {
    "label": "Cancel",
    "mac": {
     "say": "assist-wording#wording.menuCancelButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Cancel",
+    "say": "assist-wording#wording.menuCancelButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "stopDeploy": {
    "label": "Stop Deploy",
    "mac": {
     "wording": "DeployStopWording.stopButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Stop Deploy",
+    "file": "windows-app/Plantoir.Core/Models/StopQuestions.cs"
+   }
   },
   "stopShare": {
    "label": "Stop Share",
    "mac": {
     "wording": "ShareStopWording.stopButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Stop Share",
+    "file": "windows-app/Plantoir.Core/Models/StopQuestions.cs"
+   }
   },
   "stopQuestionDontAskAgain": {
    "label": "Don't ask again",
    "mac": {
     "wording": "StopQuestionSettingsWording.dontAskAgain"
    },
-   "windows": null
+   "windows": {
+    "label": "Don't ask again",
+    "file": "windows-app/Plantoir.Core/Models/StopQuestions.cs"
+   }
   },
   "stopQuestionSection": {
    "label": "Stopping",
    "mac": {
     "wording": "StopQuestionSettingsWording.sectionHeader"
    },
-   "windows": null
+   "windows": {
+    "label": "Stopping",
+    "file": "windows-app/Plantoir.Core/Models/StopQuestions.cs"
+   }
   },
   "asksBeforeStoppingADeploy": {
    "label": "Ask before stopping a deploy",
    "mac": {
     "wording": "StopQuestionSettingsWording.asksBeforeStoppingADeploy"
    },
-   "windows": null
+   "windows": {
+    "label": "Ask before stopping a deploy",
+    "file": "windows-app/Plantoir.Core/Models/StopQuestions.cs"
+   }
   },
   "asksBeforeStoppingAShare": {
    "label": "Ask before stopping a share of unit plans",
    "mac": {
     "wording": "StopQuestionSettingsWording.asksBeforeStoppingAShare"
    },
-   "windows": null
+   "windows": {
+    "label": "Ask before stopping a share of unit plans",
+    "file": "windows-app/Plantoir.Core/Models/StopQuestions.cs"
+   }
   },
   "addClassWayNextInThisUnit": {
    "label": "As the next class in the unit under way",
    "mac": {
     "say": "assist-wording#wording.menuAddClassNextInThisUnit"
    },
-   "windows": null
+   "windows": {
+    "say": "assist-wording#wording.menuAddClassNextInThisUnit"
+   }
   },
   "addClassWayInANewUnit": {
    "label": "In a new unit, as its first class",
    "mac": {
     "say": "assist-wording#wording.menuAddClassInANewUnit"
    },
-   "windows": null
+   "windows": {
+    "say": "assist-wording#wording.menuAddClassInANewUnit"
+   }
   },
   "addClassWayAsACopy": {
    "label": "As a copy of a class in this section",
    "mac": {
     "say": "assist-wording#wording.menuAddClassAsACopy"
    },
-   "windows": null
+   "windows": {
+    "say": "assist-wording#wording.menuAddClassAsACopy"
+   }
   },
   "addClassAddButton": {
    "label": "Add",
    "mac": {
     "wording": "AssistWording.menuAddButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Add",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.AddClass.cs"
+   }
   },
   "addClassDuplicateButton": {
    "label": "Duplicate",
    "mac": {
     "wording": "AssistWording.menuDuplicateButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Duplicate",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.AddClass.cs"
+   }
   },
   "linksReview": {
    "label": "Review\u2026",
@@ -336,7 +493,9 @@
     "say": "shared-rules#linksChecklist.wording.review"
    },
    "windows": {
-    "say": "shared-rules#linksChecklist.wording.review"
+    "label": "Review\u2026",
+    "say": "shared-rules#linksChecklist.wording.review",
+    "file": "windows-app/Plantoir.Core/Assist/LinksChecklistWording.cs"
    }
   },
   "linksNotNow": {
@@ -344,175 +503,254 @@
    "mac": {
     "say": "shared-rules#linksChecklist.wording.notNow"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "say": "shared-rules#linksChecklist.wording.notNow",
+    "file": "windows-app/Plantoir.Core/Assist/LinksChecklistWording.cs"
+   }
   },
   "linksUsedByAClass": {
    "label": "Used by a class students can see",
    "mac": {
     "say": "shared-rules#linksChecklist.wording.fromAClassHeading"
    },
-   "windows": null
+   "windows": {
+    "label": "Used by a class students can see",
+    "say": "shared-rules#linksChecklist.wording.fromAClassHeading",
+    "file": "windows-app/Plantoir.Core/Assist/LinksChecklistWording.cs"
+   }
   },
   "linksFromOtherPages": {
    "label": "Linked from other pages students can see",
    "mac": {
     "say": "shared-rules#linksChecklist.wording.notReachedHeading"
    },
-   "windows": null
+   "windows": {
+    "label": "Linked from other pages students can see",
+    "say": "shared-rules#linksChecklist.wording.notReachedHeading",
+    "file": "windows-app/Plantoir.Core/Assist/LinksChecklistWording.cs"
+   }
   },
   "linksClassesNotYetPublished": {
    "label": "Classes not yet published",
    "mac": {
     "say": "shared-rules#linksChecklist.wording.classesHeading"
    },
-   "windows": null
+   "windows": {
+    "label": "Classes not yet published",
+    "say": "shared-rules#linksChecklist.wording.classesHeading",
+    "file": "windows-app/Plantoir.Core/Assist/LinksChecklistWording.cs"
+   }
   },
   "laterClassesTitle": {
    "label": "Deploy classes dated later?",
    "mac": {
     "say": "assist-wording#wording.laterClassesTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploy classes dated later?",
+    "say": "assist-wording#wording.laterClassesTitle",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.LaterClasses.cs"
+   }
   },
   "deployTicked": {
    "label": "Deploy Ticked",
    "mac": {
     "say": "assist-wording#wording.deployTickedButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploy Ticked",
+    "say": "assist-wording#wording.deployTickedButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.LaterClasses.cs"
+   }
   },
   "cannotDeployYet": {
    "label": "Cannot Deploy Yet",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Cannot Deploy Yet",
+    "file": "windows-app/Plantoir/Views/SectionDetailView.xaml.cs"
+   }
   },
   "openSettings": {
    "label": "Open Settings\u2026",
    "mac": {
     "say": "shared-rules#deployTokens.words.openSettingsButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Open Settings\u2026",
+    "say": "shared-rules#deployTokens.words.openSettingsButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
+   }
   },
   "showInFinder": {
    "label": "Show in Finder",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Show in File Explorer",
+    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml"
+   }
   },
   "scheduleADeploy": {
    "label": "Schedule a deploy",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/ScheduleDeploySheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Schedule a deploy",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "deployAt": {
    "label": "Deploy at",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/ScheduleDeploySheet.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "The dialog shows a day and a time to pick, with no label on either."
+   }
   },
   "scheduleButton": {
    "label": "Schedule",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/ScheduleDeploySheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Schedule",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "removeScheduledDeployQuestion": {
    "label": "Remove the scheduled deploy?",
    "mac": {
     "say": "shared-rules#scheduledDeployCancellation.removingOne.words.question"
    },
-   "windows": null
+   "windows": {
+    "none": "A scheduled deploy is removed without a question; Undo puts it back."
+   }
   },
   "removeScheduledDeployButton": {
    "label": "Remove",
    "mac": {
     "say": "shared-rules#scheduledDeployCancellation.removingOne.words.removeButton"
    },
-   "windows": null
+   "windows": {
+    "none": "A scheduled deploy is removed without a question; Undo puts it back."
+   }
   },
   "removeScheduledDeployCancel": {
    "label": "Cancel",
    "mac": {
     "say": "shared-rules#scheduledDeployCancellation.removingOne.words.cancelButton"
    },
-   "windows": null
+   "windows": {
+    "none": "A scheduled deploy is removed without a question; Undo puts it back."
+   }
   },
   "howLateSetting": {
    "label": "How late a scheduled deploy may still run",
    "mac": {
     "say": "shared-rules#scheduledDeployCancellation.wording.settingTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "How late a scheduled deploy may still run",
+    "say": "shared-rules#scheduledDeployCancellation.wording.settingTitle",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "typeOrPaste": {
    "label": "Type or paste",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Type or paste",
+    "file": "windows-app/Plantoir/Views/SectionScheduleDialog.cs"
+   }
   },
   "aFile": {
    "label": "A file",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "A file",
+    "file": "windows-app/Plantoir/Views/SectionScheduleDialog.cs"
+   }
   },
   "aGoogleSheet": {
    "label": "A Google Sheet",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "A Google Sheet",
+    "file": "windows-app/Plantoir/Views/SectionScheduleDialog.cs"
+   }
   },
   "chooseAFile": {
    "label": "Choose a File\u2026",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose a File\u2026",
+    "file": "windows-app/Plantoir/Views/SectionScheduleDialog.cs"
+   }
   },
   "whereTheseCameFrom": {
    "label": "Where these came from",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Where these came from",
+    "file": "windows-app/Plantoir/Views/SectionScheduleDialog.cs"
+   }
   },
   "readTheDates": {
    "label": "Read the Dates",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Read the Dates",
+    "file": "windows-app/Plantoir/Views/SectionScheduleDialog.cs"
+   }
   },
   "rememberTheseDates": {
    "label": "Remember These Dates",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Remember These Dates",
+    "file": "windows-app/Plantoir/Views/SectionScheduleDialog.cs"
+   }
   },
   "classDatesBack": {
    "label": "Back",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionScheduleSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "The dialog has no Back; it keeps the dates and what was read of them on one page."
+   }
   },
   "reDateButton": {
    "label": "Re-date",
    "mac": {
     "say": "assist-wording#wording.menuReDateButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Re-date",
+    "say": "assist-wording#wording.menuReDateButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "rollOverButton": {
    "label": "Roll Over",
@@ -521,7 +759,7 @@
    },
    "windows": {
     "label": "Roll Over",
-    "say": "assist-wording#wording.menuRollOverButton"
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
    }
   },
   "makeRoomButton": {
@@ -529,735 +767,1056 @@
    "mac": {
     "say": "assist-wording#wording.menuMakeRoomButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Make Room",
+    "say": "assist-wording#wording.menuMakeRoomButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "putTheseIntoDraft": {
    "label": "Put These into Draft",
    "mac": {
     "say": "shared-rules#startOfYear.wording.goButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Put These into Draft",
+    "say": "shared-rules#startOfYear.wording.goButton",
+    "file": "windows-app/Plantoir.Core/Assist/StartOfYear.cs"
+   }
   },
   "whyColumn": {
    "label": "Why",
    "mac": {
     "say": "shared-rules#startOfYear.wording.reasonColumn"
    },
-   "windows": null
+   "windows": {
+    "label": "Why",
+    "say": "shared-rules#startOfYear.wording.reasonColumn",
+    "file": "windows-app/Plantoir.Core/Assist/StartOfYear.cs"
+   }
   },
   "done": {
    "label": "Done",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/StartOfYearSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "OK",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "problemsTab": {
    "label": "Problems",
    "mac": {
     "wording": "SectionProblemsWording.tabProblems"
    },
-   "windows": null
+   "windows": {
+    "label": "Problems",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "printingPart": {
    "label": "Printing",
    "mac": {
     "wording": "CourseSettingsWording.printingHeader"
    },
-   "windows": null
+   "windows": {
+    "label": "Printing",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "printingSchoolName": {
    "label": "School name",
    "mac": {
     "wording": "CourseSettingsWording.printingSchoolName"
    },
-   "windows": null
+   "windows": {
+    "label": "School name",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "printingBlanks": {
    "label": "Blanks to fill in",
    "mac": {
     "wording": "CourseSettingsWording.printingBlanks"
    },
-   "windows": null
+   "windows": {
+    "label": "Blanks to fill in",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "printingSchoolNamePrints": {
    "label": "School name prints",
    "mac": {
     "wording": "CourseSettingsWording.printingSchoolNameGoes"
    },
-   "windows": null
+   "windows": {
+    "label": "School name prints",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "printingCourseCodePrints": {
    "label": "Course code prints",
    "mac": {
     "wording": "CourseSettingsWording.printingCourseCodeGoes"
    },
-   "windows": null
+   "windows": {
+    "label": "Course code prints",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "printButton": {
    "label": "Print",
    "mac": {
     "say": "shared-rules#printablePages.words.print"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#printablePages.words.print"
+   }
   },
   "printPaper": {
    "label": "Paper",
    "mac": {
     "say": "shared-rules#printablePages.words.paper"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#printablePages.words.paper"
+   }
   },
   "printPortrait": {
    "label": "Portrait",
    "mac": {
     "say": "shared-rules#printablePages.words.portrait"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#printablePages.words.portrait"
+   }
   },
   "printLandscape": {
    "label": "Landscape",
    "mac": {
     "say": "shared-rules#printablePages.words.landscape"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#printablePages.words.landscape"
+   }
   },
   "printQuestionsOnly": {
    "label": "Questions only",
    "mac": {
     "say": "shared-rules#printablePages.words.questionsOnly"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#printablePages.words.questionsOnly"
+   }
   },
   "printAnswersOnly": {
    "label": "Answers only",
    "mac": {
     "say": "shared-rules#printablePages.words.answersOnly"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#printablePages.words.answersOnly"
+   }
   },
   "printBoth": {
    "label": "Both",
    "mac": {
     "say": "shared-rules#printablePages.words.both"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#printablePages.words.both"
+   }
   },
   "contentStructurePart": {
    "label": "Content Structure",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Content Structure",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "curriculumFolders": {
    "label": "Curriculum folders",
    "mac": {
     "wording": "CurriculumFoldersOffer.label"
    },
-   "windows": null
+   "windows": {
+    "label": "Curriculum folders",
+    "file": "windows-app/Plantoir.Core/Models/CurriculumFoldersOffer.cs"
+   }
   },
   "obsidianPane": {
    "label": "Obsidian",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.paneTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Obsidian",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.paneTitle",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsSetting": {
    "label": "Add the add-ons that draw diagrams and graphs to courses that have them",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.settingLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Add the add-ons that draw diagrams and graphs to courses that have them",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.settingLabel",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsOfferTitle": {
    "label": "Show diagrams and graphs in Obsidian too?",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.offerTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Show diagrams and graphs in Obsidian too?",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.offerTitle",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsAddThem": {
    "label": "Add Them",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.offerAdd"
    },
-   "windows": null
+   "windows": {
+    "label": "Add Them",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.offerAdd",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsCloseObsidianAndAddThem": {
    "label": "Close Obsidian and Add Them",
    "mac": {
     "say": "shared-rules#obsidianNeverClosedUnasked.wording.offerAddClosingObsidian"
    },
-   "windows": null
+   "windows": {
+    "label": "Close Obsidian and Add Them",
+    "say": "shared-rules#obsidianNeverClosedUnasked.wording.offerAddClosingObsidian",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianClosingQuestion.cs"
+   }
   },
   "obsidianCloseAndOpen": {
    "label": "Close Obsidian and Open",
    "mac": {
     "say": "shared-rules#obsidianNeverClosedUnasked.wording.closeAndOpen"
    },
-   "windows": null
+   "windows": {
+    "label": "Close Obsidian and Open",
+    "say": "shared-rules#obsidianNeverClosedUnasked.wording.closeAndOpen",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianClosingQuestion.cs"
+   }
   },
   "obsidianClosingCancel": {
    "label": "Cancel",
    "mac": {
     "say": "shared-rules#obsidianNeverClosedUnasked.wording.cancel"
    },
-   "windows": null
+   "windows": {
+    "label": "Cancel",
+    "say": "shared-rules#obsidianNeverClosedUnasked.wording.cancel",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianClosingQuestion.cs"
+   }
   },
   "addOnsNotNow": {
    "label": "Not Now",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.offerNotNow"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.offerNotNow",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsDontAskAgain": {
    "label": "Don't ask again",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.dontAskAgain"
    },
-   "windows": null
+   "windows": {
+    "label": "Don't ask again",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.dontAskAgain",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsCloses": {
    "label": "Closes",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.closesLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Closes",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.closesLabel",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsOpensAgain": {
    "label": "Opens again",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.opensAgainLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Opens again",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.opensAgainLabel",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsKept": {
    "label": "Kept",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.keptLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Kept",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.keptLabel",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsReopenTitle": {
    "label": "Reopen Obsidian to show diagrams and graphs?",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.reopenTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Reopen Obsidian to show diagrams and graphs?",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.reopenTitle",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsReopen": {
    "label": "Close and Reopen Obsidian",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.reopen"
    },
-   "windows": null
+   "windows": {
+    "label": "Close and Reopen Obsidian",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.reopen",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "addOnsLater": {
    "label": "Not Now",
    "mac": {
     "say": "shared-rules#obsidianAddOnsForFigures.wording.later"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "say": "shared-rules#obsidianAddOnsForFigures.wording.later",
+    "file": "windows-app/Plantoir.Core/Models/ObsidianFigureAddOnsOffer.cs"
+   }
   },
   "codeRun": {
    "label": "Run",
    "mac": {
     "say": "shared-rules#codeRunnerBlocks.words.run"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#codeRunnerBlocks.words.run"
+   }
   },
   "codeStop": {
    "label": "Stop",
    "mac": {
     "say": "shared-rules#codeRunnerBlocks.words.stop"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#codeRunnerBlocks.words.stop"
+   }
   },
   "codeReset": {
    "label": "Reset",
    "mac": {
     "say": "shared-rules#codeRunnerBlocks.words.reset"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#codeRunnerBlocks.words.reset"
+   }
   },
   "codeOutput": {
    "label": "Output",
    "mac": {
     "say": "shared-rules#codeRunnerBlocks.words.outputLabel"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#codeRunnerBlocks.words.outputLabel"
+   }
   },
   "quizCheck": {
    "label": "Check",
    "mac": {
     "say": "shared-rules#quizCallouts.words.site.check"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#quizCallouts.words.site.check"
+   }
   },
   "quizShowAnswer": {
    "label": "Show answer",
    "mac": {
     "say": "shared-rules#quizCallouts.words.site.showAnswer"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#quizCallouts.words.site.showAnswer"
+   }
   },
   "myProgressTitle": {
    "label": "My Progress",
    "mac": {
     "say": "shared-rules#myProgress.words.title"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#myProgress.words.title"
+   }
   },
   "coverageTab": {
    "label": "Coverage",
    "mac": {
     "say": "shared-rules#coverageTab.tab.words.tabCoverage"
    },
-   "windows": null
+   "windows": {
+    "label": "Coverage",
+    "say": "shared-rules#coverageTab.tab.words.tabCoverage",
+    "file": "windows-app/Plantoir.Core/Models/CoverageTab.cs"
+   }
   },
   "makeTheMap": {
    "label": "Make the Map",
    "mac": {
     "say": "shared-rules#coverageTab.tab.words.makeTheMap"
    },
-   "windows": null
+   "windows": {
+    "label": "Make the Map",
+    "say": "shared-rules#coverageTab.tab.words.makeTheMap",
+    "file": "windows-app/Plantoir.Core/Models/CoverageTab.cs"
+   }
   },
   "makeTheMapAgain": {
    "label": "Make the Map Again",
    "mac": {
     "say": "shared-rules#coverageTab.tab.words.makeTheMapAgain"
    },
-   "windows": null
+   "windows": {
+    "label": "Make the Map Again",
+    "say": "shared-rules#coverageTab.tab.words.makeTheMapAgain",
+    "file": "windows-app/Plantoir.Core/Models/CoverageTab.cs"
+   }
   },
   "coverageHeading": {
    "label": "Coverage if every page were published",
    "mac": {
     "say": "shared-rules#coverageTab.pageWords.heading"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#coverageTab.pageWords.heading"
+   }
   },
   "coverageEmptyTitle": {
    "label": "No Coverage Map Yet",
    "mac": {
     "say": "shared-rules#coverageTab.tab.words.emptyTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "No Coverage Map Yet",
+    "say": "shared-rules#coverageTab.tab.words.emptyTitle",
+    "file": "windows-app/Plantoir.Core/Models/CoverageTab.cs"
+   }
   },
   "includeCoverageMap": {
    "label": "Include the curriculum coverage map",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Include the curriculum coverage map",
+    "file": "windows-app/Plantoir.Core/Models/SpecialNames.cs"
+   }
   },
   "newCourseSheetBasicsPart": {
    "label": "Basics",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Basics",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetProvince": {
    "label": "Province",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Province",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetProvinceOntario": {
    "label": "Ontario",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Ontario",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetProvinceBritishColumbia": {
    "label": "British Columbia",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "British Columbia",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetCourseCode": {
    "label": "Course code",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Course code",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetCourseName": {
    "label": "Course name",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Course name",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetThisIsAClub": {
    "label": "This is a club",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "This is a club",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetTimetableSectionNumbers": {
    "label": "Timetable section numbers",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Timetable section numbers",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetKeepThisCourseForReference": {
    "label": "Keep this course for reference",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Keep this course for reference",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceCreation.cs"
+   }
   },
   "newCourseSheetStartingContentPart": {
    "label": "Starting Content",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Starting Content",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetPrePopulateWithExampleContent": {
    "label": "Pre-populate course with example content",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Pre-populate course with example content",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "includeTheCurriculumCoverageMap": {
    "label": "Include the curriculum coverage map",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Include the curriculum coverage map",
+    "file": "windows-app/Plantoir.Core/Models/SpecialNames.cs"
+   }
   },
   "explainTheMapOnThePage": {
    "label": "Explain the map on the page",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Explain the map on the page",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "newCourseSheetAppearancePart": {
    "label": "Appearance",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Appearance",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetBehaviourPart": {
    "label": "Behaviour",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Behaviour",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetUnitsPart": {
    "label": "Units",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Units",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetMeetingsPart": {
    "label": "Meetings",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Meetings",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetDeployingPart": {
    "label": "Deploying",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploying",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetStructurePart": {
    "label": "Structure",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Structure",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetUseGroveSpecificTerminology": {
    "label": "Use Grove-specific terminology",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Use Grove-specific terminology",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetFoldersAndFiles": {
    "label": "Folders and files",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Folders and files",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetFooterPart": {
    "label": "Footer",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Footer",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetAdvanced": {
    "label": "Advanced",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "New Course has no fold-down of that name; Language and region is a row of its first part."
+   }
   },
   "newCourseSheetCreateCourse": {
    "label": "Create Course",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Create Course",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetCreateClub": {
    "label": "Create Club",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Create Club",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetClubShortLabel": {
    "label": "Short label",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Short label",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
+   }
   },
   "newCourseSheetClubCode": {
    "label": "Club code",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Club code",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetClubName": {
    "label": "Club name",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Club name",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetFolderForMeetingPages": {
    "label": "Folder for meeting pages",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Folder for meeting pages",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetFrontPageHeading": {
    "label": "Front page heading",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Front page heading",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "newCourseSheetPagesAreNamed": {
    "label": "Pages are named",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Pages are named",
+    "file": "windows-app/Plantoir.Core/Models/WizardWording.cs"
+   }
   },
   "sidebarFoldersExpandWhenClicking": {
    "label": "Sidebar folders expand when clicking",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Sidebar folders expand when clicking",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sidebarFoldersExpandChevronOrFolderName": {
    "label": "Chevron or folder name",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Chevron or folder name",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sidebarFoldersExpandChevronOnly": {
    "label": "Chevron only (name opens the folder)",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Chevron only (name opens the folder)",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "showPageReadTimeEstimatesToStudents": {
    "label": "Show page read-time estimates to students",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Show page read-time estimates to students",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "foldersWhoseWorkCountsForMarks": {
    "label": "Folders whose work counts for marks",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/GradedFolderWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Folders whose work counts for marks",
+    "file": "windows-app/Plantoir.Core/Models/GradedFolderRule.cs"
+   }
   },
   "languageAndRegion": {
    "label": "Language and region",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/CourseSettingsWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Language and region",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "perSectionFoldersList": {
    "label": "Per-section folders",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Per-section folders",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "perSectionFilesList": {
    "label": "Per-section files",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Per-section files",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "addSectionSheetSectionNumber": {
    "label": "Section number:",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Section number:",
+    "file": "windows-app/Plantoir/Views/AddSectionDialog.cs"
+   }
   },
   "addSectionSheetAddSectionButton": {
    "label": "Add Section",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/AddSectionSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Add Section",
+    "file": "windows-app/Plantoir/Views/AddSectionDialog.cs"
+   }
   },
   "courseSettingsOverallPart": {
    "label": "Settings \u2014 Overall",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Settings \u2014 Overall",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "courseSettingsCourseName": {
    "label": "Course name",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Course name",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "courseSettingsClassPagesPart": {
    "label": "Class Pages",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "There is no part of that name; the locked rows are in the first part of the settings."
+   }
   },
   "courseSettingsFooterPart": {
    "label": "Footer",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Footer",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "courseSettingsPrintingPart": {
    "label": "Printing",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/CourseSettingsWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Printing",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "courseSettingsContentStructurePart": {
    "label": "Content Structure",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Content Structure",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "courseSettingsMarksPart": {
    "label": "Marks",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Marks",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "courseSettingsSidebarVisibilityPart": {
    "label": "Sidebar Visibility",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Sidebar Visibility",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sidebarVisibilityHideColumn": {
    "label": "Hide",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/SidebarVisibilityTableView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Hide",
+    "file": "windows-app/Plantoir/Views/FormBuilders.cs"
+   }
   },
   "sidebarVisibilityExpandableColumn": {
    "label": "Expandable",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/SidebarVisibilityTableView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Expandable",
+    "file": "windows-app/Plantoir/Views/FormBuilders.cs"
+   }
   },
   "sidebarVisibilityFolderOrFileColumn": {
    "label": "Folder or file",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/SidebarVisibilityTableView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Folder or file",
+    "file": "windows-app/Plantoir/Views/FormBuilders.cs"
+   }
   },
   "courseSettingsPreviewAgain": {
    "label": "Preview",
    "mac": {
     "say": "shared-rules#specialNames.settingsSavedWhilePreviewing.button"
    },
-   "windows": null
+   "windows": {
+    "label": "Preview",
+    "say": "shared-rules#specialNames.settingsSavedWhilePreviewing.button",
+    "file": "windows-app/Plantoir.Core/Models/SavedSettings.cs"
+   }
   },
   "courseSettingsSharedFoldersAllSections": {
    "label": "Shared folders (all sections)",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Shared folders (all sections)",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "courseSettingsSharedFilesAllSections": {
    "label": "Shared files (all sections)",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Shared files (all sections)",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "courseDetailSettingsTab": {
    "label": "Settings",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/PlanningTab.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Settings",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "courseDetailPlanningTab": {
    "label": "Planning",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/PlanningTab.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Planning",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "sectionSettingsHeaderEmoji": {
    "label": "Header emoji",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/SectionSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Header emoji",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "courseSettingsSectionSettingsPart": {
    "label": "Section Settings",
@@ -1266,7 +1825,8 @@
    },
    "windows": {
     "label": "Section Settings",
-    "say": "shared-rules#courseSettingsWording.sectionSettingsHeader"
+    "say": "shared-rules#courseSettingsWording.sectionSettingsHeader",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
   "sectionSettingsFor": {
@@ -1276,7 +1836,8 @@
    },
    "windows": {
     "label": "Settings for",
-    "say": "shared-rules#courseSettingsWording.settingsForLabel"
+    "say": "shared-rules#courseSettingsWording.settingsForLabel",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
   "sectionSettingsColourScheme": {
@@ -1284,259 +1845,376 @@
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/ColourSchemePickerView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Colour scheme",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sectionSettingsHeaderAndBodyFonts": {
    "label": "Header & body fonts",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/FontChoiceEditorView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Header & body fonts",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sectionSettingsCodeFont": {
    "label": "Code font",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/FontChoiceEditorView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Code font",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sectionSettingsShowSectionMarker": {
    "label": "Show section marker in the site title",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/SectionSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Show section marker in the site title",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sectionSettingsShowTheGrade": {
    "label": "Show the grade in the site title",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/SectionSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Show the grade in the site title",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sectionSettingsAdvanced": {
    "label": "Advanced",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/SectionSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Advanced",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sectionSettingsCustomDomain": {
    "label": "Custom domain",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/SectionSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Custom domain",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "folderListAddButton": {
    "label": "Add",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Add",
+    "file": "windows-app/Plantoir/Views/FormBuilders.cs"
+   }
   },
   "folderListRenameMenuItem": {
    "label": "Rename\u2026",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "A folder list has no right-click menu."
+   }
   },
   "folderRenameSheetNewName": {
    "label": "New name",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "New name",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "folderRenameSheetRenameButton": {
    "label": "Rename",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Rename",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "folderListRemove": {
    "label": "Remove",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/StringListEditorView.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "A folder list has no right-click menu."
+   }
   },
   "specialFoldersLink": {
    "label": "What else does Plantoir use my folders for?",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.openedBy"
    },
-   "windows": null
+   "windows": {
+    "label": "What else does Plantoir use my folders for?",
+    "say": "shared-rules#specialFoldersHelp.openedBy",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "specialFoldersSheetTitle": {
    "label": "Folders Plantoir uses",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.title"
    },
-   "windows": null
+   "windows": {
+    "label": "Folders Plantoir uses",
+    "say": "shared-rules#specialFoldersHelp.title",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "specialFoldersRowLessons": {
    "label": "Your lessons",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.rows[0].what"
    },
-   "windows": null
+   "windows": {
+    "label": "Your lessons",
+    "say": "shared-rules#specialFoldersHelp.rows[0].what",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "specialFoldersRowCurriculum": {
    "label": "Your curriculum expectations",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.rows[1].what"
    },
-   "windows": null
+   "windows": {
+    "label": "Your curriculum expectations",
+    "say": "shared-rules#specialFoldersHelp.rows[1].what",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "specialFoldersRowMarks": {
    "label": "Work that counts for marks",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.rows[2].what"
    },
-   "windows": null
+   "windows": {
+    "label": "Work that counts for marks",
+    "say": "shared-rules#specialFoldersHelp.rows[2].what",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "specialFoldersRowMedia": {
    "label": "Images and files you add to pages",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.rows[3].what"
    },
-   "windows": null
+   "windows": {
+    "label": "Images and files you add to pages",
+    "say": "shared-rules#specialFoldersHelp.rows[3].what",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "specialFoldersRowFolderPage": {
    "label": "The page a folder opens on",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.rows[4].what"
    },
-   "windows": null
+   "windows": {
+    "label": "The page a folder opens on",
+    "say": "shared-rules#specialFoldersHelp.rows[4].what",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "specialFoldersRowKeyLinks": {
    "label": "The shortcuts in your sidebar",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.rows[5].what"
    },
-   "windows": null
+   "windows": {
+    "label": "The shortcuts in your sidebar",
+    "say": "shared-rules#specialFoldersHelp.rows[5].what",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "specialFoldersRowWrittenForYou": {
    "label": "Written for you, every time you build",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.rows[6].what"
    },
-   "windows": null
+   "windows": {
+    "label": "Written for you, every time you build",
+    "say": "shared-rules#specialFoldersHelp.rows[6].what",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "unitWordRenameSheetRenameButton": {
    "label": "Rename",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/UnitWordRenameSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Rename",
+    "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
+   }
   },
   "sidebarRenameMenuItem": {
    "label": "Rename",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Rename",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "renameCourseCloseObsidianAndRename": {
    "label": "Close Obsidian and Rename",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Close Obsidian and Rename",
+    "file": "windows-app/Plantoir.Core/Undo/RenameCourseObsidianQuestion.cs"
+   }
   },
   "renameCourseCouldNotRename": {
    "label": "Could not rename",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Could not rename course",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "sidebarArchived": {
    "label": "Archived",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Archived",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "workingFolderPickerTitle": {
    "label": "Choose Your Working Folder",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/WorkspacePickerView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose Your Working Folder",
+    "file": "windows-app/Plantoir/Views/WorkspacePickerView.xaml"
+   }
   },
   "workingFolderPickerChooseFolder": {
    "label": "Choose Folder\u2026",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/WorkspacePickerView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose Folder\u2026",
+    "file": "windows-app/Plantoir/Views/WorkspacePickerView.xaml"
+   }
   },
   "workingFolderPickerSetUpThisFolder": {
    "label": "Set Up This Folder",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/WorkspacePickerView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Set Up This Folder",
+    "file": "windows-app/Plantoir/Views/WorkspacePickerView.xaml"
+   }
   },
   "openWorkingFolderPanelOpenButton": {
    "label": "Open",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/FileCommands.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "The button is Windows' own, in its folder picker; Plantoir gives it no words."
+   }
   },
   "deployingPartDeployTo": {
    "label": "Deploy to",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploy to",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
   },
   "deployToCloudflarePages": {
    "label": "Cloudflare Pages",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Cloudflare Pages",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
   },
   "deployToNetlify": {
    "label": "Netlify",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Netlify",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
   },
   "deployToAFolderOnThisMac": {
    "label": "A folder on this Mac",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "A folder on this PC",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
   },
   "deployingPartAlsoDeployTo": {
    "label": "Also deploy to, for redundancy",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Also deploy to, for redundancy",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
   },
   "deployingPartFolderField": {
    "label": "Folder",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Folder",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
   },
   "deployingPartChooseFolderButton": {
    "label": "Choose\u2026",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose\u2026",
+    "file": "windows-app/Plantoir/Views/PublishingChoiceView.cs"
+   }
   },
   "deployingPartAccountIDNotSetYet": {
    "label": "Not set up",
@@ -1544,7 +2222,9 @@
     "say": "shared-rules#deployTokens.accountRow.notSetUp"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.accountRow.notSetUp"
+    "label": "Not set up",
+    "say": "shared-rules#deployTokens.accountRow.notSetUp",
+    "file": "windows-app/Plantoir.Core/Models/DeployAccountWording.cs"
    }
   },
   "plantoirSettingsDeployingPane": {
@@ -1552,7 +2232,10 @@
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/PlantoirSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploying",
+    "file": "windows-app/Plantoir/Views/SettingsWindow.cs"
+   }
   },
   "deployTokensNetlifySection": {
    "label": "Netlify",
@@ -1560,7 +2243,9 @@
     "say": "shared-rules#deployTokens.words.sectionHeaderNetlify"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.sectionHeaderNetlify"
+    "label": "Netlify",
+    "say": "shared-rules#deployTokens.words.sectionHeaderNetlify",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensChangeToken": {
@@ -1569,7 +2254,9 @@
     "say": "shared-rules#deployTokens.words.changeButton"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.changeButton"
+    "label": "Change Token\u2026",
+    "say": "shared-rules#deployTokens.words.changeButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensRemoveToken": {
@@ -1578,7 +2265,9 @@
     "say": "shared-rules#deployTokens.words.removeButton"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.removeButton"
+    "label": "Remove Token",
+    "say": "shared-rules#deployTokens.words.removeButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensCheckAgain": {
@@ -1587,7 +2276,9 @@
     "say": "shared-rules#deployTokens.words.checkAgainButton"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.checkAgainButton"
+    "label": "Check Again",
+    "say": "shared-rules#deployTokens.words.checkAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensAddToken": {
@@ -1596,7 +2287,9 @@
     "say": "shared-rules#deployTokens.words.addButton"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.addButton"
+    "label": "Add Token\u2026",
+    "say": "shared-rules#deployTokens.words.addButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensTokenRow": {
@@ -1605,7 +2298,9 @@
     "say": "shared-rules#deployTokens.words.tokenLabel"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.tokenLabel"
+    "label": "Token",
+    "say": "shared-rules#deployTokens.words.tokenLabel",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensTryAgain": {
@@ -1614,7 +2309,9 @@
     "say": "shared-rules#deployTokens.words.tryAgainButton"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.tryAgainButton"
+    "label": "Try Again",
+    "say": "shared-rules#deployTokens.words.tryAgainButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployingPartAccountRow": {
@@ -1623,7 +2320,9 @@
     "say": "shared-rules#deployTokens.accountRow.label"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.accountRow.label"
+    "label": "Account",
+    "say": "shared-rules#deployTokens.accountRow.label",
+    "file": "windows-app/Plantoir.Core/Models/DeployAccountWording.cs"
    }
   },
   "folderNotOpenedShowInFinder": {
@@ -1631,14 +2330,22 @@
    "mac": {
     "say": "shared-rules#folderNotOpened.words.showInFileManager.mac"
    },
-   "windows": null
+   "windows": {
+    "label": "Show in File Explorer",
+    "say": "shared-rules#folderNotOpened.words.showInFileManager.windows",
+    "file": "windows-app/Plantoir.Core/Models/CourseFolderNotOpened.cs"
+   }
   },
   "rollOverAddressWord": {
    "label": "A short word to tell the new website from the old one",
    "mac": {
     "say": "assist-wording#wording.menuRollOverWordLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "A short word to tell the new website from the old one",
+    "say": "assist-wording#wording.menuRollOverWordLabel",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "customAddressNotValidButton": {
    "label": "Open Course Settings",
@@ -1646,7 +2353,9 @@
     "say": "shared-rules#deployTokens.customAddressNotValid.button"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.customAddressNotValid.button"
+    "label": "Open Course Settings",
+    "say": "shared-rules#deployTokens.customAddressNotValid.button",
+    "file": "windows-app/Plantoir.Core/Models/DeployAccountWording.cs"
    }
   },
   "deployTokensCheckAndSave": {
@@ -1655,7 +2364,9 @@
     "say": "shared-rules#deployTokens.words.changeConfirm"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.changeConfirm"
+    "label": "Save",
+    "say": "shared-rules#deployTokens.words.changeConfirm",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensKeepMyOldToken": {
@@ -1664,7 +2375,9 @@
     "say": "shared-rules#deployTokens.words.cancelButton"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.cancelButton"
+    "label": "Cancel",
+    "say": "shared-rules#deployTokens.words.cancelButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensUseTheNewToken": {
@@ -1673,7 +2386,9 @@
     "say": "shared-rules#deployTokens.words.useNewToken"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.useNewToken"
+    "label": "Use the New Token",
+    "say": "shared-rules#deployTokens.words.useNewToken",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokensRemoveConfirm": {
@@ -1682,7 +2397,9 @@
     "say": "shared-rules#deployTokens.words.removeConfirm"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.removeConfirm"
+    "label": "Remove",
+    "say": "shared-rules#deployTokens.words.removeConfirm",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "deployTokenEndOpenSettings": {
@@ -1691,7 +2408,9 @@
     "say": "shared-rules#deployTokens.words.openSettingsButton"
    },
    "windows": {
-    "say": "shared-rules#deployTokens.words.openSettingsButton"
+    "label": "Open Settings\u2026",
+    "say": "shared-rules#deployTokens.words.openSettingsButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployTokenWording.cs"
    }
   },
   "plantoirSettingsCloudflareAccountID": {
@@ -1699,21 +2418,29 @@
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Account ID",
+    "file": "windows-app/Plantoir/Views/DeployingSettingsPane.cs"
+   }
   },
   "plantoirSettingsWhereDoIFindThis": {
    "label": "Where do I find this?",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Where do I find this?",
+    "file": "windows-app/Plantoir/Views/DeployingSettingsPane.cs"
+   }
   },
   "accountIDHelpSheetUseThisID": {
    "label": "Use This ID",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "The steps fold down in the Deploying pane, whose own field takes the ID."
+   }
   },
   "connectToCloudflareSheetTokenField": {
    "label": "Cloudflare token",
@@ -1721,7 +2448,9 @@
     "say": "app-rules#credentialRequests.requests[1].fieldLabel"
    },
    "windows": {
-    "say": "app-rules#credentialRequests.requests[1].fieldLabel"
+    "label": "Cloudflare token",
+    "say": "app-rules#credentialRequests.requests[1].fieldLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
    }
   },
   "connectToCloudflareSheetLink": {
@@ -1730,7 +2459,9 @@
     "say": "app-rules#credentialRequests.requests[1].linkTitle"
    },
    "windows": {
-    "say": "app-rules#credentialRequests.requests[1].linkTitle"
+    "label": "Open Cloudflare\u2019s API tokens page",
+    "say": "app-rules#credentialRequests.requests[1].linkTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
    }
   },
   "connectToNetlifySheetTokenField": {
@@ -1739,7 +2470,9 @@
     "say": "app-rules#credentialRequests.requests[0].fieldLabel"
    },
    "windows": {
-    "say": "app-rules#credentialRequests.requests[0].fieldLabel"
+    "label": "Netlify token",
+    "say": "app-rules#credentialRequests.requests[0].fieldLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
    }
   },
   "connectToNetlifySheetLink": {
@@ -1748,7 +2481,9 @@
     "say": "app-rules#credentialRequests.requests[0].linkTitle"
    },
    "windows": {
-    "say": "app-rules#credentialRequests.requests[0].linkTitle"
+    "label": "Open Netlify\u2019s access tokens page",
+    "say": "app-rules#credentialRequests.requests[0].linkTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
    }
   },
   "accountIDHelpSheetTitle": {
@@ -1756,525 +2491,774 @@
    "mac": {
     "say": "app-rules#credentialRequests.requests[3].title"
    },
-   "windows": null
+   "windows": {
+    "none": "The steps fold down in the Deploying pane; no dialog opens."
+   }
   },
   "teacherSurnameSheetTitle": {
    "label": "Teacher Surname",
    "mac": {
     "say": "app-rules#credentialRequests.requests[4].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Teacher Surname",
+    "say": "app-rules#credentialRequests.requests[4].title",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
   },
   "teacherSurnameSheetSurnameField": {
    "label": "Surname",
    "mac": {
     "say": "app-rules#credentialRequests.requests[4].fieldLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Surname",
+    "say": "app-rules#credentialRequests.requests[4].fieldLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
   },
   "websiteAddressSheetTitle": {
    "label": "Choose a Website Address",
    "mac": {
     "say": "app-rules#credentialRequests.requests[5].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose a Website Address",
+    "say": "app-rules#credentialRequests.requests[5].title",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
   },
   "websiteAddressSheetAddressField": {
    "label": "Website address",
    "mac": {
     "say": "app-rules#credentialRequests.requests[5].fieldLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Website address",
+    "say": "app-rules#credentialRequests.requests[5].fieldLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
   },
   "websiteAddressTakenSheetTitle": {
    "label": "Website Address Already Taken",
    "mac": {
     "say": "app-rules#credentialRequests.requests[6].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Website Address Already Taken",
+    "say": "app-rules#credentialRequests.requests[6].title",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
   },
   "credentialSheetContinueButton": {
    "label": "Continue",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Console/CredentialRequestSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Continue",
+    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml.cs"
+   }
   },
   "keepACopySheetSchoolYearPopUp": {
    "label": "School year",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/KeepACopyForReferenceSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "School year",
+    "file": "windows-app/Plantoir/Views/SidebarPane.Reference.cs"
+   }
   },
   "keepACopySheetFolderNameField": {
    "label": "Folder name",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/KeepACopyForReferenceSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Folder name",
+    "file": "windows-app/Plantoir/Views/SidebarPane.Reference.cs"
+   }
   },
   "keepACopySheetKeepACopyButton": {
    "label": "Keep a Copy",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/KeepACopyForReferenceSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Keep a Copy",
+    "file": "windows-app/Plantoir/Views/SidebarPane.Reference.cs"
+   }
   },
   "referenceShelfSchoolYearOther": {
    "label": "Other",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/SchoolYear.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Other",
+    "file": "windows-app/Plantoir.Core/Models/SchoolYear.cs"
+   }
   },
   "setSchoolYearSheetSchoolYearPopUp": {
    "label": "School year",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/SetSchoolYearSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "School year",
+    "file": "windows-app/Plantoir/Views/SidebarPane.Reference.cs"
+   }
   },
   "setSchoolYearSheetSetSchoolYearButton": {
    "label": "Set School Year",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/SetSchoolYearSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Save",
+    "file": "windows-app/Plantoir/Views/SidebarPane.Reference.cs"
+   }
   },
   "importForReferenceSheetTitle": {
    "label": "Import courses for reference",
    "mac": {
     "wording": "ReferenceImportWording.title"
    },
-   "windows": null
+   "windows": {
+    "label": "Import courses for reference",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceImport.cs"
+   }
   },
   "importForReferenceSheetSchoolYearPopUp": {
    "label": "School year",
    "mac": {
     "wording": "ReferenceImportWording.schoolYearLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "School year",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceImport.cs"
+   }
   },
   "importForReferenceSheetImportButton": {
    "label": "Import",
    "mac": {
     "wording": "ReferenceImportWording.importButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Import",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceImport.cs"
+   }
   },
   "importForReferenceSheetStopButton": {
    "label": "Stop",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/ImportCoursesForReferenceSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Stop",
+    "file": "windows-app/Plantoir/Views/SidebarPane.Reference.cs"
+   }
   },
   "importForReferenceSheetImportedTitle": {
    "label": "Imported",
    "mac": {
     "wording": "ReferenceImportWording.doneTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Imported",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceImport.cs"
+   }
   },
   "importForReferenceSheetChooseSharedFolderButton": {
    "label": "Choose Shared Folder\u2026",
    "mac": {
     "wording": "ReferenceImportWording.olderLayoutChooseSharedButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Import does not read a folder arranged in the older way, so it never asks for the shared pages."
+   }
   },
   "sidebarRowImportForReferenceMenuItem": {
    "label": "Import for Reference\u2026",
    "mac": {
     "wording": "ReferenceImportWording.importForReferenceMenuItem"
    },
-   "windows": null
+   "windows": {
+    "label": "Import for Reference\u2026",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceImport.cs"
+   }
   },
   "newCourseSheetCreateReferenceCourseButton": {
    "label": "Create Reference Course",
    "mac": {
     "wording": "ReferenceCreationWording.createButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Create Reference Course",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceCreation.cs"
+   }
   },
   "copyAPageSheetPageLabel": {
    "label": "Page",
    "mac": {
     "wording": "CopyPageWording.whichPage"
    },
-   "windows": null
+   "windows": {
+    "label": "Page",
+    "file": "windows-app/Plantoir.Core/Models/CopyPageWording.cs"
+   }
   },
   "copyAPageSheetSearchField": {
    "label": "Search",
    "mac": {
     "wording": "CopyPageWording.pagePickerPrompt"
    },
-   "windows": null
+   "windows": {
+    "label": "Search",
+    "file": "windows-app/Plantoir.Core/Models/CopyPageWording.cs"
+   }
   },
   "copyAPageSheetCopyIntoPopUp": {
    "label": "Copy into",
    "mac": {
     "wording": "CopyPageWording.whichCourse"
    },
-   "windows": null
+   "windows": {
+    "label": "Copy into",
+    "file": "windows-app/Plantoir.Core/Models/CopyPageWording.cs"
+   }
   },
   "copyAPageSheetFolderPopUp": {
    "label": "Folder",
    "mac": {
     "wording": "CopyPageWording.whichFolder"
    },
-   "windows": null
+   "windows": {
+    "label": "Folder",
+    "file": "windows-app/Plantoir.Core/Models/CopyPageWording.cs"
+   }
   },
   "copyAPageSheetAlsoCopyLinkedPages": {
    "label": "Also copy the pages this page links to",
    "mac": {
     "wording": "CopyPageWording.alsoCopyLinkedPages"
    },
-   "windows": null
+   "windows": {
+    "label": "Also copy the pages this page links to",
+    "file": "windows-app/Plantoir.Core/Models/CopyPageWording.cs"
+   }
   },
   "copyAPageSheetCopyButton": {
    "label": "Copy",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Copy",
+    "file": "windows-app/Plantoir/Views/CopyAPageDialog.cs"
+   }
   },
   "copyAPageSheetCopyAnotherButton": {
    "label": "Copy another",
    "mac": {
     "wording": "CopyPageWording.copyAnother"
    },
-   "windows": null
+   "windows": {
+    "label": "Copy another",
+    "file": "windows-app/Plantoir.Core/Models/CopyPageWording.cs"
+   }
   },
   "copyAPageSheetDoneButton": {
    "label": "Done",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/CopyPage/CopyPageSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Done",
+    "file": "windows-app/Plantoir/Views/CopyAPageDialog.cs"
+   }
   },
   "referenceShelfActionsButton": {
    "label": "Reference Courses Actions",
    "mac": {
     "wording": "ReferenceGroupWording.headingMenuLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Reference Courses Actions",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceShelfNewReferenceCourseMenuItem": {
    "label": "New Reference Course\u2026",
    "mac": {
     "wording": "ReferenceCreationWording.newReferenceCourseMenuItem"
    },
-   "windows": null
+   "windows": {
+    "label": "New Reference Course\u2026",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceCreation.cs"
+   }
   },
   "referenceShelfNewGroupMenuItem": {
    "label": "New Group\u2026",
    "mac": {
     "wording": "ReferenceGroupWording.newGroupMenuItem"
    },
-   "windows": null
+   "windows": {
+    "label": "New Group\u2026",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceGroupSheetNewGroupTitle": {
    "label": "New Group",
    "mac": {
     "wording": "ReferenceGroupWording.newGroupTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "New Group",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceGroupSheetNameField": {
    "label": "Name",
    "mac": {
     "wording": "ReferenceGroupWording.nameLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Name",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceGroupSheetCreateButton": {
    "label": "Create",
    "mac": {
     "wording": "ReferenceGroupWording.createButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Create",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceShelfRenameGroupMenuItem": {
    "label": "Rename Group\u2026",
    "mac": {
     "wording": "ReferenceGroupWording.renameGroupMenuItem"
    },
-   "windows": null
+   "windows": {
+    "label": "Rename Group\u2026",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceGroupSheetRenameGroupTitle": {
    "label": "Rename Group",
    "mac": {
     "wording": "ReferenceGroupWording.renameGroupTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Rename Group",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceGroupSheetRenameButton": {
    "label": "Rename",
    "mac": {
     "wording": "ReferenceGroupWording.renameButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Rename",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceShelfRemoveGroupMenuItem": {
    "label": "Remove Group",
    "mac": {
     "wording": "ReferenceGroupWording.removeGroupMenuItem"
    },
-   "windows": null
+   "windows": {
+    "label": "Remove Group",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceShelfMoveToGroupMenuItem": {
    "label": "Move to Group",
    "mac": {
     "wording": "ReferenceGroupWording.moveToGroupMenuItem"
    },
-   "windows": null
+   "windows": {
+    "label": "Move to Group",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "referenceShelfStartTheGroupsAgainMenuItem": {
    "label": "Start the Groups Again",
    "mac": {
     "wording": "ReferenceGroupWording.startAgainMenuItem"
    },
-   "windows": null
+   "windows": {
+    "label": "Start the Groups Again",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceGroupWording.cs"
+   }
   },
   "replaceReferenceCourseQuestionAlreadyThereRow": {
    "label": "Already there",
    "mac": {
     "wording": "ReferenceReplaceWording.alreadyThereLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Already there",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceReplaceWording.cs"
+   }
   },
   "replaceReferenceCourseQuestionKeptOnRow": {
    "label": "Kept on",
    "mac": {
     "wording": "ReferenceReplaceWording.keptOnLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Kept on",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceReplaceWording.cs"
+   }
   },
   "replaceReferenceCourseQuestionBackedUpAsRow": {
    "label": "Backed up as",
    "mac": {
     "wording": "ReferenceReplaceWording.backedUpLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Backed up as",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceReplaceWording.cs"
+   }
   },
   "replaceReferenceCourseQuestionKeepBothAddsRow": {
    "label": "Keep Both adds",
    "mac": {
     "wording": "ReferenceReplaceWording.keepBothAddsLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Keep Both adds",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceReplaceWording.cs"
+   }
   },
   "replaceReferenceCourseQuestionKeepBothButton": {
    "label": "Keep Both",
    "mac": {
     "wording": "ReferenceReplaceWording.keepBothButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Keep Both",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceReplaceWording.cs"
+   }
   },
   "replaceReferenceCourseQuestionStopButton": {
    "label": "Stop",
    "mac": {
     "wording": "ReferenceReplaceWording.stopButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Stop",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceReplaceWording.cs"
+   }
   },
   "replaceReferenceCourseQuestionReplaceButton": {
    "label": "Replace",
    "mac": {
     "wording": "ReferenceReplaceWording.confirmButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Replace",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceReplaceWording.cs"
+   }
   },
   "sidebarCoursesAndClubsGroup": {
    "label": "Courses & Clubs",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Courses & Clubs",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "sidebarBackupsGroup": {
    "label": "Backups",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Backups",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "sidebarAllBackupsRow": {
    "label": "All Backups",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "All Backups",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "sidebarCourseBackUpNowMenuItem": {
    "label": "Back Up Now",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Back Up Now",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "sidebarRowRestoreMenuItem": {
    "label": "Restore\u2026",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Restore\u2026",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "sidebarRowDeleteBackupMenuItem": {
    "label": "Delete Backup",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Delete Backup",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs"
+   }
   },
   "sidebarArchivedRestoreMenuItem": {
    "label": "Restore",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Restore",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
+  },
+  "restoreNotTidiedTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "wording": "RestoreWholeCourseWording.tryAgainButton"
+   },
+   "windows": {
+    "label": "Try Again",
+    "file": "windows-app/Plantoir.Core/Models/RestoreWholeCourseWording.cs"
+   }
   },
   "sidebarRestoreQuestionRestoreButton": {
    "label": "Restore",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/SidebarView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Restore",
+    "file": "windows-app/Plantoir.Core/Models/RestoreWholeCourseWording.cs"
+   }
   },
   "sidebarRestoreQuestionRestoreSectionButton": {
    "label": "Restore Section {N}",
    "mac": {
     "say": "course-management#backups.restoreOneSection.wording.restoreSectionButton"
    },
-   "windows": null
+   "windows": {
+    "say": "course-management#backups.restoreOneSection.wording.restoreSectionButton"
+   }
   },
   "sidebarRestoreQuestionRestoreWholeCourseButton": {
    "label": "Restore Whole Course",
    "mac": {
     "wording": "OneSectionRestoreWording.restoreWholeCourseButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Restore Whole Course",
+    "file": "windows-app/Plantoir.Core/Models/OneSectionRestoreWording.cs"
+   }
   },
   "sidebarNoTrashQuestionDeleteButton": {
    "label": "Delete",
    "mac": {
     "say": "course-management#deleteBackup.noTrashQuestion.delete"
    },
-   "windows": null
+   "windows": {
+    "label": "Delete",
+    "say": "course-management#deleteBackup.noTrashQuestion.delete",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs"
+   }
   },
   "allBackupsColumnCourse": {
    "label": "Course",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Course",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "allBackupsColumnMade": {
    "label": "Made",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Made",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "allBackupsColumnMadeBy": {
    "label": "Made By",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Made By",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "allBackupsMadeByYou": {
    "label": "You",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "You",
+    "file": "windows-app/Plantoir/Views/SidebarPane.xaml.cs"
+   }
   },
   "allBackupsColumnKept": {
    "label": "Kept",
    "mac": {
     "say": "course-management#backups.howLongItStays.label"
    },
-   "windows": null
+   "windows": {
+    "label": "Kept",
+    "say": "course-management#backups.howLongItStays.label",
+    "file": "windows-app/Plantoir.Core/Models/BackupItem.cs"
+   }
   },
   "allBackupsKeptUntilYouDeleteIt": {
    "label": "Until you delete it",
    "mac": {
     "say": "course-management#backups.howLongItStays.inAllBackups.teacher"
    },
-   "windows": null
+   "windows": {
+    "label": "Until you delete it",
+    "say": "course-management#backups.howLongItStays.inAllBackups.teacher",
+    "file": "windows-app/Plantoir.Core/Models/BackupItem.cs"
+   }
   },
   "allBackupsKeptUntilReplaced": {
    "label": "Until newer ones replace it",
    "mac": {
     "say": "course-management#backups.howLongItStays.inAllBackups.menu"
    },
-   "windows": null
+   "windows": {
+    "label": "Until newer ones replace it",
+    "say": "course-management#backups.howLongItStays.inAllBackups.menu",
+    "file": "windows-app/Plantoir.Core/Models/BackupItem.cs"
+   }
   },
   "allBackupsDeleteBackupButton": {
-   "label": "Delete Backup",
+   "label": "Delete 1 Backup",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/AllBackupsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Delete 1 Backup",
+    "file": "windows-app/Plantoir.Core/Models/BackupDeleteWording.cs"
+   }
   },
   "problemsTabColumnInclude": {
    "label": "Include",
    "mac": {
     "say": "shared-rules#sectionProblems.words.columnIncluded"
    },
-   "windows": null
+   "windows": {
+    "label": "Include",
+    "say": "shared-rules#sectionProblems.words.columnIncluded",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabColumnKind": {
    "label": "Kind",
    "mac": {
     "say": "shared-rules#sectionProblems.words.columnKind"
    },
-   "windows": null
+   "windows": {
+    "label": "Kind",
+    "say": "shared-rules#sectionProblems.words.columnKind",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabColumnPage": {
    "label": "Page",
    "mac": {
     "say": "shared-rules#sectionProblems.words.columnPage"
    },
-   "windows": null
+   "windows": {
+    "label": "Page",
+    "say": "shared-rules#sectionProblems.words.columnPage",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabColumnProblem": {
    "label": "Problem",
    "mac": {
     "say": "shared-rules#sectionProblems.words.columnProblem"
    },
-   "windows": null
+   "windows": {
+    "label": "Problem",
+    "say": "shared-rules#sectionProblems.words.columnProblem",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabColumnFirstFound": {
    "label": "First found",
    "mac": {
     "say": "shared-rules#sectionProblems.words.columnFirstFound"
    },
-   "windows": null
+   "windows": {
+    "label": "First found",
+    "say": "shared-rules#sectionProblems.words.columnFirstFound",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabColumnLastFound": {
    "label": "Last found",
    "mac": {
     "say": "shared-rules#sectionProblems.words.columnLastFound"
    },
-   "windows": null
+   "windows": {
+    "label": "Last found",
+    "say": "shared-rules#sectionProblems.words.columnLastFound",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabPageWholeSection": {
    "label": "Whole section",
    "mac": {
     "say": "shared-rules#sectionProblems.words.wholeSection"
    },
-   "windows": null
+   "windows": {
+    "label": "Whole section",
+    "say": "shared-rules#sectionProblems.words.wholeSection",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabPageWholeCourse": {
    "label": "Whole course",
    "mac": {
     "say": "shared-rules#sectionProblems.words.wholeCourse"
    },
-   "windows": null
+   "windows": {
+    "label": "Whole course",
+    "say": "shared-rules#sectionProblems.words.wholeCourse",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "newProblemsShowButton": {
    "label": "Show",
@@ -2282,7 +3266,9 @@
     "say": "shared-rules#sectionProblems.words.show"
    },
    "windows": {
-    "say": "shared-rules#sectionProblems.words.show"
+    "label": "Show",
+    "say": "shared-rules#sectionProblems.words.show",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
   "newProblemsDismissButton": {
@@ -2291,7 +3277,9 @@
     "say": "shared-rules#sectionProblems.words.dismiss"
    },
    "windows": {
-    "say": "shared-rules#sectionProblems.words.dismiss"
+    "label": "Dismiss",
+    "say": "shared-rules#sectionProblems.words.dismiss",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
   "problemsRepairPutTheMediaFolderBackButton": {
@@ -2299,105 +3287,161 @@
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/SiteHealthRepair.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Put the Media folder back",
+    "file": "windows-app/Plantoir.Core/Models/SiteHealthRepair.cs"
+   }
   },
   "problemsRepairAddTheMissingPageButton": {
    "label": "Add the missing page",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/SiteHealthRepair.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Add the missing page",
+    "file": "windows-app/Plantoir.Core/Models/SiteHealthRepair.cs"
+   }
   },
   "problemsRepairOutcomePreviewAgainButton": {
    "label": "Preview Again",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Preview Again",
+    "file": "windows-app/Plantoir/Views/FolderProblemsDialog.cs"
+   }
   },
   "problemsRepairOutcomeCloseButton": {
    "label": "Close",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/SiteHealthRepair.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Close",
+    "file": "windows-app/Plantoir.Core/Models/SiteHealthRepair.cs"
+   }
   },
   "problemsTabKindCurriculumMap": {
    "label": "Curriculum map",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[0].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Curriculum map",
+    "say": "shared-rules#sectionProblems.kinds[0].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindMediaFolder": {
    "label": "Media folder",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[2].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Media folder",
+    "say": "shared-rules#sectionProblems.kinds[2].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindFrontPage": {
    "label": "Front page",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[3].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Front page",
+    "say": "shared-rules#sectionProblems.kinds[3].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindPageSettings": {
    "label": "Page settings",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[6].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Page settings",
+    "say": "shared-rules#sectionProblems.kinds[6].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindLinkToAHiddenPage": {
    "label": "Link to a hidden page",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[7].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Link to a hidden page",
+    "say": "shared-rules#sectionProblems.kinds[7].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindHandout": {
    "label": "Handout",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[8].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Handout",
+    "say": "shared-rules#sectionProblems.kinds[8].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindDiagramOrGraph": {
    "label": "Diagram or graph",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[9].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Diagram or graph",
+    "say": "shared-rules#sectionProblems.kinds[9].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindSwiftProgram": {
    "label": "Swift program",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[10].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Swift program",
+    "say": "shared-rules#sectionProblems.kinds[10].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindSelfCheckQuestion": {
    "label": "Self-check question",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[11].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Self-check question",
+    "say": "shared-rules#sectionProblems.kinds[11].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindRunnableCode": {
    "label": "Runnable code",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[12].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Runnable code",
+    "say": "shared-rules#sectionProblems.kinds[12].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindGeoGebraSketch": {
    "label": "GeoGebra sketch",
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[14].label"
    },
-   "windows": null
+   "windows": {
+    "label": "GeoGebra sketch",
+    "say": "shared-rules#sectionProblems.kinds[14].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "problemsTabKindScienceSimulation": {
    "label": "Science simulation",
@@ -2406,7 +3450,8 @@
    },
    "windows": {
     "label": "Science simulation",
-    "say": "shared-rules#sectionProblems.kinds[15].label"
+    "say": "shared-rules#sectionProblems.kinds[15].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
    }
   },
   "problemsTabKindFileTooLarge": {
@@ -2414,952 +3459,1433 @@
    "mac": {
     "say": "shared-rules#sectionProblems.kinds[16].label"
    },
-   "windows": null
+   "windows": {
+    "label": "File too large",
+    "say": "shared-rules#sectionProblems.kinds[16].label",
+    "file": "windows-app/Plantoir.Core/Models/SectionProblemsWording.cs"
+   }
   },
   "progressViewWhyMightThisTakeAWhileLink": {
    "label": "Why might this take a while?",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Why might this take a while?",
+    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml"
+   }
   },
   "whyTakingLongFirstTimeSetupHeading": {
    "label": "First-time setup",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Console/WhyTakingLongView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "First-time setup",
+    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml"
+   }
   },
   "whyTakingLongFirstTimeDeployingHeading": {
    "label": "First-time deploying",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Console/WhyTakingLongView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "First-time deploying",
+    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml"
+   }
   },
   "whyTakingLongPhotosAndAttachmentsHeading": {
    "label": "Photos and attachments",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Console/WhyTakingLongView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Photos and attachments",
+    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml"
+   }
   },
   "whyTakingLongInternetConnectionHeading": {
    "label": "Internet connection",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Console/WhyTakingLongView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Internet connection",
+    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml"
+   }
   },
   "progressViewCancelButton": {
    "label": "Cancel",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Console/TaskProgressView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Cancel",
+    "file": "windows-app/Plantoir/Views/TaskProgressView.xaml"
+   }
   },
   "syncedFolderUseThisFolderAnywayButton": {
    "label": "Use This Folder Anyway",
    "mac": {
     "say": "shared-rules#cloudSyncedFolders.wording.useAnywayButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Use This Folder Anyway",
+    "say": "shared-rules#cloudSyncedFolders.wording.useAnywayButton",
+    "file": "windows-app/Plantoir.Core/Models/CloudSyncWording.cs"
+   }
   },
   "syncedFolderChooseADifferentFolderButton": {
    "label": "Choose a Different Folder\u2026",
    "mac": {
     "say": "shared-rules#cloudSyncedFolders.wording.chooseDifferentFolderButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose a Different Folder\u2026",
+    "say": "shared-rules#cloudSyncedFolders.wording.chooseDifferentFolderButton",
+    "file": "windows-app/Plantoir.Core/Models/CloudSyncWording.cs"
+   }
   },
   "syncedFolderNoticeGotItButton": {
    "label": "Got It",
    "mac": {
     "say": "shared-rules#cloudSyncedFolders.wording.dismissNoticeButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Got It",
+    "say": "shared-rules#cloudSyncedFolders.wording.dismissNoticeButton",
+    "file": "windows-app/Plantoir.Core/Models/CloudSyncWording.cs"
+   }
   },
   "syncedFolderNoticeShowDetailsButton": {
    "label": "Show Details",
    "mac": {
     "say": "shared-rules#cloudSyncedFolders.wording.showDetailsButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Show Details",
+    "say": "shared-rules#cloudSyncedFolders.wording.showDetailsButton",
+    "file": "windows-app/Plantoir.Core/Models/CloudSyncWording.cs"
+   }
   },
   "syncedFolderNoticeHideDetailsButton": {
    "label": "Hide Details",
    "mac": {
     "say": "shared-rules#cloudSyncedFolders.wording.hideDetailsButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Hide Details",
+    "say": "shared-rules#cloudSyncedFolders.wording.hideDetailsButton",
+    "file": "windows-app/Plantoir.Core/Models/CloudSyncWording.cs"
+   }
   },
   "quitQuestionKeepWorkingButton": {
    "label": "Cancel",
    "mac": {
     "wording": "QuitConfirmation.keepWorkingButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Cancel",
+    "file": "windows-app/Plantoir.Core/Models/QuitConfirmation.cs"
+   }
   },
   "quitQuestionQuitAnywayButton": {
    "label": "Quit Anyway",
    "mac": {
     "wording": "QuitConfirmation.quitAnywayButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Quit Anyway",
+    "file": "windows-app/Plantoir.Core/Models/QuitConfirmation.cs"
+   }
   },
   "problemReportAlertTitle": {
    "label": "Send a report about a problem",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Send a report about a problem",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
+   }
   },
   "problemReportNothingToReportYetTitle": {
    "label": "There is nothing to report yet",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Nothing to report yet",
+    "file": "windows-app/Plantoir/MainWindow.xaml.cs"
+   }
   },
   "problemReportCouldNotBeSavedTitle": {
    "label": "The report could not be saved",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "The report could not be saved",
+    "file": "windows-app/Plantoir/MainWindow.xaml.cs"
+   }
   },
   "problemReportSaveReportButton": {
    "label": "Save Report\u2026",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/ProblemReportCommands.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Save Report\u2026",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
+   }
   },
   "problemReportIncludeWhatITypedCheckbox": {
    "label": "Include what I typed to the local AI assistant",
    "mac": {
     "say": "shared-rules#problemReportDialog.includePromptsLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Include what I typed to the local AI assistant",
+    "say": "shared-rules#problemReportDialog.includePromptsLabel",
+    "file": "windows-app/Plantoir.Core/Scripting/ProblemReportBuilder.cs"
+   }
   },
   "problemReportSavedTitle": {
    "label": "Your report is saved",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.savedTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Your report is saved",
+    "say": "shared-rules#problemReportDialog.wording.savedTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
+   }
   },
   "problemReportShowInFinderButton": {
    "label": "Show in Finder",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.showInFinderButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Show in File Explorer",
+    "say": "shared-rules#problemReportDialog.wording.showInFileExplorerButton",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
+   }
   },
   "problemReportDoneButton": {
    "label": "Done",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.doneButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Done",
+    "say": "shared-rules#problemReportDialog.wording.doneButton",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
+   }
   },
   "problemReportQuitUnexpectedlyTitle": {
    "label": "Plantoir quit unexpectedly",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.quitUnexpectedlyTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Plantoir quit unexpectedly",
+    "say": "shared-rules#problemReportDialog.wording.quitUnexpectedlyTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
+   }
   },
   "problemReportForcedToQuitTitle": {
    "label": "Plantoir was forced to quit",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.forcedToQuitTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Plantoir was forced to quit",
+    "say": "shared-rules#problemReportDialog.wording.forcedToQuitTitle",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
+   }
   },
   "problemReportNotNowButton": {
    "label": "Not Now",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.notNowButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "say": "shared-rules#problemReportDialog.wording.notNowButton",
+    "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
+   }
   },
   "assistantSettingsPane": {
    "label": "Assistant",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/PlantoirSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Assistant",
+    "file": "windows-app/Plantoir/Views/SettingsWindow.cs"
+   }
   },
   "assistantBeforeItChangesGroup": {
    "label": "Before it changes your pages",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/AssistantSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Before it changes your pages",
+    "file": "windows-app/Plantoir/Views/AssistantSettingsPane.cs"
+   }
   },
   "assistantAskBeforeChanging": {
    "label": "Ask me before changing anything",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/AssistantSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Ask me before changing anything",
+    "file": "windows-app/Plantoir/Views/AssistantSettingsPane.cs"
+   }
   },
   "assistantWhichRunsGroup": {
    "label": "Which assistant runs on this Mac",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/AssistantSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Which assistant runs on this PC",
+    "file": "windows-app/Plantoir/Views/AssistantSettingsPane.cs"
+   }
   },
   "assistantOnThisMacGroup": {
    "label": "On this Mac",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/AssistantSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "On this PC",
+    "file": "windows-app/Plantoir/Views/AssistantSettingsPane.cs"
+   }
   },
   "assistantChooseForMe": {
    "label": "Choose for me",
    "mac": {
     "say": "shared-rules#assistantModelChoice.choices[0].label"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose for me",
+    "say": "shared-rules#assistantModelChoice.choices[0].label",
+    "file": "windows-app/Plantoir/Views/AssistantSettingsPane.cs"
+   }
   },
   "assistantSmaller": {
    "label": "The smaller assistant",
    "mac": {
     "say": "shared-rules#assistantModelChoice.choices[1].label"
    },
-   "windows": null
+   "windows": {
+    "label": "The smaller assistant",
+    "say": "shared-rules#assistantModelChoice.choices[1].label",
+    "file": "windows-app/Plantoir.Core/Assist/AssistModelTier.cs"
+   }
   },
   "assistantLarger": {
    "label": "The larger assistant",
    "mac": {
     "say": "shared-rules#assistantModelChoice.choices[2].label"
    },
-   "windows": null
+   "windows": {
+    "label": "The larger assistant",
+    "say": "shared-rules#assistantModelChoice.choices[2].label",
+    "file": "windows-app/Plantoir.Core/Assist/AssistModelTier.cs"
+   }
   },
   "assistantDownloadButton": {
    "label": "Download",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/AssistantSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Download",
+    "file": "windows-app/Plantoir/Views/AssistantSettingsPane.cs"
+   }
   },
   "assistantStopButton": {
    "label": "Stop",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/AssistantSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Stop",
+    "file": "windows-app/Plantoir/Views/AssistantSettingsPane.cs"
+   }
   },
   "assistantRemoveButton": {
    "label": "Remove…",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Settings/AssistantSettingsView.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Remove\u2026",
+    "file": "windows-app/Plantoir.Core/Assist/AssistModelRemovalWording.cs"
+   }
   },
   "assistantWindowTitle": {
    "label": "Assistant",
    "mac": {
     "file": "mac-app/QuartzTeachers/App/QuartzTeachersApp.swift"
    },
-   "windows": null
+   "windows": {
+    "none": "The window is titled Revise, then the course code and the section, not with a word of its own."
+   }
   },
   "assistantGo": {
    "label": "Go",
    "mac": {
     "say": "assist-wording#wording.planAccepted"
    },
-   "windows": null
+   "windows": {
+    "label": "Go",
+    "say": "assist-wording#wording.planAccepted",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.cs"
+   }
   },
   "assistantDeploy": {
    "label": "Deploy",
    "mac": {
     "say": "assist-wording#wording.deployAccepted"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploy",
+    "say": "assist-wording#wording.deployAccepted",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.cs"
+   }
   },
   "assistantCancel": {
    "label": "Cancel",
    "mac": {
     "say": "assist-wording#wording.cancelled"
    },
-   "windows": null
+   "windows": {
+    "label": "Cancel",
+    "say": "assist-wording#wording.cancelled",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.cs"
+   }
   },
   "howITeachRow": {
    "label": "How I Teach page",
    "mac": {
     "say": "shared-rules#howITeachPage.settingsButton.rowLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "How I Teach page",
+    "say": "shared-rules#howITeachPage.settingsButton.rowLabel",
+    "file": "windows-app/Plantoir.Core/Models/HowITeachSettingsRow.cs"
+   }
   },
   "howITeachCreateAndOpen": {
    "label": "Create and Open",
    "mac": {
     "say": "shared-rules#howITeachPage.settingsButton.createButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Create and Open",
+    "say": "shared-rules#howITeachPage.settingsButton.createButton",
+    "file": "windows-app/Plantoir.Core/Models/HowITeachSettingsRow.cs"
+   }
   },
   "howITeachOpen": {
    "label": "Open",
    "mac": {
     "say": "shared-rules#howITeachPage.settingsButton.openButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Open",
+    "say": "shared-rules#howITeachPage.settingsButton.openButton",
+    "file": "windows-app/Plantoir.Core/Models/HowITeachSettingsRow.cs"
+   }
   },
   "sharePlanProtect": {
    "label": "Protect with a Username and Password",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.protect"
    },
-   "windows": null
+   "windows": {
+    "label": "Protect with a Username and Password",
+    "say": "shared-rules#unitPlanning.share.words.protect",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanIncludeAnswerKeys": {
    "label": "Include Answer Keys",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.includeAnswerKeys"
    },
-   "windows": null
+   "windows": {
+    "label": "Include Answer Keys",
+    "say": "shared-rules#unitPlanning.share.words.includeAnswerKeys",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanShareUnitPlans": {
    "label": "Share Unit Plans",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.share"
    },
-   "windows": null
+   "windows": {
+    "label": "Share Unit Plans",
+    "say": "shared-rules#unitPlanning.share.words.share",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanShareAgain": {
    "label": "Share Again",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.shareAgain"
    },
-   "windows": null
+   "windows": {
+    "label": "Share Again",
+    "say": "shared-rules#unitPlanning.share.words.shareAgain",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanChangePassword": {
    "label": "Change Password\u2026",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.changePassword"
    },
-   "windows": null
+   "windows": {
+    "label": "Change Password\u2026",
+    "say": "shared-rules#unitPlanning.share.words.changePassword",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanAddPassword": {
    "label": "Add a Password\u2026",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.addPassword"
    },
-   "windows": null
+   "windows": {
+    "label": "Add a Password\u2026",
+    "say": "shared-rules#unitPlanning.share.words.addPassword",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanRemovePassword": {
    "label": "Remove Password\u2026",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.removePassword"
    },
-   "windows": null
+   "windows": {
+    "label": "Remove Password\u2026",
+    "say": "shared-rules#unitPlanning.share.words.removePassword",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanStopSharing": {
    "label": "Stop Sharing",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.stopSharing"
    },
-   "windows": null
+   "windows": {
+    "label": "Stop Sharing",
+    "say": "shared-rules#unitPlanning.share.words.stopSharing",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanCopyLink": {
    "label": "Copy Link",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.copyLink"
    },
-   "windows": null
+   "windows": {
+    "label": "Copy Link",
+    "say": "shared-rules#unitPlanning.share.words.copyLink",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanWarningTitle": {
    "label": "Share without a password?",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.crawlerWarningTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Share without a password?",
+    "say": "shared-rules#unitPlanning.share.words.crawlerWarningTitle",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanShareWithoutPassword": {
    "label": "Share Without a Password",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.shareAnyway"
    },
-   "windows": null
+   "windows": {
+    "label": "Share Without a Password",
+    "say": "shared-rules#unitPlanning.share.words.shareAnyway",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanConsoleTitle": {
    "label": "Sharing unit plans",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.consoleSheetTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Sharing unit plans",
+    "say": "shared-rules#unitPlanning.share.words.consoleSheetTitle",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanListsTitle": {
    "label": "Share these files?",
    "mac": {
     "say": "shared-rules#unitPlanning.share.openShareLists.sheetTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Share these files?",
+    "say": "shared-rules#unitPlanning.share.openShareLists.sheetTitle",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanListsShareButton": {
    "label": "Share",
    "mac": {
     "say": "shared-rules#unitPlanning.share.openShareLists.shareButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Share",
+    "say": "shared-rules#unitPlanning.share.openShareLists.shareButton",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanDontShare": {
    "label": "Don't Share",
    "mac": {
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToNotShared"
    },
-   "windows": null
+   "windows": {
+    "label": "Don't Share",
+    "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToNotShared",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanMoveToShared": {
    "label": "Share",
    "mac": {
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToShared"
    },
-   "windows": null
+   "windows": {
+    "label": "Share",
+    "say": "shared-rules#unitPlanning.share.wordsForTheTables.moveToShared",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanSearch": {
    "label": "Search Documents",
    "mac": {
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.searchPrompt"
    },
-   "windows": null
+   "windows": {
+    "label": "Search Documents",
+    "say": "shared-rules#unitPlanning.share.wordsForTheTables.searchPrompt",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanUnitPopUp": {
    "label": "Unit",
    "mac": {
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.unitPopup"
    },
-   "windows": null
+   "windows": {
+    "label": "Unit",
+    "say": "shared-rules#unitPlanning.share.wordsForTheTables.unitPopup",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanAllUnits": {
    "label": "All Units",
    "mac": {
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.allUnits"
    },
-   "windows": null
+   "windows": {
+    "label": "All Units",
+    "say": "shared-rules#unitPlanning.share.wordsForTheTables.allUnits",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanAnswerKeysOnly": {
    "label": "Answer Keys Only",
    "mac": {
     "say": "shared-rules#unitPlanning.share.wordsForTheTables.keysOnly"
    },
-   "windows": null
+   "windows": {
+    "label": "Answer Keys Only",
+    "say": "shared-rules#unitPlanning.share.wordsForTheTables.keysOnly",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "sharePlanAnswerKeysFolder": {
    "label": "Answer Keys",
    "mac": {
     "say": "shared-rules#unitPlanning.share.answerKeysFolder.name"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#unitPlanning.share.answerKeysFolder.name"
+   }
   },
   "sharePlanUsernameTitle": {
    "label": "Choose a Username for These Plans",
    "mac": {
     "say": "app-rules#credentialRequests.requests[7].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose a Username for These Plans",
+    "say": "app-rules#credentialRequests.requests[7].title",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
   },
   "sharePlanPasswordTitle": {
    "label": "Choose a Password for These Plans",
    "mac": {
     "say": "app-rules#credentialRequests.requests[8].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Choose a Password for These Plans",
+    "say": "app-rules#credentialRequests.requests[8].title",
+    "file": "windows-app/Plantoir.Core/Scripting/CredentialRequests.cs"
+   }
   },
   "sharePlanNotNow": {
    "label": "Not Now",
    "mac": {
     "say": "shared-rules#unitPlanning.share.words.later"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "say": "shared-rules#unitPlanning.share.words.later",
+    "file": "windows-app/Plantoir.Core/Models/PlanSharingWording.cs"
+   }
   },
   "settingNotChangedPutItBack": {
    "label": "Put It Back",
    "mac": {
     "wording": "ReferenceWording.putItBackButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Put It Back",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceCourse.cs"
+   }
   },
   "settingNotChangedNotNow": {
    "label": "Not Now",
    "mac": {
     "wording": "ReferenceWording.notNowButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "file": "windows-app/Plantoir.Core/Models/ReferenceCourse.cs"
+   }
   },
   "undoRollOverTryAgain": {
    "label": "Try Again",
    "mac": {
     "wording": "UndoNewWebsiteAfterRollOver.tryAgainButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Try Again",
+    "file": "windows-app/Plantoir.Core/Undo/UndoNewWebsiteAfterRollOver.cs"
+   }
   },
   "startOfYearRestoreCourse": {
    "label": "Restore Course",
    "mac": {
     "wording": "StartOfYearWording.restoreCourseButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Restore Course",
+    "file": "windows-app/Plantoir.Core/Assist/StartOfYear.cs"
+   }
   },
   "startOfYearLeaveAsItIs": {
    "label": "Leave As It Is",
    "mac": {
     "wording": "StartOfYearWording.leaveAsItIsButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Leave As It Is",
+    "file": "windows-app/Plantoir.Core/Assist/StartOfYear.cs"
+   }
   },
   "specialFoldersDone": {
    "label": "Done",
    "mac": {
     "say": "shared-rules#specialFoldersHelp.dismissedBy"
    },
-   "windows": null
+   "windows": {
+    "label": "Done",
+    "say": "shared-rules#specialFoldersHelp.dismissedBy",
+    "file": "windows-app/Plantoir.Core/Models/SpecialFoldersHelp.cs"
+   }
   },
   "importForReferenceSheetDoneButton": {
    "label": "Done",
    "mac": {
     "file": "mac-app/QuartzTeachers/Views/Wizard/ImportCoursesForReferenceSheet.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "OK",
+    "file": "windows-app/Plantoir/Views/SidebarPane.Reference.cs"
+   }
   },
   "updateNoticeOk": {
    "label": "OK",
    "mac": {
     "say": "shared-rules#appUpdates.wording.okButton"
    },
-   "windows": null
+   "windows": {
+    "label": "OK",
+    "say": "shared-rules#appUpdates.wording.okButton",
+    "file": "windows-app/Plantoir.Core/Assist/AppUpdates.cs"
+   }
   },
   "fixWithClaudeButton": {
    "label": "Fix with Claude\u2026",
    "mac": {
     "say": "app-rules#outsideAgents.fixWith.buttons[0].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Fix with Claude\u2026",
+    "say": "app-rules#outsideAgents.fixWith.buttons[0].title",
+    "file": "windows-app/Plantoir.Core/Assist/FixWithAssistant.cs"
+   }
   },
   "fixWithCodexButton": {
    "label": "Fix with Codex\u2026",
    "mac": {
     "say": "app-rules#outsideAgents.fixWith.buttons[1].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Fix with Codex\u2026",
+    "say": "app-rules#outsideAgents.fixWith.buttons[1].title",
+    "file": "windows-app/Plantoir.Core/Assist/FixWithAssistant.cs"
+   }
   },
   "fixWithGitHubCopilotButton": {
    "label": "Fix with GitHub Copilot\u2026",
    "mac": {
     "say": "app-rules#outsideAgents.fixWith.buttons[2].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Fix with GitHub Copilot\u2026",
+    "say": "app-rules#outsideAgents.fixWith.buttons[2].title",
+    "file": "windows-app/Plantoir.Core/Assist/FixWithAssistant.cs"
+   }
   },
   "planAUnitWithClaudeButton": {
    "label": "Plan a Unit with Claude\u2026",
    "mac": {
     "say": "app-rules#outsideAgents.planAUnit.buttons[0].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Plan a Unit with Claude\u2026",
+    "say": "app-rules#outsideAgents.planAUnit.buttons[0].title",
+    "file": "windows-app/Plantoir.Core/Assist/PlanAUnit.cs"
+   }
   },
   "planAUnitWithCodexButton": {
    "label": "Plan a Unit with Codex\u2026",
    "mac": {
     "say": "app-rules#outsideAgents.planAUnit.buttons[1].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Plan a Unit with Codex\u2026",
+    "say": "app-rules#outsideAgents.planAUnit.buttons[1].title",
+    "file": "windows-app/Plantoir.Core/Assist/PlanAUnit.cs"
+   }
   },
   "planAUnitWithGitHubCopilotButton": {
    "label": "Plan a Unit with GitHub Copilot\u2026",
    "mac": {
     "say": "app-rules#outsideAgents.planAUnit.buttons[2].title"
    },
-   "windows": null
+   "windows": {
+    "label": "Plan a Unit with GitHub Copilot\u2026",
+    "say": "app-rules#outsideAgents.planAUnit.buttons[2].title",
+    "file": "windows-app/Plantoir.Core/Assist/PlanAUnit.cs"
+   }
   },
   "planningTabUnitPopUp": {
    "label": "Unit",
    "mac": {
     "say": "shared-rules#unitPlanning.tab.words.unitPopup"
    },
-   "windows": null
+   "windows": {
+    "label": "Unit",
+    "say": "shared-rules#unitPlanning.tab.words.unitPopup",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "planningTabAllPlansChoice": {
    "label": "All Plans",
    "mac": {
     "say": "shared-rules#unitPlanning.tab.words.allPlans"
    },
-   "windows": null
+   "windows": {
+    "label": "All Plans",
+    "say": "shared-rules#unitPlanning.tab.words.allPlans",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "planningTabBackButton": {
    "label": "Back",
    "mac": {
     "say": "shared-rules#unitPlanning.tab.words.back"
    },
-   "windows": null
+   "windows": {
+    "label": "Back",
+    "say": "shared-rules#unitPlanning.tab.words.back",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "planningTabForwardButton": {
    "label": "Forward",
    "mac": {
     "say": "shared-rules#unitPlanning.tab.words.forward"
    },
-   "windows": null
+   "windows": {
+    "label": "Forward",
+    "say": "shared-rules#unitPlanning.tab.words.forward",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "planningTabReloadButton": {
    "label": "Reload",
    "mac": {
     "say": "shared-rules#unitPlanning.tab.words.reload"
    },
-   "windows": null
+   "windows": {
+    "label": "Reload",
+    "say": "shared-rules#unitPlanning.tab.words.reload",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "planningTabOpenInBrowserButton": {
    "label": "Open in Browser",
    "mac": {
     "say": "shared-rules#unitPlanning.tab.words.openInBrowser"
    },
-   "windows": null
+   "windows": {
+    "label": "Open in Browser",
+    "say": "shared-rules#unitPlanning.tab.words.openInBrowser",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "planningTabNoUnitPlansYetTitle": {
    "label": "No Unit Plans Yet",
    "mac": {
     "say": "shared-rules#unitPlanning.tab.words.emptyTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "No Unit Plans Yet",
+    "say": "shared-rules#unitPlanning.tab.words.emptyTitle",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "planningTabUnitPlansCannotBeShownTitle": {
    "label": "Unit Plans Can\u2019t Be Shown",
    "mac": {
     "say": "shared-rules#unitPlanning.tab.words.cannotShowTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Unit Plans Can\u2019t Be Shown",
+    "say": "shared-rules#unitPlanning.tab.words.cannotShowTitle",
+    "file": "windows-app/Plantoir.Core/Models/PlanningTab.cs"
+   }
   },
   "outsideAssistantClaudeDidNotOpenTitle": {
    "label": "Claude didn\u2019t open",
    "mac": {
     "say": "app-rules#outsideAgents.agents[0].didNotOpenTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Claude didn\u2019t open",
+    "say": "app-rules#outsideAgents.agents[0].didNotOpenTitle",
+    "file": "windows-app/Plantoir.Core/Assist/OutsideAssistantPresence.cs"
+   }
   },
   "outsideAssistantCodexDidNotOpenTitle": {
    "label": "Codex didn\u2019t open",
    "mac": {
     "say": "app-rules#outsideAgents.agents[1].didNotOpenTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Codex didn\u2019t open",
+    "say": "app-rules#outsideAgents.agents[1].didNotOpenTitle",
+    "file": "windows-app/Plantoir.Core/Assist/OutsideAssistantPresence.cs"
+   }
   },
   "outsideAssistantGitHubCopilotDidNotOpenTitle": {
    "label": "GitHub Copilot didn\u2019t open",
    "mac": {
     "say": "app-rules#outsideAgents.agents[2].didNotOpenTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "GitHub Copilot didn\u2019t open",
+    "say": "app-rules#outsideAgents.agents[2].didNotOpenTitle",
+    "file": "windows-app/Plantoir.Core/Assist/OutsideAssistantPresence.cs"
+   }
   },
   "agentGuidanceSheetShowWhatWouldBeAdded": {
    "label": "Show what would be added",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/AgentGuidance.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Show what would be added",
+    "file": "windows-app/Plantoir.Core/Models/AgentGuidance.cs"
+   }
   },
   "agentGuidanceSheetNotNowButton": {
    "label": "Not Now",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/AgentGuidance.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "file": "windows-app/Plantoir.Core/Models/AgentGuidance.cs"
+   }
   },
   "agentGuidanceSheetAddButton": {
    "label": "Add",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/AgentGuidance.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Add",
+    "file": "windows-app/Plantoir.Core/Models/AgentGuidance.cs"
+   }
   },
   "deployedFolderOpenInBrowser": {
    "label": "Open in Browser",
    "mac": {
     "say": "shared-rules#deployedFolderInBrowser.wording.resultButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Open in Browser",
+    "say": "shared-rules#deployedFolderInBrowser.wording.resultButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployedFolderOffer.cs"
+   }
   },
   "deployedFolderStop": {
    "label": "Stop",
    "mac": {
     "say": "shared-rules#deployedFolderInBrowser.wording.stopButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Stop",
+    "say": "shared-rules#deployedFolderInBrowser.wording.stopButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployedFolderOffer.cs"
+   }
   },
   "deployedFolderDismiss": {
    "label": "Dismiss",
    "mac": {
     "say": "shared-rules#deployedFolderInBrowser.wording.dismissButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Dismiss",
+    "say": "shared-rules#deployedFolderInBrowser.wording.dismissButton",
+    "file": "windows-app/Plantoir.Core/Models/DeployedFolderOffer.cs"
+   }
   },
   "courseSettingsMyProgressPart": {
    "label": "My progress",
    "mac": {
     "say": "shared-rules#courseSettingsWording.myProgressHeader"
    },
-   "windows": null
+   "windows": {
+    "label": "My progress",
+    "say": "shared-rules#courseSettingsWording.myProgressHeader",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "myProgressInclude": {
    "label": "Include the My progress page",
    "mac": {
     "say": "shared-rules#courseSettingsWording.myProgressInclude"
    },
-   "windows": null
+   "windows": {
+    "label": "Include the My progress page",
+    "say": "shared-rules#courseSettingsWording.myProgressInclude",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "myProgressHeadings": {
    "label": "Success criteria headings",
    "mac": {
     "say": "shared-rules#courseSettingsWording.myProgressHeadingsLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Success criteria headings",
+    "say": "shared-rules#courseSettingsWording.myProgressHeadingsLabel",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
+   }
   },
   "pictureEnlargerClose": {
    "label": "Close",
    "mac": {
     "say": "shared-rules#pictureEnlarger.words.close"
    },
-   "windows": null
+   "windows": {
+    "say": "shared-rules#pictureEnlarger.words.close"
+   }
   },
   "plantoirSettingsBackupsPane": {
    "label": "Backups",
    "mac": {
     "wording": "BackupSpaceWording.paneTitle"
    },
-   "windows": null
+   "windows": {
+    "label": "Backups",
+    "file": "windows-app/Plantoir.Core/Models/BackupSpace.cs"
+   }
   },
   "backupsPaneShowAllBackups": {
    "label": "Show All Backups…",
    "mac": {
     "wording": "BackupSpaceWording.showAllBackupsButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Show All Backups\u2026",
+    "file": "windows-app/Plantoir.Core/Models/BackupSpace.cs"
+   }
   },
   "backupsLimitAlertNotNow": {
    "label": "Not Now",
    "mac": {
     "wording": "BackupSpaceWording.notNowButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Not Now",
+    "file": "windows-app/Plantoir.Core/Models/BackupSpace.cs"
+   }
   },
   "backupsLimitAlertOpenSettings": {
    "label": "Open Settings…",
    "mac": {
     "wording": "BackupSpaceWording.openSettingsButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Open Settings\u2026",
+    "file": "windows-app/Plantoir.Core/Models/BackupSpace.cs"
+   }
   },
   "plantoirSettingsOtherAssistantsPane": {
    "label": "Other Assistants",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.paneTitle"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsSetUp": {
    "label": "Set Up…",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.setUpButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsDownloadAndSetUp": {
    "label": "Download and Set Up",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.confirmButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsCancel": {
    "label": "Cancel",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.cancelButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsStop": {
    "label": "Stop",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.stopButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsTryAgain": {
    "label": "Try Again",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.tryAgainButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsShowMeHow": {
    "label": "Show Me How",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.showMeHowButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsSignIn": {
    "label": "Sign In…",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.signInButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsSignInAgain": {
    "label": "Sign In Again…",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.signInAgainButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsCheckAgain": {
    "label": "Check Again",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.checkAgainButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsRemove": {
    "label": "Remove…",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.removeButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "otherAssistantsRemoveConfirm": {
    "label": "Remove",
    "mac": {
     "say": "app-rules#outsideAgents.setUp.wording.removeConfirmButton"
    },
-   "windows": null
+   "windows": {
+    "none": "Settings has no Other Assistants pane (#903)."
+   }
   },
   "rollOverNewAddress": {
    "label": "A new address",
    "mac": {
     "say": "assist-wording#wording.menuRollOverNewWebsite"
    },
-   "windows": null
+   "windows": {
+    "label": "A new address",
+    "say": "assist-wording#wording.menuRollOverNewWebsite",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverSameAddress": {
    "label": "The same address",
    "mac": {
     "say": "assist-wording#wording.menuRollOverKeepWebsite"
    },
-   "windows": null
+   "windows": {
+    "label": "The same address",
+    "say": "assist-wording#wording.menuRollOverKeepWebsite",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverWebsiteRow": {
    "label": "Website",
    "mac": {
     "say": "assist-wording#wording.menuRollOverWebsiteLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Website",
+    "say": "assist-wording#wording.menuRollOverWebsiteLabel",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverPublishedPagesRow": {
    "label": "Published pages",
    "mac": {
     "say": "assist-wording#wording.menuRollOverPublishedPagesLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Published pages",
+    "say": "assist-wording#wording.menuRollOverPublishedPagesLabel",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverScheduledDeployRow": {
    "label": "Scheduled deploy",
    "mac": {
     "say": "assist-wording#wording.menuRollOverScheduledDeployLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Scheduled deploy",
+    "say": "assist-wording#wording.menuRollOverScheduledDeployLabel",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverCustomDomainRow": {
    "label": "Custom domain",
    "mac": {
     "say": "assist-wording#wording.rollOverDomainLabel"
    },
-   "windows": null
+   "windows": {
+    "label": "Custom domain",
+    "say": "assist-wording#wording.rollOverDomainLabel",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverDomainKeep": {
    "label": "Keep it",
    "mac": {
     "say": "assist-wording#wording.rollOverDomainKeep"
    },
-   "windows": null
+   "windows": {
+    "label": "Keep it",
+    "say": "assist-wording#wording.rollOverDomainKeep",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverDomainChange": {
    "label": "Change it",
    "mac": {
     "say": "assist-wording#wording.rollOverDomainChange"
    },
-   "windows": null
+   "windows": {
+    "label": "Change it",
+    "say": "assist-wording#wording.rollOverDomainChange",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverDomainRemove": {
    "label": "Remove it",
    "mac": {
     "say": "assist-wording#wording.rollOverDomainRemove"
    },
-   "windows": null
+   "windows": {
+    "label": "Remove it",
+    "say": "assist-wording#wording.rollOverDomainRemove",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverBack": {
    "label": "Back",
    "mac": {
     "say": "assist-wording#wording.rollOverDomainBack"
    },
-   "windows": null
+   "windows": {
+    "label": "Back",
+    "say": "assist-wording#wording.rollOverDomainBack",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverTryAgain": {
    "label": "Try Again",
    "mac": {
     "say": "assist-wording#wording.rollOverTryAgainButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Try Again",
+    "say": "assist-wording#wording.rollOverTryAgainButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "rollOverDone": {
    "label": "Done",
    "mac": {
     "say": "assist-wording#wording.rollOverDoneButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Done",
+    "say": "assist-wording#wording.rollOverDoneButton",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "undoRollOverKeepWebsite": {
    "label": "Keep Website",
    "mac": {
     "say": "shared-rules#undo.wording.undoRollOverNewWebsiteKeepButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Keep Website",
+    "say": "shared-rules#undo.wording.undoRollOverNewWebsiteKeepButton",
+    "file": "windows-app/Plantoir.Core/Undo/UndoNewWebsiteAfterRollOver.cs"
+   }
   },
   "undoRollOverDeleteWebsite": {
    "label": "Delete Website",
    "mac": {
     "say": "shared-rules#undo.wording.undoRollOverNewWebsiteDeleteButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Delete Website",
+    "say": "shared-rules#undo.wording.undoRollOverNewWebsiteDeleteButton",
+    "file": "windows-app/Plantoir.Core/Undo/UndoNewWebsiteAfterRollOver.cs"
+   }
   },
   "undoDeployOfferDeploy": {
    "label": "Deploy",
    "mac": {
     "say": "shared-rules#undo.deployOffer.deployButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Deploy",
+    "say": "shared-rules#undo.deployOffer.deployButton",
+    "file": "windows-app/Plantoir.Core/Undo/UndoDeployOffer.cs"
+   }
   },
   "undoDeployOfferCancel": {
    "label": "Cancel",
    "mac": {
     "say": "shared-rules#undo.deployOffer.cancelButton"
    },
-   "windows": null
+   "windows": {
+    "label": "Cancel",
+    "say": "shared-rules#undo.deployOffer.cancelButton",
+    "file": "windows-app/Plantoir.Core/Undo/UndoDeployOffer.cs"
+   }
   },
   "dateNowColumn": {
    "label": "Date now",
    "mac": {
     "say": "assist-wording#wording.menuDateNowColumn"
    },
-   "windows": null
+   "windows": {
+    "label": "Date now",
+    "say": "assist-wording#wording.menuDateNowColumn",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   },
   "newDateColumn": {
    "label": "New date",
    "mac": {
     "say": "assist-wording#wording.menuNewDateColumn"
    },
-   "windows": null
+   "windows": {
+    "label": "New date",
+    "say": "assist-wording#wording.menuNewDateColumn",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.RollOver.cs"
+   }
   }
  },
  "keys": {}

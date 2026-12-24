@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using Plantoir.Core.Models;
@@ -47,7 +48,11 @@ public static class RollOverLastStep
     /// <summary>What a rollover stopped at, with nothing changed.</summary>
     /// <param name="At">The record, or that it was a page.</param>
     /// <param name="Page">The page's title, from the plan; null for every other record.</param>
-    public sealed record Stop(Record At, string? Page = null);
+    /// <param name="Why">Why the page could not be changed, when Windows said; not told for every other record.</param>
+    public sealed record Stop(Record At, string? Page = null, PageProblem Why = PageProblem.NotTold);
+
+    /// <summary>What is wrong with the page itself (<c>whenItCannotFinish.aPageLockedOrReadOnly</c>, ruling 216).</summary>
+    public enum PageProblem { NotTold, ReadOnly }
 
     /// <summary>The activity record's words about a rollover's website (<c>rollOverSheet.activityRecord</c>, ruling 209.24F).</summary>
     public static class TrailWords
@@ -144,6 +149,17 @@ public static class RollOverLastStep
     public static string LikelyCause(Record record) =>
         record == Record.AnswersAboutPublishing ? AssistWording.RollOverMayBeUsingThem : AssistWording.RollOverMayBeUsingIt;
 
+    /// <summary>
+    /// What the sheet says under its title, a paragraph each: a read-only page
+    /// says so and how to put it right (ruling 216); anything else says what
+    /// could not be changed and its likely cause, then to wait.
+    /// </summary>
+    public static IReadOnlyList<string> Paragraphs(Stop stop, ClassNoun noun)
+    {
+        if (stop.At == Record.APage && stop.Why == PageProblem.ReadOnly) return [AssistWording.RollOverPageReadOnlyOnWindows(stop.Page ?? "")];
+        return [Sentence(stop, noun) + " " + LikelyCause(stop.At), AssistWording.RollOverWaitAndTryAgain];
+    }
+
     /// <summary>A record as <c>_meta</c> and the contract spell it.</summary>
     public static string Spelled(Record record)
     {
@@ -167,6 +183,7 @@ public static class RollOverLastStep
     {
         var sent = new JsonObject { ["record"] = Spelled(stop.At) };
         if (stop.Page is not null) sent["page"] = stop.Page;
+        if (stop.Why == PageProblem.ReadOnly) sent["cause"] = ReadOnlyCause;
         return sent;
     }
 
@@ -176,8 +193,12 @@ public static class RollOverLastStep
         if (node is not JsonObject sent || RecordSpelled(sent["record"]) is not { } record) return null;
         string? page = TextOf(sent["page"]);
         if (record == Record.APage && string.IsNullOrEmpty(page)) return null;
-        return new Stop(record, page);
+        bool isReadOnly = record == Record.APage && TextOf(sent["cause"]) == ReadOnlyCause;
+        return new Stop(record, page, isReadOnly ? PageProblem.ReadOnly : PageProblem.NotTold);
     }
+
+    /// <summary><see cref="PageProblem.ReadOnly"/> as <c>_meta</c> and the contract spell it.</summary>
+    private const string ReadOnlyCause = "readOnly";
 
     /// <summary>
     /// What <paramref name="error"/> stopped at, when NOTHING was
@@ -186,9 +207,10 @@ public static class RollOverLastStep
     /// put back, which are never this sheet. The step names a file in its
     /// refusal; the copy of the course made first names it in its own. A page
     /// is one of <paramref name="pages"/>, those the rollover would give a new
-    /// date: any other page is not named, for it was not to be changed.
+    /// date: any other page is not named, for it was not to be changed. A page
+    /// is looked at in <paramref name="workingFolder"/>, to say when it is read-only.
     /// </summary>
-    internal static Stop? WhatStopped(Exception error, int section, IEnumerable<PlannedDate> pages)
+    internal static Stop? WhatStopped(Exception error, int section, IEnumerable<PlannedDate> pages, string workingFolder)
     {
         if (error is AssistWorkspace.OlderRecordNotBroughtInException) return new Stop(Record.TheOldWebsite);
         if (PathThatStopped(error) is not { } path) return null;
@@ -197,9 +219,21 @@ public static class RollOverLastStep
         foreach (PlannedDate page in pages)
         {
             if (stoppedAt.Equals(page.RelativePath, StringComparison.OrdinalIgnoreCase)
-                || stoppedAt.EndsWith("/" + page.RelativePath, StringComparison.OrdinalIgnoreCase)) return new Stop(Record.APage, page.Title);
+                || stoppedAt.EndsWith("/" + page.RelativePath, StringComparison.OrdinalIgnoreCase))
+                return new Stop(Record.APage, page.Title, ProblemOf(error, Path.Combine(workingFolder, page.RelativePath)));
         }
         return null;
+    }
+
+    /// <summary>
+    /// Read-only only when the write was refused, not as in use, and the page
+    /// has the attribute now. A page another program holds is refused as in
+    /// use, or by the copy of the course, and is never called read-only.
+    /// </summary>
+    private static PageProblem ProblemOf(Exception error, string page)
+    {
+        if (error is UndoStepRefusedException refused && UndoSwap.IsRefusedForBeingReadOnly(refused.Refusal, page)) return PageProblem.ReadOnly;
+        return PageProblem.NotTold;
     }
 
     /// <summary>The file nothing could be done with, from the working folder or whole; null for a failure that is never this sheet.</summary>

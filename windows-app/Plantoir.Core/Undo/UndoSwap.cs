@@ -1090,10 +1090,11 @@ internal static class UndoSwap
     /// on, as the Finder names a second copy (Round 43 number 58). A folder's words go after its whole name; a page's before its
     /// extension, <c>Unit 1, Day 3 (kept by Undo).md</c> (Russell's ruling of
     /// 2026-11-26; the mac's <c>visibleName(for:number:isAPage:)</c>). The one
-    /// naming function for both. It is a REAL item beside its place: under
-    /// <c>courses/</c> it is part of the course, so a build and a deploy
-    /// include it (Russell's ruling of 2026-11-19 and the mac's, the first
-    /// review of W6's LOW 4: nothing of the teacher's stays hidden).
+    /// naming function for both. It is a REAL item beside its place: nothing
+    /// of the teacher's stays hidden (Russell's ruling of 2026-11-19, the
+    /// first review of W6's LOW 4). A FOLDER kept so is part of the course, so
+    /// a build includes it; a FILE kept so is never put on a website (#1068,
+    /// ruling 211.11, <c>keptByUndoOffTheWebsite</c>).
     /// </summary>
     internal static string VisibleName(string place, int number, bool isAPage = false)
     {
@@ -1375,6 +1376,15 @@ internal static class UndoSwap
         }
         return UndoRefusalKind.FileIsInUse;
     }
+
+    /// <summary>
+    /// Whether a write was refused because the file itself, at
+    /// <paramref name="fullPath"/>, has the Read-only attribute (ruling 216):
+    /// never a file in use, a full disk, a folder that takes no new file or
+    /// access denied by permissions, which clearing the checkbox cannot cure.
+    /// </summary>
+    internal static bool IsRefusedForBeingReadOnly(UndoRefusal refusal, string fullPath) =>
+        refusal is { Kind: UndoRefusalKind.CouldNotWrite, DiskIsFull: false, EveryKeptNameTaken: false } && IsReadOnly(fullPath);
 
     private static bool IsReadOnly(string path)
     {

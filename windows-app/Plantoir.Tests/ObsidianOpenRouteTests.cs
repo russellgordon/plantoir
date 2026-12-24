@@ -679,22 +679,26 @@ public sealed class ObsidianOpenRouteTests : IDisposable
         public string? CoursePath;
         public bool DialogOpen;
         public bool Closed;
+        /// <summary>How often the press waited on a dialog's closing, and what it waited on: by default one that never closes.</summary>
+        public int Waits;
+        public Func<Task> WaitingForTheDialog = () => new TaskCompletionSource().Task;
         public Func<Task<OpenInObsidianPress>> Pressing = () => Task.FromResult<OpenInObsidianPress>(new OpenInObsidianPress.Opened(null));
         public readonly List<string> Asked = new();
 
         public AssistantsObsidianPress.Window AsWindow() => new(
             CoursePath: () => CoursePath,
             DialogIsOpen: () => DialogOpen,
+            UntilNoDialogIsUp: () => { Waits++; return WaitingForTheDialog(); },
             IsClosed: () => Closed,
             BringUp: () => Asked.Add(DialogOpen ? "bring up UNDER A DIALOG" : "bring up"),
             Press: () => { Asked.Add("press"); return Pressing(); });
     }
 
     private static async Task<(OpenInObsidianPress Reported, Task Run)> RunTheAssistantsPress(
-        FakeWindow window, Func<TimeSpan, Task>? delay = null, TimeSpan? longestWait = null)
+        FakeWindow window, TimeSpan? longestWait = null)
     {
         var report = new TaskCompletionSource<OpenInObsidianPress>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = AssistantsObsidianPress.RunAsync(window.AsWindow(), report, delay ?? (_ => Task.CompletedTask), longestWait);
+        var run = AssistantsObsidianPress.RunAsync(window.AsWindow(), report, longestWait);
         return (await report.Task.WaitAsync(TimeSpan.FromSeconds(10)), run);
     }
 
@@ -726,15 +730,15 @@ public sealed class ObsidianOpenRouteTests : IDisposable
     public async Task TheAssistantsPress_WaitsForADialogWithoutChangingTheSectionUnderIt()
     {
         var window = new FakeWindow { CoursePath = @"C:\courses\MPM2D", DialogOpen = true };
-        int looks = 0;
-        var (reported, run) = await RunTheAssistantsPress(window, _ =>
-        {
-            Assert.Empty(window.Asked);
-            if (++looks == 3) window.DialogOpen = false;
-            return Task.CompletedTask;
-        });
+        var closes = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        window.WaitingForTheDialog = () => closes.Task;
+        var (reported, run) = await RunTheAssistantsPress(window);
         Assert.IsType<OpenInObsidianPress.WaitingForAnAnswer>(reported);
-        await run;
+        Assert.Empty(window.Asked);
+        window.DialogOpen = false;
+        closes.SetResult();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, window.Waits);   // its closing, not a look every so often
         Assert.Equal(new[] { "bring up", "press" }, window.Asked);
     }
 
@@ -743,7 +747,7 @@ public sealed class ObsidianOpenRouteTests : IDisposable
     public async Task TheAssistantsPress_GivesUpAtTheCeiling()
     {
         var window = new FakeWindow { CoursePath = @"C:\courses\MPM2D", DialogOpen = true };
-        var (reported, run) = await RunTheAssistantsPress(window, longestWait: TimeSpan.FromSeconds(3));
+        var (reported, run) = await RunTheAssistantsPress(window, longestWait: TimeSpan.FromMilliseconds(50));
         await run.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.IsType<OpenInObsidianPress.WaitingForAnAnswer>(reported);
         Assert.Empty(window.Asked);
@@ -754,7 +758,8 @@ public sealed class ObsidianOpenRouteTests : IDisposable
     public async Task TheAssistantsPress_IsNotRunWhenTheWindowClosesDuringTheWait()
     {
         var window = new FakeWindow { CoursePath = @"C:\courses\MPM2D", DialogOpen = true };
-        var (_, run) = await RunTheAssistantsPress(window, _ => { window.Closed = true; return Task.CompletedTask; });
+        window.WaitingForTheDialog = () => { window.Closed = true; return Task.CompletedTask; };
+        var (_, run) = await RunTheAssistantsPress(window);
         await run;
         Assert.Empty(window.Asked);
     }
@@ -772,7 +777,7 @@ public sealed class ObsidianOpenRouteTests : IDisposable
     /// The question guard comes BEFORE the wait for a dialog (step 2): while
     /// an earlier press's add-ons offer is up (a dialog, and Asking), the
     /// assistant's press says it is waiting and returns at once - it never
-    /// enters the wait (the delay is never called) and is never run - so
+    /// enters the wait and is never run - so
     /// Obsidian opens once and one trail line is written, by the first press.
     /// </summary>
     [Fact]
@@ -794,17 +799,16 @@ public sealed class ObsidianOpenRouteTests : IDisposable
                 DialogOpen = true,
                 Pressing = () => route.Press(course, course.DirectoryPath, page, 1).Reported,
             };
-            int looks = 0;
-            var (reported, run) = await RunTheAssistantsPress(window, _ =>
+            window.WaitingForTheDialog = () =>
             {
-                looks++;
                 window.DialogOpen = false;
                 answer.TrySetResult();
                 return Task.CompletedTask;
-            });
+            };
+            var (reported, run) = await RunTheAssistantsPress(window);
             await run;
             Assert.IsType<OpenInObsidianPress.WaitingForAnAnswer>(reported);
-            Assert.Equal(0, looks);
+            Assert.Equal(0, window.Waits);
             Assert.Empty(window.Asked);
         }
         finally
@@ -831,12 +835,13 @@ public sealed class ObsidianOpenRouteTests : IDisposable
         Assert.Empty(ObsidianFigureAddOnsThisRun.Asking);
         try
         {
-            var (reported, run) = await RunTheAssistantsPress(window, _ =>
+            window.WaitingForTheDialog = () =>
             {
                 ObsidianFigureAddOnsThisRun.Asking.Add(coursePath);
                 window.DialogOpen = false;
                 return Task.CompletedTask;
-            });
+            };
+            var (reported, run) = await RunTheAssistantsPress(window);
             await run;
             Assert.IsType<OpenInObsidianPress.WaitingForAnAnswer>(reported);
             Assert.Empty(window.Asked);

@@ -361,7 +361,10 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    the seven add-on files already match the contract's pins, and the build
    REFUSES a missing or stale copy (#581), and **run `windows-app\Vendor\fetch-llama.ps1`** — `publish.ps1` refuses a bundle without the assistant's engine, which the signed 1.9.0 shipped without (#700). Then `az login`, then
    `cd windows-app; powershell -File publish.ps1 -Sign`. It fails fast with the
-   remedy if anything is missing. Output lands in `windows-app\dist\PlantoirSetup.exe`
+   remedy if anything is missing, and before the build it refuses Plantoir Help
+   while a page is a stub, names something Windows has no words for, or says
+   what only a Mac has (#886; `python3 help/build_help.py --release-windows
+   <scratch folder>` lists what is left, on either platform). Output lands in `windows-app\dist\PlantoirSetup.exe`
    (and `Plantoir-win-x64.zip`). **After installing it over the previous
    version, check the tools copy read nothing (#559):** the first launch's
    `working folder tools copied` line has no "(K read in full)" bracket and
@@ -717,7 +720,7 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
 
        winget install --exact --id Microsoft.AzureCLI   # then open a NEW terminal
        dotnet tool install --global sign --prerelease
-       winget install --exact --id JRSoftware.InnoSetup
+       winget install --exact --id JRSoftware.InnoSetup   # Inno Setup 6.6 or later (#781); an older one is refused
 
    Per session: a plain `az login` as azure@russellgordon.ca — that user holds
    the "Artifact Signing Certificate Profile Signer" role on the

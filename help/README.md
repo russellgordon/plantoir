@@ -1,8 +1,8 @@
 # Plantoir Help: the source, for builders
 
 This folder is the one source of Plantoir Help (#839). It is built into the
-Mac's Help book, into a plain web copy for plantoir.app at `/help/`, and later
-into the Windows app's Help. This file is for whoever builds or checks Help.
+Mac's Help book, into a plain web copy for plantoir.app at `/help/`, and
+into the folder the Windows app shows in its own Help window (#886). This file is for whoever builds or checks Help.
 It is not read by teachers, and it is not where Help's words are written:
 every page, caption and alt text is written by Fable from a fact sheet
 (decision 5 on #839).
@@ -179,7 +179,7 @@ every page, caption and alt text is written by Fable from a fact sheet
 | `pages/<id>.md` | A written page. A page with no file is built as a stub. |
 | `menu-paths.json` | `{{menu:}}` ids: `entries` → `{"mac": "Section ▸ Deploy…", "windows": null}`, `"system": true` for a menu the golden does not list, `"windowsKey"` for Windows' shortcut. |
 | `system-menus.json` | The few menu paths outside the golden (Plantoir ▸ Settings… and the like), each with the source file that makes it. |
-| `controls.json` | `{{control:}}` ids: `entries` → `{"label": …, "mac": {"file"} or {"wording"} or {"say"}, "windows": null}`; `keys` for shortcuts that are not menu items. |
+| `controls.json` | `{{control:}}` ids: `entries` → `{"label": …, "mac": {"file"} or {"wording"} or {"say"}, "windows": {"label", "file"}, {"say"}, {"none"} or null}` ("The Windows form"); `keys` for shortcuts that are not menu items. |
 | `facts.json` | `{{fact:}}` ids with `value`, `read` (a date) and `source`; and `assistantOnTheWeb`, the one switch for the assistant section on the web (decision 12). |
 | `scenes.json` | One entry per picture (schema below). |
 | `tone.json` | The writing brief's banned words and shapes, and exemptions scoped to pages. |
@@ -197,6 +197,8 @@ every page, caption and alt text is written by Fable from a fact sheet
 /usr/bin/python3 -I -B help/build_help.py --mac <out>/Plantoir.help [--app-version 2.0.0]
 /usr/bin/python3 -I -B help/build_help.py --web <out>
 /usr/bin/python3 -I -B help/build_help.py --release-web <out>
+/usr/bin/python3 -I -B help/build_help.py --windows <out>
+/usr/bin/python3 -I -B help/build_help.py --release-windows <out>
 /usr/bin/python3 -I -B help/build_help.py --serve <out>
 ```
 
@@ -214,6 +216,8 @@ than 60 days, an unused registry id, a sentence over 25 words, a scene with no
   pictures pages use. `--release-web` does the same and refuses any stub,
   placeholder picture, empty Windows column or sentence still owed its fill: it is what `website/build.py --deploy` will call when
   #840's P6 puts `/help/` on plantoir.app.
+- `--windows` writes the Windows app's Help folder ("The Windows form",
+  below); `--release-windows` does the same and refuses what is not ready.
 - `--serve` serves a built web copy on `127.0.0.1` at a free port and prints
   the address. It never opens a browser.
 
@@ -246,11 +250,12 @@ unless its outline entry has `platforms`, a list of one or more of `mac`,
 `web` and `windows` (#1007): `["mac", "web"]` is a Mac page, `["windows"]` a
 Windows page not yet on the site. A page left out of a form is not rendered
 there and is in neither its contents nor its search. A page for `windows` and
-not `mac` uses the Windows words throughout, on the web too. No Windows form
-is built yet (#886), so such a page is rendered only to be checked.
+not `mac` uses the Windows words throughout, on the web too.
 
 Front matter carries only `id` (equal to the file name), `checked`, `covers`,
-`keywords`, `description`, `indexed`, `factsChecked` and `authority`. The
+`keywords`, `description`, `indexed`, `factsChecked`, `authority` and
+`windowsNeedsNoRun` (why a page's `{{mac}}` runs need no `{{windows}}` run;
+"The Windows form", below). The
 title, question, section, assistant flag and scenes come from `outline.json`,
 and front matter that restates any of them is refused, so the two can never
 disagree. A written page needs `checked`, `description`, and `keywords` when it
@@ -307,7 +312,8 @@ added without rebuilding the pages.
 
 `scenes.json` → `scenes` → `<scene id>`: `page`, `shows`, `labels` (the red
 word labels), `expectText` (OCR words, filled by P3 and CF), `awaiting_capture`,
-`waiting_on` (`"#<issue>"` or absent), `setup`, `windows` (null until Windows),
+`waiting_on` (`"#<issue>"` or absent), `setup`, `windows` (null, or true once
+Windows' two pictures of the scene are in `help/pictures/windows/`),
 `raw` (true when the site also needs an unannotated copy,
 `<scene>-<light|dark>-raw.webp`). Scene ids are `<page id>-<n>` and are never
 renumbered: a new picture takes the next number. A scene awaiting capture, or
@@ -412,10 +418,8 @@ header.
 8. **The reader's computer** (`check_machine_word`, #898). A page's prose
    never says "Mac" outside a `{{mac}}` run: it says `{{machine}}`, which the
    build fills from `helpbook/tokens.py` → `MACHINE_WORDS` by the platform a
-   passage is rendered for. The build has no Windows form yet, so the Mac
-   book and the web copy both say "Mac", and "PC" is filled only inside a
-   `{{windows}}` run; a Windows form passes `windows` as its platform and
-   gets "PC" from the same table. Not read: keywords, the outline's titles
+   passage is rendered for: "Mac" in the Mac book and the web copy, "PC" in
+   the Windows form and inside a `{{windows}}` run. Not read: keywords, the outline's titles
    and questions, and `scenes.json`. Rejected: rewording every page to "this
    computer", which loses the word the app itself shows beside it ("A folder
    on this Mac").
@@ -473,8 +477,9 @@ header.
     that platform out, and a `{{windows}}` run on a Windows page. A token whose
     Windows column is empty is a warning in a run (no reader sees it: the web
     copy hides Windows runs) or on a page for `windows` alone, a failure on a
-    Windows page the web copy shows, and a refusal under `--release-web`. A
-    Windows form (#886) must refuse it too. A control's Windows column holds
+    Windows page the web copy shows, and a refusal under `--release-web`.
+    Everywhere else in the Windows form it is counted, and refused by
+    `--release-windows`. A control's Windows column holds
     `label`, `say` or both; a `say` must resolve and match the label.
 
 ## The Mac book
@@ -578,6 +583,54 @@ left out, and absent from the search index, while `facts.json` →
 `assistantOnTheWeb` is false. The site's integration (`website/build.py`
 writing `site/help/` and calling `--release-web` before `--deploy`) is #840's
 P6, not this folder's.
+
+## The Windows form
+
+`--windows <out>` writes the folder the Windows app carries as `Help` beside
+Plantoir.exe (`helpbook/windowsbook.py`, #886): `index.html`, one `<id>.html`
+per page, `assets/` with the web copy's search, `pictures/` when there are
+any, and `pages.json`, the ids of the pages in it, in the outline's order.
+The app's build runs it (`Plantoir.csproj` → `BuildPlantoirHelp`), and it
+builds on a Mac too, from the repository alone.
+
+- **Windows' words on every page**, not only in `{{windows}}` runs: the
+  registries' Windows columns, and "PC". `{{windows}}` and `{{assistant}}`
+  runs show and `{{mac}}` runs do not, so steps are counted as a PC shows them.
+- **A name with no Windows words is left empty, never the Mac's.** Every
+  command but `--mac` and the web's counts these ("Windows' Help: … things to
+  finish before a release"), so a Mac merge never fails on one;
+  `--release-windows` refuses each with the places it is used, and refuses a
+  stub and a page that shows what only a Mac has or calls so
+  (`windowsbook.py` → `MAC_WORDS`: Mac, Finder, Trash, System Settings, the
+  Command, Option and Return keys, and others). The signed Windows release
+  (`windows-app/publish.ps1 -Sign`) asks it first.
+- **A `{{mac}}` run is not in Windows' Help**, a numbered step in it included,
+  so `--release-windows` also refuses a page that has one and no
+  `{{windows}}` run. Where Windows truly needs nothing in its place, the
+  page's front matter says why: `windowsNeedsNoRun: <one sentence>`. Every
+  build refuses that field on a page with nothing to excuse.
+- **Its search says "PC"** where a keyword or an outline question says "Mac",
+  since neither takes `{{machine}}`.
+- **Windows' own picture or none** (Russell, 2026-11-13): a scene whose
+  `windows` is not true shows nothing there, neither the Mac's picture nor
+  the grey box.
+- **No search form on the pages.** The window has the one search box, as Help
+  Viewer has on the Mac, and opens `index.html?q=<words>`.
+- **A control's Windows label is read from the Windows app, never copied from
+  the Mac's** (`controls.json` → `windows`): `label` and the `file` that holds
+  it, a whole string of a `.cs` or `.xaml` file under `windows-app/` outside
+  its comments, so that every build refuses a label the app no longer says.
+  `say` stands beside them where the contract holds the same words, and alone
+  where the app holds no such string: words the website draws, and words put
+  together from parts. Read the label in the dialog the page describes; a
+  string found elsewhere in the app proves nothing about that place.
+- **A control Windows does not have** is `{"none": "<why>"}`, with no label. A
+  page may name it only in a `{{mac}}` run: anywhere else `--release-windows`
+  refuses it, because the page needs a passage of its own there.
+- `help/menu-paths.json`'s Windows column is checked against the app's menu
+  bar by `windows-app/Plantoir.Tests/HelpMenuWordsTests.cs`, since this build
+  reads C# for whole strings only. Rejected: a visible mark where a word is missing. The release
+  refuses it either way, and the list names each place.
 
 ## Tests
 

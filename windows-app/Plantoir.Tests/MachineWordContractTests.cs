@@ -68,6 +68,11 @@ public class MachineWordContractTests
             filled == PlanningTabWording.OpenInBrowserCouldNotOpen ? null : $"PlanningTabWording says \"{PlanningTabWording.OpenInBrowserCouldNotOpen}\"",
         ["shared-rules.json:unitPlanning.tab.words.openInBrowserNoBrowser"] = filled =>
             filled == PlanningTabWording.OpenInBrowserNoBrowser ? null : $"PlanningTabWording says \"{PlanningTabWording.OpenInBrowserNoBrowser}\"",
+        // #811: the Coverage tab's two; its words are said filled by Sentence alone.
+        ["shared-rules.json:coverageTab.tab.words.cannotShowDescription"] = filled =>
+            filled == CoverageTabWording.Sentence("cannotShowDescription") ? null : $"CoverageTabWording says \"{CoverageTabWording.Sentence("cannotShowDescription")}\"",
+        ["shared-rules.json:coverageTab.tab.words.noObsidian"] = filled =>
+            filled == CoverageTabWording.Sentence("noObsidian") ? null : $"CoverageTabWording says \"{CoverageTabWording.Sentence("noObsidian")}\"",
     };
 
     [Fact]
@@ -85,9 +90,8 @@ public class MachineWordContractTests
         string word = Machine["windows"]!.ToString();
         var usedIn = Machine["usedIn"]!.AsArray().Select(e => e!.ToString()).ToList();
         Assert.NotEmpty(usedIn);
-        // A sentence of a surface this app does not have yet (the Coverage
-        // tab's, #811) is held open by its usedIn entry; it closes the day
-        // Said says it. Every other entry is compared and filled as before.
+        // A sentence of a surface this app does not have yet is held open by
+        // its usedIn entry; it closes the day Said says it. Every other entry is compared and filled as before.
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.MachineWordUsedIn, usedIn, Said.Keys);
         usedIn = usedIn.Where(entry => !deferred.Contains(entry)).ToList();
         Assert.Equal(usedIn.OrderBy(e => e, StringComparer.Ordinal), Said.Keys.OrderBy(e => e, StringComparer.Ordinal));

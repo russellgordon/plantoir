@@ -46,7 +46,8 @@ namespace Plantoir.Core.Models;
 /// </summary>
 public static class AppDataRoot
 {
-    private static string? _redirected;
+    /// <summary>Set once as the process starts, before it has a second thread; read from every thread.</summary>
+    private static volatile string? _redirected;
 
     /// <summary>Where this run keeps its state.</summary>
     public static string Current =>
@@ -74,8 +75,9 @@ public static class AppDataRoot
     public static void RedirectTo(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
-        _redirected = Path.GetFullPath(path);
-        Directory.CreateDirectory(_redirected);
+        string folder = Path.GetFullPath(path);
+        _redirected = folder;
+        Directory.CreateDirectory(folder);
     }
 
     /// <summary>Whether this run is keeping its state somewhere of its own —

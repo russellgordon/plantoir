@@ -50,7 +50,7 @@ public static partial class TaskScheduling
     {
         try
         {
-            if (File.Exists(kept)) File.Move(kept, jobPath, overwrite: true);
+            if (File.Exists(kept)) HeldFiles.Replace(kept, jobPath, () => File.Move(kept, jobPath, overwrite: true));
             else File.Delete(jobPath);
         }
         catch { }

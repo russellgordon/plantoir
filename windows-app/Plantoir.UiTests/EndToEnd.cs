@@ -168,13 +168,7 @@ internal static class EndToEnd
     /// </summary>
     public static void ChooseInFolderPicker(DrivenApp app, string folder)
     {
-        int pid = app.Window.Properties.ProcessId.Value;
-        AutomationElement? Picker() =>
-            app.Window.FindFirstDescendant(cf => cf.ByClassName("#32770"))
-            ?? app.Desktop.FindFirstChild(cf => cf.ByClassName("#32770").And(cf.ByProcessId(pid)));
-
-        var picker = Retry.WhileNull(Picker, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result
-                     ?? throw new Xunit.Sdk.XunitException("the folder picker never opened");
+        var picker = OpenFolderPicker(app);
         var box = Retry.WhileNull(
             () => picker.FindFirstDescendant(cf => cf.ByAutomationId("1152").And(cf.ByControlType(ControlType.Edit)))
                   ?? picker.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit).And(cf.ByName("Folder:"))),
@@ -187,19 +181,29 @@ internal static class EndToEnd
             var select = picker.FindFirstDescendant(cf => cf.ByAutomationId("1").And(cf.ByControlType(ControlType.Button)));
             if (select is null) break;
             try { select.AsButton().Invoke(); } catch { }
-            if (Retry.WhileFalse(() => Picker() is null, TimeSpan.FromSeconds(4), TimeSpan.FromMilliseconds(250)).Result) return;
+            if (Retry.WhileFalse(() => FolderPickerIsGone(app), TimeSpan.FromSeconds(4), TimeSpan.FromMilliseconds(250)).Result) return;
         }
-        if (Picker() is not null) throw new Xunit.Sdk.XunitException($"the folder picker would not take {folder}");
+        if (!FolderPickerIsGone(app)) throw new Xunit.Sdk.XunitException($"the folder picker would not take {folder}");
     }
 
     /// <summary>The folder picker's own window, once it is open.</summary>
     public static AutomationElement OpenFolderPicker(DrivenApp app) =>
-        Retry.WhileNull(() => FolderPickerOrNull(app), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result
+        Retry.WhileNull(() => DrivenApp.Once("the folder picker", () => FolderPickerOrNull(app)), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(300)).Result
         ?? throw new Xunit.Sdk.XunitException("the folder picker never opened");
 
     public static AutomationElement? FolderPickerOrNull(DrivenApp app) =>
         app.Window.FindFirstDescendant(cf => cf.ByClassName("#32770"))
         ?? app.Desktop.FindFirstChild(cf => cf.ByClassName("#32770").And(cf.ByProcessId(app.ProcessId)));
+
+    /// <summary>
+    /// Whether the folder picker has closed. While it opens or closes, UI Automation can refuse to
+    /// answer at all, which says nothing: only an answer with no picker in it is "gone".
+    /// </summary>
+    public static bool FolderPickerIsGone(DrivenApp app)
+    {
+        try { return FolderPickerOrNull(app) is null; }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or TimeoutException) { return false; }
+    }
 
     /// <summary>Open a top-level menu of the window's menu bar and press one of its items.</summary>
     public static void PressMenuBarItem(DrivenApp app, string menu, string itemAutomationId)

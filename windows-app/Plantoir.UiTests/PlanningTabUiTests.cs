@@ -390,6 +390,10 @@ public class PlanningTabUiTests
         File.Copy(probe, Path.Combine(stubs, "node.exe"));
         File.WriteAllText(Path.Combine(stubs, "cli.js"), "");
         File.WriteAllText(Path.Combine(stubs, "codex.cmd"), "@\"%~dp0node.exe\" \"%~dp0cli.js\" %*\r\n@exit\r\n");
+        // npm's own shape: its text names the package, which is how the door knows it for GitHub's (CopilotIdentity).
+        string package = Directory.CreateDirectory(Path.Combine(stubs, "node_modules", "@github", "copilot")).FullName;
+        File.WriteAllText(Path.Combine(package, "cli.js"), "");
+        File.WriteAllText(Path.Combine(stubs, "copilot.cmd"), "@\"%~dp0node.exe\" \"%~dp0node_modules\\@github\\copilot\\cli.js\" %*\r\n@exit\r\n");
         string? path = Environment.GetEnvironmentVariable("PATH"), told = Environment.GetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT");
         Environment.SetEnvironmentVariable("PATH", stubs + Path.PathSeparator + path);
         Environment.SetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT", output);
@@ -413,6 +417,10 @@ public class PlanningTabUiTests
             app.BringToFront();
             app.ClickMiddleOf(app.Find("planAUnitWithCodex", "Plan a Unit with Codex"));
             Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
+            app.BringToFront();
+            Assert.Equal(PlanAUnit.CopilotButtonTitle, app.Find("planAUnitWithCopilot", "Plan a Unit with GitHub Copilot").Name);
+            app.ClickMiddleOf(app.Find("planAUnitWithCopilot", "Plan a Unit with GitHub Copilot"));
+            Assert.Equal(PlanAUnit.OpeningMessage(WithNone, "Physics"), FixWithButtonsUiTests.Arrived(output)[^1]);
             // What is planned there, the assistant makes: Plantoir makes no planning folder.
             Assert.False(Directory.Exists(UnitPlans.PlanningFolder(course)), "the door made a planning folder");
 
@@ -424,6 +432,12 @@ public class PlanningTabUiTests
             Assert.NotNull(revise);
             DrivenApp.PressMenuItem(revise!);
             var plans = UnitPlans.Read(Path.Combine(app.WorkspacePath, "courses", Code)).Plans;
+            Assert.EndsWith(UnitPlans.GreetingSentence(plans), FixWithButtonsUiTests.Arrived(output)[^1]);
+            app.BringToFront();
+            EndToEnd.PressMenuBarItem(app, "Course", "courseReviseWith");
+            var withCopilot = Retry.WhileNull(() => app.Desktop.FindFirstDescendant(cf => cf.ByAutomationId("courseReviseWithCopilot")), Patience).Result;
+            Assert.NotNull(withCopilot);
+            DrivenApp.PressMenuItem(withCopilot!);
             Assert.EndsWith(UnitPlans.GreetingSentence(plans), FixWithButtonsUiTests.Arrived(output)[^1]);
 
             string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
@@ -557,7 +571,8 @@ public class PlanningTabUiTests
     [UiFact]
     public void WithNoAssistantThePageIsItsSettingsAlone()
     {
-        bool hasOne = ClaudeCodeLauncher.FindClaude() is not null || CodexLauncher.FindCodex() is not null;
+        bool hasOne = ClaudeCodeLauncher.FindClaude() is not null || CodexLauncher.FindCodex() is not null
+                      || CopilotLauncher.FindCopilot() is not null;
         using var app = new DrivenApp(WriteTheCourses);
         app.SelectCourse(Code);
         WaitToShow(app, "courseSettingsForm");

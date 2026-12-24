@@ -49,7 +49,10 @@ public class ProblemReportBuilder
         return including ? AssistantPrompts.Included : AssistantPrompts.Excluded;
     }
 
-    public static string About(int recordCount, AssistantPrompts assistantPrompts, DateTime now)
+    /// <summary>Ruling 148 (2026-12-23), letter for letter: the installer's log, listed only when it is in the report (#781).</summary>
+    public const string InstallerLogLine = "What the installer did the last time Plantoir was updated";
+
+    public static string About(int recordCount, AssistantPrompts assistantPrompts, DateTime now, bool hasInstallerLog = false)
     {
         var lines = new List<string>
         {
@@ -75,6 +78,8 @@ public class ProblemReportBuilder
             "  · The computer's own record of the crash, if there was one, with your account name taken out.",
         };
 
+        if (hasInstallerLog) lines.Add("  · " + InstallerLogLine);
+
         if (assistantPrompts == AssistantPrompts.Included)
         {
             lines.Add("  · what you typed to the local AI assistant, because you asked for it");
@@ -99,6 +104,50 @@ public class ProblemReportBuilder
         return string.Join("\n", lines) + "\n";
     }
 
+    /// <summary>How a save asked for by a teacher ended.</summary>
+    public enum SaveEnding
+    {
+        Saved,
+        NothingToReport,
+        CouldNotBeSaved,
+    }
+
+    /// <summary>
+    /// The report saved at the place a teacher chose. One that could not be
+    /// written (the disk is full, the file is in use, the place may not be
+    /// written to) is an answer and not an error, and leaves nothing behind:
+    /// not even the empty file Windows' save panel makes at the place chosen.
+    /// A report already there stays as it was.
+    /// </summary>
+    public SaveEnding SaveAt(string destinationZipPath, bool includingAssistantPrompts)
+    {
+        SaveEnding ending;
+        try
+        {
+            ending = BuildZip(destinationZipPath, includingAssistantPrompts) ? SaveEnding.Saved : SaveEnding.NothingToReport;
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            ending = SaveEnding.CouldNotBeSaved;
+        }
+        if (ending != SaveEnding.Saved) RemoveIfEmpty(destinationZipPath);
+        return ending;
+    }
+
+    private static void RemoveIfEmpty(string path)
+    {
+        try
+        {
+            if (new FileInfo(path) is { Exists: true, Length: 0 }) File.Delete(path);
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// Written whole beside <paramref name="destinationZipPath"/>, then put in
+    /// its place, so one that stops part way leaves no half of a report there.
+    /// </summary>
+    /// <returns>False when there is nothing to put in it.</returns>
     public bool BuildZip(string destinationZipPath, bool includingAssistantPrompts, DateTime? moment = null)
     {
         DateTime now = moment ?? DateTime.Now;
@@ -110,14 +159,32 @@ public class ProblemReportBuilder
 
         string rootFolderName = StampedFolderName(now);
         var promptState = PromptState(Store.HasAssistantPrompts, includingAssistantPrompts);
-        string aboutContent = About(runPaths.Count, promptState, now);
+        FileInfo? installerLog = InstallerLogForReport.Newest(Store.LogsDirectory, now.ToUniversalTime());
+        string? installerText = installerLog is null ? null : InstallerLogForReport.Read(installerLog);
+        string aboutContent = About(runPaths.Count, promptState, now, hasInstallerLog: installerText is not null);
 
         string? dir = Path.GetDirectoryName(destinationZipPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-        if (File.Exists(destinationZipPath)) File.Delete(destinationZipPath);
+        string partial = destinationZipPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            WriteZip(partial, rootFolderName, aboutContent, trail, runPaths, installerLog, installerText);
+            File.Move(partial, destinationZipPath, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(partial); }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
+        return true;
+    }
 
-        using (var zip = ZipFile.Open(destinationZipPath, ZipArchiveMode.Create))
+    private void WriteZip(string zipPath, string rootFolderName, string aboutContent, string trail,
+                          IReadOnlyList<string> runPaths, FileInfo? installerLog, string? installerText)
+    {
+        using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
         {
             var aboutEntry = zip.CreateEntry($"{rootFolderName}/{AboutFileName}");
             using (var stream = aboutEntry.Open())
@@ -155,8 +222,14 @@ public class ProblemReportBuilder
                 using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                 writer.Write(LogRedactor.Redacting(recordText));
             }
-        }
 
-        return true;
+            if (installerLog is not null && installerText is not null)
+            {
+                var installerEntry = zip.CreateEntry($"{rootFolderName}/{installerLog.Name}");
+                using var stream = installerEntry.Open();
+                using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                writer.Write(installerText);
+            }
+        }
     }
 }

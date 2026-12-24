@@ -385,6 +385,14 @@ public sealed partial class MainWindow : Window
             // own task — and the quit question was asked before Closed.
             try { (DetailHost.Content as SectionDetailView)?.LetGoAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the section view could not let go: {ex.Message}"); }
+            // Every dialog still waiting its turn here goes with the window (#1022),
+            // after a script's question was handed on above.
+            try
+            {
+                DialogGate.EmptyTheLine(_dialogRoot);
+                if (_dialogRoot is not null) Views.PlanShareDialog.ComeBack(_dialogRoot);   // one that had given way ends
+            }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the dialogs waiting could not let go: {ex.Message}"); }
             // Course Settings the same way (#899 W8b-19b review 1, MEDIUM 1):
             // its static notices would otherwise root this closed window.
             try { (DetailHost.Content as CourseSettingsView)?.HaltTheRenameStillPlanningAsTheWindowCloses(); }
@@ -831,51 +839,70 @@ public sealed partial class MainWindow : Window
                 if (QuitConfirmation.ShouldAsk(underWay, reason))
                 {
                     args.Cancel = true;
+                    // Asked for once: a second press of Close while the
+                    // question is up, or waits its turn, adds nothing.
+                    if (_quitQuestionUp) { pass.NotAQuit(); return; }
                     // The guidance question (#496), if it is up, comes down
                     // unanswered first: one ContentDialog per window (M8) —
                     // and stays down until this question has closed (H-1).
+                    // Any other dialog is waited for: its closing shows this one.
                     bool quit;
+                    bool asked = false;
                     _quitQuestionUp = true;
                     try
                     {
                         TakeTheGuidanceQuestionDown();
                         Views.PlanShareDialog.GiveWay(Content.XamlRoot);
-                        for (int look = 0; look < 20 && DialogGate.IsOpen(Content.XamlRoot); look++) await Task.Delay(50);
-                        var (title, message) = QuitConfirmation.Question(underWay);
-                        var rows = QuitConfirmation.Rows(underWay);
-                        ContentDialog dialog;
-                        if (rows.Count > 0)
+                        quit = (await DialogGate.InTurnAsync(() => IsClosed ? null : Content?.XamlRoot, () => !IsClosed, () =>
                         {
-                            // Two or more kinds of work: a row for each (#992, ruling 207).
-                            dialog = FactsQuestionDialog.Make(
-                                new FactsQuestion(title, message, rows, QuitConfirmation.QuitAnyway, QuitConfirmation.KeepWorking),
-                                "quitQuestionDialog");
-                            dialog.XamlRoot = Content.XamlRoot;
-                        }
-                        else
+                            // Read again: work may have ended, or begun, while this waited. Never quits unasked.
+                            underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };
+                            return QuitConfirmation.GoesAheadAtItsTurnAsync(underWay, reason, AskAsync);
+                        })).Answer;
+
+                        async Task<bool> AskAsync()
                         {
-                            dialog = new ContentDialog
+                            asked = true;
+                            var (title, message) = QuitConfirmation.Question(underWay);
+                            var rows = QuitConfirmation.Rows(underWay);
+                            ContentDialog dialog;
+                            if (rows.Count > 0)
                             {
-                                Title = title,
-                                Content = message,
-                                PrimaryButtonText = QuitConfirmation.QuitAnyway,
-                                CloseButtonText = QuitConfirmation.KeepWorking,
-                                XamlRoot = Content.XamlRoot,
-                            };
-                            // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).
-                            // No default, and the focus starts on Cancel, so Enter never quits (#979).
-                            DialogButtons.AskWithNoDefault(dialog);
-                            AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
+                                // Two or more kinds of work: a row for each (#992, ruling 207).
+                                dialog = FactsQuestionDialog.Make(
+                                    new FactsQuestion(title, message, rows, QuitConfirmation.QuitAnyway, QuitConfirmation.KeepWorking),
+                                    "quitQuestionDialog");
+                                dialog.XamlRoot = Content.XamlRoot;
+                            }
+                            else
+                            {
+                                dialog = new ContentDialog
+                                {
+                                    Title = title,
+                                    Content = message,
+                                    PrimaryButtonText = QuitConfirmation.QuitAnyway,
+                                    CloseButtonText = QuitConfirmation.KeepWorking,
+                                    XamlRoot = Content.XamlRoot,
+                                };
+                                // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).
+                                // No default, and the focus starts on Cancel, so Enter never quits (#979).
+                                DialogButtons.AskWithNoDefault(dialog);
+                                AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
+                            }
+                            return await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
                         }
-                        quit = await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
                     }
                     finally { _quitQuestionUp = false; }
+                    // The work ended while this waited, and a later close went through: that one decides.
+                    if (IsClosed) { pass.NotAQuit(); return; }
                     // The share of unit plans went on under the question; its
                     // dialog shows again, on the step it is on now.
                     if (!quit) Views.PlanShareDialog.ComeBack(Content.XamlRoot);
-                    ActivityTrail.Note(ActivityTrail.Event.QuitAskedAboutWorkUnderWay, QuitConfirmation.TrailLine(underWay, quit));
+                    if (asked) ActivityTrail.Note(ActivityTrail.Event.QuitAskedAboutWorkUnderWay, QuitConfirmation.TrailLine(underWay, quit));
                     if (!quit)
                     {
+                        // The guidance question taken down for this one is asked now.
+                        _ = AskAboutTheNextFileAsync();
                         // Kept working, on the first pass or when asked again
                         // after the wait (a preview began meanwhile): the pass
                         // ends taking the quit back, and the copies held back
@@ -1327,6 +1354,7 @@ public sealed partial class MainWindow : Window
                 await AssistantsObsidianPress.RunAsync(new AssistantsObsidianPress.Window(
                     CoursePath: () => TheCourse()?.DirectoryPath,
                     DialogIsOpen: () => DialogGate.IsOpen(Content?.XamlRoot),
+                    UntilNoDialogIsUp: () => DialogGate.WhenFreeAsync(() => IsClosed ? null : Content?.XamlRoot),
                     IsClosed: () => IsClosed,
                     BringUp: ShowTheSection,
                     Press: () => TheCourse() is { } course
@@ -2321,15 +2349,7 @@ public sealed partial class MainWindow : Window
                 ReportOffer.NoteAnswered(ReportOffer.NothingToReport);
                 return;
             }
-            var emptyDialog = new ContentDialog
-            {
-                Title = "Nothing to report yet",
-                Content = "Plantoir has not run any tasks or recorded any actions on this computer yet, so there is nothing to gather.",
-                CloseButtonText = "OK",
-                DefaultButton = ContentDialogButton.Close,
-                XamlRoot = Content.XamlRoot,
-            };
-            await emptyDialog.ShowAsync();
+            await SayThereIsNothingToReport();
             return;
         }
 
@@ -2381,21 +2401,30 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var builder = new ProblemReportBuilder(store);
-        if (!builder.BuildZip(file.Path, includePrompts))
+        string chosen = file.Path;
+        ProblemReportBuilder.SaveEnding ending = await Task.Run(() => new ProblemReportBuilder(store).SaveAt(chosen, includePrompts));
+        if (ending == ProblemReportBuilder.SaveEnding.NothingToReport)
+        {
+            if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.NothingToReport);
+            await SayThereIsNothingToReport();
+            return;
+        }
+        if (ending == ProblemReportBuilder.SaveEnding.CouldNotBeSaved)
         {
             if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.CouldNotBeSaved);
-            var errDialog = new ContentDialog
+            await ShowOnceTheOtherDialogHasGone(() => new ContentDialog
             {
-                Title = "Could not save report",
-                Content = "Plantoir could not gather the report files to save.",
+                Title = "The report could not be saved",
+                Content = "Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice.",
                 CloseButtonText = "OK",
+                DefaultButton = ContentDialogButton.Close,
                 XamlRoot = Content.XamlRoot,
-            };
-            await errDialog.ShowAsync();
+            });
             return;
         }
         if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.Saved(file.Name));
+
+        if (IsClosed) return;
 
         var savedPanel = new StackPanel { Spacing = 12 };
         savedPanel.Children.Add(new TextBlock { Text = ReportOffer.SavedText(file.Name), TextWrapping = TextWrapping.Wrap });
@@ -2414,15 +2443,27 @@ public sealed partial class MainWindow : Window
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = Content.XamlRoot,
         };
-        string savedPath = file.Path;
         // Show in File Explorer leaves the dialog open: it stays until Done.
         savedDialog.PrimaryButtonClick += (_, args) =>
         {
             args.Cancel = true;
-            FolderActions.ShowInFileExplorer(savedPath);
+            FolderActions.ShowInFileExplorer(chosen);
         };
-        await savedDialog.ShowAsync();
+        await ShowOnceTheOtherDialogHasGone(() => savedDialog);
     }
+
+    /// <summary>One of the report's last dialogs, in its turn; not shown in a window that closed meanwhile.</summary>
+    private Task ShowOnceTheOtherDialogHasGone(Func<ContentDialog> make) =>
+        DialogGate.ShowInTurnAsync(make, () => IsClosed ? null : Content?.XamlRoot, () => !IsClosed);
+
+    private Task SayThereIsNothingToReport() => ShowOnceTheOtherDialogHasGone(() => new ContentDialog
+    {
+        Title = "Nothing to report yet",
+        Content = "Plantoir has not run any tasks or recorded any actions on this computer yet, so there is nothing to gather.",
+        CloseButtonText = "OK",
+        DefaultButton = ContentDialogButton.Close,
+        XamlRoot = Content.XamlRoot,
+    });
 
     /// <summary>
     /// File ▸ Settings…: the one Settings window (#491), on the section last

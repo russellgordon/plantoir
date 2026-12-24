@@ -616,7 +616,7 @@ public static partial class CourseArchiver
         string heldPlace = Path.Combine(workingFolder, UndoHeldByZip.HeldPlace.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(heldPlace);
         string heldArchive = Path.Combine(heldPlace, Path.GetFileName(archivePath));
-        File.Move(archivePath, heldArchive);
+        HeldFiles.WhileHeld(() => File.Move(archivePath, heldArchive), archivePath);
         try
         {
             step.MoveAFile(heldArchive, archivePath);
@@ -638,7 +638,7 @@ public static partial class CourseArchiver
     private static void PutTheArchiveBack(string heldArchive, string archivePath)
     {
         if (!File.Exists(heldArchive) || File.Exists(archivePath) || Directory.Exists(archivePath)) return;
-        try { File.Move(heldArchive, archivePath); }
+        try { HeldFiles.WhileHeld(() => File.Move(heldArchive, archivePath), heldArchive); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 

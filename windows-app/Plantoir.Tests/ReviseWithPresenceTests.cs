@@ -21,6 +21,7 @@ public class ReviseWithPresenceTests
     private static readonly Item[] OutsideDoorItems =
     {
         Item.CourseReviseWithClaude, Item.CourseReviseWithCodex, Item.SectionReviseWithClaude, Item.SectionReviseWithCodex,
+        Item.CourseReviseWithCopilot, Item.SectionReviseWithCopilot,
     };
 
     private static string Source(params string[] parts) =>
@@ -41,11 +42,13 @@ public class ReviseWithPresenceTests
         var nothing = new HashSet<Item>();
         foreach (bool claude in new[] { false, true })
         foreach (bool codex in new[] { false, true })
+        foreach (bool copilot in new[] { false, true })
         {
             bool Installed(ReviseTarget door) => door switch
             {
                 ReviseTarget.Claude => claude,
                 ReviseTarget.Codex => codex,
+                ReviseTarget.Copilot => copilot,
                 _ => throw new InvalidOperationException($"{door} is not an outside door this test asks about"),
             };
             foreach (var item in Enum.GetValues<Item>())
@@ -56,6 +59,7 @@ public class ReviseWithPresenceTests
                 {
                     ReviseTarget.Claude => claude,
                     ReviseTarget.Codex => codex,
+                    ReviseTarget.Copilot => copilot,
                     _ => true,
                 };
                 Assert.Equal(expected, SubjectMenuRules.EnabledInTheMenuBar(item, everything, Installed));
@@ -73,7 +77,7 @@ public class ReviseWithPresenceTests
     }
 
     /// <summary>
-    /// The menu bar draws Claude… and Codex… unconditionally (no installed
+    /// The menu bar draws Claude…, Codex… and GitHub Copilot… unconditionally (no installed
     /// test around the <c>Add</c>), and greys through the rule above; a row's
     /// context menu still asks the door before it adds the item.
     /// </summary>
@@ -88,6 +92,9 @@ public class ReviseWithPresenceTests
         Assert.DoesNotContain("IsInstalled", body);
         Assert.Contains("Add(sub.Items, ClaudeCodeLauncher.MenuItemTitle,", body);
         Assert.Contains("Add(sub.Items, CodexLauncher.MenuItemTitle,", body);
+        Assert.Contains("Add(sub.Items, CopilotLauncher.MenuItemTitle,", body);
+        Assert.Contains("SubjectMenuRules.ReviseTarget.Copilot => OutsideAssistantPresence.CopilotIsInstalled,", menus);
+        Assert.Contains("case Item.CourseReviseWithCopilot or Item.SectionReviseWithCopilot:", menus);
         Assert.Contains("SubjectMenuRules.EnabledInTheMenuBar(item, enabled, IsInstalledHere)", menus);
 
         string sidebar = Source("Plantoir", "Views", "SidebarPane.xaml.cs");

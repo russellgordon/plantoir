@@ -952,20 +952,52 @@ public class SpecialFolderRenamerTests : IDisposable
         Assert.True(File.Exists(RecordPath), "a stop is a process that died there: its record stays");
     }
 
-    /// <summary>LOW 6 (the mac does the same): a record that could not be read when the rename started is removed by a refusal, since the claim read it as none.</summary>
+    /// <summary>#1037: an earlier rename's record that cannot be read counts as none, as on the mac: the folder is renamed, and the record is left as it is.</summary>
     [Fact]
-    public void ARecordUnreadableAtTheStartIsRemovedByARefusal()
+    public void ARecordThatCannotBeReadCountsAsNoneAndTheFolderIsRenamed()
     {
         TheRecordCourse();
         LayTheRecord(AnotherFoldersRecord);
+
+        RenameOutcome outcome;
+        using (new FileStream(RecordPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+            outcome = RenameAsTheSheetDoes();
+
+        Assert.True(outcome.Succeeded);
+        Assert.True(Directory.Exists(InCourse("section1/Assessments")));
+        Assert.True(Directory.Exists(InCourse("section2/Assessments")));
+        Assert.False(Directory.Exists(InCourse("section1/Tasks")));
+        Assert.Equal(AnotherFoldersRecord, File.ReadAllBytes(RecordPath));
+        Assert.DoesNotContain("could not tidy the note", Trail());
+    }
+
+    /// <summary>
+    /// The same record, readable again by the time the rename writes or ends:
+    /// never written over, and never removed, by a refusal or by a rename that
+    /// is whole, even when it names this folder.
+    /// </summary>
+    [Theory]
+    [InlineData("Notes", false)]
+    [InlineData("Notes", true)]
+    [InlineData("Tasks", false)]
+    [InlineData("Tasks", true)]
+    public void ARecordUnreadableAtTheStartIsLeftAloneOnEveryExit(string itsFolder, bool isWhole)
+    {
+        TheRecordCourse();
+        byte[] earlier = RecordOf(itsFolder, "Assessments", "per_section");
+        LayTheRecord(earlier);
         RenameRecordClaim record;
-        using (new FileStream(RecordPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            record = new RenameRecordClaim("Tasks", "Assessments", FolderScope.PerSection, RecordCourse, changesTheSettings: false);
+        using (new FileStream(RecordPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+            record = new RenameRecordClaim("Tasks", "Assessments", FolderScope.PerSection, RecordCourse, changesTheSettings: true);
+        Assert.Null(record.EarlierNote);
+
         record.RenameIsStarting(new List<(string, string, int?)> { (InCourse("section1/Tasks"), InCourse("section1/Assessments"), 1) }, new[] { 1, 2 });
+        Assert.Equal(earlier, File.ReadAllBytes(RecordPath));
+        if (isWhole) record.RenameIsWhole(); else record.NothingWasChanged();
 
-        record.NothingWasChanged();
-
-        Assert.False(File.Exists(RecordPath), "today: read as none at the start, so put back as none");
+        Assert.Equal(earlier, File.ReadAllBytes(RecordPath));
     }
 
     /// <summary>

@@ -311,7 +311,7 @@ public class BackupDeleterTests
     }
 
     /// <summary>
-    /// #468 (mac #458, <c>backups deleted.carries</c>): what a Claude or Codex
+    /// #468 (mac #458, <c>backups deleted.carries</c>): what an outside
     /// session still open made is named APART from what the window holds —
     /// the window's clause as it always read, the session's beside it.
     /// </summary>
@@ -325,7 +325,7 @@ public class BackupDeleterTests
         string line = BackupDeleter.TrailLine(outcome,
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(session.FilePath) });
         Assert.Contains("; kept because an open assistant conversation can restore from it: ICS3U_backup_2026-09-02_120000_assistant-section2.zip;", line);
-        Assert.Contains("; kept ICS3U_backup_2026-09-03_120000_assistant-section1.zip, which a Claude or Codex session still open made", line);
+        Assert.Contains("; kept ICS3U_backup_2026-09-03_120000_assistant-section1.zip, which a Claude, Codex or GitHub Copilot session still open made", line);
         Assert.DoesNotContain("restore from it: ICS3U_backup_2026-09-02_120000_assistant-section2.zip, ICS3U_backup_2026-09-03", line);
     }
 }

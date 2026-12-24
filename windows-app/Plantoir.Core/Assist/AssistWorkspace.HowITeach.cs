@@ -36,30 +36,28 @@ public sealed partial class AssistWorkspace
     /// <summary>
     /// Which door started the server (<c>app-rules.json</c> →
     /// <c>outsideAgents.doorAssistantVariable</c>, mac #783): each door writes
-    /// its own agent key (<c>claude</c>, <c>codex</c>) beside
+    /// its own agent key (<c>claude</c>, <c>codex</c>, <c>copilot</c>) beside
     /// <see cref="DoorCourseVariable"/> in its server's environment, as each
-    /// agent's <c>serverEnvironment</c> says. Written by both doors since #884's
-    /// first part (2026-11-13); <c>plantoir-mcp</c> does NOT read it yet, so a
-    /// Windows hold still names no assistant: recording it as the assist
-    /// lease's fifth line (writing line 4 first) and naming the assistant in
-    /// the busy sentences are #884's item 7, still owed.
+    /// agent's <c>serverEnvironment</c> says. <c>plantoir-mcp</c> reads it once,
+    /// at its start, and <see cref="HoldForTheConversation"/> writes it on the
+    /// hold, so other programs' busy sentences can name the assistant.
     /// </summary>
     public const string DoorAssistantVariable = "PLANTOIR_DOOR_ASSISTANT";
 
     /// <summary>
     /// The trail's line when a DOOR's server takes its assist lease (#468,
     /// <c>activityTrail.mustRecord</c> → "outside session held a course"): the
-    /// course and nothing else. "Claude or Codex" because the server cannot
-    /// tell which door started it.
+    /// course and the assistant, named as the busy sentences name it
+    /// (<see cref="OutsideAssistantNaming.Named"/>), and nothing else.
     /// </summary>
-    public static string HoldingTrailLine(string courseCode) =>
-        $"a Claude or Codex session started from Plantoir is holding {courseCode} while it is open";
+    public static string HoldingTrailLine(string courseCode, string assistant) =>
+        $"a {assistant} session started from Plantoir is holding {courseCode} while it is open";
 
     /// <summary>
     /// Whether a server writes <see cref="HoldingTrailLine"/>: only when it
     /// holds a course AND serves a door. This app's own window's server holds
-    /// the course it is locked to as well, and must never be written up as "a
-    /// Claude or Codex session" (#468). <c>plantoir-mcp</c>'s start-up asks this.
+    /// the course it is locked to as well, and must never be written up as an
+    /// outside session (#468). <see cref="HoldForTheConversation"/> asks this.
     /// </summary>
     public static bool NotesAnOutsideHold(string? heldCourse, bool servesTheLocalWindow) =>
         heldCourse is not null && !servesTheLocalWindow;
@@ -76,6 +74,25 @@ public sealed partial class AssistWorkspace
         if (string.IsNullOrWhiteSpace(doorCourse)) return null;
         try { return Course(doorCourse.Trim()).Code; }
         catch (AssistRefusal) { return null; }
+    }
+
+    /// <summary>
+    /// Takes this server's <c>assist</c> lease for the whole conversation, on
+    /// <see cref="CourseToHoldForTheConversation"/>, with the door's key as its
+    /// fifth line, and says so on the trail when a door's server takes it
+    /// (<see cref="NotesAnOutsideHold"/>). Null when there is no course to
+    /// hold. The mac's <c>AssistMCPServer.holdTheDoorsCourse</c>.
+    /// </summary>
+    /// <param name="doorCourse">The value of <see cref="DoorCourseVariable"/>.</param>
+    /// <param name="doorAssistant">The value of <see cref="DoorAssistantVariable"/>.</param>
+    public WorkLease.Held? HoldForTheConversation(string? doorCourse, string? doorAssistant)
+    {
+        if (CourseToHoldForTheConversation(doorCourse) is not { } held) return null;
+        WorkLease.Held lease = WorkLease.Take(FolderPath, held, WorkLease.Assisting, assistant: doorAssistant);
+        if (NotesAnOutsideHold(held, ServesTheLocalWindow))
+            ActivityTrail.Note(ActivityTrail.Event.OutsideSessionHeldACourse,
+                HoldingTrailLine(held, OutsideAssistantNaming.Named(new[] { doorAssistant })));
+        return lease;
     }
 
     /// <summary>

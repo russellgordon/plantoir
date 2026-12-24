@@ -232,6 +232,77 @@ public sealed class SectionProblemsStoreTests : IDisposable
         finally { SectionProblems.Changed -= Count; }
     }
 
+    /// <summary>An offer of one page, and the teacher's answer to <paramref name="answered"/>; gives the answer's path.</summary>
+    private string AnOfferAnswered(Course course, params string[] answered)
+    {
+        string offer = Plantoir.Core.Assist.LinksChecklistOffer.PathFor(course.DirectoryPath, 1);
+        Directory.CreateDirectory(Path.GetDirectoryName(offer)!);
+        File.WriteAllText(offer, """{"version": 1, "course": "MPM2D", "section": 1, "buildId": "b", "pages": [{"place": "A", "group": "fromAClass", "ticked": true, "dependsOn": []}]}""");
+        string answer = Plantoir.Core.Assist.LinksChecklist.AnsweredPathFor(course.DirectoryPath, 1);
+        File.WriteAllText(answer, System.Text.Json.JsonSerializer.Serialize(new { version = 1, offered = answered, leftUnticked = Array.Empty<string>() }));
+        return answer;
+    }
+
+    /// <summary>
+    /// #1037: a section opened while another program holds the teacher's
+    /// answer never waits on the thread that asked. The answer is read on a
+    /// worker and kept when it arrives, and the answered line never shows.
+    /// </summary>
+    [Fact]
+    public async Task AHeldAnswerIsWaitedForOffTheThreadThatAsked()
+    {
+        var course = Course();
+        string answer = AnOfferAnswered(course, "A");
+        using var isTheCaller = new ThreadLocal<bool>();
+        bool theCallerWaited = false;
+        int waits = 0, said = 0;
+        void Count(string folder, string code) => said++;
+        SectionProblems.Changed += Count;
+        try
+        {
+            using var holder = new FileStream(answer, FileMode.Open, FileAccess.Read, FileShare.None);
+            using var pausing = HeldFiles.PausingWith(_ =>
+            {
+                waits++;
+                if (isTheCaller.Value) theCallerWaited = true;
+                holder.Dispose();
+            });
+            isTheCaller.Value = true;
+            Task read = SectionProblems.ReadTheHiddenPages(_folder, course, 1);
+            isTheCaller.Value = false;
+            await read;
+
+            Assert.False(theCallerWaited, "the thread that asked waited for the file");
+            Assert.Equal(1, waits);
+            Assert.Equal((0, 0), (SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1), said));
+        }
+        finally { SectionProblems.Changed -= Count; }
+    }
+
+    /// <summary>#1037: a read that waited for its file is not kept over a newer one that did not have to.</summary>
+    [Fact]
+    public async Task AReadThatWaitedIsNotKeptOverANewerOne()
+    {
+        var course = Course();
+        string answer = AnOfferAnswered(course);   // nothing answered: this read alone would show the line
+        using var newerIsKept = new ManualResetEventSlim();
+        using var holder = new FileStream(answer, FileMode.Open, FileAccess.Read, FileShare.None);
+        using var pausing = HeldFiles.PausingWith(_ =>
+        {
+            newerIsKept.Wait(TimeSpan.FromSeconds(30));
+            holder.Dispose();
+        });
+        Task older = SectionProblems.ReadTheHiddenPages(_folder, course, 1);
+        Assert.False(older.IsCompleted, "the held answer was not waited for");
+
+        File.Delete(Plantoir.Core.Assist.LinksChecklistOffer.PathFor(course.DirectoryPath, 1));   // a build that writes no offer
+        await SectionProblems.ReadTheHiddenPages(_folder, course, 1);
+        newerIsKept.Set();
+        await older;
+
+        Assert.Equal(0, SectionProblems.HiddenPagesCount(_folder, "MPM2D", 1));
+    }
+
     [Fact]
     public void TheTrailLineIsWrittenOncePerAlertKey_NotAgainAfterARelaunch()
     {
@@ -271,6 +342,33 @@ public sealed class SectionProblemsStoreTests : IDisposable
         kept.Write(_folder);
         Assert.Equal(20, ProblemsAcknowledgements.Read(_folder).Answered("MPM2D", 1).Count);
         Assert.Empty(ProblemsAcknowledgements.Read(_folder).Answered("MPM2D", 2));
+    }
+
+    /// <summary>#1037: answers whose file was held at the first look are asked for again at the next, and what was answered meanwhile is kept with them.</summary>
+    [Fact]
+    public void AnswersThatCouldNotBeReadAreAskedForAgainAtTheNextLook()
+    {
+        ProblemsAcknowledgements before = ProblemsAcknowledgements.Read(_folder);
+        before.RememberAnswered("earlier", "MPM2D", 1);
+        before.Write(_folder);
+        SectionProblems.Reset();
+        WriteRecord(1, SectionProblemsContractTests.RecordJson);
+
+        using (new FileStream(ProblemsAcknowledgements.PathFor(_folder), FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+        {
+            SectionProblems.Reload(_folder, Course());
+            SectionProblems.Answer(SectionProblemsRules.AnsweredDismiss, _folder, "MPM2D", 1);
+        }
+        Assert.Equal(new[] { "earlier" }, ProblemsAcknowledgements.Read(_folder).Answered("MPM2D", 1));
+
+        SectionProblems.Reload(_folder, Course());
+        SectionProblems.Answer(SectionProblemsRules.AnsweredDismiss, _folder, "MPM2D", 1);
+
+        IReadOnlySet<string> answered = ProblemsAcknowledgements.Read(_folder).Answered("MPM2D", 1);
+        Assert.True(answered.Contains("earlier"), "the answer given before was lost");
+        Assert.True(answered.Contains("B2"), "the answer given now was not written");
+        Assert.Equal(0, Waiting());
     }
 
     [Fact]

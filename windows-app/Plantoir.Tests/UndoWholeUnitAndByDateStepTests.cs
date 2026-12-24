@@ -192,6 +192,129 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
         finally { File.SetAttributes(PagePath("Unit 2, Day 2"), FileAttributes.Normal); }
     }
 
+    /// <summary>
+    /// #1037 (the review of 3n-3, M1): a front page another program holds past
+    /// the bound is not one that is not there. The publish is refused, with
+    /// nothing written or recorded. MUST FAIL when a refused read is taken for
+    /// absent: the holder lets go as the first page is swapped, the front page
+    /// is recorded as new, and "undo that" deletes it. The first publish makes
+    /// the conversation's copy, which reads the front page too.
+    /// </summary>
+    [Fact]
+    public async Task AFrontPageThatCannotBeReadRefusesThePublishAndUndoNeverDeletesIt()
+    {
+        Class("Unit 1, Day 1", Today.AddDays(-7), published: true);
+        Class("Unit 2, Day 1", Today.AddDays(-2), published: false);
+        Class("Unit 2, Day 2", Today.AddDays(-1), published: false);
+        FileStream? holder = null;
+        var history = new UndoHistory();
+        AssistWorkspace workspace = Open(history, new UndoSeams { BeforeEachSwap = (_, _) => holder?.Dispose() }, AssistSurface.LocalWindow);
+        await workspace.Apply(workspace.PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 1" }, publishes: false), preview: false);
+        string indexBefore = File.ReadAllText(IndexPath);
+        Assert.Contains("![[Unit 2, Day 1]]", indexBefore);
+        PublishPlan plan = workspace.PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 2" }, publishes: false);
+
+        AssistRefusal? refused = null;
+        var pauses = new List<int>();
+        holder = new FileStream(IndexPath, FileMode.Open, FileAccess.Read, FileShare.None);
+        try
+        {
+            using (HeldFiles.PausingWith(pauses.Add)) await workspace.Apply(plan, preview: false);
+        }
+        catch (AssistRefusal error) { refused = error; }
+        finally { holder.Dispose(); }
+        // What a teacher would ask for next, had the publish gone ahead.
+        if (refused is null) history.Undo();
+
+        Assert.True(File.Exists(IndexPath), "undo deleted the section's front page");
+        Assert.Equal(indexBefore, File.ReadAllText(IndexPath));
+        Assert.Equal("Nothing was changed: “index.md” could not be read just now.", refused?.Message);
+        Assert.Equal(HeldFiles.Pauses, pauses);
+        Assert.Contains("publish: false", File.ReadAllText(PagePath("Unit 2, Day 2")));
+        Assert.Single(history.Entries);
+    }
+
+    /// <summary>#1037: a front page held for a moment is waited for, and the publish and its undo are as they always were.</summary>
+    [Fact]
+    public async Task AFrontPageHeldForAMomentIsWaitedForAndUndoPutsItBack()
+    {
+        Class("Unit 1, Day 1", Today.AddDays(-7), published: true);
+        Class("Unit 2, Day 1", Today.AddDays(-2), published: false);
+        Class("Unit 2, Day 2", Today.AddDays(-1), published: false);
+        var history = new UndoHistory();
+        AssistWorkspace workspace = Open(history, surface: AssistSurface.LocalWindow);
+        await workspace.Apply(workspace.PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 1" }, publishes: false), preview: false);
+        string indexBefore = File.ReadAllText(IndexPath);
+        PublishPlan plan = workspace.PlanPublish("ICS3U", 1, new[] { "Unit 2, Day 2" }, publishes: false);
+
+        var pauses = new List<int>();
+        using (var holder = new FileStream(IndexPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(milliseconds => { pauses.Add(milliseconds); holder.Dispose(); }))
+            await workspace.Apply(plan, preview: false);
+
+        Assert.Equal(new[] { HeldFiles.Pauses[0] }, pauses);
+        Assert.Contains("![[Unit 2, Day 2]]", File.ReadAllText(IndexPath));
+        history.Undo();
+        Assert.Equal(indexBefore, File.ReadAllText(IndexPath));
+        Assert.Contains("publish: false", File.ReadAllText(PagePath("Unit 2, Day 2")));
+    }
+
+    /// <summary>
+    /// #1037: a front page that cannot be read once the step is made is left
+    /// out of what is recorded, never recorded as gone. MUST FAIL when it is:
+    /// "undo that" then finds it changed since, and the change never comes off
+    /// the list.
+    /// </summary>
+    [Fact]
+    public void AFrontPageThatCannotBeReadAfterTheStepIsNotRecordedAsGone()
+    {
+        Class("Unit 1, Day 1", Today.AddDays(-7), published: false);
+        var history = new UndoHistory();
+        AssistWorkspace workspace = Open(history);
+        var list = new UndoForThisProcess(ListFolder, _trail.Add);
+        using var holding = new AMaintainerThatLeavesThePageHeld();
+        var step = new UndoActionStep(new UndoStepMaker("menu", "publishPages"), Folder, "ICS3U", 1, undo: list,
+                                      door: new UndoDoor(list.Journal, holding, trail: list.Trail));
+        string page = PagePath("Unit 1, Day 1");
+        string pageBefore = File.ReadAllText(page);
+        step.Write(page, pageBefore.Replace("publish: false", "publish: true"));
+        step.KeepsTheFrontPageTrue(1, IndexPath);
+
+        using (var recording = UndoHistory.Record(history, "published “Unit 1, Day 1”"))
+        using (HeldFiles.PausingWith(_ => { }))
+        {
+            Assert.True(workspace.MakeTheUndoStep(step));
+            recording.Done();
+        }
+        Assert.True(holding.HasIt, "the front page was not held, so this proves nothing");
+        holding.Dispose();
+
+        Assert.False(Assert.Single(history.Entries).Files.ContainsKey(IndexPath), "the front page was recorded as gone");
+        UndoResult undone = history.Undo();
+        Assert.Empty(undone.Skipped);
+        Assert.Equal(pageBefore, File.ReadAllText(page));
+        Assert.Equal("re-derived", File.ReadAllText(IndexPath));
+    }
+
+    /// <summary>Re-derives the front page, then holds it as another program would.</summary>
+    private sealed class AMaintainerThatLeavesThePageHeld : IUndoMaintainers, IDisposable
+    {
+        private FileStream? _holder;
+
+        public bool HasIt => _holder is not null;
+
+        public bool CanRun(string maintainer) => maintainer == UndoOp.SectionFrontPage;
+
+        public void Rederive(UndoOp op, string root)
+        {
+            string page = UndoDoor.FullPath(root, op.Path!);
+            File.WriteAllText(page, "re-derived");
+            _holder = new FileStream(page, FileMode.Open, FileAccess.Read, FileShare.None);
+        }
+
+        public void Dispose() => _holder?.Dispose();
+    }
+
     private static async Task<string> PublishOn(AssistWorkspace workspace, DateOnly day) =>
         (await new PlantoirTools(workspace).PublishClassOn("ICS3U", 1, DateText.Iso(day),
             new Progress<ProgressNotificationValue>(_ => { }), default, preview: false)).Summary();

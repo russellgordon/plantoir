@@ -5073,7 +5073,7 @@ def copy_the_section_front_page(course_dir: Path, section_dir: Path, content_roo
 
 
 def copy_the_per_section_folders(section_dir: Path, content_root: Path, per_section_folders,
-                                 section_number: int) -> None:
+                                 section_number: int) -> int:
     """
     Copies each of the section's own folders over the build's copy, and
     records which file in the course folder each page came from (#678).
@@ -5095,17 +5095,28 @@ def copy_the_per_section_folders(section_dir: Path, content_root: Path, per_sect
     to say it was left alone. The frontmatter pass and the wikilink rewrite
     still run on every file in the folder, shared pages included, as before.
 
+    A copy kept by Undo is never copied (#1068, ruling 211.11); returns how
+    many were left out.
+
     Called at the same point in the build as the loop it replaced: after the
     shared folders and files, before the section's loose files, so a section's
     page still wins over a shared one of the same name. Factored out of
     `build_section_site` so the tests drive exactly what the build runs.
     """
     print(f"\n📥 Copying per-section folders...")
+    copies_kept_by_undo = 0
+
+    def leaving_out(folder_of_names, names):
+        nonlocal copies_kept_by_undo
+        left_out = how_i_teach.leaving_out_copies_kept_by_undo(folder_of_names, names)
+        copies_kept_by_undo += len(left_out)
+        return left_out
+
     for folder in per_section_folders:
         src = section_dir / folder
         dest = content_root / folder
         if src.exists():
-            shutil.copytree(src, dest, dirs_exist_ok=True)
+            shutil.copytree(src, dest, ignore=leaving_out, dirs_exist_ok=True)
             for root, dirs, files in os.walk(dest):
                 for file in files:
                     fp = Path(root) / file
@@ -5116,6 +5127,7 @@ def copy_the_per_section_folders(section_dir: Path, content_root: Path, per_sect
                     if fp.suffix.lower() == ".md":
                         rewrite_section_wikilinks(fp)
             print(f"  📁 Copied per-section folder: {folder}")
+    return copies_kept_by_undo
 # ===========================================================================
 
 
@@ -8100,6 +8112,14 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
 
     #940 (ruling 209.24L): a screen reader hears the words typed, without the
     size, or the file's name when none were typed. Quartz named neither.
+
+    #1168 (ruling 213.12): the same namer names a sound file's player
+    (`aria-label`) and a PDF's frame (`title`, the name an iframe has). A size
+    typed on either changes nothing and is not part of the name. Quartz copies
+    what follows a "#" (`![[b.pdf#page=3]]`) into the words when none are
+    typed, so words that are only that are none. Quartz has slugged it by
+    then for every file but a ".pdf" ("t=30" is "t30"), so the words are put
+    through its own splitAnchor before they are compared.
     """
     return _replace_in_quartz_file(
         ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
@@ -8107,11 +8127,13 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
 ''',
           r'''const videoExtensionRegex = new RegExp(/\.(mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
 
-// Plantoir (#940): what a screen reader calls a video of the teacher's own,
-// safe inside a double-quoted attribute. The words typed, without a size, or
-// the file's name when there are none.
-const plantoirVideoLabel = (typed: string | null | undefined, file: string): string => {
-  let label = (typed ?? "").replace(/(?:^|\|)\s*\d+(?:x\d+)?\s*$/, "").trim()
+// Plantoir (#940, #1168): what a screen reader calls a video, a sound file or
+// a PDF of the teacher's own, safe inside a double-quoted attribute. The words
+// typed, without a size, or the file's name when there are none. Quartz copies
+// what follows a "#" into the words when none are typed: that is none.
+const plantoirVideoLabel = (typed: string | null | undefined, file: string, anchor = ""): string => {
+  const words = splitAnchor(`${file}#${typed ?? ""}`)[1] === anchor ? "" : (typed ?? "")
+  let label = words.replace(/(?:^|\|)\s*\d+(?:x\d+)?\s*$/, "").trim()
   if (label === "") {
     label = file.slice(file.lastIndexOf("/") + 1)
     try {
@@ -8139,7 +8161,7 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string): str
                       : ""
                     return {
                       type: "html",
-                      value: `<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp)}"${sized} controls></video>`,
+                      value: `<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp, anchor)}"${sized} controls></video>`,
                     }
 '''),
          ('''                const newNode: Html = {
@@ -8157,8 +8179,12 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string): str
                   type: "html",
                   value: `<video controls src="${node.url}" aria-label="${plantoirVideoLabel(node.alt, node.url)}"${sized}></video>`,
                 }
-''')),
-        "a video of the teacher's own keeps the full width whatever size is typed, and has no name for a screen reader")
+'''),
+         ('value: `<audio src="${url}" controls></audio>`',
+          'value: `<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, anchor)}" controls></audio>`'),
+         ('value: `<iframe src="${url}" class="pdf"></iframe>`',
+          'value: `<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, anchor)}"></iframe>`')),
+        "a video of the teacher's own keeps the full width whatever size is typed, and videos, sound files and PDFs have no name for a screen reader")
 
 
 PICTURE_EMBED_SIZE_MARKER = "PLANTOIR-PICTURE-SIZE"
@@ -8820,7 +8846,8 @@ def discover_shared_items(course_dir: Path) -> tuple[list[str], list[str]]:
                 if name in _IGNORED_SHARED_FILES or name.startswith("hidden_explorer_components") or name.startswith("expandable_explorer_components"):
                     continue
                 # The teacher's How I Teach page is never on the website
-                # (#209, shared-rules.json -> howITeachPage): never listed.
+                # (#209, shared-rules.json -> howITeachPage), nor a copy kept
+                # by Undo (#1068, keptByUndoOffTheWebsite): never listed.
                 if how_i_teach.is_kept_off_the_website(name):
                     continue
                 found_files.append(name)
@@ -9059,8 +9086,8 @@ def _dropping_excluded_items(cfg: dict) -> dict:
                 if str(entry) not in names:
                     kept.append(entry)
             corrected[key] = kept
-    # The How I Teach page is never copied, whatever the lists say (#209) —
-    # the same reconciliation preflight makes when it writes.
+    # The How I Teach page and a copy kept by Undo (#1068) are never copied,
+    # whatever the lists say (#209) — the same reconciliation preflight makes when it writes.
     for key in ("shared_files", "per_section_files"):
         current = corrected.get(key)
         if isinstance(current, list):
@@ -9290,8 +9317,11 @@ def _preflight(course_dir: Path, section_dir: Path, config_path: Path,
             if how_i_teach.is_kept_off_the_website(str(name)):
                 copy_list.remove(name)
                 reconciled_changed = True
-                print(f"🔒 Took {scope_label} file {name} off the copy list: it is your How I Teach page, "
-                      f"which is never on the website.")
+                # A copy kept by Undo (#1068) is said once, by
+                # announce_copies_kept_by_undo, and never by its name.
+                if how_i_teach.is_how_i_teach_or_its_version(str(name)):
+                    print(f"🔒 Took {scope_label} file {name} off the copy list: it is your How I Teach page, "
+                          f"which is never on the website.")
 
     # Discover
     disc_shared_folders, disc_shared_files = discover_shared_items(course_dir)
@@ -11799,9 +11829,13 @@ def build_section_site(
     _, listed_section_pages = how_i_teach.keep_off_the_site(config.get("per_section_files", []))
     how_i_teach_dropped_places = []
     for name in listed_shared_pages:
+        if not how_i_teach.is_how_i_teach_or_its_version(str(name)):
+            continue
         if (course_dir / str(name)).is_file():
             how_i_teach_dropped_places.append(how_i_teach.place_in_the_course(str(name)))
     for name in listed_section_pages:
+        if not how_i_teach.is_how_i_teach_or_its_version(str(name)):
+            continue
         if (section_dir / str(name)).is_file():
             how_i_teach_dropped_places.append(how_i_teach.place_in_the_course(str(name), section_name))
 
@@ -12016,6 +12050,9 @@ def build_section_site(
 
     # Copy shared folders
     print(f"\n📥 Copying shared folders into {content_root}...")
+    # How many files kept by Undo this build leaves out (#1068, ruling 211.11).
+    copies_kept_by_undo = (how_i_teach.copies_kept_by_undo_at_the_top(course_dir)
+                           + how_i_teach.copies_kept_by_undo_at_the_top(section_dir))
     for src_folder in shared_paths:
         print(f"🔍 Processing: {src_folder}")
         for root, dirs, files in os.walk(src_folder):
@@ -12023,6 +12060,10 @@ def build_section_site(
             dest_path = content_root / rel_path
             dest_path.mkdir(parents=True, exist_ok=True)
             for file in files:
+                # A copy kept by Undo never reaches the site (#1068).
+                if how_i_teach.is_a_copy_kept_by_undo(file):
+                    copies_kept_by_undo += 1
+                    continue
                 src_file = Path(root) / file
                 dest_file = dest_path / file
                 shutil.copy2(src_file, dest_file)
@@ -12042,7 +12083,8 @@ def build_section_site(
 
     # Copy per-section folders, over the shared ones (#678: only the section's
     # own files are credited to the section)
-    copy_the_per_section_folders(section_dir, content_root, per_section_folders, section_number)
+    copies_kept_by_undo += copy_the_per_section_folders(section_dir, content_root,
+                                                        per_section_folders, section_number)
 
     # Copy per-section files
     print(f"\n📥 Copying per-section files...")
@@ -12063,15 +12105,17 @@ def build_section_site(
     # level only — inside a folder it is an ordinary page.
     swept = how_i_teach.remove_from_content_root(content_root)
     for name in swept:
-        print(f"🔒 Removed {name} from the website's pages before building.")
+        if how_i_teach.is_how_i_teach_or_its_version(name):
+            print(f"🔒 Removed {name} from the website's pages before building.")
     how_i_teach.announce(
         course_code, section_number,
-        found_here=bool(how_i_teach.pages_at_the_top(course_dir)
-                        or how_i_teach.pages_at_the_top(section_dir)),
+        found_here=(how_i_teach.how_i_teach_at_the_top(course_dir)
+                    or how_i_teach.how_i_teach_at_the_top(section_dir)),
         look_alikes=(how_i_teach.look_alikes_at_the_top(course_dir)
                      + how_i_teach.look_alikes_at_the_top(section_dir)),
         dropped_places=how_i_teach_dropped_places,
     )
+    how_i_teach.announce_copies_kept_by_undo(course_code, section_number, copies_kept_by_undo)
 
     # === Health of the folders this course depends on =========================
     # Here, and not earlier, because every check is defined over the MERGED

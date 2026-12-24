@@ -92,7 +92,8 @@ internal static class Program
     {
         string url = "https://github.com/russellgordon/plantoir/releases/latest/download/PlantoirSetup.exe";
         bool watchOnly = Array.IndexOf(args, "--self-test-final-watch") >= 0;
-        string? installOnly = null;
+        // Asked for with no path, it stops at "there is no installer" (#1018), never a full rehearsal instead.
+        string? installOnly = Array.IndexOf(args, "--self-test-install") >= 0 ? "" : null;
         for (int i = 0; i < args.Length - 1; i++)
         {
             if (args[i] == "--url") url = args[i + 1];
@@ -138,7 +139,7 @@ internal static class Program
             {
                 Note($"SELF-TEST: step 2 alone, on {installOnly}, a file already on this machine; no download, so no mark of the web and no SmartScreen; steps 3 to 7 are not run");
                 if (!File.Exists(installOnly))
-                    throw Stopped.Driver($"there is no installer at {installOnly}");
+                    throw Stopped.Driver(installOnly.Length == 0 ? "--self-test-install was given no installer" : $"there is no installer at {installOnly}");
                 Step("run the installer (self-test: a file already here)");
                 Steps_.Install(installOnly);
                 return Finish(Outcome.SelfTestInstallOnly, "the installer ran to its Finish page and Plantoir was installed; the download and steps 3 to 7 were not run, so this is no rehearsal");

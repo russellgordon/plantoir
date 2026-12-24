@@ -847,6 +847,9 @@ nonisolated enum PlanSharingWording {
     static let notPutBackPassword: String = "Anyone who has the password may see the new version."
     static let notPutBackAdvice: String = "Plantoir could not reach Cloudflare. Check that this computer is online, then choose Try Again."
     static let notPutBackKeepsTrying: String = "Plantoir also tries again every few minutes while it is open."
+    /// A Mac's own (stopPutsBack.macWording.stillInUse, ruling 217.9), so not
+    /// in `byKey`, which is the words both platforms say.
+    static let notPutBackStillInUse: String = "Something on this Mac is still using them. Restart the Mac, then open Plantoir. It tries again by itself."
     static let notPutBackKeepsTryingInTheTab: String = "Plantoir tries again every few minutes while it is open. To try now, choose Try Again."
     static let putBackAfterStopping: String = "The last share did not finish, so the unit plans are as they were before it."
     static let stoppingTitle: String = "Stopping sharing…"

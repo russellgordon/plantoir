@@ -135,18 +135,11 @@ public sealed class PlanShareDialog
             Draw(afresh: true);
             while (!_isDone)
             {
-                try
-                {
-                    await _dialog.ShowAsync();
-                }
-                catch (Exception problem) when (Plantoir.Services.DialogGate.IsOpen(_dialog.XamlRoot))
-                {
-                    // Another dialog opened in the same beat: this one shows once
-                    // it has gone, as TaskProgressView's question does.
-                    App.LogDiagnostic($"the share's dialog waits for another: {problem.Message}");
-                    await Task.Delay(200);
-                }
+                // Another dialog up: this one shows as that one closes (#1022).
+                bool wasShown = (await Plantoir.Services.DialogGate.InTurnAsync(
+                    () => _dialog.XamlRoot, () => !_isDone && _givesWay is null, async () => await _dialog.ShowAsync())).WasShown;
                 if (_givesWay is { } givingWay) await givingWay.Task;
+                else if (!wasShown && Plantoir.Services.DialogGate.HasClosed(_dialog.XamlRoot)) break;   // its window has gone
                 if (!_isDone && Step == PlanShareDialogStep.Closed) _isDone = true;
             }
         }
@@ -413,7 +406,7 @@ public sealed class PlanShareDialog
 
         _primary = () => _share.Runner.SendLine(typed());
         _close = CancelTheQuestion;
-        Put(request.Title, content, "Save and Continue", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
+        Put(request.Title, content, "Continue", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
         Check();
     }
 
