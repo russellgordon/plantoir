@@ -72,7 +72,7 @@ public sealed class RollOverCouldNotTellTests : IDisposable
     }
 
     /// <summary>
-    /// From Classes ▸ Roll Over to a New Year…: the menu's words, never the
+    /// From Classes ▸ Roll Over…: the menu's words, never the
     /// assistant's and never "could not be moved off". MUST FAIL with the
     /// menu given the assistant's words, or the read failure still pinned.
     /// </summary>

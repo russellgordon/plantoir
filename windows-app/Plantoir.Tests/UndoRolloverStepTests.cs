@@ -477,7 +477,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.True(File.Exists(KeptNetlify), "last year's kept record is never deleted");
         Assert.Equal(recordBefore, File.ReadAllText(KeptNetlify));
         Assert.Equal(ThisYear, File.ReadAllText(Netlify));
-        Assert.Equal("The new website you deployed is still online, and this section still uses it. Last year's website was not changed.", first);
+        Assert.Equal("The new website you deployed is still online, and this section still uses it. The old website was not changed.", first);
         Assert.Single(history.Entries);
         Assert.NotEqual(day2Before, File.ReadAllText(Day2));
 
@@ -589,7 +589,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal(2, history.Entries.Count);
         UndoHistory.Entry pageRecord = history.Entries[0];
         UndoHistory.Entry website = history.Entries[1];
-        Assert.Equal("set aside the record of pages published last year", pageRecord.Description);
+        Assert.Equal("set aside the old record of published pages", pageRecord.Description);
         Assert.Equal("started a new website for Section 1", website.Description);
         Assert.Contains(Answered, pageRecord.Files.Keys);
         Assert.DoesNotContain(Netlify, pageRecord.Files.Keys);
@@ -637,7 +637,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.True(File.Exists(KeptLeftover));
         // The page record's entry is left alone: still set aside, still there.
         Assert.False(File.Exists(Answered));
-        Assert.Equal("set aside the record of pages published last year", Assert.Single(history.Entries).Description);
+        Assert.Equal("set aside the old record of published pages", Assert.Single(history.Entries).Description);
     }
 
     /// <summary>
@@ -662,7 +662,7 @@ public sealed class UndoRolloverStepTests : IDisposable
         Assert.Equal(2, history.Entries.Count);
         UndoHistory.Entry pageRecord = history.Entries[0];
         UndoHistory.Entry leftovers = history.Entries[1];
-        Assert.Equal("set aside the record of pages published last year", pageRecord.Description);
+        Assert.Equal("set aside the old record of published pages", pageRecord.Description);
         Assert.DoesNotContain(Leftover, pageRecord.Files.Keys);
         Assert.Equal("set aside old website records no deploy reads for Section 1", leftovers.Description);
         Assert.Equal([Leftover], leftovers.Files.Keys);

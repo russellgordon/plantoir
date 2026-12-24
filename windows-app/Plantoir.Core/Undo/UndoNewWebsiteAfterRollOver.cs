@@ -76,7 +76,7 @@ public static class UndoNewWebsiteAfterRollOver
     /// outside assistant's undo that gives up on the website answers with
     /// these words alone (#959, Round 42 number 13).
     /// </summary>
-    public const string StillOnline = "The new website you deployed is still online, and this section still uses it. Last year's website was not changed.";
+    public const string StillOnline = "The new website you deployed is still online, and this section still uses it. The old website was not changed.";
 
     /// <summary><c>undo.wording.undoRollOverNewWebsiteMessage</c>, its first paragraph.</summary>
     internal const string MessageFirst = "Section {section} of {course} is back as it was before Roll Over. " + StillOnline;

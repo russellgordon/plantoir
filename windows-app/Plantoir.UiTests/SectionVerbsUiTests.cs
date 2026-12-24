@@ -209,21 +209,21 @@ public class SectionVerbsUiTests
         Assert.False(startNew.AsRadioButton().IsChecked, "an answer was chosen when the dialog opened");
         Assert.False(keep.AsRadioButton().IsChecked, "an answer was chosen when the dialog opened");
         WaitFor(app, "sectionVerbRollOverDatesAreOld", "the line saying the dates have passed");
-        var dialog = MenuBar.Dialog(app, "Roll Over to a New Year…");
+        var dialog = MenuBar.Dialog(app, "Roll Over…");
         var primary = dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuContinueButton, primary?.Name);
         Assert.False(primary!.IsEnabled, "Continue was live before the website question had an answer");
         CaptureIfAsked("windows-roll-over-dialog.png");
 
         keep.AsRadioButton().IsChecked = true;
-        Press(app, "PrimaryButton", "Roll Over to a New Year… (Continue)");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
         var plan = WaitFor(app, "sectionVerbPlan", "the rollover's plan");
         Assert.Contains(Plantoir.Core.Assist.AssistWording.MenuRollOverPlanKeepsTheWebsite, plan.Name);
         Assert.Contains(Plantoir.Core.Assist.AssistWording.MenuRollOverPlanSetsTheRecordAside, plan.Name);
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverButton,
                      MenuBar.Dialog(app, "Roll Over (plan)").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
         CaptureIfAsked("windows-roll-over-plan.png");
-        Press(app, "PrimaryButton", "Roll Over to a New Year… (Roll Over)");
+        Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
         var result = WaitFor(app, "sectionVerbResult", "what the rollover did");
         _output.WriteLine("result: " + result.Name);
         Assert.Contains(Plantoir.Core.Assist.AssistWording.RolloverKeptTheSameWebsite, result.Name);
@@ -233,7 +233,7 @@ public class SectionVerbsUiTests
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
         Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1.zip"));
         string trail = MenuBar.Trail(app);
-        Assert.Contains($"{Code}/1 · Classes ▸ Roll Over to a New Year… — ", trail);
+        Assert.Contains($"{Code}/1 · Classes ▸ Roll Over… — ", trail);
         Assert.Contains("website: kept", trail);
     }
 

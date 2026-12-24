@@ -573,7 +573,7 @@ public sealed class ClubNounTests : IDisposable
                                                        new Progress<ModelContextProtocol.ProgressNotificationValue>(_ => { }), default, preview: false);
             return new[] { TeacherCopy(published) };
         },
-        // Meetings ▸ Roll Over to a New Year… (#954, met #1027 on the
+        // Meetings ▸ Roll Over… (#954, met #1027 on the
         // integration tree): the dialog's own lines in the club's noun, then
         // the teacher's copy of the menu's rollover for each answer, a new
         // website (from a Netlify record) and last year's.

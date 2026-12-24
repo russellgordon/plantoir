@@ -1359,7 +1359,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                  "because Plantoir dates those itself on every build. " +
                  "Set `website` when the teacher is rolling a section over to a NEW YEAR and has said " +
                  "which website they want: \"new\" starts a fresh one, so deploying no longer replaces " +
-                 "last year's site, and \"same\" keeps last year's address. Ask them first — never choose " +
+                 "the old site, and \"same\" keeps the old address. Ask them first — never choose " +
                  "for them, and leave it out for an ordinary re-dating.")]
     public Task<CallToolResult> ReDateClasses(
         [Description("The course code, for example ICS3U.")] string course,
@@ -1467,7 +1467,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                     if (!AnAnswerWasGiven(website))
                         return Answering(already + "\n\n" + AskingWhichWebsite(),
                                          already + "\n\n" + AskingWhichWebsite());
-                    // Classes ▸ Roll Over to a New Year… (#954): the card says
+                    // Classes ▸ Roll Over… (#954): the card says
                     // the dates need nothing, then the menu's website and
                     // record lines; "new" as the other branch says it.
                     if (workspace.SpeaksFromTheMenu)
@@ -1489,7 +1489,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             if (plan.ChangesNothing && isRollover && workspace.SpeaksFromTheMenu)
             {
-                // Classes ▸ Roll Over to a New Year… on a section whose dates
+                // Classes ▸ Roll Over… on a section whose dates
                 // are already right (#954, the mac's
                 // menuRolloverWithTheDatesAlreadyRight): a copy of the course
                 // first, refused before anything is written when it cannot be
@@ -1587,21 +1587,21 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// generator change for tool SCHEMA departures; it does not reach this.)
     /// </remarks>
     private static string WhatStartingANewWebsiteDoes() =>
-        "start a new website for this section, so deploying it no longer replaces last year's. " +
-        "Last year's details are kept, and any deploy set to happen on its own is turned off.";
+        "start a new website for this section, so deploying it no longer replaces the old one. " +
+        "The old website's details are kept, and any deploy set to happen on its own is turned off.";
 
     /// <summary>What a plan says the website half would do.</summary>
     private string WhatSettlingTheWebsiteWouldDo(Course course, int sectionNumber, string website)
     {
         if (WouldStartANewWebsite(website))
-            return "Start a new website for this section, so deploying it no longer replaces last " +
-                   "year's. Last year's details are kept, and any deploy set to happen on its own " +
+            return "Start a new website for this section, so deploying it no longer replaces the " +
+                   "old one. The old website's details are kept, and any deploy set to happen on its own " +
                    "is turned off.";
         return TheWebsiteRule(course, sectionNumber) switch
         {
             RollOverFromTheMenu.Website.NotDeployedYet => AssistWording.MenuRollOverNotDeployedYet,
             RollOverFromTheMenu.Website.DeploysToAFolder => AssistWording.MenuRollOverDeploysToAFolder,
-            _ => "Keep deploying this section to the same website as last year.",
+            _ => "Keep deploying this section to the old website.",
         };
     }
 
@@ -1785,7 +1785,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         return said;
     }
 
-    // ---- Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece B) ----
+    // ---- Classes ▸ Roll Over… (#954, the mac's #897 piece B) ----
 
     /// <summary>
     /// The menu's plan lines for a rollover: what happens to the website, then

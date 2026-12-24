@@ -3722,7 +3722,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            // Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece
+            // Classes ▸ Roll Over… (#954, the mac's #897 piece
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
@@ -3887,7 +3887,7 @@ public sealed partial class AssistWorkspace
     }
 
     /// <summary>
-    /// Classes ▸ Roll Over to a New Year… on a section whose dates are already
+    /// Classes ▸ Roll Over… on a section whose dates are already
     /// right (#954, the mac's <c>menuRolloverWithTheDatesAlreadyRight</c>): a
     /// fresh copy of the course is saved first, which the window's path does
     /// not do here (a teacher who ran Re-date Classes… first lands exactly
@@ -4115,6 +4115,22 @@ public sealed partial class AssistWorkspace
     /// set for one call by <c>plantoir-mcp</c>'s filter; null otherwise.
     /// </summary>
     public string? MenuCourseOfTheCall { get; set; }
+
+    /// <summary>
+    /// On the menu's server: what the Roll Over dialog chose for each custom
+    /// domain (#957), from the call's arguments
+    /// (<see cref="RollOverCustomDomain.MenuArgument"/>), set for one call by
+    /// <c>plantoir-mcp</c>'s filter; null otherwise. Read only when
+    /// <see cref="SpeaksFromTheMenu"/>: an assistant that sends it is refused
+    /// as if it had not.
+    /// </summary>
+    public System.Text.Json.Nodes.JsonObject? MenuDomainsOfTheCall { get; set; }
+
+    /// <summary>What a call's arguments carry under <see cref="RollOverCustomDomain.MenuArgument"/>, or null.</summary>
+    public static System.Text.Json.Nodes.JsonObject? MenuDomainsIn(IReadOnlyDictionary<string, System.Text.Json.JsonElement>? arguments) =>
+        arguments is not null && arguments.TryGetValue(RollOverCustomDomain.MenuArgument, out var sent)
+        && sent.ValueKind == System.Text.Json.JsonValueKind.Object
+            ? System.Text.Json.Nodes.JsonObject.Create(sent) : null;
 
     /// <summary>The key in a tools/call request's <c>_meta</c> that names the selected section's course.</summary>
     public const string CourseMetaKey = "plantoirCourse";

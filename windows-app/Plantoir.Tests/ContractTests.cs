@@ -426,7 +426,7 @@ public class ContractTests
         Pair("menuPickClassToDuplicate", AssistWording.MenuPickClassToDuplicate, AssistWording.MenuPickClassToDuplicateForAMeeting);
         Pair("menuUnitWordRenameUnfinished", AssistWording.MenuUnitWordRenameUnfinished, AssistWording.MenuUnitWordRenameUnfinishedForAMeeting);
 
-        // #954 (the mac's #897 piece B): Classes ▸ Roll Over to a New Year…,
+        // #954 (the mac's #897 piece B): Classes ▸ Roll Over…,
         // with the generator's examples (2026-09-08 to 2027-06-24; the
         // section-1 Netlify marker). The constants are the value walk's.
         Assert.Equal(wording["menuRollOverTitle"]!.ToString(), AssistWording.MenuRollOverTitle("{course}", "{section}"));
@@ -437,6 +437,14 @@ public class ContractTests
         Assert.Equal(wording["menuRollOverDates"]!.ToString(),
                      RollOverWords.Dates(RollOverFromTheMenu.DayAsWritten(new DateOnly(2026, 9, 8)),
                                          RollOverFromTheMenu.DayAsWritten(new DateOnly(2027, 6, 24)), ClassNoun.Class));
+        // #957: the custom domain's step.
+        Assert.Equal(wording["rollOverDomainTitle"]!.ToString(), AssistWording.RollOverDomainTitle("{domain}"));
+        Assert.Equal(wording["rollOverDomainExplanation"]!.ToString(), AssistWording.RollOverDomainExplanation("{service}"));
+        Assert.Equal(wording["rollOverDomainRemoveLine"]!.ToString(), AssistWording.RollOverDomainRemoveLine("{address}"));
+        Assert.Equal(wording["rollOverDomainKeepLine"]!.ToString(), AssistWording.RollOverDomainKeepLine("{service}"));
+        Assert.Equal(wording["rollOverDomainChangeLine"]!.ToString(), AssistWording.RollOverDomainChangeLine("{service}"));
+        Assert.Equal(wording["rollOverDomainPlan"]!.ToString(), AssistWording.RollOverDomainPlan("{domain}", "{choice}", "{line}"));
+        Pair("rollOverDomainNeedsTheMenu", AssistWording.RollOverDomainNeedsTheMenu, AssistWording.RollOverDomainNeedsTheMenuForAMeeting);
         Pair("menuRollOverDatesAreOld", AssistWording.MenuRollOverDatesAreOld, AssistWording.MenuRollOverDatesAreOldForAMeeting);
         Assert.Equal(wording["rolloverCouldNotStartANewWebsiteFromTheMenu"]!.ToString(),
                      AssistWording.RolloverCouldNotStartANewWebsiteFromTheMenu(".netlify_sites/section1.json"));

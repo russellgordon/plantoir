@@ -5,7 +5,7 @@ using Plantoir.Core.Models;
 namespace Plantoir.Core.Assist;
 
 /// <summary>
-/// Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece B): the one
+/// Classes ▸ Roll Over… (#954, the mac's #897 piece B): the one
 /// rule that decides what its dialog asks about the website, and what its call
 /// sends. The mac's <c>RollOverFromTheMenu</c>, rule for rule.
 /// </summary>

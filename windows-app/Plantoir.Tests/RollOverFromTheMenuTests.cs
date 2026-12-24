@@ -8,7 +8,7 @@ using Xunit;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece B): the
+/// Classes ▸ Roll Over… (#954, the mac's #897 piece B): the
 /// website rule and Cloudflare's name rule from the contract
 /// (<c>shared-rules.json</c> → <c>subjectMenus.rollOverSheet</c>), the marker
 /// list the rule shares with the release, and the menu's server: its plan

@@ -557,7 +557,7 @@ public sealed partial class AssistWorkspace
             // the records (5998); the run file's ruling. Undo takes back the
             // website first, then the page record. From the menu the mac
             // keeps ONE entry (menuRolloverWithTheDatesAlreadyRight, 5247-5290).
-            using var recording = UndoHistory.Record(_undo, "set aside the record of pages published last year");
+            using var recording = UndoHistory.Record(_undo, "set aside the old record of published pages");
             try
             {
                 MakeTheRolloverStep(step, course.Code, newWebsite);
