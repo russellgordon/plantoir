@@ -11026,7 +11026,10 @@ message box over the folder picker had one until then. `FactsQuestionDialog.Body
 draws a question and a problem alike, so its caller says which
 (`reportsAProblem`): a question keeps Plantoir's icon. The banner on the
 planning bar (`PlanShareNoticeView`) is not a dialog and keeps its sign, as does
-the outcome line of a run that has ended. `QuestionDialogScanTests` walks the
+the outcome line of a run that has ended: a tick, or, when it went wrong, the red
+circle with an exclamation mark that a refused box wears (ruling 222.8;
+`RefusedEntry.Mark`, in `TaskProgressView` and `PlanShareDialog.MakeEnded`).
+"Cancelled" is no problem and keeps its own cross. `QuestionDialogScanTests` walks the
 contract's table; a new row there must be placed in it.
 
 **Closing without an answer is Cancel.** A ContentDialog closes by its
