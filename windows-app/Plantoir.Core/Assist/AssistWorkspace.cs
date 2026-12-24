@@ -262,10 +262,9 @@ public sealed partial class AssistWorkspace
         // A bare code names the LIVE course; with no live one, a code that
         // only reference courses SHOW is refused with the candidates named
         // (#241): the two deliberately show the same code, so a guess would
-        // look right every time and be wrong half of it.
-        var candidates = courses
-            .Where(c => ReferenceCourse.IsKeptForReference(c)
-                        && string.Equals(ReferenceCourse.ShownCode(c), wanted, StringComparison.OrdinalIgnoreCase))
+        // look right every time and be wrong half of it. The code names every
+        // copy of it, and "ICS3U 2" its own alone (#1002).
+        var candidates = ReferenceCourse.Showing(wanted, courses)
             .Select(c => c.Code).OrderBy(name => name, StringComparer.Ordinal).ToList();
         if (candidates.Count > 0)
         {

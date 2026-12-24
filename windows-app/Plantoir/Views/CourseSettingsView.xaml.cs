@@ -1879,7 +1879,7 @@ public sealed partial class CourseSettingsView : UserControl
         var sketchBottomRight = new TextBlock { FontSize = 12, Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Right };
         void RefreshSketch()
         {
-            var sketch = PrintCorners.Sketch(Config, ReferenceCourse.ShownCode(_course));
+            var sketch = PrintCorners.Sketch(Config, ReferenceCourse.RealCode(_course));
             sketchTopLeft.Text = sketch.TopLeft;
             sketchTopRight.Text = sketch.TopRight;
             sketchBottomLeft.Text = sketch.BottomLeft;

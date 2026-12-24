@@ -71,7 +71,7 @@ public sealed partial class SidebarPane
                 };
             var existingCourses = yearRow.Children.ToDictionary(row => row.AutomationId);
             var desiredCourses = new List<SidebarRow>();
-            foreach (var course in group.OrderBy(c => ReferenceCourse.ShownCode(c), StringComparer.Ordinal).ThenBy(c => c.Code, StringComparer.Ordinal))
+            foreach (var course in ReferenceCourse.InOrder(group))
             {
                 string id = $"sidebar-{course.Code}";
                 if (!existingCourses.TryGetValue(id, out var row))

@@ -128,13 +128,15 @@ public static class ReferenceCopier
     /// the order that keeps every step possible: release the site markers,
     /// write the settings (marker, year, neutralisation) in one save, LOCK
     /// LAST, then reading view (into <c>.obsidian</c>, which is never locked).
+    /// <paramref name="copyNumber"/> is <see cref="ReferenceCourse.CopyNumberForAnArrival"/>'s
+    /// answer for a second copy ("ICS3U 2", #1002); none clears any it came with.
     /// </summary>
-    public static Made MakeIntoAReferenceCourse(string folder, int? schoolYear)
+    public static Made MakeIntoAReferenceCourse(string folder, int? schoolYear, int? copyNumber = null)
     {
         string configPath = Path.Combine(folder, "course_config.json");
         var configuration = CourseConfiguration.Load(configPath);
         ReleaseSiteMarkers(folder);
-        configuration.MarkKeptForReference(schoolYear);
+        configuration.MarkKeptForReference(schoolYear, copyNumber);
         configuration.Write(configPath);
 
         var copy = new Course(Path.GetFileName(folder), folder, configuration);

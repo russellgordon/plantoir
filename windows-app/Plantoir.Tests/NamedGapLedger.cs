@@ -184,6 +184,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.codeUniqueWithinAGroup.cases</c>, by case <c>name</c> (<c>ReferenceCourseTests.ACodeIsUniqueWithinOneSchoolYearGroup</c>).</summary>
     internal const string ShelfCodeCases = "shared-rules.json → referenceCourses.codeUniqueWithinAGroup.cases";
 
+    /// <summary><c>shared-rules.json</c> → <c>referenceCourses.copyNumber.givenCases</c>, by case <c>name</c> (<c>ReferenceCopyNumberTests.EveryGivenCaseHolds</c>).</summary>
+    internal const string CopyNumberGivenCases = "shared-rules.json → referenceCourses.copyNumber.givenCases";
+
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.wording</c>, by key: missing here or said differently (<c>ReferenceCourseTests.EverySentenceIsTheContracts</c>).</summary>
     internal const string ShelfWording = "shared-rules.json → referenceCourses.wording";
 
@@ -677,7 +680,8 @@ internal static class NamedGapLedger
         // ---- step 0: the reference shelf (#823, #827)
         Owed(ShelfCodeCases, 827, V200, Reason827,
              "the same code in one made group", "the same code in a made group and in a year group",
-             "the same code in two made groups"),
+             "the same code in two made groups", "a second copy into a made group with a second copy"),
+        Owed(CopyNumberGivenCases, 827, V200, Reason827, "in a made group"),
         Owed(ShelfWording, 827, V200, Reason827, "codeAlreadyInThatGroup"),
         Owed(RefusedForAnotherChangeWording, 827, V200, Reason827, "removeGroup"),
         Owed(SubjectMenuItems, 827, V200, Reason827, "moveToGroup"),

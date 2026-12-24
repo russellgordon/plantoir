@@ -84,22 +84,36 @@ public class ReferenceCourseTests
         var failing = new List<string>();
         foreach (var c in cases)
         {
+            // The whole name a teacher reads is compared (#1002): "ICS3U 2"
+            // for a copyNumber of 2, the code alone for the first.
+            static string NameOf(JsonNode course) =>
+                ReferenceCourse.ShownName(course["code"]!.ToString(), course["copyNumber"]?.GetValue<int>());
             var shelf = c!["shelf"]!.AsArray().Select((s, i) => new ReferenceCourse.Shelved(
-                s!["code"]!.ToString(),
-                s["year"] is null ? null : s["year"]!.GetValue<int>(),
+                NameOf(s!),
+                s!["year"] is null ? null : s["year"]!.GetValue<int>(),
                 s["folderName"]?.ToString() ?? $"FOLDER{i}")).ToList();
             var placing = c["placing"]!;
             int? year = placing["year"] is null ? null : placing["year"]!.GetValue<int>();
-            string? trouble = ReferenceCourse.ShelfTrouble(placing["code"]!.ToString(), year, shelf,
+            string? trouble = ReferenceCourse.ShelfTrouble(NameOf(placing), year, shelf,
                 c["ignoringFolderName"]?.ToString());
             string name = c["name"]!.ToString();
             names.Add(name);
-            if ((c["expect"]!.ToString() == "refused") != (trouble is not null)) failing.Add(name);
+            if ((c["expect"]!.ToString() == "refused") != (trouble is not null)) { failing.Add(name); continue; }
+            // The sentence, and the name in it, where the case gives them.
+            if (c["expectSentence"]?.ToString() is not { } sentence) continue;
+            string named = c["expectSentenceNames"]?.ToString() ?? NameOf(placing);
+            string? expected = sentence switch
+            {
+                "codeAlreadyInThatYear" => ReferenceCourse.CodeAlreadyInThatYear(named, SchoolYear.Label(year!.Value)),
+                "codeAlreadyWithNoYear" => ReferenceCourse.CodeAlreadyWithNoYear(named),
+                _ => null,   // a made group's sentence (#827): not said here, so never equal
+            };
+            if (trouble != expected) failing.Add(name);
         }
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.ShelfCodeCases, names, names.Except(failing));
         var unexplained = failing.Where(name => !deferred.Contains(name)).ToList();
         Assert.True(unexplained.Count == 0, string.Join("; ", unexplained));
-        Assert.True(cases.Count >= 7);
+        Assert.True(cases.Count >= 16);
     }
 
     [Fact]

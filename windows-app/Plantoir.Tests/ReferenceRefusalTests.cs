@@ -329,6 +329,61 @@ public class ReferenceRefusalTests : IDisposable
         Assert.Equal("No course you are teaching is called ICS3U. ICS3U-2025 is kept for reference and shows that code \u2014 name it as ICS3U-2025.", refused.Message);
     }
 
+    private const string SecondCopyOfMcv4u =
+        """{"course_code":"MCV4U","kept_for_reference":true,"reference_school_year":2025,"reference_copy_number":2,"section_numbers":[1],"num_sections":1}""";
+
+    /// <summary>#1002 d: the bare code names every copy, and the shown name only its own.</summary>
+    [Fact]
+    public void ABareCodeNamesBothCopiesAndTheShownNameOnlyItsOwn()
+    {
+        Make("MCV4U-2025", """{"course_code":"MCV4U","kept_for_reference":true,"reference_school_year":2025,"section_numbers":[1],"num_sections":1}""");
+        Make("MCV4U-2025-2", SecondCopyOfMcv4u);
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher());
+        var byCode = Assert.Throws<AssistRefusal>(() => workspace.Course("MCV4U"));
+        Assert.Contains("show that code: MCV4U-2025, MCV4U-2025-2.", byCode.Message);
+        var byName = Assert.Throws<AssistRefusal>(() => workspace.Course("mcv4u 2"));
+        Assert.Contains("name it as MCV4U-2025-2.", byName.Message);
+        Assert.DoesNotContain("MCV4U-2025,", byName.Message);
+        Assert.Equal("MCV4U-2025-2", workspace.Course("MCV4U-2025-2").Code);
+    }
+
+    /// <summary>#1002 d: an assistant is given the real code as the course code, and the shown name on a line of its own, for a second copy only.</summary>
+    [Fact]
+    public void ListCoursesGivesTheRealCodeOfASecondCopyAndTheNameTheTeacherReads()
+    {
+        Make("MCV4U-2025-2", SecondCopyOfMcv4u);
+        string said = new PlantoirTools(new AssistWorkspace(_folder, new FakeLauncher())).ListCourses().ReplaceLineEndings("\n");
+        Assert.Contains("  course code: MCV4U\n  shown to the teacher as: MCV4U 2\n", said);
+        Assert.DoesNotContain("course code: MCV4U 2", said);
+        Assert.Equal(2, said.Split("shown to the teacher").Length);
+    }
+
+    /// <summary>#1002 d: every refusal names a second copy with its number, the deploy's own among them.</summary>
+    [Fact]
+    public void ARefusalNamesASecondCopyWithItsNumber()
+    {
+        Make("MCV4U-2025-2", SecondCopyOfMcv4u);
+        Course second = Workspace.DiscoverCourses(_folder).Single(c => c.Code == "MCV4U-2025-2");
+        Assert.Equal(ReferenceCourse.RefusalSentence("MCV4U 2"), ScheduledDeploy.Problem(second, 1, DateTime.Now.AddDays(1), DateTime.Now));
+        var refused = Assert.Throws<InvalidOperationException>(() =>
+            CourseArchiver.ArchiveAndRemoveSection(second, 1, Path.Combine(_folder, "courses")));
+        Assert.Equal(ReferenceCourse.StaysAsItIs("MCV4U 2"), refused.Message);
+    }
+
+    /// <summary>#1002 d: a second copy archived and restored is still "MCV4U 2".</summary>
+    [Fact]
+    public void ARestoredSecondCopyKeepsItsNumber()
+    {
+        Make("MCV4U-2025-2", SecondCopyOfMcv4u);
+        string courses = Path.Combine(_folder, "courses");
+        Course second = Workspace.DiscoverCourses(_folder).Single(c => c.Code == "MCV4U-2025-2");
+        string archive = CourseArchiver.ArchiveAndRemoveCourse(second, courses);
+        Assert.False(Directory.Exists(second.DirectoryPath));
+        CourseRestorer.Restore(ArchivedItem.From(archive, "MCV4U-2025-2")!, courses, Workspace.DiscoverCourses(_folder));
+        Course restored = Workspace.DiscoverCourses(_folder).Single(c => c.Code == "MCV4U-2025-2");
+        Assert.Equal("MCV4U 2", ReferenceCourse.ShownCode(restored));
+    }
+
     [Fact]
     public void ListCoursesTellsAnOutsideSessionAndNotTheLocalWindow()
     {
