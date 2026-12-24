@@ -48,7 +48,22 @@ RUN_BY_APP = {RULES["variable"]: RULES["value"]}
 LINE = re.compile(r"^PLANTOIR_QUESTION: (\S+) (\{.*\})$", re.MULTILINE)
 
 NAMES_A_QUESTION = re.compile(r"^\s*(?:assert_can_ask|name_the_question) ([A-Za-z]+)\b")
-READS_TYPING = re.compile(r"(?:^|\s)read\s+-[a-z]*p\b")
+#: `read` where a command stands, not the word in a sentence.
+READS = re.compile(r"(?:^|[;&|{]|\$\(|\b(?:while|until|if|do|then|else|!))\s*(?:[A-Za-z_]\w*=\S*\s+)*read(?=\s+[-A-Za-z_<\"$]|\s*[;<]|$)")
+
+
+def reads_typing(line: str) -> bool:
+    """Whether a line of shell waits for someone to type: a `read` with a
+    prompt or from the terminal, or one that is given nothing else to read."""
+    code = line.strip()
+    if code.startswith("#") or not READS.search(code):
+        return False
+    if re.search(r"\bread\s+(?:-\S+\s+)*-[a-z]*p\b", code) or "/dev/tty" in code:
+        return True
+    fed = "<<<" in code or re.search(r"\s-u\s*[3-9]\b", code) or re.match(r"while\b", code)
+    return not fed
+
+
 #: Its output is captured, so it is named where it is called.
 NAMED_WHERE_IT_IS_CALLED = "prompt_for_cf_account"
 
@@ -120,7 +135,7 @@ class EveryQuestionIsNamed(unittest.TestCase):
                     function = opened.group(1)
                 elif line.startswith("}"):
                     function = ""
-                if line.lstrip().startswith("#") or not READS_TYPING.search(line):
+                if not reads_typing(line):
                     continue
                 asked += 1
                 if function == NAMED_WHERE_IT_IS_CALLED:
@@ -138,6 +153,14 @@ class EveryQuestionIsNamed(unittest.TestCase):
                     self.assertIn(named, ROWS, "a question nobody named")
                     self.assertIn(launcher, ROWS[named]["scripts"])
             self.assertGreater(asked, 0, launcher)
+
+    def test_the_scan_knows_every_way_of_reading_typing(self):
+        for line in ('read -rp "Name: " x', 'IFS= read -rsp "P: " x; echo', "read -r answer </dev/tty", "  read answer",
+                     "echo Name; read -r answer", 'read -r -p "Name: " x', "read"):
+            self.assertTrue(reads_typing(line), line)
+        for line in ("while read -r pid; do", 'read -r a b <<<"$checked"', "while read -r -u 3 a; do",
+                     "# read -rp it", 'echo "It is read once a day"', "save checks a token (read from a pipe)", 'read -r -n 1 -u 3 slot_taken'):
+            self.assertFalse(reads_typing(line), line)
 
     def test_the_account_question_is_named_where_it_is_called(self):
         lines = shell_lines("deploy.sh")
@@ -190,9 +213,9 @@ class ALauncherRunByTheAppNamesItsQuestion(unittest.TestCase):
         return found
 
     def run_it(self, arguments: list, launcher: str = "deploy.sh", answer: str = "",
-               by_the_app: bool = True, stubbed: bool = False):
+               by_the_app: bool = True, stubbed: bool = False, course: str = "ICS3U"):
         with tempfile.TemporaryDirectory() as tmp:
-            folder = launcher_tests.a_working_folder(tmp)
+            folder = launcher_tests.a_working_folder(tmp, course=course)
             if launcher == "preview.sh":
                 (folder / launcher).write_bytes((ROOT / launcher).read_bytes())
             if stubbed:
@@ -220,6 +243,61 @@ class ALauncherRunByTheAppNamesItsQuestion(unittest.TestCase):
                 self.assertNotEqual(RULES["exitCode"], code, said)
                 self.assertIn("Using corrected course code: ICS3O", said)
                 self.assertNotIn("PLANTOIR_QUESTION", said)
+
+    def test_a_course_whose_own_code_ends_in_a_zero_is_not_asked_about(self):
+        """S3: the folder courses/ICS30 is there, so the code is not a slip."""
+        for launcher in ("deploy.sh", "preview.sh"):
+            for by_the_app in (True, False):
+                with self.subTest(launcher=launcher, by_the_app=by_the_app):
+                    _, said = self.run_it(["ICS30", "1", "--image", "unused:tag"], launcher,
+                                          by_the_app=by_the_app, course="ICS30")
+                    self.assertNotIn("courseCodeZero", said)
+                    self.assertNotIn("ends with zero", said)
+                    self.assertNotIn("ICS3O", said)
+
+    def test_that_course_is_not_refused_when_nobody_is_there(self):
+        for launcher in ("deploy.sh", "preview.sh"):
+            with self.subTest(launcher=launcher):
+                _, said = self.run_it(["ICS30", "1", "--image", "unused:tag", "--non-interactive"],
+                                      launcher, course="ICS30")
+                self.assertNotIn("Fix course code", said)
+
+    def test_stop_for_that_course_stops_its_own_section(self):
+        """`preview.sh ICS30 1 --stop`: never asked, and the sweep is for
+        ICS30, never for ICS3O. The website builder is a stand-in that says it
+        is running."""
+        for by_the_app in (True, False):
+            with self.subTest(by_the_app=by_the_app), tempfile.TemporaryDirectory() as tmp:
+                folder = launcher_tests.a_working_folder(tmp, course="ICS30")
+                (folder / "courses" / "ICS30" / "course_config.json").write_text("{}", encoding="utf-8")
+                text = (ROOT / "preview.sh").read_text(encoding="utf-8")
+                name = 'CONTAINER_NAME="teaching-quartz-${WORKDIR_ID}"\n'
+                self.assertEqual(1, text.count(name))
+                stand_in = ('docker() { case "$1" in ps) echo stand-in ;; exec) cat >/dev/null; '
+                            'echo "SWEPT $*" ;; esac; }\n'
+                            'resolve_build_context() { printf %s ' + repr(str(ROOT)) + '; }\n')
+                stop = "# -------------------- Stop mode ----------------------------------------\n"
+                self.assertEqual(1, text.count(stop))
+                text = text.replace(name, 'CONTAINER_NAME="stand-in"\n').replace(stop, stand_in + stop)
+                (folder / "preview.sh").write_text(text, encoding="utf-8")
+                with mock.patch.dict(os.environ, RUN_BY_APP if by_the_app else {RULES["variable"]: ""}):
+                    result = launcher_tests.run_launcher(folder, ["ICS30", "1", "--image", "unused:tag", "--stop"],
+                                                         launcher="preview.sh")
+                said = result.stdout + result.stderr
+                self.assertEqual(0, result.returncode, said)
+                self.assertNotIn("courseCodeZero", said)
+                self.assertIn("SWEPT exec -i stand-in", said)
+                self.assertIn("--course ICS30 --section 1", said)
+                self.assertNotIn("ICS3O", said)
+
+    def test_the_refusal_sends_nobody_to_plantoir_to_answer_it(self):
+        """Nothing there answers it any more, so it says no such thing."""
+        for launcher in ("deploy.sh", "preview.sh"):
+            with self.subTest(launcher=launcher):
+                code, said = self.run_it(["ICS30", "1", "--image", "unused:tag", "--non-interactive"], launcher)
+                self.assertEqual(RULES["exitCode"], code)
+                self.assertIn("Fix course code to 'ICS3O'?", said)
+                self.assertNotIn("where you can answer it", said)
 
     def test_the_account_questions_are_named(self):
         netlify = ["ICS3U", "1", "--image", "unused:tag"]

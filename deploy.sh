@@ -1769,7 +1769,7 @@ name_the_question() {
 
 # Called immediately before every question this script asks: $1 its id in
 # contracts/app-rules.json -> scriptQuestions, $2 the question, $3 what to do
-# instead, then the question's facts as name and value pairs. Under
+# instead (empty when nothing in Plantoir would), then the question's facts as name and value pairs. Under
 # --non-interactive there is nobody to answer it — the publish was set to
 # happen on its own, at half six, with the app closed — so it REFUSES and says
 # which question it could not ask, rather than waiting for an answer that will
@@ -1795,7 +1795,7 @@ assert_can_ask() {
   echo ""
   echo "This deploy was set to happen on its own, so nobody is here to answer:"
   echo "   $question"
-  echo " $instead"
+  if [[ -n "$instead" ]]; then echo " $instead"; fi
   echo " Nothing was deployed."
   exit 3
 }
@@ -1869,16 +1869,17 @@ done
 # assert_can_ask is defined above the --token dispatch, which asks a
 # question of its own (#1034).
 
-# Friendly guard: 'Open' course code ended with zero
-if [[ "$COURSE_CODE" =~ ^[A-Z]{3}[0-9]0$ ]]; then
+# Friendly guard: 'Open' course code ended with zero. A course of that very
+# code is taken as typed: nothing is asked about it (#1019, S3).
+if [[ "$COURSE_CODE" =~ ^[A-Z]{3}[0-9]0$ && ! -d "courses/$COURSE_CODE" ]]; then
   SUGGESTED="${COURSE_CODE%0}O"
   echo ""
   echo " It looks like you entered '${COURSE_CODE}' (ends with zero)."
   echo " Ontario 'Open' level course codes end with the LETTER 'O' (oh)."
-  if [[ -f "courses/$SUGGESTED/course_config.json" && ! -f "courses/$COURSE_CODE/course_config.json" ]]; then
+  if [[ -f "courses/$SUGGESTED/course_config.json" ]]; then
     echo " I see setup data for '$SUGGESTED' on disk."
   fi
-  assert_can_ask courseCodeZero "Fix course code to '$SUGGESTED'? [Y/n]" "Deploy this section once from Plantoir, where you can answer it." course "$COURSE_CODE" suggested "$SUGGESTED"
+  assert_can_ask courseCodeZero "Fix course code to '$SUGGESTED'? [Y/n]" "" course "$COURSE_CODE" suggested "$SUGGESTED"
   read -rp " Fix course code to '$SUGGESTED'? [Y/n]: " _ans
   _ans="${_ans:-Y}"
   if [[ "$_ans" =~ ^[Yy]$ ]]; then

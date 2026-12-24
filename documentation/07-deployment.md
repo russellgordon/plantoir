@@ -4883,7 +4883,7 @@ every script it runs (`HelperPrograms.environment`). Under it, directly before
 each question, a script prints `PLANTOIR_QUESTION: <id> <json>`, which the
 console never shows. The ids, their facts and who answers each are
 `contracts/app-rules.json` → `scriptQuestions`. A question the app has no answer
-for (a course code ending in a zero, a run without a backup, the token question
+for (a course code ending in a zero with no such course here, a run without a backup, the token question
 of Settings asked on a terminal) stops there with exit 3; the others are read
 as before, from the app's sheet or from New Course's saved settings. When the
 app comes to settle one before the run, its row moves to `nobody` and the script
