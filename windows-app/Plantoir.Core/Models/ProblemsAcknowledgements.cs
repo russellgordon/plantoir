@@ -41,6 +41,9 @@ public sealed class ProblemsAcknowledgements
     /// <summary>The file was there and refused when these were read, so <see cref="Write"/> leaves it as it is.</summary>
     private bool _couldNotBeRead;
 
+    /// <summary>Whether the file was there and refused when these were read: the store then asks for it again.</summary>
+    internal bool CouldNotBeRead => _couldNotBeRead;
+
     /// <summary>Every read-modify-write of any working folder's file, in this process.</summary>
     internal static readonly object Gate = new();
 
@@ -54,13 +57,14 @@ public sealed class ProblemsAcknowledgements
         $"{courseCode.ToLowerInvariant()}/{sectionNumber}";
 
     /// <summary>The file for <paramref name="workingFolder"/>, or an empty one. Never throws.</summary>
-    public static ProblemsAcknowledgements Read(string workingFolder)
+    /// <param name="pause">How a held file is waited for: <see cref="HeldFiles"/>' own way by default.</param>
+    public static ProblemsAcknowledgements Read(string workingFolder, Action<int>? pause = null)
     {
         var read = new ProblemsAcknowledgements();
         try
         {
             string path = PathFor(workingFolder);
-            HeldFiles.FileBytes found = HeldFiles.ReadBytes(path);
+            HeldFiles.FileBytes found = HeldFiles.ReadBytes(path, pause);
             read._couldNotBeRead = found.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow;
             if (found.Outcome != HeldFiles.ReadOutcome.Read) return read;
             if (JsonNode.Parse(HeldFiles.TextOf(found.Data!)) is not JsonObject root) return read;
@@ -99,6 +103,29 @@ public sealed class ProblemsAcknowledgements
 
     public void RememberNoted(string alertKey, string courseCode, int sectionNumber) =>
         Remember(_noted, alertKey, courseCode, sectionNumber);
+
+    /// <summary>Adds what <paramref name="session"/> holds: the answers given while the file could not be read.</summary>
+    internal void TakeIn(ProblemsAcknowledgements session)
+    {
+        AddEach(session._answered, _answered);
+        AddEach(session._noted, _noted);
+        foreach (var (name, ids) in session._seen)
+        {
+            var together = new HashSet<string>(ids, StringComparer.Ordinal);
+            if (_seen.TryGetValue(name, out var before)) together.UnionWith(before);
+            _seen[name] = together.OrderBy(id => id, StringComparer.Ordinal).ToList();
+        }
+    }
+
+    private static void AddEach(Dictionary<string, List<string>> from, Dictionary<string, List<string>> to)
+    {
+        foreach (var (name, keys) in from)
+        {
+            IReadOnlyList<string> together = to.TryGetValue(name, out var before) ? before : new List<string>();
+            foreach (string key in keys) together = Adding(key, together);
+            to[name] = together.ToList();
+        }
+    }
 
     private static void Remember(Dictionary<string, List<string>> lists, string key, string courseCode, int sectionNumber)
     {

@@ -952,20 +952,21 @@ public class SpecialFolderRenamerTests : IDisposable
         Assert.True(File.Exists(RecordPath), "a stop is a process that died there: its record stays");
     }
 
-    /// <summary>LOW 6 (the mac does the same): a record that could not be read when the rename started is removed by a refusal, since the claim read it as none.</summary>
+    /// <summary>#1037: an earlier rename's record that another program holds refuses the rename, and is never written over as if there were none.</summary>
     [Fact]
-    public void ARecordUnreadableAtTheStartIsRemovedByARefusal()
+    public void ARecordThatCannotBeReadAtTheStartRefusesTheRenameAndIsKept()
     {
         TheRecordCourse();
         LayTheRecord(AnotherFoldersRecord);
-        RenameRecordClaim record;
-        using (new FileStream(RecordPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            record = new RenameRecordClaim("Tasks", "Assessments", FolderScope.PerSection, RecordCourse, changesTheSettings: false);
-        record.RenameIsStarting(new List<(string, string, int?)> { (InCourse("section1/Tasks"), InCourse("section1/Assessments"), 1) }, new[] { 1, 2 });
 
-        record.NothingWasChanged();
+        SpecialFolderRenamer.RenameException refused;
+        using (new FileStream(RecordPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+            refused = Assert.Throws<SpecialFolderRenamer.RenameException>(() => RenameAsTheSheetDoes());
 
-        Assert.False(File.Exists(RecordPath), "today: read as none at the start, so put back as none");
+        Assert.Equal(SpecialFolderRenamer.NothingWasChanged("Tasks", HeldFiles.SystemWords(new FileInUseException("x"))), refused.Message);
+        Assert.Equal(AnotherFoldersRecord, File.ReadAllBytes(RecordPath));
+        Assert.True(Directory.Exists(InCourse("section1/Tasks")));
     }
 
     /// <summary>

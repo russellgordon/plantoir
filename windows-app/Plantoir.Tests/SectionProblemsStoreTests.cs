@@ -273,6 +273,33 @@ public sealed class SectionProblemsStoreTests : IDisposable
         Assert.Empty(ProblemsAcknowledgements.Read(_folder).Answered("MPM2D", 2));
     }
 
+    /// <summary>#1037: answers whose file was held at the first look are asked for again at the next, and what was answered meanwhile is kept with them.</summary>
+    [Fact]
+    public void AnswersThatCouldNotBeReadAreAskedForAgainAtTheNextLook()
+    {
+        ProblemsAcknowledgements before = ProblemsAcknowledgements.Read(_folder);
+        before.RememberAnswered("earlier", "MPM2D", 1);
+        before.Write(_folder);
+        SectionProblems.Reset();
+        WriteRecord(1, SectionProblemsContractTests.RecordJson);
+
+        using (new FileStream(ProblemsAcknowledgements.PathFor(_folder), FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+        {
+            SectionProblems.Reload(_folder, Course());
+            SectionProblems.Answer(SectionProblemsRules.AnsweredDismiss, _folder, "MPM2D", 1);
+        }
+        Assert.Equal(new[] { "earlier" }, ProblemsAcknowledgements.Read(_folder).Answered("MPM2D", 1));
+
+        SectionProblems.Reload(_folder, Course());
+        SectionProblems.Answer(SectionProblemsRules.AnsweredDismiss, _folder, "MPM2D", 1);
+
+        IReadOnlySet<string> answered = ProblemsAcknowledgements.Read(_folder).Answered("MPM2D", 1);
+        Assert.True(answered.Contains("earlier"), "the answer given before was lost");
+        Assert.True(answered.Contains("B2"), "the answer given now was not written");
+        Assert.Equal(0, Waiting());
+    }
+
     [Fact]
     public void TicksAndTheTabAreKeptInMemory_AndProblemsNeedsProblems()
     {

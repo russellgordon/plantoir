@@ -269,15 +269,18 @@ public static class SpecialFolderRenamer
         try { RemoveRenameRecord(courseDirectory); } catch (Exception) { }
     }
 
-    /// <summary>The record's bytes as they are on disk, or null when there is none or it cannot be read.</summary>
+    /// <summary>
+    /// The record's bytes as they are on disk, or null when there is none, for
+    /// a rename about to write its own over it: one that is there and cannot
+    /// be read throws (<see cref="FileRefusedException"/>), and is never taken
+    /// for none (#1037).
+    /// </summary>
     internal static byte[]? ReadRenameRecordBytes(string courseDirectory)
     {
-        try
-        {
-            string path = RenameRecordPath(courseDirectory);
-            return File.Exists(path) ? File.ReadAllBytes(path) : null;
-        }
-        catch (Exception) { return null; }
+        string path = RenameRecordPath(courseDirectory);
+        HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw HeldFiles.Refusal(path, read);
+        return read.Data;
     }
 
     /// <summary>
@@ -363,8 +366,9 @@ public static class SpecialFolderRenamer
         return whatHappened + " could not tidy the note kept while a folder rename is unfinished (" + said + ")";
     }
 
+    /// <summary>The record for a question the sheet asks, which writes nothing: one that cannot be read answers as none.</summary>
     private static RenameRecordNote? RenameRecordOnDisk(string courseDirectory) =>
-        ReadRenameRecord(ReadRenameRecordBytes(courseDirectory));
+        ReadRenameRecord(HeldFiles.ReadBytes(RenameRecordPath(courseDirectory)).Data);
 
     /// <summary>
     /// The name a rename of this folder was heading for when it stopped, or
@@ -544,7 +548,13 @@ public static class SpecialFolderRenamer
         string course = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(courseDirectory)));
         int attempts = 0;
         // The record before this run writes anything, read once (#899 W8b-17).
-        var record = new RenameRecordClaim(oldName, newName, scope, courseDirectory, changesTheSettings: settings is not null);
+        RenameRecordClaim record;
+        try { record = new RenameRecordClaim(oldName, newName, scope, courseDirectory, changesTheSettings: settings is not null); }
+        catch (FileRefusedException error)
+        {
+            // An earlier rename's record that cannot be read is never written over (#1037).
+            throw new RenameException(NothingWasChanged(oldName, HeldFiles.SystemWords(error)));
+        }
         while (true)
         {
             var step = new UndoActionStep(new UndoStepMaker("sheet", RenameFolderActionKey), workingFolder, course,
@@ -1400,7 +1410,7 @@ internal sealed class RenameRecordClaim
 
     // ---- Initializer ---------------------------------------------------------------
 
-    /// <summary>Read once, before the record is written for the first time.</summary>
+    /// <summary>Read once, before the record is written for the first time. Throws <see cref="FileRefusedException"/> for one that cannot be read.</summary>
     internal RenameRecordClaim(string oldName, string newName, FolderScope scope, string courseDirectory, bool changesTheSettings)
     {
         _oldName = oldName;

@@ -12,8 +12,10 @@ namespace Plantoir.Tests;
 /// </summary>
 /// <remarks>
 /// It cannot see a READ outside the lock, nor a field of an object two threads
-/// share: those are a reviewer's. A lock held by the caller counts as none here
-/// and is named in the reason.
+/// share, nor a private static written through its class's name from a type
+/// inside it, or handed on by <c>ref</c> or <c>out</c>: those are a
+/// reviewer's. A lock held by the caller counts as none here and is named in
+/// the reason.
 /// </remarks>
 public class SharedStateScanTests
 {
@@ -64,7 +66,7 @@ public class SharedStateScanTests
         ["Plantoir.Core/Models/SectionProblems.cs"] = (2, "under ProblemsAcknowledgements.Gate, which its caller holds; and a test's folder for the builds"),
         ["Plantoir.Core/Models/SpecialFolderRenamer.cs"] = (5, "a test's hook, null in the app"),
         ["Plantoir.Core/Models/StartOfYearGoing.cs"] = (1, "a test's hook, null in the app"),
-        ["Plantoir.Core/Models/ToolchainReadiness.cs"] = (6, "tests' hooks, and the log line's way out, set once as the app starts"),
+        ["Plantoir.Core/Models/ToolchainReadiness.cs"] = (6, "tests' hooks; the log line's way out, set once as the app starts; and the last guidance pass, set at every refresh and read only by tests"),
         ["Plantoir.Core/Models/UnitWordRenamer.cs"] = (1, "a test's hook, null in the app"),
         ["Plantoir.Core/Scripting/ActivityTrail.cs"] = (2, "under _lock, which its caller holds"),
         ["Plantoir.Core/SharedMedia/SharedMediaSweeping.cs"] = (1, "a test run's own mark"),

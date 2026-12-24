@@ -71,12 +71,26 @@ public static class SectionProblems
     /// </summary>
     private static readonly Dictionary<string, ProblemsAcknowledgements> Acks = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The folder's answers, from memory after the first read. Call under <see cref="ProblemsAcknowledgements.Gate"/>.</summary>
-    private static ProblemsAcknowledgements AcknowledgementsOf(string folder)
+    /// <summary>
+    /// The folder's answers, from memory after the first read. Call under
+    /// <see cref="ProblemsAcknowledgements.Gate"/>. Answers whose file could
+    /// not be read are asked for again, without a wait, when the worker reads
+    /// the course (<paramref name="asksAgain"/>), and what was answered
+    /// meanwhile is added to them (#1037).
+    /// </summary>
+    private static ProblemsAcknowledgements AcknowledgementsOf(string folder, bool asksAgain = false)
     {
         string key = WorkingFolder.Resolved(folder);
-        if (!Acks.TryGetValue(key, out var kept)) Acks[key] = kept = ProblemsAcknowledgements.Read(folder);
-        return kept;
+        Acks.TryGetValue(key, out ProblemsAcknowledgements? kept);
+        if (kept is not null && !(asksAgain && kept.CouldNotBeRead)) return kept;
+        ProblemsAcknowledgements read = ProblemsAcknowledgements.Read(folder, kept is null ? null : _ => { });
+        if (kept is not null)
+        {
+            if (read.CouldNotBeRead) return kept;
+            read.TakeIn(kept);
+        }
+        Acks[key] = read;
+        return read;
     }
 
     /// <summary>
@@ -126,7 +140,7 @@ public static class SectionProblems
         try { root = BuildsRootFor(folder); }
         catch (Exception) { return reads; }
         // Here, on the worker, so the interface thread never reads it.
-        lock (ProblemsAcknowledgements.Gate) _ = AcknowledgementsOf(folder);
+        lock (ProblemsAcknowledgements.Gate) _ = AcknowledgementsOf(folder, asksAgain: true);
         foreach (int section in sections.Distinct())
         {
             string path = SectionProblemsRecord.PathFor(root, courseCode, section);

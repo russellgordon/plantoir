@@ -421,19 +421,31 @@ public static class LinksChecklist
     }
 
     /// <summary>(offered, leftUnticked) as places in composed form; empty when there is no answer yet.</summary>
-    public static (HashSet<string> Offered, HashSet<string> LeftUnticked) ReadAnswered(string courseDirectory, int section)
+    public static (HashSet<string> Offered, HashSet<string> LeftUnticked) ReadAnswered(string courseDirectory, int section) =>
+        ReadAnswered(courseDirectory, section, out _);
+
+    /// <summary>
+    /// The same, saying whether an answer is there and could not be read just
+    /// now (#1037): it reads as none, so a caller that writes the answer back
+    /// writes nothing then.
+    /// </summary>
+    internal static (HashSet<string> Offered, HashSet<string> LeftUnticked) ReadAnswered(string courseDirectory, int section,
+                                                                                         out bool couldNotBeRead)
     {
         var offered = new HashSet<string>(StringComparer.Ordinal);
         var left = new HashSet<string>(StringComparer.Ordinal);
+        Models.HeldFiles.FileBytes read = Models.HeldFiles.ReadBytes(AnsweredPathFor(courseDirectory, section));
+        couldNotBeRead = read.Outcome == Models.HeldFiles.ReadOutcome.CouldNotReadNow;
+        if (read.Data is not { } data) return (offered, left);
         try
         {
-            if (JsonNode.Parse(File.ReadAllText(AnsweredPathFor(courseDirectory, section))) is JsonObject root)
+            if (JsonNode.Parse(Models.HeldFiles.TextOf(data)) is JsonObject root)
             {
                 foreach (var p in root["offered"] as JsonArray ?? new JsonArray()) if (p is not null) offered.Add(Key(p.ToString()));
                 foreach (var p in root["leftUnticked"] as JsonArray ?? new JsonArray()) if (p is not null) left.Add(Key(p.ToString()));
             }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        catch (JsonException) { }
         return (offered, left);
     }
 }
