@@ -19,7 +19,7 @@ nonisolated enum DeployTokenWording {
         "Connected to {service}. The token ends on {date}, less than 30 days from now. Make a new one before then."
     nonisolated static let statusConnectedEnded: String =
         "Connected to {service}, though the token's end date, {date}, has passed. Make a new one now."
-    nonisolated static let statusNotConnected: String = "Not connected. The next deploy to {service} asks for a token."
+    nonisolated static let statusNotConnected: String = "None yet"
     nonisolated static let statusRefused: String =
         "{service} no longer accepts the saved token. Change it before the next deploy."
     nonisolated static let statusExpired: String = "The saved token has expired. Change it before the next deploy."
@@ -27,7 +27,8 @@ nonisolated enum DeployTokenWording {
         "{service} says the saved token is turned off. Change it before the next deploy."
     nonisolated static let statusCannotUseAccount: String =
         "The saved token cannot deploy to the Cloudflare account above. Check its permission and its account, or change it."
-    nonisolated static let statusUnheard: String = "Plantoir could not reach {service} just now to check the token. It is still saved."
+    nonisolated static let statusUnheard: String =
+        "Plantoir could not reach {service} just now to check the token. It is still saved."
     nonisolated static let statusNoWorkingFolder: String = "Open a working folder to check the token."
     nonisolated static let statusNotAnswered: String =
         "Plantoir could not check the {service} token just now. Choose Check Again."
@@ -35,11 +36,10 @@ nonisolated enum DeployTokenWording {
     nonisolated static let removeButton: String = "Remove Token"
     nonisolated static let checkAgainButton: String = "Check Again"
     nonisolated static let removeTitle: String = "Remove the {service} token?"
-    nonisolated static let removeMessage: String =
-        "Deploys to {service} stop until a new token is saved, and a deploy set for later will not run. The next deploy you press asks for one."
+    nonisolated static let removeMessage: String = "Deploys to {service} stop until you add a new token."
     nonisolated static let removeConfirm: String = "Remove"
     nonisolated static let changeTitle: String = "Change the {service} Token"
-    nonisolated static let changeConfirm: String = "Check and Save"
+    nonisolated static let changeConfirm: String = "Save"
     nonisolated static let checkingNewToken: String = "Checking the new token with {service}…"
     nonisolated static let problemTokenEmpty: String = "Paste the token first."
     nonisolated static let problemTokenHasSpaces: String =
@@ -54,19 +54,16 @@ nonisolated enum DeployTokenWording {
     nonisolated static let problemTokenCannotUseAccount: String =
         "That token cannot deploy to the Cloudflare account in Settings. Check that it has the 'Cloudflare Pages - Edit' permission and names that account."
     nonisolated static let problemUnheard: String =
-        "Plantoir could not reach {service} to check that token, so nothing was changed. Check that this computer is online, then try again."
-    nonisolated static let problemSitesNotChecked: String =
-        "Plantoir could not check that token against your class websites, so nothing was changed. Check that this computer is online, then try again."
+        "Plantoir could not reach {service} to check this token, so it was not saved.\n\nThis {machine} may be offline, or the network may be waiting for you to sign in.\n\nConnect, then choose Save again."
     nonisolated static let problemCouldNotSave: String =
-        "{service} accepted that token, but it could not be saved on this {machine}. Nothing was changed."
+        "{service} accepted this token, but it could not be saved on this {machine}.\n\nThe {machine}’s {passwordStore}, where passwords are kept, may be locked.\n\nRestart the {machine}, then add the token again."
     nonisolated static let problemAccountNotValid: String =
         "The Cloudflare Account ID in Settings is not a whole ID, so the token was not checked or saved. Correct the Account ID first."
     nonisolated static let problemNotAnswered: String =
         "Plantoir could not check that token just now, so nothing was changed. Try again."
     nonisolated static let unreachableTitle: String = "That token cannot reach {count} of your class websites"
     nonisolated static let unreachableTitleOne: String = "That token cannot reach one of your class websites"
-    nonisolated static let unreachableMessage: String =
-        "Deployed with your old token: {sections}. A deploy with this one would make a new website at a new address, so students' links would stop working. The token may belong to another {service} account."
+    nonisolated static let unreachableMessage: String = "A deploy with it would make a new website at a new address."
     /// The question's button that backs out (#987): "Keep My Old Token", or
     /// "Don't Save It" when there was none, until then. The teacher started
     /// the change, so it is Cancel. Alerts: "Always use 'Cancel' to title a
@@ -80,6 +77,32 @@ nonisolated enum DeployTokenWording {
     nonisolated static let deployScreenEnded: String =
         "The Cloudflare token ended on {date}, so deploys to Cloudflare will stop. Change it in {deployingSettings}."
     nonisolated static let openSettingsButton: String = "Open Settings…"
+
+    // The words of #1129 and #925, from the accepted drawings.
+    nonisolated static let tokenLabel: String = "Token"
+    nonisolated static let addButton: String = "Add Token…"
+    nonisolated static let removeScheduledLabel: String = "Deploys set for later"
+    nonisolated static let removeScheduledValue: String = "Will not run"
+    nonisolated static let addTitle: String = "Add your {service} token"
+    nonisolated static let websiteLabel: String = "Website"
+    nonisolated static let websitesLabel: String = "Websites"
+    nonisolated static let linksLabel: String = "Students’ links"
+    nonisolated static let linksValue: String = "Would stop working"
+    nonisolated static let causeLabel: String = "Likely cause"
+    nonisolated static let unreachableCause: String = "The token belongs to another {service} account"
+    nonisolated static let sitesNotCheckedTitle: String = "Plantoir could not check one of your class websites"
+    nonisolated static let sitesNotCheckedMessage: String =
+        "{service} accepted the token. If it belongs to a different {service} account, the next deploy of this website will stop and say so."
+    nonisolated static let sitesNotCheckedCause: String = "{service} is slow, or not answering properly just now"
+    nonisolated static let whatToDoLabel: String = "What to do"
+    nonisolated static let sitesNotCheckedWhatToDo: String =
+        "Try again. If that fails, use the token if it is from the same {service} account"
+    nonisolated static let tryAgainButton: String = "Try Again"
+
+    /// Where this platform keeps passwords, for the `{passwordStore}`
+    /// placeholder (`deployTokens.placeholders.passwordStore`).
+    nonisolated static let passwordStorePlaceholder: String = "{passwordStore}"
+    nonisolated static let passwordStoreOnThisPlatform: String = "keychain"
 
     /// This platform's path to the Deploying settings, for the
     /// `{deployingSettings}` placeholder (`deployTokens.placeholders`, review
@@ -129,7 +152,6 @@ nonisolated enum DeployTokenWording {
             "problemTokenDisabled": problemTokenDisabled,
             "problemTokenCannotUseAccount": problemTokenCannotUseAccount,
             "problemUnheard": problemUnheard,
-            "problemSitesNotChecked": problemSitesNotChecked,
             "problemCouldNotSave": problemCouldNotSave,
             "problemAccountNotValid": problemAccountNotValid,
             "problemNotAnswered": problemNotAnswered,
@@ -143,6 +165,23 @@ nonisolated enum DeployTokenWording {
             "deployScreenEndsSoon": deployScreenEndsSoon,
             "deployScreenEnded": deployScreenEnded,
             "openSettingsButton": openSettingsButton,
+            "tokenLabel": tokenLabel,
+            "addButton": addButton,
+            "removeScheduledLabel": removeScheduledLabel,
+            "removeScheduledValue": removeScheduledValue,
+            "addTitle": addTitle,
+            "websiteLabel": websiteLabel,
+            "websitesLabel": websitesLabel,
+            "linksLabel": linksLabel,
+            "linksValue": linksValue,
+            "causeLabel": causeLabel,
+            "unreachableCause": unreachableCause,
+            "sitesNotCheckedTitle": sitesNotCheckedTitle,
+            "sitesNotCheckedMessage": sitesNotCheckedMessage,
+            "sitesNotCheckedCause": sitesNotCheckedCause,
+            "whatToDoLabel": whatToDoLabel,
+            "sitesNotCheckedWhatToDo": sitesNotCheckedWhatToDo,
+            "tryAgainButton": tryAgainButton,
         ]
     }
 
@@ -161,6 +200,7 @@ nonisolated enum DeployTokenWording {
         }
         result = MachineWord.filling(result)
         result = result.replacingOccurrences(of: deployingSettingsPlaceholder, with: deployingSettingsOnThisPlatform)
+        result = result.replacingOccurrences(of: passwordStorePlaceholder, with: passwordStoreOnThisPlatform)
         return result
     }
 
@@ -268,13 +308,11 @@ nonisolated enum DeployTokenWording {
             return filled(problemTokenDisabled, ["service": service])
         case "tokenCannotUseAccount":
             return problemTokenCannotUseAccount
-        case "sitesNotChecked":
-            return problemSitesNotChecked
         case "couldNotSave":
             return filled(problemCouldNotSave, ["service": service])
         case "accountNotValid":
             return problemAccountNotValid
-        case "tokenCannotReachSites":
+        case "tokenCannotReachSites", "sitesNotChecked":
             return nil
         default:
             return filled(problemUnheard, ["service": service])
@@ -307,14 +345,66 @@ nonisolated enum DeployTokenWording {
         return filled(unreachableTitle, ["count": String(count)])
     }
 
-    /// The question's message, naming every website by course and section.
-    nonisolated static func unreachableQuestionMessage(places: [String], destination: DeployTokenDestination) -> String {
+    /// Remove Token's question (rows page, drawing 4).
+    nonisolated static func removeQuestion(destination: DeployTokenDestination) -> FactsQuestion {
+        let service: [String: String] = ["service": destination.serviceName]
+        return FactsQuestion(
+            title: filled(removeTitle, service),
+            message: filled(removeMessage, service),
+            rows: [FactsQuestionRow(label: removeScheduledLabel, value: removeScheduledValue)],
+            action: removeConfirm,
+            cancel: cancelButton
+        )
+    }
+
+    /// The question when a new token cannot reach some websites (rows page,
+    /// drawing 5).
+    nonisolated static func unreachableQuestion(places: [String], destination: DeployTokenDestination) -> FactsQuestion {
+        return FactsQuestion(
+            title: unreachableQuestionTitle(count: places.count),
+            message: unreachableMessage,
+            rows: [
+                websitesRow(places),
+                FactsQuestionRow(label: linksLabel, value: linksValue),
+                FactsQuestionRow(label: causeLabel, value: filled(unreachableCause, ["service": destination.serviceName])),
+            ],
+            action: useNewToken,
+            cancel: cancelButton
+        )
+    }
+
+    /// The question when some websites gave no usable answer (#925, page
+    /// four): Try Again is its default, and Use the New Token a way forward
+    /// when trying again never helps.
+    nonisolated static func sitesNotCheckedQuestion(
+        places: [String],
+        destination: DeployTokenDestination
+    ) -> FactsQuestion {
+        let service: [String: String] = ["service": destination.serviceName]
+        var rows: [FactsQuestionRow] = []
+        if !places.isEmpty {
+            rows.append(websitesRow(places))
+        }
+        rows.append(FactsQuestionRow(label: causeLabel, value: filled(sitesNotCheckedCause, service)))
+        rows.append(FactsQuestionRow(label: whatToDoLabel, value: filled(sitesNotCheckedWhatToDo, service)))
+        return FactsQuestion(
+            title: sitesNotCheckedTitle,
+            message: filled(sitesNotCheckedMessage, service),
+            rows: rows,
+            action: tryAgainButton,
+            cancel: cancelButton,
+            otherAction: useNewToken
+        )
+    }
+
+    /// The row that names the websites, one to a line.
+    nonisolated static func websitesRow(_ places: [String]) -> FactsQuestionRow {
         var named: [String] = []
         for courseAndSection in places {
             named.append(place(courseAndSection))
         }
-        let list: String = ListFormatter.localizedString(byJoining: named)
-        return filled(unreachableMessage, ["sections": list, "service": destination.serviceName])
+        let label: String = named.count == 1 ? websiteLabel : websitesLabel
+        return FactsQuestionRow(label: label, value: named.joined(separator: "\n"))
     }
 
     /// The warning a section's Deploy screen shows, or nil when there is

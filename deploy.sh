@@ -1621,6 +1621,13 @@ run_token_mode() {
   exit 0
 }
 
+# The saved Netlify token, from the store or the old tokens file, could not be
+# checked: the deploy stops and the token stays (#716, #923).
+say_netlify_was_not_reached() {
+  echo "❌ Plantoir could not reach Netlify to check the saved token, so this section was not deployed there."
+  echo "   The token is still saved. Check that this computer is online, then try again in a few minutes."
+}
+
 # What a deploy says when it does not save a token it was just given (#696):
 # two lines, the first ending "saved as your token", which the app's
 # FailureExplainer lifts and joins as it does #695's refusal. The words are
@@ -3608,8 +3615,7 @@ if [[ -n "$TOKEN" ]]; then
       TOKEN=""
       ;;
     *)
-      echo "❌ Plantoir could not reach Netlify to check the saved token, so this section was not deployed there."
-      echo "   The token is still saved. Check that this computer is online, then try again in a few minutes."
+      say_netlify_was_not_reached
       exit 1
       ;;
   esac
@@ -3648,8 +3654,7 @@ if [[ -f "$TOKENS_FILE" ]]; then
       echo "ℹ️ Legacy tokens file found, but no Netlify token key detected."
     elif [[ "$_paste_answer" == "2" ]]; then
       # Not heard is not refused (#923): the old file keeps its token.
-      echo "❌ Plantoir could not reach Netlify to check the saved token, so this section was not deployed there."
-      echo "   The token is still saved. Check that this computer is online, then try again in a few minutes."
+      say_netlify_was_not_reached
       exit 1
     else
       echo "⚠️ Legacy token value found, but it is invalid."

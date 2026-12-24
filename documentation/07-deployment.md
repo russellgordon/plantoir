@@ -1456,10 +1456,16 @@ that this computer is online, then try again in a few minutes.", exits 1, and
 the Keychain entry is still there; Netlify's twin says the same with its name.
 Those two lines are the other two contract cases, lifted the same way. It
 STOPS rather than carrying on because the upload needs the same connection
-and would fail later with a less useful message. The paste checks and the
-legacy-file migration keep `validate_token` / `validate_cf_token` unchanged —
-Netlify's `validate_token` still shows curl's own error, which is how an
-offline Netlify paste is explained as a connection today.
+and would fail later with a less useful message. Since #923 the paste checks
+and the old tokens file's move read `token_answer_word` too: `validate_token`
+and `validate_cf_token` return 0 for yes, 1 for no and 2 for not heard. A paste
+that could not be checked is not saved and says so (`tokenNotChecked`); before,
+an offline paste was told it was rejected, and a network's sign-in page
+answering 200 was saved as the Netlify token. A store that refuses to keep a
+paste says so as well (`couldNotSave`, #926). A deploy that clears a refused
+Cloudflare token prints `PLANTOIR_TOKEN_ENDS: cloudflare cleared`, so the app
+forgets that token's end date. No trail line was added for a refusal at a
+deploy (T6): the deploy's own output, which the trail's report carries, says it.
 
 **Rejected.** A reworded sentence in the app (two wordings of one refusal); a
 new exit code for "could not check" (the explainer reads the words, and exit 3
@@ -1739,7 +1745,10 @@ nothing, Escape and Command-Period are Cancel, and Use the New Token is drawn
 red (Apple's HIG, Alerts: "Note that you don't want to make a Cancel button
 the default button"; the destructive style marks "a destructive action people
 didn't deliberately choose"). Until #987 the back-out button said Keep My Old
-Token, or Don't Save It, and was the default. Any unheard stops it with `sitesNotChecked`. Without
+Token, or Don't Save It, and was the default. Any unheard stops it with `sitesNotChecked`
+and names those websites in `unchecked`; since #925 the teacher then chooses
+Try Again, Use the New Token or Cancel, because a marker or an answer in an
+unexpected shape is unheard on every try. Without
 it a token from another account made the next deploy build a new site at a new
 address and report success: `deploy.py` prints "Creating a fresh Netlify site
 for this section…" on a 404, and `remake_pages_project_if_gone` makes the

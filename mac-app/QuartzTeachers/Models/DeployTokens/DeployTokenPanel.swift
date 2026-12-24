@@ -102,6 +102,7 @@ final class DeployTokenPanel {
     enum TrailLine: String {
         case changed
         case changedAnyway
+        case changedUnchecked
         case removed
         case refused
         case keptOld
@@ -110,6 +111,7 @@ final class DeployTokenPanel {
     nonisolated static let trailLines: [String: String] = [
         "changed": "Settings ▸ Deploying — changed the {service} token",
         "changedAnyway": "Settings ▸ Deploying — changed the {service} token, though it cannot reach {count} class website(s)",
+        "changedUnchecked": "Settings ▸ Deploying — changed the {service} token, though {count} class website(s) could not be checked",
         "removed": "Settings ▸ Deploying — removed the {service} token",
         "refused": "Settings ▸ Deploying — a new {service} token was not saved: {problem}",
         "keptOld": "Settings ▸ Deploying — kept the old {service} token, because the new one cannot reach {count} class website(s)",
@@ -122,7 +124,22 @@ final class DeployTokenPanel {
 
     let destination: DeployTokenDestination
 
-    var status: Status = .checking
+    var status: Status = .checking {
+        didSet {
+            if case .answered(let answer) = status, answer.answer != DeployTokenAnswer.notAnsweredWord {
+                knowsATokenIsSaved = answer.saved
+            }
+        }
+    }
+
+    /// Whether a token is saved, from the last answer that said; nil before
+    /// one has. Kept while the token is checked again, so the pane's buttons
+    /// do not change under the pointer.
+    private(set) var knowsATokenIsSaved: Bool? = nil
+
+    /// True when the open sheet adds a first token, false when it changes
+    /// one: its title, settled as it opens.
+    private(set) var isAdding: Bool = false
 
     /// True while the Change Token sheet is open.
     var isShowingChange: Bool = false
@@ -142,6 +159,10 @@ final class DeployTokenPanel {
     /// The websites a new token could not reach, while the question about
     /// them is open; empty otherwise.
     var unreachablePlaces: [String] = []
+
+    /// The websites that gave no usable answer, while the question about them
+    /// is open (#925); nil otherwise.
+    var uncheckedPlaces: [String]? = nil
 
     /// Whether a token was saved when the question opened, so Cancel's trail
     /// line can say the old token was kept only when there is one to keep
@@ -165,6 +186,9 @@ final class DeployTokenPanel {
     /// after Use the New Token.
     @ObservationIgnored private var pendingUnreachableCount: Int = 0
 
+    /// Whether those websites could not be checked, rather than reached.
+    @ObservationIgnored private var pendingWereUnchecked: Bool = false
+
     /// Run instead of the real launcher by a test.
     @ObservationIgnored var runLauncher: (URL, [String], String?) async -> DeployTokenAnswer? = { folder, arguments, input in
         return await DeployTokenLauncher.run(workingFolder: folder, arguments: arguments, input: input)
@@ -181,16 +205,39 @@ final class DeployTokenPanel {
 
     // MARK: - Computed properties
 
-    var isAskingAboutUnreachable: Bool {
-        return !unreachablePlaces.isEmpty
+    /// True while either question about the class websites is open.
+    var isAskingAboutWebsites: Bool {
+        return !unreachablePlaces.isEmpty || uncheckedPlaces != nil
     }
 
-    /// Whether a token is saved, as far as the last check knows.
-    var hasSavedToken: Bool {
-        if case .answered(let answer) = status {
-            return answer.saved
+    /// The open question, or nil when neither is.
+    var websitesQuestion: FactsQuestion? {
+        if let uncheckedPlaces {
+            return DeployTokenWording.sitesNotCheckedQuestion(places: uncheckedPlaces, destination: destination)
         }
-        return false
+        if !unreachablePlaces.isEmpty {
+            return DeployTokenWording.unreachableQuestion(places: unreachablePlaces, destination: destination)
+        }
+        return nil
+    }
+
+    /// Whether a token is saved, as far as the last answer knows.
+    var hasSavedToken: Bool {
+        return knowsATokenIsSaved == true
+    }
+
+    /// True when there is known to be no token: the pane says "None yet" and
+    /// offers Add Token… only.
+    var hasNoToken: Bool {
+        return knowsATokenIsSaved == false
+    }
+
+    /// Whether the status line says anything the row above it does not.
+    var showsTheStatusLine: Bool {
+        if case .answered(let answer) = status {
+            return answer.answer != "notSaved"
+        }
+        return !(status == .checking && hasNoToken)
     }
 
     // MARK: - Initializer
@@ -213,6 +260,14 @@ final class DeployTokenPanel {
         }
     }
 
+    /// Add Token… or Change Token…: opens the sheet.
+    func openTheSheet() {
+        sheetProblem = nil
+        sheetProblemIsTheToken = false
+        isAdding = hasNoToken
+        isShowingChange = true
+    }
+
     /// Asks the service about the saved token. Never clears it.
     func check() async {
         guard let folder = findWorkingFolder() else {
@@ -232,6 +287,7 @@ final class DeployTokenPanel {
     func save(pasted: String, useAnyway: Bool = false) async {
         guard let folder = findWorkingFolder() else {
             status = .noWorkingFolder
+            isSaving = false
             sheetProblem = DeployTokenWording.statusNoWorkingFolder
             sheetProblemIsTheToken = false
             return
@@ -249,7 +305,7 @@ final class DeployTokenPanel {
         isSaving = false
         if answer.saved {
             heldPaste = nil
-            unreachablePlaces = []
+            closeTheQuestion()
             isShowingChange = false
             status = .answered(answer)
             rememberTheEndDate(from: answer)
@@ -260,7 +316,15 @@ final class DeployTokenPanel {
         if answer.problem == "tokenCannotReachSites" && !answer.unreachable.isEmpty {
             heldPaste = pasted
             pendingUnreachableCount = answer.unreachable.count
+            pendingWereUnchecked = false
             unreachablePlaces = answer.unreachable
+            return
+        }
+        if answer.problem == "sitesNotChecked" {
+            heldPaste = pasted
+            pendingUnreachableCount = answer.unchecked.count
+            pendingWereUnchecked = true
+            uncheckedPlaces = answer.unchecked
             return
         }
         sheetProblem = DeployTokenWording.sheetProblem(for: answer, destination: destination)
@@ -276,26 +340,50 @@ final class DeployTokenPanel {
     /// test can wait for it; the button does not.
     @discardableResult
     func useTheNewTokenAnyway() -> Task<Void, Never>? {
+        return sendTheHeldPasteAgain(useAnyway: true)
+    }
+
+    /// Try Again on the question about websites that gave no answer (#925):
+    /// the same paste, checked again from the start.
+    @discardableResult
+    func tryAgain() -> Task<Void, Never>? {
+        return sendTheHeldPasteAgain(useAnyway: false)
+    }
+
+    private func sendTheHeldPasteAgain(useAnyway: Bool) -> Task<Void, Never>? {
+        closeTheQuestion()
         guard let pasted = heldPaste else {
-            unreachablePlaces = []
             return nil
         }
-        unreachablePlaces = []
         heldPaste = nil
+        // Before the task starts, so the sheet's Save is never offered
+        // between the question closing and the check beginning.
+        isSaving = true
         return Task { @MainActor in
-            await self.save(pasted: pasted, useAnyway: true)
+            await self.save(pasted: pasted, useAnyway: useAnyway)
         }
     }
 
-    /// Cancel on the unreachable question: nothing changes, and the sheet
+    private func closeTheQuestion() {
+        unreachablePlaces = []
+        uncheckedPlaces = nil
+    }
+
+    /// Cancel on either question about the websites: nothing changes, and the sheet
     /// closes.
     func keepTheOldToken() {
         let count: Int = unreachablePlaces.count
+        let wereUnchecked: Bool = uncheckedPlaces != nil
         heldPaste = nil
-        unreachablePlaces = []
+        closeTheQuestion()
         pendingUnreachableCount = 0
         isShowingChange = false
-        if hadATokenBeforeTheChange {
+        if wereUnchecked {
+            ActivityTrail.note(
+                .deployTokenChangeRefused,
+                DeployTokenPanel.trailLine(.refused, destination: destination, problem: "sitesNotChecked")
+            )
+        } else if hadATokenBeforeTheChange {
             ActivityTrail.note(
                 .deployTokenKeptOld,
                 DeployTokenPanel.trailLine(.keptOld, destination: destination, count: count)
@@ -336,7 +424,7 @@ final class DeployTokenPanel {
             return
         }
         heldPaste = nil
-        unreachablePlaces = []
+        closeTheQuestion()
         sheetProblem = nil
         isShowingChange = false
     }
@@ -359,7 +447,10 @@ final class DeployTokenPanel {
         if unreachableCount > 0 {
             ActivityTrail.note(
                 .deployTokenChanged,
-                DeployTokenPanel.trailLine(.changedAnyway, destination: destination, count: unreachableCount)
+                DeployTokenPanel.trailLine(
+                    pendingWereUnchecked ? .changedUnchecked : .changedAnyway,
+                    destination: destination, count: unreachableCount
+                )
             )
         } else {
             ActivityTrail.note(.deployTokenChanged, DeployTokenPanel.trailLine(.changed, destination: destination))
