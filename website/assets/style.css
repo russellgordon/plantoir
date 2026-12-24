@@ -1,31 +1,32 @@
 /* plantoir.app
  *
- * One stylesheet for every page. The palette is the app's own: warm paper and
- * soil rather than white and blue-black, so the site and the product look like
- * the same thing. Both colour schemes are defined here; the page follows
- * whatever the visitor's computer is set to, and so do the screenshots.
+ * One stylesheet for every page. Light mode is a near-white page with dark
+ * green titles; dark mode is a warm near-black with the Fern greens (#840,
+ * website/notes/v2-COLOURS.md). Both colour schemes are defined here; the page
+ * follows whatever the visitor's computer is set to, and so do the screenshots.
  */
 
 :root {
   color-scheme: light dark;
 
-  --paper:      #F7EEDA;
-  --paper-deep: #F0E3C9;
-  --card:       #FCF8EE;
-  --rule:       #DFD4B8;
-  --ink:        #2B2A24;
-  --ink-soft:   #6E6858;
-  --green:      #3E8C26;
-  --green-deep: #2D6620;
+  --paper:      #FCFDFB;
+  --paper-deep: #F1F5EF;
+  --card:       #FFFFFF;
+  --rule:       #D9E2D6;
+  --ink:        #1E2721;
+  --ink-soft:   #566259;
+  --green:      #1F7A3A;
+  --green-deep: #0F4A27;
 
-  --shadow: 0 1px 2px rgba(43, 42, 36, .06), 0 8px 24px rgba(43, 42, 36, .08);
-  --shot-shadow-near: rgba(43, 42, 36, .10);
-  --shot-shadow-far: rgba(43, 42, 36, .12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 8px 24px rgba(0, 0, 0, .08);
+  --shot-shadow-near: rgba(0, 0, 0, .10);
+  --shot-shadow-far: rgba(0, 0, 0, .12);
 }
 
-/* Dark mode. Warm near-black rather than blue-black, so the page still reads
-   as soil and paper. Greens lighten because the roles invert: --green-deep
-   is used for headings and links, which now sit on a dark background. */
+/* Dark mode. Warm near-black rather than blue-black; every value but the two
+   greens is as it stood on 2026-11-13. Greens lighten because the roles
+   invert: --green-deep is used for headings and links, which now sit on a
+   dark background. They are Fern, the calmer pair chosen on #840. */
 @media (prefers-color-scheme: dark) {
   :root {
     --paper:      #1C1A15;
@@ -34,8 +35,8 @@
     --rule:       #3D382C;
     --ink:        #EDE7D6;
     --ink-soft:   #A8A08C;
-    --green:      #A3DD87;
-    --green-deep: #86CC66;
+    --green:      #9CC788;
+    --green-deep: #7FB069;
 
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
     --shot-shadow-near: rgba(0, 0, 0, .35);

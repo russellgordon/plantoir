@@ -51,15 +51,17 @@ FAVICON_DIR = REPO / "support" / "favicon"
 # ---------------------------------------------------------------------------
 # Palette
 #
-# These mirror the CSS custom properties in site/index.html (:root). If you
-# change one there, change it here. The two greens are NOT interchangeable:
+# These mirror the light-mode CSS custom properties in
+# website/assets/style.css (:root), as ruled on #840 (2026-11-13: the share
+# card matches the site's new light colours). If you change one there, change
+# it here. The two greens are NOT interchangeable:
 # --green-deep is the wordmark, --green is the rule, the link and the mark.
 # ---------------------------------------------------------------------------
 
-PAPER = (0xF7, 0xEE, 0xDA)        # --paper       card + banner background
-INK_SOFT = (0x6E, 0x68, 0x58)     # --ink-soft    tagline
-GREEN = (0x3E, 0x8C, 0x26)        # --green       rule, link, tagline verbs
-GREEN_DEEP = (0x2D, 0x66, 0x20)   # --green-deep  wordmark
+PAPER = (0xFC, 0xFD, 0xFB)        # --paper       card + banner background
+INK_SOFT = (0x56, 0x62, 0x59)     # --ink-soft    tagline
+GREEN = (0x1F, 0x7A, 0x3A)        # --green       rule, link, tagline verbs
+GREEN_DEEP = (0x0F, 0x4A, 0x27)   # --green-deep  wordmark
 
 # Sampled from the Icon Composer export (Plantoir-iOS-Default-1024x1024@1x.png).
 # The plant reads #3E8D26 rather than the pure green in icon.json because the
