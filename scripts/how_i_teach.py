@@ -21,8 +21,15 @@ loops read, and a final sweep of the merged content.
 
 Deliberately stdlib only, so `test_how_i_teach.py` runs on Windows' Python
 suite, which has no python-frontmatter.
+
+**The copies Undo keeps, too** (`shared-rules.json` -> `keptByUndoOffTheWebsite`,
+#1068, ruling 211.11). When another program holds a page's place, Undo keeps the
+other version beside it as "index (kept by Undo).md". Such a file is never on
+the website, whatever page it is a version of and whichever folder it is in. Its
+rule is in this module because the build asks both questions at the same points.
 """
 import json
+import re
 import unicodedata
 from pathlib import Path
 
@@ -42,6 +49,16 @@ _FALLBACK_LOOK_ALIKE_LINE = (
     "exactly “How I Teach”, at the top of the course folder, is kept off it."
 )
 _FALLBACK_MARKER_PREFIX = "PLANTOIR_KEPT_OFF:"
+_FALLBACK_KEPT_BY_UNDO_LINE = (
+    "🔒 A page whose name ends in “(kept by Undo)” is never put on a class website. "
+    "It stays in your folder."
+)
+_FALLBACK_KEPT_BY_UNDO_PREFIX = "PLANTOIR_KEPT_BY_UNDO:"
+
+# The names UndoSwap.visibleName gives: `<name> (kept by Undo)`, then
+# `<name> (kept by Undo) 2` and on, the words before the file's extension.
+# Matched against a FOLDED name.
+_KEPT_BY_UNDO = re.compile(r".+ \(kept by undo\)(?: (?:[2-9]|[1-9][0-9]+))?(?:\.[^. ]+)?", re.DOTALL)
 
 
 def _rule(*keys, fallback):
@@ -108,9 +125,27 @@ def is_a_version_kept_by_undo(name: str) -> bool:
     return all("0" <= character <= "9" for character in digits)
 
 
-def is_kept_off_the_website(name: str) -> bool:
-    """The page itself, or a version of it kept by Undo."""
+def is_a_copy_kept_by_undo(name: str) -> bool:
+    """
+    Whether one file NAME is any copy Undo keeps under a visible name:
+    "index (kept by Undo).md", "Unit 1, Day 3 (kept by Undo) 2.md"
+    (`keptByUndoOffTheWebsite`, #1068, ruling 211.11). For files only: the
+    caller asks nothing about a folder.
+    """
+    return _KEPT_BY_UNDO.fullmatch(folded(name)) is not None
+
+
+def is_how_i_teach_or_its_version(name: str) -> bool:
+    """The page itself, or a version of it kept by Undo: what the build's
+    How I Teach sentence and marker speak of."""
     return is_the_how_i_teach_page(name) or is_a_version_kept_by_undo(name)
+
+
+def is_kept_off_the_website(name: str) -> bool:
+    """Whether a file at the TOP of the course or of a section is kept off:
+    the How I Teach page, or any copy kept by Undo. Inside a folder only the
+    second is asked (`is_a_copy_kept_by_undo`)."""
+    return is_the_how_i_teach_page(name) or is_a_copy_kept_by_undo(name)
 
 
 def looks_like_the_page(name: str) -> bool:
@@ -163,8 +198,36 @@ def keep_off_the_site(names) -> tuple:
     return kept, dropped
 
 
+def how_i_teach_at_the_top(folder: Path) -> bool:
+    """Whether the page, or a version of it, is directly inside one folder."""
+    for name in pages_at_the_top(folder):
+        if is_how_i_teach_or_its_version(name):
+            return True
+    return False
+
+
+def copies_kept_by_undo_at_the_top(folder: Path) -> int:
+    """How many files kept by Undo are directly inside one folder, without
+    the How I Teach page's own, which has a sentence of its own."""
+    count = 0
+    for name in pages_at_the_top(folder):
+        if not is_how_i_teach_or_its_version(name):
+            count += 1
+    return count
+
+
+def leaving_out_copies_kept_by_undo(folder: str, names: list) -> list:
+    """`shutil.copytree`'s `ignore`: the files kept by Undo in one folder."""
+    left_out = []
+    for name in names:
+        if is_a_copy_kept_by_undo(name) and not (Path(folder) / name).is_dir():
+            left_out.append(name)
+    return left_out
+
+
 def pages_at_the_top(folder: Path) -> list:
-    """The page's file(s) directly inside one folder, by their real names."""
+    """The files directly inside one folder that are kept off the website
+    (`is_kept_off_the_website`), by their real names."""
     found = []
     try:
         for entry in sorted(folder.iterdir()):
@@ -189,11 +252,13 @@ def look_alikes_at_the_top(folder: Path) -> list:
 
 def remove_from_content_root(content_root: Path) -> list:
     """
-    The final sweep: delete any file with the page's name from the TOP of the
+    The final sweep: delete any file kept off the website from the TOP of the
     merged content, and return the names removed.
 
-    The top level only, never recursively — a page with this name inside a
-    folder is an ordinary page (`nameCases`), and the merged content is the
+    The top level only, never recursively — a How I Teach page inside a
+    folder is an ordinary page (`nameCases`), a copy kept by Undo inside one
+    was never copied (`leaving_out_copies_kept_by_undo`), and `Media` in here
+    is the teacher's own folder, linked. The merged content is the
     build's own copy, rebuilt from scratch seconds earlier, never the
     teacher's folder.
     """
@@ -238,6 +303,34 @@ def announce(course: str, section_number: int, found_here: bool, look_alikes: li
     # At most machineLineLength.maxCharacters (#666), as PLANTOIR_DATED: is.
     printer(machine_line.listed(marker_prefix(), {"course": course, "section": section_number},
                                 "pages", dropped_places))
+
+
+def announce_copies_kept_by_undo(course: str, section_number: int, count: int, printer=print) -> None:
+    """
+    What the build says when it left files kept by Undo off the website: one
+    sentence, and one machine line carrying only how many there were, for the
+    activity trail. Neither names a page (`keptByUndoOffTheWebsite`).
+    """
+    if count <= 0:
+        return
+    printer(kept_by_undo_line())
+    printer(_kept_by_undo_rule("marker", "prefix", fallback=_FALLBACK_KEPT_BY_UNDO_PREFIX) + " "
+            + json.dumps({"course": course, "section": section_number, "count": count}, ensure_ascii=False))
+
+
+def kept_by_undo_line() -> str:
+    return _kept_by_undo_rule("line", fallback=_FALLBACK_KEPT_BY_UNDO_LINE)
+
+
+def _kept_by_undo_rule(*keys, fallback):
+    """One value out of `shared-rules.json` -> `keptByUndoOffTheWebsite`."""
+    try:
+        value = contracts.section("shared-rules", "keptByUndoOffTheWebsite", *keys)
+    except Exception:
+        return fallback
+    if not isinstance(value, str):
+        return fallback
+    return value
 
 
 def place_in_the_course(name: str, section_folder: str = "") -> str:

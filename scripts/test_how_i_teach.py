@@ -23,6 +23,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 scripts_dir = Path(__file__).resolve().parent
 if str(scripts_dir) not in sys.path:
@@ -230,6 +231,145 @@ class AnnouncementTests(unittest.TestCase):
         lines = self.said(course="ICS4U", section_number=1, found_here=True,
                           look_alikes=[], dropped_places=["How I Teach"])
         self.assertEqual(lines[-1], example)
+
+
+def kept_rule(*keys):
+    return contracts.section("shared-rules", "keptByUndoOffTheWebsite", *keys)
+
+
+class TheCopyingIsDone(Exception):
+    """The real build has copied everything a section's site is made from."""
+
+
+class CopiesKeptByUndoTests(unittest.TestCase):
+    """`keptByUndoOffTheWebsite` (#1068, ruling 211.11): a page kept by Undo
+    is never on a class website, by any way of building, and stays where it is."""
+
+    def setUp(self):
+        use_the_repository_contract()
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.course = self.root / "courses" / "ICS3U"
+        (self.root / "quartz").mkdir()
+
+    def write(self, place: str, text: str = "Half-typed words.\n") -> None:
+        path = self.course / place
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def settings(self, **changes) -> None:
+        settings = {"course_code": "ICS3U", "section_numbers": [1, 2], "shared_folders": ["Handouts"],
+                    "per_section_folders": ["Classes"], "shared_files": [], "per_section_files": []}
+        settings.update(changes)
+        self.write("course_config.json", json.dumps(settings))
+        self.write("section1/index.md", "---\ntitle: Home\n---\n")
+
+    def build(self, build_only: bool) -> tuple:
+        """The names in the site's pages, and what was said, from the REAL
+        build_section_site as far as the end of its copying."""
+        in_the_site = set()
+
+        def the_copying_is_done(content_root, *_):
+            for path in content_root.rglob("*"):
+                if path.is_file():
+                    in_the_site.add(path.relative_to(content_root).as_posix())
+            raise TheCopyingIsDone()
+
+        said = io.StringIO()
+        with mock.patch.object(toolchain_paths, "COURSES_DIR", self.root / "courses"), \
+                mock.patch.object(toolchain_paths, "WORK_DIR", self.root / "work"), \
+                mock.patch.object(toolchain_paths, "QUARTZ_DIR", self.root / "quartz"), \
+                mock.patch.object(build_site, "refuse_when_the_preview_address_is_another_previews"), \
+                mock.patch.object(build_site, "process_frontmatter"), \
+                mock.patch.object(build_site, "copy_the_section_front_page"), \
+                mock.patch.object(build_site, "plan_coverage_maps", the_copying_is_done), \
+                redirect_stdout(said):
+            with self.assertRaises(TheCopyingIsDone):
+                build_site.build_section_site("ICS3U", 1, False, False, True, build_only, host_os="mac")
+        return in_the_site, said.getvalue()
+
+    def markers(self, output: str) -> list:
+        prefix = kept_rule("marker", "prefix")
+        return [json.loads(line[len(prefix):]) for line in output.splitlines() if line.startswith(prefix)]
+
+    def test_every_name_case(self):
+        cases = kept_rule("nameCases")
+        self.assertGreaterEqual(len(cases), 14)
+        for case in cases:
+            with self.subTest(name=case["name"]):
+                self.assertEqual(how_i_teach.is_a_copy_kept_by_undo(case["name"]), case["keptOffTheWebsite"])
+
+    def test_the_fallbacks_are_the_contracts(self):
+        self.assertEqual(how_i_teach._FALLBACK_KEPT_BY_UNDO_LINE, kept_rule("line"))
+        self.assertEqual(how_i_teach._FALLBACK_KEPT_BY_UNDO_PREFIX, kept_rule("marker", "prefix"))
+
+    def test_the_marker_is_the_contracts_own_example(self):
+        for count, section, example in ((1, 1, 0), (3, 2, 1)):
+            said = []
+            how_i_teach.announce_copies_kept_by_undo("ICS3U", section, count, printer=said.append)
+            self.assertEqual(said, [kept_rule("line"), kept_rule("marker", "examples")[example]])
+        said = []
+        how_i_teach.announce_copies_kept_by_undo("ICS3U", 1, 0, printer=said.append)
+        self.assertEqual(said, [])
+
+    def test_no_build_puts_a_kept_copy_in_the_site_wherever_it_is(self):
+        kept = ["Outline (kept by Undo).md", "course_config (kept by Undo).json",
+                "section1/index (kept by Undo).md", "section1/index (kept by Undo) 2.md",
+                "Handouts/Lab (kept by Undo).md", "Handouts/Term 1/Lab (KEPT BY UNDO).MD",
+                "section1/Classes/Unit 1, Day 3 (kept by Undo).md",
+                "section1/Classes/Unit 1/Unit 1, Day 4 (kept by Undo) 2.md"]
+        for build_only in (True, False):
+            with self.subTest(build_only=build_only):
+                self.settings()
+                for place in kept:
+                    self.write(place)
+                for place in ("Outline.md", "Handouts/Lab.md", "section1/Notes.md",
+                              "section1/Classes/Unit 1, Day 3.md"):
+                    self.write(place, "Words.\n")
+                in_the_site, said = self.build(build_only)
+                for name in in_the_site:
+                    self.assertNotIn("(kept by undo)", name.lower())
+                for name in ("Outline.md", "Handouts/Lab.md", "Notes.md", "Classes/Unit 1, Day 3.md"):
+                    self.assertIn(name, in_the_site)
+                for place in kept:
+                    self.assertEqual((self.course / place).read_text(encoding="utf-8"), "Half-typed words.\n")
+                self.assertEqual(self.markers(said), [{"course": "ICS3U", "section": 1, "count": len(kept)}])
+                self.assertEqual(said.count(kept_rule("line")), 1)
+                self.assertNotIn("(kept by undo)", said.replace(kept_rule("line"), "").lower(), "no page is named")
+                self.assertNotIn(rule("keptOffTheWebsiteLine"), said)
+                self.assertNotIn(rule("keptOffMarker", "prefix"), said)
+
+    def test_a_kept_copy_the_settings_list_is_left_out_and_taken_off_the_list(self):
+        self.write("Outline (kept by Undo).md")
+        self.write("section1/index (kept by Undo).md")
+        self.settings(shared_files=["Outline (kept by Undo).md"],
+                      per_section_files=["index (kept by Undo).md"])
+        in_the_site, said = self.build(True)
+        self.assertNotIn("Outline (kept by Undo).md", in_the_site)
+        self.assertNotIn("index (kept by Undo).md", in_the_site)
+        settings = json.loads((self.course / "course_config.json").read_text(encoding="utf-8"))
+        self.assertEqual(settings["shared_files"], [])
+        self.assertEqual(settings["per_section_files"], [])
+        self.assertNotIn(rule("keptOffMarker", "prefix"), said, "it is no How I Teach page")
+
+    def test_how_i_teachs_own_kept_version_is_said_in_its_own_words_only(self):
+        self.write("How I Teach (kept by Undo).md")
+        self.settings()
+        in_the_site, said = self.build(True)
+        self.assertNotIn("How I Teach (kept by Undo).md", in_the_site)
+        self.assertIn(rule("keptOffTheWebsiteLine"), said)
+        self.assertEqual(self.markers(said), [])
+
+    def test_what_a_restore_keeps_is_beside_the_backups_and_never_built(self):
+        self.write("../_backups/ICS3U/ICS3U before a restore 2026-12-24/Outline.md")
+        self.write("../_backups/ICS3U/Section 1 before a restore 2026-12-24/index.md")
+        self.write("Outline.md", "Words.\n")
+        self.settings()
+        in_the_site, _ = self.build(True)
+        self.assertIn("Outline.md", in_the_site)
+        for name in in_the_site:
+            self.assertNotIn("before a restore", name)
 
 
 if __name__ == "__main__":

@@ -18836,6 +18836,7 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 - **Show on Front Page** shows ONE alert, `AnotherChangeAlertFor`, put together as `class-planning.json` → `whenAnotherChangeArrives` says and only rendered by `SectionDetailView.ShowAlertAsync`. `OK` closes and is the default. `Open Folder` (`keptOnWindows.showKept`, the path bar's action) is there only when a page was kept; it opens the front page's folder, never the page. A page gone by the press is said with `keptOnWindows.keptGone` and no folder is opened.
 - **The likely cause** in that alert is `keptOnWindows.likelyCauseValue`, which names OneDrive; the mac's `wording.likelyCauseValue` names iCloud Drive (ruling 213.5).
 - **The kept How I Teach page** is kept off the website by the shared Python (`howITeachPage.keptByUndo`).
+- **Every other kept page** is too, since ruling 211.11 (`keptByUndoOffTheWebsite`, [05](05-build-pipeline.md)). The app's part is `KeptByUndoLeftOffReport`, read through `BuildMachineLines.Record`: the trail says how many the build left off, never which.
 
 ### What Windows has built: the front page that could not be changed (#1068, ruling 213.6)
 

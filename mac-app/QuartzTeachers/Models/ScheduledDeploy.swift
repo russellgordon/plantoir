@@ -3222,6 +3222,8 @@ enum ScheduledDeploy {
         // A How I Teach page kept off the website this run (#209) — the same
         // reader as the console's, for the same reason as the lines above.
         HowITeachKeptOffReport.noteOnTheTrail(from: text)
+        // How many files kept by Undo this run's build left off (#1068).
+        KeptByUndoLeftOffReport.noteOnTheTrail(from: text)
         // A front page's title this run's build quoted in the teacher's own
         // page (#584) — a change to their files nobody watched happen.
         BuildRepairReport.noteOnTheTrail(from: text)
