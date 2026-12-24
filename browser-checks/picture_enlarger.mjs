@@ -100,14 +100,16 @@ const pageAt = (page) => page.evaluate(() => {
   return JSON.stringify({ x: scrollX, y: scrollY, boxes })
 })
 
-// The site scrolls smoothly, so where the page is is read once it has stood
-// still for ten frames.
+// The site and the arrow keys scroll smoothly, so the next step waits until
+// the page and an open view have stood still for ten frames.
 const atRest = (page) => page.evaluate(() => new Promise((done) => {
-  let last = -1
+  let last = ""
   let still = 0
   const look = () => {
-    still = scrollY === last ? still + 1 : 0
-    last = scrollY
+    const view = document.querySelector("dialog[open]")
+    const now = [scrollY, view?.scrollLeft, view?.scrollTop].join()
+    still = now === last ? still + 1 : 0
+    last = now
     if (still >= 10) done()
     else requestAnimationFrame(look)
   }
@@ -252,6 +254,7 @@ async function runEngine(name, engine, base) {
           await page.keyboard.press(key, { delay: 120 })
           await page.waitForFunction((which) => document.querySelector("dialog[open]")[which] > 0, side, QUICKLY)
             .catch(() => problems.push(`${key} does not scroll the picture`))
+          await atRest(page)
         }
         await page.keyboard.press("Enter")
         await isPutAway("Return on Close", large, before)
