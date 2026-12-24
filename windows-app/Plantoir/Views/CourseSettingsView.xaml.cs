@@ -43,6 +43,7 @@ public sealed partial class CourseSettingsView : UserControl
         ShowTheName();
         Show(_strip.KeepingDeploysTo(SettingsStrip.DestinationsOf(Config.AsLastSaved())));
         _autosave.SettingsWereReadAgain();
+        LookAtThePlansAgain();
     }
 
     /// <summary>
@@ -55,6 +56,7 @@ public sealed partial class CourseSettingsView : UserControl
         _showsAdvanced = earlier._showsAdvanced;
         if (earlier._chosenSection.Among(Config.SectionNumbers) is { } section) _chosenSection.Choose(section);
         ShowTheChosenSection();
+        TakeOverThePlanningTab(earlier);
     }
 
     public CourseSettingsView(MainWindow window, Course course)
@@ -65,6 +67,7 @@ public sealed partial class CourseSettingsView : UserControl
         HeaderCode.Text = course.Code;
         ShowTheName();
         ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
+        NameTheTabs();
         _autosave = new SettingsAutosave(
             current: () => Config.Values,
             lastReadOrWritten: () => Config.LastReadOrWritten(),
@@ -86,6 +89,7 @@ public sealed partial class CourseSettingsView : UserControl
         Loaded += (_, _) => WriteWhatAnEarlierPageLeft();
         // Plantoir leaving the front ends an edit under way (#986).
         Loaded += (_, _) => { _window.Activated -= WindowActivated; _window.Activated += WindowActivated; };
+        Loaded += (_, _) => FollowWhatThePlanningTabNeeds(true);
         Unloaded += (_, _) =>
         {
             // The page going away (left for a section, the course switched)
@@ -139,6 +143,7 @@ public sealed partial class CourseSettingsView : UserControl
     internal void LetGo()
     {
         _window.Activated -= WindowActivated;
+        FollowWhatThePlanningTabNeeds(false);
         ListenForOtherActions(false);
         StopFollowingTheQuit();
     }

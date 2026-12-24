@@ -14,7 +14,7 @@ namespace Plantoir.Core.Models;
 /// <c>followsThePage</c>), walked by
 /// <c>PlanningTabTests</c>; every word is in its <c>words</c>
 /// (<see cref="PlanningTabWording"/>). Ported from the mac's
-/// <c>PlanningTab.swift</c>. The tab itself is 790b; this is its Core.</para>
+/// <c>PlanningTab.swift</c>. The tab itself is <c>PlanningTabView</c>.</para>
 ///
 /// <para>Paths here are Windows paths. The tab's web view reports a served
 /// address (<c>LocalSiteGuard</c>), which the view turns into the path
@@ -94,6 +94,14 @@ public static class PlanningTab
         if (ordered.Count > 0) return Choice.Unit(ordered[0].Slug);
         return choices.Count > 0 ? choices[0] : null;
     }
+
+    /// <summary>
+    /// The choice once the folder has been read again (the mac's
+    /// <c>lookAgain</c>): the one chosen while it is still offered, otherwise
+    /// the one the tab starts on; null when there is nothing to offer.
+    /// </summary>
+    public static Choice? ChoiceAfterALook(Choice? chosen, Look look, DateOnly today) =>
+        chosen is not null && look.Choices.Contains(chosen) ? chosen : StartingChoice(look.Plans, look.Choices, today);
 
     /// <summary>The page a choice opens.</summary>
     public static string PageFor(Choice choice, string planningFolder) =>

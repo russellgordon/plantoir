@@ -573,7 +573,7 @@ internal static class NamedGapLedger
     // brought, each owned by the open `windows` issue that builds it later in
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
-    private const string Reason801 = "the course's Planning tab, its unit plans and Plan a Unit are #801's piece of v2.0.0, not built here yet";
+    private const string Reason801 = "the Planning tab's trail line comes with the plan on screen, and Plan a Unit after it (#801's slices 3 and 5), not built here yet";
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
     private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
     private const string Reason823 = "importing a backup or archive zip for reference is #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";

@@ -12,7 +12,8 @@ namespace Plantoir.Tests;
 /// <c>tabCases</c>, <c>choiceCases</c> (choices and <c>startsOn</c>),
 /// <c>followsThePage</c>, <c>words</c>, and the trail
 /// lines of "looked at a course's unit plans", each walked as data. The mac's
-/// twin is <c>PlanningTabTests.swift</c>. The tab that draws them is 790b.
+/// twin is <c>PlanningTabTests.swift</c>. The tab that draws them is
+/// <c>PlanningTabView</c> (<see cref="CoursePageTabsTests"/>).
 /// </summary>
 public sealed class PlanningTabTests : IDisposable
 {
@@ -73,6 +74,28 @@ public sealed class PlanningTabTests : IDisposable
         var look = PlanningTab.LookIn(planning, course);
         Assert.Equal(expect["choices"]!.AsArray().Select(c => c!.ToString()), look.Choices.Select(c => c.Written));
         Assert.Equal(expect["startsOn"]?.ToString(), PlanningTab.StartingChoice(look.Plans, look.Choices, today)?.Written);
+    }
+
+    /// <summary>
+    /// The folder read again: whichever entry was chosen stays, for every entry
+    /// of every case; one no longer offered gives way to the case's own start.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ChoiceCaseNames))]
+    public void AnotherLookKeepsTheUnitChosenWhileItIsOffered(string name)
+    {
+        var testCase = Cases("choiceCases").Single(c => c!["name"]!.ToString() == name)!;
+        var today = DateOnly.ParseExact(testCase["today"]!.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var plans = testCase["plans"]!.AsArray()
+            .Select(plan => UnitPlans.PlanFrom(plan!["folder"]!.ToString(), plan["file"]!.ToString()))
+            .OfType<UnitPlans.Plan>().ToList();
+        var choices = testCase["expect"]!["choices"]!.AsArray().Select(c => PlanningTab.Choice.FromWritten(c!.ToString())).ToList();
+        var look = new PlanningTab.Look(plans, choices);
+        string? startsOn = testCase["expect"]!["startsOn"]?.ToString();
+
+        foreach (var chosen in choices) Assert.Equal(chosen, PlanningTab.ChoiceAfterALook(chosen, look, today));
+        Assert.Equal(startsOn, PlanningTab.ChoiceAfterALook(null, look, today)?.Written);
+        Assert.Equal(startsOn, PlanningTab.ChoiceAfterALook(PlanningTab.Choice.Unit("a-unit-that-has-gone"), look, today)?.Written);
     }
 
     /// <summary>Each entry is labelled as the greeting names the plan, and All Plans by its word.</summary>
