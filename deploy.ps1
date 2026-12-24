@@ -7,6 +7,7 @@ function Show-Help {
 @"
 Usage:
   .\deploy.bat <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--diagnose] [--team <TEAM_SLUG>] [--to-folder <PATH>] [--reset-token|--logout] [--non-interactive]
+  .\deploy.bat <COURSE_CODE> --plans [--protect|--remove-password] [--change-password [--password-only]] [--include-answer-keys] [--year <YYYY>] [--stop-sharing] [--put-back [--cancelled] [--do-not-wait]] [--account <ACCOUNT_ID>] [--non-interactive]
   .\deploy.bat --token saved|status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
 
 Examples:
@@ -39,6 +40,9 @@ Notes:
 - --token looks after the saved Netlify or Cloudflare token without deploying
   anything, and answers with one line of JSON. save reads the new token from
   standard input, never from the command line.
+- --plans, in place of the section number, shares the course's unit plans
+  through Cloudflare Pages (never Netlify or a folder). --put-back puts a
+  stopped share back as it was.
 - If your course code ends with '0' (zero), you'll be prompted to correct it to 'O' for Open-level courses.
 "@ | Out-Host
 }
@@ -783,13 +787,20 @@ function Write-NetlifyWasNotReached {
   Write-Host "   The token is still saved. Check that this computer is online, then try again in a few minutes."
 }
 
+# This run's own websites: the section's, or for --plans the course's shared
+# unit plans (deploy.sh's check_the_pasted_token_for_this_deploy).
+function Get-PlaceAPastedTokenIsTriedOn {
+  if ($PLANS_MODE) { return 'plans' }
+  return [string]$SECTION_NUM
+}
+
 # A token pasted at a deploy, tried against that deploy's own website before
 # it is saved (#696). Says nothing when it may be saved; says the two lines and
 # ends the run when not.
 function Stop-WhenThePastedTokenCannotReach([string]$Service, [string]$Token, [string]$Account) {
   $serviceName = 'Netlify'
   if ($Service -eq 'cloudflare') { $serviceName = 'Cloudflare' }
-  foreach ($marker in @(Get-DeployedMarkers $Service $COURSE_CODE ([string]$SECTION_NUM))) {
+  foreach ($marker in @(Get-DeployedMarkers $Service $COURSE_CODE (Get-PlaceAPastedTokenIsTriedOn))) {
     $reach = Get-SiteReachability $Service $Token $Account $marker.Path
     if ($reach -eq 'unreachable') { Write-TokenNotSaved 'tokenCannotReachSite' $serviceName; exit 1 }
     if ($reach -eq 'unheard' -or $reach -eq 'unchecked') { Write-TokenNotSaved 'siteNotChecked' $serviceName; exit 1 }
@@ -1000,7 +1011,13 @@ if ($COURSE_CODE -like '.*') {
     exit 1
 }
 # BEGIN Deploy flags
+# `deploy.ps1 <CODE> --plans ...` shares the course's unit plans (#709, #824)
+# rather than deploying a section: --plans takes the section number's place,
+# and every step below that is about a section's built site is skipped in this
+# mode ($PLANS_MODE). The steps come in deploy.sh's order.
+$PLANS_MODE  = ([string]$args[1] -ceq '--plans')
 $SECTION_NUM = $args[1]
+if ($PLANS_MODE) { $SECTION_NUM = '' }
 $DIAGNOSE    = ''
 $TEAM_SLUG   = ''
 $RESET_TOKEN = $false
@@ -1028,6 +1045,20 @@ $NON_INTERACTIVE = $false
 # Set by the app for a deploy a teacher is watching (#1129,
 # deployTokens.partWay): an account or a token is never asked for part-way.
 $ACCOUNTS_FROM_SETTINGS = $false
+# Sharing unit plans: every one of these is refused without --plans.
+$PLAN_PROTECT = $false
+$PLAN_REMOVE_PASSWORD = $false
+$PLAN_CHANGE_PASSWORD = $false
+$PLAN_PASSWORD_ONLY = $false
+$PLAN_KEYS_OPENLY = $false
+$PLAN_ANSWER_KEYS = $false
+$PLAN_STOP = $false
+$PLAN_PUT_BACK = $false
+$PLAN_CANCELLED = $false
+$PLAN_DO_NOT_WAIT = $false
+$PLAN_YEAR = ''
+$PLAN_YEAR_GIVEN = $false
+$PLAN_FLAG_SEEN = ''
 # Every flag as typed, kept for the legs of a course with more than one
 # destination (below), which run this script again once per destination.
 $DEPLOY_FLAGS_AS_GIVEN = @()
@@ -1057,6 +1088,19 @@ for ($i = 2; $i -lt $args.Count; $i++) {
     '^--report-preflight-changes=(.*)$' { if (-not $Matches[1]) { Write-Host "Missing value for --report-preflight-changes"; Show-Help; exit 1 }; $REPORT_PREFLIGHT_CHANGES = [string]$Matches[1]; continue }
     '^--one-page$'       { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --one-page"; Show-Help; exit 1 }; $ONE_PAGE = [string]$args[$i+1]; $i++; continue }
     '^--one-page=(.+)$'  { $ONE_PAGE = [string]$Matches[1]; continue }
+    '^--protect$' { $PLAN_PROTECT = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--protect' }; continue }
+    '^--remove-password$' { $PLAN_REMOVE_PASSWORD = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--remove-password' }; continue }
+    '^--change-password$' { $PLAN_CHANGE_PASSWORD = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--change-password' }; continue }
+    '^--password-only$' { $PLAN_PASSWORD_ONLY = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--password-only' }; continue }
+    '^--include-answer-keys$' { $PLAN_ANSWER_KEYS = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--include-answer-keys' }; continue }
+    '^--send-answer-keys-openly$' { $PLAN_KEYS_OPENLY = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--send-answer-keys-openly' }; continue }
+    '^--stop-sharing$' { $PLAN_STOP = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--stop-sharing' }; continue }
+    '^--put-back$' { $PLAN_PUT_BACK = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--put-back' }; continue }
+    '^--cancelled$' { $PLAN_CANCELLED = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--cancelled' }; continue }
+    '^--do-not-wait$' { $PLAN_DO_NOT_WAIT = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--do-not-wait' }; continue }
+    '^--year$'           { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --year"; Show-Help; exit 1 }; $PLAN_YEAR = [string]$args[$i+1]; $PLAN_YEAR_GIVEN = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--year' }; $i++; continue }
+    '^--year=(.*)$'      { $PLAN_YEAR = [string]$Matches[1]; $PLAN_YEAR_GIVEN = $true; if (-not $PLAN_FLAG_SEEN) { $PLAN_FLAG_SEEN = '--year' }; continue }
+    '^--plans$'          { Write-Host "--plans goes straight after the course code, in place of the section number."; exit 1 }
     default              { Write-Host "Unknown option: $($args[$i])"; Show-Help; exit 1 }
   }
 }
@@ -1075,6 +1119,43 @@ if ($ONE_PAGE -and -not (Test-Path -LiteralPath (Join-Path $ONE_PAGE 'index.html
 if ($TARGET -ne 'netlify' -and $TARGET -ne 'cloudflare') {
   Write-Host ("Unknown deploy target '{0}'. Use netlify or cloudflare." -f $TARGET)
   exit 1
+}
+
+# ---- Sharing unit plans: what --plans may be given (#709) ----
+# deploy.sh's refusals, in its order and words. netlifyNever and notToAFolder
+# are contracts/shared-rules.json -> unitPlanning.share.refusals, word for word
+# (PlanShareLauncherTests compares them).
+function Stop-PlanFlags([string]$why) {
+  Write-Host $why
+  exit 1
+}
+if (-not $PLANS_MODE -and $PLAN_FLAG_SEEN) {
+  Stop-PlanFlags ("{0} is for sharing unit plans: use it with --plans." -f $PLAN_FLAG_SEEN)
+}
+if ($PLANS_MODE) {
+  $planShares = $PLAN_PROTECT -or $PLAN_REMOVE_PASSWORD -or $PLAN_CHANGE_PASSWORD -or $PLAN_ANSWER_KEYS
+  if ($TO_FOLDER) { Stop-PlanFlags "Unit plans are shared through Cloudflare Pages, not to a folder." }
+  if ($TARGET_WAS_GIVEN -and $TARGET -eq 'netlify') {
+    Stop-PlanFlags "Unit plans are shared through Cloudflare Pages only, because Netlify's free plan cannot ask for a password."
+  }
+  if ($PLAN_PROTECT -and $PLAN_REMOVE_PASSWORD) { Stop-PlanFlags "--protect and --remove-password cannot be given together." }
+  if ($PLAN_STOP -and $planShares) { Stop-PlanFlags "--stop-sharing cannot be given with a flag that shares." }
+  if ($PLAN_PUT_BACK -and ($PLAN_STOP -or $planShares -or $PLAN_KEYS_OPENLY)) {
+    Stop-PlanFlags "--put-back cannot be given with a flag that shares or stops sharing."
+  }
+  if (-not $PLAN_PUT_BACK -and ($PLAN_CANCELLED -or $PLAN_DO_NOT_WAIT)) { Stop-PlanFlags "--cancelled and --do-not-wait go with --put-back." }
+  if ($RESET_TOKEN -or $DIAGNOSE -or $TEAM_SLUG) { Stop-PlanFlags "--reset-token, --diagnose and --team are for deploying a section, not for --plans." }
+  if ($ONE_PAGE) { Stop-PlanFlags "--one-page is for deploying a section, not for --plans." }
+  if ($PLAN_YEAR_GIVEN -and $PLAN_YEAR -notmatch '^[0-9]{4}\z') { Stop-PlanFlags "--year takes the year a school year began in, such as 2026." }
+  if ($PLAN_KEYS_OPENLY -and ($PLAN_STOP -or $PLAN_PASSWORD_ONLY)) {
+    Stop-PlanFlags "--send-answer-keys-openly goes with a share, not with --stop-sharing or --password-only."
+  }
+  if ($PLAN_PASSWORD_ONLY -and (-not $PLAN_CHANGE_PASSWORD -or $PLAN_STOP -or $PLAN_REMOVE_PASSWORD -or $PLAN_ANSWER_KEYS)) {
+    Stop-PlanFlags "--password-only goes with --change-password, and with no flag that shares or stops sharing."
+  }
+  # Unit plans go to Cloudflare Pages and nowhere else (Russell, 2026-11-12),
+  # so the course's saved destinations below are never read in this mode.
+  $TARGET = 'cloudflare'
 }
 # END Deploy flags
 
@@ -1264,7 +1345,7 @@ function Get-SavedDestinations([string]$Text, [string]$Course) {
   return ,$found.ToArray()
 }
 
-if (-not $TARGET_WAS_GIVEN -and -not $TO_FOLDER -and (Test-Path -LiteralPath $referenceCfg -PathType Leaf)) {
+if (-not $PLANS_MODE -and -not $TARGET_WAS_GIVEN -and -not $TO_FOLDER -and (Test-Path -LiteralPath $referenceCfg -PathType Leaf)) {
   $savedText = $null
   try { $savedText = [IO.File]::ReadAllText($referenceCfg) } catch { $savedText = $null }
   $legs = $null
@@ -1662,7 +1743,26 @@ function Stop-WhileThisSectionDeploys([string]$Course, [string]$Section, [string
 # After the Open-code question and the reference-course refusal (the order
 # deploy.sh asks in), before anything is changed. Not for --reset-token or
 # --logout, which deploy nothing; --help has already exited.
+# In plans mode the section is empty, which names no place, so this asks nothing.
 if (-not $RESET_TOKEN) { Stop-WhileThisSectionDeploys $COURSE_CODE ([string]$SECTION_NUM) 'deploy' }
+
+# ---- A course's unit plans being shared are not shared again (#709) ----
+# deploy.sh's refuse_while_these_plans_share. The same reader, asked about the
+# place "<COURSE> --plans", so a share never stops a section's deploy, nor the
+# other way round. The sentence is contracts/shared-rules.json ->
+# unitPlanning.share.refusals.stillSharing. A putting back asks it too: it
+# starts only once the share it follows has gone.
+function Stop-WhileThesePlansShare([string]$Course) {
+  $who = Get-WhatIsDeployingThisSection -Snapshot (Get-ProcessTable) -Course $Course -Section '--plans' -Here $WORKDIR_PHYSICAL -FolderId $WORKDIR_ID -Self ([uint32]$PID)
+  if (-not $who) { return }
+  Write-Host ""
+  Write-Host ("{0} These unit plans are already being shared, so they cannot be shared again until that has finished." -f [char]::ConvertFromUtf32(0x274C))
+  Write-Host "   Nothing was changed."
+  Write-Host ""
+  Write-TrailLine ("{0} {1} unit plans not shared: they were already being shared" -f $Course, [char]0x00B7)
+  exit 1
+}
+if ($PLANS_MODE) { Stop-WhileThesePlansShare $COURSE_CODE }
 
 # >>> WORK LEASE BLOCK >>>
 # ---- This run holds its section while it works (#956, #962 / mac #829) ----
@@ -2217,13 +2317,14 @@ if (-not (Test-Path -LiteralPath $COURSE_DIR_HOST)) {
 # From here to the end of the script this run holds its section (the WORK LEASE
 # BLOCK above); the finally on the last lines gives it back on every way out.
 # After the refusal above, so a mistyped course takes nothing, and not for
-# --reset-token or --logout, which deploy nothing.
+# --reset-token or --logout, which deploy nothing. Nor for a course's unit
+# plans: a share holds no section (workLeases.launcherLeases).
 try {
-if (-not $RESET_TOKEN) { Enter-WorkLeases $COURSE_CODE ([string]$SECTION_NUM) $env:PLANTOIR_LEASES_HELD_BY }
+if (-not $RESET_TOKEN -and -not $PLANS_MODE) { Enter-WorkLeases $COURSE_CODE ([string]$SECTION_NUM) $env:PLANTOIR_LEASES_HELD_BY }
 
 # BEGIN Built site looked for
 # The one page (#1071 D4c) needs no built site, so none is looked for (deploy.sh's same skip).
-if (-not $ONE_PAGE -and -not (Test-Path -LiteralPath $SECTION_DIR_HOST)) {
+if (-not $PLANS_MODE -and -not $ONE_PAGE -and -not (Test-Path -LiteralPath $SECTION_DIR_HOST)) {
   Write-Host "Section directory not found on host:"
   Write-Host " $SECTION_DIR_HOST"
   Write-Host ""
@@ -2241,7 +2342,7 @@ if (-not $ONE_PAGE -and -not (Test-Path -LiteralPath $SECTION_DIR_HOST)) {
 }
 
 $builtFound = $false
-if ($ONE_PAGE) { $builtFound = $true }
+if ($PLANS_MODE -or $ONE_PAGE) { $builtFound = $true }
 for ($i = 0; $i -lt 10 -and -not $builtFound; $i++) {
   if ((Test-Path -LiteralPath $PUBLIC_DIR_HOST) -and (Get-ChildItem -LiteralPath $PUBLIC_DIR_HOST -Force | Select-Object -First 1)) {
     $builtFound = $true
@@ -2434,7 +2535,7 @@ this computer.
     # own project BEFORE the token is saved (#696, second ruling), which needs
     # the account, known only below: saving waits until then. Nothing deployed
     # yet means nothing to check, and the token is saved at once.
-    if (@(Get-DeployedMarkers 'cloudflare' $COURSE_CODE ([string]$SECTION_NUM)).Count -gt 0) {
+    if (@(Get-DeployedMarkers 'cloudflare' $COURSE_CODE (Get-PlaceAPastedTokenIsTriedOn)).Count -gt 0) {
       $CF_TOKEN_TO_SAVE_AFTER_THE_CHECK = $true
     } else {
       if (-not (Save-DeployToken 'cloudflare' $CF_TOKEN)) { Write-TokenNotSaved 'couldNotSave' 'Cloudflare'; exit 1 }
@@ -2556,6 +2657,241 @@ this computer.
   Write-Host "Saved token to Windows Credential Manager (target: $KEY_TARGET)."
 }
 }  # end: Netlify-only token discovery
+
+# BEGIN Plan credential
+# -------------------- A unit plan's username and password (#709) --------
+# contracts/shared-rules.json -> unitPlanning.share.credential, kept in Windows
+# Credential Manager: one item per course across school years, target
+# "Plantoir unit plan/<folder id>/<CODE>", secret username:password. They reach
+# share_plan.py through a file only this user can read; never an argument, an
+# environment variable, the console or the trail.
+$PLAN_CRED_TARGET = 'Plantoir unit plan/{0}/{1}' -f $WORKDIR_ID, $COURSE_CODE
+$PLAN_CRED = ''
+$PLAN_CRED_TO_SAVE = ''
+$PLAN_SHARE_PROTECTED = $false
+
+function Get-PlanCredential { [CredApi]::ReadSecret($PLAN_CRED_TARGET) }
+function Set-PlanCredential([string]$secret) { return [CredApi]::WriteSecret($PLAN_CRED_TARGET, $env:USERNAME, $secret) }
+function Remove-PlanCredential { [CredApi]::DeleteSecret($PLAN_CRED_TARGET) | Out-Null }
+
+# The school year a share is for: the year it began, rolling over on 1 August
+# (unitPlanning.share.schoolYear), on this PC's own clock.
+function Get-PlansSchoolYear([datetime]$Day) {
+  if ($Day.Month -ge 8) { return $Day.Year }
+  return $Day.Year - 1
+}
+
+# A file's text, or '' when there is none to read: the marker and the record.
+function Get-PlanFileText([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return '' }
+  try { return [IO.File]::ReadAllText($Path) } catch { return '' }
+}
+
+# Whether the year's marker last asked for protection: a share with neither
+# --protect nor --remove-password keeps it (modeCases).
+function Test-PlansWereProtected([string]$MarkerPath) {
+  $text = Get-PlanFileText $MarkerPath
+  return ($text -cmatch '"asked"\s*:\s*"protected"') -or ($text -cmatch '"protected"\s*:\s*true')
+}
+
+# One answer read without echo, exactly as typed (spaces at either end kept).
+# Read-Host puts ": " after the prompt itself.
+function Read-PlanAnswer([string]$Prompt) {
+  Assert-CanAsk $Prompt "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards."
+  $typed = Read-Host -AsSecureString $Prompt
+  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($typed)
+  try     { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+}
+
+function Read-PlanCredential {
+  Assert-CanAsk "Choose a username for these unit plans" "Share these unit plans once from Plantoir, where you can choose a username and password. They are saved afterwards."
+  Write-Host ""
+  Write-Host "Colleagues will be asked for this username and password before the plans open."
+  Write-Host "Choose ones made for them, not the password to your own accounts."
+  $username = Read-PlanAnswer "Choose a username for these unit plans"
+  while ($username -cnotmatch '^[A-Za-z0-9._-]{1,32}\z') {
+    $username = Read-PlanAnswer "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores"
+  }
+  $password = Read-PlanAnswer "Choose a password for these unit plans (8 to 64 characters)"
+  while ($password -cnotmatch '^[ -~]{8,64}\z') {
+    $password = Read-PlanAnswer "Please choose a password of 8 to 64 letters, digits, spaces or symbols"
+  }
+  return ($username + ':' + $password)
+}
+
+if ($PLANS_MODE) {
+  if (-not $PLAN_YEAR) { $PLAN_YEAR = [string](Get-PlansSchoolYear (Get-Date)) }
+  $PLAN_SITES  = Join-Path $COURSE_DIR_HOST '.cloudflare_sites'
+  $PLAN_MARKER = Join-Path $PLAN_SITES ("plans-{0}.json" -f $PLAN_YEAR)
+  $PLAN_BEFORE = Join-Path $PLAN_SITES ("plans-{0}.before" -f $PLAN_YEAR)
+  # A putting back (#992) sends no password, so it asks for none.
+  if (-not $PLAN_STOP -and -not $PLAN_PUT_BACK) {
+    $PLAN_SHARE_PROTECTED = $PLAN_PROTECT -or (-not $PLAN_REMOVE_PASSWORD -and (Test-PlansWereProtected $PLAN_MARKER))
+    if ($PLAN_SHARE_PROTECTED) {
+      if (-not $PLAN_CHANGE_PASSWORD) { $PLAN_CRED = [string](Get-PlanCredential) }
+      if (-not $PLAN_CRED) {
+        # Never saved here: a share saves it once the plans' address uses it,
+        # and Change Password as the last thing it does (#1153), so one that is
+        # cancelled changes nothing.
+        $PLAN_CRED = Read-PlanCredential
+        $PLAN_CRED_TO_SAVE = $PLAN_CRED
+      }
+    } elseif ($PLAN_CHANGE_PASSWORD) {
+      Write-Host "--change-password is for unit plans shared with a password: add --protect."
+      exit 1
+    }
+  }
+}
+# END Plan credential
+
+# BEGIN Plan share run
+# ---- Sharing unit plans (#709, #824): share_plan.py, then the saved password --
+# deploy.sh's steps in deploy.sh's order (documentation/03-launcher-scripts.md
+# -> "Sharing unit plans from deploy.ps1"). Windows has no signal to
+# catch: the app ends the whole process tree and waits until it has gone, then
+# runs --put-back. share_plan.py then ends, from Windows' own list, only what
+# outlived that, or outlived the app itself.
+if ($PLANS_MODE) {
+  $py = Enter-NativeRuntime
+  $sharePlan = Join-Path $env:PLANTOIR_SCRIPTS_DIR 'share_plan.py'
+  $env:HOST_TZ_OFFSET = $HOST_TZ_OFFSET
+  if ($PLAN_STOP) { Write-Host ("Stopping sharing {0}'s unit plans" -f $COURSE_CODE) }
+  elseif (-not $PLAN_PUT_BACK) { Write-Host ("Sharing {0}'s unit plans" -f $COURSE_CODE) }
+  # A putting back says what it does itself, on share_plan.py's own lines.
+
+  # Folders a share ended outright left behind, older than any share can still
+  # be reading (share_plan.py's own sweep looks in /tmp, which Windows lacks).
+  $credentialRoot = Join-Path $env:LOCALAPPDATA 'Plantoir'
+  foreach ($left in @(Get-ChildItem -LiteralPath $credentialRoot -Directory -Filter 'plan_cred.*' -ErrorAction SilentlyContinue)) {
+    if ($left.Name -match '^plan_cred\.[A-Za-z0-9]{6}$' -and $left.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddMinutes(-10)) {
+      try { [IO.Directory]::Delete($left.FullName, $true) } catch {}
+    }
+  }
+
+  # A fresh file for each share, in a folder of its own only this user can open.
+  # Only its path is handed on; share_plan.py deletes both on every way out.
+  $credentialFolder = ''
+  $credentialFile = ''
+  if ($PLAN_SHARE_PROTECTED -and -not $PLAN_PASSWORD_ONLY) {
+    try {
+      $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+      $onlyMe = New-Object Security.AccessControl.DirectorySecurity
+      $onlyMe.SetAccessRuleProtection($true, $false)
+      $onlyMe.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow')))
+      $credentialFolder = Join-Path $credentialRoot ('plan_cred.' + [IO.Path]::GetRandomFileName().Substring(0, 6))
+      [void][IO.Directory]::CreateDirectory($credentialFolder, $onlyMe)
+      $credentialFile = Join-Path $credentialFolder 'cred'
+      [IO.File]::WriteAllBytes($credentialFile, (New-Object Text.UTF8Encoding($false)).GetBytes($PLAN_CRED))
+    } catch {
+      if ($credentialFolder) { try { [IO.Directory]::Delete($credentialFolder, $true) } catch {} }
+      Write-Host "Plantoir could not hand the username and password to the website builder, so nothing was shared."
+      exit 1
+    }
+  }
+  $PLAN_CRED = ''
+
+  $planArgs = @('--year', $PLAN_YEAR)
+  if ($credentialFile) { $planArgs += @('--credential-file', $credentialFile) }
+  if ($PLAN_STOP) { $planArgs += '--stop' }
+  elseif ($PLAN_PUT_BACK) {
+    $planArgs += '--put-back'
+    if ($PLAN_CANCELLED) { $planArgs += '--cancelled' }
+    if ($PLAN_DO_NOT_WAIT) { $planArgs += '--do-not-wait' }
+  }
+  elseif ($PLAN_PASSWORD_ONLY) { $planArgs += '--new-password-waiting' }
+  elseif ($PLAN_SHARE_PROTECTED) { $planArgs += '--protect' }
+  elseif ($PLAN_REMOVE_PASSWORD) { $planArgs += '--remove-password' }
+  if ($PLAN_ANSWER_KEYS) { $planArgs += '--include-answer-keys' }
+  if ($PLAN_KEYS_OPENLY) { $planArgs += '--send-answer-keys-openly' }
+  if ($NON_INTERACTIVE) { $planArgs += '--non-interactive' }
+
+  # From here a Cancel of a Stop Sharing or a Change Password may have
+  # something to put back, and before it never has: the app goes by this line
+  # (stopPutsBack.steps.handedOver, #1153).
+  if ($PLAN_STOP -or $PLAN_PASSWORD_ONLY) {
+    Write-Host ("PLANTOIR_PLAN_STEP: {0} handedOver" -f $COURSE_CODE.Replace(' ', '+'))
+  }
+
+  if ($PLAN_PASSWORD_ONLY) {
+    # The marker first, then the saved password, then the record that would
+    # take the marker back. What share_plan.py says of the saved password is
+    # kept until it is true.
+    $noted = @(& $py -u $sharePlan '--host-os' 'windows' '--course' $COURSE_CODE @planArgs)
+    $status = $LASTEXITCODE
+    if ($status -ne 0) {
+      foreach ($line in $noted) { if ([string]$line -cnotlike 'PLANTOIR_PLAN_PASSWORD_SAVED:*') { Write-Host $line } }
+      exit $status
+    }
+    # ^C is not heard between the last two: it would leave the new password
+    # saved and the marker put back.
+    try { [Console]::TreatControlCAsInput = $true } catch {}
+    $saved = $false
+    try { $saved = Set-PlanCredential $PLAN_CRED_TO_SAVE } catch { $saved = $false }
+    if ($saved) {
+      $kept = $PLAN_BEFORE + '-kept'
+      if (Test-Path -LiteralPath $kept -PathType Leaf) { Move-Item -LiteralPath $kept -Destination $PLAN_BEFORE -Force }
+      elseif ((Get-PlanFileText $PLAN_BEFORE) -cmatch '"phase"\s*:\s*"asking"') { [IO.File]::Delete($PLAN_BEFORE) }
+    }
+    try { [Console]::TreatControlCAsInput = $false } catch {}
+    $PLAN_CRED_TO_SAVE = ''
+    if (-not $saved) {
+      & $py -u $sharePlan '--host-os' 'windows' '--course' $COURSE_CODE '--year' $PLAN_YEAR '--new-password-not-saved'
+      exit 1
+    }
+    Write-Host "Saved the username and password for these unit plans in Windows Credential Manager."
+    foreach ($line in $noted) { Write-Host $line }
+    exit 0
+  }
+
+  # A Stop Sharing the putting back finishes (#1153) leaves the saved password
+  # as any other Stop Sharing does.
+  $stopToFinish = $PLAN_PUT_BACK -and ((Get-PlanFileText $PLAN_BEFORE) -cmatch '"phase"\s*:\s*"stopping"')
+  # The year's marker as it is before the share, to tell a share that was put
+  # back from one that got as far as the address (#992).
+  $markerBefore = Get-PlanFileText $PLAN_MARKER
+
+  # The token rides the child's environment, never a command line.
+  $env:CLOUDFLARE_API_TOKEN = $CF_TOKEN
+  if ($CF_ACCOUNT) { $env:CLOUDFLARE_ACCOUNT_ID = $CF_ACCOUNT }
+  $status = 1
+  try {
+    & $py -u $sharePlan '--host-os' 'windows' '--course' $COURSE_CODE @planArgs
+    $status = $LASTEXITCODE
+  } finally {
+    $env:CLOUDFLARE_API_TOKEN = $null
+    $env:CLOUDFLARE_ACCOUNT_ID = $null
+    if ($credentialFolder -and (Test-Path -LiteralPath $credentialFolder)) { try { [IO.Directory]::Delete($credentialFolder, $true) } catch {} }
+  }
+
+  if ($status -eq 0) {
+    if ($PLAN_REMOVE_PASSWORD) { Remove-PlanCredential }
+    if ($PLAN_STOP -or $stopToFinish) {
+      # Exactly plans-<year>.json with an address: a marker a reference copy
+      # moved aside, or one holding only choices, is no year still shared.
+      $stillShared = $false
+      foreach ($marker in @(Get-ChildItem -LiteralPath $PLAN_SITES -File -Force -ErrorAction SilentlyContinue)) {
+        if ($marker.Name -match '^plans-[0-9]{4}\.json$' -and (Get-PlanFileText $marker.FullName) -cmatch '"address"') { $stillShared = $true }
+      }
+      if (-not $stillShared) { Remove-PlanCredential }
+    }
+  }
+  # A password asked for this share is kept once the plans' address may use
+  # it: the share succeeded, or it changed the year's marker and is not still
+  # to be put back. A share that failed before that, or was put back, keeps none.
+  if ($PLAN_CRED_TO_SAVE) {
+    $markerNow = Get-PlanFileText $PLAN_MARKER
+    $addressMayUseIt = ($markerNow -cmatch '"address"') -and ($markerNow -cne $markerBefore) -and
+                       -not ((Get-PlanFileText $PLAN_BEFORE) -cmatch '"phase"\s*:\s*"sending"')
+    if ($status -eq 0 -or $addressMayUseIt) {
+      if (-not (Set-PlanCredential $PLAN_CRED_TO_SAVE)) { exit 1 }
+      Write-Host "Saved the username and password for these unit plans in Windows Credential Manager."
+    }
+    $PLAN_CRED_TO_SAVE = ''
+  }
+  exit $status
+}
+# END Plan share run
 
 # ======================
 # Native run (no container)

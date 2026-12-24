@@ -2325,13 +2325,15 @@ public sealed partial class SectionDetailView : UserControl
     /// <summary>
     /// Wait for THIS run's preview to answer, and give up honestly when it
     /// cannot (#233 / mac #225, #278 / mac #235). The rules are
-    /// <see cref="PreviewReachability.NextStep"/>'s; this loop only acts:
+    /// <see cref="PreviewReachability.NextStep"/>'s, the waiting is
+    /// <see cref="PreviewWait"/>'s; this only acts on how it ends:
     ///
     /// <para>The address is the one the launcher ANNOUNCED — never a port
     /// guessed from the lease (the old start value was the port inside the
-    /// builder, wrong for every folder after the first). Nothing is polled
-    /// until "Launching Quartz preview" is printed, because a stale server
-    /// from a previous preview can answer first.</para>
+    /// builder, wrong for every folder after the first). It is not asked
+    /// until the website builder says the site has landed (#1011): a stale
+    /// server from a previous preview can answer first, and this run's own
+    /// answers while the site is still being checked and copied.</para>
     ///
     /// <para>The QUIET is bounded, not the run: a first build takes minutes on
     /// this PC too. When the wait gives up, the run is STOPPED the way the
@@ -2349,89 +2351,53 @@ public sealed partial class SectionDetailView : UserControl
         _serverWait?.Cancel();
         var cancel = new CancellationTokenSource();
         _serverWait = cancel;
-        Exception? lastAttempt = null;
 
         try
         {
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-            while (true)
+            var outcome = await PreviewWait.UntilTheSiteAnswersAsync(_previewRunner, async (address, letGo) =>
             {
-                if (cancel.IsCancellationRequested) return;
-                // Watched BEFORE the state is read (#1016), so a change that
-                // lands between the reading and the wait below is not lost.
-                using var watch = _previewRunner.WatchTheStanding();
-                // A run that never started is an ending (#928 item 5, #1022
-                // item 1, the mac's howTheRunStands): the wait, the record and
-                // the lease go back at once and the teacher is told, the
-                // console keeping its sentence. It used to wait on with them
-                // held, and the next press did nothing.
-                if (!_previewRunner.WasStoppedByUser &&
-                    PreviewStarts.HowTheRunStands(_previewRunner.IsRunning, _previewRunner.LastExitCode,
-                                                  _previewRunner.LaunchProblem) == PreviewStarts.RunStanding.CouldNotStart)
-                {
+                using var response = await client.GetAsync(address, letGo);
+                return response.IsSuccessStatusCode;
+            }, cancel.Token);
+            if (cancel.IsCancellationRequested) return;
+            switch (outcome.Ending)
+            {
+                case PreviewWait.Ending.LetGo:
+                    return;
+                case PreviewWait.Ending.CouldNotStart:
+                    // The wait, the record and the lease go back at once and
+                    // the teacher is told, the console keeping its sentence
+                    // (#928 item 5, #1022 item 1). It used to wait on with
+                    // them held, and the next press did nothing.
                     string sentence = _previewRunner.LaunchProblem!;
                     string? detail = _previewRunner.LaunchProblemDetail;
                     AbandonWait();
                     await SayThePreviewCouldNotStart(sentence, detail);
                     return;
-                }
-                bool runIsOver = _previewRunner.WasStoppedByUser ||
-                                 (!_previewRunner.IsRunning && _previewRunner.LastExitCode is not null);
-                // Both lines are collected by the runner as they arrive
-                // (#1016): never searched for in the whole transcript.
-                DateTime? serverStartedAt = _previewRunner.ServerStartedAt;
-                bool launched = _previewRunner.HasAnnouncedQuartzLaunch;
-                Uri? announced = _previewRunner.PreviewAddress;
-
-                var step = PreviewReachability.NextStep(runIsOver, announced, serverStartedAt,
-                                                        _previewRunner.LastOutputAt, DateTime.UtcNow);
-                switch (step)
-                {
-                    case PreviewReachability.Step.LeaveIt:
-                        if (!_previewRunner.WasStoppedByUser) AbandonWait();
-                        return;
-                    case PreviewReachability.Step.GiveUpNoAddress:
-                    case PreviewReachability.Step.GiveUpSilence:
-                        await GiveUpOnThePreview(cancel, step, PreviewReachability.VerdictFrom(lastAttempt), serverStartedAt);
-                        return;
-                    case PreviewReachability.Step.TryTheAddress when launched && announced is not null:
-                        try
-                        {
-                            var response = await client.GetAsync(announced);
-                            if (cancel.IsCancellationRequested) return;
-                            if (response.IsSuccessStatusCode)
-                            {
-                                // The site is up, so the build is over: the assistant
-                                // may build again from here on, while this preview
-                                // stays on screen for the teacher to read.
-                                ReleaseBuildClaim();
-                                // Serving from here: a later end may be another
-                                // program's deploy closing it (#436).
-                                _previewRunner.HasBeenServing = true;
-                                // And one nobody here stopped hands back
-                                // what this preview held (#929).
-                                var servedLease = _lease;
-                                _previewRunner.WhenAServedRunEndsByItself = () => AServedPreviewEndedByItself(servedLease);
-                                await OpenTheSiteAsync(announced, request, cancel);
-                                return;
-                            }
-                            lastAttempt = null;
-                        }
-                        catch (Exception attempt) { lastAttempt = attempt; }
-                        // Nothing announces that the server answers (#1011
-                        // will): asked again after a second, as on the mac.
-                        await Task.Delay(1000);
-                        continue;
-                }
-                // Before the launch line and the address there is nothing to
-                // ask (#1016, the mac's #998 phase 1): woken by the run's next
-                // change of standing — the launch line, the server line, the
-                // address, the end or a stop — or when the quiet bound runs
-                // out, never by a clock of its own.
-                TimeSpan? bound = PreviewReachability.UntilTheQuietRunsOut(serverStartedAt, _previewRunner.LastOutputAt,
-                                                                           DateTime.UtcNow);
-                await watch.UntilItChangesAsync(bound, cancel.Token);
+                case PreviewWait.Ending.RunIsOver:
+                    if (!_previewRunner.WasStoppedByUser) AbandonWait();
+                    return;
+                case PreviewWait.Ending.GaveUp:
+                    await GiveUpOnThePreview(cancel, outcome.Why, PreviewReachability.VerdictFrom(outcome.LastAttempt),
+                                             _previewRunner.ServerStartedAt);
+                    return;
             }
+            App.LogDiagnostic(_previewRunner.SiteLandedAt is { } landedAt
+                ? $"preview: the site answered {(DateTime.UtcNow - landedAt).TotalMilliseconds:F0} ms after its landed line"
+                : "preview: the run never said its site had landed; it was asked for after the quiet, and answered");
+            // The site is up, so the build is over: the assistant may build
+            // again from here on, while this preview stays on screen for the
+            // teacher to read.
+            ReleaseBuildClaim();
+            // Serving from here: a later end may be another program's deploy
+            // closing it (#436).
+            _previewRunner.HasBeenServing = true;
+            // And one nobody here stopped hands back what this preview held
+            // (#929).
+            var servedLease = _lease;
+            _previewRunner.WhenAServedRunEndsByItself = () => AServedPreviewEndedByItself(servedLease);
+            await OpenTheSiteAsync(outcome.Address!, request, cancel);
         }
         finally
         {

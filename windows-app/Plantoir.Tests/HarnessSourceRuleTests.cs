@@ -135,6 +135,37 @@ public class HarnessSourceRuleTests
             string.Join(", ", missing));
     }
 
+    /// <summary>
+    /// Windows' text size is the whole computer's (#801, M5): it is changed
+    /// through the one class that saves it first, by tests that need the
+    /// switch only a virtual machine's run sets, and put back at both ends of
+    /// every window run.
+    /// </summary>
+    [Fact]
+    public void WindowsTextSizeIsChangedOnlyWhereItIsPutBack()
+    {
+        foreach (var (name, source) in Sources())
+        {
+            if (name is "WindowsTextSize.cs" or "WindowsTextSizeTests.cs") continue;
+            Assert.False(source.Contains("TextScaleFactor", StringComparison.Ordinal), name + " writes Windows' text size itself");
+            foreach (Match change in Regex.Matches(source, @"WindowsTextSize\.Real\."))
+            {
+                int attribute = source.LastIndexOf("Fact]", change.Index, StringComparison.Ordinal);
+                Assert.True(attribute >= 0 && source[..attribute].EndsWith("[TextSize", StringComparison.Ordinal),
+                            $"{name}:{LineOf(source, change.Index)} changes Windows' text size in a test that is not a [TextSizeFact]");
+            }
+        }
+        string size = File.ReadAllText(Path.Combine(SourceFolder(), "WindowsTextSize.cs")).Replace("\r\n", "\n");
+        Assert.Contains("[ModuleInitializer]\n    internal static void PutBackAroundEveryRun()\n    {\n        Real.PutBack();", size);
+
+        string runner = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "run-ui-tests.ps1"));
+        int first = runner.IndexOf("\\PutTextSizeBack.ps1\"", StringComparison.Ordinal);
+        int last = runner.LastIndexOf("\\PutTextSizeBack.ps1\"", StringComparison.Ordinal);
+        Assert.True(first >= 0 && first < runner.IndexOf("$running =", StringComparison.Ordinal), "not put back at the start of a window run");
+        Assert.True(last > runner.LastIndexOf("} finally {", StringComparison.Ordinal), "not put back at the end of a window run");
+        Assert.DoesNotContain("PLANTOIR_UI_TEXT_SIZE_IN_A_VM", runner);
+    }
+
     [Fact]
     public void TheAllowedMethodStillReleasesItsKey()
     {

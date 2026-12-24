@@ -8,7 +8,8 @@ namespace Plantoir.Core.Scripting;
 public static class FailureExplainer
 {
     public static string? Explanation(string output) =>
-        ReferenceCourseExplanation(output)
+        PlansPutBackExplanation(output)
+        ?? ReferenceCourseExplanation(output)
         ?? SectionIsBeingDeployedExplanation(output)
         ?? AddressIsAnotherPreviewsExplanation(output)
         ?? SectionDeployRefusalOf(output)?.Sentence
@@ -485,4 +486,9 @@ public static class FailureExplainer
         string digits = new(text[(at + marker.Length)..].TakeWhile(char.IsAsciiDigit).ToArray());
         return int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int line) ? line : null;
     }
+
+    /// <summary>A share of unit plans that failed and put itself back says so in the launcher's own words (#992).</summary>
+    private static string? PlansPutBackExplanation(string output) =>
+        output.Contains(Models.PlanSharingWording.PutBackAfterStopping, StringComparison.Ordinal)
+            ? Models.PlanSharingWording.PutBackAfterStopping : null;
 }

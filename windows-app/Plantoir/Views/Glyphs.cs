@@ -27,6 +27,7 @@ public static class Glyphs
     public const string Restore = "\uE7A7";   // restore
     public const string ChevronUp = "\uE70E";
     public const string ChevronDown = "\uE70D";
+    public const string ChevronLeft = "\uE76B";
     public const string ChevronRight = "\uE76C";
     public const string CheckMark = "\uE73E";   // Done
     public const string Cancel = "\uE711";   // cancelled / failed

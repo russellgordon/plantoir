@@ -3355,6 +3355,7 @@ restore_hit_fixture() {
         "$HIT_COURSE/Media/plantoir-print-fixture & key.pdf" \
         "$HIT_COURSE/Media/plantoir-hazard-tall.png" "$HIT_COURSE/Media/plantoir-hazard-wide.png" \
         "$HIT_COURSE/Media/plantoir-hazard-viewbox.svg"
+  python3 browser-checks/lib/plant_enlarger.py remove "$HIT_COURSE" || true
   if [[ -n "${PROGRESS_CLASS_BACKUP:-}" && -f "$PROGRESS_CLASS_BACKUP" ]]; then
     cp "$PROGRESS_CLASS_BACKUP" "$HIT_COURSE/section1/All Classes/Unit 1, Day 2.md"
     rm -f "$PROGRESS_CLASS_BACKUP"
@@ -3939,6 +3940,11 @@ open(sys.argv[1] + "/Media Widths Fixture.md", "w", encoding="utf-8").write(
     "![[plantoir-widths-clip.mp4|400]]\n\n"
     "![a clip|400](Media/plantoir-widths-clip.mp4)\n")
 PY
+
+# #1060: Picture Enlarger Fixture - pictures shown smaller than they are, one
+# shown whole, one that is a link and one in a folded box, for
+# picture_enlarger.mjs. Removed by restore_hit_fixture.
+python3 browser-checks/lib/plant_enlarger.py plant "$HIT_COURSE"
 
 # #576: Print Fallback Fixture - a printable page one folder down, with
 # headings for a table of contents, 16 code blocks and two of the pictures
@@ -6981,6 +6987,71 @@ VIDEOPY
       fi
     done
     rm -rf "$VIDEO_SABOTAGE_SITE"
+  fi
+fi
+
+# ---- 6h-e. A picture opened larger over the page, in both engines (#1060) ----
+# Pressed for real, with a pointer and with the keyboard, on Picture Enlarger
+# Fixture (browser-checks/picture_enlarger.mjs). Then the check proven to SEE,
+# on a copy of the site whose view is no longer modal. An engine that is not
+# on this Mac is a SKIP by name, never a pass.
+echo ""
+echo "🖼️  A picture opened larger over the page, in Chrome and in Safari's engine (#1060)…"
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' >/dev/null 2>&1; then
+  if [[ -n "${PLANTOIR_REQUIRE_ENGINES:-}" ]]; then
+    fail "a picture opened larger over the page (#1060, browser-checks/picture_enlarger.mjs): no Node 22 or later on this Mac, and PLANTOIR_REQUIRE_ENGINES asks for ${PLANTOIR_REQUIRE_ENGINES}"
+  else
+    skip "a picture opened larger over the page (#1060, browser-checks/picture_enlarger.mjs): no Node 22 or later on this Mac"
+  fi
+else
+  ENLARGER_EXIT=0
+  run_check node browser-checks/picture_enlarger.mjs "$PRINT_CHROME" "$SITE_PUBLIC" >/tmp/verify_picture_enlarger.log 2>&1 || ENLARGER_EXIT=$?
+  ENLARGER_ENGINES="$(grep '^ENGINES: ' /tmp/verify_picture_enlarger.log | tail -1 | sed 's/^ENGINES: //' || true)"
+  while IFS= read -r ENLARGER_SKIPPED; do
+    ENLARGER_SKIPPED="${ENLARGER_SKIPPED#SKIPPED: }"
+    if [[ ",${PLANTOIR_REQUIRE_ENGINES:-}," == *",${ENLARGER_SKIPPED%%:*},"* ]]; then
+      fail "a picture opened larger over the page (#1060, browser-checks/picture_enlarger.mjs) did not run in ${ENLARGER_SKIPPED}, and PLANTOIR_REQUIRE_ENGINES asks for ${PLANTOIR_REQUIRE_ENGINES}"
+    else
+      skip "a picture opened larger over the page (#1060, browser-checks/picture_enlarger.mjs) in ${ENLARGER_SKIPPED}"
+    fi
+  done < <(grep '^SKIPPED: ' /tmp/verify_picture_enlarger.log || true)
+  if [[ $ENLARGER_EXIT -eq 3 ]]; then
+    :
+  elif [[ $ENLARGER_EXIT -eq 0 && -n "$ENLARGER_ENGINES" && "$ENLARGER_ENGINES" != "none" ]]; then
+    pass "a picture opened larger over the page, $(video_engine_words "$ENLARGER_ENGINES"): $(head -1 /tmp/verify_picture_enlarger.log | sed 's/^OK: //') (#1060, browser-checks/picture_enlarger.mjs)"
+    ENLARGER_SABOTAGE_SITE="/tmp/plantoir-verify-enlarger-sabotage"
+    rm -rf "$ENLARGER_SABOTAGE_SITE"
+    cp -R "$SITE_PUBLIC" "$ENLARGER_SABOTAGE_SITE"
+    if ! python3 - "$ENLARGER_SABOTAGE_SITE/postscript.js" <<'ENLARGERPY'
+import sys
+from pathlib import Path
+script = Path(sys.argv[1])
+text = script.read_text(encoding="utf-8")
+changed = text.replace(".showModal()", ".show()")
+script.write_text(changed, encoding="utf-8")
+sys.exit(0 if changed != text else 1)
+ENLARGERPY
+    then
+      fail "the enlarged picture's sabotage found nothing to break (browser-checks/picture_enlarger.mjs, #1060)"
+    elif run_check node browser-checks/picture_enlarger.mjs "$PRINT_CHROME" "$ENLARGER_SABOTAGE_SITE" >/tmp/verify_enlarger_sabotage.log 2>&1; then
+      fail "the enlarged picture's check passed on a site whose view is not modal, so it cannot see that fault (browser-checks/picture_enlarger.mjs, #1060)"
+    else
+      ENLARGER_SEEN=yes
+      for ENLARGER_ENGINE in ${ENLARGER_ENGINES//,/ }; do
+        if ! tr '|' '\n' </tmp/verify_enlarger_sabotage.log | grep "\[${ENLARGER_ENGINE}\]" | grep -q "the view is not modal"; then
+          ENLARGER_SEEN=no
+        fi
+      done
+      if [[ "$ENLARGER_SEEN" == "yes" ]]; then
+        pass "the enlarged picture's check sees a view that is not modal, $(video_engine_words "$ENLARGER_ENGINES") (#1060)"
+      else
+        fail "the enlarged picture's check failed its sabotage for another reason, or not in every engine (#1060): $(head -c 300 /tmp/verify_enlarger_sabotage.log)"
+      fi
+    fi
+    rm -rf "$ENLARGER_SABOTAGE_SITE"
+  else
+    fail "a picture did not open larger over the page, did not close, or moved the page behind it, or the check did not finish (browser-checks/picture_enlarger.mjs, #1060)"
+    cat /tmp/verify_picture_enlarger.log
   fi
 fi
 

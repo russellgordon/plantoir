@@ -967,6 +967,15 @@ class ScriptRunner {
     /// The words of that line, as `build_site.py` prints them.
     static let quartzLaunchLine: String = "Launching Quartz preview"
 
+    /// True once this run has printed Quartz's "Started a Quartz server"
+    /// line, which is when the quiet bound starts (#225). Collected as it
+    /// arrives, so the preview's wait is woken by it.
+    private(set) var hasAnnouncedServerStarted: Bool = false
+
+    /// True once this run has said its site has landed (#1011): built,
+    /// checked, copied and being served. The preview opens on this.
+    private(set) var hasAnnouncedSiteLanded: Bool = false
+
     /// Whatever arrived after the last newline, kept until the rest of the
     /// line turns up.
     ///
@@ -1009,6 +1018,8 @@ class ScriptRunner {
         problemsMarkers = []
         announcedPreviewAddress = nil
         hasAnnouncedQuartzLaunch = false
+        hasAnnouncedServerStarted = false
+        hasAnnouncedSiteLanded = false
         planShareLists = nil
         isAskingAboutPlanShareLists = false
         planPasswordSaved = nil
@@ -1284,6 +1295,13 @@ class ScriptRunner {
             }
             if !hasAnnouncedQuartzLaunch && plainLine.contains(ScriptRunner.quartzLaunchLine) {
                 hasAnnouncedQuartzLaunch = true
+            }
+            if !hasAnnouncedServerStarted
+                && plainLine.contains(PreviewReachability.theBuilderSaysItsServerStarted) {
+                hasAnnouncedServerStarted = true
+            }
+            if !hasAnnouncedSiteLanded && plainLine.contains(PreviewLanding.marker) {
+                hasAnnouncedSiteLanded = true
             }
         }
     }

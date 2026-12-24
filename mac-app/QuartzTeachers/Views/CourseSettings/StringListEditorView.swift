@@ -330,10 +330,12 @@ struct StringListEditorView: View {
                     Button("Rename…") {
                         beginRename(of: item)
                     }
+                    // Remove is last, behind a divider, destructive — every
+                    // context menu's removal is drawn the same way (#457, the
+                    // HIG sweep) — but alone, it has nothing to be set apart
+                    // from.
+                    Divider()
                 }
-                // Last, behind a divider, destructive — every context menu's
-                // removal is drawn the same way (#457, the HIG sweep).
-                Divider()
                 Button("Remove", role: .destructive) {
                     requestRemoval(of: item)
                 }

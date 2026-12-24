@@ -1452,12 +1452,12 @@ until #973 took Return away from it.
 
 ### Questions as one sentence and labelled facts (#834)
 
-**Ruled by Russell, 2026-11-13**, of the Replace It… warning: "This dialog
+**Ruled by Russell, 2026-11-13**, of what was then the Replace It… warning: "This dialog
 reads as a wall of text. Separate pertinent information from the message the
 app is trying to convey." `FactsQuestionSheet` with a `FactsQuestion`: a title
 that asks; ONE short sentence, the message; the facts as labelled rows; then
 Cancel and the action. A fact that is missing is no row, never a blank one
-(Replace It…'s "Kept on" when the folder's day cannot be read). VoiceOver
+("Kept on", of a taken name, when the folder's day cannot be read). VoiceOver
 reads the title, the message, then each fact as "label, value". The buttons
 and their keys are the next paragraphs.
 
@@ -1503,7 +1503,7 @@ carries at most one key and the cancelling button leads, the action trails:
 
 | layout | cancelling button | action | Return | Escape |
 |---|---|---|---|---|
-| risky (`goAheadIsTheDefault` false): Replace It…, the public-address warning, and since #1002 Restore from Backup…, Stop Sharing, Remove (a downloaded assistant) and Remove (an assistant Plantoir set up) (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
+| risky (`goAheadIsTheDefault` false): a name that is taken (Keep Both, Stop, Replace), the public-address warning, and since #1002 Restore from Backup…, Stop Sharing, Remove (a downloaded assistant) and Remove (an assistant Plantoir set up) (Remove Group and Start the Groups Again until #1002) | `role: .cancel`, `.keyboardShortcut(.cancelAction)` | a plain button, no key (`role: .destructive`, drawn red, until #987) | **nothing**: the sheet stays and nothing is answered | Cancel |
 | going ahead is the default (`goAheadIsTheDefault` true): after Change Password | `role: .cancel`, `.keyboardShortcut(.cancelAction)` (Later) | `.defaultButton(isEnabled: true)`, Return (Share Again) | the action | the cancelling button |
 
 **Three buttons, for one question only** (R43-83, 2026-12-23): Restore from
@@ -1610,8 +1610,8 @@ and the shelf's menu lines) now say no button is the default, Return does
 nothing and Cancel answers Escape. Where Microsoft's guidance differs is a
 question for #975.
 
-Replace It… uses it (`referenceCourses.replacing.wording`: `message`, then
-Being replaced, Kept on, Backed up first as, To undo). Remove Group and Start
+The question about a taken name uses it (`referenceCourses.replacing.wording`:
+`message`, then Already there, Kept on, Backed up as, Keep Both adds). Remove Group and Start
 the Groups Again did until #1002; both now act at once.
 The one-paragraph keys (`body`, `bodyWithoutADate`, `removeGroupMessageNone`,
 `…One`, `…Many`, `startAgainMessage`) are retired, not kept beside the new
@@ -1666,8 +1666,7 @@ control inside read back as the container's name (#832; the rule of #353 and
 before it, and `ContainerIdentifierTripwireTests` names all five.
 
 **The course-code suggestions** in the New Course wizard opened four points
-under the field, over the sentence saying the code is already taken
-(and its Replace It… button), until focus left the field. The field's row,
+under the field, over the sentence saying the code is already taken, until focus left the field. The field's row,
 field and sentence together, now publishes its own anchor beside the field's
 (`CourseCodeAnchors`, a transform so the field's is kept), and the list opens
 below the row (`CourseCodeSuggestionsOverlay.top`). Measured by the geometry
@@ -2149,7 +2148,7 @@ is given on the trailing side, sets each button's key from the same list
 (NSAlert gives its first button Return by itself), and `QuitAlertKeysTests`
 presses Escape, Command-Period and Return on the real alert shown as a sheet.
 
-**Red** (Q1, D33). The risky facts questions' go-ahead (Replace It…, Remove
+**Red** (Q1, D33). The risky facts questions' go-ahead (Replace, Remove
 Group, Start the Groups Again, Share Without a Password) is a plain button
 now, still with no key. Alerts: "Use the destructive style to identify a
 button that performs a destructive action people didn't deliberately
@@ -4302,48 +4301,57 @@ and on a healthy Mac that warning appears too — but only for the duplicate
 `[::]` attempt after the `0.0.0.0` one has already succeeded. A host listener,
 or an actual connection, is the only signal that decides.
 
-### What the wait waits ON, and what it still reads once a second (#998)
+### What the wait waits ON (#998, #1011)
 
 The wait used to sleep a second at a time in all three phases. Since #998
-it waits on whatever it can be told about, and reads again after a second
-only what cannot tell it anything:
+it waits on whatever it can be told about, and since #1011 the website builder
+tells it when the site has landed, so nothing is read or asked while a site is
+being built:
 
 | What the wait needs | Where it comes from | How it waits |
 |---|---|---|
 | The run has ended, could not start, or was stopped | `ScriptRunner` (`@Observable`) | Woken by the change (`ScriptRunnerWait`) |
 | The address | the launcher's line, collected as it arrives (#235) | Woken by the change |
 | "Launching Quartz preview" (phase 1) | `build_site.py`'s line, collected as it arrives (`ScriptRunner.hasAnnouncedQuartzLaunch`) | Woken by the change |
-| The build has written the site (phase 2) | the section's built `index.html`, written from inside the builder | Read again after a second |
-| The server answers (phase 3), the page last viewed (#504) | an HTTP request | Asked again after a second |
-| The quiet bound (#225) | the clock | Read with the file or the request |
+| The site has landed (phase 2) | `build_site.py`'s `PLANTOIR_SITE_LANDED:` line, collected as it arrives (`ScriptRunner.hasAnnouncedSiteLanded`, #1011) | Woken by the change |
+| "Started a Quartz server", where the quiet bound starts | Quartz's line, collected as it arrives (`ScriptRunner.hasAnnouncedServerStarted`) | Woken by the change |
+| The server answers through this Mac's forwarded address (phase 3), the page last viewed (#504) | an HTTP request | The first ask after the line normally answers (05, measured); asked again after a second while it does not |
+| The quiet bound (#225) | the clock, from when output last arrived | Phase 2 sleeps until the bound or the next change; phase 3 reads it with the request |
 
 `ScriptRunnerWait.untilTheRunChanges(orAfter:)` registers with Observation
 for the runner's standing (running, exit code, launch problem, address,
-launch line, stopped, start time) and returns on the first change or at the
+launch line, server line, landed line, stopped, start time) and returns on the first change or at the
 bound. A registration cannot be withdrawn on macOS 15 (`Observations`, which
 can, needs 26), so each wait holds ONE and a bounded wait leaves it for the
 next instead of adding another; the run's next change releases it, and every
 run ends with one. It does not read the transcript: that would wake it for
 every chunk of build output, which is why the launch line is collected as
 lines arrive, as the address already was, instead of being searched for in
-`displayText` once a second. Phase 1's ten minutes are wall-clock time from
-the start of the phase; phases 2 and 3 still count their one-second turns.
+`displayText` once a second. The ten minutes are wall-clock time from the
+start of phase 1 through phase 2; phase 3 counts its one-second turns.
 
-**The late reload.** When phase 2's two minutes ran out (or the run went
-quiet) before the build was seen to land, the page shown may be the build
-before, and the view reloaded it once, 900 ms later: a guess, which a
-build landing later than that missed. It now reloads once WHEN the build
-lands, `index.html` changing from what it was before the run
-(`PreviewLateBuild.waitForTheBuildToLand`), and not at all if the run ends,
-is stopped or is replaced first, or after ten minutes.
+**What phase 2 decides** is `PreviewLanding.nextStep`, which plays every case
+of `previewPorts.theSiteHasLanded`. A run that never prints the line (an older
+launcher, or a site that never landed) is asked for anyway once it has been
+quiet for 45 seconds after its server started, after ONE look at whether the
+built `index.html` changed. Phase 2's own two-minute cap is gone: a build that
+takes three minutes waits for its line instead of falling through to asking the
+address once a second. A launcher that prints no line therefore opens about 45
+seconds after its server starts, where the reading used to find it within a
+second or two; `refreshLaunchersIfNeeded` brings a folder's launchers up to date
+when the folder opens, so no shipped pair meets this.
 
-**Rejected, for now:** watching `index.html` with a file-system event. It is
-written by the builder's own mirror thread, through the virtual machine's
-shared folder, and whether macOS reports such a write to a watcher has not
-been measured; the APIs that deliver the events are also GCD-based. The
-toolchain printing a line when the mirrored site has landed would let
-phase 2 wait on the run as phase 1 does; it changes `build_site.py`, so it
-is shared with Windows and was left as a question (#998's report).
+**The late reload.** When the run went quiet before saying its site had landed
+and the built page had not changed, the page shown may be the build before, and
+the view reloads it once WHEN the line comes after all or `index.html` changes
+(`PreviewLateBuild.waitForTheBuildToLand`), and not at all if the run ends, is
+stopped or is replaced first, or after ten minutes.
+
+**Rejected:** watching `index.html` with a file-system event (written through
+the virtual machine's shared folder, unmeasured, and the APIs are GCD-based);
+keeping the once-a-second reading beside the line, since the copy reaches the
+disk before the line does and the reading would win every time; and opening on
+Quartz's own server line, which comes before the site's files are checked.
 
 ## Which folders Plantoir uses
 
@@ -8188,8 +8196,9 @@ deploy completed" under the start-of-year group, and why a Revise item is
 greyed. They were drawn exactly like dimmed commands (the inventory's capture
 of the Course menu), and the HIG describes menus as commands only, so they
 are gone from the menu bar; `SubjectMenusHIGTests` fails on any `Text` in
-`SubjectMenus.swift`. A row's context menu keeps its lines; the ruling named
-the two menus.
+`SubjectMenus.swift`. The right-click menus lost theirs with #1014
+(2026-12-24): what cannot be used is left out with its divider, and no line
+says why (`RowMenusLeaveOutTests`).
 
 **The same code, not a copy.** Every menu item calls what its other route
 calls: the sidebar's `performMenuItem` dispatches to the same functions the
@@ -11648,8 +11657,8 @@ course in it does no work at all.
   no attempts — and the view drew the button anyway, so pressing it said
   *"That is already put right. Nothing needed changing."* about a folder that
   was really missing. The findings still report; the action is gone.
-- **Replacing the whole course is offered, after a warning and a checked
-  backup**, beside the shelf rule's refusal at three doors (#572); see
+- **Replacing the whole course is offered, after a question and a checked
+  backup**, at the three doors that bring one in (#572, #1002); see
   "Replacing a reference course (#572)". The old course is renamed aside
   locked and removed only after the new one is in place.
 - **Removing one SECTION is refused**, with `ReferenceWording.staysAsItIs` —
@@ -13077,28 +13086,41 @@ their release in `makeIntoAReferenceCourse` (plan review M4).
 
 > **On Windows:** owed, as the `windows` issue for #572's second piece says. Every rule is a case in `contracts/shared-rules.json` → `referenceCourses.replacing`; nothing here is shared code.
 
-Where the shelf rule refuses a second course of one code in one group ("You
-already have a ICS3U kept for reference from 2025–26"), a **Replace It…**
-button sits beside the sentence. It is offered at three doors and nowhere
-else: the New Course wizard with Keep this course for reference on, Keep a
-Copy for Reference…, and an import of ONE course (a folder or a backup or
-archive zip). A refused row in an import of several keeps its sentence (plan
-review M6). Set School Year… never offers it, because a clash there is two
-real courses; nor does the assistant, which has no tool for it.
+**The name is taken: Keep Both, Stop or Replace (#1002; Russell, 2026-12-22
+and 2026-12-23).** When a reference course being brought in has the code of one
+already in the group it would land in, nothing is said while the teacher is
+still choosing ("nothing beside the code as typed"). The window's own button
+stays live and, when pressed, asks, as the Finder does. Three doors ask and
+nowhere else: the New Course wizard with Keep this course for reference on
+(Create Reference Course), Keep a Copy for Reference… (Keep a Copy), and an
+import of ONE course, from a folder or a zip (Import). A row in an import of
+several keeps the shelf rule's sentence (plan review M6). Set School Year…
+keeps its refusal, because a clash there is two real courses; so does the act
+itself, for a course that took the name after the question.
 
-Replace It… first asks whether the course can be replaced at all (it must be
-a reference course, not previewing or being copied, and not open in
-Obsidian), and says why not where the door says its other problems. Then the
-warning, a facts sheet since #834: title `wording.title`, the sentence
-`wording.message`, and rows for the sections and pages (no size since
-785b-7: Russell, 2026-12-07, "Remove it too."), the day the
-folder was made (absent when it cannot be read), the name the backup will
-have in Backups (the folder's), and that restoring that backup undoes it
-(plan review M9). No button is the default, so Return does nothing, and
-Cancel answers Escape (see "Return and Escape in this release's questions"
-and "Questions as one sentence and labelled facts (#834)"). Composed by
-`ReferenceReplacer.offer`; presented by the shared
-`ReplaceReferenceCourseAlert` modifier, which keeps its name.
+`ReferenceCourseRule.takenName` decides whether to ask (`replacing.question`'s
+cases); `ReferenceReplacer.question` composes it; the shared
+`ReplaceReferenceCourseAlert` modifier shows it, as the question sheet with
+rows. Already there: sections and pages (never a size). Kept on: the day the
+folder was made, absent when it cannot be read. Backed up as: the folder of the
+course ALREADY THERE, which is its row's name in Backups. Keep Both adds: the
+name the new one would have. The buttons are drawn in the Finder's order, Keep
+Both, Stop, Replace (`FactsQuestion.otherActionLeads`), none the default; Stop
+answers Escape and Command-Period.
+
+- **Keep Both** is the ordinary arrival with `reference_copy_number` ("ICS3U 2",
+  then "ICS3U 3") and a folder of its own, one Undo step. It never touches the
+  course already there, so it is made even while that one is previewing or open
+  in Obsidian.
+- **Stop** makes nothing; the window is as it was.
+- **Replace** is what follows. It is refused while the course there is
+  previewing, being copied or open in Obsidian, at the press and again in the
+  act; the sentence is said where the window says its other problems, and the
+  button stays live, so pressing it asks again.
+
+Until #1002 a **Replace It…** button stood beside the shelf rule's sentence,
+with no way to keep both. Rejected with it: greying Replace while the course is
+busy, which would leave a grey button in a question with no reason beside it.
 
 **The order is the design.** `ReferenceReplacer.replace`:
 
@@ -13192,14 +13214,21 @@ restore has happened, and so does a whole course put back from Archived
 the replacement a restore archived comes back. Until #572 only a section's
 restore did.
 
-**Keep a Copy asks the shelf rule again when Replace is pressed**, as the
-wizard and the import already did (L4): if another window re-filed the old
-course meanwhile, `wording.notTheCourseInTheWay` is said and nothing is
-made or backed up.
+**The shelf is read from the disk at each press** (#1002 review,
+`ReferenceShelfStore.shelvedOnDisk`), never from the list the window last drew:
+a course deleted in the Finder since is not in the way, so nothing is asked, and
+one another window added is asked about.
+
+**All three doors ask the rule again when Replace is pressed** (L4,
+`replacing.twoAtOnce`): if the course in the way has gone, was renamed or
+re-filed, or is another folder of the same name (`NameIsTaken.folderNumber`, the
+file system's number), `wording.notTheCourseInTheWay` is said in the window that
+asked and nothing is made or backed up. Until this review the wizard and the
+import went on and made an ordinary new course when it had gone.
 
 The replacement takes the replaced course's folder name and so keeps its
 group, a group the teacher made included (#572's third piece; "Groups on the
-reference shelf" below), and the warning names that group.
+reference shelf" below), and the question names that group.
 
 Trail: "reference course replaced", "reference course could not be
 replaced", "unfinished replace of a reference course put right", "course
@@ -18063,9 +18092,10 @@ instructions (XcodeGen + Xcode), and the test suite are documented in
 
 A section's context menu carries **"Get Ready for the Start of the Year…"**
 (`StartOfYearWording.menuItem`), after Schedule/Cancel Deploy. It is not drawn
-on a course kept for reference, and it is disabled — with "Available once
-deploy completed" under it, the shape "Add Section…" uses — while the
-course is being deployed, by this app or by another program (#1152). A running PREVIEW does not disable it: Go stops the
+on a course kept for reference, and it is left out while the course is being
+deployed, by this app or by another program (#1152), as anything a right-click
+menu cannot do now is (#1014: it hides what cannot be used and gives no reason;
+the menu bar dims it in its usual place). A running PREVIEW does not leave it out: Go stops the
 preview and starts it again. The rule itself, the plan code and the
 measurements are `documentation/10-local-ai-assistant.md` → "Getting a section
 ready for the start of the year"; the contract is `shared-rules.json` →

@@ -12,8 +12,9 @@ import Observation
 /// change has been made.
 ///
 /// What is NOT read here is the transcript. Reading it would wake the wait
-/// for every chunk of build output; the one line the wait needs from it is
-/// collected as it arrives instead (`hasAnnouncedQuartzLaunch`).
+/// for every chunk of build output; the lines the wait needs from it are
+/// collected as they arrive instead (`hasAnnouncedQuartzLaunch`,
+/// `hasAnnouncedServerStarted`, `hasAnnouncedSiteLanded`).
 ///
 /// **One registration at a time, per wait.** A registration made with
 /// `withObservationTracking` cannot be withdrawn (the `Observations`
@@ -50,7 +51,8 @@ final class ScriptRunnerWait {
 
     /// Returns as soon as the run's standing changes (it starts or stops
     /// running, ends with a code, could not start, announces its address,
-    /// says its server is launching, or is stopped by the teacher), or when
+    /// says its server is launching, has started or serves the landed site, or
+    /// is stopped by the teacher), or when
     /// `limit` has passed with no change, whichever comes first. `limit` is
     /// the caller's own bound or pace, never a guess at when the change will
     /// come. Also returns if the waiting task is cancelled.
@@ -98,6 +100,8 @@ final class ScriptRunnerWait {
         _ = runner.launchProblem
         _ = runner.previewAddress
         _ = runner.hasAnnouncedQuartzLaunch
+        _ = runner.hasAnnouncedServerStarted
+        _ = runner.hasAnnouncedSiteLanded
         _ = runner.wasStoppedByUser
         _ = runner.startedAt
     }

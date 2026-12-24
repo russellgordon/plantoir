@@ -80,13 +80,10 @@ enum StubLaunchers {
     /// Two details are load-bearing, and the test cannot pass without
     /// either of them.
     ///
-    /// It BUILDS INTO the folder the app watches. `waitForPreviewServer`
-    /// will not show a preview until this section's built `index.html`
-    /// has CHANGED — that is how a teacher is stopped from being shown
-    /// the previous build — and it waits two minutes before giving up on
-    /// that. A stub that serves a site from somewhere else never trips
-    /// the check, so the preview arrives two minutes late and the test
-    /// times out first.
+    /// It SAYS THE SITE HAS LANDED, as `build_site.py` does.
+    /// `waitForPreviewServer` opens the preview on that line (#1011). A stub
+    /// that never prints it is an older launcher, whose preview opens only
+    /// after the quiet bound, and the test times out first.
     ///
     /// And it takes whatever port the kernel hands it, announcing that
     /// port on the line the app scrapes, so this suite cannot collide
@@ -155,6 +152,9 @@ enum StubLaunchers {
         port = server.server_address[1]
         print("Preview will be available at: http://localhost:%d/" % port)
         print("Launching Quartz preview on http://localhost:%d" % port)
+        # Bound and listening, with the page written above: the site has
+        # landed, and the app opens the preview on this line (#1011).
+        print("PLANTOIR_SITE_LANDED: {\\"course\\":\\"STUB\\",\\"section\\":1}")
         sys.stdout.flush()
         server.serve_forever()
         '

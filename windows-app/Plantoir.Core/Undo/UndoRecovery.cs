@@ -617,6 +617,7 @@ internal static class UndoRecovery
     {
         if (trail is null || (found.PutBack && found.Matched)) return;
         string place = InsideTheFolder(found.Place, root);
+        if (found.PutBack && UndoReplacementPair.ListsAsEitherSide(found.FoundAt, place, step.Ops)) return;
         string? keptAs = found.KeptAs is { } kept ? InsideTheFolder(kept, root) : null;
         string changes = found.PutBack ? WhatChanged(found.FoundAt, step, place, journal) : "";
         trail(new UndoTrailLine(ActivityTrail.Event.UndoFoundAFolderSetAside, step.Course, step.Section,
@@ -1133,6 +1134,8 @@ internal static class UndoRecovery
                 IUndoExternalPlaces where = places ?? new UndoAppExternalPlaces();
                 states[place] = UndoPlaces.FirstPlaceLeadingOut(root, op) is not null
                     ? UndoOpState.Neither
+                    : UndoReplacementPair.Holding(op, step.Ops) is { } pair   // one place, judged as one (#899 u7-7a)
+                        ? UndoReplacementPair.StateOf(pair.Removal, pair.Creation, root, where, blob: blob)
                     : carriers.Values.Any(carrier => ReferenceEquals(carrier, op))
                         ? CarryingMoveState(op, step, carriers, root, where, blob)
                         : UndoCheck.WholeStateOf(op, root, where, blob: blob);
@@ -1299,9 +1302,11 @@ internal static class UndoRecovery
             // put-back and the list be cleared, and then it is the only copy
             // (the mac's U3c; its first review, LOW 1). A teacher's folder it
             // set aside is put back in its place, or kept under a visible name
-            // beside it, never deleted (W6).
+            // beside it, never deleted (W6). A replacement pair whose new
+            // folder is in has its take-out finished first (#899 u7-7a).
             try
             {
+                UndoReplacementPair.FinishTheTakeOut(step, label, goingForward: phase is UndoPhase.Begin or UndoPhase.Redoing, root, journal);
                 UndoSwap.TidyLeftovers(step.Seq, step.PathsToTidy, root, AsideListings(step, root),
                                        found => NoteAnAsideFolder(found, step, root, journal, trail), keepingOnlyCopies: true);
             }

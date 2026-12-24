@@ -23,10 +23,14 @@ from pathlib import Path
 import launcher_test_trail  # noqa: F401  every launcher run here keeps its trail in a temp folder (#738)
 
 sys.dont_write_bytecode = True
+
+import launcher_test_trail  # noqa: E402,F401
+
 REPOSITORY = Path(__file__).resolve().parent.parent
 
 MAIN = "https://plans.example/"
 COPY = "https://copy.plans.example/"
+LISTED = '{"result": [{"url": "https://copy.plans.example"}]}'
 
 HARNESS = r'''
 set -u
@@ -35,9 +39,17 @@ MEASURED=()
 ok() { echo "OK $1"; }
 no() { echo "NO $1"; }
 sleep() { command sleep 0.05; }
-plans_api() { printf '{"result": [{"url": "https://copy.plans.example"}]}'; }
-# What each address answers now is a file the stand-in launcher writes.
-plan_status() { case "$1" in "$PLANS_URL") cat "$WORK/main" ;; *) cat "$WORK/copy" ;; esac; }
+plans_api() { cat "$WORK/listed"; }
+# What each address answers now is a file the stand-in launcher writes. Once
+# it has said stopped, $WORK/later-main and later-copy hold one answer a look,
+# in order, and then the file's again.
+plan_status() {
+  local which=copy next; [ "$1" = "$PLANS_URL" ] && which=main
+  if [ -e "$WORK/stopped" ] && [ -s "$WORK/later-$which" ]; then
+    next=$(head -n 1 "$WORK/later-$which"); tail -n +2 "$WORK/later-$which" >"$WORK/rest"; mv "$WORK/rest" "$WORK/later-$which"
+    printf '%s' "$next"
+  else cat "$WORK/$which"; fi
+}
 plans_share() {  # one line of $WORK/stops per press: exit, word, main, copy, stillOpen
   local press code word main copy open
   press=$(cat "$WORK/press"); echo $((press+1)) >"$WORK/press"
@@ -45,7 +57,8 @@ plans_share() {  # one line of $WORK/stops per press: exit, word, main, copy, st
   printf '%s' "$main" >"$WORK/main"; printf '%s' "$copy" >"$WORK/copy"
   command sleep 0.4
   echo "PLANTOIR_PLAN_STOPPED: ICS3U 2099 $PLANS_URL $word" >"$1"
-  if [ "$code" = 0 ]; then rm "$PLANS_MARKER"
+  if [ "$code" = 0 ]; then : >"$WORK/stopped"; [ -e "$WORK/keeps-marker" ] || rm "$PLANS_MARKER"
+  elif [ -e "$WORK/marker-after" ]; then cat "$WORK/marker-after" >"$PLANS_MARKER"
   elif [ "$open" = none ]; then echo '{"state": "stopping"}' >"$PLANS_MARKER"
   else echo "{\"state\": \"stopping\", \"stillOpen\": [\"$open\"]}" >"$PLANS_MARKER"; fi
   return "$code"
@@ -56,7 +69,7 @@ plans_share() {  # one line of $WORK/stops per press: exit, word, main, copy, st
 @unittest.skipUnless(shutil.which("bash") and sys.platform != "win32", "needs bash")
 class StopLegTests(unittest.TestCase):
 
-    def run_leg(self, *stops, copy_before="200"):
+    def run_leg(self, *stops, copy_before="200", listed=LISTED, **files):
         source = (REPOSITORY / "verify-deploy.sh").read_text(encoding="utf-8")
         found = re.search(r"^# BEGIN plans_stop_leg$.*?^# END plans_stop_leg$", source, re.S | re.M)
         self.assertIsNotNone(found, "the leg's markers moved")
@@ -66,6 +79,9 @@ class StopLegTests(unittest.TestCase):
             (work / "press").write_text("1")
             (work / "main").write_text("200")
             (work / "copy").write_text(copy_before)
+            (work / "listed").write_text(listed)
+            for name, text in files.items():
+                (work / name.replace("_", "-")).write_text(text)
             (work / "marker.json").write_text(json.dumps({"state": "shared"}))
             script = HARNESS + found.group(0) + '\nplans_stop_leg\nprintf "MEASURED %s\\n" "${MEASURED[@]}"\n'
             done = subprocess.run(["bash", "-c", script, "leg", folder], capture_output=True, text=True, timeout=60)
@@ -104,6 +120,34 @@ class StopLegTests(unittest.TestCase):
     def test_stopped_while_a_copy_still_opens_fails(self):
         text = self.run_leg("0 deleted 522 200 none")
         self.assertIn(f"NO Stop Sharing said stopped while an address still answered with the plans: {COPY} (200)", text)
+
+    def test_an_address_that_opens_again_after_stopped_fails(self):
+        # Seen in the real run: the main address gave the plans again at 18 s
+        # and 33 s, one look each. 200 without a password, 401 with one.
+        for which, address in (("later_main", MAIN), ("later_copy", COPY)):
+            for answer in ("200", "401"):
+                with self.subTest(which=which, answer=answer):
+                    text = self.run_leg("0 deleted 530 404 none", **{which: "530\n" * 20 + answer + "\n"})
+                    self.assertRegex(text, rf"NO Stop Sharing said stopped and {re.escape(address)} answered with the plans again")
+                    self.assertNotIn("OK Stop Sharing ended with every address closed", text)
+
+    def test_addresses_that_stay_closed_after_stopped_are_watched_and_pass(self):
+        text = self.run_leg("0 deleted 530 404 none", later_main="530\n" * 20 + "522\n")
+        self.assertNotIn("NO ", text)
+        self.assertIn("OK every address stayed closed for 60 s after Stop Sharing said stopped", text)
+
+    def test_an_unconfirmed_stop_that_does_not_keep_the_marker_as_stopping_fails(self):
+        text = self.run_leg(f"1 unconfirmed 522 200 {COPY}",
+                            marker_after=json.dumps({"state": "shared", "stillOpen": [COPY]}))
+        self.assertIn("NO Stop Sharing could not confirm the stop and did not keep the year's marker as stopping", text)
+
+    def test_stopped_with_the_marker_left_behind_fails(self):
+        text = self.run_leg("0 deleted 522 404 none", keeps_marker="")
+        self.assertIn("NO Stop Sharing said stopped and left the year's marker", text)
+
+    def test_no_copy_listed_fails(self):
+        text = self.run_leg("0 deleted 522 404 none", listed='{"result": []}')
+        self.assertIn("NO Cloudflare listed no copy of the plans", text)
 
 
 if __name__ == "__main__":

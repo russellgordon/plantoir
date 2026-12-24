@@ -12,7 +12,8 @@ namespace Plantoir.Tests;
 /// <c>tabCases</c>, <c>choiceCases</c> (choices and <c>startsOn</c>),
 /// <c>followsThePage</c>, <c>words</c>, and the trail
 /// lines of "looked at a course's unit plans", each walked as data. The mac's
-/// twin is <c>PlanningTabTests.swift</c>. The tab that draws them is 790b.
+/// twin is <c>PlanningTabTests.swift</c>. The tab that draws them is
+/// <c>PlanningTabView</c> (<see cref="CoursePageTabsTests"/>).
 /// </summary>
 public sealed class PlanningTabTests : IDisposable
 {
@@ -73,6 +74,68 @@ public sealed class PlanningTabTests : IDisposable
         var look = PlanningTab.LookIn(planning, course);
         Assert.Equal(expect["choices"]!.AsArray().Select(c => c!.ToString()), look.Choices.Select(c => c.Written));
         Assert.Equal(expect["startsOn"]?.ToString(), PlanningTab.StartingChoice(look.Plans, look.Choices, today)?.Written);
+    }
+
+    /// <summary>
+    /// The folder read again: whichever entry was chosen stays, for every entry
+    /// of every case; one no longer offered gives way to the case's own start.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ChoiceCaseNames))]
+    public void AnotherLookKeepsTheUnitChosenWhileItIsOffered(string name)
+    {
+        var testCase = Cases("choiceCases").Single(c => c!["name"]!.ToString() == name)!;
+        var today = DateOnly.ParseExact(testCase["today"]!.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var plans = testCase["plans"]!.AsArray()
+            .Select(plan => UnitPlans.PlanFrom(plan!["folder"]!.ToString(), plan["file"]!.ToString()))
+            .OfType<UnitPlans.Plan>().ToList();
+        var choices = testCase["expect"]!["choices"]!.AsArray().Select(c => PlanningTab.Choice.FromWritten(c!.ToString())).ToList();
+        var look = new PlanningTab.Look(plans, choices);
+        string? startsOn = testCase["expect"]!["startsOn"]?.ToString();
+
+        foreach (var chosen in choices) Assert.Equal(chosen, PlanningTab.ChoiceAfterALook(chosen, look, today));
+        Assert.Equal(startsOn, PlanningTab.ChoiceAfterALook(null, look, today)?.Written);
+        Assert.Equal(startsOn, PlanningTab.ChoiceAfterALook(PlanningTab.Choice.Unit("a-unit-that-has-gone"), look, today)?.Written);
+    }
+
+    /// <summary>
+    /// What a look shows (<c>whenItLooksAgain</c>, <c>followsThePage</c>'s rule),
+    /// on a real folder: the unit's own page when it has just been chosen or
+    /// nothing is on screen, otherwise the page on screen read again.
+    /// </summary>
+    [Fact]
+    public void ALookShowsTheChosenUnitAsItIsOnTheDisk()
+    {
+        string planning = UnitPlans.PlanningFolder(Path.Combine(_root, "course"));
+        string Page(params string[] parts)
+        {
+            string path = Path.Combine(new[] { planning }.Concat(parts).ToArray());
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "<!doctype html>");
+            return path;
+        }
+        string all = Page("index.html"), one = Page("unit-1", "index.html"), correlation = Page("unit-1", "correlation.html"), two = Page("unit-2", "index.html");
+        PlanningTab.Choice allPlans = PlanningTab.Choice.AllPlans, unit1 = PlanningTab.Choice.Unit("unit-1"), unit2 = PlanningTab.Choice.Unit("unit-2");
+        var plans = new[] { "unit-1", "unit-2" }.Select(slug => new UnitPlans.Plan(slug, slug, "", null, null, Array.Empty<string>())).ToList();
+        var look = new PlanningTab.Look(plans, new[] { allPlans, unit1, unit2 });
+        PlanningTab.Showing After(PlanningTab.Choice? chosen, bool justChosen = false, string? onScreen = null, string? goOnWith = null) =>
+            PlanningTab.AfterALook(chosen, justChosen, onScreen, goOnWith, look, planning, new DateOnly(2026, 12, 24));
+
+        Assert.Equal(new PlanningTab.Showing(allPlans, all), After(null));                                             // the first look
+        Assert.Equal(new PlanningTab.Showing(unit1, null), After(unit1, onScreen: one));                               // back to the window
+        Assert.Equal(new PlanningTab.Showing(unit1, null), After(unit1, onScreen: correlation));                       // whichever of its pages
+        Assert.Equal(new PlanningTab.Showing(unit2, two), After(unit2, justChosen: true, onScreen: one));              // another chosen
+        Assert.Equal(new PlanningTab.Showing(unit1, one), After(unit1, justChosen: true, onScreen: correlation));      // the same chosen again
+        Assert.Equal(new PlanningTab.Showing(unit1, correlation), After(unit1, goOnWith: correlation));                // the page made anew by an Undo
+        Assert.Equal(new PlanningTab.Showing(unit2, two), After(unit2, justChosen: true, goOnWith: correlation));
+        Assert.Equal(new PlanningTab.Showing(unit2, two), After(unit2, goOnWith: correlation));
+        Assert.Equal(new PlanningTab.Showing(allPlans, all), After(PlanningTab.Choice.Unit("gone"), onScreen: Path.Combine(planning, "gone", "index.html")));
+
+        File.Delete(correlation);
+        Assert.Equal(new PlanningTab.Showing(unit1, one), After(unit1, onScreen: correlation));                        // no longer on the disk
+        Assert.Equal(new PlanningTab.Showing(unit1, one), After(unit1, goOnWith: correlation));
+        look = new PlanningTab.Look(Array.Empty<UnitPlans.Plan>(), Array.Empty<PlanningTab.Choice>());
+        Assert.Equal(new PlanningTab.Showing(null, null), After(unit1, onScreen: one));                                // the empty tab
     }
 
     /// <summary>Each entry is labelled as the greeting names the plan, and All Plans by its word.</summary>
@@ -163,6 +226,12 @@ public sealed class PlanningTabTests : IDisposable
         Assert.Equal(Line(entry["couldNotShowLine"]!.ToString()), PlanningTab.CouldNotShowTrailText("SNC2D"));
         Assert.Equal(Line(entry["couldNotRefreshTheLookLine"]!.ToString()).Replace("{n}", "3"),
                      PlanningTab.CouldNotRefreshTheLookTrailText("SNC2D", 3));
+        // One line for an appearance: what it offered, or in its place that a plan there was could not be shown.
+        var one = new[] { PlanningTab.Choice.Unit("unit-1") };
+        Assert.Equal(PlanningTab.OpenedTrailText("SNC2D", one), PlanningTab.AppearanceTrailText("SNC2D", one, couldShow: true));
+        Assert.Equal(PlanningTab.CouldNotShowTrailText("SNC2D"), PlanningTab.AppearanceTrailText("SNC2D", one, couldShow: false));
+        Assert.Equal(PlanningTab.OpenedTrailText("SNC2D", Array.Empty<PlanningTab.Choice>()),
+                     PlanningTab.AppearanceTrailText("SNC2D", Array.Empty<PlanningTab.Choice>(), couldShow: false));
         Assert.DoesNotContain("Mac", PlanningTab.CouldNotShowTrailText("SNC2D"));
         Assert.DoesNotContain("unit-1", PlanningTab.OpenedTrailText("SNC2D", new[] { PlanningTab.Choice.Unit("unit-1") }));
     }

@@ -175,15 +175,16 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
         }
     }
 
-    /// A reference course's Back Up Now greys while the course is undone.
-    func testAReferenceCoursesBackUpGreysWhileUndoing() throws {
+    /// A reference course's Back Up Now is not in its right-click menu while
+    /// the course is undone (#1014).
+    func testAReferenceCoursesBackUpIsLeftOutWhileUndoing() throws {
         let views: URL = TextFieldStyleScanTests.viewsURL()
         let sidebar: String = try String(contentsOf: views.appendingPathComponent("SidebarView.swift"), encoding: .utf8)
-        XCTAssertEqual(
-            sidebar.components(
-                separatedBy: ".disabled(workspace.isBeingCopied(course.code) || workspace.isBeingUndone(course.code))"
-            ).count - 1, 2, "a reference course's Back Up Now, beside the one already greyed"
-        )
+        XCTAssertTrue(sidebar.contains("if !workspace.copyOrRemovalWaits(course.code) {"))
+        // And Remove, on a live and a reference course alike.
+        let mayBeRemoved: String = SheetConventionScanTests.functionBody(named: "mayBeRemovedNow", in: sidebar)
+        XCTAssertTrue(mayBeRemoved.contains("!workspace.copyOrRemovalWaits(course.code)"), mayBeRemoved)
+        XCTAssertEqual(sidebar.components(separatedBy: "if mayBeRemovedNow(course) {").count - 1, 3)
     }
 
     /// The buttons and menus that start work grey while the section, or the
@@ -191,21 +192,26 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
     /// and ends).
     func testTheButtonsAndMenusGreyWhileUndoing() throws {
         let greyed: [(function: String, file: String)] = [
-            ("verbMayRunNow", "Views/Section/SectionDetailVerbs.swift"),
+            // What `verbMayRunNow` and a section row's menu both ask (#1014).
+            ("sectionIsHeld", "Models/WorkspaceModel.swift"),
             ("courseRowMenu", "Views/SidebarView.swift"),
-            ("restoreOfABackupWaits", "Models/WorkspaceModel.swift"),
+            ("copyOrRemovalWaits", "Models/WorkspaceModel.swift"),
         ]
         var missing: [String] = []
         for place in greyed {
             let text: String = try body(of: place.function, in: place.file)
             // The row's menu is handed what its row read (`undoing`).
-            if !text.contains("BeingUndone") && !text.contains("|| undoing") {
+            if !text.contains("BeingUndone") && !text.contains("&& !undoing") {
                 missing.append(place.function)
             }
         }
         let preview: String = try body(of: "startPreview", in: "Views/Section/SectionDetailView.swift")
         if !preview.contains("isBeingUndone") {
             missing.append("startPreview")
+        }
+        let verbs: String = try body(of: "verbMayRunNow", in: "Views/Section/SectionDetailVerbs.swift")
+        if !verbs.contains("workspace.sectionIsHeld(course.code, section: sectionNumber)") {
+            missing.append("verbMayRunNow")
         }
         XCTAssertEqual(missing, [])
     }

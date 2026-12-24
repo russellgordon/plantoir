@@ -38,13 +38,18 @@ nonisolated struct FactsQuestion: Equatable, Sendable {
 
     let cancel: String
 
-    /// A second way to go ahead, between Cancel and `action`, for the one
-    /// question with three answers (R43-83, Russell 2026-12-23: a backup
-    /// made for one section). Nil, and no third button, for every other.
+    /// A second way to go ahead, for a question with three answers: a backup
+    /// made for one section (R43-83, Russell 2026-12-23), and a name that is
+    /// taken (#1002). Nil, and no third button, for every other.
     var otherAction: String? = nil
+
+    /// Where the second way to go ahead stands: false, between Cancel and
+    /// `action`; true, before both, as the Finder draws Keep Both, Stop,
+    /// Replace.
+    var otherActionLeads: Bool = false
 }
 
-/// The sheet every such question is shown in (#834): Replace It…, sharing
+/// The sheet every such question is shown in (#834): a name that is taken, sharing
 /// without a password, Restore from Backup, Stop Sharing, and removing an
 /// assistant (#1002).
 ///
@@ -71,6 +76,9 @@ nonisolated struct FactsQuestion: Equatable, Sendable {
 /// - A question with a second way to go ahead (`otherAction`, R43-83) has
 ///   three plain buttons, Cancel, the second, the action, and no default:
 ///   "up to three buttons" (Alerts).
+/// - The question about a name that is taken (`otherActionLeads`, #1002)
+///   has them as the Finder does: Keep Both, Stop, Replace, equally wide, and
+///   Stop carries Escape as every cancelling button here does.
 /// - Where going ahead is the default (`goAheadIsTheDefault` true), the
 ///   action is the default button (Return) and the cancelling button
 ///   carries Escape. Buttons,
@@ -146,8 +154,10 @@ struct FactsQuestionSheet: View {
 
     /// With three buttons, the two that go ahead are as wide as their words
     /// need, so neither is cut off, and Cancel takes the rest of the row.
-    private var hasThreeButtons: Bool {
-        return question.otherAction != nil && otherGoAhead != nil
+    /// Three buttons of one short word or two (`otherActionLeads`) share the
+    /// row equally instead.
+    private var goingAheadIsAsWideAsItsWords: Bool {
+        return question.otherAction != nil && otherGoAhead != nil && !question.otherActionLeads
     }
 
     // MARK: - Body
@@ -177,6 +187,9 @@ struct FactsQuestionSheet: View {
             // Two equal buttons, or three (R43-83). Cancel leads and the action trails, as the
             // Alerts page places them (#973).
             HStack(spacing: 9) {
+                if question.otherActionLeads {
+                    otherGoAheadButton
+                }
                 // Cancel carries Escape and nothing else.
                 Button(role: .cancel) {
                     cancel()
@@ -186,15 +199,8 @@ struct FactsQuestionSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("\(identifier)Cancel")
-                if let otherAction = question.otherAction, let otherGoAhead {
-                    // Plain, with no key, as the action is (R43-83).
-                    Button {
-                        otherGoAhead()
-                    } label: {
-                        Text(otherAction)
-                    }
-                    .fixedSize()
-                    .accessibilityIdentifier("\(identifier)OtherGoAhead")
+                if !question.otherActionLeads {
+                    otherGoAheadButton
                 }
                 if goAheadIsTheDefault {
                     // The default button: Return, and nothing else.
@@ -218,9 +224,9 @@ struct FactsQuestionSheet: View {
                         goAhead()
                     } label: {
                         Text(question.action)
-                            .frame(maxWidth: hasThreeButtons ? nil : .infinity)
+                            .frame(maxWidth: goingAheadIsAsWideAsItsWords ? nil : .infinity)
                     }
-                    .fixedSize(horizontal: hasThreeButtons, vertical: false)
+                    .fixedSize(horizontal: goingAheadIsAsWideAsItsWords, vertical: false)
                     .accessibilityIdentifier("\(identifier)GoAhead")
                 }
             }
@@ -231,6 +237,22 @@ struct FactsQuestionSheet: View {
         .frame(width: FactsQuestionSheet.width)
         .onExitCommand {
             cancel()
+        }
+    }
+
+    /// The second way to go ahead: plain, with no key, as the action is
+    /// (R43-83).
+    @ViewBuilder
+    private var otherGoAheadButton: some View {
+        if let otherAction = question.otherAction, let otherGoAhead {
+            Button {
+                otherGoAhead()
+            } label: {
+                Text(otherAction)
+                    .frame(maxWidth: goingAheadIsAsWideAsItsWords ? nil : .infinity)
+            }
+            .fixedSize(horizontal: goingAheadIsAsWideAsItsWords, vertical: false)
+            .accessibilityIdentifier("\(identifier)OtherGoAhead")
         }
     }
 }
@@ -395,7 +417,7 @@ extension FactsQuestionSheet {
 }
 
 /// `FactsQuestionPresentation` for a question shown for an item, as
-/// Replace It… is shown for its warning: the same rule, that closing
+/// the question about a taken name is: the same rule, that closing
 /// without an answer is Cancel, exactly once (#973).
 ///
 /// Two routes, each tested on its own (the #973 review):

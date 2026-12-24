@@ -784,16 +784,22 @@ public sealed class ReferenceShelfTests : IDisposable
     private static BackupItem BackupOf(Course course, string courses) =>
         BackupItem.From(CourseArchiver.BackUpCourse(course, courses, new BackupOccasion.TeacherPressedBackUp()), course.Code)!;
 
-    private void Import(string courses, UndoForThisProcess list)
+    private static ReferenceReplacer.World AReplace(UndoForThisProcess list) => new() { ObsidianHoldsIt = _ => false, Undo = list };
+
+    /// <summary>As its school year's course, which is where an import and a kept copy look; the file on disk still files it in the group.</summary>
+    private static readonly ReferenceCourse.Shelved[] TheOneInTheWay = [new("ICS3U", 2025, "ICS3U-2025")];
+
+    private void Import(string courses, UndoForThisProcess list, bool replacing = false)
     {
         string source = Path.Combine(_root, "from-" + _folders, "ICS3U");
         Directory.CreateDirectory(Path.Combine(source, "section1"));
         File.WriteAllText(Path.Combine(source, "course_config.json"), "{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"num_sections\": 1}");
         File.WriteAllText(Path.Combine(source, "section1", "index.md"), "# Last year\n");
         ReferenceImport.FoundCourse found = Assert.Single(ReferenceImport.CoursesIn(Path.GetDirectoryName(source)!, new DateOnly(2026, 9, 20)));
-        ReferenceImport.Outcome outcome = Assert.Single(ReferenceImport.ImportCourses([new ReferenceImport.Request(found, 2025)], courses, [], [],
-            "last-year", null, default, list));
-        Assert.Equal("ICS3U-2025", outcome.Made!.FolderName);
+        var request = new ReferenceImport.Request(found, 2025, replacing ? new ReferenceReplacer.Answer.Replace("ICS3U-2025") : null);
+        ReferenceImport.Outcome outcome = Assert.Single(ReferenceImport.ImportCourses([request], courses, [], replacing ? TheOneInTheWay : [],
+            "last-year", null, default, list, replaceWorld: AReplace(list)));
+        Assert.Equal("ICS3U-2025", outcome.Made?.FolderName);
     }
 
     /// <summary>New Reference Course… made, setup's part played by a page and its own line; ONE step, the wizard's.</summary>
@@ -840,6 +846,40 @@ public sealed class ReferenceShelfTests : IDisposable
             KeepACopy(courses, list);
             return Task.CompletedTask;
         },
+        // The three that take another's place (#826, #1002): each keeps the folder name, and so the group.
+        ["the New Course wizard replacing a course"] = (courses, list) =>
+        {
+            ACourseInAGroup(courses);
+            var settings = new Newtonsoft.Json.Linq.JObject
+            {
+                ["course_code"] = "ICS3U", ["num_sections"] = 1, ["section_numbers"] = new Newtonsoft.Json.Linq.JArray(1),
+            };
+            ReferenceCreation.Prepared prepared = ReferenceCreation.Prepare(settings, 2025, courses, ["ICS3U-2025"],
+                [new ReferenceCourse.Shelved("ICS3U", 2025, "ICS3U-2025", "g-1")], "g-1", new ReferenceReplacer.Answer.Replace("ICS3U-2025"));
+            Directory.CreateDirectory(Path.Combine(prepared.Staging, "Concepts"));
+            File.WriteAllText(Path.Combine(prepared.Staging, "Concepts", "Loops.md"), "A loop repeats work.\n");
+            ReferenceCreation.Finish(prepared, setupSucceeded: true, wasStopped: false, ReferenceCreation.PagesInstalledMarker, list, replaceWorld: AReplace(list));
+            Assert.True(File.Exists(Path.Combine(courses, "ICS3U-2025", "Concepts", "Loops.md")));
+            return Task.CompletedTask;
+        },
+        ["Import Courses for Reference... replacing a course"] = (courses, list) =>
+        {
+            ACourseInAGroup(courses);
+            Import(courses, list, replacing: true);
+            Assert.Equal("# Last year\n", File.ReadAllText(Path.Combine(courses, "ICS3U-2025", "section1", "index.md")));
+            return Task.CompletedTask;
+        },
+        ["Keep a Copy for Reference... replacing a course"] = (courses, list) =>
+        {
+            ACourseInAGroup(courses);
+            string live = Path.Combine(courses, "ICS3U");
+            Directory.CreateDirectory(Path.Combine(live, "section1"));
+            File.WriteAllText(Path.Combine(live, "course_config.json"), "{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"num_sections\": 1}");
+            File.WriteAllText(Path.Combine(live, "section1", "index.md"), "# This year\n");
+            ReferenceCopier.KeepACopyReplacing(CourseAt(live), new ReferenceReplacer.Answer.Replace("ICS3U-2025"), 2025, courses, TheOneInTheWay, AReplace(list));
+            Assert.Equal("# This year\n", File.ReadAllText(Path.Combine(courses, "ICS3U-2025", "section1", "index.md")));
+            return Task.CompletedTask;
+        },
         ["Restore from Archived (a whole course)"] = (courses, list) =>
         {
             string archive = CourseArchiver.ArchiveAndRemoveCourse(ACourseInAGroup(courses), courses, list);
@@ -867,19 +907,6 @@ public sealed class ReferenceShelfTests : IDisposable
         },
     };
 
-    /// <summary>
-    /// Whether a door this app did not have on 2026-12-23 has come, read from
-    /// the source: the wizard's lands through the shelf's own step, a replace
-    /// has a type of its own. The entry then goes, and the door is run above.
-    /// </summary>
-    private static bool ADoorHasCome(string door)
-    {
-        string models = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models");
-        if (door.Contains("replacing", StringComparison.Ordinal)) return File.Exists(Path.Combine(models, "ReferenceReplacer.cs"));
-        string creation = Path.Combine(models, "ReferenceCreation.cs");
-        return File.Exists(creation) && File.ReadAllText(creation).Contains("ReferenceShelfStore.LandAsOneStep(", StringComparison.Ordinal);
-    }
-
     [Fact]
     public async Task EveryDoorALandingCourseComesThroughWritesItsPlacement()
     {
@@ -893,14 +920,9 @@ public sealed class ReferenceShelfTests : IDisposable
             string door = theCase!["door"]!.ToString();
             string writes = theCase["writes"]!.ToString();
             NamedGapLedger.Entry? held = NamedGapLedger.Holding(NamedGapLedger.ShelfArrivalDoors, door);
-            if (!doorsHere.TryGetValue(door, out Func<string, UndoForThisProcess, Task>? comeThrough))
-            {
-                Assert.True(held is not null, $"{door}: not run here, and not held in NamedGapLedger");
-                Assert.False(ADoorHasCome(door), NamedGapLedger.ClosedMessage(held!));
-                continue;
-            }
+            Assert.True(doorsHere.TryGetValue(door, out Func<string, UndoForThisProcess, Task>? comeThrough), $"{door}: not run here");
             (string courses, UndoForThisProcess list) = ANewFolder();
-            await comeThrough(courses, list);
+            await comeThrough!(courses, list);
             run++;
             Assert.Equal(writes != "forgotten", Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
             string? placed = ReferenceShelfStore.Read(courses).Arrangement.Placements.GetValueOrDefault("ICS3U-2025");

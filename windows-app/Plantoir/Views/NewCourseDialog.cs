@@ -168,9 +168,6 @@ public sealed class NewCourseDialog : ContentDialog
     /// <summary>The group chosen, or null for "Its school year".</summary>
     private ReferenceShelf.MadeGroup? ReferenceGroup => (_referenceGroupBox.SelectedItem as ComboBoxItem)?.Tag as ReferenceShelf.MadeGroup;
 
-    private List<ReferenceCourse.Shelved> ShelvedHere =>
-        ReferenceCourse.Shelf(_window.Workspace.Courses, DateOnly.FromDateTime(DateTime.Now), _window.SidebarPane.ShelfNow().Arrangement);
-
     private ReferenceChoice OfferedChoice => ReferenceCreation.Offered(NormalizedCode,
         hasReadyMadePages: ExampleContentCatalog.HasContent(ExampleContentRoot, NormalizedCode),
         isClub: IsClub,
@@ -405,7 +402,84 @@ public sealed class NewCourseDialog : ContentDialog
     {
         _codeBox.Text = code;
         if (sections is not null) _sectionsBox.Text = sections;
-        Opened += (_, _) => _ = StartCreation();
+        CreateOnceOpened(answer: null);
+    }
+
+    /// <summary>Presses Create at the next opening, and at that one only: the wizard opens again after a question.</summary>
+    private void CreateOnceOpened(ReferenceReplacer.Answer? answer)
+    {
+        void Begin(ContentDialog sender, ContentDialogOpenedEventArgs args)
+        {
+            Opened -= Begin;
+            _ = StartCreation(answer);
+        }
+        Opened += Begin;
+    }
+
+    // ---- A reference course whose name is taken (#1002) -------------------
+
+    /// <summary>The question the wizard has closed to have asked, until it is taken.</summary>
+    private ReferenceReplacer.NameIsTaken? _questionToAsk;
+
+    /// <summary>True while the question is being put together, so a second press starts nothing beside it.</summary>
+    private bool _isPuttingTheQuestionTogether;
+
+    /// <summary>The code and the group the last refused replace was about: its sentence goes when either is another.</summary>
+    private (string Code, ReferenceShelf.Place Place)? _notReplaced;
+    private bool _saysWhyNotReplaced;
+
+    /// <summary>The question this dialog stepped aside for, once; null when it closed for good.</summary>
+    internal ReferenceReplacer.NameIsTaken? TakeTheQuestion()
+    {
+        var question = _questionToAsk;
+        _questionToAsk = null;
+        return question;
+    }
+
+    /// <summary>The answer, before the wizard is shown again: null is Stop, and it opens as it was.</summary>
+    internal void GoOnWith(ReferenceReplacer.Answer? answer)
+    {
+        if (answer is not null) CreateOnceOpened(answer);
+    }
+
+    /// <summary>What a reference course's name is judged by: its code, and the group chosen for it.</summary>
+    private (string Code, ReferenceShelf.Place Place) NameAskedFor =>
+        (CourseCodeValidator.Normalize(_codeBox.Text), ReferenceCreation.PlaceFor(ReferenceYear, ReferenceGroup));
+
+    /// <summary>
+    /// Before anything of a reference course is made: asks about a name that
+    /// is taken, and refuses a Replace that cannot be done now. True when the
+    /// course may be made; false when the wizard has stepped aside to ask, or
+    /// says why not, with Create still live.
+    /// </summary>
+    private async System.Threading.Tasks.Task<bool> TheNameIsSettled(ReferenceReplacer.Answer? answer, string coursesDirectory)
+    {
+        if (answer is ReferenceReplacer.Answer.KeepBoth) return true;
+        _isPuttingTheQuestionTogether = true;
+        try
+        {
+            var asked = NameAskedFor;
+            var taken = ReferenceCourse.NameTaken(asked.Code, asked.Place, await SidebarPane.ShelfAtThePress(coursesDirectory));
+            if (answer is null && taken is null) return true;
+            if (answer is ReferenceReplacer.Answer.Replace replace)
+            {
+                var world = SidebarPane.ReplaceWorld();
+                string? notNow = await System.Threading.Tasks.Task.Run(() => ReferenceReplacer.RefusalAtThePress(replace, taken, coursesDirectory, world));
+                if (notNow is null) return true;
+                ShowValidation(notNow);
+                (_notReplaced, _saysWhyNotReplaced) = (asked, true);
+                return false;
+            }
+            var question = await System.Threading.Tasks.Task.Run(() => ReferenceReplacer.QuestionAbout(taken!, coursesDirectory));
+            if (question is null) return true;   // gone since: nothing is in the way
+            _questionToAsk = question;
+            Hide();
+            return false;
+        }
+        finally
+        {
+            _isPuttingTheQuestionTogether = false;
+        }
     }
 
     /// <summary>Whether the panel is making a club — read by the marketing scenes to refuse a wrong picture.</summary>
@@ -477,7 +551,7 @@ public sealed class NewCourseDialog : ContentDialog
     /// courseCode.problems).
     /// </summary>
     private string? CourseCodeProblem() =>
-        ReferenceCreation.CourseCodeProblem(_codeBox.Text, CourseFolderNamesHere, MakesAReferenceCourse, ReferenceYear, ShelvedHere, ReferenceGroup);
+        ReferenceCreation.CourseCodeProblem(_codeBox.Text, CourseFolderNamesHere, MakesAReferenceCourse);
 
     /// <summary>
     /// Explain the blocker next to the field, so a greyed-out Create button is
@@ -488,6 +562,8 @@ public sealed class NewCourseDialog : ContentDialog
     {
         string? problem = CourseCodeProblem();
         _codeEntry.Show(problem);
+        // Why the course in one group was not replaced is not true of another group, or of another code.
+        if (_saysWhyNotReplaced && (!MakesAReferenceCourse || _notReplaced != NameAskedFor)) ClearValidation();
     }
 
     // ---- Form ------------------------------------------------------------
@@ -1643,8 +1719,10 @@ public sealed class NewCourseDialog : ContentDialog
         if (_creator.IsCreating) _creator.Runner.StopByUser();   // StopByUser, as OnCloseButton says why
     }
 
-    private async System.Threading.Tasks.Task StartCreation()
+    private async System.Threading.Tasks.Task StartCreation(ReferenceReplacer.Answer? answer = null)
     {
+        if (_isPuttingTheQuestionTogether) return;
+        ClearValidation();
         string code = CourseCodeValidator.Normalize(_codeBox.Text);
         if (code.Length == 0) { ShowValidation("Enter a course code."); return; }
         if (CourseCodeProblem() is { } codeProblem) { ShowValidation(codeProblem); return; }
@@ -1659,8 +1737,14 @@ public sealed class NewCourseDialog : ContentDialog
         {
             int? year = ReferenceYear;
             var configuration = BuildConfiguration(code, TypedName);
+            string? group = ReferenceGroup?.Id;
+            if (!await TheNameIsSettled(answer, Workspace.CoursesDirectory(workspacePath))) return;
             BeginProgress(ReferenceCreation.Wording["creatingTitle"]);
-            await _creator.CreateReferenceCourse(configuration, year, workspacePath, CourseFolderNamesHere, ShelvedHere, ReferenceGroup?.Id);
+            string coursesDirectory = Workspace.CoursesDirectory(workspacePath);
+            await _creator.CreateReferenceCourse(configuration, year, workspacePath,
+                ReferenceReplacer.FolderNamesOnDisk(coursesDirectory),
+                ReferenceReplacer.ShelvedOnDisk(coursesDirectory, DateOnly.FromDateTime(DateTime.Now)), group,
+                answer, SidebarPane.ReplaceWorld());
             FinishProgress();   // made or not, only Close is left
             if (_creator.PreparationProblem is { } notMade) { ShowValidation(notMade); return; }
             CreatedCourseCode = _creator.MadeReferenceFolderName;
@@ -1734,6 +1818,12 @@ public sealed class NewCourseDialog : ContentDialog
         // The work is over and nothing is left to type: Close is the default now.
         DialogButtons.EnablePrimary(this, true);
         SecondaryButtonText = "";
+    }
+
+    private void ClearValidation()
+    {
+        _saysWhyNotReplaced = false;
+        _validationText.Visibility = Visibility.Collapsed;
     }
 
     private void ShowValidation(string message)

@@ -6,7 +6,7 @@ Written 2026-12-23, not built. Branch `issue/992-1087-share-puts-back-win`. Copy
 
 ## Built
 
-- Stop question (item 1): `StopQuestionWording.ShareMessage`; `MessageForOtherPlanWork` for Stop Sharing and Change Password.
+- Stop question (item 1): `StopQuestionWording.ShareMessage`; the same sentence for Stop Sharing and Change Password since #1153.
 - Quit (item 6, and the words of item 7): `QuitConfirmation.UnderWay` holds names; a row for each kind when two or more run; the trail names every kind. One thing alone now has the contract's title and, for a deploy, its sentence; Windows said "A deploy is still going". The preview's and the copy's sentences are as they were.
 - `FactsQuestion.cs` and `FactsQuestionDialog.cs` are byte for byte those of `issue/1002-f-questions-on-the-sheet-win`. **When that branch merges:** show the quit dialog through its `DialogButtons.ShowAsync`, add `MainWindow.xaml.cs` = 1 to `AskedWithFacts`, and keep one comment in each scan list.
 - HIG read live: Alerts ("avoid overly long titles that wrap to more than two lines"; "Append a custom view if it's necessary to provide additional information").
@@ -25,5 +25,6 @@ From the review of the Mac half (R-992, 2026-12-23), fixed there at 6563af1f1 (`
 3. **A share never proved and put back says so in its dialog**: `words.putBackAfterStopping`, not "Something went wrong" (the failure explainer lifts it). When the website builder could not be used, the not-put-back dialog leaves out `notPutBackAdvice` and shows the builder's own words. A later try after a failed one is recorded only if it succeeds.
 4. Quit Anyway ends the whole process tree first, then runs `--put-back --cancelled --do-not-wait` outside it, before the app closes; never at a sign-out.
 5. Two rows have long labels ("Changing the password for the unit plans of 2 courses"): the label column of `FactsQuestionDialog` does not wrap, so look at it.
+6. **A copy that refuses the secure handshake** (`watchedAddresses`, `handshakeRefused`, 2026-12-24) is closed only when stopping, only for a copy, only when Cloudflare's service answers 404 about the project in the same turn (its record is not enough), and only when the marker's `createdOn` is 150 s past. A `createdOn` that is missing or cannot be read is never old enough. `share_plan.py` has it already and writes `createdOn`; the app's own look must do the same (`lookAgain.cases`; every look there begins at `looksAt`). Count only the server's own TLS alert `handshake_failure`, never a certificate, a reset or a cut connection.
 
 `deploy.ps1` is unchanged, so `verify-deploy.ps1` gains no leg until #824.

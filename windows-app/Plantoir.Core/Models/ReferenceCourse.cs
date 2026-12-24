@@ -201,18 +201,40 @@ public static class ReferenceCourse
     public static string? ShelfTrouble(string code, ReferenceShelf.Place place, string groupTitle, IEnumerable<Shelved> shelf, string? ignoringFolder = null)
     {
         string wanted = CourseCodeValidator.Normalize(code);
-        if (wanted.Length == 0) return null;
-        bool clash = shelf.Any(existing =>
-            !(ignoringFolder is not null && string.Equals(existing.FolderName, ignoringFolder, StringComparison.OrdinalIgnoreCase))
-            && (existing.MadeGroupId is { } id ? new ReferenceShelf.Place.Made(id) : ReferenceShelf.Place.ForYear(existing.SchoolYear)) == place
-            && CourseCodeValidator.Normalize(existing.ShownCode) == wanted);
-        if (!clash) return null;
+        if (CourseInTheWay(code, place, shelf, ignoringFolder) is null) return null;
         return place switch
         {
             ReferenceShelf.Place.Year year => CodeAlreadyInThatYear(wanted, SchoolYear.Label(year.StartingYear)),
             ReferenceShelf.Place.Made => CodeAlreadyInThatGroup(wanted, groupTitle),
             _ => CodeAlreadyWithNoYear(wanted),
         };
+    }
+
+    /// <summary>The course on the shelf that has the name <paramref name="code"/> in that group, or null: the one <see cref="ShelfTrouble(string, ReferenceShelf.Place, string, IEnumerable{Shelved}, string?)"/> refuses because of, and the one a Replace replaces.</summary>
+    public static Shelved? CourseInTheWay(string code, ReferenceShelf.Place place, IEnumerable<Shelved> shelf, string? ignoringFolder = null)
+    {
+        string wanted = CourseCodeValidator.Normalize(code);
+        if (wanted.Length == 0) return null;
+        return shelf.FirstOrDefault(existing =>
+            !(ignoringFolder is not null && string.Equals(existing.FolderName, ignoringFolder, StringComparison.OrdinalIgnoreCase))
+            && (existing.MadeGroupId is { } id ? new ReferenceShelf.Place.Made(id) : ReferenceShelf.Place.ForYear(existing.SchoolYear)) == place
+            && CourseCodeValidator.Normalize(existing.ShownCode) == wanted);
+    }
+
+    /// <summary>A name a course being brought in would take: the folder of the course that has it, and the name Keep Both gives the new one ("ICS3U 2").</summary>
+    public sealed record TakenName(string FolderName, string KeepBothAdds);
+
+    /// <summary>
+    /// What a door asks about when its own button is pressed
+    /// (<c>replacing.question</c>, #1002), or null when nothing is asked. A
+    /// row in an import of several courses is never asked about: it keeps the
+    /// rule's sentence.
+    /// </summary>
+    public static TakenName? NameTaken(string code, ReferenceShelf.Place place, IReadOnlyCollection<Shelved> shelf, int rowsInTheSheet = 1)
+    {
+        if (rowsInTheSheet != 1 || CourseInTheWay(code, place, shelf) is not { } inTheWay) return null;
+        return new TakenName(inTheWay.FolderName,
+            ShownName(CourseCodeValidator.Normalize(code), CopyNumberForAnArrival(code, place, shelf)));
     }
 
     /// <summary>

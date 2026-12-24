@@ -31,26 +31,28 @@ final class FactsQuestionTests: XCTestCase {
         return condition()
     }
 
-    /// The question as Replace It… asks it, with a backup name as long as a
+    /// The question about a name that is taken, with a backup name as long as a
     /// real one gets.
     static func replaceQuestion(folder: String, date: String?) -> FactsQuestion {
         return FactsQuestion(
             title: ReferenceReplaceWording.title(course: "ICS3U", group: "2025–26"),
             message: ReferenceReplaceWording.message,
             rows: ReferenceReplaceWording.rows(
-                sections: "3 sections", pages: "140 pages", date: date, folder: folder
+                sections: "3 sections", pages: "140 pages", date: date, folder: folder, keepBothAdds: "ICS3U 2"
             ),
             action: ReferenceReplaceWording.confirmButton,
-            cancel: ReferenceReplaceWording.cancelButton
+            cancel: ReferenceReplaceWording.stopButton,
+            otherAction: ReferenceReplaceWording.keepBothButton,
+            otherActionLeads: true
         )
     }
 
     /// Every question the app shows in this sheet, with long facts too.
     static func everyQuestion() throws -> [(String, FactsQuestion)] {
         return try QuestionRowsContractTests.fiveQuestions() + [
-            ("Replace It…", replaceQuestion(folder: "ICS3U-2025", date: "12 November 2026")),
-            ("Replace It…, no date", replaceQuestion(folder: "ICS3U-2025", date: nil)),
-            ("Replace It…, a long folder", replaceQuestion(folder: "SPH4U-Physics-Section-Two-2025-26", date: "12 November 2026")),
+            ("The name is taken", replaceQuestion(folder: "ICS3U-2025", date: "12 November 2026")),
+            ("The name is taken, no date", replaceQuestion(folder: "ICS3U-2025", date: nil)),
+            ("The name is taken, a long folder", replaceQuestion(folder: "SPH4U-Physics-Section-Two-2025-26", date: "12 November 2026")),
             ("Share without a password", PlanSharing.warningQuestion(shared: 3, heldBack: 1, keysInShared: 2)),
             ("After Change Password", PlanSharing.newPasswordQuestion(earlierYearShared: true)),
         ]
@@ -371,7 +373,7 @@ final class FactsQuestionTests: XCTestCase {
                 .appendingPathComponent("QuartzTeachers/Views/ReferenceShelfHeading.swift"),
             encoding: .utf8
         )
-        XCTAssertEqual(source.components(separatedBy: "ReferenceShelfHeadingMenu()").count - 1, 2, "the button and the right-click draw one list")
+        XCTAssertEqual(source.components(separatedBy: "ReferenceShelfHeadingMenu(isTheRightClickMenu:").count - 1, 2, "the button and the right-click draw one list")
         let heading: String = String(source[source.startIndex..<(source.range(of: "struct ReferenceShelfHeadingMenu")?.lowerBound ?? source.endIndex)])
         XCTAssertNil(heading.range(of: ".disabled("), "the button itself is never disabled")
         XCTAssertNotNil(heading.range(of: ".accessibilityLabel(ReferenceGroupWording.headingMenuLabel)"))

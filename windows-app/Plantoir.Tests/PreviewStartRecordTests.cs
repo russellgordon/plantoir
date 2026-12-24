@@ -502,7 +502,13 @@ public class PreviewStartRecordTests : IDisposable
     public void TheWaitEndsARunThatNeverStartedAndTheRepairCarriesItsPress()
     {
         string code = ViewSource();
-        Assert.Contains("PreviewStarts.HowTheRunStands(", Body(code, "private async Task WaitForPreviewServer("));
+        // How the wait knows is PreviewLandedLineTests' (ARunThatNeverStartedEndsTheWait).
+        string wait = Body(code, "private async Task WaitForPreviewServer(");
+        int couldNotStart = wait.IndexOf("case PreviewWait.Ending.CouldNotStart:", StringComparison.Ordinal);
+        int handsBack = wait.IndexOf("AbandonWait();", Math.Max(0, couldNotStart), StringComparison.Ordinal);
+        int says = wait.IndexOf("await SayThePreviewCouldNotStart(", Math.Max(0, couldNotStart), StringComparison.Ordinal);
+        Assert.True(couldNotStart > 0 && handsBack > couldNotStart && says > handsBack,
+                    "a run that never started must hand back what it holds, then say why");
         string repair = Body(code, "private async Task PreviewAgainAfterRepairAsync(");
         int press = repair.IndexOf("PreviewAgainPresses.Shared.Press(", StringComparison.Ordinal);
         int firstAwait = repair.IndexOf("await ", StringComparison.Ordinal);

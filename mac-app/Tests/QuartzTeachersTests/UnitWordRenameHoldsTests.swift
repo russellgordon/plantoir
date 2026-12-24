@@ -138,12 +138,8 @@ final class UnitWordRenameHoldsTests: XCTestCase {
         workspace.selection = SidebarSelection.course("ICS3U")
         XCTAssertEqual(workspace.renameIsUnavailableReason, reason, "Course ▸ Rename")
         XCTAssertTrue(workspace.longChangeIsUnderWay("ICS3U"), "Copy a Page, Preview, Deploy, the Section menu")
-        XCTAssertEqual(
-            SidebarView.whyTheStartOfYearGroupWaits(
-                renaming: false, renamingTheUnitWord: workspace.isRenamingItsUnitWord("ICS3U"), deploying: false
-            ),
-            reason
-        )
+        XCTAssertTrue(workspace.startOfYearGroupWaits("ICS3U"), "Get Ready, in either menu")
+        XCTAssertTrue(workspace.sectionFunctionsWait("ICS3U", section: 1), "Publish Pages… and the rest, on a section's row")
         XCTAssertEqual(
             SectionDetailView.greyedReason(
                 folderReadinessReason: nil, renamingAFolder: false,

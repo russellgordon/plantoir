@@ -101,31 +101,34 @@ public class PreviewAppearanceTests
     {
         // Twenty minutes into a first build, still printing, no server line yet.
         Assert.Equal(PreviewReachability.Step.KeepWaiting,
-            PreviewReachability.NextStep(false, null, null, T0.AddMinutes(20), T0.AddMinutes(20)));
+            PreviewReachability.NextStep(false, true, false, null, null, T0.AddMinutes(20), null, T0.AddMinutes(20)));
+        Assert.Equal(PreviewReachability.Step.KeepWaiting,
+            PreviewReachability.NextStep(false, true, false, Address, null, T0, null, T0.AddMinutes(20)));
+        // The site has landed and does not answer: asked again for 44 s of
+        // quiet, once more at 45, then given up.
         Assert.Equal(PreviewReachability.Step.TryTheAddress,
-            PreviewReachability.NextStep(false, Address, null, T0, T0.AddMinutes(20)));
-        // Server line, then 44 s of quiet: still trying. 45: give up.
+            PreviewReachability.NextStep(false, true, true, Address, T0, T0, T0.AddSeconds(43), T0.AddSeconds(44)));
         Assert.Equal(PreviewReachability.Step.TryTheAddress,
-            PreviewReachability.NextStep(false, Address, T0, T0, T0.AddSeconds(44)));
+            PreviewReachability.NextStep(false, true, true, Address, T0, T0, T0.AddSeconds(44), T0.AddSeconds(45)));
         Assert.Equal(PreviewReachability.Step.GiveUpSilence,
-            PreviewReachability.NextStep(false, Address, T0, T0, T0.AddSeconds(45)));
+            PreviewReachability.NextStep(false, true, true, Address, T0, T0, T0.AddSeconds(45), T0.AddSeconds(46)));
         // Output after the server line restarts the clock.
         Assert.Equal(PreviewReachability.Step.TryTheAddress,
-            PreviewReachability.NextStep(false, Address, T0, T0.AddSeconds(30), T0.AddSeconds(70)));
+            PreviewReachability.NextStep(false, true, true, Address, T0, T0.AddSeconds(30), T0.AddSeconds(69), T0.AddSeconds(70)));
     }
 
     [Fact]
     public void AServerWithNoAddressStopsAtOnceAndNothingIsGuessed() =>
         Assert.Equal(PreviewReachability.Step.GiveUpNoAddress,
-            PreviewReachability.NextStep(false, null, T0, T0, T0));
+            PreviewReachability.NextStep(false, true, false, null, T0, T0, null, T0));
 
     [Fact]
     public void APreviewTheTeacherStoppedIsLeftWithoutAWord()
     {
         Assert.Equal(PreviewReachability.Step.LeaveIt,
-            PreviewReachability.NextStep(true, null, T0, T0, T0.AddMinutes(5)));
+            PreviewReachability.NextStep(true, true, false, null, T0, T0, null, T0.AddMinutes(5)));
         Assert.Equal(PreviewReachability.Step.LeaveIt,
-            PreviewReachability.NextStep(true, Address, T0, T0, T0.AddMinutes(5)));
+            PreviewReachability.NextStep(true, true, true, Address, T0, T0, null, T0.AddMinutes(5)));
     }
 
     [Fact]

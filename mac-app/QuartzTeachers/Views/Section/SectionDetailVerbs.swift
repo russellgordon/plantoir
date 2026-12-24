@@ -88,8 +88,8 @@ extension SectionDetailView {
 
     /// Whether `item` may run now — asked again at the click, because the
     /// menu may have been drawn before something started (`MenuRoute`'s
-    /// rule), and the context menu asks only
-    /// whether the course is being deployed (#1152).
+    /// rule), the context menu included, which leaves the functions out by
+    /// the same answer (`WorkspaceModel.sectionFunctionsWait`, #1014).
     ///
     /// `afterTheDates` is the one call made as a sheet closes — the class
     /// dates, written down, running the function they were asked for — when
@@ -97,11 +97,7 @@ extension SectionDetailView {
     /// (`sheetIsUp` follows AppKit's own notification), so that one flag is
     /// not asked; everything else is.
     func verbMayRunNow(_ item: SubjectMenuRules.Item, afterTheDates: Bool = false) -> Bool {
-        if verbIsRunningHere || workspace.isBeingCopied(course.code) || workspace.longChangeIsUnderWay(course.code) {
-            return false
-        }
-        // Nor while an Undo or Redo is moving this section (#899 u7-12b).
-        if workspace.isBeingUndone(course.code, section: sectionNumber) {
+        if workspace.sectionIsHeld(course.code, section: sectionNumber) {
             return false
         }
         if verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp || deployRefusal != nil {

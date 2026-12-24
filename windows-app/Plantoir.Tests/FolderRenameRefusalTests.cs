@@ -32,7 +32,11 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenRenameCourseDialog(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async Task OpenAddSectionDialog(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task Remove(", One, "new ContentDialog"),
-        ("Plantoir/Views/SidebarPane.xaml.cs", "AskWhichRestore(BackupItem item)", "CourseRestorer.WholeCourseRefusalFactsNow(", "new ContentDialog"),
+        // Both of its questions are made by the shared FactsQuestionDialog; the zip is read for the first of them
+        // only once the refusal has been asked.
+        ("Plantoir/Views/SidebarPane.xaml.cs", "AskWhichRestore(BackupItem item)", "CourseRestorer.WholeCourseRefusalFactsNow(", "FactsQuestionDialog.Make("),
+        ("Plantoir/Views/SidebarPane.xaml.cs", "AskWhichRestore(BackupItem item)", "CourseRestorer.WholeCourseRefusalFactsNow(", "await ShowDialogSafelyAsync("),
+        ("Plantoir/Views/SidebarPane.xaml.cs", "AskWhichRestore(BackupItem item)", "CourseRestorer.WholeCourseRefusalFactsNow(", "await FactsOfBackup("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async Task RestoreOneSection(", One, "IsPreviewingOrPublishing("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "public async void RestoreArchived(ArchivedItem item)", One, "CourseRestorer.Restore("),
         ("Plantoir/Views/SidebarPane.xaml.cs", "private async void AskWhenToDeploy(", One, "new CalendarDatePicker"),

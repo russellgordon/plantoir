@@ -1016,6 +1016,8 @@ public class ContractTests
             ["teacherSurname"] = CredentialRequests.TeacherSurname,
             ["siteName"] = CredentialRequests.SiteName,
             ["siteNameConflict"] = CredentialRequests.SiteNameConflict,
+            ["unitPlanUsername"] = CredentialRequests.UnitPlanUsername,
+            ["unitPlanPassword"] = CredentialRequests.UnitPlanPassword,
         };
 
         // A request this app does not have yet (#709's unit-plan username and
@@ -1066,7 +1068,7 @@ public class ContractTests
             // found 2026-09-07 while writing the hand-driven procedure for the
             // new-site dialog, which told the checker not to eyeball it
             // "because the contract pins it". It did not. It does now.
-            Assert.Equal(req["explanation"]!.ToString(), codeReq.Explanation);
+            Assert.Equal(MachineWord.Fill(req["explanation"]!.ToString()), codeReq.Explanation);
             Assert.Equal(expectSteps, codeReq.Steps);
         }
         Assert.Equal(NamedGapLedger.All.Count(entry => entry.Area == NamedGapLedger.CredentialRequestsSaidDifferently), saidDifferently);
@@ -1721,25 +1723,5 @@ public class ContractTests
         var wording = ContractLoader.LoadJson("shared-rules.json")["referenceCourses"]!["wording"]!.AsObject();
         Assert.False(wording.ContainsKey("copyAlreadyBeingMade"), "the contract still names copyAlreadyBeingMade");
         Assert.False(ReferenceCourse.Wording.ContainsKey("copyAlreadyBeingMade"), "Windows still says copyAlreadyBeingMade");
-    }
-
-    /// <summary>
-    /// #912 night-5w rider (pm round 6 Q1): the mac's second-Replace sentence,
-    /// <c>referenceCourses.replacing.wording.alreadyBeingReplaced</c>, has no
-    /// Windows door (Windows has no Replace It… yet), so it is held by name
-    /// under Replace It…'s own issue, #826, while the contract still names it.
-    /// </summary>
-    [Fact]
-    public void SharedRules_AlreadyBeingReplaced_IsHeldForReplace()
-    {
-        var replacing = ContractLoader.LoadJson("shared-rules.json")["referenceCourses"]!["replacing"]!["wording"]!.AsObject();
-        Assert.True(replacing.ContainsKey("alreadyBeingReplaced"));
-        var held = NamedGapLedger.Holding(NamedGapLedger.ReplaceWording, "alreadyBeingReplaced");
-        Assert.NotNull(held);
-        Assert.Equal(826, held!.Issue);
-        var keys = new List<string>();
-        foreach (var pair in replacing)
-            keys.Add(pair.Key);
-        NamedGapLedger.StillNamed(NamedGapLedger.ReplaceWording, keys);
     }
 }

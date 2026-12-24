@@ -105,6 +105,7 @@ final class CoverageRefreshInThePageTests: XCTestCase {
         printf '<p>site %s</p>' "$runs" > "$out/public/index.html"
         echo "Launching Quartz preview"
         echo "Started a Quartz server"
+        echo "PLANTOIR_SITE_LANDED: {\\"course\\":\\"$1\\",\\"section\\":$2}"
         exec /usr/bin/python3 -m http.server "$port" --bind 127.0.0.1 --directory "$out/public"
         """
 

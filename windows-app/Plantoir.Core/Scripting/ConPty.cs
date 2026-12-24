@@ -84,22 +84,26 @@ public sealed class ConPtyProcess : IDisposable
     public static ConPtyProcess Start(string commandLine, string workingDirectory,
                                       short columns = 400, short rows = 30,
                                       IReadOnlyDictionary<string, string>? extraEnvironment = null) =>
-        Start(commandLine, workingDirectory, columns, rows, extraEnvironment, keepTheWritingEndForTests: false);
+        Start(commandLine, workingDirectory, columns, rows, extraEnvironment, keepTheWritingEndForTests: false, holdsItsTree: false);
 
     /// <summary>
     /// The same, and a test can keep the output pipe's writing end open, as a
     /// program that inherited it by accident does (#1100): the reader then
     /// never comes to the end of the stream until
-    /// <see cref="LetGoOfTheWritingEndForTests"/>.
+    /// <see cref="LetGoOfTheWritingEndForTests"/>. With
+    /// <paramref name="holdsItsTree"/> the program and all it starts are ended
+    /// together (<see cref="LauncherTree"/>).
     /// </summary>
     internal static ConPtyProcess Start(string commandLine, string workingDirectory, short columns, short rows,
-                                        IReadOnlyDictionary<string, string>? extraEnvironment, bool keepTheWritingEndForTests)
+                                        IReadOnlyDictionary<string, string>? extraEnvironment, bool keepTheWritingEndForTests,
+                                        bool holdsItsTree)
     {
         // Everything opened below, given back if the launch is refused (#930):
         // nothing will ever read this terminal.
         SafeFileHandle? inputRead = null, inputWrite = null, outputRead = null, outputWrite = null;
         nint pseudoConsole = nint.Zero, attributeList = nint.Zero;
         bool attributeListIsReady = false;
+        LauncherTree? tree = null;
         void GiveEverythingBack()
         {
             // The pipes first: closing a pseudo console can wait for its
@@ -111,6 +115,7 @@ public sealed class ConPtyProcess : IDisposable
             if (pseudoConsole != nint.Zero) ClosePseudoConsole(pseudoConsole);
             if (attributeListIsReady) DeleteProcThreadAttributeList(attributeList);
             if (attributeList != nint.Zero) Marshal.FreeHGlobal(attributeList);
+            tree?.Dispose();
         }
         try
         {
@@ -128,16 +133,29 @@ public sealed class ConPtyProcess : IDisposable
             inputRead.Dispose();
             if (!keepTheWritingEndForTests) outputWrite.Dispose();
 
-            // Attribute list carrying the pseudo console handle.
+            // Attribute list carrying the pseudo console handle, and the job
+            // the program starts in when its tree is held.
+            int attributes = holdsItsTree ? 2 : 1;
             nint attributeListSize = nint.Zero;
-            InitializeProcThreadAttributeList(nint.Zero, 1, 0, ref attributeListSize);
-            attributeList = Marshal.AllocHGlobal(attributeListSize);
-            if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeListSize))
+            InitializeProcThreadAttributeList(nint.Zero, attributes, 0, ref attributeListSize);
+            // One handle more at the end: the list only points at the job's,
+            // which must stay there for as long as the list does.
+            int jobAt = (int)attributeListSize;
+            attributeList = Marshal.AllocHGlobal(jobAt + nint.Size);
+            if (!InitializeProcThreadAttributeList(attributeList, attributes, 0, ref attributeListSize))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "InitializeProcThreadAttributeList");
             attributeListIsReady = true;
             if (!UpdateProcThreadAttribute(attributeList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
                                            pseudoConsole, nint.Size, nint.Zero, nint.Zero))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "UpdateProcThreadAttribute");
+            if (holdsItsTree)
+            {
+                tree = new LauncherTree();
+                Marshal.WriteIntPtr(attributeList, jobAt, tree.HandleForTheStart);
+                if (!UpdateProcThreadAttribute(attributeList, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST,
+                                               attributeList + jobAt, nint.Size, nint.Zero, nint.Zero))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "UpdateProcThreadAttribute (job)");
+            }
 
             var startupInfo = new STARTUPINFOEX();
             startupInfo.StartupInfo.cb = Marshal.SizeOf<STARTUPINFOEX>();
@@ -188,6 +206,7 @@ public sealed class ConPtyProcess : IDisposable
                                      attributeList, processInfo.dwProcessId)
             {
                 _writingEndForTests = keepTheWritingEndForTests ? outputWrite : null,
+                _tree = tree,
             };
         }
         catch
@@ -254,9 +273,35 @@ public sealed class ConPtyProcess : IDisposable
     public bool WaitForExit(int milliseconds) =>
         WaitForSingleObject(_processHandle, (uint)milliseconds) == 0;
 
+    /// <summary>The program and all it started, when its start asked for them to be held together.</summary>
+    private LauncherTree? _tree;
+
+    /// <summary>
+    /// Ends whatever the program has left behind and waits until it is gone
+    /// (#992): asked once the program itself has ended. Nothing at all when its
+    /// tree is not held. <see cref="NothingIsLeft"/> is the answer.
+    /// </summary>
+    internal void EndWhatIsLeft()
+    {
+        if (_tree is { } tree) _somethingIsLeft = !(EndsItsTreeForTests ?? tree.EndAndWait)();
+    }
+
+    /// <summary>Whether every program of the tree had gone when it was last asked; from any thread.</summary>
+    internal bool NothingIsLeft => !_somethingIsLeft;
+
+    private volatile bool _somethingIsLeft;
+
+    /// <summary>What a tree that would not end answers.</summary>
+    internal volatile Func<bool>? EndsItsTreeForTests;
+
     /// <summary>Terminates the child process tree (the script and its docker/wsl children).</summary>
     public void Kill()
     {
+        if (_tree is { } tree)
+        {
+            tree.End();
+            return;
+        }
         try
         {
             // Kill descendants first — powershell.exe's children (wsl.exe) would
@@ -302,6 +347,7 @@ public sealed class ConPtyProcess : IDisposable
         }
         CloseHandle(_threadHandle);
         CloseHandle(_processHandle);
+        _tree?.Dispose();
     }
 
     private const uint EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
@@ -311,6 +357,7 @@ public sealed class ConPtyProcess : IDisposable
     private const int STD_OUTPUT_HANDLE = -11;
     private const int STD_ERROR_HANDLE = -12;
     private static readonly nint PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE = 0x00020016;
+    private static readonly nint PROC_THREAD_ATTRIBUTE_JOB_LIST = 0x0002000D;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct COORD { public short X; public short Y; }

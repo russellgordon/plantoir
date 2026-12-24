@@ -141,9 +141,43 @@ public static class CredentialRequests
             "Use only lowercase letters, numbers, and hyphens."
         ]);
 
+    /// <summary>A protected share's username (#709, #824): the contract's words, with this computer's name filled in.</summary>
+    public static readonly CredentialRequest UnitPlanUsername = new(
+        Name: "unitPlanUsername",
+        Title: "Choose a Username for These Plans",
+        Explanation: $"Colleagues will be asked for this username and a password before the unit plans open. Choose ones made for them, not the password to your own accounts. Plantoir keeps them securely on this {Plantoir.Core.Models.MachineWord.Name}, so you are asked once.",
+        FieldLabel: "Username",
+        IsSecret: false,
+        LinkAddress: "",
+        LinkTitle: "",
+        Steps:
+        [
+            "Type a username of 1 to 32 letters, digits, dots, dashes or underscores.",
+            "Give it, and the password you choose next, to the colleagues you plan with."
+        ]);
+
+    /// <summary>A protected share's password. Sent exactly as typed, never trimmed.</summary>
+    public static readonly CredentialRequest UnitPlanPassword = new(
+        Name: "unitPlanPassword",
+        Title: "Choose a Password for These Plans",
+        Explanation: "Colleagues type this password with the username before the unit plans open. Choose one made for them, 8 to 64 characters, not the password to your own accounts.",
+        FieldLabel: "Password",
+        IsSecret: true,
+        LinkAddress: "",
+        LinkTitle: "",
+        Steps:
+        [
+            "Type a password of 8 to 64 letters, digits, spaces or symbols.",
+            "Keep a copy somewhere safe to give to colleagues: Plantoir does not show it again."
+        ]);
+
     public static CredentialRequest? MatchPrompt(string prompt)
     {
         string lower = prompt.ToLowerInvariant();
+        if (lower.Contains("choose a username"))
+            return UnitPlanUsername;
+        if (lower.Contains("choose a password"))
+            return UnitPlanPassword;
         if (lower.Contains("last name") || lower.Contains("surname"))
             return TeacherSurname;
         if (lower.Contains("choose a different netlify site name") || lower.Contains("different netlify site name"))

@@ -617,7 +617,7 @@ public static partial class CourseArchiver
         return new JsonObject { ["size"] = identity.Size, ["fileNumber"] = identity.FileNumber, ["modified"] = identity.Modified };
     }
 
-    private static JsonObject HeldBy(string workingFolder, string archivePath, string inZip, HeldBeside held)
+    internal static JsonObject HeldBy(string workingFolder, string archivePath, string inZip, HeldBeside held)
     {
         var heldBy = new JsonObject
         {

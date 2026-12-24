@@ -23,6 +23,9 @@
     <ProjectReference Include="..\Plantoir.Mcp\Plantoir.Mcp.csproj" />
     <!-- #911: built with the tests so RestoreKillTests can launch it; none of its output is referenced. -->
     <ProjectReference Include="..\Plantoir.RestoreHarness\Plantoir.RestoreHarness.csproj" ReferenceOutputAssembly="false" />
+    <!-- #801: built, not referenced. GuardedSiteTests runs it, so the app's own GuardedSite.cs is measured on the real WebView2. -->
+    <ProjectReference Include="..\Plantoir.GuardProbe\Plantoir.GuardProbe.csproj"
+                      ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
   <ItemGroup>

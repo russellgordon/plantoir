@@ -199,9 +199,6 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.importing.wording</c>, by key: missing here or said differently (<c>ReferenceImportTests.EverySentenceIsTheContracts</c>).</summary>
     internal const string ImportWording = "shared-rules.json → referenceCourses.importing.wording";
 
-    /// <summary><c>shared-rules.json</c> → <c>referenceCourses.replacing.wording</c>, by key: a sentence of Replace It…, which Windows does not have yet (<c>ContractTests.SharedRules_AlreadyBeingReplaced_IsHeldForReplace</c>).</summary>
-    internal const string ReplaceWording = "shared-rules.json → referenceCourses.replacing.wording";
-
     /// <summary><c>shared-rules.json</c> → <c>startOfYear.wording</c>, by key: a sentence the Get Ready sheet does not say yet (#899's restore offer).</summary>
     internal const string StartOfYearSheetWording = "shared-rules.json → startOfYear.wording";
 
@@ -498,9 +495,6 @@ internal static class NamedGapLedger
     internal const string UndoHeldByCases = "shared-rules.json → undo.heldByCases";
     internal const string UndoReplaceContentsCases = "shared-rules.json → undo.replaceContentsCases";
 
-    /// <summary><c>shared-rules.json</c> → <c>undo.replacementPairCases</c>, by case <c>name</c>: the mac's u7-7a replacement pair (a removeTree then a createTree at one path, judged and moved as one). Windows' reader still reads two ops at one path as an unreadable step, so every row is held.</summary>
-    internal const string UndoReplacementPairCases = "shared-rules.json → undo.replacementPairCases";
-
     /// <summary><c>shared-rules.json</c> → <c>undo.reachCases</c>, by case <c>name</c>: the mac's u7-18, where a step's working folder is looked for (its own path first, then the ONE File ▸ Open Recent folder carrying its id). Windows' copy (#949 E8) looks in both places; the one row still held is named with its reason below.</summary>
     internal const string UndoReachCases = "shared-rules.json → undo.reachCases";
 
@@ -594,11 +588,7 @@ internal static class NamedGapLedger
     // brought, each owned by the open `windows` issue that builds it later in
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
-    private const string Reason801 = "the course's Planning tab, its unit plans and Plan a Unit are #801's piece of v2.0.0, not built here yet";
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
-    private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
-    private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
-    private const string Reason826 = "replacing a reference course is #826's piece of v2.0.0, not built here yet";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
@@ -617,12 +607,12 @@ internal static class NamedGapLedger
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
     // the Windows copy of U4c
     // The Windows copy of the mac's #899 u7-22: a change refused because another is still being made.
-    private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Win-36 (2026-12-16) says every sentence whose action makes an Undo step on Windows today (addSection, unitWord, both restores and their trail lines, renameCourse, copyPage, newCourse, timetable, renameFolder, saveCourseSettings, redateClasses, makeRoomForClasses; and addClass since #949 E7); removeCourse and removeSection since #949 S2 (the S2b review), and Restore from Archive's restoreCourse and restoreSection since S3, deployLaterSet and deployLaterCancelled since #949 S6 (Schedule Deploy and Remove Scheduled Deploy make their step); replaceReferenceCourse is said once Windows has Replace Reference Course (#826), so the member stays held";
+    private const string Reason899U7_22 = "the mac's u7-22 for #899 (2026-12-15; Win-36 copies it): an action refused because the Undo list is held by another change to the course (the list's lock held, or a step left part way to settle first) says its own first paragraph from undo.wording.refusedForAnotherChange, names filled in, ending with endingForTheCourse when a step of the same course is left part way and with endingWhenTheListIsBusy when the list's lock is held (it covers every course, so no course is named; whenTheListIsBusy), then waitAMoment as a second short paragraph (Round 15 rulings 2 and 3, Round 18), and a restore refused for that reason writes restoreCourseTrailLine or restoreSectionTrailLine, or their WhenTheListIsBusy forms, to the activity trail; Win-36 (2026-12-16) says every sentence whose action makes an Undo step on Windows today (addSection, unitWord, both restores and their trail lines, renameCourse, copyPage, newCourse, timetable, renameFolder, saveCourseSettings, redateClasses, makeRoomForClasses; and addClass since #949 E7); removeCourse and removeSection since #949 S2 (the S2b review), and Restore from Archive's restoreCourse and restoreSection since S3, deployLaterSet and deployLaterCancelled since #949 S6 (Schedule Deploy and Remove Scheduled Deploy make their step); and replaceReferenceCourse since #826; the member stays held here because RefusedForAnotherChangeTests replays it, not the wording table";
 
     // the Windows copy of u7-18
     private const string Reason949E8 = "#949 E8 (2026-12-17): Windows keeps a path for each Open Recent entry, not a bookmark, so a folder moved after it was last opened is not followed; the teacher reopens the folder at its new place, which puts it in Open Recent, and then its steps are found by u7-18's rule (UndoReach)";
 
-    private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them; and the mac's u7-7a (2026-12-15): a REPLACEMENT PAIR, a removeTree immediately followed by a createTree at the very same path, is one place judged and moved as one (file-formats.json -> undoJournal.opKinds.wholeOps, the second exception; undo.replacementPairCases): after when the place holds the createTree's folder, before when it holds the removeTree's, changed since otherwise; undone by taking the folder there out first and renaming the other in, redone the mirror, the folder taken out deleted only once both are in; recovery puts a folder set aside back into a free place, and deletes it when the place already holds the folder the work was moving to; Windows' copy reads the pair, judges, moves and recovers it the same way and replays these rows; until then its reader treats two ops at one path as an unreadable step";
+    private const string Reason899U4c = "the mac's U4c for #899 (2026-12-11): New Course and the reference courses as Undo steps; a course's own folder (a createTree at courses/<name>, read from the op's path alone) is listed without .merged_output at its top, the site a build makes there, which goes with the folder when it is taken out; a change to a file of the working folder that belongs to no course (courses/.internal/reference-shelf.json, the Reference Courses shelf's arrangement) is one step with no course, no section and no holds, recorded, read back, undone and redone like any other (file-formats.json -> undoJournal.stepKeys.holds), and New Group, Rename Group, Move to Group, Remove Group and Start the Groups Again are each one such step, the last a moves step; a reference course made in the New Course wizard lands as one course step holding the take-in and the shelf's arrival together (U4c-9); New Course and Install Example Course land as one course step holding the take-in (U4c-7), and Keep a Copy for Reference as one course step holding the take-in and the shelf's arrival together (U4c-10), and Import for Reference lands each course it brings in as its own such step, in the order they landed (U4c-11); Windows' copy of U4c builds them and teaches this replay the call changeTheShelfWithNoCourse and the keys place, recordedTree, theShelfAfterEachCall and theShelfStepCarries (documentation 12); until it lands this replay does not know them; and the mac's u7-7a (2026-12-15): a REPLACEMENT PAIR, a removeTree immediately followed by a createTree at the very same path, is one place judged and moved as one (file-formats.json -> undoJournal.opKinds.wholeOps, the second exception; undo.replacementPairCases): after when the place holds the createTree's folder, before when it holds the removeTree's, changed since otherwise; undone by taking the folder there out first and renaming the other in, redone the mirror, the folder taken out deleted only once both are in; recovery puts a folder set aside back into a free place, and deletes it when the place already holds the folder the work was moving to; built on Windows with #826 (UndoReplacementPair.cs), every row replayed";
     // the Windows copy of U5
 
     /// <summary>
@@ -652,16 +642,10 @@ internal static class NamedGapLedger
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).
-        Owed(ActivityTrailEvents, 826, V200, Reason826,
-             "reference course replaced", "reference course could not be replaced", "unfinished replace of a reference course put right"),
-        Owed(ActivityTrailEvents, 801, V200, Reason801, "looked at a course's unit plans", "asked an assistant to plan a unit"),
-        Owed(ActivityTrailEvents, 820, V200, Reason820, "opened a unit plan in the browser"),
         // 790a (2026-11-13): Plan a Unit's third button arrived with the mac's #783.
         Owed(PlanAUnitButtons, 884, V200, Reason884, "copilot"),
         Owed(ActivityTrailEvents, 811, V200, Reason811,
              "looked at a section's curriculum coverage", "asked to make a section's coverage map again"),
-        Owed(ActivityTrailEvents, 824, V200, Reason824,
-             "unit plans shared", "unit plan share refused", "unit plan sharing stopped", "unit plan password changed"),
 
         // ---- step 0: assist-wording.json → wording. #828's
         // deployRefusedWhileItsSectionIsBeingBuilt and #854's two sentences
@@ -670,20 +654,6 @@ internal static class NamedGapLedger
 
         // ---- step 0: app-rules.json → credentials and launcher flags
         // (#828's --for-deploy landed with 828a)
-        Owed(CredentialPromptCases, 824, V200, Reason824,
-             "Choose a username for these unit plans: ",
-             "Please choose a username of 1 to 32 letters, digits, dots, dashes or underscores: ",
-             "Choose a password for these unit plans (8 to 64 characters): ",
-             "Please choose a password of 8 to 64 letters, digits, spaces or symbols: "),
-        Owed(CredentialRequestNames, 824, V200, Reason824, "unitPlanUsername", "unitPlanPassword"),
-        Owed(DeployLauncherExtras, 824, V200, Reason824,
-             "--plans", "--protect", "--remove-password", "--change-password", "--send-answer-keys-openly",
-             "--password-only", "--include-answer-keys", "--stop-sharing", "--year", "--put-back"),
-        // #992 and #1087 (2026-12-23): what windows-app/notes/992-1087-share-puts-back.md owes.
-        Owed(StoppedShareRules, 824, V200, Reason824,
-             "stopPutsBack", "interruptionCases", "barCases", "watchedAddresses", "lookAgain", "courseRowMark", "stillOpenSheet",
-             "planPutBackCases"),
-        Owed(QuitKindsNotRecordedHere, 824, V200, Reason824, "shares", "passwordChanges", "stops"),
 
         // ---- step 0: shared-rules.json → deployWhileItsSectionDeploys, and
         // the launcher runner's rows: none held open. #828's fifteen
@@ -691,25 +661,10 @@ internal static class NamedGapLedger
         // their rows, and #854's two "later" sentences, their rows and the
         // "later" trail line all landed with 828a (2026-11-13).
 
-        // ---- step 0: the reference shelf (#823, #827)
-        Owed(ShelfArrivalDoors, 826, V200, Reason826,
-             "the New Course wizard replacing a course", "Import Courses for Reference... replacing a course",
-             "Keep a Copy for Reference... replacing a course"),
-        // #912 night-5w rider (pm round 6 Q1): the mac's second-Replace
-        // sentence; Windows has no Replace It… yet.
-        Owed(ReplaceWording, 826, V200, Reason826, "alreadyBeingReplaced"),
-
         // ---- step 0: specialNames.platformWording.machine.usedIn (#811)
         Owed(MachineWordUsedIn, 811, V200, Reason811,
              "shared-rules.json:coverageTab.tab.words.cannotShowDescription", "shared-rules.json:coverageTab.tab.words.noObsidian"),
-        // The unit-plan username request's explanation took {machine} on the
-        // mac (#863, dev 5df8602dc); the request itself is held for #824 above,
-        // and is said filled when that piece adds it.
-        Owed(MachineWordUsedIn, 824, V200, Reason824,
-             "app-rules.json:credentialRequests.requests[7].explanation",
-             "shared-rules.json:unitPlanning.share.stopSharing.questionRows[2].value"),
-        // #1002 f: the facts of two questions this app has no screen for yet.
-        Owed(QuestionRowLists, 824, V200, Reason824, "shared-rules.json:unitPlanning.share.stopSharing.questionRows"),
+        // #1002 f: the facts of a question this app has no screen for yet.
         Owed(QuestionRowLists, 903, V200, Reason903, "app-rules.json:outsideAgents.setUp.removeQuestionRows"),
 
         // ---- #884's first part (2026-11-13): what the mac's #783 (GitHub
@@ -923,22 +878,7 @@ internal static class NamedGapLedger
         // #949 E8 (2026-12-17): Windows reads Open Recent by u7-18's rule; the bookmark row alone cannot be met (paths, not bookmarks).
         Owed(UndoReachCases, 949, V200, Reason949E8,
              "a folder moved after it was last opened is found through its entry's bookmark"),
-        // #899 u7-7a (2026-12-15): a replacement pair, a removeTree then a createTree at one path; the Windows copy of u7-7a reads it.
-        Owed(UndoReplacementPairCases, 899, V200, Reason899U4c,
-             "a removeTree then a createTree at one path",
-             "a pair after an op elsewhere",
-             "a createTree then a removeTree at one path",
-             "a pair not adjacent",
-             "two createTrees at one path",
-             "two removeTrees at one path",
-             "a third op inside the place",
-             "a second createTree after the pair",
-             "a createTree inside the folder taken out",
-             "the new folder as the step left it",
-             "the old folder as the undo left it",
-             "the new folder changed since",
-             "an empty folder at the place",
-             "nothing at the place"),
+        // #899 u7-7a: every undo.replacementPairCases row is replayed on Windows since #826 (UndoReplacementPairCasesTests); none is held.
         // #949 S4a and S5b (2026-12-18): every undo.replaceContentsCases row is replayed by UndoReplaceContentsTests, the two cannotTell rows included; none is held.
         // #949 S5a (2026-12-18): the four section recovery rows (#899 u7-6a) are replayed; none is held.
         // #949 S7b3a (2026-12-18): every undo.netlifyRecordCases row is replayed by UndoRolloverLegacyRecordTests, in both of Windows' legacy homes, rolled over, undone and redone; none is held.

@@ -71,11 +71,28 @@ public static class ReferenceZipSource
 
     // ---- Opening -------------------------------------------------------------------
 
-    /// <summary>Opens a zip for the import. Run it OFF the UI thread.</summary>
+    /// <summary>
+    /// Opens a zip for the import, off the window's thread. It may be a backup
+    /// of this folder, so nothing Plantoir removes by itself takes it, or its
+    /// pictures, meanwhile (<c>pruneHolds.heldByValues.beingRead</c>): held
+    /// before the window's thread is left, and let go of by the work itself,
+    /// which ends even when the window has closed.
+    /// </summary>
+    public static Task<Outcome> OpenHeld(string zipPath, string coursesDirectory, string? into = null, Func<string, long>? freeSpace = null, CancellationToken stop = default)
+    {
+        IDisposable inUse = BackupHolds.Hold(zipPath);
+        // The task is not given the stop: one stopped before it began would never let go.
+        return Task.Run(() =>
+        {
+            using (inUse) return Open(zipPath, coursesDirectory, into, freeSpace, stop);
+        });
+    }
+
+    /// <summary>The opening itself, holding nothing: the app opens a zip with <see cref="OpenHeld"/>.</summary>
     /// <param name="coursesDirectory">Where the course will be copied, for the room it needs there.</param>
     /// <param name="into">The system's temporary folder; a test's own in a test.</param>
     /// <param name="freeSpace">The free room on a folder's disk; a test's own in a test.</param>
-    public static Outcome Open(string zipPath, string coursesDirectory, string? into = null, Func<string, long>? freeSpace = null, CancellationToken stop = default)
+    internal static Outcome Open(string zipPath, string coursesDirectory, string? into = null, Func<string, long>? freeSpace = null, CancellationToken stop = default)
     {
         string zipName = Path.GetFileName(zipPath);
         string opened = Path.Combine(into ?? Path.GetTempPath(), OpenedFolderPrefix + Guid.NewGuid().ToString("D"));
@@ -119,7 +136,7 @@ public static class ReferenceZipSource
             string openedOn = Path.GetDirectoryName(opened)!;
             SizeTrouble? trouble = SizeTroubleOf(entries.Count, unpacked, Total(entries.Select(entry => entry.CompressedLength)),
                 freeSpace(openedOn), freeSpace(coursesDirectory), sameDisk: SameDisk(openedOn, coursesDirectory));
-            if (trouble is SizeTrouble.NeedsMoreRoom) return ReferenceImport.ZipNeedsMoreRoom(zipName, ReferenceImport.Size(unpacked));
+            if (trouble is SizeTrouble.NeedsMoreRoom) return ReferenceImport.ZipNeedsMoreRoom(zipName);
             if (trouble is not null) return ReferenceImport.ZipIsFarLargerThanACourse(zipName);
             if (entries.Count == 0) return ReferenceImport.ZipHoldsNoCourse(zipName);
             if (!NamesStayInside(entries.Select(entry => entry.FullName).ToList()) || entries.Any(entry => IsALink(entry.ExternalAttributes)))

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
@@ -331,6 +332,40 @@ public sealed partial class SidebarPane
         _window.ApplyState();
     }
 
+    // ---- A name that is taken: Keep Both, Stop or Replace (#1002) ------------------
+
+    /// <summary>What a replace asks of the world outside it. Obsidian's list is read each time it is asked, as Open in Obsidian reads it.</summary>
+    internal static ReferenceReplacer.World ReplaceWorld()
+    {
+        var obsidian = new ObsidianWorld(show: null);
+        return ReferenceReplacer.World.OfThisPc(obsidian.IsRunning, obsidian.RegistryText);
+    }
+
+    /// <summary>The shelf when a door's button is pressed: the courses on disk then, not the ones this window last listed.</summary>
+    internal static Task<List<ReferenceCourse.Shelved>> ShelfAtThePress(string coursesDirectory)
+    {
+        DateOnly today = Today;
+        return Task.Run(() => ReferenceReplacer.ShelvedOnDisk(coursesDirectory, today));
+    }
+
+    /// <summary>
+    /// The question the three doors onto the shelf ask when their own button
+    /// is pressed. The dialog that asked has closed (WinUI shows one at a
+    /// time) and comes back when the answer is null: Stop, Escape, or a
+    /// question that could not be shown.
+    /// </summary>
+    private async Task<ReferenceReplacer.Answer?> AskAboutTheTakenName(ReferenceReplacer.NameIsTaken taken)
+    {
+        await TheSlotIsFree();
+        var question = FactsQuestionDialog.Make(taken.Question, "replaceReferenceCourse");
+        return await ShowDialogSafelyAsync(question) switch
+        {
+            ContentDialogResult.Primary => new ReferenceReplacer.Answer.Replace(taken.FolderName, taken.Folder),
+            ContentDialogResult.Secondary => new ReferenceReplacer.Answer.KeepBoth(),
+            _ => null,
+        };
+    }
+
     // ---- Keep a Copy for Reference… -----------------------------------------------
 
     private async Task KeepACopy(Course course)
@@ -377,22 +412,68 @@ public sealed partial class SidebarPane
             string name = CourseCodeValidator.Normalize(nameBox.Text);
             string? refused = name.Length == 0 ? null : CourseCodeValidator.Problem(name, Workspace.Courses.Select(c => c.Code));
             nameEntry.Show(refused);
-            // The school year's, which no other name would put right, marks no box.
-            string? trouble = name.Length == 0 || refused is not null ? null
-                : ReferenceCourse.ShelfTrouble(shown, ChosenYear(picker), ReferenceCourse.Shelf(Workspace.Courses, Today, ShelfNow().Arrangement));
-            warning.Text = trouble ?? "";
-            warning.Visibility = trouble is null ? Visibility.Collapsed : Visibility.Visible;
-            DialogButtons.EnablePrimary(dialog, refused is null && trouble is null && name.Length > 0);
+            DialogButtons.EnablePrimary(dialog, refused is null && name.Length > 0);
         }
-        picker.SelectionChanged += (_, _) => { Propose(); Validate(); };
+        // Why the course already there was not replaced. Keep a Copy stays
+        // live: pressing it asks again.
+        void SayWhyItWasNotReplaced(string? sentence)
+        {
+            warning.Text = sentence ?? "";
+            warning.Visibility = sentence is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+        AutomationProperties.SetAutomationId(warning, "keepACopyProblem");
+        picker.SelectionChanged += (_, _) => { SayWhyItWasNotReplaced(null); Propose(); Validate(); };
         nameBox.TextChanged += (_, _) => { if (!settingName) nameEdited = true; Validate(); };
         Propose();
         Validate();
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        string coursesDirectory = Workspace.CoursesDirectory();
+        ReferenceReplacer.World world = ReplaceWorld();
+        while (true)
+        {
+            await TheSlotIsFree();   // again when the question has just closed
+            if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            SayWhyItWasNotReplaced(null);
 
-        string folderName = CourseCodeValidator.Normalize(nameBox.Text);
-        int? year = ChosenYear(picker);
+            ReferenceReplacer.Answer? answer = null;
+            async Task<ReferenceCourse.TakenName?> InTheWayNow() =>
+                ReferenceCourse.NameTaken(shown, ReferenceShelf.Place.ForYear(ChosenYear(picker)), await ShelfAtThePress(coursesDirectory));
+            var taken = await InTheWayNow();
+            var question = taken is null ? null : await Task.Run(() => ReferenceReplacer.QuestionAbout(taken, coursesDirectory));
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            if (question is not null)
+            {
+                answer = await AskAboutTheTakenName(question);
+                if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+                if (answer is null) continue;   // Stop: the dialog again, every choice kept
+                if (answer is ReferenceReplacer.Answer.Replace chosen)
+                {
+                    // Before the copy is made, so nobody waits for one that would then be refused.
+                    var inTheWayNow = await InTheWayNow();
+                    string? refused = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(chosen, inTheWayNow, coursesDirectory, world));
+                    if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+                    if (refused is not null) { SayWhyItWasNotReplaced(refused); continue; }
+                }
+            }
+            // The name proposed, not one the teacher typed, is proposed again from the folders that are there now.
+            string folderName = CourseCodeValidator.Normalize(nameBox.Text);
+            if (folderName == ReferenceCourse.ProposedFolderName(shown, ChosenYear(picker), Workspace.Courses.Select(c => c.Code)))
+                folderName = ReferenceCourse.ProposedFolderName(shown, ChosenYear(picker), ReferenceReplacer.FolderNamesOnDisk(coursesDirectory));
+            string? notReplaced = await MakeTheCopy(course, folderName, ChosenYear(picker), answer, world, askedIn);
+            if (notReplaced is null || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            SayWhyItWasNotReplaced(notReplaced);
+        }
+    }
+
+    /// <summary>
+    /// The copy, with its bar, then the new course selected on the shelf.
+    /// Returns why the course already there was not replaced, for the dialog
+    /// to say; a copy that failed any other way is said here.
+    /// </summary>
+    private async Task<string?> MakeTheCopy(Course course, string folderName, int? year, ReferenceReplacer.Answer? answer,
+        ReferenceReplacer.World world, string askedIn)
+    {
+        string shown = ReferenceCourse.ShownCode(course);
         var working = WorkingDialog($"Copying {shown}…");
         var showing = ShowDialogSafelyAsync(working.Dialog);
         string? failure = null;
@@ -403,16 +484,32 @@ public sealed partial class SidebarPane
         // progress arrived (found by ReferenceCourseUiTests, bundle 11).
         var progress = new Progress<ReferenceTreeCopier.Progress>(p => working.Report(p.Copied, p.Total));
         string coursesDirectory = Workspace.CoursesDirectory();
+        var shelf = await ShelfAtThePress(coursesDirectory);
+        int? copyNumber = answer is ReferenceReplacer.Answer.KeepBoth
+            ? ReferenceCourse.CopyNumberForAnArrival(shown, year, shelf) : null;
+        ReferenceCopier.Made? made = null;
         try
         {
-            await Task.Run(() => ReferenceCopier.KeepACopy(course, folderName, year, coursesDirectory, progress));
+            made = await Task.Run(() => answer is ReferenceReplacer.Answer.Replace replace
+                ? ReferenceCopier.KeepACopyReplacing(course, replace, year, coursesDirectory, shelf, world, progress)
+                : ReferenceCopier.KeepACopy(course, folderName, year, coursesDirectory, progress, copyNumber: copyNumber));
         }
         catch (ReferenceCopier.NotMade notMade) { failure = notMade.Message; }
         finally { working.Dialog.Hide(); await showing; }
 
+        if (TheFolderMovedUnderThisConfirmation(askedIn))
+        {
+            // The window is on another folder now, so the dialog does not come back to say it.
+            if (failure is not null) await ShowError("No copy was made", failure);
+            return null;
+        }
         Workspace.Reload();
         _window.ApplyState();
-        if (failure is not null) await ShowError("No copy was made", failure);
+        if (made is not null) Workspace.Selection = new SidebarSelection.CourseItem(made.FolderName);
+        if (failure is null) return null;
+        if (answer is ReferenceReplacer.Answer.Replace) return failure;
+        await ShowError("No copy was made", failure);
+        return null;
     }
 
     /// <summary>A dialog with a bar measured in BYTES (or moving with nothing measured), closed by its owner. No line names a size (785b-7).</summary>
@@ -500,7 +597,7 @@ public sealed partial class SidebarPane
         var working = WorkingDialog(ReferenceImport.Title, "Cancel", stop.Cancel, measured: false, reading: BackupItem.NameAsShown(Path.GetFileName(zipPath)));
         var showing = ShowDialogSafelyAsync(working.Dialog);
         ReferenceZipSource.Outcome opened;
-        try { opened = await Task.Run(() => ReferenceZipSource.Open(zipPath, coursesDirectory, stop: stop.Token)); }
+        try { opened = await ReferenceZipSource.OpenHeld(zipPath, coursesDirectory, stop: stop.Token); }
         catch { _zipImport = null; throw; }
         finally { working.Dialog.Hide(); await showing; }
         try
@@ -562,6 +659,11 @@ public sealed partial class SidebarPane
             DefaultButton = ContentDialogButton.Primary,
         };
         var tickSomething = new TextBlock { Text = ReferenceImport.TickSomething, TextWrapping = TextWrapping.Wrap };
+        // A sheet holding ONE course says nothing of a course of its name on
+        // the shelf: Import asks about it (#1002). Why that one was not
+        // replaced is said beside the row, and Import stays live.
+        bool holdsOneCourse = source.Courses.Count == 1;
+        string? notReplaced = null;
         void Validate()
         {
             var shelf = ReferenceCourse.Shelf(Workspace.Courses, Today, ShelfNow().Arrangement);
@@ -573,10 +675,10 @@ public sealed partial class SidebarPane
                 if (problem is null && tick.IsChecked == true)
                 {
                     string code = CourseCodeValidator.Normalize(course.CourseCode);
-                    problem = ReferenceCourse.ShelfTrouble(code, ChosenYear(year), shelf)
+                    problem = (holdsOneCourse ? null : ReferenceCourse.ShelfTrouble(code, ChosenYear(year), shelf))
                               ?? ticked.Where(t => t.Code == code && t.Year == ChosenYear(year))
                                   .Select(t => ReferenceImport.AlsoTickedForThatYear(t.Folder, code)).FirstOrDefault();
-                    if (problem is null) { anyCanCome = true; ticked.Add((code, ChosenYear(year), course.FolderName)); }
+                    if (problem is null) { problem = notReplaced; anyCanCome = true; ticked.Add((code, ChosenYear(year), course.FolderName)); }
                 }
                 // Marked BESIDE ITS OWN ROW; the others can still come across.
                 trouble.Text = problem ?? "";
@@ -596,9 +698,11 @@ public sealed partial class SidebarPane
             var year = YearPicker(course.SuggestedSchoolYear, ShelfNow().Arrangement.NoYearTitle);
             var summary = new TextBlock { Text = ReferenceImport.CourseSectionsAndPages(course.SectionNumbers.Count, course.PageCount), Opacity = 0.75 };
             var trouble = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-            tick.Checked += (_, _) => Validate();
-            tick.Unchecked += (_, _) => Validate();
-            year.SelectionChanged += (_, _) => Validate();
+            AutomationProperties.SetAutomationId(year, "importYear-" + course.FolderName);
+            AutomationProperties.SetAutomationId(trouble, "importTrouble-" + course.FolderName);
+            tick.Checked += (_, _) => { notReplaced = null; Validate(); };
+            tick.Unchecked += (_, _) => { notReplaced = null; Validate(); };
+            year.SelectionChanged += (_, _) => { notReplaced = null; Validate(); };
             rows.Add((tick, year, trouble, course));
             list.Children.Add(new StackPanel { Spacing = 4, Children = { tick, summary, year, trouble } });
         }
@@ -612,11 +716,41 @@ public sealed partial class SidebarPane
         body.Children.Add(new TextBlock { Text = ReferenceCourse.PagesAreLocked, TextWrapping = TextWrapping.Wrap });
         importDialog.Content = body;
         Validate();
-        if (await ShowDialogSafelyAsync(importDialog) != ContentDialogResult.Primary) return;
-        if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+        string coursesDirectory = Workspace.CoursesDirectory();
+        ReferenceReplacer.World world = ReplaceWorld();
+        ReferenceReplacer.Answer? answer;
+        while (true)
+        {
+            answer = null;
+            await TheSlotIsFree();   // again when the question has just closed
+            if (await ShowDialogSafelyAsync(importDialog) != ContentDialogResult.Primary) return;
+            if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            notReplaced = null;
+            Validate();
+            if (!holdsOneCourse) break;   // a row of several keeps the shelf rule's sentence, and is never asked about
+            var only = rows[0];
+            async Task<ReferenceCourse.TakenName?> InTheWayNow() => ReferenceCourse.NameTaken(only.Course.CourseCode,
+                ReferenceShelf.Place.ForYear(ChosenYear(only.Year)), await ShelfAtThePress(coursesDirectory), rows.Count);
+            var taken = await InTheWayNow();
+            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            if (taken is null) break;
+            var question = await Task.Run(() => ReferenceReplacer.QuestionAbout(taken, coursesDirectory));
+            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            if (question is null) break;
+            answer = await AskAboutTheTakenName(question);
+            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            if (answer is null) continue;   // Stop: the dialog again, every choice kept
+            if (answer is not ReferenceReplacer.Answer.Replace replace) break;
+            // Before the import starts, so nobody waits for one that would then be refused.
+            var inTheWayNow = await InTheWayNow();
+            notReplaced = await Task.Run(() => ReferenceReplacer.RefusalAtThePress(replace, inTheWayNow, coursesDirectory, world));
+            if (closing.IsCancellationRequested || TheFolderMovedUnderThisConfirmation(askedIn)) return;
+            if (notReplaced is null) break;
+            Validate();
+        }
 
         var requests = rows.Where(r => r.Tick.IsChecked == true && r.Course.Problem is null)
-            .Select(r => new ReferenceImport.Request(r.Course, ChosenYear(r.Year))).ToList();
+            .Select(r => new ReferenceImport.Request(r.Course, ChosenYear(r.Year), answer)).ToList();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(closing);
         var working = WorkingDialog(ReferenceImport.Copying(CourseCodeValidator.Normalize(requests[0].Course.CourseCode)), "Stop", stop.Cancel);
         var showing = ShowDialogSafelyAsync(working.Dialog);
@@ -628,15 +762,14 @@ public sealed partial class SidebarPane
             working.Dialog.Title = ReferenceImport.Copying(p.Course);
             working.Report(p.Copied, p.Total);
         });
-        string coursesDirectory = Workspace.CoursesDirectory();
-        var existingCodes = Workspace.Courses.Select(c => c.Code).ToList();
-        var shelf = ReferenceCourse.Shelf(Workspace.Courses, Today, ShelfNow().Arrangement);
+        var existingCodes = ReferenceReplacer.FolderNamesOnDisk(coursesDirectory);
+        var shelf = await ShelfAtThePress(coursesDirectory);
         try
         {
             _zipIsBeingCopied = openedZip is not null;
             outcomes = await Task.Run(() =>
             {
-                try { return ReferenceImport.ImportCourses(requests, coursesDirectory, existingCodes, shelf, sourceName, progress, stop.Token); }
+                try { return ReferenceImport.ImportCourses(requests, coursesDirectory, existingCodes, shelf, sourceName, progress, stop.Token, world); }
                 finally { if (closing.IsCancellationRequested) ReferenceZipSource.Remove(openedZip); }
             });
         }
@@ -656,18 +789,19 @@ public sealed partial class SidebarPane
                 : ReferenceImport.CouldNotImport(outcome.Course, outcome.NotImportedBecause ?? "");
             lines.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
         }
+        var said = new StackPanel { Spacing = 10, Children = { new ScrollViewer { Content = lines, MaxHeight = 320 } } };
+        foreach (var outcome in outcomes)
+        {
+            if (outcome.Replaced is not { } replaced) continue;
+            var note = new TextBlock { Text = ReferenceReplaceWording.ReplacedNote(replaced.ShownCode, replaced.Group, replaced.FolderName), TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetAutomationId(note, "importReplacedNote");
+            said.Children.Add(note);
+        }
+        said.Children.Add(new TextBlock { Text = ReferenceImport.WhereTheyAre, TextWrapping = TextWrapping.Wrap });
         var done = new ContentDialog
         {
             Title = ReferenceImport.DoneTitle,
-            Content = new StackPanel
-            {
-                Spacing = 10,
-                Children =
-                {
-                    new ScrollViewer { Content = lines, MaxHeight = 320 },
-                    new TextBlock { Text = ReferenceImport.WhereTheyAre, TextWrapping = TextWrapping.Wrap },
-                },
-            },
+            Content = said,
             CloseButtonText = "OK",
         };
         await ShowDialogSafelyAsync(done);

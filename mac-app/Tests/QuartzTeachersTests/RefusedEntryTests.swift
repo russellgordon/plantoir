@@ -21,7 +21,94 @@ final class RefusedEntryTests: XCTestCase {
         let sentences: Int
     }
 
+    /// One box the contract names, and the line that gives it the mark.
+    struct NamedBox {
+
+        // MARK: - Stored properties
+
+        let name: String
+
+        let file: String
+
+        let mark: String
+
+        /// How often the line is in the file: a box drawn in two forms has it twice.
+        let times: Int
+    }
+
     // MARK: - Functions
+
+    /// The boxes the contract names are the ones that wear the mark, both
+    /// ways: one it names and none here has, or a mark on a box it does not
+    /// name, fails.
+    func testTheBoxesTheContractNamesAreTheOnesMarked() throws {
+        let boxes: [NamedBox] = [
+            NamedBox(name: "Course Settings: Success criteria headings", file: "CourseSettings/MyProgressSettingsView.swift", mark: ".refusedEntry(whatIsWrong)", times: 1),
+            NamedBox(name: "Course Settings: a section's custom domain", file: "CourseSettings/CustomDomainField.swift", mark: ".refusedEntry(problem)", times: 1),
+            NamedBox(name: "Course Settings: a folder's new name", file: "CourseSettings/StringListEditorView.swift", mark: ".refusedEntry(nameProblem)", times: 1),
+            NamedBox(name: "Course Settings: the new word for a unit", file: "CourseSettings/UnitWordRenameSheet.swift", mark: ".refusedEntry(failure == nil && !isRenaming ? problem : nil)", times: 1),
+            NamedBox(name: "Roll Over: the changed custom domain", file: "Section/RollOverDomainStep.swift", mark: ".refusedEntry(problem)", times: 1),
+            NamedBox(name: "New Course: course code", file: "Wizard/CourseCodePickerView.swift", mark: ".refusedEntry(problem, trailingSpace: 24)", times: 1),
+            NamedBox(name: "New Course: timetable section numbers", file: "Wizard/NewCourseWizardView.swift", mark: ".refusedEntry(sectionNumbersProblem)", times: 1),
+            NamedBox(name: "New Course: the word for a unit, or a club's page word", file: "Wizard/NewCourseWizardView.swift", mark: ".refusedEntry(ClassPageTerm.problem(with: unitWord))", times: 2),
+            NamedBox(name: "New Course: a club's folder for its pages", file: "Wizard/NewCourseWizardView.swift", mark: ".refusedEntry(NewCourseWizardView.clubClassFolderProblem(", times: 1),
+            NamedBox(name: "Sidebar: renaming a course", file: "SidebarView.swift", mark: ".refusedEntry(problem)", times: 1),
+            NamedBox(name: "Add Section: section number", file: "Wizard/AddSectionSheet.swift", mark: ".refusedEntry(refusedNumber)", times: 1),
+            NamedBox(name: "Keep a Copy for Reference: folder name", file: "Wizard/KeepACopyForReferenceSheet.swift", mark: ".refusedEntry(whyNotWhateverItsName == nil ? entryProblem : nil)", times: 1),
+            NamedBox(name: "A group of reference courses: its name", file: "Wizard/ReferenceGroupNameSheet.swift", mark: ".refusedEntry(refusedName)", times: 1),
+            NamedBox(name: "Pasting a token, and the other answers that sheet asks for", file: "Console/CredentialRequestSheet.swift", mark: ".refusedEntry(refusedAnswer)", times: 2),
+            NamedBox(name: "Settings, Deploying: Cloudflare Account ID", file: "Settings/DeployingSettingsView.swift", mark: ".refusedEntry(DeployingSettingsView.problem(with: settings.cloudflareAccountID))", times: 1),
+        ]
+        var namesHere: [String] = []
+        var marksHere: Int = 0
+        for box in boxes {
+            let source: String = try AccessibilityNamesTests.source("Views/" + box.file)
+            XCTAssertEqual(source.components(separatedBy: box.mark).count - 1, box.times, box.name)
+            namesHere.append(box.name)
+            marksHere += box.times
+        }
+        XCTAssertEqual(namesHere.sorted(), try boxesTheContractNames().sorted())
+        XCTAssertEqual(try marksInEveryView(), marksHere, "a box the contract does not name wears the mark")
+    }
+
+    /// `savingSettings.refusedEntry.boxes`.
+    func boxesTheContractNames() throws -> [String] {
+        let url: URL = repositoryURL().appendingPathComponent("contracts/shared-rules.json")
+        let rules: [String: Any] = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any]
+        )
+        let savingSettings: [String: Any] = try XCTUnwrap(rules["savingSettings"] as? [String: Any])
+        let refusedEntry: [String: Any] = try XCTUnwrap(savingSettings["refusedEntry"] as? [String: Any])
+        return try XCTUnwrap(refusedEntry["boxes"] as? [String])
+    }
+
+    /// How many times any view of the app gives a box the mark, comments aside.
+    func marksInEveryView() throws -> Int {
+        let views: URL = repositoryURL().appendingPathComponent("mac-app/QuartzTeachers/Views")
+        let files: FileManager.DirectoryEnumerator = try XCTUnwrap(
+            FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil)
+        )
+        var count: Int = 0
+        while let file = files.nextObject() as? URL {
+            if file.pathExtension != "swift" {
+                continue
+            }
+            let source: String = try String(contentsOf: file, encoding: .utf8)
+            for line in source.components(separatedBy: "\n") {
+                if line.trimmingCharacters(in: .whitespaces).hasPrefix("//") {
+                    continue
+                }
+                count += line.components(separatedBy: ".refusedEntry(").count - 1
+            }
+        }
+        return count
+    }
+
+    func repositoryURL() -> URL {
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+    }
 
     /// Each place of the contract's list.
     func testEveryBoxThatRefusesWearsTheMark() throws {

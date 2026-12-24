@@ -494,6 +494,10 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
                 {
                     App.LogDiagnostic("restore settle: " + error.Message);
                 }
+                // A replace of a reference course left part way, settled before
+                // the listing for the same reason (#826).
+                try { ReferenceReplacer.SettleLeftovers(Workspace.CoursesDirectory(_state.FolderPath)); }
+                catch (Exception error) { App.LogDiagnostic("reference replace settle: " + error.Message); }
                 App.LogDiagnostic("WorkspaceViewModel.Reload: DiscoverCourses starting");
                 Courses = Workspace.DiscoverCourses(_state.FolderPath);
                 if (_keepingUnsavedEditsOf is { } before) Courses = CourseRereading.KeepingUnsavedEdits(Courses, before);
@@ -509,6 +513,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IWindowShowingA
                 var courses = Courses;
                 _ = Task.Run(() =>
                 {
+                    try { ReferenceReplacer.FinishTakeOuts(Workspace.CoursesDirectory(folder)); }
+                    catch (Exception error) { App.LogDiagnostic("reference replace take-outs: " + error.Message); }
                     try { ReferenceCourseUpkeep.BringUpToDate(folder, courses); }
                     catch (Exception error) { App.LogDiagnostic("reference upkeep: " + error.Message); }
                 });

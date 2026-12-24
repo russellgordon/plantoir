@@ -3985,12 +3985,12 @@
      ],
      "scenes": 2,
      "readMinutes": 3,
-     "notes": "#834 may reshape the Replace It… dialogs before the cut: capture last.",
+     "notes": "The question about a taken name was redrawn by #1002: capture last.",
      "id": "reference-groups",
      "section": "Last year's courses",
      "status": "amended",
      "amendment": "#834 merged: the dialogs are one message and labelled facts; capture whenever pictures are taken.",
-     "v4": "New Group… with its ellipsis; Move to Group only for reference courses; Replace It… has its own page, so scene reference-groups-3 is dropped (FS-9 corrections 2, 3).",
+     "v4": "New Group… with its ellipsis; Move to Group only for reference courses; replacing has its own page, so scene reference-groups-3 is dropped (FS-9 corrections 2, 3).",
      "factSheets": [
       "FS-9-reference-and-backups.md"
      ],
@@ -4013,10 +4013,10 @@
      "anchor": "replace-reference-course",
      "title": "Replace a reference course",
      "question": "How do I swap a reference course for a newer copy?",
-     "about": "Replace It: swapping a reference course for a newer copy, the facts it shows, the backup made first.",
+     "about": "The question asked when a reference course's name is taken: Keep Both, Stop or Replace, the facts it shows, the backup made first.",
      "steps": [
-      "Replace It...",
-      "The warning and its facts",
+      "Press the window's own button",
+      "The question and its facts",
       "The backup made first, and how to get the old one back"
      ],
      "scenes": 1,
@@ -4032,7 +4032,7 @@
      "waitsOn": [],
      "revisitAfter": [],
      "opensFrom": [
-      "sheet: FactsQuestionSheet (Replace It...)"
+      "sheet: FactsQuestionSheet (the name is taken)"
      ],
      "assistant": false,
      "needsPictures": true,
@@ -4042,10 +4042,11 @@
      "indexed": true,
      "pictures": [
       {
-       "shows": "The Replace question with its facts",
+       "shows": "The question with its facts and its three buttons",
        "labels": [
-        "Being replaced",
-        "Backed up first as",
+        "Already there",
+        "Backed up as",
+        "Keep Both adds",
         "Replace"
        ],
        "scene": "replace-reference-course-1"
@@ -4065,7 +4066,7 @@
      "about": "Back Up Now, the Backups group and All Backups, the backups Plantoir makes by itself, Restore from Backup, Delete Backup.",
      "steps": [
       "Select the course: Course > Back Up Now (or right-click the course)",
-      "Plantoir also saves a copy by itself before every change from the Section or Classes menu, Get Ready for the Start of the Year, a unit-word rename, Copy a Page into a course and Replace It…",
+      "Plantoir also saves a copy by itself before every change from the Section or Classes menu, Get Ready for the Start of the Year, a unit-word rename, Copy a Page into a course and replacing a reference course",
       "The Backups group in the sidebar, and All Backups: who made each, what Plantoir keeps",
       "Select a backup's row, then Course > Restore from Backup…; the version you have now moves to Archived",
       "Restore Section N, for a backup made for one section, puts back that section alone; a .git, build or node_modules folder inside the section is kept in <CODE> not in the archive …, beside the backups, and the finished alert says so",

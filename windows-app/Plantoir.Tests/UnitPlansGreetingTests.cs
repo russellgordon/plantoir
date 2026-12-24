@@ -17,10 +17,9 @@ namespace Plantoir.Tests;
 /// compared. The mac's twin is <c>UnitPlansTests.testEveryGreetingCaseHolds</c>.
 /// </summary>
 /// <remarks>
-/// <b>Not wired yet</b> (790a): the sidebar's Revise doors still pass no
-/// plans, so a teacher's greeting is unchanged until the Planning tab the
-/// sentence names lands (790b). These tests prove the functions that call
-/// site will use.
+/// The sidebar's two Revise doors pass the plans
+/// (<c>CoursePageTabsTests.TheReviseDoorsAreToldOfTheUnitPlans</c>). These
+/// tests prove the functions they call.
 /// </remarks>
 public sealed class UnitPlansGreetingTests : IDisposable
 {

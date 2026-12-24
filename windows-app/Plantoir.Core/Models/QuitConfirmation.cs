@@ -89,9 +89,7 @@ public static class QuitConfirmation
     /// name the same things in the same order.
     /// </summary>
     /// <remarks>
-    /// Nothing here fills <see cref="Shares"/>, <see cref="PasswordChanges"/>,
-    /// <see cref="Stops"/> or <see cref="SharesPastTakingBack"/> until Windows
-    /// shares unit plans (#824), nor <see cref="SetUps"/> until it sets up an
+    /// Nothing here fills <see cref="SetUps"/> until Windows sets up an
     /// assistant (#903): <c>NamedGapLedger.QuitKindsNotRecordedHere</c>. The
     /// rule and its words are whole, and every contract case runs through them.
     /// </remarks>

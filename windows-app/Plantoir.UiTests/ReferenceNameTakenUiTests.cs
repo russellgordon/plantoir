@@ -1,0 +1,282 @@
+using System.Text.Json.Nodes;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Tools;
+using Plantoir.Core.Models;
+
+namespace Plantoir.UiTests;
+
+/// <summary>
+/// Keep Both, Stop or Replace, pressed for real at each door onto the
+/// Reference Courses shelf (#1002 e, #826): New Course, Import for Reference…
+/// (from a backup's row, so no folder picker is driven) and Keep a Copy for
+/// Reference…. Each answers Stop, then Keep Both, then Replace, in one run of
+/// the app; New Course then goes twice round Undo and Redo.
+/// </summary>
+[Collection("drives the real app")]
+public class ReferenceNameTakenUiTests
+{
+    // ---- Stored properties -----------------------------------------------------------
+
+    /// <summary>The school year every door proposes today.</summary>
+    private static readonly int Year = SchoolYear.StartingYear(DateOnly.FromDateTime(DateTime.Now));
+    private static readonly string Old = $"ICS3U-{Year}";
+    private const string OldPage = "# The old one\n";
+
+    // ---- Functions -------------------------------------------------------------------
+
+    /// <summary>A live ICS3U, and one kept for reference this school year: every door finds its name taken.</summary>
+    private static void WriteCourses(string courses)
+    {
+        foreach (var (folder, page, extra) in new[]
+                 {
+                     ("ICS3U", "# This year\n", ""),
+                     (Old, OldPage, $", \"kept_for_reference\": true, \"reference_school_year\": {Year}"),
+                 })
+        {
+            string directory = Path.Combine(courses, folder);
+            Directory.CreateDirectory(Path.Combine(directory, "section1"));
+            File.WriteAllText(Path.Combine(directory, "section1", "index.md"), page);
+            File.WriteAllText(Path.Combine(directory, "course_config.json"),
+                "{\"course_code\": \"ICS3U\", \"course_name\": \"Computer Science\", \"num_sections\": 1, \"section_numbers\": [1], " +
+                "\"shared_folders\": [], \"per_section_folders\": [], \"shared_files\": [], \"per_section_files\": []" + extra + "}");
+        }
+    }
+
+    private static bool Becomes(Func<bool> question, int seconds = 20) =>
+        Retry.WhileFalse(question, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(250)).Result;
+
+    private static string CoursesOf(DrivenApp app) => Path.Combine(app.WorkspacePath, "courses");
+
+    private static string TheOldOnesPage(DrivenApp app) => File.ReadAllText(Path.Combine(CoursesOf(app), Old, "section1", "index.md"));
+
+    private static int CoursesHere(DrivenApp app) => Directory.GetFiles(CoursesOf(app), "course_config.json", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 1 }).Length;
+
+    /// <summary>The folder of the course that arrived with that number, or null.</summary>
+    private static string? TheOneNumbered(DrivenApp app, int number) =>
+        Directory.GetDirectories(CoursesOf(app)).FirstOrDefault(folder =>
+            !Path.GetFileName(folder).StartsWith('.') && File.Exists(Path.Combine(folder, "course_config.json"))
+            && (int?)JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "course_config.json")))!["reference_copy_number"] == number);
+
+    /// <summary>
+    /// The question is up in the contract's words, its three buttons in
+    /// Windows' order with the focus on Stop, then the button named is pressed.
+    /// </summary>
+    private static void Answer(DrivenApp app, string button, string keepBothAdds)
+    {
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "Keep Both, Stop or Replace was never asked");
+        AutomationElement asked = app.OpenDialog()!;
+        List<string> said = DrivenApp.TextsUnder(asked);
+        string title = ReferenceReplaceWording.Title("ICS3U", SchoolYear.Label(Year));
+        Assert.Contains(title, said.Append(asked.Name));
+        Assert.Contains(ReferenceReplaceWording.Message, said);
+        Assert.Contains(said, line => line.Contains(keepBothAdds, StringComparison.Ordinal));
+        Assert.Contains(said, line => line.Contains(ReferenceReplaceWording.BackedUpValue(Old), StringComparison.Ordinal));
+        Assert.Equal(ReferenceReplaceWording.ConfirmButton, app.Find("PrimaryButton", "Replace").Name);
+        Assert.Equal(ReferenceReplaceWording.KeepBothButton, app.Find("SecondaryButton", "Keep Both").Name);
+        AutomationElement stop = app.Find("CloseButton", "Stop");
+        Assert.Equal(ReferenceReplaceWording.StopButton, stop.Name);
+        Assert.True(Becomes(() => stop.Properties.HasKeyboardFocus.ValueOrDefault, seconds: 5), "the focus is not on Stop");
+        app.Find(button, "the answer").AsButton().Invoke();
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(200)) is null), "the question did not close");
+    }
+
+    private static bool IsSelected(DrivenApp app, string folder) =>
+        app.FindOrNull("sidebar-" + folder, TimeSpan.FromMilliseconds(400))?.Patterns.SelectionItem.Pattern.IsSelected.ValueOrDefault == true;
+
+    private static bool HasABackup(DrivenApp app) =>
+        Directory.Exists(Path.Combine(CoursesOf(app), "_backups", Old)) && Directory.GetFiles(Path.Combine(CoursesOf(app), "_backups", Old), "*.zip").Length == 1;
+
+    // ---- New Course --------------------------------------------------------------------
+
+    private static AutomationElement TheWizardsButton(DrivenApp app)
+    {
+        AutomationElement create = app.Find("PrimaryButton", "the wizard's Create button");
+        Assert.True(Becomes(() => app.FindOrNull("newCourseDialog", TimeSpan.FromMilliseconds(400)) is not null), "the wizard is not there");
+        return create;
+    }
+
+    private static void PressCreate(DrivenApp app)
+    {
+        Assert.True(Becomes(() => app.FindOrNull("PrimaryButton", TimeSpan.FromMilliseconds(400)) is { } create
+            && create.Name == ReferenceCreation.Wording["createButton"] && create.IsEnabled), "Create Reference Course never became available");
+        TheWizardsButton(app).AsButton().Invoke();
+    }
+
+    private static void OpenTheWizard(DrivenApp app)
+    {
+        app.PressRowMenuItem("referenceGroup", ReferenceCreation.Wording["newReferenceCourseMenuItem"]);
+        NewCourseWizardUiTests.PutCodeIn(app, "ICS3U");
+    }
+
+    /// <summary>Waits for setup to end and closes the wizard.</summary>
+    private static void CloseWhenMade(DrivenApp app)
+    {
+        Assert.True(Becomes(() => app.FindOrNull("PrimaryButton", TimeSpan.FromMilliseconds(400)) is { Name: "Close" } close && close.IsEnabled, seconds: 300),
+            "the course was never finished");
+        app.Find("PrimaryButton", "Close").AsButton().Invoke();
+        Assert.True(Becomes(() => app.OpenDialog() is null), "the wizard did not close");
+    }
+
+    [UiFact]
+    public void NewCourseAsksAndEachAnswerIsCarriedOut()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        OpenTheWizard(app);
+        app.AssertAbsent("newCourseCodeWarning", "a word about the taken name before Create is pressed");
+        PressCreate(app);
+        Answer(app, "CloseButton", "ICS3U 2");
+        // Stop: the wizard as it was, nothing made.
+        AutomationElement box = Retry.WhileNull(() => app.FindOrNull("newCourseCodeBox", TimeSpan.FromSeconds(1)), TimeSpan.FromSeconds(10)).Result!;
+        Assert.Equal("ICS3U", box.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Edit))!.Patterns.Value.Pattern.Value.Value);
+        Assert.Equal(2, CoursesHere(app));
+
+        PressCreate(app);
+        Answer(app, "SecondaryButton", "ICS3U 2");
+        CloseWhenMade(app);
+        string second = TheOneNumbered(app, 2) ?? throw new Xunit.Sdk.XunitException("Keep Both made no ICS3U 2");
+        Assert.True(Becomes(() => IsSelected(app, Path.GetFileName(second))), "ICS3U 2 is not selected on the shelf");
+        Assert.Equal(OldPage, TheOldOnesPage(app));
+        Assert.False(Directory.Exists(Path.Combine(CoursesOf(app), "_backups", Old)), "Keep Both backed the old course up");
+
+        OpenTheWizard(app);
+        PressCreate(app);
+        Answer(app, "PrimaryButton", "ICS3U 3");
+        CloseWhenMade(app);
+        Assert.NotEqual(OldPage, TheOldOnesPage(app));
+        Assert.True(HasABackup(app), "the old course has no backup");
+        Assert.True(Becomes(() => IsSelected(app, Old)), "the new course is not selected on the shelf");
+        Assert.Equal(3, CoursesHere(app));
+
+        // Twice round Undo and Redo: one whole course at its place each time.
+        for (int round = 1; round <= 2; round++)
+        {
+            EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
+            Assert.True(Becomes(() => PageIs(app, old: true), seconds: 60), $"Undo {round} did not bring the old course back");
+            Assert.True(app.OpenDialog() is null, "Undo asked or said something: " + app.OpenDialog()?.Name);
+            EndToEnd.PressMenuBarItem(app, "Edit", "editRedo");
+            Assert.True(Becomes(() => PageIs(app, old: false), seconds: 60), $"Redo {round} did not replace it again");
+            Assert.True(HasABackup(app), "the backup has gone");
+        }
+        Assert.True(Becomes(() => EndToEnd.WritingIsRefused(Path.Combine(CoursesOf(app), Old, "section1", "index.md"))), "the course is not locked after a Redo");
+    }
+
+    /// <summary>Between the two renames of a swap there is no page to read: not yet.</summary>
+    private static bool PageIs(DrivenApp app, bool old)
+    {
+        try { return (TheOldOnesPage(app) == OldPage) == old; }
+        catch (IOException) { return false; }
+    }
+
+    // ---- Keep a Copy for Reference… ----------------------------------------------------
+
+    private static void PressKeepACopy(DrivenApp app)
+    {
+        Assert.True(Becomes(() => app.FindOrNull("PrimaryButton", TimeSpan.FromMilliseconds(400)) is { Name: "Keep a Copy", IsEnabled: true }), "Keep a Copy is not offered");
+        app.Find("PrimaryButton", "Keep a Copy").AsButton().Invoke();
+    }
+
+    /// <summary>Once the question is up, the reference course is moved out of the working folder and one like it written at its place; then <paramref name="answer"/>.</summary>
+    private static void SwapTheOldOneForAnother(DrivenApp app, Action answer)
+    {
+        Assert.True(Becomes(() => app.FindOrNull("replaceReferenceCourse", TimeSpan.FromMilliseconds(400)) is not null, seconds: 30), "Keep Both, Stop or Replace was never asked");
+        string place = Path.Combine(CoursesOf(app), Old);
+        ReferenceLock.Clear(place);
+        Directory.Move(place, Path.Combine(app.WorkspacePath, "moved-away"));
+        WriteCourses(CoursesOf(app));
+        answer();
+    }
+
+    [UiFact]
+    public void KeepACopyAsksAndEachAnswerIsCarriedOut()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        string item = EndToEnd.ReferenceWording["keepACopyMenuItem"]!.ToString();
+        app.PressRowMenuItem("sidebar-ICS3U", item);
+        PressKeepACopy(app);
+        Answer(app, "CloseButton", "ICS3U 2");
+        Assert.Equal(2, CoursesHere(app));
+
+        PressKeepACopy(app);   // the dialog came back
+        // Another folder of the same name, put there while the question is up: Replace makes nothing, and the dialog says so with its button live.
+        SwapTheOldOneForAnother(app, () => Answer(app, "PrimaryButton", "ICS3U 2"));
+        Assert.True(Becomes(() => app.FindOrNull("keepACopyProblem", TimeSpan.FromMilliseconds(400))?.Name == ReferenceReplaceWording.NotTheCourseInTheWay(Old)),
+            "the dialog does not say the course is no longer in the way");
+        Assert.Equal(2, CoursesHere(app));
+        Assert.False(HasABackup(app));
+
+        PressKeepACopy(app);
+        Answer(app, "SecondaryButton", "ICS3U 2");
+        Assert.True(Becomes(() => TheOneNumbered(app, 2) is not null, seconds: 60), "Keep Both made no ICS3U 2");
+        Assert.True(Becomes(() => IsSelected(app, Path.GetFileName(TheOneNumbered(app, 2)!))), "ICS3U 2 is not selected on the shelf");
+        Assert.Equal(OldPage, TheOldOnesPage(app));
+
+        app.PressRowMenuItem("sidebar-ICS3U", item);
+        PressKeepACopy(app);
+        Answer(app, "PrimaryButton", "ICS3U 3");
+        Assert.True(Becomes(() => PageIs(app, old: false), seconds: 60), "the old course was not replaced");
+        Assert.Equal("# This year\n", TheOldOnesPage(app));
+        Assert.True(HasABackup(app), "the old course has no backup");
+        Assert.True(Becomes(() => IsSelected(app, Old)), "the new copy is not selected on the shelf");
+    }
+
+    // ---- Import for Reference… ---------------------------------------------------------
+
+    /// <summary>The one course's sheet, from the backup's row, and Import pressed.</summary>
+    private static void OpenTheImport(DrivenApp app)
+    {
+        AutomationElement group = app.Find("backupsGroup", "the Backups group");
+        AutomationElement backup = Retry.WhileNull(() =>
+            {
+                try { group.Patterns.ExpandCollapse.Pattern.Expand(); } catch { }
+                return group.FindAllDescendants().FirstOrDefault(row =>
+                    row.Properties.AutomationId.ValueOrDefault is { } id && id.StartsWith("backup-", StringComparison.Ordinal)
+                    && id.EndsWith(".zip", StringComparison.Ordinal) && !id.Contains(Old, StringComparison.Ordinal));
+            }, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Result
+            ?? throw new Xunit.Sdk.XunitException("the backup never appeared");
+        app.PressRowMenuItem(backup.AutomationId, EndToEnd.ImportWording["importForReferenceMenuItem"]!.ToString());
+    }
+
+    private static void PressImport(DrivenApp app)
+    {
+        string import = EndToEnd.ImportWording["importButton"]!.ToString();
+        Assert.True(Becomes(() => app.FindOrNull("PrimaryButton", TimeSpan.FromMilliseconds(400)) is { IsEnabled: true } button && button.Name == import, seconds: 30), "Import is not offered");
+        Assert.True(app.FindOrNull("importTrouble-ICS3U", TimeSpan.FromMilliseconds(400)) is null, "the row speaks of the taken name before Import is pressed");
+        app.Find("PrimaryButton", import).AsButton().Invoke();
+    }
+
+    /// <summary>What the summary said, once it is up; then it is closed.</summary>
+    private static List<string> TheSummary(DrivenApp app)
+    {
+        string where = EndToEnd.ImportWording["whereTheyAre"]!.ToString();
+        Assert.True(Becomes(() => app.OpenDialog() is { } dialog && DrivenApp.TextsUnder(dialog).Contains(where), seconds: 120), "the import never finished");
+        List<string> said = DrivenApp.TextsUnder(app.OpenDialog()!);
+        app.Find("CloseButton", "OK").AsButton().Invoke();
+        Assert.True(Becomes(() => app.OpenDialog() is null), "the summary did not close");
+        return said;
+    }
+
+    [UiFact]
+    public void ImportAsksAndEachAnswerIsCarriedOut()
+    {
+        using var app = new DrivenApp(WriteCourses);
+        app.PressRowMenuItem("sidebar-ICS3U", "Back Up Now");
+        OpenTheImport(app);
+        PressImport(app);
+        Answer(app, "CloseButton", "ICS3U 2");
+        Assert.Equal(2, CoursesHere(app));
+
+        PressImport(app);   // the sheet came back
+        Answer(app, "SecondaryButton", "ICS3U 2");
+        string note = ReferenceReplaceWording.ReplacedNote("ICS3U", SchoolYear.Label(Year), Old);
+        Assert.DoesNotContain(note, TheSummary(app));
+        Assert.True(TheOneNumbered(app, 2) is not null, "Keep Both made no ICS3U 2");
+        Assert.Equal(OldPage, TheOldOnesPage(app));
+
+        OpenTheImport(app);
+        PressImport(app);
+        Answer(app, "PrimaryButton", "ICS3U 3");
+        Assert.Contains(note, TheSummary(app));
+        Assert.Equal("# This year\n", TheOldOnesPage(app));
+        Assert.True(HasABackup(app), "the old course has no backup");
+    }
+}
