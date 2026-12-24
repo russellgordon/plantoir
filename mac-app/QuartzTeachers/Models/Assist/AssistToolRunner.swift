@@ -5310,7 +5310,6 @@ final class AssistToolRunner {
     /// What an assistant says when a new address needs a word it was not
     /// given, or one that is used: nil when it needs none.
     private func askingForAWord(_ arguments: [String: Any], _ located: Located) -> String? {
-        var asked: String = AssistWording.menuRollOverWordLabel + "."
         let question: RollOverAddressWord.Question? = RollOverFromTheMenu.wordQuestion(
             forSection: located.sectionNumber, in: located.course, today: today
         )
@@ -5319,13 +5318,14 @@ final class AssistToolRunner {
         case .settled:
             return nil
         case .missing:
-            break
+            return AssistWording.rolloverNeedsAWord(example: example) + "\n\n"
+                + AssistWording.rolloverSayTheWord(example: example) + "\n\n"
+                + AssistWording.rolloverUntilAWordIsChosen
         case .used:
-            asked = AssistWording.menuRollOverWordUsed
+            return AssistWording.menuRollOverWordUsed + "\n\n"
+                + "Say “\(AssistCardCommand.rollOverOntoANewWebsite), \(example)”.\n\n"
+                + AssistWording.rolloverWebsiteNotDecided
         }
-        return asked + "\n\n"
-            + "Say “\(AssistCardCommand.rollOverOntoANewWebsite), \(example)”.\n\n"
-            + AssistWording.rolloverWebsiteNotDecided
     }
 
     /// The refusal of a rollover one of whose answers is missing, before

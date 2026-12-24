@@ -301,6 +301,10 @@ final class RollOverAddressWordTests: XCTestCase {
     /// Neither assistant starts a website the deploy would not make: the word
     /// is asked for, and the sentence that answers it works.
     func testAnAssistantAsksForTheWord() async throws {
+        // Russell's words, ruling 209.5.
+        let ruled: String = "The new website needs a short word to tell it from the old one, such as “fall”.\n\n"
+            + "To choose it, say “roll this section over onto a new website, fall”.\n\n"
+            + "Until then, this section still deploys to the old website."
         for surface in [AssistToolRunner.Surface.local, .mcp] {
             let made: AssistFixture.Made = try deployedThisYear(surface: surface)
             _ = RollOverFromTheMenuTests.countCopies(of: made)
@@ -308,8 +312,9 @@ final class RollOverAddressWordTests: XCTestCase {
             for tool in ["plan_re_date_classes", "re_date_classes", "plan_re_date_classes"] {
                 let asked: AssistToolOutcome = await AssistFixture.run(tool, with: turn, on: made.runner)
                 let said: String = asked.forTheCard + asked.summary
-                XCTAssertTrue(said.contains(AssistWording.menuRollOverWordLabel + "."), said)
-                XCTAssertTrue(said.contains(AssistWording.rolloverWebsiteNotDecided), said)
+                XCTAssertTrue(said.contains(ruled), said)
+                XCTAssertFalse(said.contains(AssistWording.menuRollOverWordLabel), said)
+                XCTAssertFalse(said.contains(AssistWording.rolloverWebsiteNotDecided), said)
                 XCTAssertFalse(said.contains(AssistToolRunner.menuRolloverStartsANewWebsite), said)
                 XCTAssertEqual(RollOverFromTheMenu.website(forSection: 1, in: made.course, today: CalendarDay.today()), .asked)
             }
@@ -328,6 +333,7 @@ final class RollOverAddressWordTests: XCTestCase {
             try write(name: oldName + "-fall", word: "fall", to: "section1.json", in: made.course)
             let used: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: turn, on: made.runner)
             XCTAssertTrue(used.summary.contains(AssistWording.menuRollOverWordUsed), used.summary)
+            XCTAssertTrue(used.summary.contains(AssistWording.rolloverWebsiteNotDecided), used.summary)
             XCTAssertTrue(used.summary.contains("\(AssistCardCommand.rollOverOntoANewWebsite), winter"), used.summary)
             XCTAssertFalse(used.summary.contains(sentence.dropLast().lowercased()), "the used word is offered again")
         }
@@ -355,7 +361,9 @@ final class RollOverAddressWordTests: XCTestCase {
         let please: AssistCardCommand = try XCTUnwrap(AssistCardCommand.matching(opening + ", please"))
         XCTAssertNil(please.arguments[RollOverAddressWord.argument])
         XCTAssertEqual(please.arguments["website"], "new")
-        for said in [", fall, please", ", fall please."] {
+        let noSpace: AssistCardCommand = try XCTUnwrap(AssistCardCommand.matching(opening + ",please"))
+        XCTAssertNil(noSpace.arguments[RollOverAddressWord.argument])
+        for said in [", fall, please", ", fall please.", ",fall,please"] {
             let both: AssistCardCommand = try XCTUnwrap(AssistCardCommand.matching(opening + said))
             XCTAssertEqual(both.arguments[RollOverAddressWord.argument], "fall", said)
         }
