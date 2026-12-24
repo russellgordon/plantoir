@@ -192,6 +192,7 @@ struct PlanningTabView: View {
         } message: {
             Text(doorProblem ?? "")
         }
+        .alertLook(.planAssistantDidNotOpen)
         .alert(
             reviseRefusal?.title ?? "",
             isPresented: Binding(
@@ -209,6 +210,7 @@ struct PlanningTabView: View {
         } message: {
             Text(reviseRefusal?.message ?? "")
         }
+        .alertLook(.planAssistantCannotStart)
         .alert(
             PlanInTheBrowser.couldNotOpenTitle,
             isPresented: Binding(
@@ -226,6 +228,7 @@ struct PlanningTabView: View {
         } message: {
             Text(browserProblem ?? "")
         }
+        .alertLook(.planPageNotOpenedInBrowser)
     }
 
     /// The thin bar above the plan: the unit popup, Back, Forward, Reload

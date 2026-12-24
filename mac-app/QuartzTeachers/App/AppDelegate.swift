@@ -521,6 +521,7 @@ extension AppDelegate {
     @MainActor
     static func quitAlert(about workUnderWay: String) -> NSAlert {
         let alert: NSAlert = NSAlert()
+        alert.wearLook(of: .quitWhileWorkIsUnderWay)
         alert.messageText = QuitConfirmation.title(about: workUnderWay)
         alert.informativeText = QuitConfirmation.explanation()
         // A row for each thing when several kinds of work are under way
@@ -533,7 +534,6 @@ extension AppDelegate {
             facts.setFrameSize(facts.fittingSize)
             alert.accessoryView = facts
         }
-        alert.alertStyle = .warning
         for button in QuitConfirmation.buttonsInOrder {
             let added: NSButton = alert.addButton(withTitle: button.title)
             added.keyEquivalent = button.keyEquivalent

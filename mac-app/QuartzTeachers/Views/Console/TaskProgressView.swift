@@ -498,6 +498,7 @@ struct TaskProgressView: View {
                                 } message: {
                                     Text(questionShown.message)
                                 }
+                                .alertLook(.stopADeployOrShare)
                                 // "macOS alerts can add a suppression checkbox" (Alerts). On
                                 // this button, so it reaches this question and no other: a
                                 // suppression toggle applies to every dialog presented within
@@ -705,6 +706,7 @@ struct TaskProgressView: View {
         } message: {
             Text(runner.pendingQuestion)
         }
+        .alertLook(.taskNeedsAnAnswer)
         // A launcher asking for a Netlify or Cloudflare credential gets a
         // dialog that explains where one comes from, with the page to make
         // it on offered as a link rather than opened for them.

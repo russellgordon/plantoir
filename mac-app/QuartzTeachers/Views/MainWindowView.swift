@@ -404,6 +404,7 @@ struct RefusedFolderAlert: ViewModifier {
             } message: {
                 Text(workspace.folderNotOpened?.detail ?? "")
             }
+            .alertLook(.folderCouldNotBeOpened)
     }
 }
 
@@ -451,6 +452,7 @@ private struct LockedPagesNoteAlert: ViewModifier {
             // for reference asked for it, so it reads as a fact.
             Text(ReferenceWording.pagesAreLocked + "\n\n" + ReferenceWording.obsidianOpensThemForReading)
         }
+        .alertLook(.coursePagesAreLocked)
     }
 
     private var isPresented: Binding<Bool> {
@@ -523,6 +525,7 @@ private struct ObsidianAddOnsOfferDialog: ViewModifier {
         } message: { shown in
             Text(ObsidianFigureAddOnsWording.offerText(course: shown.course.code, openState: shown.openState))
         }
+        .alertLook(.obsidianAddOnsOffer)
         .dialogSuppressionToggle(ObsidianFigureAddOnsWording.dontAskAgain, isSuppressed: $dontAskAgain)
         .onChange(of: workspace.obsidianAddOnsOfferRequest?.id) { _, _ in
             dontAskAgain = false
@@ -574,6 +577,7 @@ private struct ObsidianReopenAlert: ViewModifier {
         } message: { shown in
             Text(ObsidianFigureAddOnsWording.filling(ObsidianFigureAddOnsWording.reopenMessage, course: shown.course.code))
         }
+        .alertLook(.reopenObsidian)
     }
 
     private var isPresented: Binding<Bool> {
@@ -622,6 +626,7 @@ private struct ObsidianClosingAlert: ViewModifier {
         } message: { shown in
             Text(ObsidianClosingWording.messageText(course: shown.course.code))
         }
+        .alertLook(.closeObsidianToOpen)
     }
 
     private var isPresented: Binding<Bool> {
@@ -701,6 +706,7 @@ private struct ObsidianWaitingPresenter: ViewModifier {
             } message: { shown in
                 Text(ObsidianWaitingWording.couldNotOpenText(course: shown.opening.course.code))
             }
+            .alertLook(.couldNotOpenInObsidian)
     }
 }
 

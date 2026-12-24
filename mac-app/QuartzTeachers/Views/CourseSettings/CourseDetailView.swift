@@ -182,6 +182,7 @@ struct CourseDetailContent<Planning: View>: View {
         } message: {
             Text(CourseSettingsWording.couldNotBeSavedMessage)
         }
+        .alertLook(.courseSettingsNotSaved)
         .settingPutBackAlert(offer: Bindable(session).putBackOffer) { answer, shown in
             form.answerTheOffer(answer, to: shown)
         }

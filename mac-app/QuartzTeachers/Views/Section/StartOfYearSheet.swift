@@ -410,6 +410,7 @@ struct StartOfYearSheet: View {
         } message: {
             Text(model.restoreHeldBack ?? "")
         }
+        .alertLook(.restoreHeldBackInGetReady)
         // `.contain` BEFORE the identifier, or not at all (#366, the rule of
         // #353): SwiftUI applies an identifier on a stack to every element
         // inside it, and the inner identifiers (startOfYearGo, startOfYearRestoreCourse)

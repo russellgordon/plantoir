@@ -65,6 +65,7 @@ struct ReferenceGroupPresenter: ViewModifier {
             } message: {
                 Text(workspace.referenceGroupProblem?.sentence ?? "")
             }
+            .alertLook(.referenceGroupsNotChanged)
             // What is open in Obsidian changes only while Obsidian is used,
             // so it is read again whenever Plantoir comes back to the front.
             .onAppear {
