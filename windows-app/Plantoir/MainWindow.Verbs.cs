@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Undo;
 using Plantoir.Services;
 using Plantoir.Views;
 using Item = Plantoir.Core.Models.SubjectMenuRules.Item;
@@ -200,7 +201,8 @@ public sealed partial class MainWindow
                     // question where there is a website (nothing chosen),
                     // then the plan. Class dates first, as Re-date Classes….
                     if (!await ClassDatesFirst(folder, course, number, item, root)) return;
-                    await SectionVerbDialog.ChooseHowToRollOver(root, verbs, course, number);
+                    await SectionVerbDialog.ChooseHowToRollOver(root, verbs, course, number,
+                        () => UndoResultShown.ShowTheResult(folder, null, null, null, WorkspaceViewModel.WindowModels));
                     break;
                 case Item.MakeRoomForClasses:
                     if (!await ClassDatesFirst(folder, course, number, item, root)) return;

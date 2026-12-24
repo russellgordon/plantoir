@@ -427,7 +427,11 @@ public sealed class RollOverCustomDomainTests : IDisposable
         Assert.False(steps.GoesOn);
         steps.Take(steps.QuestionShowing! with { Typed = "new.example.ca" });
         Assert.True(steps.GoesOn);
+        var asDrawn = steps.QuestionShowing!;
         steps.ShowTheNextDomain();
+        // The box of the step gone on from says once more what it held, as it leaves.
+        steps.Take(asDrawn);
+        Assert.False(steps.MustLookAgain(false, [new Question(Netlify, "a.example.ca"), new Question(Cloudflare, "b.example.ca")]));
         Assert.Equal("b.example.ca", steps.QuestionShowing!.Domain);
         Assert.False(steps.AnotherDomainFollows);
         steps.Take(steps.QuestionShowing with { Choice = Choice.Keep });

@@ -692,6 +692,8 @@ internal static class UndoCheck
                 wholeChanges.Add(target);
                 continue;
             }
+            // A rollover's custom domain goes with its website records (#957).
+            if (groupStaysApart && op.GoesWithTheWebsiteRecords) continue;
             string path = op.Path!;
             if (!original.ContainsKey(path))
             {

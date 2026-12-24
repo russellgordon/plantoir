@@ -542,7 +542,10 @@ public sealed partial class AssistWorkspace
             released = newWebsite is null ? null
                 : PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
             if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
+            {
+                PlanTheDomains(step, course, section, newWebsite);
                 PlanScheduledPublishesOff(step, course, section, newWebsite);
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

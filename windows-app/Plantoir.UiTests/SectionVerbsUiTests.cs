@@ -237,6 +237,56 @@ public class SectionVerbsUiTests
         Assert.Contains("website: kept", trail);
     }
 
+    /// <summary>
+    /// #957, end to end: a new address on a section with a custom domain asks
+    /// about the domain in a step of its own, Remove it chosen; Change it opens
+    /// an empty box with the cursor in it and dims Continue; Back keeps the
+    /// first answer and the step's own; the plan names the choice, and Roll
+    /// Over writes the new domain. MUST FAIL with the domain dropped or kept unasked.
+    /// </summary>
+    [UiFact]
+    public void RollOverOntoANewAddressAsksAboutTheCustomDomainInAStepOfItsOwn()
+    {
+        const string old = "ics3u.example-school.ca", another = "new.example-school.ca";
+        using var app = ACourseWithTwoClasses();
+        string course = Path.Combine(app.WorkspacePath, "courses", Code), settings = Path.Combine(course, "course_config.json");
+        var configuration = Plantoir.Core.Models.CourseConfiguration.Load(settings);
+        configuration.SetCustomDomain(1, old);
+        configuration.Write(settings);
+        Assert.Equal("netlify", configuration.DeployTarget);
+        Directory.CreateDirectory(Path.Combine(course, ".netlify_sites"));
+        File.WriteAllText(Path.Combine(course, ".netlify_sites", "section1.json"), """{"site_id": "old", "name": "uiverb-s1-2025-gordon"}""");
+
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
+        CaptureIfAsked("windows-roll-over-step-1.png");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        var remove = WaitFor(app, "rollOverDomainChoice-remove", "the domain's step");
+        Assert.True(remove.AsRadioButton().IsChecked, "Remove it was not chosen when the step came");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverDomainExplanation("Netlify"), WaitFor(app, "rollOverDomainExplanation", "the explanation").Name);
+        CaptureIfAsked("windows-roll-over-step-2.png");
+        WaitFor(app, "rollOverDomainChoice-change", "Change it").AsRadioButton().IsChecked = true;
+        var box = WaitFor(app, "rollOverDomainField", "the box");
+        Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
+        Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over an empty box");
+        box.AsTextBox().Text = "ics3u 2.example-school.ca";
+        WaitFor(app, "rollOverDomainNotPossible", "the red line");
+        CaptureIfAsked("windows-roll-over-step-2-marked.png");
+        box.AsTextBox().Text = another;
+        Press(app, "SecondaryButton", "Roll Over… (Back)");
+        Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step again").AsRadioButton().IsChecked, "Back lost the first answer");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        Assert.Equal(another, WaitFor(app, "rollOverDomainField", "the box again").AsTextBox().Text);
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        Assert.Contains($"{old}: Change it. ", WaitFor(app, "sectionVerbPlan", "the rollover's plan").Name);
+        Assert.Equal(old, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
+        Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+        Assert.Equal(another, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
+        Assert.Contains("the Netlify custom domain: change", MenuBar.Trail(app));
+    }
+
     [UiFact]
     public void RebuildPreviewRebuildsAServingPreview()
     {

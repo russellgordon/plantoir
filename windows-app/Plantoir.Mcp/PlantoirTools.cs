@@ -1314,6 +1314,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             var plan = workspace.PlanReDate(course, section, parsed,
                 pages ?? Array.Empty<string>(), meetings ?? Array.Empty<int>());
             var found = workspace.Course(course);
+            // Before a copy is saved or anything is written (#957).
+            if (RefusedForItsCustomDomain(found, workspace.Section(found, section), "new", "yes") is { } refused) throw refused;
             // The website is decided BEFORE the step, so its records are
             // released inside it (#949 S7b2a).
             var newWebsite = TheWebsiteReleased(found, section, "new", "yes");
@@ -1430,6 +1432,10 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             var plan = workspace.PlanReDate(course, section, parsed,
                 pages ?? Array.Empty<string>(), meetings ?? Array.Empty<int>());
+
+            // A rollover whose custom domain has no answer changes nothing, in
+            // the plan and in the change alike, and before a copy is saved (#957).
+            if (RefusedForItsCustomDomain(found, number, website, rollover) is { } refused) throw refused;
 
             bool isRollover = IsARollover(website, rollover);
             if (isRollover) website = TheWebsiteAnswer(found, number, website);
@@ -1574,6 +1580,32 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         string.Equals(website, "new", StringComparison.OrdinalIgnoreCase)
         || string.Equals(website, "same", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The custom domains a rollover onto a new website asks about, with the
+    /// answers the menu's dialog sent (#957, the mac's
+    /// <c>domainsOfTheRollover</c>); null when one has none. An assistant has
+    /// no way to ask, so from there a section with a domain is never settled
+    /// unless it keeps its address, and not before its first answer either:
+    /// the dates would move ahead of a choice it then refuses.
+    /// </summary>
+    private IReadOnlyList<RollOverCustomDomain.Question>? DomainsOfTheRollover(Course course, int sectionNumber, string website, string rollover)
+    {
+        if (!IsARollover(website, rollover)) return [];
+        var questions = RollOverCustomDomain.Questions(sectionNumber, course.Configuration);
+        if (questions.Count == 0) return [];
+        RollOverFromTheMenu.Website rule = TheWebsiteRule(course, sectionNumber);
+        if (!workspace.SpeaksFromTheMenu)
+            return RollOverCustomDomain.AnAssistantNeedsTheMenu(rule, website, hasADomain: true) ? null : [];
+        if (!WouldStartANewWebsite(website)) return [];
+        var asked = RollOverCustomDomain.AskedAbout(rule, RollOverFromTheMenu.StartANewWebsite, questions);
+        return RollOverCustomDomain.Answered(asked, workspace.MenuDomainsOfTheCall);
+    }
+
+    /// <summary>The refusal of a rollover whose custom domain has no answer; null when there is nothing in the way.</summary>
+    private AssistRefusal? RefusedForItsCustomDomain(Course course, int sectionNumber, string website, string rollover) =>
+        DomainsOfTheRollover(course, sectionNumber, website, rollover) is not null ? null
+            : new AssistRefusal(AssistWording.RollOverDomainNeedsTheMenu, RollOverWords.DomainNeedsTheMenu(course.Configuration.ClassNoun));
+
     private static bool WouldStartANewWebsite(string website) =>
         string.Equals(website, "new", StringComparison.OrdinalIgnoreCase);
 
@@ -1677,7 +1709,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         RollOverFromTheMenu.Website rule = TheWebsiteRule(course, sectionNumber);
         bool keeps = !WouldStartANewWebsite(website)
             || (workspace.SpeaksFromTheMenu && rule == RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress);
-        return new AssistWorkspace.WebsiteRelease { KeepsTheWebsite = keeps, Rule = rule };
+        // Worked out before the records are set aside: afterwards the section is
+        // on no website, and nothing would be asked about (#957).
+        return new AssistWorkspace.WebsiteRelease
+        {
+            KeepsTheWebsite = keeps, Rule = rule,
+            Domains = DomainsOfTheRollover(course, sectionNumber, website, rollover) ?? [],
+        };
     }
 
     /// <summary>What the step released, or nothing when none was planned.</summary>
@@ -1807,6 +1845,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             case RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress:
                 said = AssistWording.MenuRollOverANewWebsiteWouldReuseItsAddress; break;
         }
+        foreach (var domain in DomainsOfTheRollover(course, sectionNumber, website, "yes") ?? []) said += "\n\n" + domain.PlanLine;
         return said + "\n\n" + AssistWording.MenuRollOverPlanSetsTheRecordAside;
     }
 
@@ -1872,7 +1911,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             case AssistWorkspace.RolloverScheduleOutcome.CouldNotTurnOff:
                 started += "\n\n" + AssistWording.RolloverCouldNotTurnOffTheScheduledPublish; break;
         }
-        NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber);
+        NoteTheWebsiteOnTheTrail(released, course.Code, sectionNumber, newWebsite?.Domains);
         return started;
     }
 
@@ -1893,13 +1932,14 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// run's trail rather than this PC's real one.
     /// </remarks>
     private static void NoteTheWebsiteOnTheTrail(
-        AssistWorkspace.SiteRelease released, string courseCode, int sectionNumber)
+        AssistWorkspace.SiteRelease released, string courseCode, int sectionNumber,
+        IReadOnlyList<RollOverCustomDomain.Question>? domains = null)
     {
         ActivityTrail.Note(
             ActivityTrail.Event.SectionStartedANewWebsite,
             released.ReleasedAnything
                 ? "rolled the section over onto a new website — last year's details kept at "
-                  + string.Join(", ", released.KeptFiles)
+                  + string.Join(", ", released.KeptFiles) + RollOverCustomDomain.ForTheTrail(domains ?? [])
                 : "rolled the section over onto a new website — it had not been deployed anywhere yet",
             courseCode, sectionNumber);
     }

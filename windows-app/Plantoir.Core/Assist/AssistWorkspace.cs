@@ -3609,6 +3609,9 @@ public sealed partial class AssistWorkspace
         /// <summary>What the website rule said before the step, which changes what is on disk: the reply goes by this, never by asking again.</summary>
         public RollOverFromTheMenu.Website Rule { get; init; } = RollOverFromTheMenu.Website.Asked;
 
+        /// <summary>What the teacher chose for each custom domain of the old website (#957), carried out in the same step.</summary>
+        public IReadOnlyList<RollOverCustomDomain.Question> Domains { get; init; } = [];
+
         /// <summary>What was planned and made; null until the step is made.</summary>
         public SiteRelease? Released { get; internal set; }
 
@@ -3634,6 +3637,30 @@ public sealed partial class AssistWorkspace
 
     /// <summary>What became of a publish that was set to happen on its own.</summary>
     public enum RolloverScheduleOutcome { NoneWasSet, TurnedOff, CouldNotTurnOff }
+
+    /// <summary>
+    /// The teacher's choice for each custom domain, planned into the
+    /// rollover's step (#957; the mac's <c>planTheDomains</c>). Settings that
+    /// cannot be read stop the rollover: the choice is never dropped in silence.
+    /// </summary>
+    private static void PlanTheDomains(UndoActionStep step, Course course, int section, WebsiteRelease release)
+    {
+        bool somethingChanges = false;
+        foreach (var domain in release.Domains)
+        {
+            if (domain.Choice != RollOverCustomDomain.Choice.Keep) somethingChanges = true;
+        }
+        if (!somethingChanges) return;
+        try
+        {
+            course.Configuration.PlanRecordOnDisk(settings => RollOverCustomDomain.CarryingOut(release.Domains, section, settings),
+                                                  course.ConfigFilePath, step);
+        }
+        catch (Exception error) when (error is Newtonsoft.Json.JsonException or InvalidDataException)
+        {
+            throw new IOException(error.Message, error);
+        }
+    }
 
     /// <summary>
     /// Plans each deploy set for later of this working folder's section OFF
@@ -3806,7 +3833,10 @@ public sealed partial class AssistWorkspace
                 // Its deploys set for later off in the same step, when the
                 // section is cut loose from a website (#949 S7b2b).
                 if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
+                {
+                    PlanTheDomains(step, course, section, newWebsite);
                     PlanScheduledPublishesOff(step, course, section, newWebsite);
+                }
                 if (plan.AllMeetings.Count > 0)
                 {
                     try

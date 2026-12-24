@@ -295,13 +295,15 @@ public sealed class RollOverSteps
 
     /// <summary>
     /// What was chosen or typed in a step. Dropped when that service's domain
-    /// has gone, or is another one, since the step was drawn.
+    /// has gone, or is another one, since the step was drawn. Whether the step
+    /// was gone on from is never a step's own to say.
     /// </summary>
     public void Take(RollOverCustomDomain.Question changed)
     {
         for (int index = 0; index < Domains.Count; index++)
         {
-            if (Domains[index].Destination == changed.Destination && Domains[index].Domain == changed.Domain) Domains[index] = changed;
+            if (Domains[index].Destination == changed.Destination && Domains[index].Domain == changed.Domain)
+                Domains[index] = changed with { IsAnswered = Domains[index].IsAnswered };
         }
     }
 
