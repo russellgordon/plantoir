@@ -251,6 +251,28 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         Assert.Equal(earlier, File.ReadAllBytes(RecordFile));
     }
 
+    /// <summary>#1037: a record already there that another program holds refuses the rename, and is never written over as if there were none.</summary>
+    [Fact]
+    public void ARecordThatCannotBeReadRefusesTheRenameAndIsKept()
+    {
+        Course course = MakeCourse();
+        byte[] earlier = Encoding.UTF8.GetBytes("{ \"from\" : \"Unit\", \"to\" : \"Module\" }\r\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(RecordFile)!);
+        File.WriteAllBytes(RecordFile, earlier);
+        UndoForThisProcess list = List();
+        UnitWordRenamePlan plan = UnitWordRenamer.Plan("Unit", "Module", UnitWordRenamer.Facts(course));
+
+        UnitWordRenameProblem refused;
+        using (new FileStream(RecordFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (HeldFiles.PausingWith(_ => { }))
+            refused = Assert.Throws<UnitWordRenameProblem>(() => UnitWordRenamer.Rename(plan, course, CoursesFolder, list, list.Door()));
+
+        Assert.Equal(UnitWordRenameWording.ProblemRecordNotWritten(HeldFiles.SystemWords(new FileInUseException("x"))), refused.Message);
+        Assert.False(refused.ChangedTheCourse);
+        Assert.Equal(earlier, File.ReadAllBytes(RecordFile));
+        Assert.True(File.Exists(OldDayOne));
+    }
+
     /// <summary>
     /// 6. Undo puts every page, link and the word back; Redo makes them again.
     /// MUST FAIL before Win-17 (nothing to undo).

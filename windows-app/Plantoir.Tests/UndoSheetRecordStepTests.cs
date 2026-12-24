@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 
@@ -122,6 +123,32 @@ public sealed class UndoSheetRecordStepTests : IDisposable
         Assert.True(TodaysClassOnTheFrontPage.RecordNotToday(workspace.Course(Course), 1, Morning, Offered(), step));
 
         Assert.False(step.TodaysUndoKeeps(NotTodayRecord), "today's undo is told of Not Today's record");
+    }
+
+    /// <summary>
+    /// #1037: a record another program holds as it is read is asked for again,
+    /// and one still refused leaves the record as it was: the classes kept
+    /// before are never replaced by only the ones just ticked.
+    /// </summary>
+    [Fact]
+    public void AHeldRecordOfKeptClassesKeepsTheClassesItHeld()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(KeptRecord)!);
+        string before = "{\"version\": 1, \"kept\": [{\"place\": \"section1/All Classes/Unit 3, Day 1\", \"date\": \"2026-10-20\"}]}";
+        File.WriteAllText(KeptRecord, before);
+
+        using (HeldFiles.PausingWith(_ => { }))
+        using (new FileStream(KeptRecord, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.False(KeepAtDeploy());
+        Assert.Equal(before, File.ReadAllText(KeptRecord));
+
+        var holder = new FileStream(KeptRecord, FileMode.Open, FileAccess.Read, FileShare.None);
+        using (HeldFiles.PausingWith(_ => holder.Dispose()))
+            Assert.True(KeepAtDeploy());
+        IReadOnlyList<LaterClassesKept.Row> kept = LaterClassesKept.Read(CourseDirectory, 1);
+        Assert.Equal(2, kept.Count);
+        Assert.Contains(kept, row => row.Date == "2026-10-20");
+        Assert.Contains(kept, row => row.Date == "2026-09-14");
     }
 
     [Fact]

@@ -57,6 +57,8 @@ public static class SectionProblems
     private static readonly Dictionary<SectionKey, HashSet<string>> Unticked = new();
     /// <summary>How many hidden pages each section's band says are linked to, kept while the app is open (#991).</summary>
     private static readonly Dictionary<SectionKey, int> HiddenPagesLinked = new();
+    /// <summary>Each section's newest read of that line, so an older one that waited for its file is not kept over it (#1037).</summary>
+    private static readonly Dictionary<SectionKey, object> HiddenPagesReads = new();
     /// <summary>The band's lines Narrator has been told, by section and line (#991).</summary>
     private static readonly Dictionary<(SectionKey Section, string Line), string> Told = new();
 
@@ -71,12 +73,26 @@ public static class SectionProblems
     /// </summary>
     private static readonly Dictionary<string, ProblemsAcknowledgements> Acks = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The folder's answers, from memory after the first read. Call under <see cref="ProblemsAcknowledgements.Gate"/>.</summary>
-    private static ProblemsAcknowledgements AcknowledgementsOf(string folder)
+    /// <summary>
+    /// The folder's answers, from memory after the first read. Call under
+    /// <see cref="ProblemsAcknowledgements.Gate"/>. Answers whose file could
+    /// not be read are asked for again, without a wait, when the worker reads
+    /// the course (<paramref name="asksAgain"/>), and what was answered
+    /// meanwhile is added to them (#1037).
+    /// </summary>
+    private static ProblemsAcknowledgements AcknowledgementsOf(string folder, bool asksAgain = false)
     {
         string key = WorkingFolder.Resolved(folder);
-        if (!Acks.TryGetValue(key, out var kept)) Acks[key] = kept = ProblemsAcknowledgements.Read(folder);
-        return kept;
+        Acks.TryGetValue(key, out ProblemsAcknowledgements? kept);
+        if (kept is not null && !(asksAgain && kept.CouldNotBeRead)) return kept;
+        ProblemsAcknowledgements read = ProblemsAcknowledgements.Read(folder, kept is null ? null : _ => { });
+        if (kept is not null)
+        {
+            if (read.CouldNotBeRead) return kept;
+            read.TakeIn(kept);
+        }
+        Acks[key] = read;
+        return read;
     }
 
     /// <summary>
@@ -126,7 +142,7 @@ public static class SectionProblems
         try { root = BuildsRootFor(folder); }
         catch (Exception) { return reads; }
         // Here, on the worker, so the interface thread never reads it.
-        lock (ProblemsAcknowledgements.Gate) _ = AcknowledgementsOf(folder);
+        lock (ProblemsAcknowledgements.Gate) _ = AcknowledgementsOf(folder, asksAgain: true);
         foreach (int section in sections.Distinct())
         {
             string path = SectionProblemsRecord.PathFor(root, courseCode, section);
@@ -280,20 +296,53 @@ public static class SectionProblems
     /// Reads what the band says about links to hidden pages: two small files,
     /// read when one can have changed and never while a view is drawn
     /// (<c>linksChecklist.offeredWhen.whenItIsRead</c>). On the interface
-    /// thread, so two reads cannot land in the wrong order. Raises
+    /// thread, which never waits here: an answer another program holds is read
+    /// on a worker (<see cref="ReadTheHiddenPages"/>). Raises
     /// <see cref="Changed"/> when the count moved.
     /// </summary>
-    public static void ReloadTheHiddenPages(string folder, Course course, int section)
+    public static void ReloadTheHiddenPages(string folder, Course course, int section) =>
+        _ = ReadTheHiddenPages(folder, course, section);
+
+    /// <summary>
+    /// <see cref="ReloadTheHiddenPages"/>, done when the count is kept: at once,
+    /// or, when the teacher's answer cannot be read at this moment, once a
+    /// worker has read it (#1037). Until then the line stays as it was, so one
+    /// already answered does not come back for a moment.
+    /// </summary>
+    internal static Task ReadTheHiddenPages(string folder, Course course, int section)
     {
-        int count = Plantoir.Core.Assist.LinksChecklistShowing.BandCount(course, section);
+        var offer = Plantoir.Core.Assist.LinksChecklistShowing.Offer(course, section);
+        bool isKeptForReference = ReferenceCourse.IsKeptForReference(course);
+        var (offered, _) = Plantoir.Core.Assist.LinksChecklist.ReadAnswered(course.DirectoryPath, section, waits: false, out bool couldNotBeRead);
+        var key = SectionKey.For(folder, course.Code, section);
+        var thisRead = new object();
+        lock (Gate) HiddenPagesReads[key] = thisRead;
+        if (offer is not null && couldNotBeRead) return KeepWhenTheAnswerIsRead();
+        Keep(offered);
+        return Task.CompletedTask;
+
+        async Task KeepWhenTheAnswerIsRead()
+        {
+            string courseDirectory = course.DirectoryPath;
+            Keep(await Task.Run(() => Plantoir.Core.Assist.LinksChecklist.ReadAnswered(courseDirectory, section, waits: true, out _).Offered));
+        }
+
+        void Keep(IReadOnlySet<string> answered) =>
+            KeepTheHiddenPages(folder, course.Code, key, thisRead,
+                               Plantoir.Core.Assist.LinksChecklistShowing.BandCount(offer, answered, isKeptForReference));
+    }
+
+    /// <summary>Keeps what a read of the hidden pages' line found, unless a newer read has begun since.</summary>
+    private static void KeepTheHiddenPages(string folder, string courseCode, SectionKey key, object thisRead, int count)
+    {
         bool moved;
         lock (Gate)
         {
-            var key = SectionKey.For(folder, course.Code, section);
+            if (!HiddenPagesReads.TryGetValue(key, out object? newest) || !ReferenceEquals(newest, thisRead)) return;
             moved = (HiddenPagesLinked.TryGetValue(key, out int before) ? before : 0) != count;
             HiddenPagesLinked[key] = count;
         }
-        if (moved) Changed?.Invoke(folder, course.Code);
+        if (moved) Changed?.Invoke(folder, courseCode);
     }
 
     /// <summary>
@@ -381,6 +430,7 @@ public static class SectionProblems
             Tabs.Clear();
             Unticked.Clear();
             HiddenPagesLinked.Clear();
+            HiddenPagesReads.Clear();
             Told.Clear();
             lock (ProblemsAcknowledgements.Gate) Acks.Clear();
         }

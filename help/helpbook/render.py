@@ -1,5 +1,5 @@
-"""Reading help/ and turning each page into HTML, for the Mac book and the web
-copy alike. A page with no file under help/pages/ is a STUB: its outline title,
+"""Reading help/ and turning each page into HTML, for the Mac book, the web
+copy and the Windows app's Help alike. A page with no file under help/pages/ is a STUB: its outline title,
 its question, and a fixed "being written" box.
 """
 
@@ -21,9 +21,10 @@ from .words import WordRules
 
 CONTENTS_FILE = "index.html"
 # The forms Help is built in. An outline page may carry `platforms`, a list of
-# the forms it is in; without it, it is in all of them (#1007). The Windows
-# form is not built yet (#886): its pages are rendered only to be checked.
+# the forms it is in; without it, it is in all of them (#1007).
 FORMS = ("mac", "web", "windows")
+# Windows' own pictures, under the same scene names (#886).
+WINDOWS_PICTURES = "windows"
 INTRO_PAGE = "index"
 
 
@@ -83,12 +84,11 @@ class Page:
     def scene_ids(self) -> List[str]:
         return list(self.entry.get("sceneIds", []))
 
-    @property
-    def description(self) -> str:
+    def description(self, platform: str) -> str:
+        """The page's own summary, naming the computer as `platform` does."""
         if self.is_stub:
             return self.question
-        # The Mac book and the web copy are the only forms today (tokens.py).
-        return fill_machine(str(self.fields.get("description", "")), self.words_platform)
+        return fill_machine(str(self.fields.get("description", "")), platform)
 
     @property
     def keywords(self) -> List[str]:
@@ -219,8 +219,8 @@ def slug(text: str) -> str:
 
 
 class PageRenderer:
-    """Renders pages for one form: "mac" (the Help book) or "web". The form
-    "windows" only checks the Windows-only pages today (build_help.py)."""
+    """Renders pages for one form: "mac" (the Help book), "web", or "windows"
+    (the Windows app's Help, where EVERY page speaks Windows' words, #886)."""
 
     def __init__(self, source: HelpSource, form: str, included_ids: Set[str]) -> None:
         self.source = source
@@ -232,6 +232,13 @@ class PageRenderer:
         self.placeholders: List[str] = []
         self.list_starts: Dict[int, int] = {}
         self.prefix: str = "../" if form == "mac" else ""
+
+    def words_platform(self, page: Page) -> str:
+        """Whose menus, labels and {{machine}} this form's copy of a page uses."""
+        return "windows" if self.form == "windows" else page.words_platform
+
+    def description(self, page: Page) -> str:
+        return page.description(self.words_platform(page))
 
     # MARK: inline
 
@@ -489,6 +496,8 @@ class PageRenderer:
         self.registries.used["scene"].add(scene_id)
         if scene.get("page") != page.id:
             self.problems.fail(file, line, "scene " + scene_id + " belongs to page " + str(scene.get("page")) + " in help/scenes.json")
+        if self.form == "windows":
+            return self.windows_picture_html(scene_id, scene, alt, file, line)
         pictures_dir: Path = self.source.help_dir / "pictures"
         light: Path = pictures_dir / (scene_id + "-light.webp")
         dark: Path = pictures_dir / (scene_id + "-dark.webp")
@@ -499,13 +508,7 @@ class PageRenderer:
                 self.pictures_used.add(light.name)
                 self.pictures_used.add(dark.name)
                 width, height = webp_size(light)
-                return (
-                    "<figure>\n<picture>\n"
-                    '<source media="(prefers-color-scheme: dark)" srcset="' + self.prefix + "pictures/" + dark.name + '">\n'
-                    '<img src="' + self.prefix + "pictures/" + light.name + '" alt="' + alt + '" width="'
-                    + str(width // 2) + '" height="' + str(height // 2) + '">\n'
-                    "</picture>\n</figure>"
-                )
+                return self.figure_html(light.name, dark.name, alt, width, height)
         self.placeholders.append(scene_id)
         shows: str = str(scene.get("shows", ""))
         labels: List[str] = []
@@ -525,6 +528,32 @@ class PageRenderer:
         parts.append("</div>")
         parts.append("</figure>")
         return "\n".join(parts)
+
+    def windows_picture_html(self, scene_id: str, scene: Dict[str, Any], alt: str, file: str, line: int) -> str:
+        """Windows' own picture of the scene, or nothing at all: a page whose
+        Windows picture is not ready shows no picture and no placeholder, and
+        never the Mac's (Russell, 2026-11-13, #886)."""
+        if scene.get("windows") is not True:
+            return ""
+        folder: Path = self.source.help_dir / "pictures" / WINDOWS_PICTURES
+        light: Path = folder / (scene_id + "-light.webp")
+        dark: Path = folder / (scene_id + "-dark.webp")
+        if not light.exists() or not dark.exists():
+            self.problems.fail(file, line, "scene " + scene_id + " says its Windows pictures are ready, but the two are not both in help/pictures/" + WINDOWS_PICTURES + "/")
+            return ""
+        self.pictures_used.add(light.name)
+        self.pictures_used.add(dark.name)
+        width, height = webp_size(light)
+        return self.figure_html(light.name, dark.name, alt, width, height)
+
+    def figure_html(self, light_name: str, dark_name: str, alt: str, width: int, height: int) -> str:
+        return (
+            "<figure>\n<picture>\n"
+            '<source media="(prefers-color-scheme: dark)" srcset="' + self.prefix + "pictures/" + dark_name + '">\n'
+            '<img src="' + self.prefix + "pictures/" + light_name + '" alt="' + alt + '" width="'
+            + str(width // 2) + '" height="' + str(height // 2) + '">\n'
+            "</picture>\n</figure>"
+        )
 
     # MARK: whole pages
 
@@ -561,8 +590,9 @@ class PageRenderer:
         return "\n".join(parts)
 
     def tail(self, contents: bool = False) -> str:
-        # Only the contents page searches; the other pages' form sends ?q= there.
-        if self.form == "web" and contents:
+        # Only the contents page searches: the web pages' form and the Windows
+        # window's search box both send ?q= there.
+        if self.form in ("web", "windows") and contents:
             return (
                 '<script src="assets/search-index.js"></script>\n'
                 '<script src="assets/search.js"></script>\n</body>\n</html>\n'
@@ -594,11 +624,11 @@ class PageRenderer:
         return '<p class="facts-checked">' + sentence + "</p>"
 
     def render_page(self, page: Page) -> str:
-        self.scan_web(self.head(page.title, page.keywords, page.description, page.indexed), page, 1)
+        self.scan_web(self.head(page.title, page.keywords, self.description(page), page.indexed), page, 1)
         # Every page's question is in the web search index, so it is checked on every page.
         self.scan_web(html.escape(page.question), page, 1)
         parts: List[str] = [
-            self.head(page.title, page.keywords, page.description, page.indexed),
+            self.head(page.title, page.keywords, self.description(page), page.indexed),
             "<body>",
             '<a name="' + html.escape(page.id) + '"></a>',
             self.top_bar(),
@@ -609,7 +639,7 @@ class PageRenderer:
             parts.append('<p class="question">' + html.escape(page.question) + "</p>")
             parts.append('<div class="being-written" role="note"><p>' + html.escape(self.source.interface["stubSentence"]) + "</p></div>")
         else:
-            parts.append(self.blocks(page.blocks, page, page.words_platform, self.page_has_windows(page)))
+            parts.append(self.blocks(page.blocks, page, self.words_platform(page), self.page_has_windows(page)))
             facts_line: str = self.facts_checked_html(page)
             if facts_line != "":
                 self.scan_web(facts_line, page, 1)
@@ -638,11 +668,11 @@ class PageRenderer:
             "<main>",
             "<h1>" + html.escape(BOOK_TITLE) + "</h1>",
         ]
-        if self.form == "web":
+        if self.form in ("web", "windows"):
             parts.append('<section id="help-results" aria-live="polite" hidden></section>')
         if self.source.intro is not None:
             intro = self.source.intro
-            parts.append(self.blocks(intro.blocks, intro, "mac", False))
+            parts.append(self.blocks(intro.blocks, intro, "windows" if self.form == "windows" else "mac", False))
         for section in self.source.outline.get("sections", []):
             items: List[str] = []
             for entry in section.get("pages", []):

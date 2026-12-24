@@ -117,13 +117,20 @@ public static class LaterClassesKept
     /// (<see cref="KeepAtDeploy(string?, string, string, int, IEnumerable{ClassesDatedLater.Page}, DateTime?, string?)"/>),
     /// and a file of Publish Class for a Date's step (#899 W7a), where it
     /// makes no step of its own. Never told to today's undo. False, and
-    /// nothing planned, when there is nothing dated to add.
+    /// nothing planned, when there is nothing dated to add. A record that is
+    /// there and still refused after <see cref="HeldFiles.Pauses"/> throws the
+    /// system's refusal with nothing planned.
     /// </summary>
     internal static bool PlanInto(UndoActionStep step, string courseDirectory, int section,
                                   IEnumerable<ClassesDatedLater.Page> pages, DateTime? now = null)
     {
-        if (RecordKeeping(Read(courseDirectory, section, step.ReadTextIfAny), pages, now) is not { } record) return false;
-        step.Write(PathFor(courseDirectory, section), record, todaysUndoKeepsIt: false);
+        string path = PathFor(courseDirectory, section);
+        // Read here, not inside Read, which answers "no record" for a refusal:
+        // the record is then written with only these classes in it (#1037).
+        string? text = null;
+        HeldFiles.WhileHeld(() => text = step.ReadTextIfAny(path), path);
+        if (RecordKeeping(Read(courseDirectory, section, _ => text), pages, now) is not { } record) return false;
+        step.Write(path, record, todaysUndoKeepsIt: false);
         return true;
     }
 

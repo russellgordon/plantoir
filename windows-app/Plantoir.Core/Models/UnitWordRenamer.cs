@@ -162,7 +162,12 @@ public static class UnitWordRenamer
         string backup = CourseArchiver.BackUpCourse(course, coursesDirectory, new BackupOccasion.BeforeAnAction());
         UnitWordRenameCourseFacts facts = Facts(course);
 
-        byte[]? earlierRecord = ReadRecordBytes(facts.DirectoryPath);
+        byte[]? earlierRecord;
+        try { earlierRecord = ReadRecordBytes(facts.DirectoryPath); }
+        catch (FileRefusedException error)
+        {
+            throw new UnitWordRenameProblem(UnitWordRenameWording.ProblemRecordNotWritten(HeldFiles.SystemWords(error)), 0, 0, false);
+        }
         try { RecordRenameStarting(plan.From, plan.To, facts.DirectoryPath); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -287,11 +292,13 @@ public static class UnitWordRenamer
         return links;
     }
 
-    /// <summary>The record's bytes as they are now, or null when there is none (or it cannot be read).</summary>
+    /// <summary>The record's bytes as they are now, or null when there is none. One that is there and cannot be read refuses the rename, which would write over it (#1037).</summary>
     private static byte[]? ReadRecordBytes(string courseDirectory)
     {
-        try { return File.ReadAllBytes(RenameMarkerPath(courseDirectory)); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        string path = RenameMarkerPath(courseDirectory);
+        HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw HeldFiles.Refusal(path, read);
+        return read.Data;
     }
 
     /// <summary>After a refused step: the earlier record back byte for byte, or none when there was none. Quiet, as <see cref="ClearRenameRecord"/> always was.</summary>

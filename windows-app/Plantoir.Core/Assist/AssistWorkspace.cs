@@ -6231,6 +6231,11 @@ public sealed partial class AssistWorkspace
     /// Makes the step, then tells today's in-memory undo (<c>UndoHistory</c>)
     /// exactly what <see cref="Save"/> used to: each file's text before and
     /// after, the front page as the door re-derived it included.
+    ///
+    /// <para>A front page that is there and could not be read is never taken
+    /// for one that is not there (#1037): told as absent, "undo that" would
+    /// delete it. Before the step it refuses the change, with nothing written
+    /// or recorded; after the step it is left out of what is recorded.</para>
     /// </summary>
     /// <returns>Whether the step changed any file, the re-derived front page included.</returns>
     internal bool MakeTheUndoStep(UndoActionStep step, IReadOnlyList<string>? frontPages = null)
@@ -6240,9 +6245,9 @@ public sealed partial class AssistWorkspace
         var frontBefore = new List<(string Path, string? Text)>();
         foreach (string page in frontPages ?? step.FrontPages)
         {
-            string? text = null;
-            try { if (File.Exists(page)) text = File.ReadAllText(page); } catch { }
-            frontBefore.Add((page, text));
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(page);
+            if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw step.CouldNotReadNow(page);
+            frontBefore.Add((page, TextIn(read)));
         }
         step.Make();
         foreach (var (path, before, after, beforeBytes) in changes)
@@ -6266,9 +6271,7 @@ public sealed partial class AssistWorkspace
         foreach (var (from, to, kind) in step.MovesTodaysUndoKeeps)
         {
             if (_undo is null) break;
-            string? content = null;
-            try { content = File.ReadAllText(to); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-            if (content is null) continue;
+            if (TextIn(HeldFiles.ReadBytes(to)) is not { } content) continue;
             UndoHistory.StandsApart apart = kind switch
             {
                 UndoOp.MoveApart => UndoHistory.StandsApart.Website,
@@ -6283,8 +6286,9 @@ public sealed partial class AssistWorkspace
         }
         foreach (var (path, before) in frontBefore)
         {
-            string? after = null;
-            try { if (File.Exists(path)) after = File.ReadAllText(path); } catch { }
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+            if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) continue;
+            string? after = TextIn(read);
             if (after == before) continue;
             changedAny = true;
             _undo?.Touch(path, before);
@@ -6293,11 +6297,15 @@ public sealed partial class AssistWorkspace
         return changedAny;
     }
 
+    /// <summary>A read's text, or null when there is none: the caller has asked first whether the file could not be read.</summary>
+    private static string? TextIn(HeldFiles.FileBytes read) => read.Data is { } data ? HeldFiles.TextOf(data) : null;
+
+    /// <summary>Writes a page and tells today's undo of it; one that is there and cannot be read is refused, never written or recorded (#1037).</summary>
     private void Save(string path, string text)
     {
-        string? before = null;
-        try { if (File.Exists(path)) before = File.ReadAllText(path); } catch { }
-        _undo?.Touch(path, before);
+        HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+        if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) throw HeldFiles.Refusal(path, read);
+        _undo?.Touch(path, TextIn(read));
         File.WriteAllText(path, text);
         _undo?.Wrote(path, text);
     }

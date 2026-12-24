@@ -1,49 +1,55 @@
 {
- "about": "Menu paths a page names with {{menu:<id>}}. Each entry: \"mac\" is the path as the menu bar shows it, items joined by \" \u25b8 \", and must be a path in mac-app/Tests/Goldens/menu-bar.txt; an entry for a menu the golden does not list (Plantoir, Edit, Window) carries \"system\": true and is checked against help/system-menus.json instead. \"windows\" is null until the Windows side fills it (P2b); \"windowsKey\" is that platform's shortcut. The Mac shortcut is read from the golden, never typed here. An id no page uses is a warning; F's --release refuses it.",
+ "about": "Menu paths a page names with {{menu:<id>}}. Each entry: \"mac\" is the path as the menu bar shows it, items joined by \" \u25b8 \", and must be a path in mac-app/Tests/Goldens/menu-bar.txt; an entry for a menu the golden does not list (Plantoir, Edit, Window) carries \"system\": true and is checked against help/system-menus.json instead. \"windows\" is the path as Windows' menu bar shows it, and \"windowsKey\" its shortcut, both checked against that menu bar by windows-app/Plantoir.Tests/HelpMenuWordsTests.cs; \"windows\" is null where Windows has no such item. The Mac shortcut is read from the golden, never typed here. An id no page uses is a warning; F's --release refuses it.",
  "entries": {
   "newCourse": {
    "mac": "File \u25b8 New Course\u2026",
-   "windows": null
+   "windows": "File \u25b8 New Course\u2026",
+   "windowsKey": "Ctrl+Shift+N"
   },
   "openWorkingFolder": {
    "mac": "File \u25b8 Open Working Folder\u2026",
-   "windows": null
+   "windows": "File \u25b8 Open Working Folder\u2026",
+   "windowsKey": "Ctrl+O"
   },
   "removeCourse": {
    "mac": "Course \u25b8 Remove Course",
-   "windows": null
+   "windows": "Course \u25b8 Remove Course"
   },
   "courseOpenInObsidian": {
    "mac": "Course \u25b8 Open in Obsidian",
-   "windows": null
+   "windows": "Course \u25b8 Open in Obsidian",
+   "windowsKey": "Ctrl+Shift+O"
   },
   "sectionOpenInObsidian": {
    "mac": "Section \u25b8 Open in Obsidian",
-   "windows": null
+   "windows": "Section \u25b8 Open in Obsidian",
+   "windowsKey": "Ctrl+Shift+O"
   },
   "preview": {
    "mac": "Section \u25b8 Preview",
-   "windows": null
+   "windows": "Section \u25b8 Preview",
+   "windowsKey": "Ctrl+Shift+P"
   },
   "deploy": {
    "mac": "Section \u25b8 Deploy\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Deploy\u2026",
+   "windowsKey": "Ctrl+Shift+D"
   },
   "publishPages": {
    "mac": "Section \u25b8 Publish Pages\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Publish Pages\u2026"
   },
   "hidePages": {
    "mac": "Section \u25b8 Hide Pages\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Hide Pages\u2026"
   },
   "publishClassForDate": {
    "mac": "Section \u25b8 Publish Class for a Date\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Publish Class for a Date\u2026"
   },
   "addClass": {
    "mac": "Classes \u25b8 Add Class\u2026",
-   "windows": null
+   "windows": "Classes \u25b8 Add Class\u2026"
   },
   "publishingAndDeploying": {
    "mac": "Help \u25b8 Publishing and Deploying",
@@ -51,35 +57,36 @@
   },
   "rebuildPreview": {
    "mac": "Section \u25b8 Rebuild Preview",
-   "windows": null
+   "windows": "Section \u25b8 Rebuild Preview",
+   "windowsKey": "Ctrl+Shift+B"
   },
   "sectionOpenInBrowser": {
    "mac": "Section \u25b8 Open in Browser",
-   "windows": null
+   "windows": "Section \u25b8 Open in Browser"
   },
   "previewAtLastViewedMenu": {
    "mac": "Section \u25b8 Preview at Last Viewed",
-   "windows": null
+   "windows": "Section \u25b8 Preview at Last Viewed"
   },
   "scheduleDeploy": {
    "mac": "Section \u25b8 Schedule Deploy\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Schedule Deploy\u2026"
   },
   "removeScheduledDeploy": {
    "mac": "Section \u25b8 Remove Scheduled Deploy",
-   "windows": null
+   "windows": "Section \u25b8 Remove Scheduled Deploy"
   },
   "reDateClasses": {
    "mac": "Classes \u25b8 Re-date Classes\u2026",
-   "windows": null
+   "windows": "Classes \u25b8 Re-date Classes\u2026"
   },
   "makeRoomForClasses": {
    "mac": "Classes \u25b8 Make Room for Classes\u2026",
-   "windows": null
+   "windows": "Classes \u25b8 Make Room for Classes\u2026"
   },
   "classDates": {
    "mac": "Classes \u25b8 Class Dates\u2026",
-   "windows": null
+   "windows": "Classes \u25b8 Class Dates\u2026"
   },
   "rollOverToANewYear": {
    "mac": "Classes \u25b8 Roll Over\u2026",
@@ -87,64 +94,68 @@
   },
   "getReadyForStartOfYear": {
    "mac": "Classes \u25b8 Get Ready for the Start of the Year\u2026",
-   "windows": null
+   "windows": "Classes \u25b8 Get Ready for the Start of the Year\u2026"
   },
   "publishPagesThatLinksLeadTo": {
    "mac": "Section \u25b8 Publish Pages That Links Lead To\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Publish Pages That Links Lead To\u2026"
   },
   "viewBack": {
    "mac": "View \u25b8 Back",
-   "windows": null
+   "windows": "View \u25b8 Back",
+   "windowsKey": "Alt+Left"
   },
   "viewForward": {
    "mac": "View \u25b8 Forward",
-   "windows": null
+   "windows": "View \u25b8 Forward",
+   "windowsKey": "Alt+Right"
   },
   "viewReloadPage": {
    "mac": "View \u25b8 Reload Page",
-   "windows": null
+   "windows": "View \u25b8 Reload Page",
+   "windowsKey": "Ctrl+R"
   },
   "settings": {
    "mac": "Plantoir \u25b8 Settings\u2026",
-   "windows": null,
+   "windows": "File \u25b8 Settings\u2026",
    "system": true
   },
   "addSection": {
    "mac": "Course \u25b8 Add Section\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Add Section\u2026"
   },
   "courseRename": {
    "mac": "Course \u25b8 Rename",
-   "windows": null
+   "windows": "Course \u25b8 Rename",
+   "windowsKey": "F2"
   },
   "removeSection": {
    "mac": "Section \u25b8 Remove Section",
-   "windows": null
+   "windows": "Section \u25b8 Remove Section"
   },
   "restoreFromArchive": {
    "mac": "File \u25b8 Restore from Archive",
-   "windows": null
+   "windows": "File \u25b8 Restore from Archive"
   },
   "openRecent": {
    "mac": "File \u25b8 Open Recent",
-   "windows": null
+   "windows": "File \u25b8 Open Recent"
   },
   "openRecentClearMenu": {
    "mac": "File \u25b8 Open Recent \u25b8 Clear Menu",
-   "windows": null
+   "windows": "File \u25b8 Open Recent \u25b8 Clear Menu"
   },
   "courseKeepACopyForReference": {
    "mac": "Course \u25b8 Keep a Copy for Reference\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Keep a Copy for Reference\u2026"
   },
   "courseSetSchoolYear": {
    "mac": "Course \u25b8 Set School Year\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Set School Year\u2026"
   },
   "courseMoveToGroup": {
    "mac": "Course \u25b8 Move to Group",
-   "windows": null
+   "windows": "Course \u25b8 Move to Group"
   },
   "courseRenameGroup": {
    "mac": "Course \u25b8 Rename Group\u2026",
@@ -156,35 +167,37 @@
   },
   "fileImportCoursesForReference": {
    "mac": "File \u25b8 Import Courses for Reference\u2026",
-   "windows": null
+   "windows": "File \u25b8 Import Courses for Reference\u2026"
   },
   "courseCopyAPageFromThisCourse": {
    "mac": "Course \u25b8 Copy a Page from This Course\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Copy a Page from This Course\u2026",
+   "windowsKey": "Ctrl+Shift+K"
   },
   "courseBackUpNow": {
    "mac": "Course \u25b8 Back Up Now",
-   "windows": null
+   "windows": "Course \u25b8 Back Up Now"
   },
   "courseRestoreFromBackup": {
    "mac": "Course \u25b8 Restore from Backup\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Restore from Backup\u2026"
   },
   "courseDeleteBackup": {
    "mac": "Course \u25b8 Delete Backup",
-   "windows": null
+   "windows": "Course \u25b8 Delete Backup"
   },
   "courseDeleteArchive": {
    "mac": "Course \u25b8 Delete Archive",
-   "windows": null
+   "windows": "Course \u25b8 Delete Archive"
   },
   "fileReloadCourses": {
    "mac": "File \u25b8 Reload Courses",
-   "windows": null
+   "windows": "File \u25b8 Reload Courses",
+   "windowsKey": "Ctrl+Shift+R"
   },
   "helpReportAProblem": {
    "mac": "Help \u25b8 Report a Problem\u2026",
-   "windows": null
+   "windows": "Help \u25b8 Report a Problem\u2026"
   },
   "reviseWithSetUpAnAssistant": {
    "mac": "Course \u25b8 Revise With \u25b8 Set Up an Assistant\u2026",
@@ -192,7 +205,7 @@
   },
   "plantoirCheckForUpdates": {
    "mac": "Plantoir \u25b8 Check for Updates\u2026",
-   "windows": null,
+   "windows": "File \u25b8 Check for Updates\u2026",
    "system": true
   },
   "plantoirQuitPlantoir": {
@@ -202,57 +215,59 @@
   },
   "sectionReviseWithLocalAssistant": {
    "mac": "Section \u25b8 Revise With \u25b8 Local AI Assistant\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Revise With \u25b8 Local AI Assistant\u2026"
   },
   "courseReviseWithClaude": {
    "mac": "Course \u25b8 Revise With \u25b8 Claude\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Revise With \u25b8 Claude\u2026"
   },
   "courseReviseWithCodex": {
    "mac": "Course \u25b8 Revise With \u25b8 Codex\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Revise With \u25b8 Codex\u2026"
   },
   "courseReviseWithCopilot": {
    "mac": "Course \u25b8 Revise With \u25b8 GitHub Copilot\u2026",
-   "windows": null
+   "windows": "Course \u25b8 Revise With \u25b8 GitHub Copilot\u2026"
   },
   "sectionReviseWithClaude": {
    "mac": "Section \u25b8 Revise With \u25b8 Claude\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Revise With \u25b8 Claude\u2026"
   },
   "sectionReviseWithCodex": {
    "mac": "Section \u25b8 Revise With \u25b8 Codex\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Revise With \u25b8 Codex\u2026"
   },
   "sectionReviseWithCopilot": {
    "mac": "Section \u25b8 Revise With \u25b8 GitHub Copilot\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Revise With \u25b8 GitHub Copilot\u2026"
   },
   "editUndo": {
    "mac": "Edit \u25b8 Undo",
-   "windows": null,
-   "system": true
+   "windows": "Edit \u25b8 Undo",
+   "system": true,
+   "windowsKey": "Ctrl+Z"
   },
   "editRedo": {
    "mac": "Edit \u25b8 Redo",
-   "windows": null,
-   "system": true
+   "windows": "Edit \u25b8 Redo",
+   "system": true,
+   "windowsKey": "Ctrl+Y"
   },
   "changeDeployTime": {
    "mac": "Section \u25b8 Change Deploy Time\u2026",
-   "windows": null
+   "windows": "Section \u25b8 Change Deploy Time\u2026"
   },
   "stopShowingDeployedFolder": {
    "mac": "Section \u25b8 Stop Showing Deployed Folder",
-   "windows": null
+   "windows": "Section \u25b8 Stop Showing Deployed Folder"
   },
   "courseReviseWith": {
    "mac": "Course \u25b8 Revise With",
-   "windows": null
+   "windows": "Course \u25b8 Revise With"
   },
   "sectionReviseWith": {
    "mac": "Section \u25b8 Revise With",
-   "windows": null
+   "windows": "Section \u25b8 Revise With"
   },
   "sectionReviseWithSetUpAnAssistant": {
    "mac": "Section \u25b8 Revise With \u25b8 Set Up an Assistant\u2026",
@@ -260,19 +275,19 @@
   },
   "courseShowInFinder": {
    "mac": "Course \u25b8 Show in Finder",
-   "windows": null
+   "windows": "Course \u25b8 Show in File Explorer"
   },
   "courseNewTerminalAtFolder": {
    "mac": "Course \u25b8 New Terminal at Folder",
-   "windows": null
+   "windows": "Course \u25b8 Open in Terminal"
   },
   "sectionShowInFinder": {
    "mac": "Section \u25b8 Show in Finder",
-   "windows": null
+   "windows": "Section \u25b8 Show in File Explorer"
   },
   "sectionNewTerminalAtFolder": {
    "mac": "Section \u25b8 New Terminal at Folder",
-   "windows": null
+   "windows": "Section \u25b8 Open in Terminal"
   }
  }
 }

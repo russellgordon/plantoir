@@ -11,7 +11,9 @@ namespace Plantoir.Core.Models;
 /// What is kept is the deploy's OWN time, never the time of the visit: a
 /// stamp written by a computer whose clock is ahead is still seen once looked
 /// at. Kept in the app's own state folder, for each working folder, course and
-/// section. Safe on any thread.
+/// section. A file that is there and cannot be read when Plantoir opens is
+/// never written over (#1037): what is seen then is held until Plantoir quits,
+/// and the file keeps the times it had. Safe on any thread.
 /// </remarks>
 public sealed class SectionVisits
 {
@@ -30,6 +32,9 @@ public sealed class SectionVisits
     private readonly string _file;
     private readonly object _gate = new();
 
+    /// <summary>The file was there and refused when it was read, so nothing may write it whole.</summary>
+    private readonly bool _couldNotBeRead;
+
     /// <summary>The latest deploy seen of each section. Under <see cref="_gate"/>.</summary>
     private readonly Dictionary<SectionKey, DateTime> _seen = new();
 
@@ -40,7 +45,12 @@ public sealed class SectionVisits
     {
         _file = file;
         Kept? kept = null;
-        try { kept = JsonSerializer.Deserialize<Kept>(File.ReadAllText(file)); }
+        try
+        {
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(file);
+            _couldNotBeRead = read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow;
+            if (read.Outcome == HeldFiles.ReadOutcome.Read) kept = JsonSerializer.Deserialize<Kept>(HeldFiles.TextOf(read.Data!));
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
         KeptSince = (kept?.KeptSince ?? now).ToUniversalTime();
         foreach (Seen one in kept?.SeenDeploys ?? new List<Seen>())
@@ -93,14 +103,13 @@ public sealed class SectionVisits
     /// <summary>Whole or not at all. One that cannot be written is still held until Plantoir quits. Under <see cref="_gate"/>.</summary>
     private void Save()
     {
+        if (_couldNotBeRead) return;
         var seen = new List<Seen>();
         foreach (var (key, published) in _seen) seen.Add(new Seen(key.Folder, key.Course, key.Section, published));
         try
         {
             if (Path.GetDirectoryName(_file) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
-            string beside = _file + ".tmp";
-            File.WriteAllText(beside, JsonSerializer.Serialize(new Kept(KeptSince, seen)));
-            File.Move(beside, _file, overwrite: true);
+            AgentGuidance.WriteAtomically(_file, JsonSerializer.Serialize(new Kept(KeptSince, seen)));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
