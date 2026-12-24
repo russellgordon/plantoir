@@ -16848,6 +16848,22 @@ it only in `publish.ps1` (a developer's build would then have no Help to
 open); failing the app's build on a missing name (a page written on the mac
 would stop every Windows build).
 
+## How late a scheduled deploy may still run (#1172)
+
+Course Settings, at the end of Deploying, has the mac's
+`ScheduledDeployLatenessPicker`: a combo box of `theSetting.offered` in
+`wording.settingChoices`' words, its caption under it. It sets
+`CourseConfiguration.ScheduledDeployMayRunLateDays`, written at once by the
+page's autosave, so it is one Save Course Settings step for Edit > Undo.
+Nothing greys it, as on the mac. The New Course window does not have it: a
+course never deployed has nothing scheduled. The scheduled run already read
+the key at its moment (#239). Tests: `ScheduledDeployLatenessSettingTests`,
+`ScheduledDeployLatenessUiTests`.
+
+A control both apps have says the mac's words here too:
+`SameWordsAsTheMacTests` holds eight of them to `help/controls.json`, and All
+Backups' button to the contract.
+
 ## The launchers refuse an overlapping build (#828, mac #729), and #835's scheduled-deploy words (#854, #868)
 
 The first of #828's two pieces (828a). The second, Deploy greying while

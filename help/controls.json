@@ -657,7 +657,9 @@
     "say": "shared-rules#scheduledDeployCancellation.wording.settingTitle"
    },
    "windows": {
-    "none": "Course settings have no such setting."
+    "label": "How late a scheduled deploy may still run",
+    "say": "shared-rules#scheduledDeployCancellation.wording.settingTitle",
+    "file": "windows-app/Plantoir.Core/Models/CourseSettingsWording.cs"
    }
   },
   "typeOrPaste": {

@@ -1,0 +1,52 @@
+# #1172 on Windows: the Mac's words for shared controls, and how late a scheduled deploy may still run
+
+Branch `issue/1172-win-words-and-late-deploy`, from `origin/int/74-fifteenth-window` 6c54036da, 2026-12-24. Written, not built: no machine. No contract change.
+
+## Piece 1: the same control, the same words
+
+| Control | Was | Is | File in `windows-app/Plantoir` |
+|---|---|---|---|
+| Preview toolbar, Back | Go back a page | Back | `Views/SectionDetailView.xaml` |
+| Forward | Go forward a page | Forward | same |
+| Reload | Reload this page | Reload | same |
+| Surname and website address questions | Save and Continue | Continue | `Views/TaskProgressView.xaml.cs`, and a share's in `Views/PlanShareDialog.cs` |
+| Settings, Deploying | Cloudflare Account ID | Account ID | `Views/DeployingSettingsPane.cs` |
+| New Course, a club | Short label beside emoji (≤ 12 characters) | Short label | `Views/NewCourseDialog.cs` |
+| The map's second switch | Include explanations on Curriculum Coverage page | Explain the map on the page | `Views/CourseSettingsView.xaml.cs`, `Views/NewCourseDialog.cs` |
+| Report not saved, title | Could not save report | The report could not be saved | `MainWindow.xaml.cs` |
+| All Backups, one chosen | Delete 1 Backup | no change: it was the contract's already | |
+| Set School Year's button | Save | **owed, below** | `Views/SidebarPane.Reference.cs` |
+
+- The three toolbar buttons keep their tooltips ("Go back a page" and so on): the Mac's tooltips say the same.
+- The limit of 12 left the Short label's name, so the Mac's caption is under the box: "Shown beside the emoji — 12 characters at most".
+- `help/controls.json` recorded the All Backups button by its right-click menu's words; it now has the button's on the Mac too.
+- `SameWordsAsTheMacTests` holds each to `help/controls.json`, whose `label` every Help build holds to the Swift source.
+
+### Owed: Set School Year (`SidebarPane.Reference.cs` was not this piece's to edit)
+
+All three in ONE commit, or the Help build fails:
+
+1. `windows-app/Plantoir/Views/SidebarPane.Reference.cs`, in `SetSchoolYear`: `PrimaryButtonText = "Save",` becomes `PrimaryButtonText = "Set School Year",`
+2. `help/controls.json`, `setSchoolYearSheetSetSchoolYearButton`, `windows`: `"label": "Save"` becomes `"label": "Set School Year"`.
+3. `SameWordsAsTheMacTests`, one more row:
+   `[InlineData("setSchoolYearSheetSetSchoolYearButton", "Views/SidebarPane.Reference.cs", @"PrimaryButtonText = ""WORDS"",\s+CloseButtonText = ""Cancel"",")]`
+
+## Piece 2: how late a scheduled deploy may still run
+
+- **Where:** Course Settings, last under Deploying, after the destinations; not in New Course. A combo box, 1 day, 3 days, 1 week, 2 weeks, the contract's caption under it with "this PC". Nothing greys it, as on the Mac.
+- **Writes** `scheduled_deploy_may_run_late_days`, at once, through the page's autosave. Absent or unknown shows 1 week and writes nothing.
+- **Undo:** one Save Course Settings step holding that one key.
+- **Files:** `CourseConfiguration.cs`, `CourseSettingsWording.cs`, `CourseSettingsView.xaml.cs`.
+- **HIG, Pop-up buttons** (read 2026-12-24): "Use a pop-up button to present a flat list of mutually exclusive options or states", "Provide a useful default selection", and "use an introductory label". WinUI's control for that is the combo box.
+
+## For a clerk
+
+1. Build the app project.
+2. `SameWordsAsTheMacTests`, `ScheduledDeployLatenessSettingTests`, `ScheduledRunTests`, `ScheduledDeployTests`, `CourseSettingsShapesTests`, `SettingsAutosaveTests`, `ClubShortLabelTests`, `FileFormatContractTests`, `HelpMenuWordsTests`, and the class that runs Help's own tests.
+3. Must-fail rows: `vm-tools/guest/1172-win-mustfail.json`, 15.
+4. Window tests: `ScheduledDeployLatenessUiTests` (never run), `SidebarNamesUiTests`, `CourseSettingsAutosaveUiTests`.
+
+## Seen and left alone
+
+- The report alert's second sentence differs: Windows "Plantoir could not gather the report files to save.", the Mac "Nothing was written. Try saving it somewhere else — your Desktop is usually a safe choice."
+- The Set School Year sheet's title differs: Windows "File ICS3U under a school year", the Mac "Which school year was ICS3U taught in?"
