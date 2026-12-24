@@ -135,7 +135,10 @@ public sealed class BackupOccasionTests : IDisposable
             if (text.Contains("TeacherPressedBackUp", StringComparison.Ordinal)) saying.Add(relative);
         }
         saying.Sort(StringComparer.Ordinal);
-        Assert.Equal(new[] { "Plantoir.Core/Models/BackupItem.cs", "Plantoir/Views/SidebarPane.xaml.cs" }, saying);
+        // BackupSpaceKeeper makes no copy: it only reads an older backup,
+        // which carries no occasion, as the teacher's own unless it is small
+        // (#1063, #1145).
+        Assert.Equal(new[] { "Plantoir.Core/Models/BackupItem.cs", "Plantoir.Core/Models/BackupSpaceKeeper.cs", "Plantoir/Views/SidebarPane.xaml.cs" }, saying);
     }
 
     /// <summary>The mac's <c>testEveryActionsCopyIsPlantoirsOwn</c>, in its fix-1 form that reads code only.</summary>

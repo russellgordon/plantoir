@@ -205,7 +205,9 @@ public sealed class MenuSectionRestoreClickTests : IDisposable
         Assert.Equal(1, Regex.Matches(body, @"RestoreWholeCourse\(").Count);
         // The question is asked with every Restore… greyed, and ungreyed
         // whatever happens (a finally), before anything is restored.
-        Assert.Matches(@"if \(RestoreWaits\(item\.CourseCode\)\) return;\s*SetAskingWhichRestore\(true\);", body);
+        // Between the two, the backup is held against Plantoir's own
+        // removals until the restore has ended (#1063, #1145).
+        Assert.Matches(@"if \(RestoreWaits\(item\.CourseCode\)\) return;\s*(//[^\n]*\n\s*)*using IDisposable inUse = BackupHolds\.Hold\(item\.FilePath\);\s*SetAskingWhichRestore\(true\);", body);
         Assert.Matches(@"try\s*\{\s*\(choice, section, facts\) = await AskWhichRestore\(item\);\s*\}\s*finally\s*\{\s*SetAskingWhichRestore\(false\);\s*\}\s*//[^\n]*\n(\s*//[^\n]*\n)*\s*switch \(choice\)", body);
     }
 
