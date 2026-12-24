@@ -32363,7 +32363,7 @@
     ]
   },
   "sidebarDeleteKey": {
-    "note": "GitHub #457 item 4 (the HIG sweep; Russell, 2026-10-08: yes). The Delete key on a selected sidebar row asks to remove or delete it, as in Finder and Mail. It RUNS THE MENU ITEM named here: that item's own enablement (subjectMenus) decides whether anything happens, and its own action does what the menu bar, the row's context menu and the − button do. Since #1002 (Round 42 number 3) removing a course or a section asks nothing, unless the course is open in Obsidian: it goes to Archived at once and Edit > Undo takes it back. Where the item is greyed — a section of a course kept for reference, anything under a sheet, a course whose copy is being zipped — the key beeps, as a greyed menu item's key does.",
+    "note": "GitHub #457 item 4 (the HIG sweep; Russell, 2026-10-08: yes). The Delete key on a selected sidebar row asks to remove or delete it, as in Finder and Mail. It RUNS THE MENU ITEM named here: that item's own enablement (subjectMenus) decides whether anything happens, and its own action does what the menu bar, the row's context menu and the − button do. Since #1002 (Round 42 number 3) removing a course or a section asks nothing, unless the course is open in Obsidian: it goes to Archived at once and Edit > Undo takes it back. Where the item is greyed — a section of a course kept for reference, anything under a sheet, a course whose copy is being zipped — the key beeps, as a greyed menu item's key does. Only on a row that is in the list (rowInTheList, ruling 213.10); minusButton and renameKey are the sidebar's other two.",
     "rule": "Delete on the row → the item. Inside a text field the key edits the text, never this: it is not a key equivalent on the menu item, because a menu key equivalent is matched before the field editor and would take ⌫ (and ⌘⌫, delete to the start of the line) from every field in the window.",
     "cases": [
       { "row": "course", "item": "removeCourse" },
@@ -32374,6 +32374,79 @@
       { "row": "allBackups", "item": null },
       { "row": "none", "item": null }
     ],
+    "minusButton": {
+      "rule": "Ruling 213.9 (#1014): the − button under the sidebar runs the item named here for the selected row, under that item's own enablement, and is grey where the row has none: a backup and an archive are DELETED, never removed. A group is removed as the menu removes it: the group and its courses go to Archived, and Undo brings them back. A school year's own group and the no-year group cannot be removed, so the button is grey on them. It is grey too while the selected row is not in the list (rowInTheList).",
+      "help": "Remove the selected course, section, or group",
+      "helpNote": "The button's tooltip, and on Windows its accessible name.",
+      "cases": [
+        { "row": "course", "item": "removeCourse" },
+        { "row": "section", "item": "removeSection" },
+        { "row": "backup", "item": null },
+        { "row": "archived", "item": null },
+        { "row": "referenceGroup", "item": "removeGroup" },
+        { "row": "allBackups", "item": null },
+        { "row": "none", "item": null }
+      ]
+    },
+    "renameKey": {
+      "rule": "Ruling 213.8 (#1014): the key that renames a course opens Rename Group… on a selected group, under that item's own enablement. On the mac it is Return, answered only while the sidebar's list has the keyboard, and only for a row in the list, since a course is renamed in its row. On Windows it is F2, the menu item's own shown key: it is drawn beside Rename, or beside Rename Group… while a group is selected, and acts wherever that item acts. item is what the key does when nothing holds the item back; null is nothing at all.",
+      "keys": { "mac": "Return", "windows": "F2" },
+      "cases": [
+        { "why": "A course is renamed.", "row": "course", "item": "rename" },
+        { "why": "A course kept for reference has no Rename.", "row": "course", "keptForReference": true, "item": null },
+        { "why": "Return on a section does nothing. On Windows the key is Rename's own, which with a section selected renames its course.", "row": "section", "item": null, "itemOnWindows": "rename" },
+        { "why": "A group the teacher made.", "row": "referenceGroup", "groupKind": "made", "item": "renameGroup" },
+        { "why": "The no-year group can be renamed too.", "row": "referenceGroup", "groupKind": "noYear", "item": "renameGroup" },
+        { "why": "A school year's own group is named by its year.", "row": "referenceGroup", "groupKind": "year", "item": null },
+        { "why": "A backup has no name to change.", "row": "backup", "item": null },
+        { "why": "Nor has an archive.", "row": "archived", "item": null },
+        { "why": "Nor All Backups.", "row": "allBackups", "item": null },
+        { "why": "Nothing selected.", "row": "none", "item": null }
+      ]
+    },
+    "rowInTheList": {
+      "rule": "Ruling 213.10 (#1164): the − button and the Delete key belong to the list, so they act only on a row that is IN the list: one the Filter box shows, under headings that are all open. A selected course or section that is not in the list stays selected, its page stays open and the menus still act on it; the − button is grey and the Delete key does nothing until its row is in the list again. In the list is not the same as on screen: a row scrolled out of view is in it. The menu items' own enablement does not change with this.",
+      "folder": {
+        "courses": [
+          { "code": "ICS3U", "name": "Computer Science", "sections": [1, 2] },
+          { "code": "MPM2D", "name": "Mathematics", "sections": [1] }
+        ],
+        "referenceCourses": [
+          { "folder": "ICS4U-2025", "code": "ICS4U", "name": "Senior Computing", "sections": [1], "schoolYear": 2025 },
+          { "folder": "SNC2D-2025", "code": "SNC2D", "name": "Science", "sections": [1], "schoolYear": 2025, "group": "g-1" }
+        ],
+        "groups": [
+          { "id": "g-1", "name": "Robotics" }
+        ],
+        "note": "One working folder for every case, with one backup and one archive of MPM2D as well. folded lists what is closed: a course by its folder, a group by its selection's id (year-2025, made-g-1), and the headings referenceCourses, backups and archived. Everything else is open. selected is the selection's stored form; backup and archived name the one there is."
+      },
+      "cases": [
+        { "why": "A course in the list.", "filter": "", "folded": [], "selected": "course|ICS3U", "inTheList": true, "deleteKey": "removeCourse", "minusButton": "removeCourse" },
+        { "why": "The filter hides the course.", "filter": "MPM", "folded": [], "selected": "course|ICS3U", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "The filter still shows it, by its name.", "filter": "comp", "folded": [], "selected": "course|ICS3U", "inTheList": true, "deleteKey": "removeCourse", "minusButton": "removeCourse" },
+        { "why": "The filter matches nothing.", "filter": "zzz", "folded": [], "selected": "course|ICS3U", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "A filter of spaces hides nothing, as an empty one.", "filter": "   ", "folded": [], "selected": "course|ICS3U", "inTheList": true, "deleteKey": "removeCourse", "minusButton": "removeCourse" },
+        { "why": "A folded course is itself in the list.", "filter": "", "folded": ["ICS3U"], "selected": "course|ICS3U", "inTheList": true, "deleteKey": "removeCourse", "minusButton": "removeCourse" },
+        { "why": "A section in the list.", "filter": "", "folded": [], "selected": "section|ICS3U|2", "inTheList": true, "deleteKey": "removeSection", "minusButton": "removeSection" },
+        { "why": "The filter hides the section's course.", "filter": "MPM", "folded": [], "selected": "section|ICS3U|2", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "The section's course is folded.", "filter": "", "folded": ["ICS3U"], "selected": "section|ICS3U|2", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "Another course is folded.", "filter": "", "folded": ["MPM2D"], "selected": "section|ICS3U|2", "inTheList": true, "deleteKey": "removeSection", "minusButton": "removeSection" },
+        { "why": "A reference course under its year.", "filter": "", "folded": [], "selected": "course|ICS4U-2025", "inTheList": true, "deleteKey": "removeCourse", "minusButton": "removeCourse" },
+        { "why": "Its year is folded.", "filter": "", "folded": ["year-2025"], "selected": "course|ICS4U-2025", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "The Reference Courses heading is folded, its groups open.", "filter": "", "folded": ["referenceCourses"], "selected": "course|ICS4U-2025", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "A reference course in a group the teacher made.", "filter": "", "folded": ["year-2025"], "selected": "course|SNC2D-2025", "inTheList": true, "deleteKey": "removeCourse", "minusButton": "removeCourse" },
+        { "why": "That group is folded.", "filter": "", "folded": ["made-g-1"], "selected": "course|SNC2D-2025", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "The filter hides the reference course.", "filter": "ICS", "folded": [], "selected": "course|SNC2D-2025", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "A group in the list, open or folded.", "filter": "", "folded": ["made-g-1"], "selected": "referenceGroup|made-g-1", "inTheList": true, "deleteKey": "removeGroup", "minusButton": "removeGroup" },
+        { "why": "The filter hides every course of the group, and the group.", "filter": "ICS", "folded": [], "selected": "referenceGroup|made-g-1", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "The heading over the group is folded.", "filter": "", "folded": ["referenceCourses"], "selected": "referenceGroup|made-g-1", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "The filter narrows courses, never backups.", "filter": "ICS", "folded": [], "selected": "backup", "inTheList": true, "deleteKey": "deleteBackup", "minusButton": null },
+        { "why": "The Backups heading is folded.", "filter": "", "folded": ["backups"], "selected": "backup", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "An archive in the list.", "filter": "", "folded": [], "selected": "archived", "inTheList": true, "deleteKey": "deleteArchive", "minusButton": null },
+        { "why": "The Archived heading is folded.", "filter": "", "folded": ["archived"], "selected": "archived", "inTheList": false, "deleteKey": null, "minusButton": null },
+        { "why": "Nothing is selected.", "filter": "", "folded": [], "selected": "", "inTheList": false, "deleteKey": null, "minusButton": null }
+      ]
+    },
     "rejected": [
       "⌘⌫ (or ⌫) as the menu items' key equivalent: matched before the field editor, it would delete a course from inside a text field where the teacher meant to delete a word.",
       "Keeping the question before a course or a section is removed (#457's rule until #1002): removal archives, and Edit > Undo takes it back, so the question guarded nothing."
