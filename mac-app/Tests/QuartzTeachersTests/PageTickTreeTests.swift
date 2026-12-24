@@ -152,7 +152,10 @@ final class PageTickTreeTests: XCTestCase {
         XCTAssertEqual(titles, [AssistWording.menuPageGroupAllClasses(noun: .meeting), "Concepts"])
         let meetings: PageTickTree.Row = model.tickRows[0]
         XCTAssertEqual(meetings.shownPageNames, ["section1/All Classes/Week 1", "section1/All Classes/Week 2"])
-        XCTAssertTrue(model.openGroups.isEmpty, "a course with no units opened a group")
+        // Ruling 220.8: opened as the sheet opens, a club's meetings are in view.
+        model.openedOn = CalendarDay(year: 2026, month: 9, day: 10)
+        model.buildTheTree()
+        XCTAssertEqual(model.openGroups, [.group("all classes")], "a club's meetings do not start open")
     }
 
     /// A click on a unit's box: mixed goes to every page ticked, ticked goes
@@ -236,7 +239,7 @@ final class PageTickTreeTests: XCTestCase {
         let section: [String: Any] = try PageTickTreeTests.contractSection()
         let opening: [String: Any] = try XCTUnwrap(section["whenTheSheetOpens"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(opening["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 11)
+        XCTAssertGreaterThanOrEqual(cases.count, 12)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
             let naming: ClassPageNaming = ClassPageNaming(

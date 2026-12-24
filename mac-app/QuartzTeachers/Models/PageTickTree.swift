@@ -22,14 +22,27 @@ import Foundation
 /// `nonisolated`: no state, no files, no main actor.
 nonisolated enum PageTickTree {
 
+    // MARK: - Stored properties
+
+    /// The key of a numbered course's one group of classes.
+    static let allClassesKey: String = "all classes"
+
     // MARK: - Functions
 
     /// The groups drawn open when the sheet opens (Russell, 2026-11-14): the
-    /// current unit, and no other. `sectionClasses` is every class page of
+    /// current unit, and no other. A numbered course has no units, and its
+    /// one group of classes starts open, dated or not (ruling 220.8).
+    /// `sectionClasses` is every class page of
     /// the section, offered by this sheet or not, so Publish Pages… and Hide
     /// Pages… agree on which unit is the current one; a current unit with no
     /// page to offer has no group, and then every group is folded.
     static func openAtFirst(_ groups: [Group], sectionClasses: [Page], naming: ClassPageNaming, today: CalendarDay) -> Set<RowID> {
+        if naming.isNumbered {
+            guard let everyClass = group(withKey: allClassesKey, in: groups) else {
+                return []
+            }
+            return [.group(everyClass.key)]
+        }
         guard let unit = currentUnit(of: sectionClasses, naming: naming, today: today) else {
             return []
         }
@@ -112,7 +125,7 @@ nonisolated enum PageTickTree {
         }
         if !everyClassPage.isEmpty {
             made.append(Group(
-                key: "all classes", name: names.allClasses, groups: [], pages: inClassOrder(everyClassPage)
+                key: allClassesKey, name: names.allClasses, groups: [], pages: inClassOrder(everyClassPage)
             ))
         }
         for group in folderGroups(of: folderPages, under: [], courseCode: courseCode) {

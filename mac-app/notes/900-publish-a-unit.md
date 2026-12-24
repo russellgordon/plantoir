@@ -38,8 +38,8 @@ Branch `issue/900-publish-a-unit`, from `int/73-fourteenth-window` a3d8ac20e, wi
 
 Built as the brief says: between units, the next; before the first class, the first;
 after the last, the last; no dates, every group folded. Following from the ruling's
-own words: a current unit with no page to offer leaves every group folded, and so
-does a numbered course (a club), which has no units.
+own words: a current unit with no page to offer leaves every group folded. Ruled since
+(220.8): a numbered course, a club among them, starts with its one group of classes open.
 
 ## Windows: what to build, in order
 
@@ -97,7 +97,7 @@ The Mac's `Models/PageTickTree.swift` is the reference and has no interface in i
 
 Tests, seen red first:
 - `PageTickTreeContractTests` (new, Core): every `pagesToTick.cases` (15) and every
-  `pagesToTick.whenTheSheetOpens.cases` (11). Swift's versions are
+  `pagesToTick.whenTheSheetOpens.cases` (12). Swift's versions are
   `PageTickTreeTests.testEveryCaseIsTheContracts` and
   `testTheCurrentUnitOpensAsTheContractSays`.
 - One unit's box sends the same `publish_pages` call as its pages one by one, and is
@@ -140,8 +140,7 @@ Queued on the second Mac at 10:06, no turn by 10:46: label `w900-tree-1`, commit
 - Option-click on a triangle to open everything inside a folder (Apple's guideline for
   outline views) was not checked.
 
-## Questions for Russell
+## Ruled since (2026-12-24, ruling 220)
 
-- A club's meetings are one group, folded at first: should it open unfolded?
-- Words no ruling gives: "Other classes", "All classes" (and "meetings"), "2 of 3
-  ticked", and "2 ticked pages are not shown by the search. They are still ticked."
+- 220.7: the seven phrases stand, letter for letter as they are in the contract.
+- 220.8: a club's one group of meetings starts open. Built.

@@ -9239,7 +9239,7 @@ the other pages under their Folder column's path split on "/", nested,
 subfolders before pages. The rule and fifteen cases are
 `contracts/class-planning.json` → `pagesToTick`, run by
 `PageTickTreeTests.testEveryCaseIsTheContracts`, and which unit is open at
-first is `pagesToTick.whenTheSheetOpens` (eleven cases). A group's box is read over
+first is `pagesToTick.whenTheSheetOpens` (twelve cases). A group's box is read over
 EVERY page under it, shown or hidden by the search: on only when every one
 is ticked, mixed when some are, off when none, so a box is never drawn
 ticked while a page under it is not. The row's Date cell shows the same
@@ -9303,8 +9303,9 @@ typing never moves the sheet. The current unit opens unfolded and every other
 group folded (Russell, 2026-11-14; `PageTickTree.openAtFirst`): the unit of
 the section's first class dated today or later, or of its last class when all
 are past, judged by every class page of the section, offered or not. With no
-class dates, in a numbered course, and when the current unit has no page to
-offer, every group is folded. While the search
+class dates, and when the current unit has no page to offer, every group is
+folded. A numbered course has no units, and its one group of classes starts
+open (ruling 220.8). While the search
 has text every group it shows is open, and clearing it puts back the groups
 that were open before. The trail line's counts gain ", N by a group's box"
 when a group's box itself ticked N of the ticked pages (a page already ticked

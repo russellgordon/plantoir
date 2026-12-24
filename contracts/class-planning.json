@@ -6814,12 +6814,13 @@
       "Putting an old-word page ('Unit 4, Day 3' in a Module course) under the new word's unit: it would be ticked as Module 4 while its name says Unit 4."
     ],
     "whenTheSheetOpens": {
-      "note": "Russell, 2026-11-14: when Publish Pages... or Hide Pages... opens, the current unit (judged by the class dates) is unfolded and the other units are folded. Every folder group, and Other classes, is folded too. Run on the mac by PageTickTreeTests.testTheCurrentUnitOpensAsTheContractSays.",
+      "note": "Russell, 2026-11-14: when Publish Pages... or Hide Pages... opens, the current unit (judged by the class dates) is unfolded and the other units are folded. Russell, 2026-12-24 (ruling 220.8): a course that numbers its classes without units, a club among them, starts with its one group of classes unfolded. Every folder group, and Other classes, is folded. Run on the mac by PageTickTreeTests.testTheCurrentUnitOpensAsTheContractSays.",
       "rule": [
         "The current unit is the unit of the section's first class dated today or later; when every dated class is past, the unit of the last one. So between two units it is the next one, before the first class the first, after the last class the last.",
         "Judged by EVERY class page of the section that is named as a day of a unit and has a date, offered by the sheet or not, so both sheets agree on the current unit. A class outside any unit, and an undated class, says nothing.",
         "A current unit with no page to offer has no group in the tree: then every group is folded.",
-        "With no dated class in any unit, and in a numbered course (no units), every group is folded."
+        "With no dated class in any unit, every group is folded.",
+        "A numbered course has no units: its one group of classes ('all classes') is unfolded, whether or not its classes have dates."
       ],
       "caseFields": "classes are the section's class pages by file name, each with its date (YYYY-MM-DD, or absent) and whether this sheet offers it; expectUnfolded is the ids of the groups drawn open, every other group being folded.",
       "cases": [
@@ -7203,7 +7204,7 @@
           "why": "The id is 'unit N' whatever the course's word."
         },
         {
-          "name": "a numbered course has no units: its one group is folded",
+          "name": "a numbered course has no units: its one group of classes is unfolded",
           "term": "Week",
           "scheme": "numbered",
           "today": "2026-10-06",
@@ -7219,8 +7220,30 @@
               "offered": true
             }
           ],
-          "expectUnfolded": [],
-          "why": "Every class is in one group, which is not a unit."
+          "expectUnfolded": [
+            "all classes"
+          ],
+          "why": "The classes are what the teacher came to tick (ruling 220.8)."
+        },
+        {
+          "name": "a numbered course whose classes have no dates: its one group is unfolded all the same",
+          "term": "Week",
+          "scheme": "numbered",
+          "today": "2026-10-06",
+          "classes": [
+            {
+              "name": "Week 1",
+              "offered": true
+            },
+            {
+              "name": "Week 5",
+              "offered": true
+            }
+          ],
+          "expectUnfolded": [
+            "all classes"
+          ],
+          "why": "There is no unit to choose, so no date is needed."
         }
       ]
     },

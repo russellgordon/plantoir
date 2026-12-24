@@ -743,8 +743,8 @@ final class SectionVerbSheetModel: Identifiable {
         )
     }
 
-    /// The tree, built once from the rows (#900), the current unit open and
-    /// every other group folded (`PageTickTree.openAtFirst`).
+    /// The tree, built once from the rows (#900), the current unit, or a
+    /// numbered course's one group of classes, open and every other group folded (`PageTickTree.openAtFirst`).
     func buildTheTree() {
         pageGroups = PageTickTree.groups(
             of: tickPages,
