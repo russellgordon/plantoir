@@ -22,10 +22,12 @@ nonisolated enum UndoLockedFile {
     /// by a leading dot. A place that is not a file (a setting, a website)
     /// and a file Plantoir keeps for itself are never named.
     static func isTheTeachersOwn(_ path: String) -> Bool {
-        if path.contains(":") && !path.hasPrefix("/") {
+        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: true)
+        // A setting or a website has its colon before the first slash; one
+        // after it is a slash the teacher typed in a name in the Finder.
+        if let first = parts.first, first.contains(":"), !path.hasPrefix("/") {
             return false
         }
-        let parts: [Substring] = path.split(separator: "/", omittingEmptySubsequences: true)
         guard let last = parts.last else {
             return false
         }

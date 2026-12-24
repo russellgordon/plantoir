@@ -31,9 +31,9 @@ internal static class UndoLockedFile
     /// </summary>
     internal static bool IsTheTeachersOwn(string path)
     {
-        if (path.Contains(':')) return false;
         string[] parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0) return false;
+        // A setting or a website has its colon before the first slash.
+        if (parts.Length == 0 || parts[0].Contains(':')) return false;
         foreach (string part in parts)
         {
             if (part.StartsWith('.')) return false;

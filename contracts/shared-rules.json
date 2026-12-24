@@ -56736,12 +56736,13 @@
         ],
         "why": "The whole list of the visible files that are Plantoir's own, by file name, in any case; besides these, only what is hidden by a leading dot is. Never told by a file's ending: a teacher's own .js, .json or .css file is the teacher's (\"Your own pages are never unlocked for you\")."
       },
-      "whoseFileCasesHow": "path is inside the working folder, whose says whose file it is. The teacher's own: a file or folder with no part hidden by a leading dot, whose name is not in plantoirsOwnFiles, and that is a place in the folder (no colon). The same answer decides which file is unlocked and which is named.",
+      "whoseFileCasesHow": "path is inside the working folder, whose says whose file it is. The teacher's own: a file or folder with no part hidden by a leading dot, whose name is not in plantoirsOwnFiles, and that is a place in the folder: a setting or a website has a colon in the part before the first \"/\". A colon after it is part of a file's name (a Mac stores a \"/\" typed in the Finder as a colon). The same answer decides which file is unlocked and which is named.",
       "whoseFileCases": [
         {"path": "courses/ICS3U/section1/Classes/Unit 1, Day 3.md", "whose": "teacher", "why": "A page."},
         {"path": "courses/ICS3U/section1/Classes", "whose": "teacher", "why": "A folder."},
         {"path": "courses/ICS3U/Media/IMG_0042.JPG", "whose": "teacher", "why": "A picture."},
         {"path": "courses/ICS3U/Media/Course outline.pdf", "whose": "teacher", "why": "A PDF. Windows counted it as Plantoir's before this list."},
+        {"path": "courses/ICS3U/Media/Quiz 9:10.pdf", "whose": "teacher", "why": "Quiz 9/10.pdf in the Finder, which a Mac stores with a colon."},
         {"path": "courses/ICS3U/Media/clip.mp4", "whose": "teacher", "why": "A video."},
         {"path": "courses/ICS3U/Media/Unit 1. Introduction.docx", "whose": "teacher", "why": "Any other file, a full stop in its name."},
         {"path": "courses/ICS3U/course_config.json", "whose": "plantoir", "why": "The course's settings."},
@@ -56753,6 +56754,7 @@
         {"path": "courses/ICS3U/.obsidian/app.json", "whose": "plantoir", "why": "In a hidden folder."},
         {"path": "courses/ICS3U/.published-pages/section1.txt", "whose": "plantoir", "why": "In a hidden folder, whatever its ending."},
         {"path": "courses/ICS3U/.obsidian/notes.md", "whose": "plantoir", "why": "A page's ending does not make a file in a hidden folder a page."},
+        {"path": "website:ICS3U/section1/netlify", "whose": "plantoir", "why": "A website, not a file: the colon is before the first slash."},
         {"path": "scheduledDeploy:ICS3U-1", "whose": "plantoir", "why": "Not a file: never named, and never unlocked, because there is nothing to unlock."},
         {"path": "", "whose": "plantoir", "why": "No place at all."}
       ]

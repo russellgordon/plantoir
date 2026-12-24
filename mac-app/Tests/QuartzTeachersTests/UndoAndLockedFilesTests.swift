@@ -11,6 +11,7 @@ final class UndoAndLockedFilesTests: XCTestCase {
 
     static let page: String = "courses/TST1O/section1/Unit 1, Day 3.md"
     static let picture: String = "courses/TST1O/Media/Course outline.pdf"
+    static let slashInItsName: String = "courses/TST1O/Media/Quiz 9:10.pdf"
     static let settings: String = "courses/TST1O/course_config.json"
     static let hidden: String = "courses/TST1O/.obsidian/app.json"
     static let style: String = "courses/TST1O/.publish_state/site.css"
@@ -150,7 +151,13 @@ final class UndoAndLockedFilesTests: XCTestCase {
     /// the Undo and the Redo, and the message names it with the steps. MUST
     /// FAIL with a PDF unlocked, or with "Wait a moment" said.
     func testTheTeachersOwnLockedFileIsNamedAndNeverUnlocked() throws {
-        for (path, name) in [(UndoAndLockedFilesTests.page, "Unit 1, Day 3"), (UndoAndLockedFilesTests.picture, "Course outline.pdf")] {
+        let teachersFiles: [(path: String, name: String)] = [
+            (path: UndoAndLockedFilesTests.page, name: "Unit 1, Day 3"),
+            (path: UndoAndLockedFilesTests.picture, name: "Course outline.pdf"),
+            // A slash typed in the Finder is stored as a colon.
+            (path: UndoAndLockedFilesTests.slashInItsName, name: EditUndoWording.pageName(UndoAndLockedFilesTests.slashInItsName)),
+        ]
+        for (path, name) in teachersFiles {
             let made: (root: URL, journal: UndoJournal) = try step(changing: [path], named: UUID().uuidString)
             try lock(path, in: made.root)
             let refusedUndo: UndoOutcome = made.journal.undoNewest(resolveRoot: { _ in made.root })

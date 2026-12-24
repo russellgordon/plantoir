@@ -24,6 +24,8 @@ A clerk builds the app project and runs, in `Plantoir.Tests`: `UndoAndLockedFile
 Rows: `vm-tools/guest/220-d-mustfail.json`, 1 to 10 Mac, 11 to 18 Windows.
 
 ## Set aside, not built
+- A file with a slash in its Finder name ("Quiz 9/10.pdf") is named "Quiz 9:10.pdf" in every Undo message (`EditUndoWording.pageName`).
+- A teacher's own file called `course_config.json` in Media counts as Plantoir's.
 - Plantoir closed in the middle of an Undo: recovery neither unlocks Plantoir's file nor locks it again.
 - A locked FOLDER of Plantoir's own; an access list that denies writing its file: the fallback is said.
 - A locked file moved to or from the Trash or Recycle Bin; a deploy folder's locked website files.
