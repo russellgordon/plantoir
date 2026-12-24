@@ -316,6 +316,36 @@ public sealed class LauncherLeaseTests : IDisposable
         Assert.Equal(new[] { another }, Directory.GetFiles(activity));
     }
 
+    /// <summary>
+    /// Windows PowerShell exits 0 when Control-C ends it. The deploy is still
+    /// one that was stopped (<c>stopQuestions.aStoppedDeploy</c>): not deployed,
+    /// and the section is not marked as published.
+    /// </summary>
+    [Fact]
+    public async Task ACancelledDeployThatExitsWithZeroIsNotADeploy()
+    {
+        string directory = Path.Combine(_folder, "courses", Course);
+        Directory.CreateDirectory(Path.Combine(directory, "section1"));
+        File.WriteAllText(Path.Combine(directory, "course_config.json"),
+            $$"""{"course_code":"{{Course}}","section_numbers":[1],"num_sections":1,"deploy_target":"local_folder","deploy_folder_path":""}""");
+        File.WriteAllText(Path.Combine(directory, "section1", "index.md"), "# Section 1\n");
+        File.WriteAllText(Path.Combine(_folder, "preview.ps1"), "exit 0\r\n");   // what makes it a working folder
+        File.WriteAllText(Path.Combine(_folder, "deploy.ps1"),
+            $"[IO.File]::WriteAllText('{Path.Combine(_folder, HoldsItsLeases)}', '')\r\nwhile ($true) {{ Start-Sleep 60 }}\r\n");
+        var course = Assert.Single(Workspace.DiscoverCourses(_folder));
+        var run = new MultiDestinationDeployRunner();
+        Task deploying = run.RunAsync(course, 1,
+            new[] { new CourseConfiguration.DeployDestination("local_folder", Path.Combine(_root, "site")) }, "", _folder, buildReason: null);
+        await TheStandInHasStarted();
+
+        run.Cancel();
+        await deploying.WaitAsync(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(0, run.Legs[0].Runner.LastExitCode);
+        Assert.False(run.CurrentOutcome.AllSucceeded, "a cancelled deploy reads as every destination deployed");
+        Assert.False(File.Exists(SectionPublishState.StampPath(directory, 1)), "a cancelled deploy marked the section as published");
+    }
+
     /// <summary>The same for a deploy the assistant's server started and stopped.</summary>
     [Fact]
     public async Task TheAssistantsServerRemovesTheLeasesOfADeployItStopped()
@@ -348,13 +378,18 @@ public sealed class LauncherLeaseTests : IDisposable
 
     private async Task UntilItHoldsItsLeases(string activity)
     {
+        await TheStandInHasStarted();
+        Assert.True(Directory.GetFiles(activity).Length >= 2, "the stand-in took no leases");
+    }
+
+    private async Task TheStandInHasStarted()
+    {
         var there = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var watcher = new FileSystemWatcher(_folder, HoldsItsLeases);
         watcher.Created += (_, _) => there.TrySetResult();
         watcher.EnableRaisingEvents = true;
         if (File.Exists(Path.Combine(_folder, HoldsItsLeases))) there.TrySetResult();
         await there.Task.WaitAsync(TimeSpan.FromMinutes(1));
-        Assert.True(Directory.GetFiles(activity).Length >= 2, "the stand-in took no leases");
     }
 
     /// <summary>

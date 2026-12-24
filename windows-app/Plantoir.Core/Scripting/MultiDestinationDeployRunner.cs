@@ -472,7 +472,9 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                 }
                 bool deployed = await runner.WaitUntilFinished();
                 leg.IsFinished = true;
-                leg.Succeeded = deployed;
+                // Never by the exit code alone: Windows PowerShell exits 0 when
+                // Control-C ends it, so a cancelled deploy.ps1 reads as done (#962).
+                leg.Succeeded = deployed && !runner.WasCancelled && !runner.WasStoppedByUser;
                 if (!deployed)
                     leg.RefusedWhileItsSectionDeploys = FailureExplainer.SectionDeployRefusalOf(runner.Transcript.RecentText(8000));
                 if (runner.WasCancelled || runner.WasStoppedByUser)

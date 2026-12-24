@@ -2768,7 +2768,9 @@ Measured in a Windows 11 VM on 2026-12-23: while `deploy.ps1` was building the s
 again through `preview.bat`, ^C ended the build and then `cmd.exe` asked "Terminate
 batch job (Y/N)?" and waited, so `deploy.ps1` never reached its `finally`, was ended
 two seconds later, and both lease files stayed. So `deploy.ps1` starts `preview.ps1`
-itself. A run that still has to be ended outright cannot remove its files, so whoever
+itself, and a cancelled one ends in about 0.2 s. Windows PowerShell exits 0 when ^C
+ends it, so `MultiDestinationDeployRunner` never counts a cancelled leg as deployed,
+whatever it exited with. A run that still has to be ended outright cannot remove its files, so whoever
 started it does once it has ended, by its process id and while its handle is open:
 `ScriptRunner` for the window, `LauncherRunner` for the assistant's server
 (`MachineWork.SweepLeasesOf`). A run typed in a terminal, or a scheduled one, that is
