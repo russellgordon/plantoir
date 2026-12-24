@@ -638,18 +638,9 @@ public sealed partial class AssistWindow : Window
             // that course is here to be opened (#180).
             CoursesInTheFolder = () => Workspace.DiscoverCourses(_folder)
                 .Where(c => !ReferenceCourse.IsKeptForReference(c)).Select(c => c.Code).ToList(),
-            // A course kept for reference is named by the code a teacher reads,
+            // A course kept for reference is named by the name a teacher reads,
             // and only when no course being taught answers to it (#241).
-            ReferenceCourseNamed = named =>
-            {
-                var courses = Workspace.DiscoverCourses(_folder);
-                if (courses.Any(c => !ReferenceCourse.IsKeptForReference(c)
-                                     && c.Code.Equals(named.Trim(), StringComparison.OrdinalIgnoreCase))) return null;
-                return courses.Where(ReferenceCourse.IsKeptForReference)
-                    .Where(c => c.Code.Equals(named.Trim(), StringComparison.OrdinalIgnoreCase)
-                                || ReferenceCourse.ShownCode(c).Equals(named.Trim(), StringComparison.OrdinalIgnoreCase))
-                    .Select(ReferenceCourse.ShownCode).FirstOrDefault();
-            },
+            ReferenceCourseNamed = named => ReferenceCourse.NamedForReference(named, Workspace.DiscoverCourses(_folder)),
             // Read from disk at the call: a course marked by hand while this
             // window was open is refused all the same (doors 2-4).
             CourseIsKeptForReference = () => Workspace.CourseIsKeptForReference(_folder, _course.Code),

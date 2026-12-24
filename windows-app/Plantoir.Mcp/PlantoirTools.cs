@@ -85,11 +85,14 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 // (#241): "what courses do i have?" is matched in code and its
                 // answer is shown to the teacher. An outside session is told on
                 // purpose — reading last year's material is the point — with
-                // the name it must address it by, the code a teacher reads, and
+                // the name it must address it by, the REAL course code, what
+                // the teacher reads when that differs ("ICS3U 2", #1002), and
                 // the year.
                 if (workspace.ServesTheLocalWindow) continue;
                 text.AppendLine($"{course.Code} — {configuration.ShownCourseName}");
-                text.AppendLine($"  course code: {ReferenceCourse.ShownCode(course)}");
+                string realCode = ReferenceCourse.RealCode(course), shownName = ReferenceCourse.ShownCode(course);
+                text.AppendLine($"  course code: {realCode}");
+                if (shownName != realCode) text.AppendLine($"  shown to the teacher as: {shownName}");
                 text.AppendLine("  kept for reference — never deployed");
                 string year = SchoolYear.Name(SchoolYear.Read(configuration.StoredReferenceSchoolYear, Today()), "none");
                 text.AppendLine($"  school year: {year}");

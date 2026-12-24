@@ -6818,12 +6818,18 @@ final class AssistToolRunner {
                 : sections.joined(separator: ", ")
             if course.isKeptForReference {
                 // Everything a session needs to say "last year's ICS3U" and
-                // then ADDRESS it: the name `locate` accepts, the code a
-                // teacher reads, what kind of course it is, and which year.
-                // Not a teacher surface, so all three can be shown at once.
+                // then ADDRESS it: the name `locate` accepts, the real course
+                // code, what the teacher reads when that differs (#1002), what
+                // kind of course it is, and which year. Not a teacher surface,
+                // so all of them can be shown at once.
+                var shownName: String = ""
+                if course.displayCode != course.realCode {
+                    shownName = "  shown to the teacher as: \(course.displayCode)\n"
+                }
                 lines.append(
                     "\(course.code) — \(course.configuration.shownCourseName)\n"
-                    + "  course code: \(course.displayCode)\n"
+                    + "  course code: \(course.realCode)\n"
+                    + shownName
                     + "  kept for reference — never deployed"
                     + "\n  school year: \(AssistToolRunner.schoolYearText(of: course, today: readToday()))"
                     + "\n  sections: \(sectionList)"
@@ -6895,17 +6901,20 @@ final class AssistToolRunner {
     }
 
     /// One line per reference course, for the MCP session briefing: the name
-    /// it is addressed by, the code a teacher reads, and the school year.
+    /// it is addressed by, its real course code, and the school year; and what
+    /// the teacher reads, for a second copy (#1002).
     ///
     /// Public because the server builds the briefing and the runner is what
     /// knows the courses. Empty when there are none, which is most folders.
     func referenceCourseBriefingLines() -> [String] {
         var lines: [String] = []
         for course in coursesAsSavedNow where course.isKeptForReference {
-            lines.append(
-                "  \(course.code) — \(course.displayCode), "
+            var line: String = "  \(course.code) — \(course.realCode), "
                 + AssistToolRunner.schoolYearText(of: course, today: readToday())
-            )
+            if course.displayCode != course.realCode {
+                line += ", shown to the teacher as \(course.displayCode)"
+            }
+            lines.append(line)
         }
         return lines
     }
@@ -7590,9 +7599,12 @@ final class AssistToolRunner {
             return []
         }
         var result: [String] = []
-        for candidate in coursesAsSavedNow
-        where candidate.isKeptForReference && candidate.displayCode.lowercased() == wanted {
-            result.append(candidate.code)
+        for candidate in coursesAsSavedNow where candidate.isKeptForReference {
+            // The real code finds every copy of it, "ICS3U 2" too (#1002).
+            let hasThatCode: Bool = candidate.realCode.lowercased() == wanted
+            if hasThatCode || candidate.displayCode.lowercased() == wanted {
+                result.append(candidate.code)
+            }
         }
         result.sort()
         return result

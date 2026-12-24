@@ -94,9 +94,10 @@ public static class PrintCorners
         settings["print_school_name"] is JValue { Type: JTokenType.String } text ? ((string)text!).Trim() : "";
 
     /// <summary>
-    /// The code a teacher reads, in capitals: <c>course_code</c> for a course
-    /// kept for reference, the folder's name otherwise
-    /// (<see cref="ReferenceCourse.ShownCode"/>'s rule).
+    /// The real code, in capitals: <c>course_code</c> for a course kept for
+    /// reference, the folder's name otherwise (<see cref="ReferenceCourse.RealCode"/>'s
+    /// rule). Never the copy number: a printed corner of ICS3U 2 says ICS3U
+    /// (#1002, <c>identity.theSiteKeepsTheRealCode</c>).
     /// </summary>
     private static string DisplayedCode(CourseConfiguration configuration, string folder)
     {

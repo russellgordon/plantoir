@@ -879,7 +879,10 @@ class WorkspaceModel {
         for course in courses {
             let codeMatches: Bool = course.code.localizedCaseInsensitiveContains(query)
             let nameMatches: Bool = course.configuration.shownCourseName.localizedCaseInsensitiveContains(query)
-            if codeMatches || nameMatches {
+            // A second reference copy is read as "ICS3U 2" while its folder
+            // is "ICS3U-2025-2" (#1002): what a teacher reads is found.
+            let shownCodeMatches: Bool = course.displayCode.localizedCaseInsensitiveContains(query)
+            if codeMatches || shownCodeMatches || nameMatches {
                 result.append(course)
             }
         }

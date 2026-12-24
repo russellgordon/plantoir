@@ -1,3 +1,7 @@
+using System.Text;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
+
 namespace Plantoir.Mcp;
 
 /// <summary>
@@ -33,6 +37,53 @@ public static class McpInstructions
     /// </summary>
     public const string BackUpBeforeTheFirstChange =
         "Before the first change you make to a course in this conversation, back up that course with " + BackUpToolName + ".";
+
+    /// <summary>
+    /// What a session over <paramref name="workspace"/> is told: <see cref="Text"/>,
+    /// and, where the folder holds any, which courses are kept for reference
+    /// (<c>shared-rules.json → referenceCourses.interface.theMCPSurface</c>).
+    /// They come straight after the back-up sentence, as on the mac, and not at
+    /// the end of a long text, where a client may cut them off. Plantoir's own
+    /// window is told nothing about them (#241), as in <c>list_courses</c>.
+    /// </summary>
+    public static string For(AssistWorkspace workspace, DateOnly today)
+    {
+        if (workspace.ServesTheLocalWindow) return Text;
+        List<string> described = ReferenceCourseLines(workspace.Courses(), today);
+        if (described.Count == 0) return Text;
+        return Text.Insert(BackUpBeforeTheFirstChange.Length, "\n\n" + ReferenceCourseParagraph(described));
+    }
+
+    /// <summary>
+    /// One line per course kept for reference: the name it is addressed by, its
+    /// REAL course code and its school year, and for a second copy the name the
+    /// teacher reads ("ICS3U 2", #1002). The mac's <c>referenceCourseBriefingLines</c>.
+    /// </summary>
+    public static List<string> ReferenceCourseLines(IEnumerable<Course> courses, DateOnly today)
+    {
+        var lines = new List<string>();
+        foreach (Course course in courses)
+        {
+            if (!ReferenceCourse.IsKeptForReference(course)) continue;
+            string realCode = ReferenceCourse.RealCode(course), shownName = ReferenceCourse.ShownCode(course);
+            int? year = SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, today);
+            string line = $"  {course.Code} \u2014 {realCode}, {SchoolYear.Name(year, SchoolYear.OtherGroupName)}";
+            if (shownName != realCode) line += $", shown to the teacher as {shownName}";
+            lines.Add(line);
+        }
+        return lines;
+    }
+
+    /// <summary>The mac's words (<c>AssistMCPServer.referenceCourseParagraph</c>).</summary>
+    private static string ReferenceCourseParagraph(List<string> described)
+    {
+        var paragraph = new StringBuilder();
+        paragraph.Append("Some courses in this folder are kept for reference: they are read-only sources, and Plantoir never deploys them.\n\n");
+        foreach (string line in described) paragraph.Append(line).Append('\n');
+        paragraph.Append("\nAddress one by the name on the left. Reading them works as it does anywhere else; " +
+                         "anything that would change or deploy one is refused.");
+        return paragraph.ToString();
+    }
 
     public const string Text =
         BackUpBeforeTheFirstChange + "\n\n" +

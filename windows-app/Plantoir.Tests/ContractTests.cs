@@ -1494,7 +1494,13 @@ public class ContractTests
         {
             string code = cd!["code"]!.ToString();
             string name = cd["name"]!.ToString();
-            var config = CourseConfiguration.FromBytes(System.Text.Encoding.UTF8.GetBytes($$"""{"course_code": "{{code}}", "course_name": "{{name}}", "section_numbers": [1]}"""));
+            // code is the folder; a course may carry its own course_code, the
+            // reference marker and a copy number (#1002, "HSP3U 2").
+            string courseCode = cd["courseCode"]?.ToString() ?? code;
+            string kept = cd["keptForReference"]?.GetValue<bool>() == true ? ", \"kept_for_reference\": true" : "";
+            string copy = cd["copyNumber"] is { } number ? $", \"reference_copy_number\": {number}" : "";
+            var config = CourseConfiguration.FromBytes(System.Text.Encoding.UTF8.GetBytes(
+                $$"""{"course_code": "{{courseCode}}", "course_name": "{{name}}", "section_numbers": [1]{{kept}}{{copy}}}"""));
             return new Course(code, Path.Combine("C:\\test\\courses", code), config);
         }).ToList();
 

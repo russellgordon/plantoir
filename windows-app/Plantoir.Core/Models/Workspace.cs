@@ -170,13 +170,18 @@ public static class Workspace
         return items;
     }
 
-    /// <summary>Case-insensitive match against code OR name; blank shows all.</summary>
+    /// <summary>
+    /// Case-insensitive match against code OR name; blank shows all. A
+    /// reference course is found by the name on its row as well, "ICS3U 2"
+    /// while its folder is ICS3U-2025-2 (#1002).
+    /// </summary>
     public static List<Course> Filter(IReadOnlyList<Course> courses, string filterText)
     {
         string query = filterText.Trim();
         if (query.Length == 0) return courses.ToList();
         return courses.Where(c =>
             c.Code.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            ReferenceCourse.ShownCode(c).Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
             c.Configuration.ShownCourseName.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
     }
 

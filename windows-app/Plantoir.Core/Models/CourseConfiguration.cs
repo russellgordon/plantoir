@@ -1048,15 +1048,32 @@ public sealed class CourseConfiguration
     }
 
     /// <summary>
+    /// Which copy of its code a reference course is within its group (#1002,
+    /// <c>referenceCourses.copyNumber</c>): null for the first, 2 for the one a
+    /// teacher reads as "ICS3U 2". A whole number of 2 or more and nothing
+    /// else, never coerced: 1, 0, 2.5, <c>true</c>, a word and a null all read
+    /// as none, and stay in the file as they are. <see cref="CourseCode"/> is
+    /// the real code, so the website never says the number.
+    /// </summary>
+    public int? ReferenceCopyNumber =>
+        _values["reference_copy_number"] is JValue { Type: JTokenType.Integer, Value: long number } && number is >= 2 and <= int.MaxValue
+            ? (int)number
+            : null;
+
+    /// <summary>
     /// Makes this the settings of a reference course in ONE act: the marker,
-    /// the year, and the neutralisation (<c>referenceCourses.neutralises</c>)
+    /// the year, the copy number, and the neutralisation (<c>referenceCourses.neutralises</c>)
     /// that leaves an OLDER Plantoir — one that has never heard of the marker
     /// — with nowhere to deploy to either. Per-page visibility is untouched.
+    /// With no <paramref name="copyNumber"/> the key is REMOVED (#1002): one
+    /// carried in from another working folder was given among other courses.
     /// </summary>
-    public void MarkKeptForReference(int? startingYear)
+    public void MarkKeptForReference(int? startingYear, int? copyNumber = null)
     {
         _values["kept_for_reference"] = true;
         SetReferenceSchoolYear(startingYear);
+        if (copyNumber is int number) _values["reference_copy_number"] = (long)number;
+        else _values.Remove("reference_copy_number");
         _values["deploy_target"] = "local_folder";
         _values["deploy_folder_path"] = "";
         _values.Remove("additional_deploy_targets");

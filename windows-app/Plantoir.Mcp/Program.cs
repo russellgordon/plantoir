@@ -123,8 +123,9 @@ builder.Services.AddMcpServer(options =>
     {
         options.ServerInfo = new Implementation { Name = "plantoir", Version = "0.1.0" };
         // The procedure the tool descriptions used to carry (#352): read by an
-        // outside assistant, never by the local router.
-        options.ServerInstructions = McpInstructions.Text;
+        // outside assistant, never by the local router. Which courses are kept
+        // for reference is part of it (theMCPSurface).
+        options.ServerInstructions = McpInstructions.For(workspace, DateOnly.FromDateTime(DateTime.Now));
     })
     .WithStdioServerTransport()
     .WithToolsFromAssembly()

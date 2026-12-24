@@ -184,6 +184,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.codeUniqueWithinAGroup.cases</c>, by case <c>name</c> (<c>ReferenceCourseTests.ACodeIsUniqueWithinOneSchoolYearGroup</c>).</summary>
     internal const string ShelfCodeCases = "shared-rules.json → referenceCourses.codeUniqueWithinAGroup.cases";
 
+    /// <summary><c>shared-rules.json</c> → <c>referenceCourses.copyNumber.givenCases</c>, by case <c>name</c> (<c>ReferenceCopyNumberTests.EveryGivenCaseHolds</c>).</summary>
+    internal const string CopyNumberGivenCases = "shared-rules.json → referenceCourses.copyNumber.givenCases";
+
     /// <summary><c>shared-rules.json</c> → <c>referenceCourses.groups.arrivals.cases</c>, by door: a door that lands a course and is not here yet, or does not write its placement (<c>ReferenceShelfTests.EveryDoorALandingCourseComesThroughWritesItsPlacement</c>).</summary>
     internal const string ShelfArrivalDoors = "shared-rules.json → referenceCourses.groups.arrivals.cases";
 

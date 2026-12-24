@@ -26,7 +26,10 @@ final class ReferenceInterfaceTests: XCTestCase {
 
     // MARK: - Setting up
 
-    func prepare(alsoReference extra: [(folder: String, code: String, year: Int?)] = []) throws {
+    func prepare(
+        alsoReference extra: [(folder: String, code: String, year: Int?)] = [],
+        secondCopies: [(folder: String, code: String, year: Int?, copyNumber: Int)] = []
+    ) throws {
         let fileManager: FileManager = FileManager.default
         root = fileManager.temporaryDirectory
             .appendingPathComponent("reference-interface-\(UUID().uuidString)")
@@ -50,6 +53,11 @@ final class ReferenceInterfaceTests: XCTestCase {
         for one in extra {
             try write(folder: one.folder, code: one.code, year: one.year, keptForReference: true)
         }
+        for one in secondCopies {
+            try write(
+                folder: one.folder, code: one.code, year: one.year, keptForReference: true, copyNumber: one.copyNumber
+            )
+        }
 
         workspace = WorkspaceModel(defaults: TestDefaults.make())
         workspace.chooseWorkspace(at: root)
@@ -70,7 +78,9 @@ final class ReferenceInterfaceTests: XCTestCase {
         }
     }
 
-    private func write(folder: String, code: String, year: Int?, keptForReference: Bool) throws {
+    private func write(
+        folder: String, code: String, year: Int?, keptForReference: Bool, copyNumber: Int? = nil
+    ) throws {
         let courseURL: URL = root.appendingPathComponent("courses").appendingPathComponent(folder)
         try FileManager.default.createDirectory(
             at: courseURL.appendingPathComponent("section1"), withIntermediateDirectories: true
@@ -88,6 +98,9 @@ final class ReferenceInterfaceTests: XCTestCase {
             values["kept_for_reference"] = true
             if let year {
                 values["reference_school_year"] = year
+            }
+            if let copyNumber {
+                values["reference_copy_number"] = copyNumber
             }
         }
         try JSONSerialization.data(withJSONObject: values, options: [.prettyPrinted])
@@ -268,6 +281,45 @@ final class ReferenceInterfaceTests: XCTestCase {
             "check_section", ["course": "ICS3U", "section": 1]
         ))
         XCTAssertFalse(live.detail.contains("kept for reference"), live.detail)
+    }
+
+    /// #1002 d: the bare code names every copy, and the shown name its own.
+    func testABareCodeNamesBothCopiesAndTheShownNameOnlyItsOwn() async throws {
+        try prepare(
+            alsoReference: [(folder: "MCV4U-2025", code: "MCV4U", year: 2025)],
+            secondCopies: [(folder: "MCV4U-2025-2", code: "MCV4U", year: 2025, copyNumber: 2)]
+        )
+        let runner: AssistToolRunner = AssistToolRunner(
+            workspace: workspace, siteWork: StubSiteWork(),
+            launchControl: SilentLaunchControl(), surface: .mcp
+        )
+        let byCode: AssistToolOutcome = await runner.run(call: call(
+            "read_page", ["course": "MCV4U", "section": 1, "page": "Anything"]
+        ))
+        XCTAssertTrue(byCode.detail.contains("show that code: MCV4U-2025, MCV4U-2025-2."), byCode.detail)
+        let byName: AssistToolOutcome = await runner.run(call: call(
+            "read_page", ["course": "mcv4u 2", "section": 1, "page": "Anything"]
+        ))
+        XCTAssertTrue(byName.detail.contains("name it as MCV4U-2025-2."), byName.detail)
+    }
+
+    /// #1002 d: an assistant is given the real code as the course code, and
+    /// the shown name on its own, in the list and in the briefing.
+    func testAnAssistantIsGivenTheRealCodeOfASecondCopy() async throws {
+        try prepare(secondCopies: [(folder: "ICS3U-2025-2", code: "ICS3U", year: 2025, copyNumber: 2)])
+        let runner: AssistToolRunner = AssistToolRunner(
+            workspace: workspace, siteWork: StubSiteWork(),
+            launchControl: SilentLaunchControl(), surface: .mcp
+        )
+        let said: String = await listed(from: runner)
+        XCTAssertFalse(said.contains("course code: ICS3U 2"), said)
+        XCTAssertTrue(said.contains("  course code: ICS3U\n  shown to the teacher as: ICS3U 2\n"), said)
+        XCTAssertEqual(said.components(separatedBy: "shown to the teacher").count, 2, "only the second copy: \(said)")
+
+        XCTAssertEqual(runner.referenceCourseBriefingLines(), [
+            "  ICS3U-2025 — ICS3U, 2025–26",
+            "  ICS3U-2025-2 — ICS3U, 2025–26, shown to the teacher as ICS3U 2",
+        ])
     }
 
     // MARK: - The two outside doors

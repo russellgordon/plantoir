@@ -4553,7 +4553,7 @@
         }
       ],
       "casesHow" : "Each case is the plain greeting of a Revise door for course and courseName, told about referenceCourses (already made as eachCourse says). expectSentence null: the greeting is exactly the one with no reference courses. Otherwise the greeting is the one with no reference courses, then one space, then expectSentence exactly, and nothing else (no unit-plans sentence is asked for in these cases).",
-      "eachCourse" : "'{folder} ({year})': the reference course's folder name, then its school year as the sidebar labels it ('2025–26', with an en dash), or 'Other' when it has none. Same code only: a course kept for reference whose displayed code is this course's, compared without regard to case. Sorted by that text, ordinal (codes are ASCII and the year label is fixed text, so Swift's String sort and an ordinal comparison in C# agree). Never said on a course kept for reference, where no door opens.",
+      "eachCourse" : "'{folder} ({year})': the reference course's folder name, then its school year as the sidebar labels it ('2025–26', with an en dash), or 'Other' when it has none. Same code only: a course kept for reference whose real code (its course_code, or its folder name when none is recorded) is this course's, compared without regard to case. Its copy number is not part of the code, so a second copy a teacher reads as ICS3U 2 is listed too. Sorted by that text, ordinal (codes are ASCII and the year label is fixed text, so Swift's String sort and an ordinal comparison in C# agree). Never said on a course kept for reference, where no door opens.",
       "listCases" : [
         {
           "course" : {
@@ -4771,7 +4771,7 @@
             }
           ],
           "today" : "2026-09-20",
-          "why" : "An empty course_code falls back to the folder name for the displayed code, which is not ICS3U, so it is not listed."
+          "why" : "An empty course_code falls back to the folder name, which is not ICS3U, so it is not listed."
         },
         {
           "course" : {
@@ -4793,9 +4793,38 @@
           ],
           "today" : "2026-09-20",
           "why" : "Only the offered years (2026 down to 2022 on this day) are years; any other is filed under Other."
+        },
+        {
+          "name" : "a second copy of the code is listed too",
+          "today" : "2026-09-20",
+          "course" : {
+            "folder" : "ICS3U",
+            "courseCode" : "ICS3U",
+            "keptForReference" : false
+          },
+          "shelf" : [
+            {
+              "folder" : "ICS3U-2025",
+              "courseCode" : "ICS3U",
+              "keptForReference" : true,
+              "referenceSchoolYear" : 2025
+            },
+            {
+              "folder" : "ICS3U-2025-2",
+              "courseCode" : "ICS3U",
+              "keptForReference" : true,
+              "referenceSchoolYear" : 2025,
+              "copyNumber" : 2
+            }
+          ],
+          "expect" : [
+            "ICS3U-2025 (2025–26)",
+            "ICS3U-2025-2 (2025–26)"
+          ],
+          "why" : "A teacher reads the second as ICS3U 2 (referenceCourses.copyNumber), and its code is still ICS3U: comparing the name shown would drop it."
         }
       ],
-      "listCasesHow" : "How the list the sentence names is made, as eachCourse says, for Windows to run rather than work out. course is the course the door opens on (folder, its course_code and whether it is kept for reference); shelf is every OTHER course in the working folder, each with its folder, course_code, kept_for_reference and reference_school_year (null for none). expect is the list exactly, in order; an empty list means no sentence. today is the day the school years are read on (referenceCourses.schoolYearsOffered).",
+      "listCasesHow" : "How the list the sentence names is made, as eachCourse says, for Windows to run rather than work out. course is the course the door opens on (folder, its course_code and whether it is kept for reference); a shelf course may carry copyNumber, its reference_copy_number; shelf is every OTHER course in the working folder, each with its folder, course_code, kept_for_reference and reference_school_year (null for none). expect is the list exactly, in order; an empty list means no sentence. today is the day the school years are read on (referenceCourses.schoolYearsOffered).",
       "separator" : ", ",
       "sentence" : "I also keep earlier {course} courses for reference: {courses}. You can read them and build on what is there; they are never deployed, and nothing in them can be changed.",
       "where" : "After greetingHandoutsSentence, which itself comes straight after the sentence that asks for the plan tool and agreement (it ends 'wait for me to agree.'), with one space before it, and before greetingUnitPlans' sentence when that is said (#859 put the handouts sentence in front of this one, so the plain greeting already carries it and casesHow did not change). {course} is the course's code as the greeting names it; {courses} the list joined by separator. The whole greeting's double quotes become apostrophes as greetingCarriesNoDoubleQuotes says.",

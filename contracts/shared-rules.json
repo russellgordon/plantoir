@@ -5538,7 +5538,8 @@
         "expect": [
           "ICS3U",
           "SPH4U",
-          "MCV4U"
+          "MCV4U",
+          "HSP3U-2025-2"
         ],
         "filter": "",
         "why": "An empty filter shows everything."
@@ -5547,7 +5548,8 @@
         "expect": [
           "ICS3U",
           "SPH4U",
-          "MCV4U"
+          "MCV4U",
+          "HSP3U-2025-2"
         ],
         "filter": "   ",
         "why": "Trimmed first."
@@ -5579,10 +5581,11 @@
         "expect": [
           "ICS3U",
           "SPH4U",
-          "MCV4U"
+          "MCV4U",
+          "HSP3U-2025-2"
         ],
         "filter": "u",
-        "why": "One letter matches all three codes."
+        "why": "One letter matches every code."
       },
       {
         "expect": [
@@ -5594,6 +5597,13 @@
         "expect": [],
         "filter": "biology",
         "why": "No match shows nothing - and the sidebar says so in words rather than showing an empty space."
+      },
+      {
+        "filter": "hsp3u 2",
+        "expect": [
+          "HSP3U-2025-2"
+        ],
+        "why": "A second reference copy is read as HSP3U 2 while its folder is HSP3U-2025-2: the name on the row is found."
       }
     ],
     "courses": [
@@ -5608,9 +5618,16 @@
       {
         "code": "MCV4U",
         "name": "Calculus and Vectors"
+      },
+      {
+        "code": "HSP3U-2025-2",
+        "name": "Introduction to Anthropology, Psychology, and Sociology",
+        "courseCode": "HSP3U",
+        "keptForReference": true,
+        "copyNumber": 2
       }
     ],
-    "note": "What the sidebar's filter field shows. Case-insensitive, matched against the course CODE and the course NAME, and mid-word - a teacher typing 'comp' should find Introduction to Computer Science without knowing it starts with ICS. Matching is CONTAINS rather than prefix, deliberately: a teacher who knows their course as 'Calculus' should not have to know it is filed under MCV4U."
+    "note": "What the sidebar's filter field shows. Case-insensitive, matched against the course CODE and the course NAME, and mid-word - a teacher typing 'comp' should find Introduction to Computer Science without knowing it starts with ICS. Matching is CONTAINS rather than prefix, deliberately: a teacher who knows their course as 'Calculus' should not have to know it is filed under MCV4U. A reference course is matched by the name a teacher reads as well (referenceCourses.identity.displayedToTheTeacher), so 'ICS3U 2' finds ICS3U 2. A course in `courses` may carry courseCode, keptForReference and copyNumber: code is then its folder."
   },
   "pagesDatedByTheBuild": {
     "note": "How the build tells the app which of the teacher's pages it rewrote with their class's date (#275, #276), so the app can put their names on the activity trail. The rewriting rule itself is class-planning.json's; this is only the line that reports it.",
@@ -16356,8 +16373,214 @@
     "identity": {
       "folderName": "The folder under courses/ — ICS3U-2025. It is IDENTITY: the launcher argument, the built-site folder, the preview lease, the backup zip's name and the scheduled-deploy identifier are all built from it, so two ICS3Us never collide.",
       "courseCode": "course_code stays the REAL code — ICS3U, unchanged from the course it was copied from. That is also what keeps the preview's site title, grade label and social card right, and it is why the folder and the key are allowed to disagree here and nowhere else.",
-      "displayedToTheTeacher": "The real code. A teacher reads ICS3U in the sidebar, the window title, every alert and every sentence; the folder name appears only where a folder name is the fact — Obsidian's own vault switcher, for one, which opens the course folder AS the vault and shows its name.",
-      "why": "A separate display_code key was REJECTED: it would be a third spelling of the same fact, and it would leave the site builder putting ICS3U-2025 in the site title of a course whose preview the teacher is reading."
+      "displayedToTheTeacher": "The real code, and after it a space and the copy number when the course has one (copyNumber below): ICS3U, then ICS3U 2. A teacher reads that name in the sidebar, the window title, every alert and every sentence, and can type it in the sidebar's filter field; the folder name appears only where a folder name is the fact — Obsidian's own vault switcher, for one, which opens the course folder AS the vault and shows its name.",
+      "why": "A separate display_code key was REJECTED: it would be a third spelling of the same fact, and it would leave the site builder putting ICS3U-2025 in the site title of a course whose preview the teacher is reading.",
+      "theSiteKeepsTheRealCode": "The number is never in course_code, so the preview's site title, grade label, social card and a printed page's corner say ICS3U for every copy, and a rule about codes (ready-made pages, subject, grade) reads course_code, never the displayed name. The refusal to deploy says the real code in deploy.sh and deploy.ps1, which refuse first and do not read the number (ICS3U), and the name in deploy.py and share_plan.py (ICS3U 2: scripts/reference_course.py, display_code). The apps refuse before any of them, with the name."
+    },
+    "copyNumber": {
+      "appliesOn": [
+        "mac",
+        "windows"
+      ],
+      "key": "reference_copy_number (file-formats.json -> courseConfigKeys)",
+      "rule": "A group can hold a second reference course of one code when the later one carries a number. The number is the smallest from 2 whose name (\"ICS3U 2\") no course in that group has, and none at all when the code by itself is free there. It is given ONCE, when the course arrives on the shelf, and never changes afterwards: not when the course moves or changes year, and not when the first copy goes. The folder's own -2 to -9 (identity.folderName, creating.rule) is a separate number and the two need not agree. No door offers a second copy without asking: an arrival whose code is in the way is refused as codeUniqueWithinAGroup says until the teacher chooses Keep Both.",
+      "why": "Russell, 2026-12-22, item 6: \"the new one becomes 'ICS3U 2' in the same year, the Finder's way.\" Kept as a key of its own rather than inside course_code, because course_code drives the site's title, grade and card.",
+      "shownCases": [
+        {
+          "name": "the first",
+          "code": "ICS3U",
+          "keptForReference": true,
+          "expect": "ICS3U"
+        },
+        {
+          "name": "the second",
+          "code": "ICS3U",
+          "keptForReference": true,
+          "stored": 2,
+          "expect": "ICS3U 2"
+        },
+        {
+          "name": "the tenth",
+          "code": "ICS3U",
+          "keptForReference": true,
+          "stored": 10,
+          "expect": "ICS3U 10"
+        },
+        {
+          "name": "a hand-written 1",
+          "code": "ICS3U",
+          "keptForReference": true,
+          "stored": 1,
+          "expect": "ICS3U"
+        },
+        {
+          "name": "a hand-written 0",
+          "code": "ICS3U",
+          "keptForReference": true,
+          "stored": 0,
+          "expect": "ICS3U"
+        },
+        {
+          "name": "not a whole number",
+          "code": "ICS3U",
+          "keptForReference": true,
+          "stored": 2.5,
+          "expect": "ICS3U"
+        },
+        {
+          "name": "text",
+          "code": "ICS3U",
+          "keptForReference": true,
+          "stored": "2",
+          "expect": "ICS3U"
+        },
+        {
+          "name": "true",
+          "code": "ICS3U",
+          "keptForReference": true,
+          "stored": true,
+          "expect": "ICS3U"
+        },
+        {
+          "name": "a course being taught",
+          "code": "ICS3U",
+          "keptForReference": false,
+          "stored": 2,
+          "expect": "ICS3U"
+        }
+      ],
+      "givenCases": [
+        {
+          "name": "nothing there",
+          "shelf": [],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": null
+        },
+        {
+          "name": "the first is there",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2025
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": 2
+        },
+        {
+          "name": "two are there",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2025
+            },
+            {
+              "code": "ICS3U",
+              "copyNumber": 2,
+              "year": 2025
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": 3
+        },
+        {
+          "name": "a gap is filled",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2025
+            },
+            {
+              "code": "ICS3U",
+              "copyNumber": 3,
+              "year": 2025
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": 2
+        },
+        {
+          "name": "only the second is left",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "copyNumber": 2,
+              "year": 2025
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": null
+        },
+        {
+          "name": "the others are in another year",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2024
+            },
+            {
+              "code": "ICS3U",
+              "copyNumber": 2,
+              "year": 2024
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": null
+        },
+        {
+          "name": "in a made group",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2024,
+              "madeGroup": "From colleagues"
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025,
+            "madeGroup": "From colleagues"
+          },
+          "expect": 2
+        },
+        {
+          "name": "another course's own code is the name that would be given",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2025
+            },
+            {
+              "code": "ICS3U 2",
+              "year": 2025
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": 3,
+          "why": "A course code may hold a space. The whole name a teacher reads is compared, never the code and the number apart, so no two rows read ICS3U 2."
+        }
+      ]
     },
     "schoolYearLabel": {
       "rule": "A school year is named for the calendar year it STARTS in and is stored as that integer. The label is derived: the starting year, an EN DASH (U+2013), and the last two digits of the following year.",
@@ -16462,7 +16685,7 @@
       ]
     },
     "codeUniqueWithinAGroup": {
-      "rule": "Within one GROUP — a school-year group, the no-year group ('Other' until the teacher renames it), or a group the teacher made (#572, third piece, referenceCourses.groups) — no two reference courses may share a course code. A course in a made group is in no year group, so it never blocks a course of its code from its year. Refused with a sentence when a course is put on the shelf, when its year is changed (for a course in its year group; one in a made group stays in it, groups.setSchoolYear), and when it is moved to another group. The courses a teacher TEACHES are in no group at all and are never consulted. A case's shelf entry and its placing may carry madeGroup, a made group's NAME, which a runner turns into one id per name; expectSentence names the sentence (codeAlreadyInThatGroup for a made group).",
+      "rule": "Within one GROUP — a school-year group, the no-year group ('Other' until the teacher renames it), or a group the teacher made (#572, third piece, referenceCourses.groups) — no two reference courses may have the same name, which is the course code and the copy number together (copyNumber): ICS3U and ICS3U 2 may stand side by side, two ICS3Us or two ICS3U 2s may not. The sentence says the name. A course in a made group is in no year group, so it never blocks a course of its code from its year. Refused with a sentence when a course is put on the shelf, when its year is changed (for a course in its year group; one in a made group stays in it, groups.setSchoolYear), and when it is moved to another group. The courses a teacher TEACHES are in no group at all and are never consulted. A case's shelf entry and its placing may carry madeGroup, a made group's NAME, which a runner turns into one id per name; expectSentence names the sentence (codeAlreadyInThatGroup for a made group). A case's course may carry copyNumber, absent for the first.",
       "why": "Three rows all saying ICS3U under one year is a teacher's mistake made permanent; the same three under 2024–25, 2025–26 and 'Other' is exactly what they meant. It is also what makes 'take a fresh copy' an ordered act — delete the reference copy first, then copy again — rather than a way to end up with two of the same thing.",
       "cases": [
         {
@@ -16516,7 +16739,85 @@
         { "name": "the same code in a made group and in a year group", "shelf": [{"code": "ICS3U", "year": 2025, "folderName": "ICS3U-2025", "madeGroup": "From colleagues"}], "placing": {"code": "ICS3U", "year": 2025}, "expect": "allowed", "why": "ICS3U-2025 sits in From colleagues, so 2025–26 holds no ICS3U: a course in a made group is in no year group." },
         { "name": "the same code in two made groups", "shelf": [{"code": "ICS3U", "year": 2025, "folderName": "ICS3U-2025", "madeGroup": "From colleagues"}], "placing": {"code": "ICS3U", "year": 2025, "madeGroup": "Exemplars"}, "expect": "allowed" },
         { "name": "into a year group whose code sits in a made group too", "shelf": [{"code": "ICS3U", "year": 2025, "folderName": "ICS3U-2025"}, {"code": "ICS3U", "year": 2025, "folderName": "ICS3U-2025-2", "madeGroup": "From colleagues"}], "placing": {"code": "ICS3U", "year": 2025}, "expect": "refused", "expectSentence": "codeAlreadyInThatYear", "why": "The one left in 2025–26 still counts; the year sentence is unchanged." },
-        { "name": "moving a course into the made group it is in", "shelf": [{"code": "ICS3U", "year": 2025, "folderName": "ICS3U-2025", "madeGroup": "From colleagues"}], "placing": {"code": "ICS3U", "year": 2025, "madeGroup": "From colleagues"}, "ignoringFolderName": "ICS3U-2025", "expect": "allowed" }
+        { "name": "moving a course into the made group it is in", "shelf": [{"code": "ICS3U", "year": 2025, "folderName": "ICS3U-2025", "madeGroup": "From colleagues"}], "placing": {"code": "ICS3U", "year": 2025, "madeGroup": "From colleagues"}, "ignoringFolderName": "ICS3U-2025", "expect": "allowed" },
+        {
+          "name": "a second copy beside the first",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2025,
+              "folderName": "ICS3U-2025"
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "copyNumber": 2,
+            "year": 2025
+          },
+          "expect": "allowed"
+        },
+        {
+          "name": "the first back beside a second copy",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "copyNumber": 2,
+              "year": 2025,
+              "folderName": "ICS3U-2025-2"
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "year": 2025
+          },
+          "expect": "allowed",
+          "why": "The number stays with the course it was given to, so the plain name is free again."
+        },
+        {
+          "name": "a second copy where a second copy stands",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "year": 2025,
+              "folderName": "ICS3U-2025"
+            },
+            {
+              "code": "ICS3U",
+              "copyNumber": 2,
+              "year": 2025,
+              "folderName": "ICS3U-2025-2"
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "copyNumber": 2,
+            "year": 2025
+          },
+          "expect": "refused",
+          "expectSentence": "codeAlreadyInThatYear",
+          "expectSentenceNames": "ICS3U 2"
+        },
+        {
+          "name": "a second copy into a made group with a second copy",
+          "shelf": [
+            {
+              "code": "ICS3U",
+              "copyNumber": 2,
+              "year": 2024,
+              "folderName": "ICS3U-2024-2",
+              "madeGroup": "From colleagues"
+            }
+          ],
+          "placing": {
+            "code": "ICS3U",
+            "copyNumber": 2,
+            "year": 2025,
+            "madeGroup": "From colleagues"
+          },
+          "expect": "refused",
+          "expectSentence": "codeAlreadyInThatGroup",
+          "expectSentenceNames": "ICS3U 2"
+        }
       ]
     },
     "neutralises": {
@@ -16882,7 +17183,7 @@
       ],
       "theCalmNote": "Shown when the copy is made AND before the teacher opens the course in Obsidian - once per course, remembered. In FRONT of them rather than after, because what Obsidian shows somebody typing into a locked page could not be measured and silent loss is not ruled out. It claims no more than wording.pagesAreLocked says: not that the pages cannot be changed (the lock is per-Mac and a cloud folder strips it while files upload), and not that the teacher will be TOLD when an edit fails. No warning icon, no 'cannot', no 'error'.",
       "theLocalAssistant": "Not offered on a reference course and told nothing about one. The menu item is not drawn; a window request naming one opens no window, which also closes the deploy approval card as a door by construction; and list_courses does not list them to the LOCAL client - which matters because 'what courses do i have?' is matched in code and its answer is shown to the teacher.",
-      "theMCPSurface": "The opposite, deliberately: reading a reference course is the point of keeping it. The session briefing (initialize.instructions) names each one, list_courses marks the kind and the year, and every write refuses. A course is ADDRESSED by its folder name; a bare course code resolves to the LIVE course exactly as before, and if there is no live one it REFUSES and names the candidates rather than guessing - the two deliberately show the same code, so a guess would look right every time."
+      "theMCPSurface": "The opposite, deliberately: reading a reference course is the point of keeping it. The session briefing (initialize.instructions) names each one, list_courses marks the kind and the year, and every write refuses. A course is ADDRESSED by its folder name; a bare course code resolves to the LIVE course exactly as before, and if there is no live one it REFUSES and names the candidates rather than guessing - the two deliberately show the same code, so a guess would look right every time. The candidates are every reference course whose real code OR shown name is what was asked for: 'ICS3U' names ICS3U-2025 and ICS3U-2025-2, 'ICS3U 2' only ICS3U-2025-2. list_courses and the briefing give the real course_code as the course code, never the shown name, and a course with a copy number carries the shown name beside it as what the teacher reads (#1002)."
     },
     "wording": {
       "staysAsItIs": "{course} is kept for reference, so it stays as it is.",
@@ -20033,7 +20334,7 @@
       ],
       "note": "Groups on the Reference Courses shelf (#572, third piece): a teacher can make groups of their own, rename them, remove them, and move a reference course into one. Russell's ruling of 2026-11-12: groups are FLAT; year groups keep their names; 'Other' (the group for courses with no school year) and groups the teacher makes can be renamed. Scope as amended by the plan review: placements are written explicitly at every arrival and pruned at removal (H2), and the Group picker is in the New Course wizard only (M8). The file is file-formats.json -> referenceShelf.",
       "rule": "Three kinds of group, one list. A YEAR group is derived from reference_school_year (schoolYearRead), is named by SchoolYear's label, is never stored, never renamed, and not drawn when it holds nothing. The NO-YEAR group holds a course with no school year; it is derived and not drawn when empty, but its NAME is stored (noYearGroupName) and the teacher can change it, 'Other' until they do. A MADE group is stored with an id and a name, and is drawn even when EMPTY: an empty one is something the teacher just made and may want to fill or remove. A course is in a made group only when the file's placements put it there and that group exists; otherwise it is in its year group or the no-year group. With no file the shelf is EXACTLY the shelf before groups, which is the whole of the migration: nothing is converted and no file is written into a folder whose teacher has made no group. GROUPS ARE A VIEW: no group act renames, moves, removes or writes into a course folder, and nothing on disk moves when a course changes group.",
-      "order": "Year groups newest first; then made groups A to Z by name, compared as Finder compares (localised, case-insensitive, numbers by value), with the id breaking a tie; then the no-year group last. No hand ordering. While the sidebar's filter field narrows the list, an EMPTY made group is not drawn either, so a filtered shelf shows only what matched.",
+      "order": "Year groups newest first; then made groups A to Z by name, compared as Finder compares (localised, case-insensitive, numbers by value), with the id breaking a tie; then the no-year group last. No hand ordering. While the sidebar's filter field narrows the list, an EMPTY made group is not drawn either, so a filtered shelf shows only what matched. WITHIN a group, courses by the name a teacher reads (code, then copy number), compared the same way, so ICS3U 2 comes right after ICS3U and ICS3U 10 after ICS3U 9; the folder name breaks a tie.",
       "setSchoolYear": "Set School Year... keeps its meaning for a course in its year group (it moves to the new year, and the shelf rule is asked of the new year, as before). For a course in a made group it changes the year its summary shows and leaves it where it is, so no year group is asked.",
       "theSummary": "The read-only summary of a course in a made group shows that group by name, under wording.summaryGroupLabel. A course in its year group or the no-year group shows nothing more: its school year already says where it is.",
       "foldState": "Remembered per window with the folder, beside the years: the year and no-year groups keep the remembered starting years (the no-year group as 0) exactly as before, and made groups are remembered by id under a key of their own, so an entry written before groups restores as it did.",
@@ -20305,6 +20606,53 @@
             "Unit 2",
             "Unit 10"
           ]
+        },
+        {
+          "name": "numbered copies follow the first, by value",
+          "file": null,
+          "courses": [
+            {
+              "folder": "ICS3U-2025",
+              "code": "ICS3U",
+              "copyNumber": 10,
+              "year": 2025
+            },
+            {
+              "folder": "ICS4U-2025",
+              "code": "ICS4U",
+              "year": 2025
+            },
+            {
+              "folder": "ICS3U-2025-2",
+              "code": "ICS3U",
+              "copyNumber": 9,
+              "year": 2025
+            },
+            {
+              "folder": "ICS3U-2025-3",
+              "code": "ICS3U",
+              "year": 2025
+            },
+            {
+              "folder": "ICS3U-2025-4",
+              "code": "ICS3U",
+              "copyNumber": 2,
+              "year": 2025
+            }
+          ],
+          "expect": [
+            "2025–26"
+          ],
+          "expectFolders": {
+            "2025–26": [
+              "ICS3U-2025-3",
+              "ICS3U-2025-4",
+              "ICS3U-2025-2",
+              "ICS3U-2025",
+              "ICS4U-2025"
+            ]
+          },
+          "why": "The folder's own number is not the copy number."
         }
       ],
       "placementCases": [
@@ -20689,6 +21037,92 @@
             },
             "trail": "reference groups not changed",
             "why": "Every change is refused while the file cannot be read, before anything is decided, and the file is left byte-identical (file-formats.json -> referenceShelf.writingCases). The sidebar greys Move to Group then, so this is the guard behind the greying."
+          },
+          {
+            "name": "a second copy back beside the first",
+            "file": {
+              "version": 1,
+              "groups": [
+                {
+                  "id": "g-3f9a1c2e",
+                  "name": "From colleagues"
+                }
+              ],
+              "placements": {
+                "ICS3U-2025-2": "g-3f9a1c2e"
+              }
+            },
+            "courses": [
+              {
+                "folder": "ICS3U-2025",
+                "code": "ICS3U",
+                "year": 2025
+              },
+              {
+                "folder": "ICS3U-2025-2",
+                "code": "ICS3U",
+                "copyNumber": 2,
+                "year": 2025
+              }
+            ],
+            "move": {
+              "folder": "ICS3U-2025-2",
+              "to": {
+                "year": 2025
+              }
+            },
+            "expect": "moved",
+            "expectGroups": {
+              "ICS3U-2025": "2025–26",
+              "ICS3U-2025-2": "2025–26"
+            },
+            "expectPlacements": {},
+            "trail": "reference course moved to a group",
+            "why": "Its number is its own and it goes on being ICS3U 2 (copyNumber)."
+          },
+          {
+            "name": "a second copy into a group that has a second copy",
+            "file": {
+              "version": 1,
+              "groups": [
+                {
+                  "id": "g-3f9a1c2e",
+                  "name": "From colleagues"
+                }
+              ],
+              "placements": {
+                "ICS3U-2025-2": "g-3f9a1c2e"
+              }
+            },
+            "courses": [
+              {
+                "folder": "ICS3U-2025-2",
+                "code": "ICS3U",
+                "copyNumber": 2,
+                "year": 2025
+              },
+              {
+                "folder": "ICS3U-2024-2",
+                "code": "ICS3U",
+                "copyNumber": 2,
+                "year": 2024
+              }
+            ],
+            "move": {
+              "folder": "ICS3U-2024-2",
+              "to": {
+                "made": "From colleagues"
+              }
+            },
+            "expect": "refused",
+            "sentence": "codeAlreadyInThatGroup",
+            "sentenceNames": "ICS3U 2",
+            "expectGroups": {
+              "ICS3U-2025-2": "From colleagues",
+              "ICS3U-2024-2": "2024–25"
+            },
+            "trail": "reference groups not changed",
+            "why": "It is not given another number: a number is given once, on arrival."
           }
         ]
       },

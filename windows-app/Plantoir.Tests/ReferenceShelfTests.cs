@@ -69,10 +69,14 @@ public sealed class ReferenceShelfTests : IDisposable
     /// <summary>How each event the cases name begins its line: the trail holds what happened, not the event's name.</summary>
     private static readonly Dictionary<string, string> LineOf = new()
     {
-        ["reference course moved to a group"] = " moved ICS3U (ICS3U-2025) from ",
-        ["reference groups not changed"] = " did not move ICS3U (ICS3U-2025) to ",
+        ["reference course moved to a group"] = " moved {course} from ",
+        ["reference groups not changed"] = " did not move {course} to ",
         ["reference group removed"] = " removed the group ",
     };
+
+    /// <summary>The line about <paramref name="entry"/>, by the name a teacher reads: "ICS3U 2 (ICS3U-2025-2)" for a second copy (#1002).</summary>
+    private static string LineAbout(string trailEvent, ReferenceShelf.Entry entry) =>
+        LineOf[trailEvent].Replace("{course}", $"{entry.ShownCode} ({entry.FolderName})", StringComparison.Ordinal);
 
     private static byte[]? TextBytes(JsonNode? text) => text is null ? null : new UTF8Encoding(false).GetBytes(text.ToString());
 
@@ -95,17 +99,32 @@ public sealed class ReferenceShelfTests : IDisposable
     {
         var entries = new List<ReferenceShelf.Entry>();
         foreach (JsonNode? course in theCase["courses"]!.AsArray())
-            entries.Add(new ReferenceShelf.Entry(course!["folder"]!.ToString(), course["code"]!.ToString(), course["year"]?.GetValue<int>()));
+            entries.Add(new ReferenceShelf.Entry(course!["folder"]!.ToString(),
+                ReferenceCourse.ShownName(course["code"]!.ToString(), course["copyNumber"]?.GetValue<int>()), course["year"]?.GetValue<int>()));
         return entries;
     }
 
-    private static Course WriteCourse(string courses, ReferenceShelf.Entry entry)
+    /// <summary>Every course of a case, on disk with its REAL code and its number beside it, reading as the case's entry does.</summary>
+    private static void WriteCoursesOf(string courses, JsonNode theCase)
+    {
+        List<ReferenceShelf.Entry> entries = EntriesOf(theCase);
+        JsonArray given = theCase["courses"]!.AsArray();
+        for (int index = 0; index < entries.Count; index++)
+        {
+            Course written = WriteCourse(courses, entries[index], given[index]!["code"]!.ToString(), given[index]!["copyNumber"]?.GetValue<int>());
+            Assert.Equal(entries[index].ShownCode, ReferenceCourse.ShownCode(written));
+        }
+    }
+
+    /// <param name="code">The real code, where the entry's name carries a number.</param>
+    private static Course WriteCourse(string courses, ReferenceShelf.Entry entry, string? code = null, int? copyNumber = null)
     {
         string folder = Path.Combine(courses, entry.FolderName);
         Directory.CreateDirectory(Path.Combine(folder, "section1"));
         string year = entry.SchoolYear is int stored ? ", \"reference_school_year\": " + stored : "";
+        string number = copyNumber is int copy ? ", \"reference_copy_number\": " + copy : "";
         File.WriteAllText(Path.Combine(folder, "course_config.json"),
-            $"{{\"course_code\": \"{entry.ShownCode}\", \"section_numbers\": [1], \"num_sections\": 1, \"kept_for_reference\": true{year}}}");
+            $"{{\"course_code\": \"{code ?? entry.ShownCode}\", \"section_numbers\": [1], \"num_sections\": 1, \"kept_for_reference\": true{year}{number}}}");
         File.WriteAllText(Path.Combine(folder, "section1", "index.md"), $"# {entry.FolderName}\n");
         ReferenceLock.Lock(folder);
         return CourseAt(folder);
@@ -199,14 +218,27 @@ public sealed class ReferenceShelfTests : IDisposable
     public void TheGroupsComeInTheContractsOrder()
     {
         JsonArray cases = Groups["orderCases"]!.AsArray();
+        int groupsWithFolders = 0;
         foreach (JsonNode? theCase in cases)
         {
             var titles = new List<string>();
+            var foldersByTitle = new Dictionary<string, IReadOnlyList<string>>();
             foreach (ReferenceShelf.Group group in ReferenceShelf.GroupsOf(EntriesOf(theCase!), ReferenceShelf.Read(FileOf(theCase!)).Arrangement,
-                         theCase!["drawsEmptyMadeGroups"]?.GetValue<bool>() ?? true)) titles.Add(group.Title);
+                         theCase!["drawsEmptyMadeGroups"]?.GetValue<bool>() ?? true))
+            {
+                titles.Add(group.Title);
+                foldersByTitle[group.Title] = group.FolderNames;
+            }
             Assert.True(TextList(theCase["expect"]!).SequenceEqual(titles), $"{theCase["name"]}: {string.Join(" | ", titles)}");
+            if (theCase["expectFolders"] is not JsonObject expectedFolders) continue;
+            foreach ((string title, JsonNode? folders) in expectedFolders)
+            {
+                Assert.True(TextList(folders!).SequenceEqual(foldersByTitle[title]), $"{theCase["name"]}, {title}: {string.Join(" | ", foldersByTitle[title])}");
+                groupsWithFolders++;
+            }
         }
-        Assert.True(cases.Count >= 4);
+        Assert.True(cases.Count >= 5);
+        Assert.True(groupsWithFolders >= 1, "no order case names its folders");
     }
 
     [Fact]
@@ -395,7 +427,7 @@ public sealed class ReferenceShelfTests : IDisposable
             string name = theCase!["name"]!.ToString();
             (string courses, UndoForThisProcess list) = ANewFolder();
             List<ReferenceShelf.Entry> entries = EntriesOf(theCase);
-            foreach (ReferenceShelf.Entry one in entries) WriteCourse(courses, one);
+            WriteCoursesOf(courses, theCase);
             WriteShelf(courses, FileOf(theCase));
             byte[]? before = ShelfBytes(courses);
             var manifests = entries.ToDictionary(one => one.FolderName, one => ReferenceFixtures.Manifest(Path.Combine(courses, one.FolderName)));
@@ -410,11 +442,12 @@ public sealed class ReferenceShelfTests : IDisposable
             string? sentence = ReferenceShelfStore.Move(entry, target, entries, courses, list);
 
             string expected = theCase["expect"]!.ToString();
+            string named = theCase["sentenceNames"]?.ToString() ?? entry.ShownCode;
             string said = theCase["sentence"]?.ToString() switch
             {
                 null => "",
-                "codeAlreadyInThatGroup" => ReferenceCourse.CodeAlreadyInThatGroup(entry.ShownCode, to["made"]!.ToString()),
-                "codeAlreadyInThatYear" => ReferenceCourse.CodeAlreadyInThatYear(entry.ShownCode, SchoolYear.Label(to["year"]!.GetValue<int>())),
+                "codeAlreadyInThatGroup" => ReferenceCourse.CodeAlreadyInThatGroup(named, to["made"]!.ToString()),
+                "codeAlreadyInThatYear" => ReferenceCourse.CodeAlreadyInThatYear(named, SchoolYear.Label(to["year"]!.GetValue<int>())),
                 var key => ReferenceGroupWording.Wording[key],
             };
             Assert.True(said == (sentence ?? ""), $"{name}: {sentence}");
@@ -424,7 +457,7 @@ public sealed class ReferenceShelfTests : IDisposable
             if (theCase["expectPlacements"] is { } placements)
                 Assert.True(Texts(placements).OrderBy(pair => pair.Key).SequenceEqual(now.Placements.OrderBy(pair => pair.Key)), name);
             string trail = Trail()[trailBefore..];
-            if (theCase["trail"] is { } line) Assert.True(trail.Contains(LineOf[line.ToString()], StringComparison.Ordinal), $"{name}: {trail}");
+            if (theCase["trail"] is { } line) Assert.True(trail.Contains(LineAbout(line.ToString(), entry), StringComparison.Ordinal), $"{name}: {trail}");
             else Assert.True(trail == "", $"{name}: {trail}");
             foreach (ReferenceShelf.Entry one in entries)
                 Assert.True(manifests[one.FolderName].SequenceEqual(ReferenceFixtures.Manifest(Path.Combine(courses, one.FolderName))), name);
@@ -432,7 +465,7 @@ public sealed class ReferenceShelfTests : IDisposable
             Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
             Assert.True(HoldsTheSame(before, ShelfBytes(courses)), $"{name}: an Undo did not give the file back");
         }
-        Assert.True(cases.Count >= 6);
+        Assert.True(cases.Count >= 8);
     }
 
     [Fact]
@@ -496,7 +529,7 @@ public sealed class ReferenceShelfTests : IDisposable
             string name = theCase!["name"]!.ToString();
             (string courses, UndoForThisProcess list) = ANewFolder();
             List<ReferenceShelf.Entry> entries = EntriesOf(theCase);
-            foreach (ReferenceShelf.Entry one in entries) WriteCourse(courses, one);
+            WriteCoursesOf(courses, theCase);
             WriteShelf(courses, FileOf(theCase));
             byte[]? before = ShelfBytes(courses);
             ReferenceShelf.MadeGroup group = ReferenceShelfStore.Read(courses).Arrangement.Groups.Single(one => one.Name == theCase["remove"]!.ToString());
@@ -615,6 +648,29 @@ public sealed class ReferenceShelfTests : IDisposable
         Assert.Equal("importForReference", (string)step["action"]!["key"]!);
         Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
         Assert.False(Directory.Exists(Path.Combine(courses, "ICS3U-2025")));
+    }
+
+    /// <summary>The number a course arrives with goes away with it and comes back with it (#1002 d).</summary>
+    [Fact]
+    public void UndoAndRedoOfASecondCopyKeepItsNumber()
+    {
+        (string courses, UndoForThisProcess list) = ANewFolder();
+        string staged = Path.Combine(courses, ReferenceStaging.StagingName("ICS3U-2026-2"));
+        Directory.CreateDirectory(Path.Combine(staged, "section1"));
+        File.WriteAllText(Path.Combine(staged, "course_config.json"), "{\"course_code\": \"ICS3U\", \"section_numbers\": [1], \"num_sections\": 1}");
+        File.WriteAllText(Path.Combine(staged, "section1", "index.md"), "# Second\n");
+        Assert.Equal("ICS3U 2", ReferenceCopier.MakeIntoAReferenceCourse(staged, 2026, copyNumber: 2).ShownCode);
+
+        ReferenceShelfStore.LandAsOneStep(staged, "ICS3U-2026-2", madeGroupId: null, courses,
+            new UndoStepMaker("sheet", "importForReference"), list);
+
+        string place = Path.Combine(courses, "ICS3U-2026-2");
+        byte[] landed = File.ReadAllBytes(Path.Combine(place, "course_config.json"));
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(place));
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.True(landed.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(place, "course_config.json"))));
+        Assert.Equal("ICS3U 2", ReferenceCourse.KeptOnDisk(place));
     }
 
     [Fact]
