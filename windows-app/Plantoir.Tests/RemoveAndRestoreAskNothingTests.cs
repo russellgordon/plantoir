@@ -288,13 +288,32 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         Assert.Empty(window.Sentences);
     }
 
-    /// <summary>The window draws its bands again when it is told of an Undo, and every way in hands the move on.</summary>
+    /// <summary>
+    /// The window draws its bands again when it is told of an Undo, and every
+    /// call that shows an Undo's result hands its move on. The one call with no
+    /// move is not an Undo's: <c>ReadTheCoursesAgain</c> (#957) shows the
+    /// settings again after Delete Website, once the Undo before it has moved
+    /// the band.
+    /// </summary>
     [Fact]
     public void TheWindowDrawsTheBandsAgainAfterAnUndo()
     {
         string edit = Source("MainWindow.EditMenu.cs");
         Assert.Contains("RefreshTurnedOffDeployNotices();", Method(edit, "private void ShowTheUndoResultHere()"));
-        Assert.Equal(edit.Split("UndoResultShown.ShowTheResult(").Length, edit.Split("WorkspaceViewModel.WindowModels, choice.RemovalBanner);").Length);
+
+        const string shows = "UndoResultShown.ShowTheResult(";
+        const string rereading = "private static void ReadTheCoursesAgain(string? folder) =>\n"
+            + "        UndoResultShown.ShowTheResult(folder, null, null, null, WorkspaceViewModel.WindowModels);";
+        Assert.Equal(2, edit.Split(rereading).Length);
+        Assert.Equal(2, edit.Split("ReadTheCoursesAgain(choice.WorkingFolder)").Length);
+        string[] undoCalls = edit.Replace(rereading, "").Split(shows)[1..];
+        Assert.NotEmpty(undoCalls);
+        Assert.All(undoCalls, call =>
+        {
+            string arguments = call[..call.IndexOf(';')];
+            Assert.StartsWith("choice.WorkingFolder, ", arguments);
+            Assert.EndsWith("WorkspaceViewModel.WindowModels, choice.RemovalBanner)", arguments);
+        });
     }
 
     /// <summary>Only Obsidian is asked about, and a restore asks nothing.</summary>
