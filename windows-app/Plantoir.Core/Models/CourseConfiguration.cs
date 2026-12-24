@@ -2007,8 +2007,7 @@ public sealed class CourseConfiguration
     /// <summary>
     /// Whether a section gets the My Progress page (#599, mac #545;
     /// <c>file-formats.json</c> → <c>include_my_progress</c>, cases in
-    /// <c>shared-rules.json</c> → <c>myProgress.config.cases</c>). Read-only:
-    /// no app writes it yet (#595). Read as the BUILD reads it
+    /// <c>shared-rules.json</c> → <c>myProgress.config.cases</c>). Read as the BUILD reads it
     /// (<c>build_site._resolve_section_switch</c>): a map's <c>sections</c>
     /// entry, then its <c>sectionN</c>, then its <c>default</c>, else on; any
     /// other value by its truth, as Python's <c>bool()</c> (so the string
@@ -2032,6 +2031,13 @@ public sealed class CourseConfiguration
         return true;
     }
 
+    /// <summary>
+    /// Course Settings' switch (#595; <c>myProgress.settings.switch</c>): one
+    /// plain boolean for every section, which replaces a per-section map
+    /// written by hand.
+    /// </summary>
+    public void SetIncludesMyProgress(bool value) => _values["include_my_progress"] = value;
+
     /// <summary>The three headings My Progress counts when a course names none (<c>myProgress.headings.defaults</c>).</summary>
     public static readonly IReadOnlyList<string> DefaultSuccessCriteriaHeadings =
         new[] { "Test of success", "Tests of success", "Success criteria" };
@@ -2040,20 +2046,24 @@ public sealed class CourseConfiguration
     /// The headings whose task items My Progress counts (<c>success_criteria_headings</c>):
     /// a list with at least one heading that is not blank REPLACES the
     /// defaults; absent, not a list, or nothing but blanks gives the defaults.
-    /// Entries that are not strings, and blank ones, are left out. Read-only (#595).
+    /// Entries that are not strings, and blank ones, are left out.
     /// </summary>
-    public IReadOnlyList<string> SuccessCriteriaHeadings
+    public IReadOnlyList<string> SuccessCriteriaHeadings =>
+        OwnSuccessCriteriaHeadings is { Count: > 0 } own ? own : DefaultSuccessCriteriaHeadings;
+
+    /// <summary>
+    /// The teacher's own headings alone, none when he has none (#595): what
+    /// Course Settings' list shows and writes, so that the three defaults are
+    /// never written as his.
+    /// </summary>
+    public IReadOnlyList<string> OwnSuccessCriteriaHeadings
     {
-        get
-        {
-            if (_values["success_criteria_headings"] is not JArray stored) return DefaultSuccessCriteriaHeadings;
-            var headings = stored.OfType<JValue>()
-                .Where(entry => entry.Type == JTokenType.String)
-                .Select(entry => (string)entry!)
-                .Where(heading => !string.IsNullOrWhiteSpace(heading))
-                .ToList();
-            return headings.Count > 0 ? headings : DefaultSuccessCriteriaHeadings;
-        }
+        get => (_values["success_criteria_headings"] as JArray ?? new JArray())
+            .Where(entry => entry.Type == JTokenType.String)
+            .Select(entry => (string)entry!)
+            .Where(heading => !string.IsNullOrWhiteSpace(heading))
+            .ToList();
+        set => _values["success_criteria_headings"] = new JArray(value);
     }
 
     /// <summary>A stored value's truth as Python's <c>bool()</c> reads it: false, 0, "", [], {} and null are false.</summary>

@@ -1,0 +1,75 @@
+using System.Text.RegularExpressions;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// #1154: every box that refuses what was typed in it wears the one mark
+/// (<c>shared-rules.json</c> → <c>savingSettings.refusedEntry</c>), and it is
+/// drawn in one place. What it looks like is <c>MyProgressSettingsUiTests</c>'
+/// and the clerk's.
+/// </summary>
+public sealed class RefusedEntryTests
+{
+    /// <summary>Each box the contract names, and the line of this app that puts it in the mark.</summary>
+    private static readonly IReadOnlyDictionary<string, (string File, string Marked)> Boxes =
+        new Dictionary<string, (string, string)>(StringComparer.Ordinal)
+        {
+            ["Course Settings: Success criteria headings"] = ("MyProgressSettingsView.cs", "new RefusedEntry(box, sentenceId: null)"),
+            ["Course Settings: a section's custom domain"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(domainBox, fieldId + \"-problem\")"),
+            ["Course Settings: a folder's new name"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(field, \"renameProblem\")"),
+            ["Course Settings: the new word for a unit"] = ("CourseSettingsView.xaml.cs", "new RefusedEntry(field, \"renameUnitWordProblem\")"),
+            ["New Course: course code"] = ("NewCourseDialog.cs", "new RefusedEntry(_codeBox, \"newCourseCodeWarning\")"),
+            ["New Course: timetable section numbers"] = ("NewCourseDialog.cs", "new RefusedEntry(_sectionsBox, \"newCourseSectionsProblem\")"),
+            ["New Course: the word for a unit, or a club's page word"] = ("NewCourseDialog.cs", "new RefusedEntry(_unitWordBox, \"newCourseUnitWordProblem\")"),
+            ["New Course: a club's folder for its pages"] = ("NewCourseDialog.cs", "new RefusedEntry(_classFolderBox, \"clubClassFolderProblem\")"),
+            ["Sidebar: renaming a course"] = ("SidebarPane.xaml.cs", "new RefusedEntry(codeBox, \"renameCourseProblem\")"),
+            ["Add Section: section number"] = ("AddSectionDialog.cs", "new RefusedEntry(_numberBox, sentenceId: null)"),
+            ["Keep a Copy for Reference: folder name"] = ("SidebarPane.Reference.cs", "new RefusedEntry(nameBox, \"keepACopyNameProblem\")"),
+            ["Settings, Deploying: Cloudflare Account ID"] = ("DeployingSettingsPane.cs", "new RefusedEntry(_field, \"cloudflareAccountProblem\")"),
+        };
+
+    private static string ViewsFolder => Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
+
+    private static string Source(string file) => File.ReadAllText(Path.Combine(ViewsFolder, file));
+
+    [Fact]
+    public void EveryBoxTheContractNamesWearsTheOneMark()
+    {
+        List<string> named = ContractLoader.LoadJson("shared-rules.json")["savingSettings"]!["refusedEntry"]!["boxes"]!.AsArray()
+            .Select(box => box!.ToString()).ToList();
+        var held = NamedGapLedger.GapsIn(NamedGapLedger.BoxesThatRefuse, named, Boxes.Keys);
+        Assert.Equal(named.Except(held).Order(StringComparer.Ordinal), Boxes.Keys.Order(StringComparer.Ordinal));
+        foreach (var (box, (file, marked)) in Boxes)
+            Assert.True(Source(file).Contains(marked, StringComparison.Ordinal), $"{box}: {file} does not have {marked}");
+    }
+
+    /// <summary>One piece of code for the mark: no other view draws it, and each box in it is told what to show.</summary>
+    [Fact]
+    public void TheMarkIsDrawnInOnePlaceAndEveryBoxIsToldWhatToShow()
+    {
+        foreach (string path in Directory.GetFiles(ViewsFolder, "*.cs"))
+        {
+            string name = Path.GetFileName(path), source = File.ReadAllText(path);
+            if (name != "RefusedEntry.cs") Assert.False(source.Contains("ExclamationGlyph") || source.Contains("\\uF13C"), $"{name} draws the mark itself");
+        }
+        foreach (string told in new[] { "_codeEntry.Show(problem);", "_sectionsEntry.Show(problem);", "_unitWordEntry.Show(ClassPageTerm.Problem(typed));", "_classFolderEntry.Show(ClubClassFolderProblem());" })
+            Assert.Contains(told, Source("NewCourseDialog.cs"));
+        Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text))", Source("DeployingSettingsPane.cs"));
+        Assert.Contains("_numberEntry.Show(refused);", Source("AddSectionDialog.cs"));
+        Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));
+        Assert.Contains("nameEntry.Show(refused);", Source("SidebarPane.Reference.cs"));
+        Assert.Contains("entry.Show(why);", Source("CourseSettingsView.xaml.cs"));
+        Assert.Contains("entry.Show(SpecialFolderRenamer.Problem(", Source("CourseSettingsView.xaml.cs"));
+    }
+
+    /// <summary>The sentence is announced and is the box's help text; the sign is not read.</summary>
+    [Fact]
+    public void AScreenReaderHearsTheSentenceAndNotTheSign()
+    {
+        string source = Source("RefusedEntry.cs");
+        Assert.Contains("AutomationProperties.SetHelpText(Box, problem ?? \"\");", source);
+        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", source);
+        Assert.Contains("AutomationProperties.SetAccessibilityView(drawn, AccessibilityView.Raw);", source);
+        Assert.Matches(new Regex(@"Padding\s*=\s*wanted"), source);   // the text is kept clear of the mark
+    }
+}

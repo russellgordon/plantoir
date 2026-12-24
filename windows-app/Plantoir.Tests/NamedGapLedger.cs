@@ -516,6 +516,14 @@ internal static class NamedGapLedger
             // hook, for the next item the contract renames.
         };
 
+    /// <summary>
+    /// <c>shared-rules.json</c> → <c>savingSettings.refusedEntry.boxes</c>, by
+    /// box: one on a screen this app does not have yet, or that another line of
+    /// work brings (<c>RefusedEntryTests.EveryBoxTheContractNamesWearsTheOneMark</c>).
+    /// The screen's own arrival is watched there: a held box must still be missing.
+    /// </summary>
+    internal const string BoxesThatRefuse = "shared-rules.json → savingSettings.refusedEntry.boxes";
+
     // The milestones, spelled EXACTLY as their GitHub titles. NamedGapLedgerTests
     // parses each entry's milestone as a version and requires it to be LATER
     // than the last Windows release (and, at a signed cut, than
@@ -632,6 +640,12 @@ internal static class NamedGapLedger
 
     private static readonly Entry[] Entries = new IEnumerable<Entry>[]
     {
+        Owed(BoxesThatRefuse, 957, V200, "Roll Over does not ask for a changed custom domain yet; the box comes with #957's Windows half and takes RefusedEntry there.",
+             "Roll Over: the changed custom domain"),
+        Owed(BoxesThatRefuse, 827, V200, "The reference shelf has no groups yet; the box for a group's name comes with them.",
+             "A group of reference courses: its name"),
+        Owed(BoxesThatRefuse, 921, V200, "Tokens are not checked before they are saved yet, so no box refuses one; the box comes with that check.",
+             "Pasting a token, and the other answers that sheet asks for"),
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).

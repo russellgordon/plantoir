@@ -18,6 +18,9 @@ public sealed class TypedText(string put)
     /// <summary>The form put <paramref name="text"/> in the field itself.</summary>
     public void Put(string text) => _put = text;
 
+    /// <summary>Whether <paramref name="text"/> is what the form last put there, or was last taken: nothing new was typed.</summary>
+    public bool IsAsItWasPut(string text) => IsTheSame(text, _put);
+
     /// <summary>
     /// Whether the teacher typed <paramref name="text"/> since the form last
     /// put text there or this last said so, and <paramref name="setting"/>

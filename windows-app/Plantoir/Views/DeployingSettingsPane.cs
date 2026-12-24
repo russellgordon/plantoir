@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
 using Windows.System;
@@ -43,7 +42,7 @@ public sealed class DeployingSettingsPane
 
     private readonly AppSettings _settings;
     private readonly TextBox _field;
-    private readonly TextBlock _problem;
+    private readonly RefusedEntry _entry;
 
     public DeployingSettingsPane(AppSettings settings)
     {
@@ -64,20 +63,12 @@ public sealed class DeployingSettingsPane
         };
         AutomationProperties.SetAutomationId(_field, "cloudflareAccountField");
         AutomationProperties.SetName(_field, "Cloudflare Account ID");
-        panel.Children.Add(_field);
 
         // What is wrong with what was typed. Nothing is said about an EMPTY ID
         // here: a teacher who never deploys to Cloudflare has no reason to
         // fill it in, and the course that needs one says so itself.
-        _problem = new TextBlock
-        {
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
-            Visibility = Visibility.Collapsed,
-        };
-        AutomationProperties.SetAutomationId(_problem, "cloudflareAccountProblem");
-        panel.Children.Add(_problem);
+        _entry = new RefusedEntry(_field, "cloudflareAccountProblem");
+        panel.Children.Add(_entry);
 
         // Where to find it, inline (see the remarks). Opening it is recorded,
         // as it was in a course's settings: a teacher who had to go looking is
@@ -191,12 +182,7 @@ public sealed class DeployingSettingsPane
         panel.Children.Add(footer);
     }
 
-    private void RefreshProblem()
-    {
-        string? problem = DeployingSettings.Problem(_field.Text);
-        _problem.Text = problem ?? "";
-        _problem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
-    }
+    private void RefreshProblem() => _entry.Show(DeployingSettings.Problem(_field.Text));
 
     /// <summary>
     /// Commits the ID typed since the last commit as one Undo step and writes
