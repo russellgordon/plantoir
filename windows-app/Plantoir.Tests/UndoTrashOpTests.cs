@@ -78,6 +78,26 @@ public sealed class UndoTrashOpTests : IDisposable
         Assert.False(File.Exists(Trashed));
     }
 
+    /// <summary>
+    /// The folder the file was in gone since, and another program holding the
+    /// file in the Recycle Bin: the Undo is refused, and the folder it made is
+    /// not left behind empty (#958's review). MUST FAIL with the folder made and not noted.
+    /// </summary>
+    [Fact]
+    public void ARefusedUndoLeavesNoFolderItMade()
+    {
+        MakeTheBackup();
+        UndoJournal journal = Journal();
+        Assert.Equal(UndoOutcomeKind.Applied, TrashTheBackup(journal).Kind);
+        string folder = Path.GetDirectoryName(Backup)!;
+        Directory.Delete(folder);
+        UndoOutcome undone;
+        using (new FileStream(Trashed, FileMode.Open, FileAccess.Read, FileShare.Read)) undone = Door(journal).Undo();
+        Assert.Equal(UndoOutcomeKind.Refused, undone.Kind);
+        Assert.False(Directory.Exists(folder));
+        Assert.Equal(BackupBytes, BytesAt(Trashed));
+    }
+
     /// <summary>(2) The Recycle Bin emptied: changed since, nothing moved.</summary>
     [Fact]
     public void TheRecycleBinEmptiedIsChangedSince()

@@ -811,7 +811,7 @@ internal static class UndoSwap
                     return new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
                 if (trashed.Backward)
                 {
-                    try { Directory.CreateDirectory(Path.GetDirectoryName(target.FullPath)!); }
+                    try { MakeTheFolderOf(target.FullPath, foldersMade); }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
                         return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath);
