@@ -6609,6 +6609,136 @@
     "hostBlockProbe" : "A block is taken if ANY of its eight ports (base..base+3 and base+1000..base+1003) is listening on this computer, IN ANY ACCOUNT, or is published by ANOTHER working folder's workspace - stopped ones included in the first of two passes (hostBlockPasses), since a stopped workspace listens on nothing yet needs its block back when it starts. On the mac the listening ports are read from TWO listings, each once for all forty blocks rather than one question per port (0.123 s per port for the old probe, 9.8 s for forty blocks): the kernel's own list, `netstat -an -p tcp`, which shows every owner's listeners (0.00-0.01 s measured), and this account's `lsof` listing (0.06-0.12 s). Until #310 it was `lsof` alone, which run as the teacher lists only the teacher's own programs: root's listeners (kdc on 88, screen sharing on 5900) and ANOTHER signed-in account's preview were invisible, so a second account on one Mac was handed 8081 while the first account's preview held it, its forward failed silently, and its Preview opened the other person's site (the #204 rehearsal). Only LISTEN rows count - a port in TIME_WAIT or ESTABLISHED is not a listener - and the port is the text after the LAST dot of netstat's local address (`*.8081`, `127.0.0.1.8443`, `::1.8443`; a long IPv6 address is cut short with its port kept, measured). Each listing that cannot be read counts as empty ON ITS OWN, so a netstat whose columns change in a future macOS falls back to exactly the old lsof answer, not to 'nothing listening'. The host listing is the only guard against another APP: Docker publishes over a port a program on the Mac already holds (measured: exit 0; under Colima even across accounts, with `docker port` naming the port anyway). Case fields: busyBlocks and busyPorts are listening in THIS account (both listings show them); anotherAccountBlocks and anotherAccountPorts are listening in another account or as root (only the kernel's list shows them); notListening rows are in the kernel's list in a state other than LISTEN; kernelListFails and accountListFails make that listing unreadable; stoppedBlocks are other folders' stopped workspaces. A NATIVE preview (Windows, and build_site.py's own re-probe there) binds ONE site port and its websocket rather than publishing a block of four, so it walks the same forty steps from the port it was asked for and checks only that pair (build_site.first_free_preview_port): of hostBlockCases, the ones made only of whole blocks - busyBlocks and anotherAccountBlocks, with or without a listing marked unreadable - apply to it as written, since a port is busy whoever holds it (whether Windows' own probe SEES another account's listener is the question the windows issue from #310 asks); the busyPorts and anotherAccountPorts ones describe a published block, the notListening ones describe the mac's kernel list, and the stoppedBlocks ones describe workspaces.",
     "hostBlockStep" : 10,
     "note" : "Several previews run at once, one per working folder, and they must not collide. These numbers are the toolchain's, not either app's: the container publishes fixed ports and the host side probes a block.",
+    "theSiteHasLanded" : {
+      "appliesOn" : [
+        "mac",
+        "windows"
+      ],
+      "cases" : [
+        {
+          "expect" : "askForTheSite",
+          "landed" : true,
+          "launched" : true,
+          "name" : "the line has come: the site is asked for at once",
+          "runIsOver" : false,
+          "secondsOfSilence" : 0
+        },
+        {
+          "expect" : "wait",
+          "landed" : false,
+          "launched" : true,
+          "name" : "the build is under way and still talking: nothing is read or asked",
+          "runIsOver" : false,
+          "secondsOfSilence" : null
+        },
+        {
+          "expect" : "wait",
+          "landed" : false,
+          "launched" : true,
+          "name" : "the server has started and the files are still being checked: the server's own line does not open the preview",
+          "runIsOver" : false,
+          "secondsOfSilence" : 3
+        },
+        {
+          "expect" : "wait",
+          "landed" : false,
+          "launched" : true,
+          "name" : "one second short of the quiet bound",
+          "runIsOver" : false,
+          "secondsOfSilence" : 44
+        },
+        {
+          "expect" : "askWithoutTheLine",
+          "landed" : false,
+          "launched" : true,
+          "name" : "an older launcher, or a site that never landed: the server started, then nothing was said for as long as the quiet bound",
+          "runIsOver" : false,
+          "secondsOfSilence" : 45
+        },
+        {
+          "expect" : "leaveIt",
+          "landed" : false,
+          "launched" : true,
+          "name" : "the run ended before the line came",
+          "runIsOver" : true,
+          "secondsOfSilence" : null
+        },
+        {
+          "expect" : "leaveIt",
+          "landed" : true,
+          "launched" : true,
+          "name" : "the run ended after the line came",
+          "runIsOver" : true,
+          "secondsOfSilence" : 0
+        },
+        {
+          "expect" : "wait",
+          "landed" : false,
+          "launched" : false,
+          "name" : "nothing is asked before this run's own launch line",
+          "runIsOver" : false,
+          "secondsOfSilence" : null
+        }
+      ],
+      "fields" : "launched: this run has printed 'Launching Quartz preview'. landed: it has printed the landed line. runIsOver: the run ended or was stopped. secondsOfSilence: how long it has said nothing since 'Started a Quartz server' (whenThePreviewNeverAppears), or null before that line. expect: askForTheSite, ask the announced address now, and again after a second while it does not answer; askWithoutTheLine, ask the announced address once, after the platform's own older checks, made once: the quiet bound is already used up, so an address that does not answer ends the wait as whenThePreviewNeverAppears says; wait, until the run changes or the quiet bound is reached; leaveIt, open nothing.",
+      "lineCases" : [
+        {
+          "landed" : true,
+          "name" : "the line itself",
+          "pieces" : [
+            "PLANTOIR_SITE_LANDED: {\"course\":\"ICS4U\",\"section\":1}\r\n"
+          ]
+        },
+        {
+          "landed" : true,
+          "name" : "cut in the middle by the terminal",
+          "pieces" : [
+            "PLANTOIR_SITE_LAN",
+            "DED: {\"course\":\"ICS4U\",\"section\":1}\r\n"
+          ]
+        },
+        {
+          "landed" : false,
+          "name" : "not finished yet",
+          "pieces" : [
+            "PLANTOIR_SITE_LANDED: {\"course\":\"ICS4U\""
+          ]
+        },
+        {
+          "landed" : true,
+          "name" : "colour codes left in front of it",
+          "pieces" : [
+            "\u001b[36mStarted a Quartz server listening at http://localhost:8081\u001b[39m\r\n\u001b[0mPLANTOIR_SITE_LANDED: {\"course\":\"ICS4U\",\"section\":1}\r\n"
+          ]
+        },
+        {
+          "landed" : false,
+          "name" : "the server's own line is not it",
+          "pieces" : [
+            "Started a Quartz server listening at http://localhost:8081\r\n"
+          ]
+        },
+        {
+          "landed" : false,
+          "name" : "the launch line is not it",
+          "pieces" : [
+            "🚀 Launching Quartz preview on http://localhost:8081\r\n"
+          ]
+        }
+      ],
+      "lineCasesWhy" : "Read as each line ARRIVES and forgotten when a new run starts. A line cut short is never the line. The mac waits for the line's end, which its terminal always delivers; Windows also takes an unfinished line once its JSON object is whole, because its console can hold a line's end back. Windows also asks that the line name the course and section of the run; the mac reads the marker alone. Either is enough, since a run has a terminal of its own and builds one section. pieces are what the terminal delivers, in order.",
+      "marker" : "PLANTOIR_SITE_LANDED:",
+      "note" : "GitHub #1011. How an app knows that a preview it started can be opened: scripts/build_site.py says so. The apps wait for the line and read nothing meanwhile.",
+      "onceTheLineHasCome" : "The line says the server answers where it runs. On the mac this Mac reaches it through a forwarded address, so the address is still asked before it is shown, and whenThePreviewNeverAppears still bounds a site that never answers.",
+      "printedBy" : "scripts/build_site.py, the same on both platforms, in a preview only. A build for deploying prints none: it ends when its site is in place, and its end is what a deploy waits for.",
+      "printedWhen" : "Once in a run: every emitter of the first build has finished (shared-rules.json -> siteFiles.doneMarker), the site's files have been checked, the site has been copied to the section's built folder, and the preview's server accepts a connection. A site with no front page is never copied, so it prints none.",
+      "rejected" : [
+        "Opening on 'Started a Quartz server': Quartz prints it when its own build ends, while the course's files are still being checked and put back.",
+        "Reading the built index.html once a second beside the line: the copy reaches the disk before the line does, so the reading would win and the line would decide nothing.",
+        "A milestone on the progress bar: no sentence a teacher reads changes."
+      ],
+      "shape" : "PLANTOIR_SITE_LANDED: {\"course\":\"ICS4U\",\"section\":1}"
+    },
     "websocketOffset" : 1000,
     "whenAnotherAccountHasTheAddress" : {
       "appliesOn" : [

@@ -195,7 +195,10 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
 Until #1016 `SectionDetailView.WaitForPreviewServer` looked once a second in
 every phase, and each look stripped and searched the whole transcript
 (`Transcript.DisplayText`) for "Launching Quartz preview" and "Started a
-Quartz server". Since #1016:
+Quartz server". Since #1016 the run wakes it, and since #1011 the address is
+not asked until the website builder says the site has landed. The loop is
+`PreviewWait.UntilTheSiteAnswersAsync` in Core, so it runs in the unit suite;
+`WaitForPreviewServer` only acts on how it ends:
 
 | What the wait needs | Where it comes from | How it waits |
 |---|---|---|
@@ -203,8 +206,9 @@ Quartz server". Since #1016:
 | The address | the launcher's line, collected as lines arrive (#278) | Woken by the change (`PreviewAddress` now raises `PropertyChanged` when it changes) |
 | "Launching Quartz preview" | `build_site.py`'s line, collected as lines arrive (`ScriptRunner.HasAnnouncedQuartzLaunch`) | Woken by the change |
 | "Started a Quartz server" | Quartz's line, collected as it arrives (`ScriptRunner.ServerStartedAt`, the time it ARRIVED, where the old loop stamped the look that first saw it, up to a second late), read in the unfinished line too: it is the last line before a quiet server, and ConPTY can hold a line's end back until the next drawing (#623, #661), so waiting for the end would leave the 45 s bound unstarted (#233). The address alone still waits for its line to end | Woken by the change |
-| The server answers | an HTTP request | Asked again after a second; #1011's landed line would let it wait |
-| The quiet bound (45 s, #233) | the clock | `PreviewReachability.UntilTheQuietRunsOut`: the wait sleeps until the run changes OR the bound, then asks `NextStep` again |
+| The site has landed | `build_site.py`'s `PLANTOIR_SITE_LANDED: {...}` line, collected as it arrives (`ScriptRunner.SiteLandedAt`, `HasAnnouncedSiteLanded`; #1011, rule and cases in `app-rules.json` → `previewPorts.theSiteHasLanded`). It counts once its JSON object is whole, line end or not: ConPTY can hold the end back, and this is now the last line before a quiet server. Part of the line is not the line, and a line naming another section than the run's own arguments is not this run's | Woken by the change |
+| The server answers | an HTTP request, after the landed line | Normally the first ask; asked again after a second while it does not answer, until the quiet bound |
+| The quiet bound (45 s, #233) | the clock | `PreviewReachability.UntilTheQuietRunsOut`: the wait sleeps until the run changes OR the bound, then asks `NextStep` again. The address is always asked once after the quiet has run out and before giving up: an older launcher prints no landed line, so its preview opens there, 45 quiet seconds after its server started |
 
 `ScriptRunner.WatchTheStanding()` returns a `StandingWatch` that is completed
 by the first change of `ScriptRunner.StandingProperties`. The loop takes it
@@ -269,9 +273,12 @@ at a cadence where the runner already says what happened.
 What changes for a teacher is small: the preview notices that
 its run ended, or was stopped, at once instead of up to a second later, and a
 deploy's next leg starts on the end of the last instead of up to 100 ms after
-it. The launch line comes long before the server (it is printed before
-`quartz build --serve` starts), so the site still opens on the HTTP tries'
-one-second cadence; that is #1011's.
+it. Since #1011 the site opens on the builder's line and not on the HTTP
+tries' one-second cadence. The server answers before the line, while the
+course's files are still being checked and put back, so a preview can open a
+moment later than it did, and on the finished site. `startup.log` says how long
+after the line the site answered ("preview: the site answered … ms after its
+landed line").
 
 **Rejected:**
 
@@ -280,8 +287,13 @@ one-second cadence; that is #1011's.
   again, faster; the quiet bound is met by the clock instead.
 - Searching the transcript when woken. The point of collecting the lines is
   that nothing re-reads a transcript that can be hundreds of kilobytes.
-- Replacing the HTTP tries. Nothing announces that the server answers until
-  #1011 adds a line.
+- Asking the address beside the wait for the landed line. The server answers
+  first, so the asking would win and the line would decide nothing.
+- Showing the site on the line without asking. The line says the server
+  answers the builder; one ask costs nothing and keeps the honest ending for a
+  site this PC cannot reach.
+- Waiting for the landed line's own end. If ConPTY held it back, every such
+  preview would open 45 seconds late.
 
 **Nothing to replace for the other two shapes #998 changed on the mac.**
 Restored windows do not claim folders by frame on Windows: there is no system
@@ -5474,17 +5486,14 @@ so all three are worth having before you write it.
   killing whatever holds it first was rejected outright — on a developer's own
   machine that is someone else's process.
 
-One more thing the mac learned here that is NOT about stubs. The app will not
-show a preview until the section's built `index.html` has CHANGED, and it
-waits up to 120 seconds for that (mac: `waitForPreviewServer` phase 2 — which
-since 2026-09-20 also breaks out early when the run has announced its server
-and then gone quiet for 45 seconds, so the late arrival is now about 45 s
-rather than two minutes; the cap itself is unchanged). A stub
-that serves a site from anywhere other than the folder a real build writes into
-never trips the check, so the preview arrives two minutes late and the test
-times out first — which looks like the server never came up. The stub must
-BUILD INTO the watched folder. Whatever Windows' equivalent staleness check
-is, its stub owes it the same honesty.
+One more thing the mac learned here that is NOT about stubs. The mac opens a
+preview on the builder's line `PLANTOIR_SITE_LANDED: {...}` (#1011; until then
+it watched for the section's built `index.html` to change). A stub that never
+prints it is an older launcher: its preview opens only after 45 quiet seconds
+and the test times out first, which looks like the server never came up. The
+stub must print it, after its server listens. The same holds on Windows, whose
+app waits for the line too; its window tests run the real launcher, and the
+stand-ins in `PreviewLandedLineStandInTests` print it.
 
 One consequence to know rather than fix: the app still takes a lease from
 8081–8084 and still passes `--port <n>`, and the stub now ignores that flag in
