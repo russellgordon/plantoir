@@ -1452,7 +1452,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             if (LinksChecklistShowing.Offer(_course, _sectionNumber) is not { } offer) return;
             string? said = LinksChecklistShowing.IsFresh(_course, _sectionNumber)
-                ? await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, LinksChecklistShowing.FromTheBand, ShowHealthDialogAsync)
+                ? await LinksChecklistDialog.OfferAsync(folder, _course, _sectionNumber, offer, LinksChecklistShowing.FromTheBand, sheet => ShowHealthDialogAsync(() => sheet))
                 : LinksChecklistWording.Fill(LinksChecklistWording.NeedsAPreviewFirst,
                     new Dictionary<string, string> { ["course"] = _course.Code, ["section"] = _sectionNumber.ToString() });
             if (said is not null) await SayAsync(said);

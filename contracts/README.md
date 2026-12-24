@@ -2003,7 +2003,7 @@ and takes out `stopQuestions.questions.share.messageForOtherPlanWork`.
 Rulings 209.11 to 209.13, 209.24I and 211.2 add one AUTHORED list, `stopQuestions.planWork.cases`
 (7, run by `StopQuestionsContractTests` on both platforms), and grow `whileUnitPlansAreShared.cases`
 18 → 21 (each may carry `given.laterTriesUnderWay`). `stopPutsBack.windowsWording.stillInUse` is
-Windows' alone; `messageSeveral` and `shareClause` are gone.
+Windows' alone, and `stopPutsBack.macWording.stillInUse` (ruling 217.9) the Mac's; `messageSeveral` and `shareClause` are gone.
 
 **Re-taken 2026-11-12 for #750 (750a)**, on `issue/750a-marking-tests-from-scans` off `dev` aa1ec89eb, which read **458**: **462**. (The review-fixes rounds changed `scanCases.cases` and `boxCases` (8 each after the third), grew `namedCopies.cases` to 10, and added no list.) Four lists added, all AUTHORED, all under `shared-rules.json` → `assessment`: `identifiers.cases` (6), `redaction.boxCases` (4), `redaction.scanCases.cases` (12) and `namedCopies.cases` (7). They are read only by the `scripts/test_marking_*.py` files, which Windows already runs through `PythonToolchainTests`, so nothing turns Windows red. `mustSay` gained the `plantoir-marking` key and one `plantoir-handouts` phrase, which Windows' mirror of the mustSay walk (#758's `windows` issue) will read when it lands. `activityTrail.mustRecord` is unchanged (155 at that base): the app does nothing new. Whichever of this and a branch merged into `dev` since lands second re-takes the count rather than adding in its head.
 
