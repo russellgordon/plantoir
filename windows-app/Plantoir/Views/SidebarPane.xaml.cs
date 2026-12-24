@@ -1598,8 +1598,11 @@ public sealed partial class SidebarPane : UserControl
             Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
                 "SystemFillColorCautionBrush"],
         };
-        var body = new StackPanel { Spacing = 12 };
-        body.Children.Add(new TextBlock
+        // The mac's order: the day and the time first, then why it cannot be
+        // scheduled, then what it costs, then the words, which scroll. A
+        // ContentDialog cuts off what does not fit, so only the words may give way.
+        var words = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 12, 0) };
+        words.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
             // Names EVERY destination (#400); nothing about unpublished classes.
@@ -1607,10 +1610,24 @@ public sealed partial class SidebarPane : UserControl
         });
         // #547: its own line, never glued into DialogOpening — that is "the
         // first sentence" #400 and SharedRuleContractTests read.
-        body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.OnBatterySleepsSooner });
+        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.OnBatterySleepsSooner });
         // What the mac's sheet says too: what becomes of it on a PC asleep then, and what goes out.
-        body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays, course.Configuration.ClassNoun) });
-        body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });
+        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays, course.Configuration.ClassNoun) });
+        words.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });
+        // Tab reaches the words, so the arrow keys can scroll them.
+        var wordsScroller = new ScrollViewer { Content = words, IsTabStop = true };
+        AutomationProperties.SetAutomationId(wordsScroller, "scheduleDeployWords");
+        AutomationProperties.SetName(wordsScroller, ScheduledDeploy.DialogOpening(course, number));
+
+        AutomationProperties.SetAutomationId(time, "scheduleDeployTime");
+        AutomationProperties.SetAutomationId(warning, "scheduleDeployWarning");
+        var body = new StackPanel { Spacing = 12 };
+        // One label over the day and the time, as the mac's picker has; the
+        // time says it too, since the label stands over the day.
+        body.Children.Add(FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day));
+        AutomationProperties.SetName(time, ScheduledDeploy.DeployAtLabel);
+        body.Children.Add(time);
+        body.Children.Add(warning);
         // #739 (the mac's #668): a deploy that happens on its own is the
         // easiest one to forget the cost of, so the SAVED settings' Netlify
         // destination says so here.
@@ -1620,10 +1637,7 @@ public sealed partial class SidebarPane : UserControl
             AutomationProperties.SetAutomationId(note, "netlifyScheduleNote");
             body.Children.Add(note);
         }
-        // One label over the day and the time, as the mac's picker has.
-        body.Children.Add(FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day));
-        body.Children.Add(time);
-        body.Children.Add(warning);
+        body.Children.Add(wordsScroller);
 
         var dialog = new ContentDialog
         {
@@ -1633,6 +1647,7 @@ public sealed partial class SidebarPane : UserControl
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
+        DialogScroller.KeepTheRestOnScreen(dialog, body, wordsScroller);
 
         // Checked as they choose, not after they commit — and the SAME check
         // the assistant makes, so neither door is the lenient one.
