@@ -181,7 +181,7 @@ final class ScheduleRulesContractTests: XCTestCase {
         }
     }
 
-    static func section(_ name: String) throws -> [String: Any] {
+    nonisolated static func section(_ name: String) throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
