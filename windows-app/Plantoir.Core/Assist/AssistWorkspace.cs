@@ -3467,14 +3467,16 @@ public sealed partial class AssistWorkspace
     /// back; when it could not wholly be, "Nothing else was changed:" and what
     /// is still moved. When everything is back and what stopped it was the old
     /// website's record of published pages, that sentence whole, with no
-    /// file's name (#958).
+    /// file's name (#958). <paramref name="pages"/> are those it would have
+    /// given a new date, none where no date changes.
     /// </summary>
-    internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, int section, SiteRelease? released)
+    internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, int section, SiteRelease? released,
+                                                          IEnumerable<PlannedDate> pages)
     {
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn);
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
-        RollOverLastStep.Record? stoppedAt = RollOverLastStep.RecordThatStopped(said, section);
+        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
         AssistRefusal refusal = RefusalForAStepThatStopped(said, what, section);
@@ -3985,7 +3987,7 @@ public sealed partial class AssistWorkspace
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
-            RollOverLastStep.Record? stoppedAt = isARollover ? RollOverLastStep.RecordThatStopped(error, section) : null;
+            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
@@ -4104,7 +4106,7 @@ public sealed partial class AssistWorkspace
             if (error is UndoStepAnotherChangeException another && !isARollover)
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
             // A rollover puts its bring-in back first (#949 S7b3b).
-            throw RefusalForARolloverThatStopped(error, "the section's class dates", section, released);
+            throw RefusalForARolloverThatStopped(error, "the section's class dates", section, released, plan.Changing);
         }
 
         // Onto a new website from the window, today's undo keeps the mac's
@@ -4164,7 +4166,7 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error) when (error is not AssistRefusal)
         {
-            RollOverLastStep.Record? stoppedAt = RollOverLastStep.RecordThatStopped(error, section);
+            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, []);
             if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
@@ -6311,11 +6313,11 @@ public sealed class AssistRefusal(string message, string? forTheTeacher = null) 
     public string ForTheTeacher { get; } = forTheTeacher ?? message;
 
     /// <summary>
-    /// The record a rollover stopped at with nothing changed (#958), which the
+    /// What a rollover stopped at with nothing changed (#958), which the
     /// menu's sheet names (<see cref="RollOverLastStep.Sentence"/>); null for
     /// any other refusal.
     /// </summary>
-    public RollOverLastStep.Record? RollOverStoppedAt { get; init; }
+    public RollOverLastStep.Stop? RollOverStoppedAt { get; init; }
 
     /// <summary>The facts of a copy that could not be saved before a change (#1043), which the menu's sheet shows; null for any other refusal.</summary>
     public BackupStopped? BackupStopped { get; init; }

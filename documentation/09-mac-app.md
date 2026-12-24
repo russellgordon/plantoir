@@ -8700,7 +8700,7 @@ one date the class comes first, then Key Links and what it points at, then what
 the class brings; the plan's own `moves` are not reordered, since `describe()`
 and the contract's cases read them. Under it, a row for each other change
 (`RollOverLastStep.rows`, contract `rollOverSheet.lastStep`): Website, Custom
-domain (one for each host), Scheduled deploy only when a new website turns one
+domain (one for each host; with two, each label names its service, #1160), Scheduled deploy only when a new website turns one
 off (also one set before the course moved to another web host), Published pages only when the section has such a record. A website that
 would reuse its address is said as The same address: the first step has given
 the reason. Where no page would move, the sentence that says so stands in place
@@ -8718,10 +8718,14 @@ fewer (`mostRowsShownAboveOtherChanges`).
 which record, the likely cause, and Try Again. Locking each file in turn showed
 which ones can stop a rollover: the record of the old website, the record of
 published pages (a file or its folder), the answers to the links checklist and
-the list of classes kept published, each of which has its sentence
-(`RollOverLastStep.Record`), and also any page being re-dated, which has none
-and keeps the assistant's words with OK. The refusal carries the record as data
-(`AssistToolOutcome.rollOverStoppedAt`); the sheet never reads the sentence. Try
+the list of classes kept published (`RollOverLastStep.Record`), and any page
+being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
+refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
+`AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
+(`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
+is never named; the sheet never reads the sentence. A full disk keeps the
+assistant's words with OK, since no other program caused it, and so does any
+other file, such as the course's settings. Try
 Again plans again with the same answers and carries the plan out only if it is
 the one the teacher read; otherwise it shows the new one. A step left part way
 and a record moved first and not put back are never this sheet, because "Nothing

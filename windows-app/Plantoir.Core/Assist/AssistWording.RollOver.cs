@@ -138,6 +138,8 @@ public static partial class AssistWording
 
     public const string RollOverStoppedAtTheAnswers = "Plantoir could not update your earlier answers about publishing.";
 
+    public static string RollOverStoppedAtAPage(string page) => $"Plantoir could not change the page “{page}”.";
+
     public const string RollOverStoppedAtClassesKept = "Plantoir could not update its list of classes kept published.";
 
     public const string RollOverStoppedAtClassesKeptForAMeeting = "Plantoir could not update its list of meetings kept published.";
@@ -221,6 +223,9 @@ public static partial class AssistWording
 
     /// <summary>The label of the box under Change it.</summary>
     public const string RollOverDomainLabel = "Custom domain";
+
+    /// <summary>The last step's label when the section has two: each names its service (ruling 209.8).</summary>
+    public static string RollOverDomainLabelOnAService(string service) => $"Custom domain on {service}";
 
     /// <summary>The red line under a box holding what cannot be a domain.</summary>
     public const string RollOverDomainNotPossible = "A custom domain looks like ics3u.yourschool.ca, with no spaces.";

@@ -6386,7 +6386,7 @@ one where a person reads every step.
 **A related edge that predates all of this, so nobody fixes it by reflex.**
 `website: "same"` with no `rollover` is a RECOGNISED answer, so it has always
 been treated as a rollover, and it writes `sectionKeptItsWebsiteOnRollover`
-— "kept last year's website when rolling the section over" — onto the trail. A
+— "kept the old website when rolling the section over" — onto the trail. A
 caller that sent it on an ordinary re-date would put a line on the trail about
 a rollover that never happened. Unchanged by issue #120 in either direction,
 and left alone deliberately: the fix is a way to tell a placeholder from an
