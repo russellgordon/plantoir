@@ -103,13 +103,16 @@ public class SectionVerbsUiTests
     {
         if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
         Directory.CreateDirectory(folder);
-        var bounds = app.Window.BoundingRectangle;
-        using var picture = new System.Drawing.Bitmap(bounds.Width, bounds.Height);
+        IntPtr window = app.Window.Properties.NativeWindowHandle.Value;
+        // Asked in the screen's own pixels: on a scaled display the window is larger than this process is told.
+        SetThreadDpiAwarenessContext(new IntPtr(-4));
+        Assert.True(GetWindowRect(window, out Edges edges));
+        using var picture = new System.Drawing.Bitmap(edges.Right - edges.Left, edges.Bottom - edges.Top);
         using (var graphics = System.Drawing.Graphics.FromImage(picture))
         {
             IntPtr context = graphics.GetHdc();
             const uint renderFullContent = 2;
-            try { PrintWindow(app.Window.Properties.NativeWindowHandle.Value, context, renderFullContent); }
+            try { PrintWindow(window, context, renderFullContent); }
             finally { graphics.ReleaseHdc(context); }
         }
         picture.Save(Path.Combine(folder, fileName));
@@ -117,6 +120,14 @@ public class SectionVerbsUiTests
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool PrintWindow(IntPtr window, IntPtr context, uint flags);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr window, out Edges edges);
+
+    private struct Edges { public int Left, Top, Right, Bottom; }
 
     private static DrivenApp ACourseWithTwoClasses()
     {
