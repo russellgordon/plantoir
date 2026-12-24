@@ -1,7 +1,7 @@
 ---
 id: github-education
 checked: 2.0.0
-factsChecked: 2026-11-13
+factsChecked: 2026-12-24
 authority: https://github.com/education/teachers
 covers:
 - contracts/app-rules.json
@@ -125,10 +125,12 @@ Whether the limits of Copilot Free are enough for work with Plantoir has not bee
 
 ## What else GitHub lists for teachers
 
-GitHub's documentation lists more for a verified teacher. The list includes applying for GitHub Team, an overview of your GitHub Classroom, discussions with other teachers, and events for students.
+GitHub's documentation lists more for a verified teacher. The list includes applying for GitHub Team, an overview of your GitHub Classroom, discussions posted by your peers, and events for students.
 
 One thing is left out. GitHub says: "Teachers are not eligible for the partner offers that come with the GitHub Student Developer Pack."
 
 ## Use it with Plantoir
 
-Install GitHub Copilot's command-line tool yourself and sign in to it. Plantoir then lists GitHub Copilot in its menus. See [Use GitHub Copilot with Plantoir](page:copilot).
+Plantoir can set up GitHub Copilot's command-line tool for you, or you can install it yourself. Either way, you sign in to it with your own GitHub account. See [Set up an assistant's command-line tool](page:set-up-assistant).
+
+Once the tool is set up, GitHub Copilot can be chosen in Plantoir's menus. See [Use GitHub Copilot with Plantoir](page:copilot).

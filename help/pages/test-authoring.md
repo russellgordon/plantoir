@@ -27,7 +27,7 @@ description: Ask Claude, Codex or GitHub Copilot to draft a unit test, its solut
 ---
 An assistant can draft a unit test for you: the test paper, its solutions and a marking guide. It builds them from only what your class was taught, following guidance that Plantoir gives it. The test is paper. Its files are kept in a folder outside the course, so that none of them reaches a class website.
 
-This page is about Claude Code, Codex and GitHub Copilot. You can install one yourself, or ask Plantoir to set it up: see [Set up an assistant's command-line tool](page:set-up-assistant). See also [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with).
+Plantoir needs no assistant, and nothing on this page is needed to use it. This page is about Claude Code, Codex and GitHub Copilot. You can install one yourself, or ask Plantoir to set it up: see [Set up an assistant's command-line tool](page:set-up-assistant). See also [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with). For other paper, see [Make a handout with an assistant](page:handouts-with-assistant).
 
 ## Ask for the test
 
@@ -59,7 +59,7 @@ The assistant says, every time, that everything it has made is a suggestion for 
 
 ## Where copies may go
 
-The assistant is asked to keep the test, its solutions and the kit out of the course. That means not in its folders, not in Media and not on a page. Every file in a course folder that is not a page is copied to the class website. An answer key kept there is one students could download.
+The assistant is asked to keep the test, its solutions and the kit out of the course. That means not in its folders, not in Media and not on a page. A file in a course folder that is not a page can reach the class website. It goes there once a page students can see links to it or shows it. An answer key kept in the course would be one link away from students.
 
 Two kinds of copy are allowed.
 
@@ -70,6 +70,6 @@ The assistant does this work, not Plantoir. Look in the handouts folder and in t
 
 ## If it does not work
 
-- **Revise With is not in the Course menu, or lacks the assistant you want.** Each item shows only when that program is installed on this {{machine}}. Plantoir does not install any of them.
+- **The assistant's item is dimmed under Revise With.** That assistant is not set up on this {{machine}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
 - **The assistant asks again where the handouts go.** It asks again on another computer, or when the folder has been renamed.
 - **You cannot find the test.** Ask the assistant where the test's folder is. It is in the handouts folder you chose, not in the course.
