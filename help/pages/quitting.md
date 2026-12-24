@@ -35,7 +35,7 @@ It also asks while it is sharing a course's unit plans, changing the password fo
 
 ## What the question says
 
-The question says that Plantoir is still at work and names the work, for example deploying a section, with the section and the course named.
+The question says that Plantoir is still at work and names the work, for example deploying a section, with the section and the course named. When more than one thing is running, the question lists each one, and what happens to it if you quit.
 
 Under that, it says what quitting now could leave unfinished.
 
@@ -47,9 +47,10 @@ Under that, it says what quitting now could leave unfinished.
 alt: The question Plantoir asks when you quit during a deploy, with the buttons Cancel and Quit Anyway.
 
 {{assistant}}
-Work on unit plans is named together with deploys. For unit plans, the message names what each kind of work could leave:
+For unit plans, the message names what each kind of work could leave:
 
-- Sharing the plans: they stay as they were before the share began.
+- Sharing the plans: they stay as they were before the share began. Near the end of a share, the message is different:
+  {{say:shared-rules#quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.words.shareMessagePastTakingBack}}
 - Changing the password: the new password may not be saved yet. Nothing is sent, so the shared plans do not change.
 - Stopping the sharing: the plans' address could still be working. Stop the sharing again.
 
@@ -72,4 +73,6 @@ Neither button is chosen by pressing Return, so a question you have not read is 
 
 {{assistant}}
 An assistant working from another app is another program's work too, and Plantoir does not ask about it.
+
+Plantoir also does not ask while it is putting a stopped share of unit plans back by itself. It quits, and finishes putting the plans back the next time it opens.
 {{/assistant}}

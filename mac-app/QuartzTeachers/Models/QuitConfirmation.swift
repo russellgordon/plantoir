@@ -105,7 +105,7 @@ enum QuitConfirmation {
         @MainActor
         static func now() -> Kinds {
             var kinds: Kinds = Kinds.of(
-                publishes: CourseActivity.activePublishes, planWork: CourseActivity.activePlanWork
+                publishes: CourseActivity.publishesAQuitAsksAbout, planWork: CourseActivity.activePlanWork
             )
             kinds.previews = CourseActivity.activePreviewBuilds
             kinds.copies = CourseActivity.copiesAQuitAsksAbout
@@ -218,11 +218,25 @@ enum QuitConfirmation {
             return parts.isEmpty ? nil : QuitConfirmation.joined(parts)
         }
 
-        /// A row for each kind when two or more are under way (ruling 207),
-        /// and nil for the one-thing form. Also nil in the seconds a share is
-        /// past its point of no return, when its row would not be true.
+        /// The question's title: the one thing's name, or only that Plantoir
+        /// is working when rows name each thing.
+        func title(about workUnderWay: String) -> String {
+            return present.count < 2 ? QuitConfirmation.question(about: workUnderWay) : QuitConfirmation.severalThingsTitle
+        }
+
+        /// What a kind's row says quitting does to it.
+        private func rowValue(of kind: Kind) -> String {
+            if kind == .shares && aShareIsPastTakingBack {
+                return QuitConfirmation.shareRowPastTakingBack
+            }
+            return kind.rowValue
+        }
+
+        /// A row for each kind when two or more are under way (rulings 207
+        /// and 211.2: the same question at every moment), and nil for the
+        /// one-thing form.
         func rows() -> [FactsQuestionRow]? {
-            if present.count < 2 || aShareIsPastTakingBack {
+            if present.count < 2 {
                 return nil
             }
             var rows: [FactsQuestionRow] = []
@@ -231,7 +245,7 @@ enum QuitConfirmation {
                 if let label = Kinds.words(one: wording.one, several: wording.several, names: names(of: kind)) {
                     rows.append(FactsQuestionRow(
                         label: label.replacingOccurrences(of: "{section}", with: section(of: kind)),
-                        value: kind.rowValue
+                        value: rowValue(of: kind)
                     ))
                 }
             }
@@ -240,20 +254,14 @@ enum QuitConfirmation {
 
         /// The sentence under the question.
         func message() -> String {
-            if rows() != nil {
+            if present.count > 1 {
                 return QuitConfirmation.severalThingsMessage
             }
-            if present == [.shares] && !aShareIsPastTakingBack {
-                return QuitConfirmation.shareMessage
+            if let clause = present.first?.clause {
+                return QuitConfirmation.messageOne.replacingOccurrences(of: "{clause}", with: clause)
             }
-            var clauses: [String] = []
-            for kind in present {
-                if let clause = kind.clause {
-                    clauses.append(clause)
-                }
-            }
-            if let message = QuitConfirmation.message(clauses: clauses, things: present.count) {
-                return message
+            if present == [.shares] {
+                return aShareIsPastTakingBack ? QuitConfirmation.shareMessagePastTakingBack : QuitConfirmation.shareMessage
             }
             if present == [.setUps] {
                 return QuitConfirmation.settingUpMessage
@@ -340,13 +348,11 @@ enum QuitConfirmation {
             switch self {
             case .deploys:
                 return QuitConfirmation.deployClause
-            case .shares:
-                return QuitConfirmation.shareClause
             case .passwordChanges:
                 return QuitConfirmation.passwordClause
             case .stops:
                 return QuitConfirmation.stopClause
-            case .previews, .copies, .setUps:
+            case .shares, .previews, .copies, .setUps:
                 return nil
             }
         }
@@ -409,9 +415,8 @@ enum QuitConfirmation {
     static let stoppingOne: String = "stopping the sharing of the unit plans of {course}"
     static let stoppingSeveral: String = "stopping the sharing of the unit plans of {n} courses"
 
-    /// The message, with one thing that could be left part way, or several.
-    static let messageOne: String = "Quitting now could leave it unfinished, with {clauses}."
-    static let messageSeveral: String = "Quitting now could leave them unfinished, with {clauses}."
+    /// The message for one kind of work that could be left part way.
+    static let messageOne: String = "Quitting now could leave it unfinished, with {clause}."
 
     /// Two or more kinds of work (ruling 207): the title, and the line above
     /// a row for each.
@@ -422,24 +427,25 @@ enum QuitConfirmation {
     /// (`PlanShareRunner.putBackEveryShareForAQuit`, #992, ruling 191).
     static let shareMessage: String = PlanSharingWording.quitDuringShareMessage
 
-    /// How the parts of the question and the clauses of the message are
+    /// A share past its point of no return: a quit no longer puts it back,
+    /// and the next opening finishes it (rulings 209.12 and 211.2). The
+    /// sentence for a share alone, and its row beside other work.
+    static let shareMessagePastTakingBack: String = "If you quit now, Plantoir finishes sharing them the next time it opens."
+    static let shareRowPastTakingBack: String = "Plantoir finishes it the next time it opens"
+
+    /// How the parts of the question, and of the trail line, are
     /// joined: "A and B", "A, B and C".
     static let listSeparator: String = ", "
     static let lastSeparator: String = " and "
 
     /// What each kind of work could leave part way, read off what each one
     /// leaves when it stops early (`unitPlanning.share.interruptionCases`,
-    /// `changePasswordCases`, `stopSharing`). The share's is said only in the
-    /// seconds after its point of no return, when a quit no longer puts it
-    /// back and the next opening finishes it (#992); a
-    /// Change Password sends nothing and may not have saved the password
-    /// yet; a Stop Sharing leaves the address answering until it is done.
-    /// None of the three plans' clauses names the class website, and none
-    /// carries its remedy: the share bar already offers Share Again or Stop
-    /// Sharing, and a clause with its own "until" made a message of two or
-    /// three clauses misparse.
+    /// `changePasswordCases`, `stopSharing`). A share has sentences of its own
+    /// (#992); a Change Password sends nothing and may not have saved the
+    /// password yet; a Stop Sharing leaves the address answering until it is
+    /// done. Neither plans' clause names the class website or its remedy: the
+    /// share bar already offers Share Again or Stop Sharing.
     static let deployClause: String = "the class website part way updated"
-    static let shareClause: String = "the plans part way shared"
     static let passwordClause: String = "the new password not saved yet"
     static let stopClause: String = "the plans' address still working"
 
@@ -583,7 +589,7 @@ enum QuitConfirmation {
     /// The question's title for whatever is under way right now: what it is,
     /// or only that Plantoir is working when rows name each thing.
     static func title(about workUnderWay: String) -> String {
-        return rows() == nil ? question(about: workUnderWay) : severalThingsTitle
+        return Kinds.now().title(about: workUnderWay)
     }
 
     /// The rows under it, or nil when one kind of work is under way.
@@ -615,16 +621,6 @@ enum QuitConfirmation {
             text += parts[index]
         }
         return text + lastSeparator + parts[parts.count - 1]
-    }
-
-    /// The message for the clauses that apply, or nil for none, when `things`
-    /// kinds of work are named above it.
-    static func message(clauses: [String], things: Int) -> String? {
-        if clauses.isEmpty {
-            return nil
-        }
-        let template: String = things == 1 ? messageOne : messageSeveral
-        return template.replacingOccurrences(of: "{clauses}", with: joined(clauses))
     }
 
     /// The sentence under the question.

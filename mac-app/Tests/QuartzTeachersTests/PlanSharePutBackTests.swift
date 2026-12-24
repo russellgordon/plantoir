@@ -597,29 +597,54 @@ final class PlanSharePutBackTests: XCTestCase {
         return (runner: planRunner, course: course)
     }
 
-    /// M1: a later try is finishing a share, and its launcher has not said so
-    /// yet. The quit does not promise the plans stay as they were.
-    func testAQuitWhileALaterTryFinishesAShareDoesNotPromiseItIsTakenBack() async throws {
-        let course: Course = try course(
-            launcher: "read -r _\necho 'PLANTOIR_PLAN_STEP: SNC2D tooLateToCancel'\nexit 1\n"
-        )
+    /// Ruling 209.11: Plantoir is putting a stopped share back, or finishing
+    /// one, by itself. A quit asks nothing and waits for nothing, and the
+    /// file stays for the next opening. An update still waits for it.
+    func testAQuitLeavesALaterTryToTheNextOpening() async throws {
+        let course: Course = try course(launcher: "read -r _\nexit 1\n")
+        let before: URL = PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
+        for phase in ["sending", "closing"] {
+            try Data("{\"phase\": \"\(phase)\"}".utf8).write(to: before)
+            let tries: PlanShareLaterTries = PlanShareLaterTries()
+            let round: Task<Void, Never> = Task { @MainActor in
+                await tries.round(folder: self.folder, courses: [course], cloudflareAccountID: "", isTheOpening: true)
+            }
+            while PlanShareRunner.sharesUnderWay.first?.runner.isRunning != true {
+                await Task.yield()
+            }
+            XCTAssertNil(QuitConfirmation.workUnderWay(), phase)
+            XCTAssertFalse(PlanShareRunner.aQuitPutsSomethingBack(reason: .theTeacherAskedToQuit), phase)
+            XCTAssertFalse(PlanShareRunner.anyShareIsPastTakingBack, phase)
+            await PlanShareRunner.putBackEveryShareForAQuit()
+            XCTAssertEqual(PlanShareRunner.sharesUnderWay.first?.runner.isRunning, true, phase)
+            XCTAssertNotNil(UpdateGate.workUnderWay(
+                publishes: CourseActivity.activePublishes, previewBuilds: [], previews: [], otherCopies: [], leases: []
+            ), phase)
+            PlanShareRunner.sharesUnderWay.first?.runner.send(line: "")
+            await round.value
+            XCTAssertTrue(FileManager.default.fileExists(atPath: before.path), phase)
+        }
+    }
+
+    /// Try Again is the teacher's own, and is asked about. It finishes a share
+    /// past its point of no return here, and its launcher has not said so
+    /// yet: the question does not promise the plans stay as they were (M1).
+    func testAQuitDuringTryAgainSaysTheShareIsFinishedNextTime() async throws {
+        let course: Course = try course(launcher: "read -r _\nexit 1\n")
         try Data(#"{"phase": "closing"}"#.utf8).write(
             to: PlanShareBefore.url(courseDirectory: course.directoryURL, year: 2026)
         )
-        let tries: PlanShareLaterTries = PlanShareLaterTries()
-        let round: Task<Void, Never> = Task { @MainActor in
-            await tries.round(folder: self.folder, courses: [course], cloudflareAccountID: "", isTheOpening: true)
-        }
-        while PlanShareRunner.sharesUnderWay.first?.runner.isRunning != true {
-            await Task.yield()
-        }
-        XCTAssertEqual(PlanShareRunner.sharesUnderWay.first?.runner.planShareSteps, [])
-        XCTAssertTrue(PlanShareRunner.anyShareIsPastTakingBack)
+        let planRunner: PlanShareRunner = PlanShareRunner()
+        XCTAssertTrue(planRunner.putBack(
+            course: course, folder: folder, year: 2026, cloudflareAccountID: "", showsTheSheet: true
+        ))
+        XCTAssertEqual(planRunner.runner.planShareSteps, [])
+        XCTAssertEqual(QuitConfirmation.workUnderWay(), "sharing the unit plans of SNC2D")
+        XCTAssertEqual(QuitConfirmation.explanation(), QuitConfirmation.shareMessagePastTakingBack)
         XCTAssertFalse(PlanShareRunner.aQuitPutsSomethingBack(reason: .theTeacherAskedToQuit))
-        XCTAssertNotEqual(QuitConfirmation.explanation(), QuitConfirmation.shareMessage)
-        XCTAssertNil(QuitConfirmation.rows())
-        PlanShareRunner.sharesUnderWay.first?.runner.send(line: "")
-        await round.value
+        planRunner.runner.send(line: "")
+        _ = await planRunner.runner.waitUntilFinished()
+        planRunner.finished()
     }
 
     /// M1, after a Cancel that came just too late: nothing says it is being
