@@ -14,6 +14,8 @@
   uninstalls the harness and removes its folder and uninstall key.
 
   Every run is /VERYSILENT /SUPPRESSMSGBOXES: no wizard, no box, no sound.
+  The 'window-*' and '*-relaunch' cases show the installer's own small waiting
+  window (#781) for some seconds, which is what they prove.
   The real Plantoir (its folder under %LOCALAPPDATA%\Programs\Plantoir and its
   uninstall key) is listed before and after, and the run FAILS if either
   changed.
@@ -162,7 +164,7 @@ $setup2Ss = Invoke-Compile '2' $payload2 (Join-Path $work 'out-ssinstall') '' @(
 # and no sound. Everything else about the hand-run path is the real one.
 $handRunDefine = 'RunningWorkSilent=False'
 $setup2Hand = Invoke-Compile '2' $payload2 (Join-Path $work 'out-hand') '' @($handRunDefine)
-$handRunCases = @('hand-preview', 'hand-build-and-preview')
+$handRunCases = @('hand-preview', 'hand-build-and-preview', 'hand-cancel-after-the-look')
 
 # Never Start-Process -Wait: in Windows PowerShell it waits for every
 # DESCENDANT too, and a refused update starts Plantoir, which never exits.
@@ -220,6 +222,104 @@ function Invoke-Version2([string]$setup, [string]$arguments, [string]$name) {
     $watch.Stop()
     [PSCustomObject]@{ Exit = $p.ExitCode; Seconds = [math]::Round($watch.Elapsed.TotalSeconds, 1); Log = $log }
 }
+# The installer's waiting window (#781), seen from outside as a teacher's
+# screen has it: a visible top-level window of the harness setup with a button
+# in it. Everything is asked of Windows, never read from the setup log.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class WaitingWindow
+{
+    delegate bool EnumProc(IntPtr window, IntPtr state);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr state);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr state);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr wParam, StringBuilder text, uint flags, uint milliseconds, out IntPtr result);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr window, int index);
+    [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    static string TextOf(IntPtr window) // WM_GETTEXT, which another program's button answers too (GetWindowText does not ask it).
+    { var text = new StringBuilder(512); IntPtr result; SendMessageTimeoutW(window, 0x000D, new IntPtr(512), text, 2, 2000, out result); return text.ToString(); }
+
+    static bool IsHarness(IntPtr window)
+    {
+        uint process;
+        GetWindowThreadProcessId(window, out process);
+        try { using (var owner = Process.GetProcessById((int)process)) return owner.ProcessName.StartsWith("HarnessSetup", StringComparison.OrdinalIgnoreCase); }
+        catch (Exception) { return false; }
+    }
+
+    static IntPtr Button(IntPtr window, string caption)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumChildWindows(window, delegate(IntPtr child, IntPtr state) { if (TextOf(child) == caption) { found = child; return false; } return true; }, IntPtr.Zero);
+        return found;
+    }
+
+    public static IntPtr Find(string caption)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr window, IntPtr state)
+        {
+            if (IsWindowVisible(window) && IsHarness(window) && Button(window, caption) != IntPtr.Zero) { found = window; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    // Its title and every text in it, joined with '|'.
+    public static string Texts(IntPtr window)
+    {
+        var texts = new List<string> { TextOf(window) };
+        EnumChildWindows(window, delegate(IntPtr child, IntPtr state) { texts.Add(TextOf(child)); return true; }, IntPtr.Zero);
+        texts.Sort(StringComparer.Ordinal);
+        return string.Join("|", texts.ToArray());
+    }
+
+    public static bool HasTheKeyboard(IntPtr window) { return GetForegroundWindow() == window; }
+    public static bool IsAlwaysOnTop(IntPtr window) { return (GetWindowLongW(window, -20) & 8) != 0; }
+    // Alt+F4, and a click on the button (WM_COMMAND, BN_CLICKED, which works on a window that is not in front).
+    public static void AskToClose(IntPtr window) { PostMessageW(window, 0x0112, new IntPtr(0xF060), IntPtr.Zero); }
+    public static void Press(IntPtr window, string caption) { PostMessageW(window, 0x0111, IntPtr.Zero, Button(window, caption)); }
+}
+'@
+# Runs version 2 and watches for the window all the while. -Press: Alt+F4 when
+# the window appears, then its button a second later.
+function Invoke-Version2Watched([string]$setup, [string]$arguments, [string]$name, [switch]$Press) {
+    $log = Join-Path $work "setup-$name.log"
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $p = Start-Process -FilePath $setup -ArgumentList "$arguments /LOG=`"$log`"" -PassThru
+    $null = $p.Handle   # so that ExitCode can be read after it has gone
+    $firstSeen = -1.0; $lastSeen = -1.0; $texts = ''; $tookKeyboard = $false; $onTop = $false; $pressed = $false; $survivedClose = $false
+    while (-not $p.WaitForExit(100)) {
+        $window = [WaitingWindow]::Find('Install Later')
+        if ($window -eq [IntPtr]::Zero) { continue }
+        $now = $watch.Elapsed.TotalSeconds
+        if ($firstSeen -lt 0) {
+            $firstSeen = $now
+            $texts = [WaitingWindow]::Texts($window)
+            if ($Press) { [WaitingWindow]::AskToClose($window) }
+        }
+        $lastSeen = $now
+        if ([WaitingWindow]::HasTheKeyboard($window)) { $tookKeyboard = $true }
+        if ([WaitingWindow]::IsAlwaysOnTop($window)) { $onTop = $true }
+        if ($Press -and -not $pressed -and $now - $firstSeen -ge 1) {
+            $survivedClose = $true; $pressed = $true
+            [WaitingWindow]::Press($window, 'Install Later')
+        }
+    }
+    $p.WaitForExit()
+    $watch.Stop()
+    [PSCustomObject]@{ Exit = $p.ExitCode; Seconds = [math]::Round($watch.Elapsed.TotalSeconds, 1); Log = $log
+                       Seen = ($firstSeen -ge 0); FirstSeen = [math]::Round($firstSeen, 1); LastSeen = [math]::Round($lastSeen, 1)
+                       Texts = $texts; TookKeyboard = $tookKeyboard; OnTop = $onTop; SurvivedClose = $survivedClose }
+}
+$waitingTexts = @('Install Later', 'Plantoir', 'Plantoir will finish updating when the course it is building or deploying is done.') -join '|'
 function Get-Started { if (Test-Path $record) { @(Get-Content $record) } else { @() } }
 function Test-ExitedByItself($process) { $process.HasExited -and $process.ExitCode -eq 0 }
 function Test-IsV2 { $now = @(Get-Tree); (($now -join "`n") -eq ($tree2 -join "`n")) }
@@ -269,11 +369,11 @@ $cases['never'] = {
     $before = @(Get-Tree)
     $node = Start-StandIn 'runtime\node\node.exe' 'C:\builds\x\EXC2O\section1\quartz\bootstrap-cli.mjs build --concurrency 1'
     Start-Sleep 1
-    $r = Invoke-Version2 $setup "$updateArgs $returnTo" 'never'
+    $r = Invoke-Version2Watched $setup "$updateArgs $returnTo" 'never'
     $same = ((@(Get-Tree) -join "`n") -eq ($before -join "`n"))
     $alive = -not $node.HasExited
     $reopened = @(Get-Started | Where-Object { $_ -match 'Plantoir\.exe' }).Count
-    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $alive -and $reopened -eq 0 -and $r.Seconds -ge 19); Detail = "exit $($r.Exit) in $($r.Seconds) s; tree byte-identical to version 1: $same; the work still running: $alive; Plantoir reopened: $reopened (an at-quit install stays closed)" }
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $alive -and $reopened -eq 0 -and $r.Seconds -ge 19 -and -not $r.Seen); Detail = "exit $($r.Exit) in $($r.Seconds) s; the waiting window shown: $($r.Seen) (never at quit); tree byte-identical to version 1: $same; the work still running: $alive; Plantoir reopened: $reopened (an at-quit install stays closed)" }
 }
 
 # The same, from Install and Reopen: the app is started again, told why.
@@ -288,6 +388,66 @@ $cases['never-relaunch'] = {
     $same = ((@(Get-Tree) -join "`n") -eq ($before -join "`n"))
     $reopened = @(Get-Started | Where-Object { $_ -match 'Plantoir\.exe"?\s+--update-not-installed-for-work' }).Count
     [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and -not $node.HasExited -and $reopened -eq 1); Detail = "exit $($r.Exit) in $($r.Seconds) s; tree byte-identical: $same; the deploy still running: $(-not $node.HasExited); Plantoir reopened with --update-not-installed-for-work: $reopened" }
+}
+
+# Install and Reopen over a build that ends (#781): the waiting window comes
+# after about two seconds with the ruled words, takes nothing from the teacher,
+# and is gone before the files are copied.
+$cases['window-while-waiting'] = {
+    param($setup)
+    Install-Version1
+    $node = Start-StandIn 'runtime\node\node.exe' '--seconds 10 C:\builds\x\EXC2O\section1\quartz\bootstrap-cli.mjs build --concurrency 1'
+    Start-Sleep 1
+    $r = Invoke-Version2Watched $setup "$updateArgs /RELAUNCH=1 $returnTo" 'window-while-waiting'
+    $v2 = Test-IsV2
+    $words = $r.Texts -ceq $waitingTexts
+    $lines = @(Get-Content $r.Log)
+    $closed = ($lines | Select-String -Pattern 'the waiting window is closed' | Select-Object -First 1).LineNumber
+    $copying = ($lines | Select-String -Pattern 'Starting the installation process' | Select-Object -First 1).LineNumber
+    $closedFirst = $closed -and $copying -and ($closed -lt $copying)
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and $v2 -and $r.Seen -and $r.FirstSeen -ge 2 -and $r.FirstSeen -lt 6 -and $words -and -not $r.TookKeyboard -and -not $r.OnTop -and $closedFirst -and (Test-ExitedByItself $node)); Detail = "exit $($r.Exit) in $($r.Seconds) s; the window first seen at $($r.FirstSeen) s; its words right: $words ($($r.Texts)); took the keyboard: $($r.TookKeyboard); always on top: $($r.OnTop); closed before the copy: $closedFirst; tree is version 2: $v2" }
+}
+
+# Install Later (#781): refused at once, as the time limit refuses. Alt+F4 first, which must do nothing.
+$cases['window-install-later'] = {
+    param($setup)
+    Install-Version1
+    $before = @(Get-Tree)
+    $node = Start-StandIn 'runtime\node\node.exe' "C:\app\runtime\wrangler\bin\wrangler.js pages deploy C:\builds\x --project-name=x --branch=main"
+    Start-Sleep 1
+    $r = Invoke-Version2Watched $setup "$updateArgs /RELAUNCH=1 $returnTo" 'window-install-later' -Press
+    Start-Sleep 2
+    $same = ((@(Get-Tree) -join "`n") -eq ($before -join "`n"))
+    $reopened = @(Get-Started | Where-Object { $_ -match 'Plantoir\.exe"?\s+--update-not-installed-for-work' }).Count
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and -not $node.HasExited -and $r.SurvivedClose -and $r.Seconds -lt 12 -and $reopened -eq 1 -and (Get-MarkerReason) -eq 'work'); Detail = "exit $($r.Exit) in $($r.Seconds) s; still there after Alt+F4: $($r.SurvivedClose); tree byte-identical: $same; the deploy still running: $(-not $node.HasExited); Plantoir reopened with --update-not-installed-for-work: $reopened" }
+}
+
+# Install Later with a preview typed beside the work (#781 review): the preview
+# is still the teacher's, and it did not hold the window back.
+$cases['window-install-later-keeps-the-preview'] = {
+    param($setup)
+    Install-Version1
+    $before = @(Get-Tree)
+    $preview = Start-Launcher (New-PreviewFolder 'a preview beside the work') 'preview.ps1'
+    $node = Start-StandIn 'runtime\node\node.exe' 'C:\builds\x\EXC2O\section2\quartz\bootstrap-cli.mjs build --concurrency 1'
+    $serving = Wait-PreviewServer
+    $r = Invoke-Version2Watched $setup "$updateArgs /RELAUNCH=1 $returnTo" 'window-install-later-keeps-the-preview' -Press
+    Start-Sleep 2
+    $same = ((@(Get-Tree) -join "`n") -eq ($before -join "`n"))
+    $open = $serving -and (-not $preview.HasExited) -and [bool](Get-PreviewServer)
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $r.Seen -and $open -and -not $node.HasExited -and $r.Seconds -lt 12 -and (Get-MarkerReason) -eq 'work'); Detail = "exit $($r.Exit) in $($r.Seconds) s; the window seen: $($r.Seen); the preview still open: $open; the build still running: $(-not $node.HasExited); tree byte-identical: $same" }
+    if (-not $preview.HasExited) { $preview.Kill() }
+}
+
+# Only the app still quitting, for longer than the window's two seconds: no window.
+$cases['window-not-for-quitting'] = {
+    param($setup)
+    Install-Version1
+    $app = Start-StandIn 'Plantoir.exe' '--seconds 7'
+    Start-Sleep 1
+    $r = Invoke-Version2Watched $setup "$updateArgs /RELAUNCH=1 $returnTo" 'window-not-for-quitting'
+    $v2 = Test-IsV2
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and $v2 -and -not $r.Seen -and $r.Seconds -ge 5); Detail = "exit $($r.Exit) in $($r.Seconds) s; the waiting window shown: $($r.Seen); tree is version 2: $v2" }
 }
 
 # Work that starts DURING the wait (a scheduled deploy firing): seen, and waited for.
@@ -434,11 +594,32 @@ $cases['hand-preview'] = {
     $v2 = Test-IsV2
     $ended = (Select-String -Path $r.Log -Pattern "ending .*node\.exe.*a preview's server" -Quiet)
     $asked = (Select-String -Path $r.Log -Pattern 'the teacher chose' -Quiet)
-    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and $v2 -and $ended -and -not $asked -and $python.HasExited); Detail = "exit $($r.Exit) in $($r.Seconds) s; server ended: $ended; the Retry/Cancel box asked: $asked; its python gone: $($python.HasExited); tree is version 2: $v2" }
+    $kept = (Select-String -Path $r.Log -Pattern 'only a preview is open; it stays open' | Select-Object -First 1).LineNumber
+    $endedAt = (Select-String -Path $r.Log -Pattern "ending .*node\.exe.*a preview's server" | Select-Object -First 1).LineNumber
+    $afterTheLook = $kept -and $endedAt -and ($kept -lt $endedAt)
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 0) -and $v2 -and $ended -and $afterTheLook -and -not $asked -and $python.HasExited); Detail = "exit $($r.Exit) in $($r.Seconds) s; server ended: $ended; only once Cancel was past: $afterTheLook; the Retry/Cancel box asked: $asked; its python gone: $($python.HasExited); tree is version 2: $v2" }
 }
 
-# The same preview, plus a build that never ends: the preview is ended, and the
-# build still gets the box, once the grace after the ending is over.
+# The teacher cancels on the page after the look (#781): the preview is still
+# theirs. Started as preview.bat starts it, so its launcher's PowerShell is
+# above the python: that must not be asked about either.
+$cases['hand-cancel-after-the-look'] = {
+    param($setup)
+    Install-Version1
+    $before = @(Get-Tree)
+    $preview = Start-Launcher (New-PreviewFolder 'a typed preview') 'preview.ps1'
+    $serving = Wait-PreviewServer
+    $r = Invoke-Version2 $setup "$handArgs /HARNESSCANCELS=1" 'hand-cancel-after-the-look'
+    Start-Sleep 1
+    $same = ((@(Get-Tree) -join "`n") -eq ($before -join "`n"))
+    $asked = (Select-String -Path $r.Log -Pattern 'the teacher chose' -Quiet)
+    $open = $serving -and (-not $preview.HasExited) -and [bool](Get-PreviewServer)
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $open -and -not $asked); Detail = "exit $($r.Exit) in $($r.Seconds) s; the preview still open: $open; the Retry/Cancel box asked: $asked; tree byte-identical to version 1: $same" }
+    if (-not $preview.HasExited) { $preview.Kill() }
+}
+
+# The same preview, plus a build that never ends: the box is asked, says the
+# preview will be closed, and its Cancel leaves both the build and the preview (#781).
 $cases['hand-build-and-preview'] = {
     param($setup)
     Install-Version1
@@ -448,9 +629,10 @@ $cases['hand-build-and-preview'] = {
     Start-Sleep 2
     $r = Invoke-Version2 $setup $handArgs 'hand-build-and-preview'
     $same = ((@(Get-Tree) -join "`n") -eq ($before -join "`n"))
-    $ended = (Select-String -Path $r.Log -Pattern "ending .*node\.exe.*a preview's server" -Quiet)
+    $open = -not $python.HasExited
     $asked = (Select-String -Path $r.Log -Pattern 'the teacher chose Cancel' -Quiet)
-    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $ended -and $asked -and -not $node.HasExited -and $r.Seconds -ge 4); Detail = "exit $($r.Exit) in $($r.Seconds) s; server ended: $ended; the Retry/Cancel box asked (Cancel, its default): $asked; the build still running: $(-not $node.HasExited); tree byte-identical to version 1: $same" }
+    $said = (Select-String -Path $r.Log -Pattern 'A preview that is open will be closed\.' -Quiet)
+    [PSCustomObject]@{ Pass = [bool](($r.Exit -eq 7) -and $same -and $open -and $asked -and $said -and -not $node.HasExited); Detail = "exit $($r.Exit) in $($r.Seconds) s; the preview still open: $open; the box said it would be closed: $said; the Retry/Cancel box asked (Cancel, its default): $asked; the build still running: $(-not $node.HasExited); tree byte-identical to version 1: $same" }
 }
 
 # A launcher typed at the command line, in its first seconds (#779): only its
@@ -464,6 +646,20 @@ function New-WorkingFolder([string]$name, [int]$seconds, [switch]$WithoutCourses
 }
 function Start-Launcher([string]$folder, [string]$script) {
     Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$folder\$script`" EXC2O 1" -PassThru -WindowStyle Hidden
+}
+# A working folder whose preview.ps1 serves for real: PowerShell, then the
+# python, then the serving node, each started by the one before.
+function New-PreviewFolder([string]$name) {
+    $folder = New-WorkingFolder $name 1
+    Set-Content (Join-Path $folder 'preview.ps1') "& '$appDir\runtime\python\python.exe' -u C:\wf\.toolchain\scripts\build_site.py --course=EXC2O --section=1 --port=8081 --child '$appDir\runtime\node\node.exe' C:\builds\x\EXC2O\section1\quartz\bootstrap-cli.mjs build --concurrency 1 --serve --port 8081 --wsPort 9081" -Encoding ascii
+    $folder
+}
+function Get-PreviewServer {
+    Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($appDir, [StringComparison]::OrdinalIgnoreCase) -and $_.CommandLine -match ' --serve ' }
+}
+function Wait-PreviewServer {
+    for ($i = 0; $i -lt 60; $i++) { if (Get-PreviewServer) { return $true }; Start-Sleep -Milliseconds 250 }
+    $false
 }
 $cases['typed-launcher'] = {
     param($setup)
@@ -494,7 +690,7 @@ $cases['another-programs-deploy'] = {
 # ---- Must-fail: break one rule, and the case it protects goes wrong -----------------
 $mustFails = @(
     @{ Name = 'no check at all'; Case = 'serve'
-       From = "  Result := RunningWorkRefusal(ExpandConstant('{app}'), Updating, {#RunningWorkSilent});"
+       From = "  Result := RunningWorkRefusal(ExpandConstant('{app}'), Updating, Relaunch, {#RunningWorkSilent}, PastCancelling);"
        To = "  Result := '';"
        Expect = { param($r) $r.Exit -ne 0 } ; Says = 'the night''s case B: a preview serving makes the update fail part way' },
     @{ Name = 'a preview counted as work'; Case = 'serve'
@@ -502,8 +698,8 @@ $mustFails = @(
        To = "            RwHasToken(CommandLine, '--serve') and False;"
        Expect = { param($r) $r.Exit -eq 7 } ; Says = 'the update is refused for an open preview' },
     @{ Name = 'one look only'; Case = 'late'
-       From = "    Sleep(1000);`n  end;"
-       To = "    Sleep(1000);`n    if Work > 0 then Exit;`n  end;"
+       From = "    RwWaitASecond;`n  end;"
+       To = "    RwWaitASecond;`n    if Work > 0 then Exit;`n  end;"
        # Judged by TIME, not by the tree: whether Inno's in-use retries then trip over the late
        # work depends on when it starts (a first run gave exit 5, a later one exit 0 after retries).
        Expect = { param($r) $r.Seconds -lt 13 } ; Says = 'the install goes ahead before work that started during the wait has finished' },
@@ -530,7 +726,35 @@ $mustFails = @(
     @{ Name = 'any deploy.ps1 counted as a launcher'; Case = 'another-programs-deploy'
        From = "            DirExists(Folder + '\courses');"
        To = "            (DirExists(Folder + '\courses') or True);"
-       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'another program''s deploy refuses the update' }
+       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'another program''s deploy refuses the update' },
+    @{ Name = 'a preview ended while the teacher can still cancel'; Case = 'hand-cancel-after-the-look'
+       From = "      if (not Silent) and (not PastCancelling) then"
+       To = "      if False then"
+       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'a cancelled install has closed the preview' },
+    @{ Name = 'a preview''s python counted as work'; Case = 'hand-cancel-after-the-look'
+       From = "    Result := RwDword(Buffer, 20)"
+       To = "    Result := 0"
+       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'the box asks "still building or deploying" about a preview' },
+    @{ Name = 'a preview ended while other work holds the update'; Case = 'window-install-later-keeps-the-preview'
+       From = "    if (Work = 0) and (Previews > 0) then"
+       To = "    if Previews > 0 then"
+       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'Install Later has closed the preview for nothing' },
+    @{ Name = 'no waiting window'; Case = 'window-while-waiting'
+       From = "        RwShowWaitingWindow;"
+       To = "        OtherSeen := True;"
+       Expect = { param($r) $r.Exit -eq 0 } ; Says = 'Install and Reopen waits in silence' },
+    @{ Name = 'the window at quit'; Case = 'never'
+       From = "    if Silent and Updating and Relaunch then"
+       To = "    if Silent and Updating then"
+       Expect = { param($r) $r.Exit -eq 7 } ; Says = 'a window appears after the teacher quit' },
+    @{ Name = 'the window for the app still quitting'; Case = 'window-not-for-quitting'
+       From = "        if ((Name <> 'plantoir.exe') or RwHasToken(Line, '--run-scheduled-deploy')) and"
+       To = "        if True and"
+       Expect = { param($r) $r.Exit -eq 0 } ; Says = 'the window speaks of a course while only Plantoir is quitting' },
+    @{ Name = 'Install Later does nothing'; Case = 'window-install-later'
+       From = "    if RwInstallLater then"
+       To = "    if False then"
+       Expect = { param($r) $r.Seconds -ge 19 } ; Says = 'the wait goes on after Install Later' }
 )
 
 # ---- Run ----------------------------------------------------------------------------
@@ -544,7 +768,7 @@ try {
             $outcome = @(& $cases[$name] $setupFor | Where-Object { $_ -is [PSCustomObject] -and $_.PSObject.Properties['Pass'] })[-1]
             # Every case: a refusal leaves the refusal marker, a finished install
             # none, and no installing marker is ever left behind.
-            $refuses = $name -in @('never', 'never-relaunch', 'assistant', 'ssinstall', 'came-back', 'open-at-start', 'hand-build-and-preview')
+            $refuses = $name -in @('never', 'never-relaunch', 'window-install-later', 'window-install-later-keeps-the-preview', 'assistant', 'ssinstall', 'came-back', 'open-at-start', 'hand-build-and-preview')
             $marker = Test-Path $refusalMarker
             $left = Test-InstallingLeft
             $markersRight = ($marker -eq $refuses) -and -not $left
