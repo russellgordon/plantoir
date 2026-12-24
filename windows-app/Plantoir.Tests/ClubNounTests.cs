@@ -387,6 +387,24 @@ public sealed class ClubNounTests : IDisposable
         Assert.Equal(Said("classDatesToRememberForAMeeting").Replace("2026-12-15 (Tuesday)", "2026-11-24 (Tuesday)"),
                      ClassDatesDialogWords.Found(tuesdays, club, 1));
 
+        // The dialog's plan: the Mac's sentences, held to its own source.
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "Models", "SectionTimetable.swift"));
+        Assert.Contains("lines.append(\"Where they came from: \\(source).\")", mac);
+        Assert.Contains("lines.append(\"This replaces the \\(replacing.dates.count) date\\(replacing.dates.count == 1 ? \"\" : \"s\") already remembered\\(recordedNote) — from \\(replacing.source).\")", mac);
+        Assert.Contains("recordedNote = \", recorded \\(when.text)\"", mac);
+        string found = ClassDatesDialogWords.Found(tuesdays, club, 1);
+        string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionScheduleDialog.cs"));
+        Assert.Contains("_replacing = TimetableMemory.Read(_workspacePath, _course.Code, _sectionNumber);", dialog);
+        Assert.Contains("ClassDatesDialogWords.Plan(dates, WhereTheyCameFrom, _replacing, _course, _sectionNumber);", dialog);
+        TimetableMemory Held(IReadOnlyList<DateOnly> dates, DateOnly recorded) => new() { Dates = dates, Source = "timetable.xlsx, block H", Recorded = recorded };
+        Assert.Equal(found + "\n\nWhere they came from: typed in by hand.", ClassDatesDialogWords.Plan(tuesdays, "typed in by hand", null, club, 1));
+        Assert.Equal(found + "\n\nWhere they came from: typed in by hand.\n\nThis replaces the 2 dates already remembered, recorded 2026-09-01 — from timetable.xlsx, block H.",
+                     ClassDatesDialogWords.Plan(tuesdays, "typed in by hand", Held(tuesdays.Take(2).ToList(), new DateOnly(2026, 9, 1)), club, 1));
+        Assert.EndsWith("\n\nThis replaces the 1 date already remembered — from timetable.xlsx, block H.",
+                        ClassDatesDialogWords.Plan(tuesdays, "typed in by hand", Held(tuesdays.Take(1).ToList(), default), club, 1));
+        Assert.Equal(AssistWording.ClassDatesAlreadyRecordedForAMeeting(12, "ICS3U", "1"),
+                     ClassDatesDialogWords.Plan(tuesdays, "timetable.xlsx, block H", Held(tuesdays, default), club, 1));
+
         const string Typed = "2026-09-08\nbanana\n2026-09-10";
         var asTheDialogReads = Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadTypedText(Typed, null, club.Configuration.ClassNoun));
         Assert.Equal(Said("classDatesHalfReadForAMeeting").Replace("2026-13-01", "“banana”").Replace("the pasted dates", "what you pasted"),
@@ -578,7 +596,8 @@ public sealed class ClubNounTests : IDisposable
             {
                 ClassDatesDialogWords.DatesBoxName(club.Configuration.ClassNoun),
                 ClassDatesDialogWords.Purpose(club),
-                ClassDatesDialogWords.Found(dates, club, 1),
+                ClassDatesDialogWords.Plan(dates, "typed in by hand", new TimetableMemory { Dates = new[] { dates[0] }, Source = "timetable.xlsx", Recorded = new DateOnly(2025, 9, 1) }, club, 1),
+                ClassDatesDialogWords.Plan(dates, "typed in by hand", new TimetableMemory { Dates = dates, Source = "typed in by hand", Recorded = default }, club, 1),
                 ClassDatesDialogWords.Remembered(dates.Length, club, 1),
                 ClassDatesDialogWords.NotGivenYet(club),
                 ClassDatesDialogWords.NoneRecorded(club),

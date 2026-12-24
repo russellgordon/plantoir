@@ -146,4 +146,23 @@ public static class ClassDatesDialogWords
                                            $"{DateText.Iso(dates[0])} ({dates[0].DayOfWeek})",
                                            $"{DateText.Iso(dates[^1])} ({dates[^1].DayOfWeek})",
                                            course.Configuration.ClassNoun);
+
+    /// <summary>
+    /// The whole plan the dialog shows once the dates are read, the mac's
+    /// (<c>RememberTimetablePlan.description</c>, word for word): what would be
+    /// remembered, where the dates came from, and what they replace — or that
+    /// nothing would change. Its last line, that the dates travel with the
+    /// course, is already the dialog's <see cref="Purpose"/>.
+    /// </summary>
+    /// <param name="replacing">What is remembered for the section now, or null.</param>
+    public static string Plan(IReadOnlyList<DateOnly> dates, string source, TimetableMemory? replacing, Course course, int section)
+    {
+        if (replacing is not null && replacing.Source == source && replacing.Dates.SequenceEqual(dates))
+            return AssistWording.ClassDatesAlreadyRecorded(dates.Count, course.Code, section.ToString(), course.Configuration.ClassNoun);
+
+        string plan = Found(dates, course, section) + $"\n\nWhere they came from: {source}.";
+        if (replacing is null) return plan;
+        string recorded = replacing.Recorded == default ? "" : $", recorded {DateText.Iso(replacing.Recorded)}";
+        return plan + $"\n\nThis replaces the {replacing.Dates.Count} date{(replacing.Dates.Count == 1 ? "" : "s")} already remembered{recorded} — from {replacing.Source}.";
+    }
 }

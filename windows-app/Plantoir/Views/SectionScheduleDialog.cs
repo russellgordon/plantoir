@@ -121,6 +121,9 @@ public sealed class SectionScheduleDialog : ContentDialog
     private IReadOnlyList<DateOnly>? _parsedDates;
     private ColumnOrdering? _chosenOrdering;
 
+    /// <summary>What was remembered for the section when the dates were read: what they would replace.</summary>
+    private TimetableMemory? _replacing;
+
     private readonly IntPtr _hwnd;
 
     public SectionScheduleDialog(string workspacePath, Course course, int sectionNumber, IntPtr hwnd = default, string reason = "")
@@ -364,6 +367,8 @@ public sealed class SectionScheduleDialog : ContentDialog
         };
         main.Children.Add(sourceLabel);
         main.Children.Add(_sourceBox);
+        // The plan names the source, so it follows the box while it is shown.
+        _sourceBox.TextChanged += (_, _) => ShowThePlan();
 
         // Ordering Question
         _orderingPanel.Children.Add(_orderingPrompt);
@@ -451,7 +456,7 @@ public sealed class SectionScheduleDialog : ContentDialog
             return;
         }
 
-        string source = string.IsNullOrWhiteSpace(_sourceBox.Text) ? "the teacher" : _sourceBox.Text.Trim();
+        string source = WhereTheyCameFrom;
         var today = DateOnly.FromDateTime(DateTime.Now);
 
         // What TimetableMemory.Read would not believe, Write refuses; say
@@ -580,8 +585,8 @@ public sealed class SectionScheduleDialog : ContentDialog
                     return false;
                 }
 
-                _statusBlock.Text = ClassDatesDialogWords.Found(_parsedDates, _course, _sectionNumber);
-                _statusBlock.Foreground = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+                _replacing = TimetableMemory.Read(_workspacePath, _course.Code, _sectionNumber);
+                ShowThePlan();
                 return true;
             }
 
@@ -603,6 +608,17 @@ public sealed class SectionScheduleDialog : ContentDialog
             _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
             return false;
         }
+    }
+
+    /// <summary>Where the dates came from, as it is remembered and as the plan says it.</summary>
+    private string WhereTheyCameFrom => string.IsNullOrWhiteSpace(_sourceBox.Text) ? "the teacher" : _sourceBox.Text.Trim();
+
+    /// <summary>What Remember These Dates would do with the dates read.</summary>
+    private void ShowThePlan()
+    {
+        if (_parsedDates is not { Count: > 0 } dates) return;
+        _statusBlock.Text = ClassDatesDialogWords.Plan(dates, WhereTheyCameFrom, _replacing, _course, _sectionNumber);
+        _statusBlock.Foreground = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
     }
 
     /// <summary>What the shared sheet holds, as Google gives it.</summary>
