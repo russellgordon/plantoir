@@ -111,7 +111,7 @@ public class PlaceholderFieldNamesUiTests
 
         Assert.True(FocusArrivesAt(app, id => id == "sectionScheduleTypedField"),
                     $"the sheet opened with the keyboard on '{Focused(app)}', not in the dates box");
-        CaptureIfAsked("1024-class-dates-opens-in-the-box.png");
+        WindowPicture.IfAsked(app.Window, "1024-class-dates-opens-in-the-box");
 
         Keyboard.Type("2026-09-08");
         Assert.True(Retry.WhileFalse(() => box.Patterns.Value.Pattern.Value.Value == "2026-09-08",
@@ -263,13 +263,5 @@ public class PlaceholderFieldNamesUiTests
         string pictures = Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") ?? "";
         Assert.True(FixWithButtonsUiTests.RestThePointerOn(app, longTitle, LongCode, pictures, "1024-cut-short-code-tooltip"),
                     "resting the pointer on the cut-short code drew no tooltip holding the whole code");
-    }
-
-    /// <summary>With <c>PLANTOIR_UI_CAPTURE_DIR</c> set, a picture of the screen for the hand-back; otherwise nothing.</summary>
-    private static void CaptureIfAsked(string fileName)
-    {
-        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
-        Directory.CreateDirectory(folder);
-        FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(folder, fileName));
     }
 }

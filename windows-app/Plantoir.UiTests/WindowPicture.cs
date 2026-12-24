@@ -32,6 +32,14 @@ internal static class WindowPicture
         Save(window, Path.Combine(folder, name + ".png"));
     }
 
+    /// <summary>As <see cref="IfAsked"/>, with a menu or a tooltip that is open over the window.</summary>
+    public static void IfAskedWithWhatIsOverIt(AutomationElement window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        SaveWithWhatIsOverIt(window, Path.Combine(folder, name + ".png"));
+    }
+
     /// <summary>The window, drawn by itself into <paramref name="path"/>, and its size in real pixels; null when it has gone.</summary>
     internal static System.Drawing.Size? Save(AutomationElement window, string path)
     {
@@ -59,7 +67,7 @@ internal static class WindowPicture
     /// <summary>
     /// The window's own rectangle of the screen into <paramref name="path"/>, and that
     /// rectangle in real pixels; null when it has gone. Only for what the window
-    /// cannot draw itself: a tooltip, which is a window of its own over it.
+    /// cannot draw itself: an open menu or a tooltip, each a window of its own over it.
     /// </summary>
     internal static System.Drawing.Rectangle? SaveWithWhatIsOverIt(AutomationElement window, string path)
     {

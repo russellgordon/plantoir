@@ -402,15 +402,14 @@ public class SectionAndClassesUiTests
     internal const int OneSpacingSpan = 2;
 
     /// <summary>
-    /// With <c>PLANTOIR_UI_CAPTURE_DIR</c> set, a picture of the screen with the
+    /// With <c>PLANTOIR_UI_CAPTURE_DIR</c> set, a picture of the window with the
     /// menu open, for the hand-back (#990's captures); otherwise nothing.
     /// </summary>
-    private static void CaptureIfAsked(DrivenApp app, string menu, string anyItemId, string fileName)
+    private static void CaptureIfAsked(DrivenApp app, string menu, string anyItemId, string name)
     {
-        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
-        Directory.CreateDirectory(folder);
+        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 }) return;
         MenuBar.Open(app, menu, anyItemId);
-        FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(folder, fileName));
+        WindowPicture.IfAskedWithWhatIsOverIt(app.Window, name);
         MenuBar.Close();
     }
 
@@ -462,7 +461,7 @@ public class SectionAndClassesUiTests
         Assert.Equal(Plantoir.Core.Models.SubjectMenuLayout.TitleHere(Plantoir.Core.Models.SubjectMenuRules.Item.PublishClassForADate, Plantoir.Core.Models.ClassNoun.Meeting),
                      section["sectionPublishClassForADate"].Name);
         MenuBar.Close();
-        CaptureIfAsked(app, "Meetings", "classesClassDates", "windows-meetings-menu.png");
+        CaptureIfAsked(app, "Meetings", "classesClassDates", "windows-meetings-menu");
 
         // #1027's review, MEDIUM 1: Meeting Dates… opens the Class Dates
         // dialog, and its purpose line, as RENDERED, says meeting
@@ -476,8 +475,7 @@ public class SectionAndClassesUiTests
                                      TimeSpan.FromSeconds(10)).Result,
                     "the Meeting Dates dialog does not show its purpose line in the club's noun: " +
                     string.Join(" | ", dates.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(text => text.Properties.Name.ValueOrDefault ?? "")));
-        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is { Length: > 0 } captures)
-            FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(captures, "windows-meeting-dates-dialog.png"));
+        WindowPicture.IfAsked(app.Window, "windows-meeting-dates-dialog");
         MenuBar.CloseDialog(app);
         Assert.Contains("Meetings ▸ Meeting Dates…", MenuBar.Trail(app));
 
@@ -527,8 +525,8 @@ public class SectionAndClassesUiTests
         // A SECTION row selected: the Classes items come live, and Remove
         // Section reads without an ellipsis.
         app.SelectSection("ICS3U", 1);
-        CaptureIfAsked(app, "Section", "sectionPublishPages", "windows-section-menu.png");
-        CaptureIfAsked(app, "Classes", "classesClassDates", "windows-classes-menu.png");
+        CaptureIfAsked(app, "Section", "sectionPublishPages", "windows-section-menu");
+        CaptureIfAsked(app, "Classes", "classesClassDates", "windows-classes-menu");
         var classes = MenuBar.Open(app, "Classes", "classesClassDates");
         Assert.True(classes["classesClassDates"].IsEnabled, "Classes > Class Dates… was greyed on a live section");
         Assert.True(classes["classesReDateClasses"].IsEnabled, "Classes > Re-date Classes… was greyed on a live section");

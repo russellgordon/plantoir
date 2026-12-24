@@ -187,7 +187,7 @@ public class HarnessSourceRuleTests
     public void NoTestPhotographsTheScreen()
     {
         foreach (var (name, source) in Sources())
-            foreach (Match picture in Regex.Matches(source, @"CopyFromScreen\s*\("))
+            foreach (Match picture in Regex.Matches(source, @"CopyFromScreen\s*\(|Capture\s*\.\s*(?:Screen|MainScreen|Rectangle)\s*\("))
                 Assert.True(InAComment(source, picture.Index) || name == "WindowPicture.cs",
                             $"{name}:{LineOf(source, picture.Index)} takes its own picture of the screen; use WindowPicture");
         Assert.Contains("CopyFromScreen(box.Left, box.Top, 0, 0, box.Size)", Sources().Single(one => one.Name == "WindowPicture.cs").Source);

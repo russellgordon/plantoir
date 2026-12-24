@@ -23,7 +23,9 @@ public class RealPressRuleTests
 
         public string Name => "Deploy";
         public bool IsEnabled { get { Asked.Add("enabled"); return Enabled(); } }
-        public void ComeIntoView() => Asked.Add("into view");
+        public Func<bool> View = () => false;
+        public bool ComeIntoView() { Asked.Add("into view"); return View(); }
+        public string? DialogUp { get { Asked.Add("dialog"); return "About Plantoir"; } }
         public void ComeToTheFront() { Asked.Add("to the front"); Front(); }
         public Rectangle Box { get { Asked.Add("box"); return Where(); } }
         public bool IsOffscreen => Offscreen;
@@ -86,13 +88,64 @@ public class RealPressRuleTests
         Assert.Contains("UI Automation did not answer about Deploy",
                         Refusal(new Pretend { Cover = () => throw new COMException("Operation timed out.", unchecked((int)0x80131505)) }));
 
+    private static COMException NotAvailable => new("gone", unchecked((int)0x80040201));
+
     [Fact]
     public void AControlTheWindowDrewAgainIsSaidToBeGoneAtOnce()
     {
-        int looks = 0;
-        var control = new Pretend { Cover = () => { looks++; throw new COMException("gone", unchecked((int)0x80040201)); } };
+        var control = new Pretend { Where = () => throw NotAvailable };
         Assert.Contains("Deploy is gone", Refusal(control));
-        Assert.Equal(1, looks);
+        Assert.Single(control.Asked, asked => asked == "enabled");   // one look
+    }
+
+    [Fact]
+    public void ACoverThatClosesWhileItIsLookedAtIsLookedAtAgain()
+    {
+        int looks = 0;
+        var control = new Pretend
+        {
+            Cover = () =>
+            {
+                if (++looks < 3) throw NotAvailable;
+                return null;
+            },
+        };
+        Assert.Equal(new Point(150, 210), RealPress.WhenItWouldLand(control, TimeSpan.FromSeconds(10)));
+        Assert.Equal(3, looks);
+    }
+
+    [Fact]
+    public void ACoverThatNeverStopsClosingIsNotCalledTheControlBeingGone()
+    {
+        string refusal = Refusal(new Pretend { Cover = () => throw NotAvailable });
+        Assert.Contains("What was over Deploy went away", refusal);
+        Assert.DoesNotContain("Deploy is gone", refusal);
+    }
+
+    [Fact]
+    public void TheDialogThatIsUpIsAskedForOnceWhenThePressIsGivenUp()
+    {
+        var control = new Pretend { Cover = () => "something with no name of its own" };
+        Assert.Contains("The dialog \"About Plantoir\" is up.", Refusal(control));
+        Assert.Equal("dialog", control.Asked[^1]);
+        Assert.Single(control.Asked, asked => asked == "dialog");
+    }
+
+    [Fact]
+    public void TheTimeALongFormTakesToScrollIsNotTakenFromThePatience()
+    {
+        int looks = 0;
+        var control = new Pretend
+        {
+            View = () =>
+            {
+                if (looks > 0) return false;
+                Thread.Sleep(Short * 2);
+                return true;
+            },
+            Cover = () => ++looks < 2 ? "a header still sliding" : null,
+        };
+        Assert.Equal(new Point(150, 210), RealPress.WhenItWouldLand(control, Short));
     }
 
     [Fact]

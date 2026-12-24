@@ -3609,8 +3609,9 @@ So: **a test that clicks and then TYPES calls
 (`BringToFront`, which joins the input queue of the window that is in front —
 Windows refuses a plain `SetForegroundWindow` from a process that is not —
 and throws, naming the window in the way, rather than typing into it), then
-clicks the middle of the element's bounding rectangle, which is in real
-pixels at every scale. Rejected: FlaUI's `Window.SetForeground()` and
+clicks the middle of the element's bounding rectangle, which is counted as the
+pointer is at every scale (in 96-dpi units: the test process is not
+DPI-aware). Rejected: FlaUI's `Window.SetForeground()` and
 `Focus()` (measured: the terminal stayed in front); minimising the terminal
 from the runner (the click still went to the doubled point).
 
@@ -3634,7 +3635,8 @@ pointer is moved to its middle; what UI Automation finds under the pointer is
 the control, something inside it, or the row, button or tab whose label it is;
 and the box has not moved meanwhile. If any of these is not so for five
 seconds, `ClickWouldMissException` says which, and names what covers the
-control and the dialog that is up. A press is made once. `Invoke` presses a
+control and the dialog that is up. A cover that closes while it is looked at is
+looked at again; only the control itself being gone ends the press sooner. A press is made once. `Invoke` presses a
 covered button as readily as a free one, so it is kept only for a test about a
 screen reader or the keyboard, or for a window that is not Plantoir's, with a
 line beside it saying so (the older tests that still press with it are being

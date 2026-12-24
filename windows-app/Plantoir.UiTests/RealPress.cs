@@ -11,7 +11,8 @@ internal interface IPressTarget
 {
     string Name { get; }
     bool IsEnabled { get; }
-    void ComeIntoView();
+    /// <summary>Whether it had to be paged to, which has a limit of its own and is not counted in the patience.</summary>
+    bool ComeIntoView();
     void ComeToTheFront();
     Rectangle Box { get; }
     bool IsOffscreen { get; }
@@ -20,6 +21,8 @@ internal interface IPressTarget
     void PointAt(Point at);
     /// <summary>Null when the pointer there is on this control; otherwise what it is on, in words.</summary>
     string? InTheWayAt(Point at);
+    /// <summary>The title of a dialog that is up, asked only when a press is given up: it means a search of the whole window.</summary>
+    string? DialogUp { get; }
 }
 
 /// <summary>
@@ -35,8 +38,9 @@ internal static class RealPress
 
     /// <summary>
     /// The point to press, once a press there would land; or a
-    /// <see cref="ClickWouldMissException"/> with what the LAST look saw. The
-    /// press itself is the caller's, so it is never made twice.
+    /// <see cref="ClickWouldMissException"/> with what the LAST look saw. Only
+    /// the control itself being gone ends it sooner. The press itself is the
+    /// caller's, so it is never made twice.
     /// </summary>
     internal static Point WhenItWouldLand(IPressTarget control, TimeSpan patience)
     {
@@ -44,28 +48,37 @@ internal static class RealPress
         while (true)
         {
             string why;
-            try { return Look(control); }
+            try { return Look(control, ref until); }
             catch (ClickWouldMissException miss) { why = miss.Message; }
             catch (Exception error) when (IsGone(error))
             {
-                throw new ClickWouldMissException($"{control.Name} is gone: the window drew it again, or took it away, after the test found it.");
+                // Anything the look touched may be what went: a dialog, menu or tooltip closing over
+                // the control is just what the patience is for, so the control itself is asked.
+                if (IsGone(control))
+                    throw new ClickWouldMissException($"{control.Name} is gone: the window drew it again, or took it away, after the test found it.");
+                why = $"What was over {control.Name} went away while it was looked at, so nothing yet says a click would reach {control.Name}.";
             }
             catch (Exception error) when (IsNoAnswer(error))
             {
                 why = $"UI Automation did not answer about {control.Name} ({error.Message}), so nothing says a click would reach it.";
             }
             if (DateTime.UtcNow >= until)
-                throw new ClickWouldMissException($"{why} So it was for {patience.TotalSeconds:0.#} s.");
+            {
+                string dialog = control.DialogUp is { Length: > 0 } title && !why.Contains(title, StringComparison.Ordinal)
+                    ? $" The dialog \"{title}\" is up." : "";
+                throw new ClickWouldMissException($"{why} So it was for {patience.TotalSeconds:0.#} s.{dialog}");
+            }
             Thread.Sleep(100);
         }
     }
 
     /// <summary>One look, in the order that matters: each step makes the next one's answer true.</summary>
-    private static Point Look(IPressTarget control)
+    private static Point Look(IPressTarget control, ref DateTime until)
     {
         if (!control.IsEnabled)
             throw new ClickWouldMissException($"{control.Name} is greyed, so a click on it does nothing.");
-        control.ComeIntoView();
+        var asked = DateTime.UtcNow;
+        if (control.ComeIntoView()) until += DateTime.UtcNow - asked;
         control.ComeToTheFront();
         Rectangle box = control.Box;
         Point at = DrivenApp.MiddleWithin(box, control.IsOffscreen, control.Within, control.Name);
@@ -77,6 +90,13 @@ internal static class RealPress
         if (now != box)
             throw new ClickWouldMissException($"{control.Name} is still moving (from {box} to {now}), so a click might land beside it.");
         return at;
+    }
+
+    private static bool IsGone(IPressTarget control)
+    {
+        try { _ = control.Box; return false; }
+        catch (Exception error) when (IsGone(error)) { return true; }
+        catch (Exception error) when (IsNoAnswer(error)) { return false; }
     }
 
     internal static bool IsGone(Exception error) =>
@@ -131,6 +151,7 @@ internal sealed class ControlOnScreen : IPressTarget
     private readonly Action _toTheFront;
     private readonly Func<Rectangle?> _within;
     private readonly Func<string?> _dialogUp;
+    private bool _hasBeenPagedTo;
 
     /// <param name="toTheFront">Brings its window forward; does nothing for an open menu's item, which that could close.</param>
     /// <param name="dialogUp">The title of a dialog that is up, for a message: its shade has no name of its own.</param>
@@ -158,19 +179,32 @@ internal sealed class ControlOnScreen : IPressTarget
     public bool IsOffscreen => _element.Properties.IsOffscreen.ValueOrDefault;
     public Rectangle? Within => _within();
     public void ComeToTheFront() => _toTheFront();
+
+    public string? DialogUp
+    {
+        get { try { return _dialogUp(); } catch (Exception error) when (RealPress.IsNoAnswer(error)) { return null; } }
+    }
+
     public void PointAt(Point at) => FlaUI.Core.Input.Mouse.Position = at;
 
     /// <summary>
     /// Scrolled to only when it cannot be seen, by its own ScrollItem or, for a
-    /// plain button in a form, which has none, by the nearest thing round it that scrolls.
+    /// plain button in a form, which has none, by the nearest thing round it that
+    /// scrolls: that one once only, for half a minute at the most.
     /// </summary>
-    public void ComeIntoView()
+    public bool ComeIntoView()
     {
         AutomationElement? view = RealPress.AndAbove(_element, Above).Skip(1).FirstOrDefault(
             outer => outer.Patterns.Scroll.PatternOrDefault?.VerticallyScrollable.ValueOrDefault == true);
-        if (IsSeen(view)) return;
+        if (IsSeen(view)) return false;
         if (_element.Patterns.ScrollItem.PatternOrDefault is { } item) item.ScrollIntoView();
-        else if (view is not null) DrivenApp.ScrollUntilSeen(view, () => _element);
+        else if (view is not null && !_hasBeenPagedTo)
+        {
+            _hasBeenPagedTo = true;
+            DrivenApp.ScrollUntilSeen(view, () => _element, TimeSpan.FromSeconds(30));
+            return true;
+        }
+        return false;
     }
 
     private bool IsSeen(AutomationElement? view)
@@ -200,7 +234,7 @@ internal sealed class ControlOnScreen : IPressTarget
             said = Same(named, hit) ? Describe(hit) : $"something in {Describe(named)}";
         }
 
-        string? dialog = chain.FirstOrDefault(IsADialog)?.Name ?? _dialogUp();
+        string? dialog = chain.FirstOrDefault(IsADialog)?.Name;
         if (!string.IsNullOrEmpty(dialog) && !said.Contains(dialog, StringComparison.Ordinal)) said += $", with the dialog \"{dialog}\" up,";
 
         int owner = hit.Properties.ProcessId.ValueOrDefault;
