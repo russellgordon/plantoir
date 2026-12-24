@@ -7,7 +7,7 @@ function Show-Help {
 @"
 Usage:
   .\deploy.bat <COURSE_CODE> <SECTION_NUMBER> [--target netlify|cloudflare] [--diagnose] [--team <TEAM_SLUG>] [--to-folder <PATH>] [--reset-token|--logout] [--non-interactive]
-  .\deploy.bat --token status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
+  .\deploy.bat --token saved|status|save|remove --target netlify|cloudflare [--account <ACCOUNT_ID>] [--use-anyway]
 
 Examples:
   .\deploy.bat ICS3U 1
@@ -167,6 +167,18 @@ function Assert-CanAsk([string]$question, [string]$whatToDo) {
   exit 3
 }
 
+# Called immediately before each question about an account or a token. A deploy
+# the app started for a teacher to watch is never stopped part-way to ask for
+# one (#1129): they are added in Settings only, so it stops and says where.
+# contracts/shared-rules.json -> deployTokens.partWay.
+function Assert-NotKeptInSettings([string]$need) {
+  if (-not $ACCOUNTS_FROM_SETTINGS) { return }
+  Write-Host ""
+  Write-Host ("Plantoir needs your {0} to deploy." -f $need)
+  Write-Host "Add it in Settings."
+  exit 1
+}
+
 # ======================
 # Deploy tokens: the store, the checks, and the --token mode (#921, mac #696)
 # ======================
@@ -247,6 +259,23 @@ public static class CredApi {
     }
   }
 
+  // Whether there is a secret: 1 there, 0 not there, -1 when Credential
+  // Manager did not answer, which is never "not there" (#1129). The secret
+  // itself is never copied out.
+  public static int HasSecret(string target) {
+    IntPtr pcred;
+    if (!CredRead(target, CRED_TYPE_GENERIC, 0, out pcred)) {
+      const int ERROR_NOT_FOUND = 1168;
+      return Marshal.GetLastWin32Error() == ERROR_NOT_FOUND ? 0 : -1;
+    }
+    try {
+      CREDENTIAL cred = (CREDENTIAL) Marshal.PtrToStructure(pcred, typeof(CREDENTIAL));
+      return cred.CredentialBlob == IntPtr.Zero || cred.CredentialBlobSize == 0 ? 0 : 1;
+    } finally {
+      CredFree(pcred);
+    }
+  }
+
   public static bool DeleteSecret(string target) {
     return CredDelete(target, CRED_TYPE_GENERIC, 0);
   }
@@ -255,6 +284,12 @@ public static class CredApi {
   Add-Type -TypeDefinition $CredCs -Language CSharp -IgnoreWarnings
 }
 
+# What Credential Manager says of one service's token, without reading it out:
+# 1 there, 0 not there, -1 no answer.
+function Get-StoredTokenPresence([string]$Service) {
+  if ($Service -eq 'cloudflare') { return [CredApi]::HasSecret($CF_KEY_TARGET) }
+  return [CredApi]::HasSecret($KEY_TARGET)
+}
 function Get-TokenFromCredMan { [CredApi]::ReadSecret($KEY_TARGET) }
 function Set-TokenInCredMan([string]$token) {
   $ok = [CredApi]::WriteSecret($KEY_TARGET, $env:USERNAME, $token)
@@ -363,10 +398,13 @@ function Invoke-TokenCheck([string]$Url, [string]$Token) {
 # The word for one service's token, saved or just pasted. An empty token is
 # refused, as deploy.sh's token_check_answer says. An accepted Cloudflare token
 # leaves its end date, or 'none', in $script:CHECKED_TOKEN_ENDS, read from the
-# same answer, for Write-TokenEnd: no second request.
+# same answer, for Write-TokenEnd: no second request. Cloudflare's own word for
+# it (active, expired, disabled) is left in $script:CHECKED_TOKEN_STATUS.
 $script:CHECKED_TOKEN_ENDS = ''
+$script:CHECKED_TOKEN_STATUS = ''
 function Get-SavedTokenAnswer([string]$Service, [string]$Token) {
   $script:CHECKED_TOKEN_ENDS = ''
+  $script:CHECKED_TOKEN_STATUS = ''
   if (-not $Token) { return 'refused' }
   $patterns = Get-TokenCheckPatterns $Service
   $heard = Invoke-TokenCheck $patterns.Url $Token
@@ -374,6 +412,7 @@ function Get-SavedTokenAnswer([string]$Service, [string]$Token) {
   if ($word -eq 'accepted' -and $Service -eq 'cloudflare') {
     $script:CHECKED_TOKEN_ENDS = Get-CloudflareTokenEnd $heard.Body
     if (-not $script:CHECKED_TOKEN_ENDS) { $script:CHECKED_TOKEN_ENDS = 'none' }
+    $script:CHECKED_TOKEN_STATUS = Get-CloudflareTokenStatusWord $heard.Body
   }
   return $word
 }
@@ -798,11 +837,12 @@ function Read-PipedToken {
   try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
 }
 
-# `deploy.ps1 --token status|save|remove --target netlify|cloudflare
+# `deploy.ps1 --token saved|status|save|remove --target netlify|cloudflare
 # [--account <ID>] [--use-anyway]` (deployTokens.launcherMode): a mode of its
 # own, with no course and no section. It answers with ONE line of JSON and
 # nothing else, and never prints, logs or passes on the token; save reads the
-# token from standard input only. A refusal of an argument is a plain line and
+# token from standard input only; saved asks Credential Manager alone whether a
+# token is there: no request, and the token is not read. A refusal of an argument is a plain line and
 # exit 1, which the app reads as no answer.
 function Invoke-TokenMode([string[]]$Arguments) {
   $action = ''; $service = ''; $account = ''; $useAnyway = $false
@@ -812,8 +852,8 @@ function Invoke-TokenMode([string[]]$Arguments) {
   if ($null -eq $Arguments) { $Arguments = @() }
   for ($k = 0; $k -lt $Arguments.Count; $k++) {
     $argument = $Arguments[$k]
-    if (@('status', 'save', 'remove') -ccontains $argument) {
-      if ($action) { Write-Host "--token takes one of status, save or remove."; exit 1 }
+    if (@('saved', 'status', 'save', 'remove') -ccontains $argument) {
+      if ($action) { Write-Host "--token takes one of saved, status, save or remove."; exit 1 }
       $action = $argument
     } elseif ($argument -ceq '--non-interactive') {
       $NON_INTERACTIVE = $true
@@ -835,7 +875,7 @@ function Invoke-TokenMode([string[]]$Arguments) {
       exit 1
     }
   }
-  if (-not $action) { Write-Host "--token takes one of status, save or remove."; exit 1 }
+  if (-not $action) { Write-Host "--token takes one of saved, status, save or remove."; exit 1 }
   if ($service -cne 'netlify' -and $service -cne 'cloudflare') {
     Write-Host "--token needs --target netlify or --target cloudflare."
     exit 1
@@ -860,9 +900,22 @@ function Invoke-TokenMode([string[]]$Arguments) {
     exit 0
   }
 
+  if ($action -eq 'saved') {
+    $presence = Get-StoredTokenPresence $service
+    # The old tokens file counts for Netlify, as the next deploy uses it (#926).
+    if ($presence -eq 0 -and $service -eq 'netlify' -and (Get-OldTokensFileToken)) { $presence = 1 }
+    if ($presence -eq 1) { Write-TokenAnswer $true 'notChecked' }
+    elseif ($presence -eq 0) { Write-TokenAnswer $false 'notSaved' }
+    else { Write-TokenAnswer $false 'unheard' }
+    exit 0
+  }
+
   if ($action -eq 'status') {
     $isFromTheOldFile = $false
     if ($service -eq 'cloudflare') { $savedToken = Get-CfTokenFromCredMan } else { $savedToken = Get-TokenFromCredMan }
+    # A store that did not answer is not an empty one (#1129): no answer, which
+    # the app says as such.
+    if (-not $savedToken -and (Get-StoredTokenPresence $service) -lt 0) { Write-Host "Credential Manager did not answer."; exit 1 }
     # A folder with only the old tokens file: the next deploy uses that token,
     # unless Netlify refuses it, and then there is none (#926).
     if (-not $savedToken -and $service -eq 'netlify') {
@@ -966,6 +1019,9 @@ $TARGET = 'netlify'
 $TARGET_WAS_GIVEN = $false
 $ACCOUNT_ARG = ''
 $NON_INTERACTIVE = $false
+# Set by the app for a deploy a teacher is watching (#1129,
+# deployTokens.partWay): an account or a token is never asked for part-way.
+$ACCOUNTS_FROM_SETTINGS = $false
 # Every flag as typed, kept for the legs of a course with more than one
 # destination (below), which run this script again once per destination.
 $DEPLOY_FLAGS_AS_GIVEN = @()
@@ -976,6 +1032,7 @@ for ($i = 2; $i -lt $args.Count; $i++) {
     '^--help$|^-h$'      { Show-Help; exit 0 }
     '^--diagnose$'       { $DIAGNOSE = '--diagnose'; continue }
     '^--non-interactive$' { $NON_INTERACTIVE = $true; continue }
+    '^--accounts-from-settings$' { $ACCOUNTS_FROM_SETTINGS = $true; continue }
     '^--target$'         { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --target"; Show-Help; exit 1 }; $TARGET = ([string]$args[$i+1]).ToLower(); $TARGET_WAS_GIVEN = $true; $i++; continue }
     '^--target=(.+)$'    { $TARGET = $Matches[1].ToLower(); $TARGET_WAS_GIVEN = $true; continue }
     '^--account$'        { if ($i + 1 -ge $args.Count) { Write-Host "Missing value for --account"; Show-Help; exit 1 }; $ACCOUNT_ARG = ([string]$args[$i+1]).Trim(); $i++; continue }
@@ -2319,6 +2376,7 @@ if ($TARGET -eq 'cloudflare') {
     }
   }
   if (-not $CF_TOKEN) {
+    Assert-NotKeptInSettings 'Cloudflare token'
 @"
 Connect to Cloudflare.
 
@@ -2350,7 +2408,11 @@ this computer.
     $tidied = Get-TidiedToken $plain
     $plain = $null
     if ($tidied.Problem) { Write-TokenNotSaved $tidied.Problem 'Cloudflare'; exit 1 }
-    switch (Get-SavedTokenAnswer 'cloudflare' $tidied.Token) {
+    $answer = Get-SavedTokenAnswer 'cloudflare' $tidied.Token
+    # Accepted, and called expired or turned off by Cloudflare itself: refused,
+    # as Settings refuses it.
+    if ($answer -eq 'accepted' -and @('expired', 'disabled') -ccontains $script:CHECKED_TOKEN_STATUS) { $answer = 'refused' }
+    switch ($answer) {
       'accepted' { }
       'refused' {
         Write-Host "Cloudflare did not accept that token."
@@ -2386,6 +2448,7 @@ this computer.
   if (-not $CF_ACCOUNT) { $CF_ACCOUNT = Get-CloudflareAccountId $CF_TOKEN }
   if (-not $CF_ACCOUNT) { $CF_ACCOUNT = Get-CfAccountFromCredMan }
   if (-not $CF_ACCOUNT) {
+    Assert-NotKeptInSettings 'Cloudflare Account ID'
     $CF_ACCOUNT = Read-CloudflareAccountId
     if (-not $CF_ACCOUNT) { exit 1 }
     Set-CfAccountInCredMan $CF_ACCOUNT
@@ -2438,6 +2501,7 @@ if (-not $TOKEN -and (Test-Path -LiteralPath $TOKENS_FILE)) {
 }
 
 if (-not $TOKEN) {
+  Assert-NotKeptInSettings 'Netlify token'
 @"
 Connect to Netlify.
 

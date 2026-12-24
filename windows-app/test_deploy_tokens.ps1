@@ -117,6 +117,11 @@ function Write-Fake([string]$Name, [string]$Value) {
   [IO.File]::WriteAllText((Join-Path $FAKE $Name), $Value)
 }
 function Clear-Fake([string]$Name) { [IO.File]::Delete((Join-Path $FAKE $Name)) }
+function Get-StoredTokenPresence([string]$Service) {
+  if ([IO.File]::Exists((Join-Path $FAKE 'store-does-not-answer'))) { return -1 }
+  if ([IO.File]::Exists((Join-Path $FAKE ('store-' + $Service)))) { return 1 }
+  return 0
+}
 function Get-TokenFromCredMan { Read-Fake 'store-netlify' }
 function Set-TokenInCredMan([string]$token) { Write-Fake 'store-netlify' $token }
 function Remove-TokenInCredMan { Clear-Fake 'store-netlify' }
@@ -287,7 +292,14 @@ try {
         if ($Account) { $arguments += @('--account', $Account) }
         return (Invoke-Launcher ($arguments + $More))
     }
+    # A bothForms case is run with each shape the old tokens file was found in.
+    $deployRuns = @()
     foreach ($case in $rules.reachability.deployCases) {
+        $deployRuns += [pscustomobject]@{ Case = $case; Obfuscated = $false }
+        if ((Test-Has $case 'bothForms') -and $case.bothForms) { $deployRuns += [pscustomobject]@{ Case = $case; Obfuscated = $true } }
+    }
+    foreach ($deployRun in $deployRuns) {
+        $case = $deployRun.Case
         if ((Test-Has $case 'plans') -and $case.plans) {
             $skipped++
             Write-Host "skip [reachability.deployCases] $($case.name) - deploy.ps1 shares no unit plans yet; the same marker is run in reachability.cases"
@@ -303,6 +315,9 @@ try {
             else { Write-Marker $service $case.section $case.marker }
         }
         if ((Test-Has $case 'storeRefuses') -and $case.storeRefuses) { Write-Inside 'fake\store-refuses' '' }
+        $usesTheOldFile = (Test-Has $case 'oldTokensFile') -and $case.oldTokensFile
+        $tokenKept = $goodToken
+        if ($usesTheOldFile) { Write-OldTokensFile $oldFileToken $deployRun.Obfuscated; $tokenKept = $oldFileToken }
         $pasted = $goodToken; if (Test-Has $case 'pasted') { $pasted = [string]$case.pasted }
         Write-Inside 'fake\paste' $pasted
         $course, $section = ([string]$case.section) -split '/'
@@ -318,10 +333,13 @@ try {
         if (-not $wrong -and -not $case.expect.refusal -and $said.Contains('saved as your token')) { $wrong = 'a refusal was said' }
         if (-not $wrong -and (Test-Has $case 'says') -and -not $said.Contains([string]$case.says)) { $wrong = "it did not say: $($case.says)" }
         $kept = Get-Fake "store-$service"
-        if (-not $wrong -and ($kept -ceq $goodToken) -ne [bool]$case.expect.stored) { $wrong = "the store holds '$kept'" }
+        if (-not $wrong -and ($kept -ceq $tokenKept) -ne [bool]$case.expect.stored) { $wrong = "the store holds '$kept'" }
         if (-not $wrong -and $service -eq 'cloudflare' -and $case.expect.stored -and -not $said.Contains("PLANTOIR_TOKEN_ENDS: cloudflare none`n")) { $wrong = 'the end-date line was not said' }
+        if (-not $wrong -and $usesTheOldFile -and (Get-Fake 'asked')) { $wrong = 'it asked for a token' }
+        if (-not $wrong -and (Test-Has $case.expect 'oldFileKeepsIt') -and [IO.File]::Exists((Join-Path $folder $oldTokensFile)) -ne [bool]$case.expect.oldFileKeepsIt) { $wrong = 'the old tokens file is wrong' }
         if ($wrong) { $wrong = "$wrong; said: $said $($run.Err)" }
-        Report 'reachability.deployCases' $case.name (-not $wrong) $wrong
+        $form = ''; if ($deployRun.Obfuscated) { $form = ' (the form Plantoir wrote)' }
+        Report 'reachability.deployCases' ($case.name + $form) (-not $wrong) $wrong
     }
 
     # ---- 3. What the contract cannot carry ----
@@ -411,6 +429,47 @@ try {
         Write-Inside 'fake\paste' $goodToken
         $run = Invoke-Deploy 'cloudflare' 'MPM2D' '3' $anAccount
         Report 'storeRefuses' $name ($run.Code -eq 1 -and $run.Out.Contains((Get-FilledLine $rules.deployTimeRefusals.lines.couldNotSave[0] 'Cloudflare')) -and -not (Get-Leak $run)) "exit $($run.Code), said: $($run.Out) $($run.Err)"
+    }
+
+    # --token saved (#1129): the store alone, and no request.
+    foreach ($service in @('netlify', 'cloudflare')) {
+        foreach ($row in @(
+            @{ name = 'nothing saved'; file = ''; saved = $false; answer = 'notSaved' },
+            @{ name = 'saved'; file = "store-$service"; saved = $true; answer = 'notChecked' },
+            @{ name = 'the store did not answer'; file = 'store-does-not-answer'; saved = $false; answer = 'unheard' }
+        )) {
+            New-WorkingFolder
+            if ($row.file) { Write-Inside ('fake\' + $row.file) $goodToken }
+            $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'saved', '--target', $service)) ([pscustomobject]@{ saved = $row.saved; answer = $row.answer; endsOn = $null; problem = $null })
+            if (-not $wrong -and @(Get-Requests).Count -ne 0) { $wrong = 'it asked a service' }
+            Report 'tokenMode' "saved, ${service}: $($row.name)" (-not $wrong) $wrong
+        }
+        New-WorkingFolder
+        Write-Inside 'fake\store-does-not-answer' ''
+        $run = Invoke-Launcher @('--token', 'status', '--target', $service)
+        Report 'tokenMode' "status, ${service}: a store that did not answer is not called empty" ($run.Code -eq 1 -and -not $run.Out.Contains('{')) "exit $($run.Code), said: $($run.Out)"
+    }
+    foreach ($obfuscated in @($true, $false)) {
+        New-WorkingFolder
+        Write-OldTokensFile $oldFileToken $obfuscated
+        $wrong = Get-WrongAnswer (Invoke-Launcher @('--token', 'saved', '--target', 'netlify')) ([pscustomobject]@{ saved = $true; answer = 'notChecked'; endsOn = $null; problem = $null })
+        Report 'tokenMode' "saved, netlify: the old tokens file counts (obfuscated: $obfuscated)" (-not $wrong) $wrong
+    }
+
+    # A deploy the app started never asks part-way (deployTokens.partWay).
+    foreach ($service in @('netlify', 'cloudflare')) {
+        foreach ($wasSaved in @($true, $false)) {
+            New-WorkingFolder
+            $need = 'Netlify token'; $check = $netlifyUser; $no = $netlifyNo
+            if ($service -eq 'cloudflare') { $need = 'Cloudflare token'; $check = $cloudflareVerify; $no = @{ status = 401; body = '{"success":false,"errors":[]}' } }
+            Set-Answers @{ $check = $no }
+            if ($wasSaved) { Write-Inside "fake\store-$service" $goodToken }
+            Write-Inside 'fake\paste' $goodToken
+            $run = Invoke-Deploy $service 'MPM2D' '3' $anAccount @([string]$rules.partWay.flag)
+            $said = $run.Out.Replace("`r`n", "`n")
+            $ok = $run.Code -eq 1 -and $said.Contains($rules.partWay.lines[0].Replace('{need}', $need) + "`n" + $rules.partWay.lines[1] + "`n") -and -not (Get-Fake 'asked') -and -not (Get-Fake "store-$service") -and -not $said.Contains('REACHED-THE-WEBSITE-BUILDER') -and -not (Get-Leak $run)
+            Report 'partWay' "$service, a token was saved and refused: $wasSaved" $ok "exit $($run.Code), said: $($run.Out) $($run.Err)"
+        }
     }
 
     # A token typed where an argument goes is not repeated back.
