@@ -170,6 +170,19 @@ final class SectionVerbSheetModel: Identifiable {
     /// `.planned` in place of `body`.
     var planTable: AssistPlanTable?
 
+    /// A re-date's or a rollover's plan as rows (#1118).
+    var reDateTable: ReDateTable?
+
+    /// What a rollover changes besides the dates (#957).
+    var otherChanges: [FactsQuestionRow] = []
+
+    /// The record that stopped a rollover, with nothing changed (#958): the
+    /// sheet then offers Try Again.
+    var rollOverStoppedAt: RollOverLastStep.Record?
+
+    /// The plan twin of `pendingCall`, kept for Try Again.
+    var planningCall: AssistToolCall?
+
     /// Whether the plan's checkbox is ticked (#622; a checkbox since #654):
     /// the pages already the way they were asked to be, added to the table.
     /// Unticked for every new plan.
@@ -304,8 +317,6 @@ final class SectionVerbSheetModel: Identifiable {
             return AssistWording.menuMakeRoomAt(noun: noun)
         case .addClass:
             return AssistWording.menuHowToAddAClass(noun: noun)
-        case .rollOver:
-            return AssistWording.menuRollOverIntro(noun: noun)
         default:
             return ""
         }
@@ -338,6 +349,8 @@ final class SectionVerbSheetModel: Identifiable {
             default:
                 return AssistWording.menuPublishButton
             }
+        case .finished where rollOverStoppedAt != nil:
+            return AssistWording.rollOverTryAgainButton
         case .working, .finished:
             return AssistWording.menuDoneButton
         }
@@ -654,6 +667,9 @@ struct SectionVerbSheet: View {
     ]
     @State var pickedLaterClassID: String? = nil
 
+    /// The re-date table's order: by new date to begin with (#1118).
+    @State var reDateSortOrder: [KeyPathComparator<ReDateTable.Row>] = [KeyPathComparator(\.newDate)]
+
     static let tallestList: CGFloat = 340
 
     /// The sheet's width to open with, and the narrowest it can be made
@@ -858,6 +874,10 @@ struct SectionVerbSheet: View {
             laterClasses
         case .planned where model.planTable != nil:
             planTable
+        case .planned where model.showsItsChangesAsRows:
+            changesAsRows
+        case .finished where model.rollOverStoppedAt != nil:
+            rollOverCouldNotFinish
         case .planned, .finished:
             CappedScrollArea(cap: SectionVerbSheet.tallestList, growsWithItsSheet: true) {
                 Text(model.body)
@@ -970,8 +990,10 @@ struct SectionVerbSheet: View {
 
     @ViewBuilder
     var choosing: some View {
-        Text(model.intro)
-            .fixedSize(horizontal: false, vertical: true)
+        if !model.intro.isEmpty {
+            Text(model.intro)
+                .fixedSize(horizontal: false, vertical: true)
+        }
         switch model.kind {
         case .publishPages, .hidePages:
             if !model.pageRows.isEmpty {
@@ -1201,7 +1223,7 @@ struct SectionVerbSheet: View {
         HStack {
             // Roll Over has steps: Cancel is at the leading edge on every
             // one, apart from Back and Continue (#957).
-            if model.kind != .rollOver {
+            if model.kind != .rollOver || model.stage == .finished {
                 Spacer()
             }
             if model.stage != .finished {
@@ -1212,14 +1234,21 @@ struct SectionVerbSheet: View {
                 .disabled(model.stage == .working)
                 .accessibilityIdentifier("sectionVerbSheetCancel")
             }
-            if model.kind == .rollOver {
+            if model.kind == .rollOver && model.stage != .finished {
                 Spacer()
             }
-            if model.stage == .choosing && rollOverDomainShowing != nil {
+            if model.canGoBack {
                 Button(AssistWording.rollOverDomainBack) {
-                    model.rollOver.goBack()
+                    model.goBack()
                 }
                 .accessibilityIdentifier("sectionVerbSheetBack")
+            }
+            if model.stage == .finished && model.rollOverStoppedAt != nil {
+                Button(AssistWording.rollOverDoneButton) {
+                    cancel()
+                }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("sectionVerbSheetDone")
             }
             defaultButton
         }

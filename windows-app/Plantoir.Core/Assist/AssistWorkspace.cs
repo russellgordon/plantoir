@@ -3171,12 +3171,18 @@ public sealed partial class AssistWorkspace
         // The older record is Netlify's. In use: kept with the website, or
         // brought in and what fails said. Not in use: what fails is left, unsaid.
         LegacyRecordsBroughtIn? broughtIn = null;
+        bool anOlderRecordCouldNotBeRead = false;
         if (!netlifyIsInUse) broughtIn = BringInTheLegacyRecords(course, sectionNumber, [], []);
-        else if (!onlyHostsNotInUse) broughtIn = BringInTheLegacyRecords(course, sectionNumber, stillPinned, couldNotRead);
+        else if (!onlyHostsNotInUse)
+        {
+            broughtIn = BringInTheLegacyRecords(course, sectionNumber, stillPinned, couldNotRead);
+            // Only the bring-in has filed anything yet, so what is there is an older record.
+            anOlderRecordCouldNotBeRead = couldNotRead.Count > 0 || AnOlderRecordIsBesideAnUnreadableOne(course, sectionNumber);
+        }
         try
         {
             return PlanTheRecords(step, course, sectionNumber, onlyHostsNotInUse, kept, moved, stillPinned, couldNotRead)
-                with { BroughtIn = broughtIn };
+                with { BroughtIn = broughtIn, AnOlderRecordCouldNotBeRead = anOlderRecordCouldNotBeRead };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -3184,6 +3190,23 @@ public sealed partial class AssistWorkspace
             if (ReferenceEquals(said, error)) throw;
             throw said;
         }
+    }
+
+    /// <summary>
+    /// Whether an older Netlify record is there while the current one cannot
+    /// be read, so what a deploy reads cannot be told and the older one was
+    /// not brought in (the mac's <c>moveTheLegacyMarkerIn</c> refuses here too).
+    /// </summary>
+    private bool AnOlderRecordIsBesideAnUnreadableOne(Course course, int sectionNumber)
+    {
+        string current = CurrentMarkers(course, sectionNumber)[0];
+        if (!File.Exists(current) && !Directory.Exists(current)) return false;
+        if (NetlifyRecords.BytesOf(current) is not null) return false;
+        foreach (string older in LegacyRecords(_folder, course, sectionNumber))
+        {
+            if (File.Exists(older) || Directory.Exists(older)) return true;
+        }
+        return false;
     }
 
     /// <summary>The records' ops of <see cref="PlanSiteRelease"/>, once the bring-in is made.</summary>
@@ -3416,10 +3439,32 @@ public sealed partial class AssistWorkspace
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn);
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
+        RollOverLastStep.Record? stoppedAt = RollOverLastStep.RecordThatStopped(said, section);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
-            return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord);
-        return RefusalForAStepThatStopped(said, what, section);
+            return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
+        AssistRefusal refusal = RefusalForAStepThatStopped(said, what, section);
+        return stoppedAt is null ? refusal : new AssistRefusal(refusal.Message, refusal.ForTheTeacher) { RollOverStoppedAt = stoppedAt };
     }
+
+    /// <summary>
+    /// From the menu, an older website record that could not be brought in,
+    /// because it could not be read or could not leave the built website,
+    /// stops the rollover whole, as on the Mac (#957): the last step said a
+    /// new address, so going on with the old one would change what the
+    /// teacher read. Thrown before the step is made, so nothing is changed
+    /// once the bring-in is put back. A CURRENT record that cannot be read,
+    /// with no older one there, does not stop it: the finished sentence says
+    /// Plantoir could not tell. An assistant's rollover goes on and says so in
+    /// its answer, as before.
+    /// </summary>
+    internal void StopWhenAnOlderRecordStays(SiteRelease? released)
+    {
+        if (SpeaksFromTheMenu && released is { SomethingIsStillPinned: true } or { AnOlderRecordCouldNotBeRead: true }) throw new OlderRecordNotBroughtInException();
+    }
+
+    /// <summary>An older website record that could not be brought in (<see cref="StopWhenAnOlderRecordStays"/>).</summary>
+    internal sealed class OlderRecordNotBroughtInException()
+        : IOException(AssistWording.RollOverStoppedAtTheOldWebsite + " " + AssistWording.RollOverMayBeUsingIt);
 
     /// <summary>A rollover refused after its bring-in, which could not wholly be put back: its message is what is said after "Nothing else was changed:".</summary>
     internal sealed class RolloverStoppedAfterARecordMovedException(string said, Exception underlying) : IOException(said, underlying);
@@ -3640,6 +3685,13 @@ public sealed partial class AssistWorkspace
         /// <summary>What the bring-in before the step did, put back when the step is then refused (#949 S7b3b); null when it moved nothing.</summary>
         internal LegacyRecordsBroughtIn? BroughtIn { get; init; }
 
+        /// <summary>
+        /// Whether an OLDER record of a host in use was left in the built
+        /// website because it, or the current record beside it, could not be
+        /// read: the menu's rollover stops there (<see cref="StopWhenAnOlderRecordStays"/>).
+        /// </summary>
+        internal bool AnOlderRecordCouldNotBeRead { get; init; }
+
         /// <summary>Whether this section was pinned to any website at all.</summary>
         public bool ReleasedAnything => KeptFiles.Count > 0;
 
@@ -3724,6 +3776,37 @@ public sealed partial class AssistWorkspace
         }
     }
 
+    /// <summary>The deploys set for later of this working folder's section.</summary>
+    private IEnumerable<TaskScheduling.ScheduledTask> ScheduledDeploysOf(Course course, int section) =>
+        TaskScheduling.InFolder(_folder).Where(task => TaskScheduling.SameCode(task.CourseCode, course.Code) && task.Section == section);
+
+    /// <summary>
+    /// What the last step of Roll Over… shows beside the pages' dates (#957),
+    /// read from the disk and Task Scheduler as the rollover itself will read
+    /// them. Changes nothing.
+    /// </summary>
+    public RollOverLastStep.Facts FactsOfTheLastStep(Course course, int section, RollOverFromTheMenu.Website website,
+                                                     bool startsANewWebsite, IReadOnlyList<RollOverCustomDomain.Question> domains) => new()
+    {
+        Website = website,
+        StartsANewWebsite = startsANewWebsite,
+        Domains = domains,
+        ADeployIsScheduled = startsANewWebsite && ARolloverWouldLeaveAWebsite(course, section) && ScheduledDeploysOf(course, section).Any(),
+        HasARecordOfPublishedPages = LinksChecklist.HasARecordOfPublishedPages(course.DirectoryPath, section),
+    };
+
+    /// <summary>
+    /// Whether a rollover onto a new website would set aside a record of any
+    /// web host, one the course no longer deploys to included: only then is a
+    /// deploy set for later turned off (<see cref="SiteRelease.ReleasedAnything"/>).
+    /// </summary>
+    private bool ARolloverWouldLeaveAWebsite(Course course, int section)
+    {
+        List<string> markers = CurrentMarkers(course, section);
+        return NetlifyRecords.SiteADeployGoesOnWith(markers[0], LegacyRecords(_folder, course, section)) is not null
+               || NetlifyRecords.BytesOf(markers[1]) is not null;
+    }
+
     /// <summary>
     /// Plans each deploy set for later of this working folder's section OFF
     /// into the rollover's own step (#949 S7b2b; the mac's
@@ -3735,9 +3818,8 @@ public sealed partial class AssistWorkspace
     internal void PlanScheduledPublishesOff(UndoActionStep step, Course course, int section, WebsiteRelease release)
     {
         var places = new UndoScheduledDeployPlaces();
-        foreach (var task in TaskScheduling.InFolder(_folder))
+        foreach (var task in ScheduledDeploysOf(course, section))
         {
-            if (!TaskScheduling.SameCode(task.CourseCode, course.Code) || task.Section != section) continue;
             string target = UndoScheduledDeployPlaces.Family + task.Name;
             UndoExternalReading reading = places.Read(target);
             if (reading.NotSet) continue;
@@ -3815,10 +3897,11 @@ public sealed partial class AssistWorkspace
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
+            RollOverLastStep.Record? stoppedAt = isARollover ? RollOverLastStep.RecordThatStopped(error, section) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
-                throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord);   // #958: held by another program
+                throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
-                throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code));
+                throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
             throw new AssistRefusal(
                 $"{course.Code} couldn’t be backed up, so no dates were changed: {error.Message}");
         }
@@ -3894,6 +3977,7 @@ public sealed partial class AssistWorkspace
                 // Keeping the website, only those of hosts not in use (#960).
                 if (isARollover && newWebsite is not null)
                     released = PlanSiteRelease(step, course, section, onlyHostsNotInUse: newWebsite.KeepsTheWebsite);
+                StopWhenAnOlderRecordStays(released);
                 // Its deploys set for later off in the same step, when the
                 // section is cut loose from a website (#949 S7b2b).
                 if (released is { ReleasedAnything: true } && !newWebsite!.KeepsTheWebsite)
@@ -3996,9 +4080,10 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error) when (error is not AssistRefusal)
         {
+            RollOverLastStep.Record? stoppedAt = RollOverLastStep.RecordThatStopped(error, section);
             if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
-                throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord);   // #958: held by another program
-            throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code));
+                throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
+            throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
         }
     }
 
@@ -6144,6 +6229,13 @@ public sealed class AssistRefusal(string message, string? forTheTeacher = null) 
     /// message, the class form, in every course (#267).
     /// </summary>
     public string ForTheTeacher { get; } = forTheTeacher ?? message;
+
+    /// <summary>
+    /// The record a rollover stopped at with nothing changed (#958), which the
+    /// menu's sheet names (<see cref="RollOverLastStep.Sentence"/>); null for
+    /// any other refusal.
+    /// </summary>
+    public RollOverLastStep.Record? RollOverStoppedAt { get; init; }
 }
 
 /// <summary>How an operation ended, and where the backup went.</summary>

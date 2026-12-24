@@ -46,15 +46,13 @@ public static class RollOverCustomDomain
         /// <summary>Whether Continue can be pressed.</summary>
         public bool GoesOn => Choice != Choice.Change || (NewDomain.Length > 0 && CourseConfiguration.CanBeAnAddress(NewDomain));
 
-        /// <summary>This domain's line in the list of what will change.</summary>
-        public string PlanLine
+        /// <summary>What the last step's Custom domain row says (<c>lastStep.cases</c>).</summary>
+        public string LastStepValue => Choice switch
         {
-            get
-            {
-                string line = AssistWording.RollOverDomainPlan(Domain, TitleOf(Choice), LineUnder(Choice));
-                return Choice == Choice.Change ? line + " " + AssistWording.RollOverDomainLabel + ": " + NewDomain : line;
-            }
-        }
+            Choice.Remove => AssistWording.MenuRollOverDomainRemovedValue(Address),
+            Choice.Keep => AssistWording.MenuRollOverDomainKeptValue(Domain, Service),
+            _ => AssistWording.MenuRollOverDomainChangedValue(NewDomain, Service),
+        };
 
         /// <summary>The answer as the menu's call carries it.</summary>
         public JsonObject Sent()

@@ -90,6 +90,20 @@ public static class PageTableLayout
         return (page, PlanFolder, change);
     }
 
+    // ---- The re-date table (#957, #1118): Page | Date now | New date | Why ----
+
+    /// <summary>A date column holds "2026-09-08", or its header with the sort's arrow.</summary>
+    public const double ReDatePageAtBase = 170, ReDateDate = 88, ReDateWhyMost = 320;
+
+    /// <summary>The re-date table's four columns at a dialog width: the two dates fixed, Page and Why sharing the rest.</summary>
+    public static (double Page, double Date, double Why) ReDateColumns(double dialogWidth)
+    {
+        double fixedPart = 2 * ReDateDate + 3 * ColumnSpacing;
+        var (page, why) = Share(CellsWidth(dialogWidth) - fixedPart, ReDatePageAtBase,
+                                CellsWidth(PageSheetWidth) - fixedPart - ReDatePageAtBase, ReDateWhyMost);
+        return (page, ReDateDate, why);
+    }
+
     // ---- Start of Year (#619): Page | Folder | Why ---------------------------
 
     public const double YearPageAtBase = 170, YearFolder = 140, YearWhyMost = 300;

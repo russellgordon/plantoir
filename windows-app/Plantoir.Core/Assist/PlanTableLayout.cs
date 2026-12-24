@@ -104,6 +104,24 @@ public static class PlanTableLayout
         return new Fit(Rows(room - notes) + added, cap);
     }
 
+    /// <summary>
+    /// The rows of the re-date table (#957), which stands between sentences
+    /// above and a note, and a rollover's other changes, below:
+    /// <paramref name="around"/> is what those take beyond the one line
+    /// <see cref="Chrome"/> counts. Never more than <paramref name="offered"/>.
+    /// </summary>
+    public static int RowsAmong(double windowHeight, double around, int offered)
+    {
+        double room = Math.Min(windowHeight, DialogMaxHeight) - Chrome - TableBorder - Math.Max(0, around);
+        return Math.Min(offered, Rows(room) + ExtraRows(windowHeight));
+    }
+
+    /// <summary>What a dialog keeps for its title, its padding and its buttons: a stage taller than the rest scrolls as a whole.</summary>
+    public const double TitleAndButtons = 170;
+
+    /// <summary>The most a last step is tall before it scrolls whole, so that no row is ever out of reach.</summary>
+    public static double MostTall(double windowHeight) => Math.Max(FewestRows * RowPitch, windowHeight - TitleAndButtons);
+
     /// <summary>The rows a window taller than <see cref="DialogMaxHeight"/> adds to the table.</summary>
     public static int ExtraRows(double windowHeight) =>
         windowHeight > DialogMaxHeight ? (int)Math.Floor((windowHeight - DialogMaxHeight) / RowPitch) : 0;

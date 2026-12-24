@@ -1478,18 +1478,18 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                         // The teacher's copy first, in the course's noun; the model's is the class form.
                         return Answering(already + "\n\n" + AskingWhichWebsite(found.Configuration.ClassNoun),
                                          already + "\n\n" + AskingWhichWebsite());
-                    // Classes ▸ Roll Over… (#954): the card says
-                    // the dates need nothing, then the menu's website and
-                    // record lines; "new" as the other branch says it.
-                    if (workspace.SpeaksFromTheMenu)
-                        return Proposing(already + "\n\n" + MenuRolloverPlanLines(found, number, website));
-                    return Proposing(already + "\n\n" + WhatSettlingTheWebsiteWouldDo(found, number, website));
+                    // Classes ▸ Roll Over… (#957): that the dates need
+                    // nothing, then a row for each other change.
+                    string settling = already + "\n\n" + WhatSettlingTheWebsiteWouldDo(found, number, website);
+                    return workspace.SpeaksFromTheMenu
+                        ? WithEveryChange(Proposing(settling, already), null, OtherChangesOfTheRollover(found, number, website))
+                        : Proposing(settling);
                 }
-                // From the menu, a rollover's card says what happens to the
-                // website on EITHER answer, then what is set aside (#954, the
-                // mac's menuRolloverPlanLines).
-                if (isRollover && AnAnswerWasGiven(website) && workspace.SpeaksFromTheMenu)
-                    return Proposing(plan.Describe() + "\n\n" + MenuRolloverPlanLines(found, number, website));
+                // The menu shows the plan as a table (#957), and a rollover's
+                // other changes as rows under it.
+                if (workspace.SpeaksFromTheMenu)
+                    return WithEveryChange(Proposing(plan.Describe()), plan.Tabulate(found.Configuration.ClassNoun),
+                                           isRollover && AnAnswerWasGiven(website) ? OtherChangesOfTheRollover(found, number, website) : []);
                 // Dates DO change, so Go is a real decision and the question
                 // arrives with the result afterwards - which is what the mac
                 // does, and why nothing is added here for the bare phrasing.
@@ -1556,10 +1556,23 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
 
             return Answering(summary, detail);
         }
-        // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
-        catch (AssistRefusal refusal) when (refusal.ForTheTeacher != refusal.Message) { return Answering(refusal.ForTheTeacher, refusal.Message); }
-        catch (AssistRefusal refusal) { return Answering(refusal.Message); }
+        catch (AssistRefusal refusal)
+        {
+            // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
+            var answer = refusal.ForTheTeacher != refusal.Message ? Answering(refusal.ForTheTeacher, refusal.Message) : Answering(refusal.Message);
+            if (workspace.SpeaksFromTheMenu && refusal.RollOverStoppedAt is { } record)
+                (answer.Meta ??= new JsonObject())[AssistToolAnswer.RollOverStoppedAtKey] = RollOverLastStep.Spelled(record);
+            return answer;
+        }
         catch (Plantoir.Core.Models.OutsideWorkspaceException refusal) { return Answering(refusal.Message); }
+    }
+
+    /// <summary>A plan for the menu with every change it would make (#957): the pages' table, and a row for each other change.</summary>
+    private static CallToolResult WithEveryChange(CallToolResult proposal, ReDateTable? table, IReadOnlyList<RollOverLastStep.Row> otherChanges)
+    {
+        if (table is not null) proposal.Meta![AssistToolAnswer.ReDateTableKey] = table.ToJson();
+        if (otherChanges.Count > 0) proposal.Meta![AssistToolAnswer.OtherChangesKey] = RollOverLastStep.ToJson(otherChanges);
+        return proposal;
     }
 
     // ---- The one question a rollover asks --------------------------------
@@ -1839,27 +1852,15 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     // ---- Classes ▸ Roll Over… (#954, the mac's #897 piece B) ----
 
     /// <summary>
-    /// The menu's plan lines for a rollover: what happens to the website, then
-    /// what is set aside. For "new", the window's own new-website line; for
-    /// "same", the menu's; the folder's line on either answer for a course
-    /// that deploys only to a folder; and the website rule's own line where it
-    /// says there is no question (<c>rollOverSheet.sheet.planLines</c>).
+    /// Every change a rollover from the menu would make besides the pages'
+    /// dates, as the last step's rows (<c>rollOverSheet.lastStep</c>, #957).
     /// </summary>
-    private string MenuRolloverPlanLines(Course course, int sectionNumber, string website)
+    private IReadOnlyList<RollOverLastStep.Row> OtherChangesOfTheRollover(Course course, int sectionNumber, string website)
     {
-        string said = WouldStartANewWebsite(website)
-            ? "It would also " + WhatStartingANewWebsiteDoes()
-            : AssistWording.MenuRollOverPlanKeepsTheWebsite;
-        if (RollOverFromTheMenu.DeploysOnlyToAFolder(course)) said = AssistWording.MenuRollOverDeploysToAFolder;
-        switch (RollOverFromTheMenu.WebsiteFor(workspace.FolderPath, course, sectionNumber, DateTime.Now.Year))
-        {
-            case RollOverFromTheMenu.Website.NotDeployedYet: said = AssistWording.MenuRollOverNotDeployedYet; break;
-            case RollOverFromTheMenu.Website.DeploysToAFolder: said = AssistWording.MenuRollOverDeploysToAFolder; break;
-            case RollOverFromTheMenu.Website.ANewWebsiteWouldReuseItsAddress:
-                said = AssistWording.MenuRollOverANewWebsiteWouldReuseItsAddress; break;
-        }
-        foreach (var domain in DomainsOfTheRollover(course, sectionNumber, website, "yes") ?? []) said += "\n\n" + domain.PlanLine;
-        return said + "\n\n" + AssistWording.MenuRollOverPlanSetsTheRecordAside;
+        var facts = workspace.FactsOfTheLastStep(
+            course, sectionNumber, TheWebsiteRule(course, sectionNumber), WouldStartANewWebsite(website),
+            DomainsOfTheRollover(course, sectionNumber, website, "yes") ?? []);
+        return RollOverLastStep.Rows(facts, course.Configuration.ClassNoun);
     }
 
     /// <summary>

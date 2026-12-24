@@ -8394,7 +8394,7 @@ all. They are Section menu items now, in two groups after Open in Browser:
 | Re-date Classes… | the plan | `plan_re_date_classes`, then `re_date_classes` (never a `website` key: that makes it a rollover) |
 | Make Room for Classes… | the class a new one goes in front of, how many (1–10), then the plan | `plan_make_room_for_classes`, then `make_room_for_classes` |
 | Class Dates… | the class dates sheet (`SectionScheduleSheet`) | — |
-| Roll Over… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, then the plan (the section "Roll Over…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
+| Roll Over… (since #897 piece B, in the group above Get Ready for the Start of the Year…) | the dates on file, the website question where there is a website, a step for each custom domain, then every change as rows (the section "Roll Over…" below) | `plan_re_date_classes`, then `re_date_classes`, with `rollover: "yes"` and `website: "new"` or `"same"` |
 
 Help ▸ Publishing and Deploying opens Help's page about the two words, with or
 without a window (an alert until #991; the assistant's own sentence is
@@ -8417,8 +8417,9 @@ outside-change hold sit in `run(call:)` before dispatch, so the menu meets
 them exactly as the assistant does. The ellipsis items show the plan twin's
 plan before anything changes — the assistant's plan card in the menu's form:
 Publish Pages…, Hide Pages… and Publish Class for a Date… as a table of every
-page (`planTable`, next section), Re-date Classes… and Make Room for
-Classes… as the card's own text (`forTheCard`) — and a twin that refuses
+page (`planTable`, next section), Re-date Classes… and Roll Over… as a table
+of dates (`reDateTable`, #1118), Make Room for Classes… as the card's own text
+(`forTheCard`) — and a twin that refuses
 ends the sheet with its sentence and OK alone. Pages are named by their folder AND name, as a JSON array
 (`section1/All Classes/Unit 2, Day 3`): every shipped course has five to nine
 `_DUPLICATE ME` pages, which a bare name refuses as ambiguous, and a name
@@ -8619,8 +8620,8 @@ its own, and it is not on the section row's right-click menu (once a year).
 
 **The sheet** (`SectionVerbSheetModel.Kind.rollOver`, drawn by
 `SectionVerbSheetRollOver.swift` so the sheet's main file changes by a case):
-the intro, the dates on file first to last (`menuRollOverDates`), a line when
-the last of them has passed (`menuRollOverDatesAreOld`, pointing at Section ▸
+one row, Class dates, with the first and last date on file
+(`menuClassDatesLabel`; ruling 200, choice 5a), a line when the last of them has passed (`menuRollOverDatesAreOld`, pointing at Section ▸
 Class Dates…; the commonest silent failure is a rollover onto last year's
 dates), then the website by ONE rule, `RollOverFromTheMenu.website`
 (`shared-rules.json` → `subjectMenus.rollOverSheet`):
@@ -8654,6 +8655,42 @@ again. REJECTED: offering "new" with a warning beside it (an answer whose
 result is the opposite of its words is not an answer), and changing the name
 rule here (#915).
 
+**The last step shows every change as rows** (#957, #1118; ruling 200, choices
+1a, 2a and 4a; `SectionVerbSheetLastStep.swift`). First the re-date table, which
+Re-date Classes… shows too: Page, Date now, New date and Why (`ReDateTable`,
+built by `SectionReDatePlan.tabulated` from the plan, never read out of the
+card's text), one flat list that opens by new date and sorts by any column. On
+one date the class comes first, then Key Links and what it points at, then what
+the class brings; the plan's own `moves` are not reordered, since `describe()`
+and the contract's cases read them. Under it, a row for each other change
+(`RollOverLastStep.rows`, contract `rollOverSheet.lastStep`): Website, Custom
+domain (one for each host), Scheduled deploy only when a new website turns one
+off (also one set before the course moved to another web host), Published pages only when the section has such a record. A website that
+would reuse its address is said as The same address: the first step has given
+the reason. Where no page would move, the sentence that says so stands in place
+of the table. Back is on this step; it returns to the step shown before with
+every choice kept and drops the plan (`SectionVerbSheetModel.goBack`). An
+assistant's card keeps its sentences.
+
+Measured at 560 points wide (`RollOverLastStepTests`, against the 620 a 13-inch
+screen allows): a re-date of thirty pages is 570 with twelve rows showing; the
+last step with five rows of other changes is 595 with SIX, which is why it shows
+fewer (`mostRowsShownAboveOtherChanges`).
+
+**When a held file stops it** (ruling 200, choice 10a; contract
+`rollOverSheet.whenItCannotFinish`), nothing was changed and the sheet says
+which record, the likely cause, and Try Again. Locking each file in turn showed
+which ones can stop a rollover: the record of the old website, the record of
+published pages (a file or its folder), the answers to the links checklist and
+the list of classes kept published, each of which has its sentence
+(`RollOverLastStep.Record`), and also any page being re-dated, which has none
+and keeps the assistant's words with OK. The refusal carries the record as data
+(`AssistToolOutcome.rollOverStoppedAt`); the sheet never reads the sentence. Try
+Again plans again with the same answers and carries the plan out only if it is
+the one the teacher read; otherwise it shows the new one. A step left part way
+and a record moved first and not put back are never this sheet, because "Nothing
+was changed" would be false.
+
 **"Not on a website at the moment"** (`menuRollOverNotDeployedYet`, reworded
 after the review's W2): the first wording said the section "has not been
 deployed yet" and that Plantoir "asks what to call it". Both were false in
@@ -8671,11 +8708,7 @@ ends by saying Plantoir will ask what to call the new website, which is true of
 Netlify and false of Cloudflare, where `deploy.py` names the website itself. It
 is the clause W2 removed from the row above. A course that now deploys only to a
 folder, with a marker an old web host left, ends on `menuRollOverDeploysToAFolder`
-instead, in the finished line and in the plan for either answer (the sweep's T7),
-because no website is made for it. Where the dates are already right the plan's
-line for "new" is `AssistToolRunner.menuRolloverStartsANewWebsite`, the line the
-other branch shows ("It would also start…"), not the window's imperative; the
-window's plan bytes are unchanged. Pinned by
+instead, in the finished line, because no website is made for it. Pinned by
 `RollOverFromTheMenuTests.testANewWebsiteFromTheMenuPromisesNoQuestionAboutItsName`.
 The window's `rolloverCouldNotTurnOffTheScheduledPublish` carries the same
 clause and is not twinned yet.

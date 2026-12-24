@@ -97,9 +97,9 @@ public static partial class AssistWording
         $"{course} Section {section} has {pages} meeting {S(pages, "page", "pages")} across {dates} recorded dates ({spare} spare).";
 
     public static string PagesRunFrom(int count, string from, string fromDay, string to, string toDay) =>
-        $"{count} {S(count, "class", "classes")} run from {from} ({fromDay}) to {to} ({toDay}).";
+        $"{count} {S(count, "class runs", "classes run")} from {from} ({fromDay}) to {to} ({toDay}).";
     public static string PagesRunFromForAMeeting(int count, string from, string fromDay, string to, string toDay) =>
-        $"{count} {S(count, "meeting", "meetings")} run from {from} ({fromDay}) to {to} ({toDay}).";
+        $"{count} {S(count, "meeting runs", "meetings run")} from {from} ({fromDay}) to {to} ({toDay}).";
 
     public static string PagesWithNoDayOfTheirOwn(int count, string day) =>
         $"{count} {S(count, "class has", "classes have")} no day of {S(count, "its", "their")} own this year, so {S(count, "it goes", "they all go")} on {day} with the last one as {S(count, "a draft", "drafts")}. Move, publish or delete {S(count, "it", "them")} when you have decided what to do.";

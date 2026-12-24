@@ -430,20 +430,24 @@ public class ContractTests
         // with the generator's examples (2026-09-08 to 2027-06-24; the
         // section-1 Netlify marker). The constants are the value walk's.
         Assert.Equal(wording["menuRollOverTitle"]!.ToString(), AssistWording.MenuRollOverTitle("{course}", "{section}"));
-        Assert.Equal(wording["menuRollOverIntro"]!.ToString(), RollOverWords.Intro(ClassNoun.Class));
-        Assert.Equal(wording["menuRollOverIntroForAMeeting"]!.ToString(), RollOverWords.Intro(ClassNoun.Meeting));
-        Pair("menuRollOverDates", AssistWording.MenuRollOverDates("2026-09-08 (Tuesday)", "2027-06-24 (Thursday)"),
-             AssistWording.MenuRollOverDatesForAMeeting("2026-09-08 (Tuesday)", "2027-06-24 (Thursday)"));
-        Assert.Equal(wording["menuRollOverDates"]!.ToString(),
-                     RollOverWords.Dates(RollOverFromTheMenu.DayAsWritten(new DateOnly(2026, 9, 8)),
-                                         RollOverFromTheMenu.DayAsWritten(new DateOnly(2027, 6, 24)), ClassNoun.Class));
+        // #957 and #958: the class dates' row, the last step's table and rows, and what is said when it cannot finish.
+        Assert.Equal(wording["menuClassDatesValue"]!.ToString(), AssistWording.MenuClassDatesValue("{first}", "{last}"));
+        Pair("menuClassDatesLabel", RollOverWords.ClassDatesLabel(ClassNoun.Class), RollOverWords.ClassDatesLabel(ClassNoun.Meeting));
+        Assert.Equal(wording["menuPagesWouldMove"]!.ToString(), AssistWording.MenuPagesWouldMove(5));
+        Assert.Equal(wording["menuPagesWouldMoveOnePage"]!.ToString(), AssistWording.MenuPagesWouldMove(1));
+        Assert.Equal(wording["menuWhyWithItsClass"]!.ToString(), AssistWording.MenuWhyWithItsClass("{page}"));
+        Assert.Equal(wording["menuRollOverDomainRemovedValue"]!.ToString(), AssistWording.MenuRollOverDomainRemovedValue("{address}"));
+        Assert.Equal(wording["menuRollOverDomainKeptValue"]!.ToString(), AssistWording.MenuRollOverDomainKeptValue("{domain}", "{service}"));
+        Assert.Equal(wording["menuRollOverDomainChangedValue"]!.ToString(), AssistWording.MenuRollOverDomainChangedValue("{domain}", "{service}"));
+        Pair("menuRollOverSameAddressValue", RollOverWords.SameAddressValue(ClassNoun.Class), RollOverWords.SameAddressValue(ClassNoun.Meeting));
+        Assert.Equal(wording["rollOverStoppedTitle"]!.ToString(), AssistWording.RollOverStoppedTitle("{course}", "{section}"));
+        Pair("rollOverStoppedAtClassesKept", RollOverWords.StoppedAtClassesKept(ClassNoun.Class), RollOverWords.StoppedAtClassesKept(ClassNoun.Meeting));
         // #957: the custom domain's step.
         Assert.Equal(wording["rollOverDomainTitle"]!.ToString(), AssistWording.RollOverDomainTitle("{domain}"));
         Assert.Equal(wording["rollOverDomainExplanation"]!.ToString(), AssistWording.RollOverDomainExplanation("{service}"));
         Assert.Equal(wording["rollOverDomainRemoveLine"]!.ToString(), AssistWording.RollOverDomainRemoveLine("{address}"));
         Assert.Equal(wording["rollOverDomainKeepLine"]!.ToString(), AssistWording.RollOverDomainKeepLine("{service}"));
         Assert.Equal(wording["rollOverDomainChangeLine"]!.ToString(), AssistWording.RollOverDomainChangeLine("{service}"));
-        Assert.Equal(wording["rollOverDomainPlan"]!.ToString(), AssistWording.RollOverDomainPlan("{domain}", "{choice}", "{line}"));
         Pair("rollOverDomainNeedsTheMenu", AssistWording.RollOverDomainNeedsTheMenu, AssistWording.RollOverDomainNeedsTheMenuForAMeeting);
         // Ruling 201: a club's question and line are about the new club.
         Pair("rolloverWebsiteQuestion", RollOverWords.WebsiteQuestion(ClassNoun.Class), RollOverWords.WebsiteQuestion(ClassNoun.Meeting));

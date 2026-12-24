@@ -300,6 +300,15 @@ public static class LinksChecklist
         return false;
     }
 
+    /// <summary>Whether the section has a record of published pages for a rollover to set aside. One that cannot be listed counts: the rollover stops at it.</summary>
+    internal static bool HasARecordOfPublishedPages(string courseDirectory, int section)
+    {
+        string folder = Path.Combine(courseDirectory, ".publish_state", $"section{section}.published-pages");
+        if (!Directory.Exists(folder)) return false;
+        try { return Directory.EnumerateFiles(folder, "*.json").Any(file => !Path.GetFileName(file).StartsWith('.')); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return true; }
+    }
+
     /// <summary>
     /// Every place the section's published-pages record holds — the union of
     /// every fragment's <c>places</c> (<c>file-formats.json</c> →

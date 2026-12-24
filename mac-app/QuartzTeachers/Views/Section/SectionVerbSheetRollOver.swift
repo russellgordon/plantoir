@@ -38,10 +38,13 @@ extension SectionVerbSheet {
 
     @ViewBuilder
     var rollOverFirstStep: some View {
-        if !model.rollOver.datesLine.isEmpty {
-            Text(model.rollOver.datesLine)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sectionVerbSheetRollOverDates")
+        if !model.rollOver.classDates.isEmpty {
+            FactsQuestionFacts(
+                rows: [FactsQuestionRow(
+                    label: AssistWording.menuClassDatesLabel(noun: model.noun), value: model.rollOver.classDates
+                )],
+                identifier: "sectionVerbSheetRollOverDates"
+            )
         }
         if model.rollOver.datesAreOld {
             Text(AssistWording.menuRollOverDatesAreOld(noun: model.noun))

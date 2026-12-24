@@ -68,20 +68,13 @@ public sealed class ReDatePlan
             return string.Join("\n", lines);
         }
 
-        int count = ClassCount > 0 ? ClassCount : Dates.Count;
-        var first = FirstDay != default ? FirstDay : (Dates.Count > 0 ? Dates[0].New : default);
-        var last = LastDay != default ? LastDay : (Dates.Count > 0 ? Dates[^1].New : default);
+        var (count, first, last) = ClassesAndTheirDays;
 
         lines.Add($"{count} {(count == 1 ? "class runs" : "classes run")} from " +
                   $"{DateText.Iso(first)} ({first.DayOfWeek}) to " +
                   $"{DateText.Iso(last)} ({last.DayOfWeek}).");
 
-        int spare = SpareDates > 0 ? SpareDates : UnusedMeetings;
-        if (spare > 0)
-        {
-            lines.Add($"{spare} recorded {(spare == 1 ? "date is" : "dates are")} " +
-                      "left over at the end.");
-        }
+        if (LeftOverAtTheEnd is { } leftOver) lines.Add(leftOver);
 
         if (Overflowing > 0)
         {
@@ -93,10 +86,7 @@ public sealed class ReDatePlan
         }
         lines.Add("");
 
-        var moves = Moves.Count > 0
-            ? Moves
-            : Dates.Concat(Materials).Concat(Reference).Where(d => d.WillChange).Select(d =>
-                new ReDateMove(d.Title, d.RelativePath, d.Current, d.New, ReDateReason.AClass, Unpublishes: d.Unpublishes)).ToList();
+        var moves = EveryMove;
 
         string word = moves.Count == 1 ? "page" : "pages";
         lines.Add($"{moves.Count} {word} would move:");
@@ -132,10 +122,90 @@ public sealed class ReDatePlan
         }
 
         lines.Add("");
-        lines.Add("Curriculum pages are left alone — Plantoir dates those itself every time it " +
-                  "builds the site.");
+        lines.Add(CurriculumPagesAreLeftAlone);
         return string.Join("\n", lines);
     }
+
+    // ---- Said by the card and by the table ----------------------------------------
+
+    private const string CurriculumPagesAreLeftAlone =
+        "Curriculum pages are left alone — Plantoir dates those itself every time it builds the site.";
+
+    /// <summary>How many classes there are, and the first and last day they run on.</summary>
+    private (int Count, DateOnly First, DateOnly Last) ClassesAndTheirDays =>
+        (ClassCount > 0 ? ClassCount : Dates.Count,
+         FirstDay != default ? FirstDay : (Dates.Count > 0 ? Dates[0].New : default),
+         LastDay != default ? LastDay : (Dates.Count > 0 ? Dates[^1].New : default));
+
+    /// <summary>The dates no class was given, or null when every one is used.</summary>
+    private string? LeftOverAtTheEnd
+    {
+        get
+        {
+            int spare = SpareDates > 0 ? SpareDates : UnusedMeetings;
+            return spare > 0 ? $"{spare} recorded {(spare == 1 ? "date is" : "dates are")} left over at the end." : null;
+        }
+    }
+
+    private IReadOnlyList<ReDateMove> EveryMove => Moves.Count > 0
+        ? Moves
+        : Dates.Concat(Materials).Concat(Reference).Where(d => d.WillChange).Select(d =>
+            new ReDateMove(d.Title, d.RelativePath, d.Current, d.New, ReDateReason.AClass, Unpublishes: d.Unpublishes)).ToList();
+
+    // ---- The table (#957, #1118) ----------------------------------------------------
+
+    /// <summary>
+    /// The plan as the menu's table, a row for every page that would move, or
+    /// null when nothing changes. By new date; on one date the class, then
+    /// Key Links and what it points at, then what the class brings.
+    /// </summary>
+    public ReDateTable? Tabulate(ClassNoun noun)
+    {
+        if (ChangesNothing) return null;
+        bool meeting = noun == ClassNoun.Meeting;
+        var (count, first, last) = ClassesAndTheirDays;
+        string from = DateText.Iso(first), to = DateText.Iso(last);
+        string firstDay = first.DayOfWeek.ToString(), lastDay = last.DayOfWeek.ToString();
+
+        var sentences = new List<string>
+        {
+            meeting ? AssistWording.PagesRunFromForAMeeting(count, from, firstDay, to, lastDay)
+                    : AssistWording.PagesRunFrom(count, from, firstDay, to, lastDay),
+        };
+        if (LeftOverAtTheEnd is { } leftOver) sentences.Add(leftOver);
+        if (Overflowing > 0)
+            sentences.Add(meeting ? AssistWording.PagesWithNoDayOfTheirOwnForAMeeting(Overflowing, to)
+                                  : AssistWording.PagesWithNoDayOfTheirOwn(Overflowing, to));
+        var moves = EveryMove;
+        sentences.Add(AssistWording.MenuPagesWouldMove(moves.Count));
+
+        // LINQ's sort is stable: the plan's order is kept within a kind.
+        var rows = moves.OrderBy(move => move.To).ThenBy(move => PlaceOnItsDay(move.Reason))
+            .Select((move, position) => new ReDateTable.Row(
+                position, move.Title,
+                move.From is { } now ? DateText.Iso(now) : AssistWording.MenuNoDateNow,
+                DateText.Iso(move.To), Why(move, meeting)))
+            .ToList();
+        return new ReDateTable(sentences, rows, CurriculumPagesAreLeftAlone);
+    }
+
+    private static int PlaceOnItsDay(ReDateReason reason) => reason switch
+    {
+        ReDateReason.AClass => 0,
+        ReDateReason.YearRound => 1,
+        _ => 2,
+    };
+
+    private static string Why(ReDateMove move, bool meeting) => move.Reason switch
+    {
+        ReDateReason.AClass when move.Unpublishes =>
+            meeting ? AssistWording.MenuWhyItBecomesADraftForAMeeting : AssistWording.MenuWhyItBecomesADraft,
+        ReDateReason.AClass => "",
+        ReDateReason.YearRound when move.Title.Equals("Key Links", StringComparison.OrdinalIgnoreCase) =>
+            meeting ? AssistWording.MenuWhyTheFirstDayForAMeeting : AssistWording.MenuWhyTheFirstDay,
+        ReDateReason.YearRound => AssistWording.MenuWhyKeyLinksPointsAtIt,
+        _ => AssistWording.MenuWhyWithItsClass(move.ClassTitle ?? ""),
+    };
 }
 
 public enum ReDateReason
