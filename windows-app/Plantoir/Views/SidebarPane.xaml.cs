@@ -1261,6 +1261,7 @@ public sealed partial class SidebarPane : UserControl
     private void ReassertExpansion() =>
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
+            if (_window is null || _window.IsClosed) return;   // loaded before it has its window
             void OpenThoseThatWantToBe(IEnumerable<SidebarRow> rows)
             {
                 foreach (var row in rows)

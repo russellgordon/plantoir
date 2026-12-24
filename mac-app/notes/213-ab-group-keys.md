@@ -30,6 +30,8 @@ Contract: `shared-rules.json` → `sidebarDeleteKey`: `minusButton` (7 cases), `
 
 Unit classes: SidebarDeleteKeyContractTests SidebarRowInTheListTests ReferenceGroupRowTests SubjectMenusContractTests RemoveAndRestoreAskNothingTests AcceleratorDialogGateTests ReferenceInterfaceTests ReferenceGroupActionsTests SharedRuleContractTests
 
+With the four edits others owed this branch (#1165, #1172, #1022, #884): the classes their own notes name (`win-window-reds-4.md`, `1172-words-and-late-deploy.md`, `3n-waits.md`, `884-copilot.md`).
+
 Window classes: ReferenceGroupsUiTests SidebarDeleteKeyUiTests SidebarNamesUiTests AcceleratorUnderDialogUiTests MenuBarReachUiTests ReferenceCourseUiTests
 
 Watch for: the filter clearing behind the rename dialog, with the dialog's box keeping the keyboard; F2 shown beside Rename Group… with a group selected and beside Rename otherwise, never on both; folding a course over its selected section greys − once the fold is done.
