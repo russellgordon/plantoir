@@ -31,7 +31,7 @@ These are the contract's too (`spaceLimit.onWindows`).
 
 ## When other branches merge
 
-- #823 (a zip opened for reference) must take `BackupHolds.Hold` round its reading of the zip. This branch has no such reader.
+- #823 (a zip opened for reference) takes `BackupHolds.Hold` round its reading of the zip: `ReferenceZipSource.OpenHeld`, the only door the app can open one by (`KeepFiveHoldsTests.ABackupOpenedForReferenceIsHeldWhileItIsRead`).
 - #1002 f draws rows with a colon after each label: `MainWindow.FactRows` should then use that code.
 
 ## To prove

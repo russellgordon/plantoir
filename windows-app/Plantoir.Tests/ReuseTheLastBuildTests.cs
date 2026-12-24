@@ -157,7 +157,10 @@ public class ReuseTheLastBuildTests : IDisposable
     /// SSH lists the folder all the same.
     /// </summary>
     [ClosedFolderFact]
-    public void TheClosedFolderCasesAreTheContracts()
+    public void TheClosedFolderCasesAreTheContracts() => AssertEveryClosedFolderCase(AssertTheAppsAnswer);
+
+    /// <summary>Builds each case that closes a folder, asks about it while it is closed, and opens the folder again.</summary>
+    private void AssertEveryClosedFolderCase(Action<string, JsonObject, FreshnessCases.Built> assertTheAnswer)
     {
         var names = FreshnessCases.Contract["cases"]!.AsArray()
             .Select(c => c!.AsObject())
@@ -173,7 +176,7 @@ public class ReuseTheLastBuildTests : IDisposable
             try
             {
                 var built = FreshnessCases.Build(root, @case, notes);
-                AssertTheAppsAnswer(names[index], @case, built);
+                assertTheAnswer(names[index], @case, built);
             }
             finally { notes.OpenTheClosedFolders(); }
         }
@@ -298,10 +301,25 @@ public class ReuseTheLastBuildTests : IDisposable
     public void TheRuntimePythonReadsALinkedCourseFolderAsTheContractSays(string name)
     {
         if (NativeRuntime.Folder is not { } runtime) return;
-        string python = Path.Combine(runtime, "python", "python.exe");
         var @case = FreshnessCases.Case(name);
-        var built = FreshnessCases.Build(_root, @case);
+        AssertTheRuntimePythonsAnswer(runtime, name, @case, FreshnessCases.Build(_root, @case));
+    }
 
+    /// <summary>
+    /// The closed-folder cases asked of the same Python (#870): the shared
+    /// suite leaves them out on Windows, where chmod closes nothing. MUST FAIL
+    /// with <c>toolchain_paths</c> passing over a folder it cannot list.
+    /// </summary>
+    [ClosedFolderFact]
+    public void TheRuntimePythonReadsAClosedFolderAsTheContractSays()
+    {
+        if (NativeRuntime.Folder is not { } runtime) return;
+        AssertEveryClosedFolderCase((name, @case, built) => AssertTheRuntimePythonsAnswer(runtime, name, @case, built));
+    }
+
+    private static void AssertTheRuntimePythonsAnswer(string runtime, string name, JsonObject @case, FreshnessCases.Built built)
+    {
+        string python = Path.Combine(runtime, "python", "python.exe");
         var info = new ProcessStartInfo(python)
         {
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
@@ -323,7 +341,8 @@ public class ReuseTheLastBuildTests : IDisposable
         Assert.True(process.ExitCode == 0, errors);
 
         var (expect, because) = FreshnessCases.Expected(@case, readsTheStamp: true);
-        Assert.Equal(expect == "reuse" ? "reuse" : because, said);
+        string? wanted = expect == "reuse" ? "reuse" : because;
+        Assert.True(wanted == said, $"{name}: the contract says {wanted}; the runtime Python said {said}");
     }
 }
 

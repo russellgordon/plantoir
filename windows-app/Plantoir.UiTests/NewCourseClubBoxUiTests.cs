@@ -75,6 +75,12 @@ public class NewCourseClubBoxUiTests
     private static string TypeChemAndPickACourse(DrivenApp app)
     {
         TypeTheCode(app, "chem");
+        return PickACourseFromChem(app);
+    }
+
+    /// <summary>With "chem" typed: picks a course from the list with Down and Return, waits for the panel to read it, and answers its code.</summary>
+    internal static string PickACourseFromChem(DrivenApp app)
+    {
         // The box tells the panel a moment after the last key, and until then
         // the list is the last code's. "chem" is no course, so its names go.
         Assert.True(Becomes(() => !NamesAreOffered(app)), "the panel never read \"chem\"");
