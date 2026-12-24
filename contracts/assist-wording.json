@@ -176,6 +176,8 @@
     "howITeachPlanCreates" : "This would save a new How I Teach page for {course} at {path}, set so it is never put on the website. Show the teacher the whole text and wait for them to agree before calling write_how_i_teach.",
     "howITeachPlanReplaces" : "{course} already has a How I Teach page, at {path} ({words} words, last changed {changed}). Saving would REPLACE what it says; any settings at its top are kept. Show the teacher the whole new text, tell them it replaces the page they have, and only if they agree call write_how_i_teach with replacing: “{mark}”.",
     "howITeachRead" : "Here is the How I Teach page for {course}: the teacher's own account of how this course is taught. Keep to it in anything you draft or revise for {course}. It is never put on the website.\n\n{text}",
+    "howITeachAnotherChange" : "Another change reached the How I Teach page as it was saved. The page holds the new text. The likely cause is Obsidian, or a sync service. Open the page in Obsidian to check it.",
+    "howITeachOtherVersionKept" : "The other version is kept beside it as {kept}.",
     "howITeachSaved" : "Saved the How I Teach page for {course}. It’s in the course folder beside your other pages, so you can change it in Obsidian any time. It’s never put on your website.",
     "howITeachTooLong" : "Nothing was saved: that is longer than a How I Teach page can be (8000 characters). Make it shorter and show the teacher again.",
     "instructionsSayMeeting" : "In this course a class is called a meeting. When you write to the teacher, say \"meeting\" and \"meetings\", never \"class\" or \"classes\".",
