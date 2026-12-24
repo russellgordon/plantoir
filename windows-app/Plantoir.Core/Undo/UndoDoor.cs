@@ -827,7 +827,7 @@ internal sealed partial class UndoDoor
         // Each place left apart, the plan's then the swap's (#899 Win-28).
         var everyPlaceLeftApart = new List<string>(ready.LeftApart);
         switch (UndoSwap.Swap(TargetsOf(ready, root, NoteFor(record.Step, _trail)), label, RootOrNull(root), _seams, _places, notTaken.OutgoingOf,
-                              leaveApart: everyPlaceLeftApart.Add))
+                              leaveApart: everyPlaceLeftApart.Add, unlocksPlantoirsOwn: true))
         {
             case UndoSwapResult.StoppedByATest:
                 return new UndoOutcome(UndoOutcomeKind.StoppedByATest);

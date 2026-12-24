@@ -81,8 +81,8 @@ internal static class EditUndoWording
     internal const string RedoInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Redo again.";
 
     // Round 39 numbers 1 and 2 (2026-12-18), Windows: a teacher's own page in
-    // use names the page; no permission says read-only with File Explorer; a
-    // cause Windows cannot tell says the plain fallback.
+    // use names the page; a cause Windows cannot tell says the plain fallback.
+    // Read-only is rulings 220.4 and 220.5's.
 
     // Round 40 number 2 of 2026-12-12-RULINGS-pm (2026-12-18), WINDOWS ONLY:
     // a file in a folder deploy's destination in use; the file is not named.
@@ -114,23 +114,17 @@ internal static class EditUndoWording
     /// <summary><c>undo.wording.editRedoPageInUseByAnotherProgram</c>.</summary>
     internal const string RedoPageInUseByAnotherProgram = "Plantoir could not redo {action}, because another program is using “{page}”. Close any program that has it open, then choose Edit > Redo again.";
 
-    /// <summary><c>undo.wording.editUndoFileReadOnlyOnWindows</c>.</summary>
-    internal const string UndoFileReadOnly = "Plantoir could not undo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Undo again.";
+    /// <summary><c>undo.wording.editUndoPageReadOnlyOnWindows</c>: the teacher's own file has the Read-only attribute (ruling 220.4).</summary>
+    internal const string UndoPageReadOnly = "Plantoir could not undo {action}, because “{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit ▸ Undo again.";
 
-    /// <summary><c>undo.wording.editRedoFileReadOnlyOnWindows</c>.</summary>
-    internal const string RedoFileReadOnly = "Plantoir could not redo {action}, because one of this course's files is read-only. Change its permissions in File Explorer, then choose Edit > Redo again.";
-
-    /// <summary><c>undo.wording.editUndoFileReadOnlyWithStepsOnWindows</c>: the file itself has the Read-only attribute (ruling 216).</summary>
-    internal const string UndoFileReadOnlyWithSteps = "Plantoir could not undo {action}, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Undo again.";
-
-    /// <summary><c>undo.wording.editRedoFileReadOnlyWithStepsOnWindows</c>.</summary>
-    internal const string RedoFileReadOnlyWithSteps = "Plantoir could not redo {action}, because one of this course's files is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit > Redo again.";
+    /// <summary><c>undo.wording.editRedoPageReadOnlyOnWindows</c>: the teacher's own file has the Read-only attribute (ruling 220.4).</summary>
+    internal const string RedoPageReadOnly = "Plantoir could not redo {action}, because “{page}” is read-only. To change that, right-click it in File Explorer, choose Properties, and clear the Read-only checkbox. Then choose Edit ▸ Redo again.";
 
     /// <summary><c>undo.wording.editUndoCouldNotTellWhy</c>: the plain fallback, on both platforms since Round 39 number 1.</summary>
-    internal const string UndoCouldNotTellWhy = "Plantoir could not undo {action}. Choose Edit > Undo again.";
+    internal const string UndoCouldNotTellWhy = "Plantoir could not undo {action}. Choose Edit ▸ Undo again.";
 
     /// <summary><c>undo.wording.editRedoCouldNotTellWhy</c>.</summary>
-    internal const string RedoCouldNotTellWhy = "Plantoir could not redo {action}. Choose Edit > Redo again.";
+    internal const string RedoCouldNotTellWhy = "Plantoir could not redo {action}. Choose Edit ▸ Redo again.";
 
     // Round 39 number 7 of 2026-12-12-RULINGS-pm (2026-12-18), both platforms:
     // a step whose kept files are gone (contentMissing), whatever file it names.
@@ -255,13 +249,13 @@ internal static class EditUndoWording
             string? program = holders is { Kind: FileHoldersKind.OneName } named ? named.Name : null;
             return InUse(backward, judged.Name ?? SettingsChangeAction, program, outcome.Refusal!.Path!);
         }
-        if (NotShownInUseOrWrite(outcome, workingFolder) is { } said) return said(backward, judged.Name ?? SettingsChangeAction);
+        if (NotShownInUseOrWrite(outcome) is { } said) return said(backward, judged.Name ?? SettingsChangeAction);
         if (judged.Name is not { } action) return null;
         switch (outcome.Kind)
         {
             case UndoOutcomeKind.Refused:
                 if (outcome.Refusal is not { } refusal) return null;
-                if (refusal.Kind != UndoRefusalKind.ChangedSince) return CouldNotGoAhead(refusal, backward, action);
+                if (refusal.Kind != UndoRefusalKind.ChangedSince) return CouldNotGoAhead(refusal, backward, action, workingFolder);
                 string page = PageName(refusal.Path ?? "");
                 EditUndoSaid parts = Parts(backward ? UndoRefusedChangedSince : RedoRefusedChangedSince, action, page: page);
                 // The second paragraph only for an Undo that cleared the list: a Redo keeps its list (ruling 20).
@@ -284,17 +278,21 @@ internal static class EditUndoWording
     /// version cannot read says nothing (no page). A step whose kept content is
     /// gone never comes here (Round 39 number 7, <see cref="WhatToSay"/>).
     /// </summary>
-    private static EditUndoSaid? CouldNotGoAhead(UndoRefusal refusal, bool backward, string action)
+    private static EditUndoSaid? CouldNotGoAhead(UndoRefusal refusal, bool backward, string action, string? workingFolder)
     {
         if (refusal.Kind == UndoRefusalKind.NotReadable) return null;
         if (refusal.Kind == UndoRefusalKind.CouldNotWrite && refusal.DiskIsFull)
             return Parts(backward ? UndoDiskFull : RedoDiskFull, action);
         if (string.IsNullOrEmpty(refusal.Path)) return null;
-        // E3d's review, MEDIUM 2: only a teacher's page or folder is named; a
+        // E3d's review, MEDIUM 2: only a teacher's own file or folder is named; a
         // file Plantoir keeps for itself (course_config.json, .obsidian, a
         // hidden folder) is never shown, so nothing is said and the trail line
         // names it. Its own name is a question for Russell (PARKED).
-        if (!IsATeachersPageOrFolder(refusal.Path)) return null;
+        if (!UndoLockedFile.IsTheTeachersOwn(refusal.Path)) return null;
+        // Ruling 220.4: the teacher's own file, itself read-only, says so with
+        // the steps, by the check Roll Over makes; any other cause keeps "Wait a moment".
+        if (workingFolder is not null && UndoSwap.IsRefusedForBeingReadOnly(refusal, UndoDoor.FullPath(workingFolder, refusal.Path)))
+            return Parts(backward ? UndoPageReadOnly : RedoPageReadOnly, action, page: PageName(refusal.Path));
         return Parts(backward ? UndoCouldNotBeChanged : RedoCouldNotBeChanged, action, page: PageName(refusal.Path));
     }
 
@@ -318,7 +316,7 @@ internal static class EditUndoWording
     /// Restart Manager found a holder other than Plantoir; never when only
     /// Plantoir held it (LOW 2: what was said before, and the trail says so).
     /// Access denied with no holder, a path gone, a device not ready: not in
-    /// use (Round 39 number 1's read-only sentence or plain fallback, or for a
+    /// use (Round 39 number 1's plain fallback, or for a
     /// teacher's page Round 33's).
     /// </summary>
     internal static bool ShownInUse(UndoOutcome outcome, FileHolders? holders)
@@ -340,7 +338,7 @@ internal static class EditUndoWording
     private static EditUndoSaid InUse(bool backward, string action, string? program, string path)
     {
         bool named = !string.IsNullOrWhiteSpace(program);
-        if (IsATeachersPageOrFolder(path))
+        if (UndoLockedFile.IsTheTeachersOwn(path))
         {
             string page = PageName(path);
             if (named) return Parts(backward ? UndoPageInUseByAProgram : RedoPageInUseByAProgram, action, page: page, program: program);
@@ -357,41 +355,18 @@ internal static class EditUndoWording
     }
 
     /// <summary>
-    /// Round 39 number 1, a file that is not one of the teacher's own and was
-    /// not shown in use: access denied (no permission), or a write refused for
-    /// permission, says the read-only sentence with File Explorer; any other
-    /// cause Windows cannot tell says the plain fallback. A full disk keeps its
-    /// own sentence; a teacher's own page keeps Round 33's; null otherwise. The
-    /// steps are given only when the file itself has the Read-only attribute (ruling 216).
+    /// A file that is not one of the teacher's own and was not shown in use:
+    /// the plain fallback, whatever refused it (Round 39 number 1; ruling
+    /// 220.5: Plantoir makes its own read-only file writable by itself, so one
+    /// that still cannot be changed has no cause to tell). A full disk keeps
+    /// its own sentence; the teacher's own file has its own; null otherwise.
     /// </summary>
-    private static Func<bool, string, EditUndoSaid>? NotShownInUseOrWrite(UndoOutcome outcome, string? workingFolder)
+    private static Func<bool, string, EditUndoSaid>? NotShownInUseOrWrite(UndoOutcome outcome)
     {
         if (outcome.Kind != UndoOutcomeKind.Refused) return null;
-        if (outcome.Refusal is not { Path: { Length: > 0 } path } refusal || IsATeachersPageOrFolder(path)) return null;
-        Func<bool, string, EditUndoSaid> readOnly = (backward, action) => Parts(backward ? UndoFileReadOnly : RedoFileReadOnly, action);
-        Func<bool, string, EditUndoSaid> fallback = (backward, action) => Parts(backward ? UndoCouldNotTellWhy : RedoCouldNotTellWhy, action);
-        if (workingFolder is not null && UndoSwap.IsRefusedForBeingReadOnly(refusal, UndoDoor.FullPath(workingFolder, path)))
-            return (backward, action) => Parts(backward ? UndoFileReadOnlyWithSteps : RedoFileReadOnlyWithSteps, action);
-        if (refusal.Kind == UndoRefusalKind.FileIsInUse) return refusal.AccessDenied && !refusal.SharingViolation ? readOnly : fallback;
-        if (refusal.Kind == UndoRefusalKind.CouldNotWrite && !refusal.DiskIsFull) return refusal.EveryKeptNameTaken ? fallback : readOnly;
-        return null;
-    }
-
-    /// <summary>
-    /// A path a teacher would know by its name: a page (".md") or a folder
-    /// (no extension), with no part hidden by a leading dot.
-    /// </summary>
-    internal static bool IsATeachersPageOrFolder(string path)
-    {
-        string[] parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0) return false;
-        foreach (string part in parts)
-        {
-            if (part.StartsWith('.')) return false;
-        }
-        string last = parts[parts.Length - 1];
-        if (last.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return true;
-        return !last.Contains('.');
+        if (outcome.Refusal is not { Path: { Length: > 0 } path } refusal || UndoLockedFile.IsTheTeachersOwn(path)) return null;
+        if (refusal.Kind is not (UndoRefusalKind.FileIsInUse or UndoRefusalKind.CouldNotWrite) || refusal.DiskIsFull) return null;
+        return (backward, action) => Parts(backward ? UndoCouldNotTellWhy : RedoCouldNotTellWhy, action);
     }
 
     /// <summary>The trail's reason for an outcome that did not move, or null when nothing is written (not available, nothing to undo).</summary>

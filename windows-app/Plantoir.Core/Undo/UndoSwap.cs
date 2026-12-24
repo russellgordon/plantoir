@@ -221,9 +221,12 @@ internal static class UndoSwap
     /// <param name="keepingTheOriginalsOf">The pages (relative paths) whose kept original this swap leaves beside them once every
     /// swap is in, never tidied: what each held a moment before, which the list would not take and the step's other direction
     /// needs (the mac's U3c, <c>keepingTheOriginalsOf</c>; the first review of U3c, MEDIUM).</param>
+    /// <param name="unlocksPlantoirsOwn">Given by an Undo or a Redo only, as <paramref name="leaveApart"/> is (ruling 220.5): a
+    /// file of Plantoir's own whose Read-only attribute refused its change is made writable and the change tried once more; put
+    /// back, it is read-only again (<see cref="UndoLockedFile"/>).</param>
     internal static UndoSwapResult Swap(IReadOnlyList<UndoSwapTarget> targets, string label, string? root, UndoSeams? seams = null,
                                         IUndoExternalPlaces? places = null, IReadOnlySet<string>? keepingTheOriginalsOf = null,
-                                        Action<string>? leaveApart = null)
+                                        Action<string>? leaveApart = null, bool unlocksPlantoirsOwn = false)
     {
         // Every staged file's handle is let go however the swap ends, a test's
         // kill point included, as a process that died there would let it go.
@@ -233,7 +236,7 @@ internal static class UndoSwap
         UndoSwapResult? result = null;
         try
         {
-            result = SwapStaged(targets, label, root, seams, places, staged, originals, keepingTheOriginalsOf, foldersMade, leaveApart);
+            result = SwapStaged(targets, label, root, seams, places, staged, originals, keepingTheOriginalsOf, foldersMade, leaveApart, unlocksPlantoirsOwn);
             return result;
         }
         finally
@@ -251,12 +254,14 @@ internal static class UndoSwap
     private static UndoSwapResult SwapStaged(IReadOnlyList<UndoSwapTarget> targets, string label, string? root, UndoSeams? seams,
                                              IUndoExternalPlaces? places, UndoStagedFile?[] staged, UndoStagedFile?[] originals,
                                              IReadOnlySet<string>? keepingTheOriginalsOf, List<string> foldersMade,
-                                             Action<string>? leaveApart = null)
+                                             Action<string>? leaveApart = null, bool unlocksPlantoirsOwn = false)
     {
         int count = targets.Count;
         int swapsMade = 0;
         // The swaps left apart (#899 Win-28): never set, so never set back.
         var leftApartAt = new HashSet<int>();
+        // The files of Plantoir's own made writable for their change, by the change's place in the list (ruling 220.5).
+        var unlocked = new HashSet<int>();
         // The originals a reversal could not put back, by full path (#1068).
         var notPutBack = new List<string>();
         // A tree's own: the folder it built beside its place (-new), and the
@@ -320,6 +325,14 @@ internal static class UndoSwap
             if (IsAsTheSwapMadeIt(aside) && RenameWithRetries(aside, onto, replace: false, seams) == 0) return true;
             _ = RenameWithRetries(aside, target.FullPath, replace: false, seams);
             return false;
+        }
+
+        // Makes the file unlocked for this change read-only again, once it is
+        // back as it was: never a file another program has changed since.
+        void LockAgain(int index)
+        {
+            if (unlocked.Remove(index) && Holds(UndoCurrent.Read(targets[index].FullPath), targets[index].Expected))
+                UndoLockedFile.LockAgain(targets[index].FullPath);
         }
 
         // True when every swap already made was reversed. False when one could
@@ -406,6 +419,7 @@ internal static class UndoSwap
                             HideTheKeptFile(original);
                             notPutBack.Add(original.Path);
                         }
+                        else LockAgain(index);
                     }
                 }
                 else
@@ -509,6 +523,18 @@ internal static class UndoSwap
                     : file;
         }
 
+        // A read-only file's place once the moves made before it are put back:
+        // where the message looks at it, and where the teacher finds it.
+        string WhereItIsNow(string path, int refusedAt)
+        {
+            for (int index = refusedAt - 1; index >= 0; index--)
+            {
+                if (targets[index].Change is not UndoSwapChange.MoveHere move || UndoOp.PartInside(targets[index].RelativePath, path) is not { } inside) continue;
+                path = inside.Length == 0 ? move.FromRelative : move.FromRelative + "/" + inside;
+            }
+            return path;
+        }
+
         // The folders a move's last look left out (a folder a carried edit
         // made, holding only files left out), each at its place after the
         // move, deepest first: removed, when empty, once every swap is in
@@ -582,7 +608,16 @@ internal static class UndoSwap
                     refusal = new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { DiskIsFull = stagingFoundTheDiskFull };
                     wentIn = false;
                 }
-                else refusal = SwapAFile(target, index, label, root, staged, originals, seams, out wentIn);
+                else
+                {
+                    refusal = SwapAFile(target, index, label, root, staged, originals, seams, out wentIn);
+                    if (refusal is not null && !wentIn && unlocksPlantoirsOwn && root is not null && UndoLockedFile.Unlock(target, refusal, root))
+                    {
+                        // The same change once more, its file writable.
+                        unlocked.Add(index);
+                        refusal = SwapAFile(target, index, label, root, staged, originals, seams, out wentIn);
+                    }
+                }
             }
             else
             {
@@ -625,8 +660,12 @@ internal static class UndoSwap
             if (wentIn) swapsMade++;
             if (refusal is not null)
             {
+                // The change refused never went in, so its file is where it was.
+                if (!wentIn) LockAgain(index);
+                bool readOnly = IsRefusedForBeingReadOnly(refusal, target.FullPath);
                 bool reversed = Reverse();
                 Tidy();
+                if (readOnly && reversed) refusal = refusal with { Path = WhereItIsNow(refusal.Path!, index) };
                 return new UndoSwapResult.Refused(refusal) { LeftPartWay = !reversed || refusal.LeftAFolderPartWay, KeptOriginals = notPutBack };
             }
         }
@@ -1394,7 +1433,8 @@ internal static class UndoSwap
 
     private static bool IsReadOnly(string path)
     {
-        try { return File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly); }
+        // A folder's own attribute stops nothing on Windows: Explorer sets it on folders with a look of their own.
+        try { return File.GetAttributes(path) is var attributes && attributes.HasFlag(FileAttributes.ReadOnly) && !attributes.HasFlag(FileAttributes.Directory); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
 
