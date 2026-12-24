@@ -197,7 +197,7 @@ public sealed partial class MainWindow
         // Tapped — which is still before anything in it can be pressed. The
         // first item of each menu stands for all of them, so a menu opening
         // re-reads the situation once, not once per item.
-        foreach (var title in new[] { FileMenu, EditMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu })
+        foreach (var title in new[] { FileMenu, EditMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu, HelpMenu })
             if (title.Items.FirstOrDefault() is FrameworkElement first)
             {
                 first.Loaded += (_, _) => MenuIsOpening();
@@ -337,9 +337,18 @@ public sealed partial class MainWindow
         if (item is MenuFlyoutSubItem) item.IsAccessKeyScope = true;
     }
 
-    /// <summary>The seven titles' access keys: Classes is L, and Meetings, in a club, is M.</summary>
+    /// <summary>
+    /// The seven titles' access keys: Classes is L, and Meetings, in a club, is
+    /// M. None while a dialog is open: this runs whenever the menus are ruled,
+    /// and must not give back what the dialog took.
+    /// </summary>
     private void LetterTheBar(ClassNoun noun)
     {
+        if (DialogGate.IsOpen(Content?.XamlRoot))
+        {
+            TheLettersGiveWayToTheDialog();
+            return;
+        }
         var letters = MenuAccessKeys.ForTheBar(noun);
         FileMenu.AccessKey = letters["File"];
         EditMenu.AccessKey = letters["Edit"];
@@ -348,6 +357,44 @@ public sealed partial class MainWindow
         ClassesMenu.AccessKey = letters["Classes"];
         ViewMenu.AccessKey = letters["View"];
         HelpMenu.AccessKey = letters["Help"];
+    }
+
+    /// <summary>Whether the closing of a dialog is being listened for, to give the titles their letters again.</summary>
+    private bool _theLettersWaitForADialog;
+
+    /// <summary>
+    /// While a dialog is open the menus have no letters (#1088), so Alt and a
+    /// letter do nothing, as the accelerators do. WinUI looks for letters in
+    /// the page behind a dialog too, and a title with one opens its menu
+    /// whatever a handler says, so the letters themselves have to go. Told by
+    /// the keyboard's move into the dialog (<see cref="KeyboardMoving"/>) or by
+    /// the menus being ruled; they are back when its popup closes, or the last
+    /// one's when another follows it. No timed wait.
+    /// </summary>
+    private async void TheLettersGiveWayToTheDialog()
+    {
+        foreach (var title in AppMenuBar.Items) title.AccessKey = string.Empty;
+        // Alt pressed just before the dialog came: the letters showing go too.
+        if (AccessKeyManager.IsDisplayModeEnabled) AccessKeyManager.ExitDisplayMode();
+        if (_theLettersWaitForADialog) return;
+        _theLettersWaitForADialog = true;
+        try
+        {
+            // Asked again in the same step that ends the wait: a dialog that
+            // opened as the last one closed is waited for as well.
+            while (!IsClosed && DialogGate.IsOpen(Content?.XamlRoot))
+                await DialogGate.WhenFreeAsync(() => IsClosed ? null : Content?.XamlRoot);
+        }
+        catch (Exception ex)
+        {
+            App.LogDiagnostic($"the menus' letters could not wait for a dialog: {ex.Message}");
+            return;   // the next ruling of the menus asks again
+        }
+        finally
+        {
+            _theLettersWaitForADialog = false;
+        }
+        if (!IsClosed) LetterTheBar(SelectedCourseNoun());
     }
 
     /// <summary>Section ▸'s second Preview item (#514).</summary>

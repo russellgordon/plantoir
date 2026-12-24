@@ -200,6 +200,37 @@ public class MenuAccessKeysTests
         string modifier = Source("MainWindow.Modifier.cs");
         Assert.Contains("AccessKeyManager.IsDisplayModeEnabledChanged += TheLettersCameOrWent;", modifier);
         Assert.Contains("AccessKeyManager.IsDisplayModeEnabledChanged -= TheLettersCameOrWent;", modifier);
-        Assert.Contains("private void TheLettersCameOrWent(object sender, object args) => ReadTheModifierAgain();", modifier);
+        Assert.Matches(@"void TheLettersCameOrWent\(object sender, object args\)\s*\{\s*ReadTheModifierAgain\(\);", modifier);
     }
+
+    /// <summary>
+    /// While a dialog is open the titles have no letters: taken as the keyboard
+    /// goes into it, not given back by the menus being ruled meanwhile, and
+    /// back when it closes. <c>MenuAccessKeyUiTests</c> presses them.
+    /// </summary>
+    [Fact]
+    public void WhileADialogIsOpenTheTitlesHaveNoLetters()
+    {
+        string menus = Source("MainWindow.Menus.cs");
+        Assert.Contains("if (DialogGate.IsOpen(Content?.XamlRoot)) TheLettersGiveWayToTheDialog();", Source("MainWindow.EditMenu.cs"));
+        Assert.Matches(@"void LetterTheBar\(ClassNoun noun\)\s*\{\s*if \(DialogGate\.IsOpen\(Content\?\.XamlRoot\)\)\s*\{\s*TheLettersGiveWayToTheDialog\(\);\s*return;", menus);
+        Assert.Contains("foreach (var title in AppMenuBar.Items) title.AccessKey = string.Empty;", menus);
+        Assert.Contains("await DialogGate.WhenFreeAsync(() => IsClosed ? null : Content?.XamlRoot);", menus);
+        Assert.Contains("if (!IsClosed) LetterTheBar(SelectedCourseNoun());", menus);
+    }
+
+    /// <summary>Alt let go after a click made with it held (Preview's, #514) leaves no letters showing.</summary>
+    [Fact]
+    public void AltHeldForAClickLeavesNoLettersShowing()
+    {
+        string modifier = Source("MainWindow.Modifier.cs");
+        Assert.Contains("_altWasHeldForAClick = KeyIsDown(VirtualKey.Menu)", modifier);
+        Assert.Contains("DispatcherQueue.TryEnqueue(() => AccessKeyManager.ExitDisplayMode());", modifier);
+    }
+
+    /// <summary>All seven menus read the keyboard again as they close, Help too: Alt+H leaves the Preview button Alt's title otherwise.</summary>
+    [Fact]
+    public void EveryMenuReadsTheKeyboardAgainAsItCloses() =>
+        Assert.Matches(@"FileMenu, EditMenu, CourseMenu, SectionMenu, ClassesMenu, ViewMenu, HelpMenu \}\)\s*if \(title\.Items\.FirstOrDefault\(\)",
+                       Source("MainWindow.Menus.cs"));
 }

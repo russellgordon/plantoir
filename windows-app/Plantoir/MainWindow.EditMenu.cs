@@ -221,6 +221,8 @@ public sealed partial class MainWindow
     {
         if (IsClosed) return;
         if (!InThisWindow(args.NewFocusedElement) && !InThisWindow(args.OldFocusedElement)) return;
+        // #1088: into a dialog (its popup is open before it takes the keyboard), the menus' letters go.
+        if (DialogGate.IsOpen(Content?.XamlRoot)) TheLettersGiveWayToTheDialog();
         // To nothing (an item being chosen, the window losing the keyboard): where it was stands.
         if (args.NewFocusedElement is null) return;
         bool intoTheMenus = IsInTheMenus(args.NewFocusedElement);

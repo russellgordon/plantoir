@@ -33,19 +33,26 @@ Microsoft, "Access keys design guidelines" (updated 2026-06-25), and WinUI's sou
 
 Also read: the letters show when Alt is pressed and LET GO, not while it is held.
 
+## The review's fixes (R-WC4), written, not built
+
+- **M1:** while a dialog is open the seven titles have no letter, so Alt and the letters do nothing to the menus. Taken on `FocusManager.GettingFocus` (`KeyboardMoving`) and refused by `LetterTheBar` while `DialogGate.IsOpen`; given back when the dialog's popup raises `Closed` (`DialogGate.WhenFreeAsync`). No timed wait.
+- **L1:** a click made with Alt held is remembered, and the letters that Alt's release then brings are taken away again.
+- **L2:** Help is among the menus that re-read the keyboard as they close.
+
 ## For the clerk
 
 Unit: `MenuAccessKeysTests HelpMenuWordsTests SubjectMenuLayoutContractTests SubjectMenuLayoutTests SubjectMenusContractTests AcceleratorDialogGateTests EditMenuTakenBoxTests EditMenuWindowTests ReviseWithPresenceTests ReferenceGroupRowTests HarnessSourceRuleTests`.
 
 Window: `MenuAccessKeyUiTests PreviewStartPageUiTests MenuBarReachUiTests MenuGreysUnderADialogUiTests OpenRecentUiTests SectionAndClassesUiTests AcceleratorUnderDialogUiTests`.
 
-Rows: `vm-tools/guest/1088-mustfail.json`, 12, all `MenuAccessKeysTests`.
+Rows: `vm-tools/guest/1088-mustfail.json`, 19. Rows 1 to 16 and 18 are `MenuAccessKeysTests`; rows 17 and 19 (`"suite": "ui"`) are `MenuAccessKeyUiTests`: 17 is M1 in the real window, 19 is L1. A row 17 or 19 that stays green says WinUI does not do what its source was read to do: report it.
 
 Pictures, with `PLANTOIR_UI_CAPTURE_DIR` set: `access-keys-bar`, `access-keys-course`, `access-keys-section`. An open menu can be a window of its own and be missing from them; say so if it is.
 
 Look, and write down what is seen, repairing nothing:
-- Under a dialog: does Alt+F open the File menu behind it (`UnderADialogALetterDoesNothing` says which)?
-- After Alt+click on Preview, do the letters stay on the bar once Alt is let go?
+- With a dialog open, tap Alt: no letters on the bar behind it. Close it, tap Alt: they are there.
+- After Alt+click on Preview, no letters are left on the bar once Alt is let go (a flash is worth writing down).
+- After Alt+H, then Escape twice, the Preview button reads its plain title.
 - F10: what it does. Nothing is promised.
 
 ## Known

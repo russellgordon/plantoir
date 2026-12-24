@@ -10427,8 +10427,13 @@ before them and is OWED again** (`PreviewStartPageUiTests`,
   let go with no other key pressed since, not while it is held, and that release is taken
   before any `KeyUp` is raised. So the window also re-reads the keyboard on
   `AccessKeyManager.IsDisplayModeEnabledChanged`, raised by that same release.
-- A pointer press does not count as another key, so the letters should also
-  show after an Alt+click on Preview, until Alt, Escape or a click.
+- A pointer press does not count as another key, so WinUI would also show the
+  letters after an Alt+click on Preview. The window remembers a click made with
+  Alt held and ends the mode when the letters come on from it.
+- Letters are looked for in the page behind an open dialog too, and a title
+  that has one opens its menu whatever a handler says. So the seven titles have
+  no letter while a dialog is open (`TheLettersGiveWayToTheDialog`): taken as
+  the keyboard goes into it, given back when its popup closes.
 - Alt+C pressed together runs the title and leaves no letters live, unless the
   title is an access key SCOPE; so each title is one, and each submenu, whose
   items would otherwise be counted among those of the menu it is in.

@@ -127,9 +127,8 @@ public class MenuAccessKeyUiTests
     }
 
     /// <summary>
-    /// With a dialog up nothing is run, and no menu opens. If the first holds
-    /// and the second does not, the menu opens behind the dialog: report it
-    /// with the message, and repair nothing here.
+    /// With a dialog up nothing is run and no menu opens, whether the letter is
+    /// pressed with Alt or after it; and the letters are back when it closes.
     /// </summary>
     [UiFact]
     public void UnderADialogALetterDoesNothing()
@@ -149,7 +148,39 @@ public class MenuAccessKeyUiTests
                                     TimeSpan.FromSeconds(3)).Result);
         Assert.Equal(title, app.OpenDialog()?.Name);
         Assert.False(opened, "nothing ran, but Alt+F opened the File menu while a dialog was up");
+
+        TapAlt();
+        Keyboard.Type('f');
+        Assert.True(OnScreen(app, "fileNewWindow", TimeSpan.FromSeconds(2)) is null, "Alt, then F, opened the File menu while a dialog was up");
+        Assert.Equal(title, app.OpenDialog()?.Name);
         MenuBar.CloseDialog(app);
+
+        app.BringToFront();
+        AltAnd('f');
+        TheMenuShows(app, "fileNewWindow", "Alt+F, once the dialog had closed,");
+        MenuBar.Close();
+        MenuBar.Close();
+    }
+
+    /// <summary>Alt held for a click, as on Preview (#514), then let go: the next letter is typed, not taken by the menus.</summary>
+    [UiFact]
+    public void AltHeldForAClickLeavesTheLettersOff()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        app.SelectCourse(CourseFixtures.NeverAsked);
+        app.BringToFront();
+        AutomationElement Field() => app.Find("courseNameField", "Course name");
+        string before = Field().AsTextBox().Text;
+        using (Keyboard.Pressing(VirtualKeyShort.ALT))
+        {
+            app.ClickMiddleOf(Field());
+            Wait.UntilInputIsProcessed();
+        }
+        Wait.UntilInputIsProcessed();
+        Keyboard.Type('f');
+        Assert.True(Retry.WhileFalse(() => Field().AsTextBox().Text.Length == before.Length + 1, Patience).Result,
+                    $"F was not typed: the field reads \"{Field().AsTextBox().Text}\"");
+        Assert.True(OnScreen(app, "fileNewWindow", TimeSpan.FromSeconds(2)) is null, "F opened the File menu after an Alt+click");
     }
 
     /// <summary>#949 E3c by this route: Copy, then Paste, on the box the keyboard was in, which has it again afterwards.</summary>

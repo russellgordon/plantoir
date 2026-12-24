@@ -45,6 +45,13 @@ public sealed partial class MainWindow
 
     private bool _isActive = true;
 
+    /// <summary>
+    /// Alt was held for a click (Alt+click on Preview, #514), so letting it go
+    /// asks for no letters. WinUI does not count a click as another key and
+    /// would show them. Forgotten at the next press of Alt.
+    /// </summary>
+    private bool _altWasHeldForAClick;
+
     /// <summary>Whether a key is down now, for the thread the window runs on.</summary>
     internal static bool KeyIsDown(VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
@@ -58,13 +65,19 @@ public sealed partial class MainWindow
                 if (args.Key is VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu
                     or VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl)
                     ReadTheModifierAgain();
+                // A fresh press of Alt, not one repeating while it is held.
+                if (args.Key is VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu && !args.KeyStatus.WasKeyDown)
+                    _altWasHeldForAClick = false;
             });
             root.AddHandler(UIElement.KeyDownEvent, onKey, handledEventsToo: true);
             root.AddHandler(UIElement.KeyUpEvent, onKey, handledEventsToo: true);
+            root.AddHandler(UIElement.PointerPressedEvent,
+                            new PointerEventHandler((_, _) => _altWasHeldForAClick = KeyIsDown(VirtualKey.Menu)), handledEventsToo: true);
         }
         Activated += (_, args) =>
         {
             _isActive = args.WindowActivationState != WindowActivationState.Deactivated;
+            if (!_isActive) _altWasHeldForAClick = false;
             ReadTheModifierAgain();
         };
         AppSettings.PreviewOpensAtChanged += PreviewOpensAtChanged;
@@ -77,7 +90,14 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The menus' letters were shown or taken away (#1088): the release of Alt that did it raises no KeyUp here.</summary>
-    private void TheLettersCameOrWent(object sender, object args) => ReadTheModifierAgain();
+    private void TheLettersCameOrWent(object sender, object args)
+    {
+        ReadTheModifierAgain();
+        if (!_altWasHeldForAClick || !AccessKeyManager.IsDisplayModeEnabled) return;
+        _altWasHeldForAClick = false;
+        // After this event, not inside it: WinUI is still putting the letters up.
+        DispatcherQueue.TryEnqueue(() => AccessKeyManager.ExitDisplayMode());
+    }
 
     /// <summary>The setting changed (File ▸ Settings ▸ Preview): the Section menu's two titles follow.</summary>
     private void PreviewOpensAtChanged()
