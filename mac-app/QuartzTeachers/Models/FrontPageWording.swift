@@ -68,7 +68,7 @@ nonisolated enum FrontPageWording {
     /// happened, then the facts, a line each. OK is the default; Show in
     /// Finder stands beside it only when a version was kept.
     static func anotherChangeTitle(noun: String) -> String {
-        return "Another change reached the front page as today’s \(noun) was added"
+        return "Another change reached the front page as today’s \(noun) was added."
     }
 
     static func anotherChange(class className: String) -> String {

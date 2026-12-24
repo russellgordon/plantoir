@@ -46,13 +46,12 @@ public static partial class AssistWording
     public static string ClassDatesNotWrittenAsDatesForAMeeting(IReadOnlyList<string> offenders, string course, string section) =>
         ClassDatesNotWrittenAsDates(offenders, course, section, ClassNoun.Meeting);
 
-    public static string ClassDatesOnFileUnreadable(IReadOnlyList<string> offenders, string course, string section,
-                                                    ClassNoun noun = ClassNoun.Class) =>
-        $"The remembered timetable for {course} Section {section} has {(offenders.Count == 1 ? "an entry" : "entries")} " +
-        $"that cannot be read — {ListedForTheDates(offenders)}. It is being ignored rather than half-trusted. " +
+    /// <summary>A remembered timetable on disk that cannot be read whole (ruling 211.26G); which entry was wrong is not said.</summary>
+    public static string ClassDatesOnFileUnreadable(string course, string section, ClassNoun noun = ClassNoun.Class) =>
+        $"The {DatesNoun(noun)} dates remembered for {course} Section {section} could not be read, so they are being ignored. " +
         $"Record the {DatesNoun(noun)} dates again.";
-    public static string ClassDatesOnFileUnreadableForAMeeting(IReadOnlyList<string> offenders, string course, string section) =>
-        ClassDatesOnFileUnreadable(offenders, course, section, ClassNoun.Meeting);
+    public static string ClassDatesOnFileUnreadableForAMeeting(string course, string section) =>
+        ClassDatesOnFileUnreadable(course, section, ClassNoun.Meeting);
 
     /// <summary>A list holding a date too far from today to be believed; the dialog's refusal before it writes.</summary>
     public static string ClassDatesTooFarFromToday(IReadOnlyList<string> offenders, string course, string section,
@@ -67,10 +66,12 @@ public static partial class AssistWording
     public static string ClassDatesTooFarFromTodayForAMeeting(IReadOnlyList<string> offenders, string course, string section) =>
         ClassDatesTooFarFromToday(offenders, course, section, ClassNoun.Meeting);
 
-    public static string ClassDatesCouldNotBeSaved(string course, string section, string reason, ClassNoun noun = ClassNoun.Class) =>
-        $"The {DatesNoun(noun)} dates for {course} Section {section} could not be saved, so they are NOT remembered: {reason}";
-    public static string ClassDatesCouldNotBeSavedForAMeeting(string course, string section, string reason) =>
-        ClassDatesCouldNotBeSaved(course, section, reason, ClassNoun.Meeting);
+    /// <summary>The dates could not be written down (ruling 211.25A): what to do, never the computer's own report, which the activity record keeps.</summary>
+    public static string ClassDatesCouldNotBeSaved(string course, string section, ClassNoun noun = ClassNoun.Class) =>
+        $"The {DatesNoun(noun)} dates for {course} Section {section} could not be saved. " +
+        "Check that the working folder is available, then give them again.";
+    public static string ClassDatesCouldNotBeSavedForAMeeting(string course, string section) =>
+        ClassDatesCouldNotBeSaved(course, section, ClassNoun.Meeting);
 
     public static string ClassDatesAreRemembered(string course, string section, ClassNoun noun = ClassNoun.Class) =>
         $"The {DatesNoun(noun)} dates for {course} Section {section} are remembered.";

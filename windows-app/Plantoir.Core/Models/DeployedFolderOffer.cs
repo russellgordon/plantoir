@@ -208,7 +208,7 @@ public static class DeployedFolderWording
     public const string NotDeployedYet = "Nothing has been deployed to this section’s folder yet. Deploy it first.";
     public const string FolderNotFound = "Plantoir can’t find this section’s deploy folder. If it’s on a drive, connect the drive, or deploy again.";
     public const string StoppedFolderGone = "Your deployed folder is no longer where it was, so Plantoir stopped showing it.";
-    public const string CouldNotOpenTitle = "Your Deployed Folder Could Not Be Opened";
+    public const string CouldNotOpenTitle = "Your deployed folder could not be opened.";
     public const string CouldNotOpen = "Plantoir could not show this folder in your web browser. Try again, or restart your computer if it happens again.";
     public const string RenderNote = "Opened straight from the folder, its pages won’t work. Click Open in Browser to see them working.";
     public const string DismissButton = "Dismiss";

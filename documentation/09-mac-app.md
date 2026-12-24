@@ -1157,7 +1157,7 @@ outcome is shown the way the alert's was. A `fixedInTheSource` row reads the
 contract's sentence in secondary style. A course kept for reference shows the
 table without repairs.
 
-**Fixed in the source** (`SectionProblemsRules.state`, `sectionProblems.
+**Fixed on the page** (`SectionProblemsRules.state`, `sectionProblems.
 rowState`): of the other sections' records that show the page, the LATEST
 alone decides — never any clean one (implementation review L1: a section clean
 at ten proves nothing once another broke the page again at eleven). A row

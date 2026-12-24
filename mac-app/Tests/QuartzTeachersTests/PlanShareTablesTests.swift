@@ -220,7 +220,7 @@ final class PlanShareTablesTests: XCTestCase {
         XCTAssertEqual(PlanShareTablesTests.names(model.documents(in: .shared)), ["Quiz 1.pdf"])
         XCTAssertEqual(model.header(for: .shared), "Shared (1 of 2)")
         XCTAssertEqual(model.places["unit/pdfs/Lab.pdf"], .shared, "hidden, and still shared")
-        XCTAssertEqual(model.shareCountsSentence, "2 document(s) will be shared and 1 held back.")
+        XCTAssertEqual(model.shareCountsSentence, "2 documents will be shared and 1 held back.")
         model.query = ""
         XCTAssertEqual(model.header(for: .shared), "Shared (2)")
     }

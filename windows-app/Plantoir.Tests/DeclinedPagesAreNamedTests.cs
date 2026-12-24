@@ -96,7 +96,7 @@ public sealed class DeclinedPagesAreNamedTests : IDisposable
             draft: true, publishes: false);
         var result = await workspace.Apply(plan, preview: false);
 
-        Assert.Contains("Unpublished “Unit 1, Day 1”.", result.Message);
+        Assert.Contains("“Unit 1, Day 1” is now hidden.", result.Message);
         Assert.EndsWith(AssistWording.PagesWhoseSettingsCannotBeAddedTo(new[] { "Unit 1, Day 2" }), result.Message);
         Assert.True(Plantoir.Core.Models.PageFrontmatter.IsDraft(File.ReadAllText(ClassPath("Unit 1, Day 1")), 1));
     }

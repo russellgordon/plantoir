@@ -133,7 +133,7 @@ final class StartOfYearRestoreOfferTests: XCTestCase {
                 .replacingOccurrences(of: "{course}", with: "ICS3U")
             let second: String = try XCTUnwrap(wording["restoreOffer"])
                 .replacingOccurrences(of: "{course}", with: "ICS3U")
-                .replacingOccurrences(of: "{backup}", with: BackupItem.nameAsShown(stopped.backupFileName))
+                .replacingOccurrences(of: "{when}", with: SharedMediaWording.shownInBackups(stopped.backupFileName).when)
             XCTAssertEqual(sentences, [first, second], name)
             for sentence in sentences {
                 XCTAssertFalse(sentence.contains(UndoSwap.stagedMarker), "\(name) names a hidden file: \(sentence)")

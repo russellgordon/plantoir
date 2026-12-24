@@ -579,7 +579,7 @@ final class EditUndoCommandsTests: XCTestCase {
         XCTAssertEqual(seen.moves, [])
         XCTAssertEqual(seen.coursesShown, [])
         XCTAssertEqual(seen.saidTitled, [
-            "Obsidian didn’t close | Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again."
+            "Obsidian didn’t close. | Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again."
         ])
         let trail: String = ActivityTrail.store.activityText(includingPrompts: false)
         XCTAssertEqual(lines(trail, containing: "was refused: Obsidian was still open. The list is kept.").count, 1, trail)

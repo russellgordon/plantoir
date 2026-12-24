@@ -514,10 +514,10 @@ final class ScheduledDeployCleanupTests: XCTestCase {
         let words: [String: String] = try XCTUnwrap(removing["words"] as? [String: String])
         XCTAssertEqual(words["menuItem"], ScheduledDeployRemovalWording.menuItem)
         XCTAssertFalse(ScheduledDeployRemovalWording.menuItem.lowercased().contains("cancel"))
-        let question: String = try XCTUnwrap(words["question"])
-        let withoutTime: String = try XCTUnwrap(words["messageWithoutTime"])
-        let message: String = try XCTUnwrap(words["message"])
-        let messageEnd: String = try XCTUnwrap(message.components(separatedBy: "{day}. ").last)
+        XCTAssertEqual(words.count, 1, "the question's words are gone from the contract (ruling 211.F15): \(words)")
+        let question: String = "Remove the scheduled deploy?"
+        let withoutTime: String = "This section will no longer deploy on its own."
+        let messageEnd: String = "Removing it means it will not go out then"
         let sources: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("QuartzTeachers", isDirectory: true)

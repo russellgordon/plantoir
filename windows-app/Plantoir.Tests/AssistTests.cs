@@ -1032,7 +1032,7 @@ public class AssistWorkspaceTests : IDisposable
         string result = tools.CheckSection("MCV4U", 1).Summary();
 
         Assert.Contains("Students would see 2 pages in MCV4U Section 1.", result);
-        Assert.Contains("None of the visible pages link to unpublished pages, ensuring that all links are functional and point to published content.", result);
+        Assert.Contains(AssistWording.EveryLinkWorks, result);
         Assert.Contains("Nothing is being previewed at the moment. Say “Preview” if you would like to look the section over.", result);
     }
 

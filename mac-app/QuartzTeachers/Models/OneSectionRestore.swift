@@ -411,7 +411,7 @@ nonisolated enum OneSectionRestoreWording {
     static let restoreWholeCourseButton: String = "Restore Whole Course"
 
     static func doneTitle(section: Int, course: String) -> String {
-        return "Section \(section) of \(course) is back"
+        return "Section \(section) of \(course) is back."
     }
 
     /// The finished line, with whichever of the extra sentences apply, in

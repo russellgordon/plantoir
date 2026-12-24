@@ -245,7 +245,11 @@ public sealed class TimetableMemory
             // applyRememberTimetable): the section's timetable file, its
             // folder made by the swap, all or none.
             if (!PlanInto(step, workspacePath, courseCode, sectionNumber, dates, source, today))
+            {
+                ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, "the class dates could not be saved: no dates, or dates not to be believed",
+                                   courseCode, sectionNumber);
                 return TimetableWriteOutcome.NotSaved;
+            }
             step.Make();
             return TimetableWriteOutcome.Saved;
         }
@@ -260,7 +264,14 @@ public sealed class TimetableMemory
             return TimetableWriteOutcome.NotSavedForAnotherChange(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
                 Plantoir.Core.Undo.RefusedForAnotherChange.Timetable(sectionNumber, courseCode, another.ListIsBusy)));
         }
-        catch { return TimetableWriteOutcome.NotSaved; }
+        // The sentence says what to do; the computer's own report goes in the
+        // activity record (ruling 211.25A).
+        catch (Exception error)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, "the class dates could not be saved: " + error.Message,
+                               courseCode, sectionNumber);
+            return TimetableWriteOutcome.NotSaved;
+        }
     }
 
     /// <summary>

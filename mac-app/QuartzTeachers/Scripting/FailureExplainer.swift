@@ -41,9 +41,6 @@ struct FailureExplainer {
         if let refusal = sectionDeployRefusal(in: output) {
             return refusal.sentence
         }
-        if let reason = vaultLinkExplanation(in: output) {
-            return reason
-        }
         if let reason = folderCopyDidNotFinishExplanation(in: output) {
             return reason
         }
@@ -372,9 +369,19 @@ struct FailureExplainer {
         if let cannotTell = cannotTellExplanation(in: output) {
             return cannotTell
         }
-        let marker: String = "is kept for reference, so it is never deployed"
+        // The second marker is the refusal for settings that could not be read
+        // (`referenceCourses.wording.cannotTellBecauseUnreadable`, ruling
+        // 211.25D): one line that says what to do, lifted the same way.
+        let markers: [String] = [
+            "is kept for reference, so it is never deployed",
+            "so it could not tell whether the course is kept for reference",
+        ]
         for line in output.split(separator: "\n", omittingEmptySubsequences: true) {
-            guard line.contains(marker) else {
+            var isARefusal: Bool = false
+            for marker in markers where line.contains(marker) {
+                isARefusal = true
+            }
+            guard isARefusal else {
                 continue
             }
             var sentence: String = String(line).trimmingCharacters(in: .whitespaces)
@@ -455,29 +462,6 @@ struct FailureExplainer {
                  + "Check that it is inside your home folder — on your Desktop or in "
                  + "Documents, for example — and not on an external drive or in a "
                  + "shared location, then try again."
-        }
-        return nil
-    }
-
-    /// A link (junction or symlink) inside the TEACHER's own course folder
-    /// that Windows refuses to traverse.
-    ///
-    /// This output can never appear on macOS — it is a Windows error, from a
-    /// Windows filesystem — and the mapping is here anyway so that the two
-    /// apps' explainers stay the same list of troubles rather than growing a
-    /// platform switch for a handful of lines. See the contract's note on the
-    /// case; the alternative, a `platform` field on every case, was rejected.
-    ///
-    /// The trouble itself is the teacher's to fix: the toolchain creates no
-    /// links of its own on Windows any more, so a link inside a course folder
-    /// is one they made — commonly the Obsidian trick of sharing a single
-    /// Media folder across several vaults. Left unexplained, the raw OSError
-    /// reads as Plantoir crashing.
-    static func vaultLinkExplanation(in output: String) -> String? {
-        if output.contains("untrusted mount point") {
-            return "Part of this course folder is a link to another folder, and Windows won't let "
-                 + "the website builder follow it. Replace the link with the real folder (the "
-                 + "details above name which one), then try again."
         }
         return nil
     }

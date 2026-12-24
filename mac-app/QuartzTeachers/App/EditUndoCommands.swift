@@ -1182,7 +1182,7 @@ nonisolated enum EditUndoWording {
     static let earlierChangesGone: String = "Earlier changes can no longer be undone. To get an earlier version back, restore the course from a backup."
 
     /// `undo.wording.renameCourseObsidianDidNotCloseTitle`.
-    static let obsidianDidNotCloseTitle: String = "Obsidian didn’t close"
+    static let obsidianDidNotCloseTitle: String = "Obsidian didn’t close."
 
     // MARK: - Functions
 

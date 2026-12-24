@@ -306,7 +306,12 @@ public static class ReferenceCourse
         ["staysAsItIs"] = "{course} is kept for reference, so it stays as it is.",
         ["couldNotSetSchoolYear"] = "{course}'s school year could not be saved. Try again in a moment.",
         ["cannotTellHeadline"] = "Plantoir cannot tell whether {course} is kept for reference",
-        ["cannotTellBecauseUnreadable"] = "its settings file could not be read",
+        ["cannotTellBecauseUnreadable"] =
+            "Plantoir could not read {course}’s settings, so it could not tell whether the course is kept for reference. Nothing was deployed. Open Course Settings and check them.",
+        ["cannotTellBecauseUnreadableToChange"] =
+            "Plantoir could not read {course}’s settings, so it could not tell whether the course is kept for reference. Open Course Settings and check them.",
+        ["cannotTellBecauseUnreadableToShare"] =
+            "Plantoir could not read {course}’s settings, so it could not tell whether the course is kept for reference. Nothing was shared. Open Course Settings and check them.",
         ["cannotTellBecauseOddValue"] = "its settings say something other than true or false",
         ["pagesAreLocked"] = "Plantoir keeps this course's pages locked, so they stay as they were.",
         ["obsidianOpensThemForReading"] =

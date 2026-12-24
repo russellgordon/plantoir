@@ -3275,7 +3275,7 @@ public sealed partial class SectionDetailView : UserControl
             {
                 await ShowDialogSafelyAsync(new ContentDialog
                 {
-                    Title = "This section can't be deployed",
+                    Title = AlertTitles.SectionNotDeployed,
                     Content = ReferenceCourse.RefusalSentence(kept),
                     CloseButtonText = "OK",
                 });
@@ -3301,7 +3301,7 @@ public sealed partial class SectionDetailView : UserControl
             {
                 await ShowDialogSafelyAsync(new ContentDialog
                 {
-                    Title = "This section can't be deployed yet",
+                    Title = AlertTitles.SectionNotDeployedYet,
                     Content = SavedSettings.CouldNotBeReadToDeploy(_course.Code),
                     CloseButtonText = "OK",
                 });
@@ -3333,7 +3333,7 @@ public sealed partial class SectionDetailView : UserControl
                 // A folder's is put right in the course's own settings.
                 await ShowDialogSafelyAsync(new ContentDialog
                 {
-                    Title = "This section can't be deployed yet",
+                    Title = AlertTitles.SectionNotDeployedYet,
                     Content = problem,
                     CloseButtonText = "OK",
                     DefaultButton = ContentDialogButton.Close,

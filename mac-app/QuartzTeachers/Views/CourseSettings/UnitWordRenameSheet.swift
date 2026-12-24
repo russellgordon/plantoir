@@ -35,6 +35,11 @@ struct UnitWordRenameSheet: View {
     @State var survey: UnitWordSurvey? = nil
     @State var interruptedTarget: String? = nil
     @State var failure: String? = nil
+
+    /// The rename that changed nothing because a place could not be written
+    /// to: said in the system's alert over this sheet.
+    @State var stoppedChange: StoppedChange? = nil
+
     @State var isRenaming: Bool = false
 
     // MARK: - Computed properties
@@ -164,6 +169,13 @@ struct UnitWordRenameSheet: View {
         .sheetTitle(UnitWordRenameWording.sheetTitle(for: currentWord))
         .frame(width: 460)
         .interactiveDismissDisabled(isRenaming)
+        .stoppedChangeAlert(stoppedChange, leave: {
+            dismiss()
+        }, tryAgain: {
+            Task { @MainActor in
+                await performRename()
+            }
+        })
         .task {
             await lookOverTheCourse()
         }
@@ -217,6 +229,7 @@ struct UnitWordRenameSheet: View {
             return
         }
         failure = nil
+        stoppedChange = nil
         if let busy = UnitWordRenameSheet.busyProblem(
             courseCode: course.code, displayCode: course.displayCode, workingFolderPath: workingFolderPath
         ) {
@@ -290,6 +303,11 @@ struct UnitWordRenameSheet: View {
             // it. A refused step changed nothing.
             var changedTheCourse: Bool = false
             if let problem = error as? UnitWordRenameProblem {
+                if problem.theFolderCouldNotBeWritten {
+                    // Nothing changed, so what the sheet shows still holds.
+                    stoppedChange = StoppedChange.unitWordNotRenamed()
+                    return
+                }
                 changedTheCourse = problem.changedTheCourse
             }
             if changedTheCourse {

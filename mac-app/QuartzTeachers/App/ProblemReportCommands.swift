@@ -99,8 +99,8 @@ enum ProblemReportPresenter {
 
     /// Ruled words (#1084, Round 31; `problemReportDialog.wording`).
     static let helpTitle: String = "Send a report about a problem"
-    static let quitUnexpectedlyTitle: String = "Plantoir quit unexpectedly"
-    static let forcedToQuitTitle: String = "Plantoir was forced to quit"
+    static let quitUnexpectedlyTitle: String = "Plantoir quit unexpectedly."
+    static let forcedToQuitTitle: String = "Plantoir was forced to quit."
     static let saveReportButton: String = "Save Report…"
     static let cancelButton: String = "Cancel"
     static let notNowButton: String = "Not Now"
@@ -115,9 +115,10 @@ enum ProblemReportPresenter {
 
         Save the report first. Plantoir will then help you send it.
         """
-    static let savedTitle: String = "Your report is saved"
+    static let savedTitle: String = "Your report is saved."
     /// Windows' words too (ruling 220.16; `shared-rules.json` → `problemMessages`).
     static let nothingToReportYetTitle: String = "Nothing to report yet"
+    static let couldNotBeSavedTitle: String = "The report could not be saved."
     static let doneButton: String = "Done"
     static let showInFinderButton: String = "Show in Finder"
 
@@ -362,7 +363,7 @@ enum ProblemReportPresenter {
     static func showCouldNotSave() {
         let alert: NSAlert = NSAlert()
         alert.wearLook(of: .reportCouldNotBeSaved)
-        alert.messageText = "The report could not be saved"
+        alert.messageText = couldNotBeSavedTitle
         alert.informativeText = """
             Nothing was written. Try saving it somewhere else — your Desktop is \
             usually a safe choice.

@@ -38,7 +38,7 @@ nonisolated enum SharedMediaWording {
     static let copyDidNotMatch: String =
         "The copy of \"{PATH}\" did not match the original, so no backup was saved. Try again."
     static let tooManyEntries: String =
-        "The course's Media folder holds more than {COUNT} files and folders, so no backup was saved."
+        "The course’s Media folder holds more than {COUNT} files and folders, so no backup was saved. Move what you no longer need out of Media, then try again."
     static let couldNotSave: String =
         "The backup could not be saved. Try again."
     /// Back Up Now's own alert, for the plain failure only
@@ -55,7 +55,7 @@ nonisolated enum SharedMediaWording {
     static let backupDidNotReadBack: String =
         "The backup was not complete when it was checked, so no backup was saved. Try again."
     static let restoreFolderUnreadable: String =
-        "A folder the restore needs could not be opened, so nothing was changed."
+        "A folder the restore needs could not be opened, so nothing was changed. Wait for the working folder to finish syncing, then try again."
     static let couldNotMakeAFolder: String =
         "The restore could not make the folder \"{PATH}\", so nothing was changed."
     static let listUnreadable: String =
@@ -104,6 +104,12 @@ nonisolated enum SharedMediaWording {
             return (code: code, when: whenNotRead)
         }
         return (code: listed.courseCode, when: listed.whenDescription)
+    }
+
+    /// How a sentence names a backup: by its course and when it was made, as
+    /// the Backups list shows them, never by its file (ruling 211.23).
+    static func theBackup(_ fileName: String) -> String {
+        return withBackup("the backup of {CODE} made {WHEN}", fileName)
     }
 
     static func withPath(_ template: String, _ path: String) -> String {

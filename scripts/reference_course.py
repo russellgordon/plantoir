@@ -278,20 +278,28 @@ def display_code(course_dir) -> str:
     return f"{recorded.strip()} {number}"
 
 
-def why_cannot_tell(course_dir) -> str:
+def cannot_tell_lines(course_dir, course: str, nothing: str) -> list:
     """
-    WHICH of the two reasons, so the sentence a teacher reads is true.
+    The lines a deploy or a share prints when it cannot tell, WHICH of the two
+    reasons said truly: settings that cannot be read (ruling 211.25D: what to
+    do, on one line), or a file that opened perfectly well and says `1`.
 
-    `deploy.py` printed "its settings file could not be read" for every cause,
-    including a file that opened perfectly well and simply said `1`.
+    `nothing` is what did not happen: "Nothing was deployed." or
+    "Nothing was shared.".
     """
     path = Path(course_dir) / _CONFIG_NAME
     try:
         with open(path, "r", encoding="utf-8-sig") as handle:
             handle.read()
     except OSError:
-        return "its settings file could not be read"
-    return "its settings say something other than true or false"
+        return [
+            f"❌ Plantoir could not read {course}’s settings, so it could not tell whether the course is "
+            f"kept for reference. {nothing} Open Course Settings and check them."
+        ]
+    return [
+        f"❌ Plantoir cannot tell whether {course} is kept for reference —",
+        f"   its settings say something other than true or false. {nothing}",
+    ]
 
 
 def refusal_sentence(course: str) -> str:

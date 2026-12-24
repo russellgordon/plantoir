@@ -77,10 +77,11 @@ nonisolated enum CopyPageWording {
         return "Saving a copy of \(course) first…"
     }
 
-    /// Names the backup as `BackupItem.nameAsShown` gives it (785b-5a-2).
+    /// Names the backup by when it was made, as the Backups list shows it
+    /// (ruling 211.23).
     static func theBackupTaken(course: String, named fileName: String) -> String {
-        let named: String = BackupItem.nameAsShown(fileName)
-        return "A copy of \(course) from before this is saved as \(named)."
+        let madeWhen: String = SharedMediaWording.shownInBackups(fileName).when
+        return "A copy of \(course) from before this is saved as the backup of \(course) made \(madeWhen)."
     }
 
     static func copiedInto(pages: Int, course: String, folder: String) -> String {

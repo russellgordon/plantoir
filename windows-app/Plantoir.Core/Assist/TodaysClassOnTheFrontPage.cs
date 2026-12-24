@@ -79,7 +79,7 @@ public static class TodaysClassOnTheFrontPage
     // version was kept beside the page.
 
     /// <summary><c>wording.anotherChangeTitle</c>.</summary>
-    public static string AnotherChangeTitle(ClassNoun noun) => $"Another change reached the front page as today’s {Noun(noun)} was added";
+    public static string AnotherChangeTitle(ClassNoun noun) => $"Another change reached the front page as today’s {Noun(noun)} was added.";
 
     /// <summary><c>wording.anotherChange</c>.</summary>
     public static string AnotherChange(string @class) => $"The front page now shows {@class}. Open it in Obsidian to check it.";

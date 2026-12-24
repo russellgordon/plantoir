@@ -328,14 +328,14 @@ public sealed partial class SidebarPane
         switch (ReferenceCourseUpkeep.SetSchoolYearJudged(course, ChosenYear(picker), Workspace.Courses, Today))
         {
             case SettingWriteResult.Refused refused:
-                await ShowError("The school year was not changed", refused.Sentence);
+                await ShowError(AlertTitles.SchoolYearNotChanged, refused.Sentence);
                 return;
             case SettingWriteResult.CouldNotFinish couldNotFinish:
                 // Stopped part way and not finished (#899 W8c-1b): the one
                 // alert, once the year dialog above has closed.
                 SettingPutBackAnswer answer = await SettingPutBackAlert.AskAsync(couldNotFinish.Offer, ShowDialogSafelyAsync);
                 if (SettingPutBack.AnswerForTheSchoolYear(answer, couldNotFinish.Offer, course) is { } stillNot)
-                    await ShowError("The school year was not changed", stillNot);
+                    await ShowError(AlertTitles.SchoolYearNotChanged, stillNot);
                 break;
         }
         Workspace.Reload();
@@ -510,7 +510,7 @@ public sealed partial class SidebarPane
         if (TheFolderMovedUnderThisConfirmation(askedIn))
         {
             // The window is on another folder now, so the dialog does not come back to say it.
-            if (failure is not null) await ShowError("No copy was made", failure);
+            if (failure is not null) await ShowError(AlertTitles.NoCopyMade, failure);
             return null;
         }
         Workspace.Reload();
@@ -518,7 +518,7 @@ public sealed partial class SidebarPane
         if (made is not null) Workspace.Selection = new SidebarSelection.CourseItem(made.FolderName);
         if (failure is null) return null;
         if (answer is ReferenceReplacer.Answer.Replace) return failure;
-        await ShowError("No copy was made", failure);
+        await ShowError(AlertTitles.NoCopyMade, failure);
         return null;
     }
 
