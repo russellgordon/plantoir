@@ -38,6 +38,8 @@ Plantoir puts four things together, with hyphens between them:
 
 Together they make `mcv4u-s1-2026-quillfeather`. On Netlify the website's address ends in `netlify.app`. On Cloudflare Pages it ends in `pages.dev`.
 
+On Cloudflare Pages, a section can get a second website in the same calendar year when you roll it over. Its name then ends with a short word you choose, such as **mcv4u-s1-2026-quillfeather-fall**.
+
 ## The surname question
 
 The first time a new website is being named, a sheet titled {{control:teacherSurnameSheetTitle}} opens.

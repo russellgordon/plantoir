@@ -1415,12 +1415,12 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
         guard tidied.hasPrefix(opening) else {
             return nil
         }
-        var word: String = String(tidied.dropFirst(opening.count))
-        // "Please" is courtesy, never the word.
-        if word.hasSuffix(" please") {
-            word = String(word.dropLast(" please".count))
+        let spacesAndCommas: CharacterSet = CharacterSet(charactersIn: " ,")
+        var word: String = String(tidied.dropFirst(opening.count)).trimmingCharacters(in: spacesAndCommas)
+        // "Please" is courtesy, never the word, with a space before it or not.
+        if word == "please" || word.hasSuffix(" please") || word.hasSuffix(",please") {
+            word = String(word.dropLast("please".count)).trimmingCharacters(in: spacesAndCommas)
         }
-        word = word.trimmingCharacters(in: CharacterSet(charactersIn: " ,"))
         var arguments: [String: String] = ["rollover": "yes", "website": "new"]
         if !word.isEmpty {
             arguments[RollOverAddressWord.argument] = word

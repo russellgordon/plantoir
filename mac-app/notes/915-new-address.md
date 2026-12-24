@@ -35,11 +35,12 @@ Not run. Deploy a section; set its record aside as a rollover does; leave `secti
 - Cloudflare may give a project a `pages.dev` address with extra letters when the name is taken by another account: the address shown is then not exact.
 - A custom domain that is kept: "Students will open ...pages.dev" shows the website's own address, before the next step asks about the domain.
 
-## Questions for Russell
-1. The assistants' way of asking has no approved words. Built from existing sentences: "A short word to tell the new website from the old one." / "Say “roll this section over onto a new website, fall”." / "I have not changed which website this section deploys to — deploying it will still go to the old website. Ask me to roll it over again if you would like to choose."
-2. When "fall" is taken, the assistants' example is the next of winter, spring, summer, fall2. All right?
+## Ruled since (ruling 209, 2026-12-24)
+- 209.5, the assistants' reply when a word is needed and none usable was given: the three sentences now in `rolloverNeedsAWord`, `rolloverSayTheWord` and `rolloverUntilAWordIsChosen`.
+- 209.6, Help: the second website, in "What the name is made from" of `help/pages/site-address.md`.
 
-Help's page on a section's address says nothing about the word yet; the owner settles its sentence. Nothing was added.
+## Questions for Russell
+The assistants' reply when the word is already used, as built and not ruled: "This section already has a website with that word. Choose another." / "Say “roll this section over onto a new website, winter”." / "I have not changed which website this section deploys to — deploying it will still go to the old website. Ask me to roll it over again if you would like to choose." The example is the next unused one of fall, winter, spring, summer, fall2.
 
 ## Proof
 Python: the new class seen red without the `deploy.py` change (four of six), then green. Mac: the listed classes green on this Mac; the first Mac tests were written after the code and were not seen red, so `vm-tools/guest/mac-915-mustfail.json` is owed a run; the tests for the review's findings were seen red first (2026-12-24, 06:07), the reference copy's and the kept waiting word's excepted, which pin what already held. The sheet was drawn in a test and looked at in three states; that caught a one-button radio group losing its grey line, which `fixedSize` in `rollOverChoices` puts right.
@@ -58,3 +59,9 @@ Review: `vm-tools/briefs/2026-12-24-review-915.md`. All in `shared-rules.json` u
 - `...addressWord.settledCases`: one row more, a letter and a separate accent (both dropped).
 - `savingSettings.refusedEntry.boxes`: "Roll Over: the short word for a new address".
 - `contracts/README.md`: four facts, 9 cases.
+
+Changed again for ruling 209.5 and the ",please" fault:
+
+- `assist-wording.json`: `rolloverNeedsAWord`, `rolloverSayTheWord` (both fill `{example}`), `rolloverUntilAWordIsChosen` (new). `rolloverWebsiteNotDecided` stays for its other uses and for the used-word reply.
+- `...addressWord.assistants`: the reply with no usable word is those three; the used-word reply is unchanged.
+- `...addressWord.saidCases`: two rows more, ",please" (no word) and ",fall,please" ("fall"), with no space after the comma.

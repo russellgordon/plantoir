@@ -773,6 +773,19 @@ nonisolated enum AssistWording {
         "I have not changed which website this section deploys to — deploying it will still "
         + "go to the old website. Ask me to roll it over again if you would like to choose."
 
+    /// The reply when a new address needs a word and none that can be used was
+    /// given (#915, ruling 209.5): this and the next two, a paragraph each.
+    static func rolloverNeedsAWord(example: String) -> String {
+        return "The new website needs a short word to tell it from the old one, such as “\(example)”."
+    }
+
+    static func rolloverSayTheWord(example: String) -> String {
+        return "To choose it, say “\(AssistCardCommand.rollOverOntoANewWebsite), \(example)”."
+    }
+
+    static let rolloverUntilAWordIsChosen: String =
+        "Until then, this section still deploys to the old website."
+
     /// A destination that could not be released, so the section is still
     /// pinned to it.
     ///
