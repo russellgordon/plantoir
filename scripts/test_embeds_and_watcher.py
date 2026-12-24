@@ -161,7 +161,7 @@ class VideoEmbedSizeTests(OneFilePatch):
         # it is in scripts/check_video_rules_against_the_site.py.
         text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
         self.assertEqual(text.count("const plantoirVideoLabel = "), 1)
-        self.assertIn('<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp)}"${sized} controls>', text)
+        self.assertIn('<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp, anchor)}"${sized} controls>', text)
         self.assertIn('<video controls src="${node.url}" aria-label="${plantoirVideoLabel(node.alt, node.url)}"${sized}>', text)
 
     def test_a_sound_file_and_a_pdf_are_named_by_the_videos_own_rule(self):
@@ -169,8 +169,8 @@ class VideoEmbedSizeTests(OneFilePatch):
         # by its title. What a screen reader is given for each way of typing it
         # is in scripts/check_video_rules_against_the_site.py.
         text, _, _ = self.patched(build_site.patch_video_embed_size, STOCK_OFM)
-        self.assertIn('<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, false)}" controls></audio>', text)
-        self.assertIn('<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, false)}"></iframe>', text)
+        self.assertIn('<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, anchor)}" controls></audio>', text)
+        self.assertIn('<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, anchor)}"></iframe>', text)
         self.assertNotIn('<audio src="${url}" controls>', text)
         self.assertNotIn('class="pdf"></iframe>', text)
 

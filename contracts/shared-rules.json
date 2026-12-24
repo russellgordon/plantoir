@@ -49098,7 +49098,7 @@
     ]
   },
   "videoEmbeds": {
-    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
+    "rule": "A YouTube or Vimeo address written in the picture form, ![words](address), becomes the video's player on the class site. The address is the one the video site's Share button gives; the words in the brackets become the player's title, read out by a screen reader. An address at YouTube or at vimeo.com that is not one video (a channel, a mistyped address, a showcase, a profile) stays the picture it always was, and the build prints that site's sentence of notes.notAVideo; a playlist is a player. A video file of the teacher's own, in either form, is named for a screen reader (aria-label) by the words typed, without a width, or by the file's name when none were typed. A sound file or a PDF of the teacher's own shown on a page (![[name.mp3|words]], ![[name.pdf|words]]) is named the same way, a size left out of the name though it changes nothing, the sound player by aria-label and the PDF's frame by title; nothing else about either changes, so the page looks the same. Every other picture, every link, and a player pasted as <iframe> code are left exactly as before.",
     "rulings": [
       "Russell, 2026-12-24 (ruling 209): a YouTube address that is not a video says so as Vimeo's does (209.22); a number alone in a picture's brackets is a width (209.21); of a video file of the teacher's own, \"A screen reader hears the words you typed. If you typed none, it hears the file’s name.\" (209.24L)",
       "Russell, 2026-12-24 (ruling 213.12, #1168): sound files and PDFs on a page, \"The same as for a video: the words you typed, or the file’s name.\"",
@@ -49725,6 +49725,87 @@
             "label": "Unit 1, Day 4"
           }
         }
+      },
+      {
+        "name": "a size typed on a PDF is not part of its name, so the file's name is heard",
+        "page": "![[handout.pdf|300]]",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a size typed after a PDF's words is not part of its name",
+        "page": "![[handout.pdf|The handout|400x300]]",
+        "expect": {
+          "pdf": {
+            "label": "The handout"
+          }
+        }
+      },
+      {
+        "name": "a size typed on a sound file is not part of its name",
+        "page": "![[dialogue.mp3|300]]",
+        "expect": {
+          "sound": {
+            "label": "dialogue.mp3"
+          }
+        }
+      },
+      {
+        "name": "a size typed after a sound file's words is not part of its name",
+        "page": "![[dialogue.mp3|At the market|300]]",
+        "expect": {
+          "sound": {
+            "label": "At the market"
+          }
+        }
+      },
+      {
+        "name": "a PDF shown at a page, with no words typed, is named by the file's name",
+        "page": "![[Media/handout.pdf#page=3]]",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a PDF shown at a page is named by the words typed",
+        "page": "![[handout.pdf#page=3|The third page]]",
+        "expect": {
+          "pdf": {
+            "label": "The third page"
+          }
+        }
+      },
+      {
+        "name": "the same in a table, with no words typed",
+        "page": "| Cell |\n|---|\n| ![[handout.pdf#page=3]] |\n",
+        "expect": {
+          "pdf": {
+            "label": "handout.pdf"
+          }
+        }
+      },
+      {
+        "name": "a sound file started part way, with no words typed, is named by the file's name",
+        "page": "![[Media/dialogue.mp3#t=30]]",
+        "expect": {
+          "sound": {
+            "label": "dialogue.mp3"
+          }
+        }
+      },
+      {
+        "name": "a video started part way, with no words typed, is named by the file's name",
+        "page": "![[clip.mp4#t=30]]",
+        "expect": {
+          "video": {
+            "label": "clip.mp4"
+          }
+        }
       }
     ],
     "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whose notAVideo sentence was printed, youtube or vimeo, or false for none; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `video` the one <video> of a file of the teacher's own, and what a screen reader hears for it; `sound` the one <audio> and `pdf` the one <iframe> of such a file, and the same (aria-label, title); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
@@ -49734,8 +49815,7 @@
       "A whole Vimeo showcase is not made a player (one video inside it is): its embed address could not be verified (2026-11-13). It stays a picture, with the note.",
       "A video its owner limited to specific domains plays only on the domains listed; the class site's address must be one of them.",
       "Videos need the internet and do not print.",
-      "A playlist's index= is dropped: the player starts at the video named, or at the playlist's first.",
-      "A sound file and a PDF have no size to type, so a number after the bar (![[name.pdf|300]]) is part of the words and is heard. Not ruled on."
+      "A playlist's index= is dropped: the player starts at the video named, or at the playlist's first."
     ],
     "rejected": [
       "A tap before a player loads (a card with the video's title and a Play button): offered on #692 and not chosen.",

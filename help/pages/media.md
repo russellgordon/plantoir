@@ -45,6 +45,7 @@ alt: A page in Obsidian showing a picture that is kept in the Media folder, with
 - `![description](Media/name.png)` shows the picture and carries a description of it.
 - `![[name.pdf]]` shows a PDF in a frame on the page.
 - `[[name.pdf|words]]` is a link to the PDF. Students see the words.
+- `![[name.mp3]]` shows a player for a sound file.
 - `![[clip.mp4]]` shows a video file of your own.
 - `![[clip.mp4|400]]` shows the video at a width, here 400 points.
 

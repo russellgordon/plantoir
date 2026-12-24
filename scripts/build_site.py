@@ -8114,8 +8114,12 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
     size, or the file's name when none were typed. Quartz named neither.
 
     #1168 (ruling 213.12): the same namer names a sound file's player
-    (`aria-label`) and a PDF's frame (`title`, the name an iframe has). Neither
-    has a size to type, so a number after the bar is one of the words.
+    (`aria-label`) and a PDF's frame (`title`, the name an iframe has). A size
+    typed on either changes nothing and is not part of the name. Quartz copies
+    what follows a "#" (`![[b.pdf#page=3]]`) into the words when none are
+    typed, so words that are only that are none. Quartz has slugged it by
+    then for every file but a ".pdf" ("t=30" is "t30"), so the words are put
+    through its own splitAnchor before they are compared.
     """
     return _replace_in_quartz_file(
         ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
@@ -8125,13 +8129,11 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
 
 // Plantoir (#940, #1168): what a screen reader calls a video, a sound file or
 // a PDF of the teacher's own, safe inside a double-quoted attribute. The words
-// typed, without a size where the file takes one (a video), or the file's name
-// when there are none.
-const plantoirVideoLabel = (typed: string | null | undefined, file: string, takesASize = true): string => {
-  let label = (typed ?? "").trim()
-  if (takesASize) {
-    label = label.replace(/(?:^|\|)\s*\d+(?:x\d+)?\s*$/, "").trim()
-  }
+// typed, without a size, or the file's name when there are none. Quartz copies
+// what follows a "#" into the words when none are typed: that is none.
+const plantoirVideoLabel = (typed: string | null | undefined, file: string, anchor = ""): string => {
+  const words = splitAnchor(`${file}#${typed ?? ""}`)[1] === anchor ? "" : (typed ?? "")
+  let label = words.replace(/(?:^|\|)\s*\d+(?:x\d+)?\s*$/, "").trim()
   if (label === "") {
     label = file.slice(file.lastIndexOf("/") + 1)
     try {
@@ -8159,7 +8161,7 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string, take
                       : ""
                     return {
                       type: "html",
-                      value: `<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp)}"${sized} controls></video>`,
+                      value: `<video src="${url}" aria-label="${plantoirVideoLabel(alias, fp, anchor)}"${sized} controls></video>`,
                     }
 '''),
          ('''                const newNode: Html = {
@@ -8179,9 +8181,9 @@ const plantoirVideoLabel = (typed: string | null | undefined, file: string, take
                 }
 '''),
          ('value: `<audio src="${url}" controls></audio>`',
-          'value: `<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, false)}" controls></audio>`'),
+          'value: `<audio src="${url}" aria-label="${plantoirVideoLabel(alias, fp, anchor)}" controls></audio>`'),
          ('value: `<iframe src="${url}" class="pdf"></iframe>`',
-          'value: `<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, false)}"></iframe>`')),
+          'value: `<iframe src="${url}" class="pdf" title="${plantoirVideoLabel(alias, fp, anchor)}"></iframe>`')),
         "a video of the teacher's own keeps the full width whatever size is typed, and videos, sound files and PDFs have no name for a screen reader")
 
 
