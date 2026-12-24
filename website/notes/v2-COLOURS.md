@@ -140,3 +140,11 @@ goes from 6.0 to 10.1 to 1"; "contrast on the page 6.9 to 1").
 - `website/test_update_feed.py`: its feed class does not start in a fresh
   worktree (`mac-app/Vendor/Sparkle/bin/generate_appcast` is fetched, not
   committed); nothing to do with colour.
+
+## 6. Done by the reviewer, 2026-12-24
+
+- `website/layout/base.html`: the light `theme-color` is `#FCFDFB`; the card's
+  alt text says "on a near-white background".
+- `RELEASING.md` ("Brand images") and the palette comment in
+  `scripts/brand_images.py` name the new two greens, and say the mark and its
+  tile keep the app icon's own colours.

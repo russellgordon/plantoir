@@ -55,7 +55,8 @@ FAVICON_DIR = REPO / "support" / "favicon"
 # website/assets/style.css (:root), as ruled on #840 (2026-11-13: the share
 # card matches the site's new light colours). If you change one there, change
 # it here. The two greens are NOT interchangeable:
-# --green-deep is the wordmark, --green is the rule, the link and the mark.
+# --green-deep is the wordmark, --green is the rule and the link. The mark
+# and its tile are the app icon's own colours (below), not the site's.
 # ---------------------------------------------------------------------------
 
 PAPER = (0xFC, 0xFD, 0xFB)        # --paper       card + banner background

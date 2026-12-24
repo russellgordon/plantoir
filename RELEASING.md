@@ -1327,8 +1327,9 @@ Two things worth knowing about the card in particular:
   card can keep appearing in link previews for a while after deploy.
 
 The two greens are not interchangeable and both appear on the card:
-`--green-deep` (#2D6620) sets the wordmark, `--green` (#3E8C26) sets the
-rule, the link, and the mark itself. The mark reads #3E8D26 rather than
+`--green-deep` (#0F4A27) sets the wordmark, `--green` (#1F7A3A) sets the
+rule and the link. The mark keeps the app icon's own green, on the icon's
+own cream tile, not the site's palette. It reads #3E8D26 rather than
 the pure green in `icon.json` because the layer's translucency blends it
 into the background — a rendering behaviour that cannot be recovered
 from the JSON, so it is pinned as a constant in the script.
