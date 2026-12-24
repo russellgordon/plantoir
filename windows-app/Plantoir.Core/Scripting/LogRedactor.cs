@@ -52,12 +52,12 @@ public static class LogRedactor
         // A labelled value runs to the next space, through every field of a
         // JSON line written with no spaces: `token={"id":"1","value":"abc"}`
         // goes whole. Do not stop it at the next field; that kept the value.
-        new("basicAuthHeader", @"(?i)(\bAuthorization[""']?\s*[:=]\s*[""']?\s*Basic\s+)(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Basic\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "$1" + RemovedToken),
-        new("bearerHeader", @"(?i)\bBearer\s+(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Basic\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "Bearer " + RemovedToken),
-        new("labelledSecret", @"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s*)(?>(?:[""'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*[:=]?\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "$1" + RemovedToken),
+        new("basicAuthHeader", @"(?i)(\bAuthorization[""']?\s*[:=]\s*(?:[""']\s*)?Basic\s+)(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Basic\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "$1" + RemovedToken),
+        new("bearerHeader", @"(?i)\bBearer\s+(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Basic\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "Bearer " + RemovedToken),
+        new("labelledSecret", @"(?i)\b(\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s*)(?>(?:[""'][ \t]*)?(?:Basic\s+)*)(?!\[removed: )(?![{\[(""']*(?:Bearer\s+\S|Authorization[""']?\s*[:=]|\w*(?:token|secret|password|api[_\-]?key)[""']?\s*[=:]\s+\S|--account[=\s]\s*(?:[A-Za-z0-9]{16}|\[removed: account id\])|account\s*id\s*(?:[:=]\s*)?(?:[A-Za-z0-9]{16}|\[removed: account id\])))\S+", "$1" + RemovedToken),
         new("netlifyToken", @"\bnfp_[A-Za-z0-9]{8,}", RemovedToken),
         new("accountFlag", @"(?i)(--account[=\s]\s*)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
-        new("accountIdentifier", @"(?i)(account\s*id\s*[:=]?\s*)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
+        new("accountIdentifier", @"(?i)(account\s*id\s*(?:[:=]\s*)?)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
         // #739: wrangler's "A request to the Cloudflare API (/accounts/<id>/pages/...) failed."
         new("accountPath", @"(?i)(/accounts/)[A-Za-z0-9]{16,}", "$1" + RemovedAccount),
         // curl's `-u name:password` and `--user name:password` (#853).
@@ -92,7 +92,9 @@ public static class LogRedactor
         string result = text;
         foreach (var rule in rulesInOrder)
         {
-            result = Regex.Replace(result, rule.Pattern, rule.Replacement);
+            // CultureInvariant: `(?i)` otherwise reads case by this computer's
+            // language, and a Turkish Windows would miss `API_KEY`.
+            result = Regex.Replace(result, rule.Pattern, rule.Replacement, RegexOptions.CultureInvariant);
         }
         result = RemovingLongSecrets(result);
         return result;
