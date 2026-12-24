@@ -88,6 +88,8 @@ public static class CourseSettingsWording
     public const string PrintingBlankName = "Name";
     public const string PrintingBlankDate = "Date";
     public const string PrintingBlankClassNumber = "Class #";
+    /// <summary>The same in a club, whose paper prints it too (#1031, ruling 221.15).</summary>
+    public const string PrintingBlankClassNumberForAMeeting = "Meeting #";
     public const string PrintingSchoolNameGoes = "School name prints";
     public const string PrintingCourseCodeGoes = "Course code prints";
     public const string PrintingTopLeft = "Top left";
@@ -113,11 +115,22 @@ public static class CourseSettingsWording
         _ => PrintingNotPrinted,
     };
 
-    /// <summary>The words for one blank (<see cref="CourseConfiguration.PrintBlankOrder"/>).</summary>
-    public static string PrintingBlank(string blank) => blank switch
+    /// <summary>
+    /// The words for one blank (<see cref="CourseConfiguration.PrintBlankOrder"/>)
+    /// in the course's own noun, as the build prints them on its pages
+    /// (<c>scripts/print_settings.py</c>).
+    /// </summary>
+    public static string PrintingBlank(string blank, ClassNoun noun) => blank switch
     {
         "name" => PrintingBlankName,
         "date" => PrintingBlankDate,
-        _ => PrintingBlankClassNumber,
+        _ => ClassPageSchemes.Say(noun, PrintingBlankClassNumber, PrintingBlankClassNumberForAMeeting),
     };
+
+    /// <summary>
+    /// The class form, for the one caller that does not pass the noun yet:
+    /// the switches in <c>CourseSettingsView.xaml.cs</c>. This overload goes
+    /// with that line (#1031; mac-app/notes/221-f-last-club-words.md).
+    /// </summary>
+    public static string PrintingBlank(string blank) => PrintingBlank(blank, ClassNoun.Class);
 }
