@@ -122,8 +122,8 @@ public sealed class SectionProblemsSourceTests
     {
         string view = View;
         string chrome = Body(view, "    private void RefreshChrome(");
-        Assert.Contains("Preview.Visibility = previewShown && !problemsShown ? Visibility.Visible : Visibility.Collapsed;", chrome);
-        Assert.Contains("BaseLayer.Visibility = problemsShown ? Visibility.Collapsed : Visibility.Visible;", chrome);
+        Assert.Contains("Preview.Visibility = previewShown && websiteShown ? Visibility.Visible : Visibility.Collapsed;", chrome);
+        Assert.Contains("BaseLayer.Visibility = websiteShown ? Visibility.Visible : Visibility.Collapsed;", chrome);
         Assert.Contains("ContentArea.Children.Add(_problemsView);", view);
         foreach (string signature in new[] { "    private void ShowTheProblems(", "    private void SectionTabs_SelectionChanged(", "    private void ShowTab(" })
         {

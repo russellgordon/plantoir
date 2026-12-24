@@ -58,6 +58,8 @@ public sealed class SectionCoverage
         internal Guid? RefreshToken { get; init; }
         /// <summary>The page that pressed: another window's page leaving, or stopping its own preview, settles nothing of this press's.</summary>
         internal Guid? RefreshOwner { get; init; }
+        /// <summary>The press's build has been let start (or somebody else's is making the map): until then a run that ends is an OLD one, and a page that leaves stops the press.</summary>
+        internal bool RefreshLaunched { get; init; }
         /// <summary>The build id the last walk for changes was for.</summary>
         internal string? WalkedFor { get; init; }
 
@@ -82,9 +84,16 @@ public sealed class SectionCoverage
         remove => _changed.Remove(value);
     }
 
-    /// <summary>Whether another program is building the course: a build or a deploy, never a preview only being served.</summary>
+    /// <summary>
+    /// Whether another program is building the course: a build or a deploy,
+    /// never a preview only being served. The WHOLE course, as Windows declines
+    /// one today; #868 brings the section's own rule, and this then takes the section.
+    /// </summary>
     internal Func<string, string, bool> AnotherProgramIsBuilding { get; init; } =
         (folder, courseCode) => WorkLease.WhatAnOutsideChangeMeets(folder, courseCode) == WorkLease.OutsideMeeting.ABuild;
+
+    /// <summary>The walk for changes; a test puts a slow one in its place.</summary>
+    internal Func<CoverageTab.Reading, string, CoverageChange> AskWhatChanged { get; init; } = ChangedSince;
 
     // ---- What the window asks ---------------------------------------------
 
@@ -129,11 +138,14 @@ public sealed class SectionCoverage
         var declared = course.Configuration.CurriculumFolders;
         var shared = course.Configuration.SharedFolders.ToList();
         var (hasCurriculum, changed) = await Task.Run(
-            () => (HasACurriculum(courseFolder, declared, shared), ChangedSince(reading, courseFolder)));
+            () => (HasACurriculum(courseFolder, declared, shared), WhatChanged(reading, courseFolder)));
         Change(key, entry =>
         {
             if (!_walks.TryGetValue(key, out long latest) || latest != walk) return (entry, null);
-            return (entry with { HasCurriculum = hasCurriculum, Changed = changed, WalkedFor = reading.Record?.BuildId }, null);
+            entry = entry with { HasCurriculum = hasCurriculum };
+            // A run that ended meanwhile may have put another map in place: this walk was for the earlier one.
+            if (entry.Reading?.Record?.BuildId != reading.Record?.BuildId) return (entry, null);
+            return (entry with { Changed = changed, WalkedFor = reading.Record?.BuildId }, null);
         });
     }
 
@@ -159,6 +171,13 @@ public sealed class SectionCoverage
     {
         var (withPages, letterFirst) = CurriculumFolderRule.FoldersWithPages(courseFolder, shared);
         return CurriculumFolderRule.Resolve(declared, shared, withPages, letterFirst).Mapped.Count > 0;
+    }
+
+    /// <summary>The walk's answer; one that failed cannot tell whether pages changed, and the tab says so.</summary>
+    private CoverageChange WhatChanged(CoverageTab.Reading reading, string courseFolder)
+    {
+        try { return AskWhatChanged(reading, courseFolder); }
+        catch (Exception) { return CoverageChange.Unknown; }
     }
 
     /// <summary>The one walk for changes (<see cref="BuildFreshness.ChangedSince"/>), asked of the MAP's own start.</summary>
@@ -188,10 +207,16 @@ public sealed class SectionCoverage
     /// that makes the map, so the press waits for it and starts none of its own.
     /// </param>
     /// <param name="waitForTheOldRun">Ends when the old run's own end has been reported, which may be after its stop: an event, never a delay.</param>
-    /// <param name="start">Starts the section's ordinary preview, and says whether a build began. It shows no refusal: it hands it back, and the tab says it.</param>
+    /// <param name="start">
+    /// Starts the section's ordinary preview, and says whether a build began. It
+    /// shows no refusal: it hands it back, and the tab says it. What it is
+    /// given is asked ONCE, straight before the launch and with no wait
+    /// between: false when the page left or the app is quitting meanwhile, and
+    /// then nothing may be launched.
+    /// </param>
     public async Task MakeAgainAsync(string folder, Course course, int section, Guid owner, bool previewIsRunning,
                                      Func<bool> aBuildIsRunning, Func<Task> stop, Func<Task> waitForTheOldRun,
-                                     Func<Task<CoverageStart>> start)
+                                     Func<Func<bool>, Task<CoverageStart>> start)
     {
         var key = SectionKey.For(folder, course.Code, section);
         if (Begin(key, owner, previewIsRunning) is not { } token) return;
@@ -203,9 +228,14 @@ public sealed class SectionCoverage
                 await waitForTheOldRun();
             }
             if (!MayStart(key, token)) return;
-            if (aBuildIsRunning()) return;
-            var started = await start();
-            if (!started.Began) EndWithNoBuild(key, token, started.Refusal);
+            if (aBuildIsRunning())
+            {
+                MayLaunch(key, token);
+                return;
+            }
+            var started = await start(() => MayLaunch(key, token));
+            if (started.Began) MayLaunch(key, token);
+            else EndWithNoBuild(key, token, started.Refusal);
         }
         catch
         {
@@ -229,6 +259,7 @@ public sealed class SectionCoverage
                 RefreshFrom = entry.Reading?.Record?.BuildId,
                 RefreshToken = token,
                 RefreshOwner = owner,
+                RefreshLaunched = false,
                 RestartsThePreview = restartsThePreview,
                 ClickLine = null,
             }, "asked");
@@ -245,6 +276,18 @@ public sealed class SectionCoverage
             if (entry.Refresh.At != CoverageRefresh.Step.Starting || entry.RefreshToken != token) return (entry, null);
             may = true;
             return (entry with { Refresh = CoverageRefresh.Pending, RefreshFrom = entry.Reading?.Record?.BuildId }, null);
+        });
+        return may;
+    }
+
+    /// <summary>The press still holds, and from here its build counts as started.</summary>
+    private bool MayLaunch(SectionKey key, Guid token)
+    {
+        bool may = false;
+        Change(key, entry =>
+        {
+            may = entry.Refresh.At == CoverageRefresh.Step.Pending && entry.RefreshToken == token;
+            return (may ? entry with { RefreshLaunched = true } : entry, null);
         });
         return may;
     }
@@ -273,9 +316,9 @@ public sealed class SectionCoverage
     }
 
     private static bool IsWaitingForItsMap(Entry entry, Guid owner) =>
-        entry.Refresh.At == CoverageRefresh.Step.Pending && entry.RefreshOwner == owner;
+        entry.Refresh.At == CoverageRefresh.Step.Pending && entry.RefreshLaunched && entry.RefreshOwner == owner;
 
-    /// <summary>The section's page went away: its own press still waiting for the old preview to stop starts nothing.</summary>
+    /// <summary>The section's page went away: its own press, if its build has not been let start, starts nothing.</summary>
     public void AbandonRefresh(string folder, string courseCode, int section, Guid owner) =>
         Change(SectionKey.For(folder, courseCode, section),
                entry => entry.RefreshOwner == owner ? Abandoned(entry) : (entry, null));
@@ -289,7 +332,7 @@ public sealed class SectionCoverage
     }
 
     private static (Entry Entry, string? Said) Abandoned(Entry entry) =>
-        entry.Refresh.At == CoverageRefresh.Step.Starting
+        entry.Refresh.At == CoverageRefresh.Step.Starting || (entry.Refresh.At == CoverageRefresh.Step.Pending && !entry.RefreshLaunched)
             ? (entry with { Refresh = CoverageRefresh.DidNotFinish }, "leftBeforeItsBuild")
             : (entry, null);
 
@@ -308,7 +351,7 @@ public sealed class SectionCoverage
         if (madeAgain)
             // After an older "could not", a later build's map ends it without a word.
             return (entry with { Refresh = CoverageRefresh.None }, isPending ? "madeAgain" : null);
-        if (isPending && itsBuildIsPastTheMap)
+        if (isPending && entry.RefreshLaunched && itsBuildIsPastTheMap)
             return (entry with { Refresh = CoverageRefresh.DidNotFinish }, "didNotFinish");
         return (entry, null);
     }

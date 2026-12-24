@@ -590,7 +590,6 @@ internal static class NamedGapLedger
     // brought, each owned by the open `windows` issue that builds it later in
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
-    private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0: its rules, words and press are in Core (CoverageTab.cs, SectionCoverage.cs), and the tab itself, whose appearing this line records, is not drawn yet";
     private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
@@ -643,8 +642,6 @@ internal static class NamedGapLedger
         // #799's "site built again before deploying" went when #799 landed).
         // 790a (2026-11-13): Plan a Unit's third button arrived with the mac's #783.
         Owed(PlanAUnitButtons, 884, V200, Reason884, "copilot"),
-        Owed(ActivityTrailEvents, 811, V200, Reason811,
-             "looked at a section's curriculum coverage"),
 
         // ---- step 0: assist-wording.json → wording. #828's
         // deployRefusedWhileItsSectionIsBeingBuilt and #854's two sentences

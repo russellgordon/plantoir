@@ -88,7 +88,7 @@ public sealed class SectionCoverageTests : IDisposable
         TrailText().Split('\n').Count(line => line.Contains($"{Code}/1 · {CoverageTabTrail.ByKey[key]}", StringComparison.Ordinal));
 
     private static readonly Func<Task> Nothing = () => Task.CompletedTask;
-    private static readonly Func<Task<CoverageStart>> ABuildBegins = () => Task.FromResult(new CoverageStart(true));
+    private static readonly Func<Func<bool>, Task<CoverageStart>> ABuildBegins = mayLaunch => Task.FromResult(new CoverageStart(mayLaunch()));
 
     /// <summary>A press with no preview up, whose build begins.</summary>
     private Task Press(SectionCoverage store, Guid owner) =>
@@ -152,11 +152,11 @@ public sealed class SectionCoverageTests : IDisposable
                 afterTheStopsSteps = store.EntryOf(_key).Refresh.At;
             },
             waitForTheOldRun: () => { oldRunIsRunning = false; return Task.CompletedTask; },
-            start: () =>
+            start: mayLaunch =>
             {
                 starts++;
                 Assert.Equal(CoverageRefresh.Step.Pending, store.EntryOf(_key).Refresh.At);
-                return Task.FromResult(new CoverageStart(!startRefused));
+                return Task.FromResult(new CoverageStart(!startRefused && mayLaunch()));
             });
 
         await PressWith(duringTheStop);
@@ -214,7 +214,7 @@ public sealed class SectionCoverageTests : IDisposable
             await store.MakeAgainAsync(_folder, _course, 1, owner, previewIsRunning: true, () => teacherPreview,
                 stop: async () => { stops++; await Happen(during); survived = store.EntryOf(_key).Refresh.At; },
                 waitForTheOldRun: Nothing,
-                start: () => { starts++; return ABuildBegins(); });
+                start: mayLaunch => { starts++; return ABuildBegins(mayLaunch); });
             Assert.True(survived == CoverageRefresh.Step.Starting, $"{name}: {survived} after the stop's event");
             // The build (the press's, or the teacher's) begins.
             Build("b2", withMap: false);
@@ -244,7 +244,7 @@ public sealed class SectionCoverageTests : IDisposable
         int starts = 0;
         await store.MakeAgainAsync(_folder, _course, 1, Guid.NewGuid(), true, () => false,
                                    () => store.ReloadAsync(_folder, _course, 1, afterAMarker: true), Nothing,
-                                   () => { starts++; return ABuildBegins(); });
+                                   mayLaunch => { starts++; return ABuildBegins(mayLaunch); });
         Assert.Equal(1, starts);
         Assert.Equal(CoverageRefresh.Step.Pending, store.EntryOf(_key).Refresh.At);
         Assert.Equal(0, LinesSaying("didNotFinish"));
@@ -257,9 +257,58 @@ public sealed class SectionCoverageTests : IDisposable
         var store = new SectionCoverage();
         await store.ReloadAsync(_folder, _course, 1);
         await store.MakeAgainAsync(_folder, _course, 1, Guid.NewGuid(), false, () => false, Nothing, Nothing,
-                                   () => Task.FromResult(new CoverageStart(false, "A reason.")));
+                                   _ => Task.FromResult(new CoverageStart(false, "A reason.")));
         Assert.Equal(CoverageRefresh.RefusedBecause("A reason."), store.EntryOf(_key).Refresh);
         Assert.Equal(1, LinesSaying("refused"));
+    }
+
+    /// <summary>
+    /// The start waits before it launches here, so the page can leave, or the
+    /// app quit, in the middle of it: nothing is launched, and the press is
+    /// told as left. An old run that ends meanwhile settles nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APageThatLeavesDuringTheStartLaunchesNothing(bool quits)
+    {
+        StartFromNothing();
+        var store = new SectionCoverage();
+        await store.ReloadAsync(_folder, _course, 1);
+        Guid owner = Guid.NewGuid();
+        var waits = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool launched = false;
+        Task press = store.MakeAgainAsync(_folder, _course, 1, owner, false, () => false, Nothing, Nothing, async mayLaunch =>
+        {
+            await waits.Task;
+            launched = mayLaunch();
+            return new CoverageStart(launched);
+        });
+        store.NoteOwnRunEnded(_folder, Code, 1, owner);
+        await store.ReloadAsync(_folder, _course, 1, afterAMarker: true);
+        Assert.Equal(CoverageRefresh.Step.Pending, store.EntryOf(_key).Refresh.At);
+        if (quits) store.AbandonEveryRefresh();
+        else store.AbandonRefresh(_folder, Code, 1, owner);
+        waits.SetResult();
+        await press;
+        Assert.False(launched);
+        Assert.Equal(CoverageRefresh.Step.DidNotFinish, store.EntryOf(_key).Refresh.At);
+        Assert.Equal(1, LinesSaying("leftBeforeItsBuild"));
+        Assert.Equal(0, LinesSaying("didNotFinish"));
+    }
+
+    /// <summary>Once its build is let start, leaving the page is its run's end's business, never "left before its build started".</summary>
+    [Fact]
+    public async Task APressWhoseBuildStartedIsNotAbandoned()
+    {
+        StartFromNothing();
+        var store = new SectionCoverage();
+        await store.ReloadAsync(_folder, _course, 1);
+        Guid owner = Guid.NewGuid();
+        await Press(store, owner);
+        store.AbandonRefresh(_folder, Code, 1, owner);
+        Assert.Equal(CoverageRefresh.Step.Pending, store.EntryOf(_key).Refresh.At);
+        Assert.Equal(0, LinesSaying("leftBeforeItsBuild"));
     }
 
     /// <summary>A stop that fails leaves no press under way, so the button is not grey for good.</summary>
@@ -375,6 +424,67 @@ public sealed class SectionCoverageTests : IDisposable
         int before = heard.Count;
         await store.ReloadAsync(_folder, _course, 1);
         Assert.Equal(before, heard.Count);
+    }
+
+    /// <summary>Two walks of one section: the earlier, slower one lands last and is dropped.</summary>
+    [Fact]
+    public async Task OnlyTheLatestWalkLands()
+    {
+        StartFromNothing();
+        var (store, slow, letItGo) = AStoreWhoseFirstWalkIsSlow();
+        Task first = store.ReloadAsync(_folder, _course, 1);
+        await slow;
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(CoverageChange.None, store.EntryOf(_key).Changed);
+        letItGo.Set();
+        await first;
+        Assert.Equal(CoverageChange.None, store.EntryOf(_key).Changed);
+    }
+
+    /// <summary>A walk begun for the last map does not say that a map just made is out of date.</summary>
+    [Fact]
+    public async Task AnOldMapsWalkDoesNotLandOnANewMap()
+    {
+        StartFromNothing();
+        var (store, slow, letItGo) = AStoreWhoseFirstWalkIsSlow();
+        Guid owner = Guid.NewGuid();
+        Task first = store.ReloadAsync(_folder, _course, 1);
+        await slow;
+        await Press(store, owner);
+        Build("b2", withMap: true);
+        store.NoteOwnRunEnded(_folder, Code, 1, owner);
+        Assert.Equal("b2", store.EntryOf(_key).Reading!.Record!.BuildId);
+        letItGo.Set();
+        await first;
+        Assert.Equal(CoverageChange.NotKnownYet, store.EntryOf(_key).Changed);
+    }
+
+    [Fact]
+    public async Task AWalkThatFailsSaysItCannotTell()
+    {
+        StartFromNothing();
+        var store = new SectionCoverage { AskWhatChanged = (_, _) => throw new IOException("no answer") };
+        await store.ReloadAsync(_folder, _course, 1);
+        Assert.Equal(CoverageChange.Unknown, store.EntryOf(_key).Changed);
+    }
+
+    /// <summary>The first walk says Pages, once it is let go; every later one says None at once.</summary>
+    private static (SectionCoverage Store, Task FirstWalkBegan, ManualResetEventSlim LetItGo) AStoreWhoseFirstWalkIsSlow()
+    {
+        int walks = 0;
+        var began = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var letItGo = new ManualResetEventSlim(false);
+        var store = new SectionCoverage
+        {
+            AskWhatChanged = (_, _) =>
+            {
+                if (Interlocked.Increment(ref walks) > 1) return CoverageChange.None;
+                began.SetResult();
+                letItGo.Wait(TimeSpan.FromSeconds(30));
+                return CoverageChange.Pages;
+            },
+        };
+        return (store, began.Task, letItGo);
     }
 
     [Fact]

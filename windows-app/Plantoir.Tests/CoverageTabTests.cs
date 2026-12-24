@@ -185,6 +185,29 @@ public sealed class CoverageTabTests : IDisposable
             Refresh = refresh,
         }).Lines);
 
+    /// <summary>The store's half of the facts is the store's, whatever the page hands over; the page's half is left alone.</summary>
+    [Fact]
+    public void TheFactsAreTheEntrysAndThePages()
+    {
+        var page = new CoverageTabDisplay.Facts { OwnBuildRunning = true, OtherWindow = true, BrowserHasThePreview = true, ObsidianInstalled = false };
+        var nothing = CoverageTabDisplay.FactsFor(new SectionCoverage.Entry(), page);
+        Assert.Equal(page with { StartKnown = false }, nothing);
+
+        var record = CoverageTabRecord.Parse("""{"version": 1, "buildId": "b", "page": "m.html", "startedNs": 1763000000000000000}""");
+        var entry = new SectionCoverage.Entry
+        {
+            Reading = new CoverageTab.Reading(CoverageTab.RecordKind.AnotherBuild, record, @"C:\m.html", _root),
+            Changed = CoverageChange.Pages, Elsewhere = true, Refresh = CoverageRefresh.Pending, RestartsThePreview = true,
+        };
+        Assert.Equal(page with
+        {
+            Record = CoverageTab.RecordKind.AnotherBuild, Refresh = CoverageRefresh.Step.Pending, Elsewhere = true,
+            Changed = CoverageChange.Pages, StartKnown = true, RestartingThePreview = true,
+        }, CoverageTabDisplay.FactsFor(entry, page));
+        // A press that is over restarts nothing any more.
+        Assert.False(CoverageTabDisplay.FactsFor(entry with { Refresh = CoverageRefresh.DidNotFinish }, page).RestartingThePreview);
+    }
+
     [Fact]
     public void TheCautionLinesAreTheContracts()
     {
@@ -327,6 +350,20 @@ public sealed class CoverageTabTests : IDisposable
 
     // ---- The words -----------------------------------------------------------------------
 
+    /// <summary>Back, Forward and Reload in the menu bar never reach a preview that is under another tab.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheMenusBrowserCommandsAreTheWebsiteTabs(bool websiteShows)
+    {
+        var enabled = SubjectMenuRules.Enabled(new SubjectMenuRules.Situation
+        {
+            PreviewIsShowing = true, CanGoBack = true, CanGoForward = true, PreviewTakesCommands = websiteShows,
+        });
+        foreach (var item in new[] { SubjectMenuRules.Item.Back, SubjectMenuRules.Item.Forward, SubjectMenuRules.Item.ReloadPage })
+            Assert.Equal(websiteShows, enabled.Contains(item));
+    }
+
     private static void SameWords(JsonNode contract, IReadOnlyDictionary<string, string> here)
     {
         var words = contract.AsObject();
@@ -384,6 +421,15 @@ public sealed class CoverageTabTests : IDisposable
         Assert.Equal(Expected("noCurriculum"), Looked(CoverageTab.RecordKind.NoMaps));
         Assert.Equal(words["couldNotShow"]!.ToString(),
                      CoverageTabTrail.LookedText(Reading(CoverageTab.RecordKind.ThisBuild), CoverageChange.None, couldShow: false));
+    }
+
+    /// <summary>The click's own words go through the Obsidian route's one line; a page read from the preview keeps its own.</summary>
+    [Fact]
+    public void TheObsidianRouteWritesTheClicksWords()
+    {
+        var page = new PreviewedPageSource.Page(@"C:\c\Curriculum\A1.1.md", "Curriculum/A1.1", Hidden: false);
+        Assert.Equal("clicked", PreviewedPageSource.TrailWords(page with { ChosenTrailWords = "clicked" }));
+        Assert.Equal(PreviewedPageSource.TrailOpened.Replace("{place}", "Curriculum/A1.1"), PreviewedPageSource.TrailWords(page));
     }
 
     [Fact]

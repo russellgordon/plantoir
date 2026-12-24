@@ -193,13 +193,13 @@ public sealed partial class SectionDetailView : UserControl
 
     /// <summary>Whether a preview is loaded at all — mirrors mac's disabling Reload when there is no controller.</summary>
     public bool HasPreview => _previewUrl is not null;
-    public bool CanGoBack => HasPreview && Preview.CanGoBack;
-    public bool CanGoForward => HasPreview && Preview.CanGoForward;
+    public bool CanGoBack => HasPreview && PreviewTakesCommands && Preview.CanGoBack;
+    public bool CanGoForward => HasPreview && PreviewTakesCommands && Preview.CanGoForward;
 
     /// <summary>Menu-bar equivalents of Back_Click/Forward_Click/Reload_Click, for the Preview menu.</summary>
-    public void PreviewGoBack() { if (Preview.CanGoBack) Preview.GoBack(); }
-    public void PreviewGoForward() { if (Preview.CanGoForward) Preview.GoForward(); }
-    public void PreviewReload() { if (HasPreview) _ = ReloadAsAppAsync(); }
+    public void PreviewGoBack() { if (CanGoBack) Preview.GoBack(); }
+    public void PreviewGoForward() { if (CanGoForward) Preview.GoForward(); }
+    public void PreviewReload() { if (HasPreview && PreviewTakesCommands) _ = ReloadAsAppAsync(); }
 
     /// <summary>
     /// Whether THIS app has a deploy of the section on its way — the run
@@ -239,6 +239,7 @@ public sealed partial class SectionDetailView : UserControl
         _ = RefreshPublishedMarker();
         ReadTheProblems();
         ReadTheHiddenPages();   // #991: a Dismiss taken back brings its line back here
+        ReadTheCoverage();
     }
 
     /// <summary>The empty state's sentence, by where this course's Deploy goes.</summary>
@@ -268,6 +269,7 @@ public sealed partial class SectionDetailView : UserControl
 
         // #734: Website | Problems, and the Problems tab over the content.
         WebsiteTab.Text = SectionProblemsWording.TabWebsite;
+        CoverageTabItem.Text = CoverageTabWording.Sentence("tabCoverage");
         ProblemsTab.Text = SectionProblemsWording.TabProblems;
         NewProblemsShow.Content = SectionProblemsWording.Show;
         NewProblemsDismiss.Content = SectionProblemsWording.Dismiss;
@@ -320,7 +322,11 @@ public sealed partial class SectionDetailView : UserControl
             // missing front page stops the preview ever finishing, so waiting
             // for the runner to END would hold the line for ever).
             if (args.PropertyName == nameof(_previewRunner.ProblemsMarker) && _previewRunner.ProblemsMarker is not null)
+            {
                 ReadTheProblems();
+                ReadTheCoverage(afterThisRunsMarker: true);
+            }
+            if (args.PropertyName == nameof(_previewRunner.IsRunning)) ReadTheCoverage();   // #811: a run starts or ends
             // #991: a run that ends has said all it will about the band. The
             // links checklist's own marker, mid-build, is the window's to follow
             // (SectionProblems.LinksMarkerArrived), whichever run printed it.
@@ -450,6 +456,7 @@ public sealed partial class SectionDetailView : UserControl
         Services.DriveChanges.Changed += LookAtTheDeployFolders;
         LookAtTheDeployFolders();
         ReadTheOfferAgain();   // #889 offeredWhen: the section shows
+        FollowTheCoverage(true);
         ShowTheProblems();
         ReadTheProblems();
         RefreshChrome();
@@ -478,6 +485,7 @@ public sealed partial class SectionDetailView : UserControl
         // The page's repair press first (#928 item 7): a Preview Again waiting
         // on its stop must start nothing on a page that has gone.
         PreviewAgainPresses.Shared.Abandon(_previewAgainOwner);
+        FollowTheCoverage(false);
         ToolchainReadiness.Changed -= OnReadinessChanged;
         AppSettings.PreviewOpensAtChanged -= OnPreviewOpensAtChanged;
         _deployRun.PropertyChanged -= OnDeployRunChanged;
@@ -592,8 +600,9 @@ public sealed partial class SectionDetailView : UserControl
     {
         if (_isTornDown) return;
         RefreshChrome();
-        if (args.PropertyName == nameof(MultiDestinationDeployRunner.IsRunning) && !DeployRunner.IsRunning)
-            _ = RefreshPublishedMarker();
+        if (args.PropertyName != nameof(MultiDestinationDeployRunner.IsRunning)) return;
+        ReadTheCoverage();
+        if (!DeployRunner.IsRunning) _ = RefreshPublishedMarker();
     }
 
     /// <summary>
@@ -707,6 +716,7 @@ public sealed partial class SectionDetailView : UserControl
         // process is deploying the course (LeaseWatcher looks again too).
         ReadTheHiddenPages();
         RefreshReview();
+        ReadTheCoverage();
         _ = SayAFolderThatCouldNotBeOpenedAsync();   // #870: one that could not be shown before
     }
 
@@ -852,9 +862,9 @@ public sealed partial class SectionDetailView : UserControl
     private void RefreshChrome()
     {
         bool previewShown = _previewUrl is not null;
-        BackButton.IsEnabled = previewShown && Preview.CanGoBack;
-        ForwardButton.IsEnabled = previewShown && Preview.CanGoForward;
-        ReloadButton.IsEnabled = previewShown;
+        BackButton.IsEnabled = CanGoBack;
+        ForwardButton.IsEnabled = CanGoForward;
+        ReloadButton.IsEnabled = previewShown && PreviewTakesCommands;
         RefreshOpenInBrowser(previewShown);
         RefreshReview();
 
@@ -975,19 +985,20 @@ public sealed partial class SectionDetailView : UserControl
                            || _previewRunner.LaunchProblem is not null;
         Progress.Visibility = showConsole ? Visibility.Visible : Visibility.Collapsed;
         NoPreviewState.Visibility = showConsole ? Visibility.Collapsed : Visibility.Visible;
-        // #734: while the Problems tab shows, what is under it is COLLAPSED as
+        // #734, #811: while the Coverage or the Problems tab shows, what is under it is COLLAPSED as
         // well as covered — the console, the empty state and the web view —
         // so none of it is in the Tab order or the UI Automation tree. The web
         // view is collapsed, never removed or re-sourced: measured to keep its
         // page, its scroll and its history (documentation/12-windows-app.md →
         // "A section's Problems tab").
-        bool problemsShown = SectionProblems.TabFor(_window.Workspace.WorkspacePath, _course.Code, _sectionNumber)
-                             == SectionProblems.Tab.Problems;
-        BaseLayer.Visibility = problemsShown ? Visibility.Collapsed : Visibility.Visible;
-        Preview.Visibility = previewShown && !problemsShown ? Visibility.Visible : Visibility.Collapsed;
+        var tab = ShownTab;
+        bool websiteShown = tab == SectionProblems.Tab.Website;
+        BaseLayer.Visibility = websiteShown ? Visibility.Visible : Visibility.Collapsed;
+        Preview.Visibility = previewShown && websiteShown ? Visibility.Visible : Visibility.Collapsed;
         // #1009: the site drawn over the console holds no stop key.
         Progress.IsCovered = Preview.Visibility == Visibility.Visible;
-        _problemsView.Visibility = problemsShown ? Visibility.Visible : Visibility.Collapsed;
+        _problemsView.Visibility = tab == SectionProblems.Tab.Problems ? Visibility.Visible : Visibility.Collapsed;
+        DrawTheCoverageTab(tab == SectionProblems.Tab.Coverage);
 
         PreviewChromeChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -1211,8 +1222,7 @@ public sealed partial class SectionDetailView : UserControl
             : Task.CompletedTask;
 
     /// <summary>
-    /// Website | Problems, from the store: the bar only while this section's
-    /// OWN record has rows, the tab it shows, and the table's rows. When the
+    /// The bar and the tab it shows, from the stores (<see cref="DrawTheTabs"/>), and the table's rows. When the
     /// last row clears with the keyboard inside the table, focus goes to
     /// Preview — the act that shows what the teacher was working on — rather
     /// than to nowhere (review change 3).
@@ -1223,16 +1233,13 @@ public sealed partial class SectionDetailView : UserControl
         var record = SectionProblems.Record(folder, _course.Code, _sectionNumber);
         bool has = SectionProblemsRules.HasMarker(record);
         bool focusWasInTheTable = _problemsView.ContainsFocus();
-        SectionTabs.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         var tab = SectionProblems.TabFor(folder, _course.Code, _sectionNumber);
         // The rows are made when the tab SHOWS, not when the record is read:
         // 300 rows took 522 ms to make on this PC (review change 4), which a
         // section opening on its Website tab must not pay.
         if (record is not null && has && tab == SectionProblems.Tab.Problems)
             _problemsView.Show(record, SectionProblems.OtherRecords(folder, _course, _sectionNumber));
-        _settingTheTab = true;
-        try { (tab == SectionProblems.Tab.Problems ? ProblemsTab : WebsiteTab).IsSelected = true; }
-        finally { _settingTheTab = false; }
+        DrawTheTabs();
         ShowTheFindingsBand();
         RefreshChrome();
         if (!has && focusWasInTheTable) PreviewButton.Focus(FocusState.Programmatic);
@@ -1242,8 +1249,7 @@ public sealed partial class SectionDetailView : UserControl
     private void SectionTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_settingTheTab || _isTornDown) return;
-        var tab = ReferenceEquals(sender.SelectedItem, ProblemsTab) ? SectionProblems.Tab.Problems : SectionProblems.Tab.Website;
-        SectionProblems.Show(tab, _window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
+        SectionProblems.Show(TabOf(sender.SelectedItem), _window.Workspace.WorkspacePath, _course.Code, _sectionNumber);
         ShowTheProblems();
     }
 
@@ -3427,8 +3433,8 @@ public sealed partial class SectionDetailView : UserControl
 
     // ---- Browser chrome --------------------------------------------------
 
-    private void Back_Click(object sender, RoutedEventArgs e) { if (Preview.CanGoBack) Preview.GoBack(); }
-    private void Forward_Click(object sender, RoutedEventArgs e) { if (Preview.CanGoForward) Preview.GoForward(); }
+    private void Back_Click(object sender, RoutedEventArgs e) => PreviewGoBack();
+    private void Forward_Click(object sender, RoutedEventArgs e) => PreviewGoForward();
     private void Reload_Click(object sender, RoutedEventArgs e) => _ = ReloadAsAppAsync();
 
     // ---- The preview hands pages to the browser (#496) ---------------------
@@ -3472,6 +3478,7 @@ public sealed partial class SectionDetailView : UserControl
     private void HandOver(Uri address, string trailWords)
     {
         if (!Plantoir.Services.ExternalLinks.Open(address)) return;
+        _previewIsInTheBrowser = true;
         ActivityTrail.Note(ActivityTrail.Event.PreviewPageOpenedInBrowser, trailWords, _course.Code, _sectionNumber);
     }
 
@@ -3616,6 +3623,7 @@ public sealed partial class SectionDetailView : UserControl
         try
         {
             Process.Start(new ProcessStartInfo(builder.Uri.AbsoluteUri) { UseShellExecute = true });
+            _previewIsInTheBrowser = true;
         }
         catch { }
     }

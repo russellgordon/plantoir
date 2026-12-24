@@ -1084,23 +1084,16 @@ read `IsOffscreen`, not presence. The bar's own arrow keys change the tab
 (selection followed focus on the last run; one earlier run moved the focus
 only, so the UI test accepts either and says which).
 
-**Coverage, owed (#793).** The mac's section page gained a Coverage tab
-(Website | Coverage | Problems) in v2.0.0, and with it a change Windows owes
-here too: the mac now draws only the chosen tab's content, never one over
-another, because a layered tab left the preview able to take keys and browser
-commands. Windows' collapse of the covered layers already keeps them out of the
-Tab order and the UI Automation tree; whether its browser commands (Back,
-Forward, Reload) still reach the covered `WebView2` is the thing to check.
-Windows inherits the map itself from the shared Python. What it owes, case by
-case, is `contracts/shared-rules.json` → `coverageTab.tab`; the reasons are doc
-09's "A section's Coverage tab (#793)"; the work is the `windows` issue for
-#793.
-
-**Built so far (#811):** the rules and the state are in Core
+**Coverage (#811, the mac's #793).** The bar is Website | Coverage | Problems;
+`SectionProblems.TabsShown` is the one list. The rules and the state are in Core
 (`Models/CoverageTab.cs`, `Models/SectionCoverage.cs`), tested against every
-case of `coverageTab.tab`; `SectionProblems.TabsShown` is the one list of a
-section's tabs. The tab itself, its guarded page view and Make the Map Again's
-own start are what remains.
+case of `contracts/shared-rules.json` → `coverageTab.tab`; the reasons are doc
+09's "A section's Coverage tab (#793)". The tab is `Views/CoverageTabView.cs`,
+its map in `GuardedSite` (the Planning tab's guarded view), and what the page
+does for it is `Views/SectionDetailView.Coverage.cs`. The mac draws only the
+chosen tab; Windows collapses the covered layers, which keeps them out of the
+Tab order, and Back, Forward and Reload ask `PreviewTakesCommands`, on the page
+and in the menu bar. Make the Map Again's own start is what remains.
 
 **The table.** Include (a box; ticked means included, every row starts ticked,
 for the session), Kind, Page (or Whole section / Whole course), Problem (the

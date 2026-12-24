@@ -286,6 +286,10 @@ public static class CoverageNavigation
     public static readonly IReadOnlyDictionary<string, string> ContentTypes =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [".html"] = "text/html" };
 
+    /// <summary>What a page of the map may do: draw itself with the styles in it, which is the policy the build writes in the page too.</summary>
+    public const string ContentSecurityPolicy =
+        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+
     /// <summary>The guard for one section's map: its <c>.coverage-tab</c> is the only folder the view may read.</summary>
     public static LocalSiteGuard GuardFor(string coverageFolder, ILocalFiles? files = null) =>
         new(coverageFolder, Host, ContentTypes, files);
@@ -441,6 +445,21 @@ public static class CoverageTabDisplay
         public bool CanShowThePage { get; init; } = true;
         public bool ObsidianInstalled { get; init; } = true;
     }
+
+    /// <summary>
+    /// The facts, from the section's entry and what only its page knows:
+    /// <paramref name="page"/> says which builds are under way, where the
+    /// preview is, and whether the guarded view and Obsidian are there.
+    /// </summary>
+    public static Facts FactsFor(SectionCoverage.Entry entry, Facts page) => page with
+    {
+        Record = entry.Reading?.Kind ?? CoverageTab.RecordKind.NoRecord,
+        Refresh = entry.Refresh.At,
+        Elsewhere = entry.Elsewhere,
+        Changed = entry.Changed,
+        StartKnown = entry.Reading?.Record?.StartedAtUtc is not null,
+        RestartingThePreview = entry.RestartsThePreview && entry.Refresh.IsUnderWay,
+    };
 
     /// <summary>The face: its description when it is empty, its lines in order, and its one button.</summary>
     public sealed record Face(FaceKind Kind, string? Description, IReadOnlyList<string> Lines, string? Button, bool ButtonEnabled);
