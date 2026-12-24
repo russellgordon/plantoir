@@ -584,7 +584,7 @@ public sealed partial class SectionDetailView : UserControl
     private void OpenDeployingSettings_Click(object sender, RoutedEventArgs e) => SettingsWindow.Show(SettingsSection.Deploying);
 
     private void CustomAddressOpenCourseSettings_Click(object sender, RoutedEventArgs e) =>
-        _window.Workspace.Selection = new SidebarSelection.CourseItem(_course.Code);
+        _window.OpenCourseSettings(_course.Code, _sectionNumber);
 
     // ---- The section's deploy, shared (#728) ------------------------------
 

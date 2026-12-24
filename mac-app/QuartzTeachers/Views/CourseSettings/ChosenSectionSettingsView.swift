@@ -53,7 +53,10 @@ struct ChosenSectionSettingsView: View {
     var sectionBinding: Binding<Int> {
         return Binding(
             get: { session.sectionToShow(among: configuration.sectionNumbers) ?? 0 },
-            set: { newSection in session.chosenSection = newSection }
+            set: { newSection in
+                session.nothingToBringIntoView()
+                session.chosenSection = newSection
+            }
         )
     }
 
@@ -77,7 +80,8 @@ struct ChosenSectionSettingsView: View {
                         configuration: configuration,
                         sectionNumber: sectionNumber,
                         settingsFile: settingsFile,
-                        showsAdvanced: $session.showsAdvancedSectionSettings
+                        showsAdvanced: $session.showsAdvancedSectionSettings,
+                        session: session
                     )
                 }
             } header: {
@@ -85,6 +89,11 @@ struct ChosenSectionSettingsView: View {
             }
             .onChange(of: configuration.sectionNumbers, initial: true) { (_: [Int], sectionNumbers: [Int]) in
                 session.settleChosenSection(among: sectionNumbers)
+            }
+            .onChange(of: sectionsShown, initial: true) { (_: [Int], shown: [Int]) in
+                for sectionNumber in shown {
+                    session.sectionIsShown(sectionNumber, of: configuration)
+                }
             }
         }
     }

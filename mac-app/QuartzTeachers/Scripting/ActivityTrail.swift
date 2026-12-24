@@ -1146,6 +1146,10 @@ nonisolated enum ActivityTrail {
         /// own oldest ones to the Trash, or could not (#1063). Never a size.
         case backupsMovedForSpace = "backups moved to the Trash for space"
 
+        /// The five newest rule deleted nothing, because Plantoir could not
+        /// tell which older backups are still needed (ruling 209.24N).
+        case olderBackupsKept = "older backups kept"
+
         /// The teacher chose another limit in Settings ▸ Backups (#1063).
         case backupSpaceLimitChosen = "backup space limit chosen in Settings"
 

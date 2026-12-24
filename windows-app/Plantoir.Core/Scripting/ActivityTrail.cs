@@ -733,6 +733,12 @@ public static class ActivityTrail
         /// </summary>
         BackupsMovedForSpace,
 
+        /// <summary>
+        /// The five newest rule deleted nothing, because Plantoir could not tell
+        /// which older backups are still needed (ruling 209.24N).
+        /// </summary>
+        OlderBackupsKept,
+
         /// <summary>The teacher chose another limit in File ▸ Settings ▸ Backups (#1063).</summary>
         BackupSpaceLimitChosen,
 
@@ -1264,6 +1270,7 @@ public static class ActivityTrail
         Event.PagesCopiedFromAnotherCourse => "pages copied from another course",
         Event.BackupsDeleted => "backups deleted",
         Event.BackupsMovedForSpace => "backups moved to the Trash for space",
+        Event.OlderBackupsKept => "older backups kept",
         Event.BackupSpaceLimitChosen => "backup space limit chosen in Settings",
         Event.ArchiveDeleted => "archive deleted",
         Event.ScheduledPublishNotification => "scheduled publish notification",

@@ -124,6 +124,11 @@ struct CourseDetailView: View {
                 .accessibilityIdentifier("openCourseInObsidianButton")
             }
         }
+        .onAppear {
+            if let section = workspace.takeTheSectionToOpenOn(courseCode: course.code) {
+                settingsSession.openOnTheMark(ofSection: section, of: course.configuration)
+            }
+        }
         .onChange(of: showsTheTabs) { (_: Bool, nowShown: Bool) in
             if !nowShown {
                 CourseDetailTabs.choose(.settings, current: &selectedTab, undoManager: undoManager)
@@ -162,7 +167,11 @@ struct CourseDetailContent<Planning: View>: View {
             if showsPlanning {
                 planning()
             } else {
-                form
+                ScrollViewReader { reader in
+                    form
+                        .environment(\.settingsFormReader, reader)
+                        .coordinateSpace(.named(MarkedDomainPlace.formName))
+                }
             }
         }
         .alert(

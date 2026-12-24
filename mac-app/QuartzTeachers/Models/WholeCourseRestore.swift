@@ -238,14 +238,14 @@ enum WholeCourseRestore {
         return needed - free
     }
 
-    /// The free space the system says important work may use, on the
-    /// volume that holds this folder.
+    /// The free space on the volume that holds this folder, or nil when it
+    /// will not say. An exFAT drive answers 0 for important work with plenty
+    /// of room, so it is read as a zip's room is.
     static func freeSpace(at url: URL) -> Int64? {
         if let freeSpaceForTests {
             return freeSpaceForTests
         }
-        let values: URLResourceValues? = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage
+        return ReferenceZipSource.freeBytes(on: url)
     }
 
     /// A zip's uncompressed total from its central directory (`unzip -Zt`:

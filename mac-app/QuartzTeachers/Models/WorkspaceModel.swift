@@ -784,6 +784,10 @@ class WorkspaceModel {
         }
     }
 
+    /// The section a course's page opens on, asked for by the custom domain
+    /// banner (ruling 209.4), until that page takes it.
+    @ObservationIgnored private var sectionToOpenOn: (courseCode: String, section: Int)?
+
     /// True while the folder-picker sheet should be shown.
     var isChoosingWorkspace: Bool = false
 
@@ -1051,6 +1055,23 @@ class WorkspaceModel {
             arrangement = ReferenceShelfStore.read(inCoursesDirectory: coursesDirectoryURL).arrangement
         }
         return ReferenceShelfStore.shelved(referenceShelfEntries(on: day), in: arrangement)
+    }
+
+    /// Opens Course Settings with this section chosen: the custom domain
+    /// banner's button (ruling 209.4).
+    func openCourseSettings(courseCode: String, section: Int) {
+        sectionToOpenOn = (courseCode: courseCode, section: section)
+        selection = SidebarSelection.course(courseCode)
+    }
+
+    /// The section the course's page now appearing was asked to open on, once.
+    func takeTheSectionToOpenOn(courseCode: String) -> Int? {
+        let asked: (courseCode: String, section: Int)? = sectionToOpenOn
+        sectionToOpenOn = nil
+        guard let asked, asked.courseCode == courseCode else {
+            return nil
+        }
+        return asked.section
     }
 
     /// The course object matching the sidebar selection, if any.
