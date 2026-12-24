@@ -1018,7 +1018,7 @@ public sealed partial class SidebarPane : UserControl
         var keptLines = keptByWindow.Select(k =>
                 $"The backup of {k.CourseCode} made {k.WhenDescription} is kept: an open assistant conversation can still " +
                 $"restore from it. {KeptBackupAdvice(k)}")
-            .Concat(SessionKeptLines(keptBySession))
+            .Concat(SessionKeptLines(keptBySession, madeBySessions))
             .ToList();
         if (keptLines.Count > 0)
             await ShowError("These backups are kept", string.Join("\n", keptLines));
@@ -1079,16 +1079,16 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// What a Claude or Codex session kept, one line per course (#468), once
+    /// What an outside session kept, one line per course (#468), once
     /// nothing more will go: <c>finishTheClaudeSessionToDeleteItsBackup(s)</c>.
     /// </summary>
-    private static IEnumerable<string> SessionKeptLines(IReadOnlyList<BackupItem> kept) =>
+    private static IEnumerable<string> SessionKeptLines(IReadOnlyList<BackupItem> kept, BackupsOfSessions sessions) =>
         kept.GroupBy(k => k.CourseCode, StringComparer.OrdinalIgnoreCase)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => (Course: group.First().CourseCode, Count: group.Count()))
+            .Select(group => (Course: group.First().CourseCode, Count: group.Count(), Assistant: sessions.AssistantNamed(group)))
             .Select(entry => entry.Count == 1
-                ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(entry.Course)
-                : AssistWording.FinishTheClaudeSessionToDeleteItsBackups(entry.Course));
+                ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(entry.Course, entry.Assistant)
+                : AssistWording.FinishTheClaudeSessionToDeleteItsBackups(entry.Course, entry.Assistant));
 
     /// <summary>The words a second assistant window is refused with, turned to this case.</summary>
     private static string KeptBackupAdvice(BackupItem item) =>
@@ -1839,6 +1839,13 @@ public sealed partial class SidebarPane : UserControl
             items.Add(Ruled(ruled, section is null ? SubjectMenuRules.Item.CourseReviseWithCodex : SubjectMenuRules.Item.SectionReviseWithCodex,
                 MenuItem(CodexLauncher.MenuItemTitle, Glyphs.Star, Selecting(row, () => ReviseWithCodex(course)))));
 
+        // Whether it is installed, as last looked at off this thread:
+        // CopilotLauncher.IsAvailable reads a signature, which a menu being
+        // built must not wait for (#884).
+        if (OutsideAssistantPresence.CopilotIsInstalled)
+            items.Add(Ruled(ruled, section is null ? SubjectMenuRules.Item.CourseReviseWithCopilot : SubjectMenuRules.Item.SectionReviseWithCopilot,
+                MenuItem(CopilotLauncher.MenuItemTitle, Glyphs.Star, Selecting(row, () => _ = ReviseWithCopilot(course)))));
+
         // "Local" is the word doing the work: it is what separates this from
         // the Claude item above, and it is the privacy promise in one word.
         // SECTION rows only since #488: the local assistant works per section,
@@ -2455,7 +2462,7 @@ public sealed partial class SidebarPane : UserControl
     }
 
     /// <summary>
-    /// Why this one backup is kept, or null when it may go: a Claude or Codex
+    /// Why this one backup is kept, or null when it may go: an outside
     /// session's (<c>finishTheClaudeSessionToDeleteItsBackup</c>) or this app's
     /// window's (the advice the delete-several gives), told apart (#468).
     /// </summary>
@@ -2463,8 +2470,9 @@ public sealed partial class SidebarPane : UserControl
     {
         string full = Path.GetFullPath(item.FilePath);
         if (!HeldBackups.For(folder, Array.Empty<BackupItem>()).Contains(full)) return null;
-        return HeldBackups.ByOtherSessions(folder).Contains(full)
-            ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(item.CourseCode)
+        var sessions = HeldBackups.ByOtherSessions(folder);
+        return sessions.Contains(full)
+            ? AssistWording.FinishTheClaudeSessionToDeleteItsBackup(item.CourseCode, sessions.AssistantNamed(new[] { item }))
             : $"An open assistant conversation can still restore from the backup of {item.CourseCode} made " +
               $"{item.WhenDescription}. {KeptBackupAdvice(item)}";
     }

@@ -369,7 +369,13 @@ public sealed partial class MainWindow
 
     /// <summary>What a presence refresh found differs: grey or ungrey the Revise items (raised off the interface thread).</summary>
     private void AssistantPresenceChanged() =>
-        DispatcherQueue.TryEnqueue(() => { if (!IsClosed) ApplyMenuEnablement(); });
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsClosed) return;
+            ApplyMenuEnablement();
+            // A row's own menu is built with the row (#884).
+            if (Workspace.State == WorkspaceState.Ready) Sidebar.Refresh();
+        });
 
     // ---- Running ------------------------------------------------------------
 
