@@ -115,7 +115,7 @@ A reference course cannot be changed, so its menu is shorter:
 
 A section of a reference course offers {{menu:sectionOpenInObsidian}} and no command that changes it.
 
-A group in {{control:referenceCourses}} has a menu too, for renaming and removing the group. A right-click on a group's row acts on that group. The Course menu holds the same two commands, and there they act on the group that is selected. See [Organise Reference Courses](page:reference-groups).
+A group you made has a menu too, for renaming and removing it. A group for a school year has none, because neither can be done to it. A right-click on a group's row acts on that group. The Course menu holds the same two commands, and there they act on the group that is selected. See [Organise Reference Courses](page:reference-groups).
 
 ## A backup or an archive
 
@@ -130,5 +130,5 @@ Both menus also hold {{control:showInFinder}}, which shows the backup or the arc
 
 ## If it does not work
 
-- **An item is not in the row's menu, or is greyed there.** It cannot be used at the moment. It is in the menu bar too, greyed until it can be used.
+- **An item is not in the row's menu.** It cannot be used at the moment. It is in the menu bar too, greyed until it can be used.
 - **The menu bar's item is greyed too.** Select the row first. The menu bar acts on the row that is selected, and greys what does not fit it.

@@ -82,7 +82,7 @@ The section's {{control:problemsTab}} tab can put a front page back for you. See
 A sheet says the section was not deployed, and names a folder of the course that Plantoir could not open. The website was left as it was.
 
 {{mac}}
-Give yourself permission to read and change that folder. The sheet has a button that shows the folder in the Finder. Select the folder there and choose File ▸ Get Info, then look under Sharing & Permissions. Then deploy again.
+Press the button that shows the folder in the Finder. With the folder selected, choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.
 {{/mac}}
 
 ## A file too large for Cloudflare Pages

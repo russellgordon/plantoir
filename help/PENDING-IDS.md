@@ -91,3 +91,13 @@ New ids for `menu-paths.json`, which that branch adds itself with the golden's t
 with the row menu's control ids, which carry the same labels. That branch edits
 the same paragraphs of `reference-groups.md`: keep this branch's text and swap
 in the two ids.
+
+## `issue/209-p9-870` (#870) and the restore issue not yet opened (ruling 211.22)
+
+Labels the pages describe in their own words until these land:
+
+| Label | Pages | Waits on |
+|---|---|---|
+| Show in Finder (the sheet for a folder Plantoir could not open) | `deploy-failed` | `issue/209-p9-870` |
+| Try Again (the sheet after tidying up fails; its other button is Done) | `backups` | new issue 3 of the ruling 211 work file |
+

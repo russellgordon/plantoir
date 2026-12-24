@@ -30,7 +30,7 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 
 2. Choose {{menu:restoreFromArchive}}, or right-click the row and choose {{control:sidebarArchivedRestoreMenuItem}}.
 
-A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. A reference course goes back into {{control:referenceCourses}}. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
+A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. A reference course goes back into {{control:referenceCourses}}. If a reference course there already has its name, both are kept. The restored one takes the next free name. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
 
 ## Keep an archived course for reference instead
 
@@ -48,11 +48,12 @@ On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTra
 
 Restoring a backup also puts something here. The version of the course you had before the restore moves to {{control:sidebarArchived}}. See [Back up a course and restore it](page:backups).
 
-To go back to that version straight away, choose {{menu:editUndo}}. Later, restore that version with the steps above. It comes back, and the course that is in the sidebar moves to {{control:sidebarArchived}} in its place.
+To go back to that version straight away, choose {{menu:editUndo}}. Later, for a course you teach, restore that version with the steps above. It comes back, and the course in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}.
 
 ## If it does not work
 
 - **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first, or wait until a rename in that course has finished.
-- **A course with the same code is in the sidebar.** Restore still works. The archived copy comes back, and the course that was in the sidebar moves to {{control:sidebarArchived}}. Nothing is written over.
-- **An alert says the section's course is not there.** Restore the course first, then the section.
+- **A course you teach has the same code as the archived one.** Restore still works for a course you teach. The archived copy comes back, and the course that was in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}. Nothing is written over.
+- **The archived section's number is in use in its course.** Restore still works. The archived section comes back, and the section that was there moves to {{control:sidebarArchived}}. The two have changed places.
+- **Restore is greyed for an archived section.** Its course is not in {{control:sidebarCoursesAndClubsGroup}}, so there is nothing to put the section into. Restore the course first, then the section.
 - **There is no {{control:sidebarArchived}} group.** Nothing has been archived in this working folder.

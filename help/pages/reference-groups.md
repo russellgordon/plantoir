@@ -56,7 +56,7 @@ alt: Reference Courses in the sidebar, with a group the teacher made, and a cour
 
 A group has a row of its own in the sidebar. Click the row to select it, as you select a course. Clicking the triangle beside it only opens or closes the group.
 
-With a group selected, the window shows what it shows when nothing is selected. The Course menu's two commands for groups act on the selected group. They are greyed while a course is selected, even a course inside the group.
+With a group selected, the window asks you to select a course or section, as when nothing is selected. The Course menu's two commands for groups act on the selected group. They are greyed while a course is selected, even a course inside the group.
 
 ## Rename a group
 
@@ -79,5 +79,5 @@ Only a group you made can be removed.
 - **{{menu:courseMoveToGroup}} is greyed.** No course kept for reference is selected. Groups are for reference courses only, and a group's own row is not a course.
 - **Plantoir says you already have that course kept for reference in that group.** Two reference courses with the same code cannot share a group. Choose a different group. To put a newer copy in place of an older one, see [Replace a reference course](page:replace-reference-course).
 - **{{control:referenceShelfRemoveGroupMenuItem}} is greyed in the Course menu, or is not in the group's own menu.** No group you made is selected, or one of the group's courses is previewing, deploying, being copied, or open in Obsidian. Select the group's own row, let that work finish, or close the course in Obsidian.
-- **{{control:referenceShelfRenameGroupMenuItem}} is greyed in the Course menu.** No group is selected, or the selected group is for a school year.
+- **{{control:referenceShelfRenameGroupMenuItem}} is greyed in the Course menu.** No group is selected, or the selected group is for a school year. Both items are also greyed when Plantoir cannot read how the groups are arranged: see the next point.
 - **The heading's menu shows {{control:referenceShelfStartTheGroupsAgainMenuItem}}.** This item appears only when Plantoir cannot read how the groups are arranged. Choose it, and every reference course goes back to the group its school year puts it in. The groups you made are taken away. Nothing inside the courses changes. To take this back, choose {{menu:editUndo}}.

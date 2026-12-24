@@ -90,8 +90,8 @@ Plantoir remembers the last page for each section, and keeps it when you quit. O
 
 - **A page is missing from the preview.** It is not published for this section. See [Publish or hide pages for a section](page:publish-pages).
 - **The preview does not finish.** The section's window says what went wrong.
-- **A sheet says the section could not be previewed, and names a folder.** Plantoir could not open that folder of the course, so it stopped the preview. [A deploy did not work](page:deploy-failed) says how to open the folder to Plantoir. Then preview again.
-- **{{menu:rebuildPreview}} is greyed.** It is live only while a preview is running. Press {{control:previewButton}} instead.
+- **A sheet says the section could not be previewed, and names a folder.** Plantoir could not open that folder of the course, so it stopped the preview. [A deploy did not work](page:deploy-failed) says how to give yourself permission to open it. Then preview again.
+- **{{menu:rebuildPreview}} is greyed.** It is live only while a preview is running. If none is, press {{control:previewButton}} instead. If one is running, this section is being deployed, or the course is being backed up or changed. Let that finish.
 - **A sheet titled {{control:rebuildPreviewTitle}} appears.** The preview could not be made again at that moment, and the sheet says why.
 - **{{control:openInBrowser}} is greyed.** No preview is running. A course that deploys to a folder is the exception. With no preview showing, the button opens the deployed website. See [Deploy to a folder for your school's web space](page:folder-deploy).
 - **The preview does not show a change to the course's settings.** A running preview keeps the settings it started with. Preview again.

@@ -56,7 +56,7 @@ To get one, choose {{menu:newCourse}}, type its code and leave {{control:newCour
 
 The class pages are dated across the semester. All but the last are published, and the last is held back as an example of a page students do not see yet. So the first deploy may ask about classes dated later. See [Classes dated after the next class, at Deploy](page:later-classes). CHV2O is made as the second half credit of a pair with Career Studies. Its first class is dated on the 43rd school day, the day after the last class of Career Studies.
 
-To read one without teaching from it, put it in Reference Courses. See [Bring in last year's courses](page:import-for-reference).
+To read one without teaching from it, put it in {{control:referenceCourses}}. See [Bring in last year's courses](page:import-for-reference).
 
 Any other code in geography, history, civics and politics, economics or law offers a starting point for its subject instead. In geography, for example, the folders are Concepts, Sources, Fieldwork, Discussions, Portfolios, Tasks, Setup, Style, Tutorials and Curriculum.
 

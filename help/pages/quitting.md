@@ -53,7 +53,7 @@ alt: The question Plantoir asks when you quit during a deploy, with the buttons 
 {{assistant}}
 Work on unit plans is named together with deploys. For unit plans, the message names what each kind of work could leave:
 
-- Sharing the plans: they stay as they were before the share began. Near the end of a share, it says that the plans could be part way shared.
+- Sharing the plans: they stay as they were before the share began. Near the end of a share, it says that Plantoir finishes sharing them the next time it opens.
 - Changing the password: the new password may not be saved yet. Nothing is sent, so the shared plans do not change.
 - Stopping the sharing: the plans' address could still be working. Stop the sharing again.
 
