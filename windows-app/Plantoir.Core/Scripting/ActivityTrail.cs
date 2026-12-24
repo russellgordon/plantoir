@@ -637,6 +637,10 @@ public static class ActivityTrail
         /// sentence the teacher was shown.
         /// </summary>
         CourseCouldNotBeKeptForReference,
+        /// <summary>The New Course wizard made a course straight onto the Reference Courses shelf (#823): its folder, code, year and sections.</summary>
+        CourseCreatedForReference,
+        /// <summary>Create Reference Course ended with no course on the shelf (#823): the code, the folder when one was chosen, and the sentence shown.</summary>
+        CourseCouldNotBeCreatedForReference,
         /// <summary>Set School Year… re-filed a reference course: the code, the folder, the year before and after.</summary>
         ReferenceCourseSchoolYearChanged,
         /// <summary>
@@ -1146,6 +1150,8 @@ public static class ActivityTrail
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
         Event.CourseKeptForReference => "course kept for reference",
         Event.CourseCouldNotBeKeptForReference => "course could not be kept for reference",
+        Event.CourseCreatedForReference => "course created for reference",
+        Event.CourseCouldNotBeCreatedForReference => "course could not be created for reference",
         Event.ReferenceCourseSchoolYearChanged => "reference course school year changed",
         Event.ReferenceCoursePagesLockedAgain => "reference course pages locked again",
         Event.ReferenceGroupMade => "reference group made",

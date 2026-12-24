@@ -576,7 +576,7 @@ internal static class NamedGapLedger
     private const string Reason801 = "the course's Planning tab, its unit plans and Plan a Unit are #801's piece of v2.0.0, not built here yet";
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
     private const string Reason820 = "Open in Browser on a unit plan is #820's piece of v2.0.0, not built here yet";
-    private const string Reason823 = "making a course straight onto the reference shelf and importing a backup or archive zip are #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";
+    private const string Reason823 = "importing a backup or archive zip for reference is #823's piece of v2.0.0; until it lands Windows cannot import a zip, so its own import sentence is the true one";
     private const string Reason824 = "sharing a course's unit plans (with #848's look before a share) is #824's piece of v2.0.0, not built here yet";
     private const string Reason826 = "replacing a reference course is #826's piece of v2.0.0, not built here yet";
     private const string Reason827 = "what a teacher sees of the groups on the reference shelf (#827) is not built here yet; the file, its rules and its Undo steps are (ReferenceShelf, ReferenceShelfStore)";
@@ -640,7 +640,7 @@ internal static class NamedGapLedger
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).
         Owed(ActivityTrailEvents, 823, V200, Reason823,
-             "course created for reference", "course could not be created for reference", "zip could not be read for reference"),
+             "zip could not be read for reference"),
         Owed(ActivityTrailEvents, 826, V200, Reason826,
              "reference course replaced", "reference course could not be replaced", "unfinished replace of a reference course put right"),
         Owed(ActivityTrailEvents, 801, V200, Reason801, "looked at a course's unit plans", "asked an assistant to plan a unit"),
