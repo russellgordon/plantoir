@@ -1,7 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -67,6 +70,66 @@ public static class DialogGate
             // Closed between the read and the subscription: nothing to wait for.
             if (holder.IsOpen) await closed.Task;
             holder.Closed -= Closed;
+        }
+    }
+
+    /// <summary>Each window's line of dialogs waiting for its one place; an entry goes with its window.</summary>
+    private static readonly ConditionalWeakTable<XamlRoot, DialogLine> Lines = new();
+
+    /// <summary>
+    /// Runs <paramref name="show"/> when its turn for the window's one place
+    /// comes, by the closing of the dialog before it (<see cref="DialogLine"/>:
+    /// the order, and what a refusal does). For a dialog that must not be lost
+    /// because another is up; every one of those goes through here, so no two
+    /// of them are ever let in at once (#1022, #1126).
+    /// </summary>
+    /// <returns>Not shown when the window is not there, when it was no longer
+    /// wanted at its turn, or when <paramref name="leaves"/> came first.</returns>
+    public static async Task<DialogTurn<T>> InTurnAsync<T>(Func<XamlRoot?> root, Func<bool> isStillWanted,
+                                                           Func<Task<T>> show, CancellationToken leaves = default)
+    {
+        if (root() is not { } window) return default;
+        DialogTurn<T> turn = await Lines.GetValue(window, _ => new DialogLine()).InTurnAsync(
+            new Slot(root), isStillWanted, show, leaves,
+            refused: problem => App.LogDiagnostic($"a dialog keeps its turn, another is up: {problem.Message}"));
+        GC.KeepAlive(window);   // the line is found by it for as long as anyone waits
+        return turn;
+    }
+
+    /// <summary><see cref="InTurnAsync{T}"/> for a dialog already made; null when it was not shown.</summary>
+    public static async Task<ContentDialogResult?> ShowInTurnAsync(ContentDialog dialog, Func<XamlRoot?> root, Func<bool> isStillWanted)
+    {
+        try
+        {
+            DialogTurn<ContentDialogResult> turn = await InTurnAsync(root, isStillWanted, () =>
+            {
+                dialog.XamlRoot = root();
+                return Plantoir.Views.DialogButtons.ShowAsync(dialog);
+            });
+            return turn.WasShown ? turn.Answer : null;
+        }
+        catch (Exception problem)
+        {
+            App.LogDiagnostic($"'{dialog.Title}' could not be shown: {problem.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The window's one place, for <see cref="DialogLine"/>.</summary>
+    private sealed class Slot(Func<XamlRoot?> root) : IDialogSlot
+    {
+        public bool IsHeld => IsOpen(root());
+
+        public Task UntilItIsFree() => WhenFreeAsync(root);
+
+        /// <summary>Behind everything the window's thread already has to do, a dialog's own last step among it.</summary>
+        public Task UntilTheWindowHasCaughtUp()
+        {
+            var caughtUp = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (DispatcherQueue.GetForCurrentThread() is not { } thread
+                || !thread.TryEnqueue(DispatcherQueuePriority.Low, () => caughtUp.TrySetResult()))
+                caughtUp.TrySetResult();
+            return caughtUp.Task;
         }
     }
 

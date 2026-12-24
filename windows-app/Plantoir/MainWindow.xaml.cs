@@ -831,51 +831,66 @@ public sealed partial class MainWindow : Window
                 if (QuitConfirmation.ShouldAsk(underWay, reason))
                 {
                     args.Cancel = true;
+                    // Asked for once: a second press of Close while the
+                    // question is up, or waits its turn, adds nothing.
+                    if (_quitQuestionUp) { pass.NotAQuit(); return; }
                     // The guidance question (#496), if it is up, comes down
                     // unanswered first: one ContentDialog per window (M8) —
                     // and stays down until this question has closed (H-1).
+                    // Any other dialog is waited for: its closing shows this one.
                     bool quit;
+                    bool asked = false;
                     _quitQuestionUp = true;
                     try
                     {
                         TakeTheGuidanceQuestionDown();
                         Views.PlanShareDialog.GiveWay(Content.XamlRoot);
-                        for (int look = 0; look < 20 && DialogGate.IsOpen(Content.XamlRoot); look++) await Task.Delay(50);
-                        var (title, message) = QuitConfirmation.Question(underWay);
-                        var rows = QuitConfirmation.Rows(underWay);
-                        ContentDialog dialog;
-                        if (rows.Count > 0)
+                        quit = (await DialogGate.InTurnAsync(() => Content?.XamlRoot, () => !IsClosed, async () =>
                         {
-                            // Two or more kinds of work: a row for each (#992, ruling 207).
-                            dialog = FactsQuestionDialog.Make(
-                                new FactsQuestion(title, message, rows, QuitConfirmation.QuitAnyway, QuitConfirmation.KeepWorking),
-                                "quitQuestionDialog");
-                            dialog.XamlRoot = Content.XamlRoot;
-                        }
-                        else
-                        {
-                            dialog = new ContentDialog
+                            // Read again: work may have ended, or begun, while this waited.
+                            underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };
+                            if (!QuitConfirmation.ShouldAsk(underWay, reason)) return true;   // nothing left to ask about
+                            asked = true;
+                            var (title, message) = QuitConfirmation.Question(underWay);
+                            var rows = QuitConfirmation.Rows(underWay);
+                            ContentDialog dialog;
+                            if (rows.Count > 0)
                             {
-                                Title = title,
-                                Content = message,
-                                PrimaryButtonText = QuitConfirmation.QuitAnyway,
-                                CloseButtonText = QuitConfirmation.KeepWorking,
-                                XamlRoot = Content.XamlRoot,
-                            };
-                            // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).
-                            // No default, and the focus starts on Cancel, so Enter never quits (#979).
-                            DialogButtons.AskWithNoDefault(dialog);
-                            AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
-                        }
-                        quit = await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
+                                // Two or more kinds of work: a row for each (#992, ruling 207).
+                                dialog = FactsQuestionDialog.Make(
+                                    new FactsQuestion(title, message, rows, QuitConfirmation.QuitAnyway, QuitConfirmation.KeepWorking),
+                                    "quitQuestionDialog");
+                                dialog.XamlRoot = Content.XamlRoot;
+                            }
+                            else
+                            {
+                                dialog = new ContentDialog
+                                {
+                                    Title = title,
+                                    Content = message,
+                                    PrimaryButtonText = QuitConfirmation.QuitAnyway,
+                                    CloseButtonText = QuitConfirmation.KeepWorking,
+                                    XamlRoot = Content.XamlRoot,
+                                };
+                                // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).
+                                // No default, and the focus starts on Cancel, so Enter never quits (#979).
+                                DialogButtons.AskWithNoDefault(dialog);
+                                AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
+                            }
+                            return await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
+                        })).Answer;
                     }
                     finally { _quitQuestionUp = false; }
+                    // The work ended while this waited, and a later close went through: that one decides.
+                    if (IsClosed) { pass.NotAQuit(); return; }
                     // The share of unit plans went on under the question; its
                     // dialog shows again, on the step it is on now.
                     if (!quit) Views.PlanShareDialog.ComeBack(Content.XamlRoot);
-                    ActivityTrail.Note(ActivityTrail.Event.QuitAskedAboutWorkUnderWay, QuitConfirmation.TrailLine(underWay, quit));
+                    if (asked) ActivityTrail.Note(ActivityTrail.Event.QuitAskedAboutWorkUnderWay, QuitConfirmation.TrailLine(underWay, quit));
                     if (!quit)
                     {
+                        // The guidance question taken down for this one is asked now.
+                        _ = AskAboutTheNextFileAsync();
                         // Kept working, on the first pass or when asked again
                         // after the wait (a preview began meanwhile): the pass
                         // ends taking the quit back, and the copies held back
@@ -1327,6 +1342,7 @@ public sealed partial class MainWindow : Window
                 await AssistantsObsidianPress.RunAsync(new AssistantsObsidianPress.Window(
                     CoursePath: () => TheCourse()?.DirectoryPath,
                     DialogIsOpen: () => DialogGate.IsOpen(Content?.XamlRoot),
+                    UntilNoDialogIsUp: () => DialogGate.WhenFreeAsync(() => IsClosed ? null : Content?.XamlRoot),
                     IsClosed: () => IsClosed,
                     BringUp: ShowTheSection,
                     Press: () => TheCourse() is { } course

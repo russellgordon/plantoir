@@ -255,10 +255,10 @@ public class QuitConfirmationTests
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs"));
         // No default, and the focus starts on Cancel so Enter never quits (#979, measured:
         // with no default WinUI focused Quit Anyway and Enter pressed it).
-        Assert.Contains("CloseButtonText = QuitConfirmation.KeepWorking,\n                                XamlRoot = Content.XamlRoot,\n                            };\n" +
-                        "                            // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).\n" +
-                        "                            // No default, and the focus starts on Cancel, so Enter never quits (#979).\n" +
-                        "                            DialogButtons.AskWithNoDefault(dialog);",
+        Assert.Contains("CloseButtonText = QuitConfirmation.KeepWorking,\n                                    XamlRoot = Content.XamlRoot,\n                                };\n" +
+                        "                                // quittingWhileWorkIsUnderWay.buttons: default null, escape keepWorking (#987).\n" +
+                        "                                // No default, and the focus starts on Cancel, so Enter never quits (#979).\n" +
+                        "                                DialogButtons.AskWithNoDefault(dialog);",
                         window.Replace("\r\n", "\n"));
         // The question names both, the deploy first; the updater's line only the deploy.
         var both = new QuitConfirmation.UnderWay { Deploys = Sections("ADA1O", 1), PreviewBuilds = Sections("ENG2D", 1) };

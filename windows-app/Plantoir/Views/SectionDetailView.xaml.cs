@@ -1752,43 +1752,11 @@ public sealed partial class SectionDetailView : UserControl
     }
 
     /// <summary>
-    /// <see cref="ShowDialogSafelyAsync"/>, but it does not give up on the
-    /// first refusal.
-    ///
-    /// <para>WinUI allows one <c>ContentDialog</c> on screen at a time, and
-    /// <c>ShowAsync</c> completes when the dialog BEGINS closing rather than
-    /// when it has gone — so asking for the outcome report immediately after
-    /// the findings dialog can be refused. Swallowing that (which
-    /// <see cref="ShowDialogSafelyAsync"/> does, correctly, for one-off
-    /// dialogs) would lose exactly the report the teacher just pressed a
-    /// button for, which is the failure path this feature exists to close.</para>
+    /// <see cref="ShowDialogSafelyAsync"/>, for a report that must not be lost
+    /// because another dialog is up or still closing: it waits its turn (#1126).
     /// </summary>
-    private async Task<ContentDialogResult?> ShowHealthDialogAsync(ContentDialog dialog)
-    {
-        for (int attempt = 0; attempt < 5; attempt++)
-        {
-            if (EffectiveXamlRoot is not { } root)
-            {
-                App.LogDiagnostic($"Cannot show '{dialog.Title}': no XamlRoot available.");
-                return null;
-            }
-            dialog.XamlRoot = root;
-            try
-            {
-                return await dialog.ShowAsync();
-            }
-            catch (Exception ex)
-            {
-                // Once per batch, not once per attempt: a teacher reading
-                // another dialog would otherwise fill the log with five lines
-                // every couple of seconds for as long as they take.
-                if (attempt == 0)
-                    App.LogDiagnostic($"Folder-problem dialog refused, retrying: {ex.Message}");
-                await Task.Delay(150);
-            }
-        }
-        return null;
-    }
+    private Task<ContentDialogResult?> ShowHealthDialogAsync(ContentDialog dialog) =>
+        DialogGate.ShowInTurnAsync(dialog, () => EffectiveXamlRoot, () => !_window.IsClosed);
 
     // ---- Preview ---------------------------------------------------------
 

@@ -18,10 +18,9 @@ namespace Plantoir;
 /// </summary>
 /// <remarks>
 /// <para><b>One dialog at a time.</b> WinUI allows one open ContentDialog per
-/// window and throws on a second. So the question is asked only when
-/// <see cref="DialogGate.IsOpen"/> says none is up; otherwise it waits, and
-/// is tried again when the window is next activated and every two seconds
-/// while a file still waits (the timer stops when none does). The quit
+/// window and throws on a second. So the question waits its turn
+/// (<see cref="DialogGate.InTurnAsync{T}"/>), and the closing of the dialog
+/// before it shows it (#1022, #1126). The quit
 /// question (<c>AskBeforeQuittingThroughWork</c>) takes this one DOWN first
 /// rather than colliding with it (plan review M8), and a question taken down
 /// that way — or by the window closing — is put back unanswered: closing a
@@ -37,7 +36,8 @@ public sealed partial class MainWindow
     private bool _guidanceDialogTakenDown;
     /// <summary>Set from just before the guidance question is taken down for the quit question until that question has closed (H-1).</summary>
     private bool _quitQuestionUp;
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _guidanceTimer;
+    /// <summary>The question is up, or waits its turn: it is asked for once.</summary>
+    private bool _askingAboutAFile;
 
     private void AttachGuidance()
     {
@@ -54,8 +54,10 @@ public sealed partial class MainWindow
         Closed += (_, _) =>
         {
             ToolchainReadiness.GuidanceChanged -= GuidanceChanged;
-            _guidanceTimer?.Stop();
         };
+        // A file already waiting when the window opened: asked about as soon
+        // as the window can show a dialog.
+        if (Content is FrameworkElement root) root.Loaded += (_, _) => { if (!IsClosed) _ = AskAboutTheNextFileAsync(); };
         GuidanceNotice.CloseButtonClick += (_, _) =>
         {
             if (Workspace.WorkspacePath is { Length: > 0 } folder) ToolchainReadiness.DismissGuidanceNotice(folder);
@@ -71,22 +73,38 @@ public sealed partial class MainWindow
         _ = AskAboutTheNextFileAsync();
     }
 
+    /// <summary>
+    /// Whether a file still waits for its question and this window may ask it.
+    /// Not while the quit question is up or about to be (the batch 5B review's
+    /// H-1): the question taken down for it must not come back before it.
+    /// </summary>
+    private bool AFileWaitsForItsQuestion() =>
+        !IsClosed && !_waitingForCopies && !_quitQuestionUp
+        && Workspace.WorkspacePath is { Length: > 0 } folder && ToolchainReadiness.HasPending(folder);
+
     private async System.Threading.Tasks.Task AskAboutTheNextFileAsync()
     {
-        if (_guidanceDialog is not null || IsClosed || _waitingForCopies) return;
-        string? folder = Workspace.WorkspacePath;
-        if (string.IsNullOrEmpty(folder) || !ToolchainReadiness.HasPending(folder)) { _guidanceTimer?.Stop(); return; }
-        // The quit question is about to be shown, or is up (the batch 5B
-        // review's H-1): the question taken down for it must not come back
-        // inside its 50 ms waits, or its ShowAsync throws and the close does
-        // nothing. The timer asks again once it has gone.
-        if (_quitQuestionUp || Content?.XamlRoot is null || DialogGate.IsOpen(Content.XamlRoot))
+        if (_askingAboutAFile || !AFileWaitsForItsQuestion()) return;
+        _askingAboutAFile = true;
+        bool answered = false;
+        try
         {
-            LookAgainSoon();
-            return;
+            answered = (await DialogGate.InTurnAsync(() => Content?.XamlRoot, AFileWaitsForItsQuestion, AskAboutAFileAsync)).Answer;
         }
-        var pending = ToolchainReadiness.TakeNextPending(folder);
-        if (pending is null) return;
+        catch (Exception error)
+        {
+            // Not for another dialog, which it would have waited for: asked
+            // again when the window is next activated.
+            App.LogDiagnostic($"guidance question not shown: {error.Message}");
+        }
+        finally { _askingAboutAFile = false; }
+        if (answered && !IsClosed) RefreshGuidance();
+    }
+
+    /// <summary>Asks about the next file, its turn having come. True when it was answered.</summary>
+    private async System.Threading.Tasks.Task<bool> AskAboutAFileAsync()
+    {
+        if (Workspace.WorkspacePath is not { Length: > 0 } folder || ToolchainReadiness.TakeNextPending(folder) is not { } pending) return false;
 
         var body = new StackPanel { Spacing = 8, MaxWidth = 460 };
         body.Children.Add(FormBuilders_DialogExplanation(AgentGuidanceWording.AskFound(pending.FileName)));
@@ -128,47 +146,27 @@ public sealed partial class MainWindow
         _guidanceDialogTakenDown = false;
         ContentDialogResult answer;
         try { answer = await dialog.ShowAsync(); }
-        catch (Exception error)
+        catch
         {
-            // Another dialog won the race between the gate and ShowAsync.
-            App.LogDiagnostic($"guidance question not shown: {error.Message}");
+            // Another dialog won the race: this one keeps its turn, and takes the file again.
             _guidanceDialog = null;
             ToolchainReadiness.PutBack(folder, pending);
-            LookAgainSoon();
-            return;
+            throw;
         }
         _guidanceDialog = null;
         if (IsClosed || _guidanceDialogTakenDown)
         {
-            // PutBack raises GuidanceChanged, which comes back here and,
-            // while the quit question is up, only starts the timer: the
-            // re-ask is the timer's, after that question has gone.
+            // PutBack raises GuidanceChanged, which asks nothing while the
+            // quit question is up; Keep Working asks again.
             ToolchainReadiness.PutBack(folder, pending);
-            if (!IsClosed) LookAgainSoon();
-            return;
+            return false;
         }
         bool add = answer == ContentDialogResult.Primary;
         await System.Threading.Tasks.Task.Run(() => ToolchainReadiness.Answer(folder, pending, add));
-        if (!IsClosed) RefreshGuidance();
+        return true;
     }
 
     private static TextBlock FormBuilders_DialogExplanation(string text) => Views.FormBuilders.DialogExplanation(text);
-
-    private void LookAgainSoon()
-    {
-        if (_guidanceTimer is null)
-        {
-            _guidanceTimer = DispatcherQueue.CreateTimer();
-            _guidanceTimer.Interval = TimeSpan.FromSeconds(2);
-            _guidanceTimer.IsRepeating = true;
-            _guidanceTimer.Tick += (_, _) =>
-            {
-                if (IsClosed || !ToolchainReadiness.HasPending(Workspace.WorkspacePath)) { _guidanceTimer?.Stop(); return; }
-                _ = AskAboutTheNextFileAsync();
-            };
-        }
-        if (!_guidanceTimer.IsRunning) _guidanceTimer.Start();
-    }
 
     /// <summary>
     /// Takes the guidance question down, unanswered, so another dialog can be
