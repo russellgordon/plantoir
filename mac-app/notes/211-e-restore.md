@@ -113,3 +113,8 @@ Window: RemoveAndRestoreAskNothingUiTests, WholeCourseRestoreUiTests.
   (`sectionVerbSheetRollOverWebsite` in `SectionVerbSheetRollOver.swift`, a file
   this branch does not change). `OneSectionRestoreTests` passes. Debug build
   succeeded. Must-fail rows 17 to 20 (the sidebars) have not been run.
+
+## The review's fixes, 2026-12-24
+
+Mac: must-fail rows 24 to 26 seen red, then 414 tests in 25 classes, 0 failures,
+and a Debug build. Rows 21 to 23 are Windows: written, not built, not run.
