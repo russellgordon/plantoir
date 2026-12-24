@@ -203,7 +203,9 @@ public class ReferenceGroupsUiTests
         // Folded out of sight: no command acts on it. Open again: they do. By a real click
         // on the triangle: a fold with no pointer or key behind it is opened again (Tree_Collapsed).
         ClickTheTriangle(app, ExpandCollapseState.Collapsed);
-        Assert.True(Becomes(() => LiveInTheCourseMenu(app, GroupAndCourseItems).Count == 0), "a group under a folded heading can still be acted on");
+        Assert.True(Becomes(() => LiveInTheCourseMenu(app, GroupAndCourseItems).Count == 0),
+                    "a group under a folded heading can still be acted on; the heading is now "
+                    + app.Find("referenceGroup", "the shelf's heading").Patterns.ExpandCollapse.Pattern.ExpandCollapseState.ValueOrDefault);
         ClickTheTriangle(app, ExpandCollapseState.Expanded);
         Assert.True(Becomes(() => LiveInTheCourseMenu(app, GroupAndCourseItems).Count == 2), "the group's items did not come back with its row");
 

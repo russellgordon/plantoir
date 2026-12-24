@@ -41,7 +41,7 @@ public class MyProgressSettingsUiTests
         Wait.UntilInputIsProcessed();
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Keyboard.Type(text);
-        Assert.True(Retry.WhileFalse(() => app.Find(Field, Field).AsTextBox().Text == text, Patience).Result, $"the row reads \"{app.Find(Field, Field).AsTextBox().Text}\", not \"{text}\"");
+        Assert.True(Retry.WhileFalse(() => app.Find(Field, Field).AsTextBox().Text == text, Patience).Result, $"the row reads \"{app.Find(Field, Field).AsTextBox().Text}\", not \"{text}\"; {WhereTheListStands(app)}");
     }
 
     /// <summary>For a failure only: what tells a click that missed from a row that was chosen and lost it.</summary>
@@ -150,7 +150,8 @@ public class MyProgressSettingsUiTests
             Wait.UntilInputIsProcessed();
             Retry.WhileTrue(() => app.FindOrNull(Field, TimeSpan.Zero)?.Properties.HasKeyboardFocus.ValueOrDefault == true, TimeSpan.FromSeconds(2));
             Assert.Equal("Z", app.Find(Field, Field).AsTextBox().Text);
-            Assert.Equal("""["A","B","C"]""", InTheFile(app));
+            Assert.True(InTheFile(app) == """["A","B","C"]""",
+                        $"with the button still down, the rows moved: the file holds {InTheFile(app)}; {WhereTheListStands(app)}");
         }
         finally { Mouse.Up(MouseButton.Left); }
         FileHolds(app, """["B","C","Z"]""", "after the click");

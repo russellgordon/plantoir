@@ -45,11 +45,28 @@ internal static class RealPress
     internal static Point WhenItWouldLand(IPressTarget control, TimeSpan patience)
     {
         var until = DateTime.UtcNow + patience;
+        Point? lastTime = null;
+        int wentAway = 0;
         while (true)
         {
             string why;
-            try { return Look(control, ref until); }
-            catch (ClickWouldMissException miss) { why = miss.Message; }
+            bool saysNothing = false;
+            try
+            {
+                Point at = Look(control, ref until);
+                // Two looks alike, one after the other: a menu still opening, or a slide just starting, gives
+                // the same box twice within one look, and a press made then is lost.
+                if (lastTime is null || lastTime == at)
+                {
+                    if (lastTime is not null) return at;
+                    lastTime = at;
+                    Thread.Sleep(100);
+                    continue;
+                }
+                why = $"{control.Name} is still moving (its middle was at {lastTime} and is now at {at}), so a click might land beside it.";
+                lastTime = at;
+            }
+            catch (ClickWouldMissException miss) { why = miss.Message; lastTime = null; }
             catch (Exception error) when (IsGone(error))
             {
                 // Anything the look touched may be what went: a dialog, menu or tooltip closing over
@@ -57,12 +74,17 @@ internal static class RealPress
                 if (IsGone(control))
                     throw new ClickWouldMissException($"{control.Name} is gone: the window drew it again, or took it away, after the test found it.");
                 why = $"What was over {control.Name} went away while it was looked at, so nothing yet says a click would reach {control.Name}.";
+                // Such a look answers neither yes nor no, and on a slow machine it may have used up the
+                // time by itself: once the time is up, it is the last word only when five have said no more.
+                saysNothing = DateTime.UtcNow >= until && ++wentAway < 5;
+                lastTime = null;
             }
             catch (Exception error) when (IsNoAnswer(error))
             {
                 why = $"UI Automation did not answer about {control.Name} ({error.Message}), so nothing says a click would reach it.";
+                lastTime = null;
             }
-            if (DateTime.UtcNow >= until)
+            if (!saysNothing && DateTime.UtcNow >= until)
             {
                 string dialog = control.DialogUp is { Length: > 0 } title && !why.Contains(title, StringComparison.Ordinal)
                     ? $" The dialog \"{title}\" is up." : "";
@@ -92,6 +114,30 @@ internal static class RealPress
         return at;
     }
 
+    /// <summary>
+    /// After a menu's item was pressed: a menu closes when an item in it is chosen, so one that still
+    /// shows the item under the pointer did not take the press, and says so here rather than in whatever
+    /// the test waits for next. It also keeps the next menu from being opened while this one is closing.
+    /// </summary>
+    internal static void WaitForItsMenuToClose(IPressTarget item, Point at, TimeSpan patience)
+    {
+        var until = DateTime.UtcNow + patience;
+        while (true)
+        {
+            bool isClosed, wasAnswered = true;
+            try { isClosed = item.InTheWayAt(at) is not null; }
+            catch (Exception error) when (IsGone(error)) { isClosed = true; }
+            // Plantoir may be busy with what the item does: nothing is known yet, and at the end nothing is claimed.
+            catch (Exception error) when (IsNoAnswer(error)) { isClosed = wasAnswered = false; }
+            if (isClosed) return;
+            if (DateTime.UtcNow >= until && !wasAnswered) return;
+            if (DateTime.UtcNow >= until)
+                throw new InvalidOperationException(
+                    $"{item.Name} was pressed at ({at.X},{at.Y}) and {patience.TotalSeconds:0.#} s later its menu is still open: the menu did not take the press.");
+            Thread.Sleep(50);
+        }
+    }
+
     private static bool IsGone(IPressTarget control)
     {
         try { _ = control.Box; return false; }
@@ -117,6 +163,8 @@ internal static class RealPress
     /// that shows the page (measured 2026-12-24): the page is another program's
     /// tree. So the web view the control is IN, or a whole page
     /// (<paramref name="isWholePage"/>) between the two, does not cover it.
+    /// Which it is, is asked of what was HIT: the view may stand twice above
+    /// the control, and only one of the two is what the pointer finds.
     /// Another web view does, and so does anything else in the page that
     /// is found there and is not the control.</para>
     /// </summary>
@@ -130,12 +178,10 @@ internal static class RealPress
         var pressed = AndAbove(control, parent).FirstOrDefault(isPressedWhole);
         if (pressed is not null && same(pressed, hit)) return true;
 
-        var outward = AndAbove(control, parent);
-        int webView = outward.FindIndex(1, one => isWebView(one));
-        for (int at = 1; at <= webView; at++)
-            if ((at == webView || isWholePage(outward[at])) && same(outward[at], hit)) return true;
-
         var above = AndAbove(hit, parent);
+        bool isThePageItself = isWebView(hit) || (isWholePage(hit) && above.Skip(1).Any(isWebView));
+        if (isThePageItself && IsOrIsInside(control, hit, parent, same)) return true;
+
         var toLookAt = new Queue<T>(childrenThere(control));
         for (int looked = 0; looked < 400 && toLookAt.TryDequeue(out var below); looked++)
         {
@@ -198,7 +244,15 @@ internal sealed class ControlOnScreen : IPressTarget
         get { try { return _dialogUp(); } catch (Exception error) when (RealPress.IsNoAnswer(error)) { return null; } }
     }
 
-    public void PointAt(Point at) => FlaUI.Core.Input.Mouse.Position = at;
+    /// <summary>
+    /// Always by a movement, as a hand's: a menu that opens under a pointer already there is not told
+    /// that the pointer is on its item, which happens when the same item is pressed twice running.
+    /// </summary>
+    public void PointAt(Point at)
+    {
+        FlaUI.Core.Input.Mouse.Position = new Point(at.X - 1, at.Y);
+        FlaUI.Core.Input.Mouse.Position = at;
+    }
 
     /// <summary>
     /// Scrolled to only when it cannot be seen, by its own ScrollItem or, for a

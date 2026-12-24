@@ -224,13 +224,19 @@ public sealed class DrivenApp : IDisposable
     /// Presses an item of a menu that is OPEN (#428 item 4) with the mouse, by
     /// the rule of <see cref="ClickMiddleOf"/> less one step: the main window is
     /// not brought forward, which can dismiss the open menu. So whatever opened
-    /// the menu had the window in front.
+    /// the menu had the window in front. Over only when the menu has closed.
     /// </summary>
     public static void PressMenuItem(AutomationElement item)
     {
         var control = new ControlOnScreen(item, () => { }, () => null, () => null);
         System.Drawing.Point at = RealPress.WhenItWouldLand(control, RealPress.Patience);
         FlaUI.Core.Input.Mouse.Click(at);
+        // An item with a submenu opens it, and its own menu stays.
+        bool opensASubmenu;
+        try { opensASubmenu = item.Patterns.ExpandCollapse.IsSupported; }
+        catch (Exception error) when (RealPress.IsGone(error)) { return; }   // the menu has closed already
+        catch (Exception error) when (RealPress.IsNoAnswer(error)) { opensASubmenu = false; }
+        if (!opensASubmenu) RealPress.WaitForItsMenuToClose(control, at, RealPress.Patience);
     }
 
     /// <summary>

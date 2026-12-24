@@ -96,11 +96,16 @@ public class CoverageTabUiTests
         Assert.Equal(CoverageTabWording.Sentence("tabCoverage"), app.Find("sectionTabCoverage", "the Coverage tab").Name);
 
         // From the keyboard; the choice follows the focus or waits for Space, as the Problems tab's test measured.
+        app.BringToFront();
         app.Find("sectionTabWebsite", "the Website tab").Focus();
+        Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app).Contains("sectionTabWebsite"), Patience).Result,
+                    $"the Website tab never had the keyboard, which is at {string.Join(" in ", FocusedAndAbove(app))}");
         Keyboard.Type(VirtualKeyShort.RIGHT);
-        Wait.UntilInputIsProcessed();
+        Assert.True(Retry.WhileFalse(() => FocusedAndAbove(app).Contains("sectionTabCoverage") || Showing(app, "coverageLine-asOf"), Patience).Result,
+                    $"the arrow key did not reach the Coverage tab; the keyboard is at {string.Join(" in ", FocusedAndAbove(app))}");
         if (!Retry.WhileFalse(() => Showing(app, "coverageLine-asOf"), TimeSpan.FromSeconds(3)).Result) Keyboard.Type(VirtualKeyShort.SPACE);
-        WaitToShow(app, "coverageLine-asOf");
+        Assert.True(Retry.WhileFalse(() => Showing(app, "coverageLine-asOf"), Patience).Result,
+                    $"coverageLine-asOf never showed; the keyboard is at {string.Join(" in ", FocusedAndAbove(app))}");
         Assert.StartsWith("Made when this section was last built, ", app.Find("coverageLine-asOf", "the map's date").Name);
         // Made in 2025, and the course's pages are new: a caution, said as one.
         WaitToShow(app, "coverageCaution");

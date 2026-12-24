@@ -42,7 +42,8 @@ public class RealPressRuleTests
     {
         var control = new Pretend();
         Assert.Equal(new Point(150, 210), RealPress.WhenItWouldLand(control, Short));
-        Assert.Equal(new[] { "enabled", "into view", "to the front", "box", "pointer at 150,210", "what is at 150,210", "box" }, control.Asked);
+        string[] aLook = ["enabled", "into view", "to the front", "box", "pointer at 150,210", "what is at 150,210", "box"];
+        Assert.Equal(aLook.Concat(aLook), control.Asked);   // two looks alike
     }
 
     [Fact]
@@ -74,6 +75,8 @@ public class RealPressRuleTests
     {
         int top = 200;
         Assert.Contains("still moving", Refusal(new Pretend { Where = () => new Rectangle(100, top++, 100, 20) }));
+        int boxes = 0;   // still within each look, elsewhere at the next: given up too, and in time
+        Assert.Contains("still moving", Refusal(new Pretend { Where = () => new Rectangle(100, 200 + boxes++ / 2, 100, 20) }));
     }
 
     [Fact]
@@ -82,7 +85,7 @@ public class RealPressRuleTests
         int looks = 0;
         Assert.Equal(new Point(150, 210),
                      RealPress.WhenItWouldLand(new Pretend { Cover = () => ++looks < 3 ? "a dialog closing" : null }, TimeSpan.FromSeconds(10)));
-        Assert.Equal(3, looks);
+        Assert.Equal(4, looks);   // the third is clear, and so is the one after it
     }
 
     [Fact]
@@ -113,8 +116,55 @@ public class RealPressRuleTests
             },
         };
         Assert.Equal(new Point(150, 210), RealPress.WhenItWouldLand(control, TimeSpan.FromSeconds(10)));
+        Assert.Equal(4, looks);   // the third is clear, and so is the one after it
+    }
+
+    /// <summary>On a slow machine one look can use up the whole patience, and a cover that went away in it settles nothing.</summary>
+    [Fact]
+    public void ALookThatOnlySawTheCoverGoIsNotTheLastWord()
+    {
+        int looks = 0;
+        var control = new Pretend
+        {
+            Cover = () =>
+            {
+                if (++looks > 1) return "the dialog \"About Plantoir\"";
+                Thread.Sleep(Short * 2);
+                throw NotAvailable;
+            },
+        };
+        Assert.Contains("Deploy is covered by the dialog", Refusal(control));
+    }
+
+    /// <summary>A menu still opening: its item stands still within one look and is elsewhere at the next.</summary>
+    [Fact]
+    public void AControlElsewhereAtTheNextLookIsLookedAtAgain()
+    {
+        int boxes = 0;
+        var control = new Pretend { Where = () => new Rectangle(100, ++boxes <= 2 ? 180 : 200, 100, 20) };
+        Assert.Equal(new Point(150, 210), RealPress.WhenItWouldLand(control, TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public void AMenuThatTakesThePressIsWaitedForUntilItHasClosed()
+    {
+        int looks = 0;
+        RealPress.WaitForItsMenuToClose(new Pretend { Cover = () => ++looks < 3 ? null : "the window" }, new Point(150, 210), TimeSpan.FromSeconds(10));
         Assert.Equal(3, looks);
     }
+
+    [Fact]
+    public void AMenuThatDidNotTakeThePressIsSaid()
+    {
+        var error = Assert.Throws<InvalidOperationException>(
+            () => RealPress.WaitForItsMenuToClose(new Pretend(), new Point(150, 210), Short));
+        Assert.Contains("the menu did not take the press", error.Message);
+    }
+
+    [Fact]
+    public void AMenuItemThatIsGoneHasClosed() =>
+        RealPress.WaitForItsMenuToClose(new Pretend { Cover = () => throw NotAvailable },
+                                        new Point(150, 210), Short);
 
     [Fact]
     public void ACoverThatNeverStopsClosingIsNotCalledTheControlBeingGone()
@@ -173,6 +223,8 @@ public class RealPressRuleTests
         // And as the preview's was measured to be: its parents do lead to the view.
         ["preview"] = "window", ["document"] = "preview", ["paragraph"] = "document",
         ["link"] = "paragraph", ["link's words"] = "link", ["page's own menu"] = "document",
+        // And with the view standing twice above the link, one inside the other.
+        ["outer view"] = "window", ["inner view"] = "outer view", ["inner document"] = "inner view", ["inner link"] = "inner document",
     };
 
     private static bool Lands(string control, string hit) => RealPress.WouldLand(
@@ -180,9 +232,9 @@ public class RealPressRuleTests
         one => InsideOf.GetValueOrDefault(one),
         one => one == "web view" ? new[] { "page" } : InsideOf.Where(pair => pair.Value == one).Select(pair => pair.Key),
         (one, other) => one == other,
-        one => one is "deploy" or "row" or "row's button" or "link",
-        one => one is "web view" or "preview",
-        one => one is "page" or "document");
+        one => one is "deploy" or "row" or "row's button" or "link" or "inner link",
+        one => one is "web view" or "preview" or "outer view" or "inner view",
+        one => one is "page" or "document" or "inner document" or "window");   // a window is a pane too
 
     [Theory]
     [InlineData("deploy", "deploy")]
@@ -192,6 +244,9 @@ public class RealPressRuleTests
     [InlineData("link", "link's words")]
     [InlineData("link", "preview")]      // in the web view, and clear: the pointer finds only the view
     [InlineData("link", "document")]
+    [InlineData("inner link", "outer view")]   // what the pointer found in VM C, 2026-12-24
+    [InlineData("inner link", "inner view")]
+    [InlineData("inner link", "inner document")]
     public void ThePointerIsOnIt(string control, string hit) => Assert.True(Lands(control, hit));
 
     [Theory]
@@ -205,6 +260,8 @@ public class RealPressRuleTests
     [InlineData("link", "dialog")]            // in the web view, under a dialog
     [InlineData("link", "dialog's words")]
     [InlineData("link", "window")]
+    [InlineData("inner link", "window")]
+    [InlineData("inner link", "preview")]
     [InlineData("link", "web view")]          // another web view, over its own
     [InlineData("link", "page's own menu")]
     [InlineData("link", "paragraph")]

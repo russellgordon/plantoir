@@ -28,6 +28,33 @@ Only a run can settle:
 - whether the pointer ever finds a deeper element of a page. If only the web view, a menu or shade drawn BY THE PAGE over a link is not seen, nor is a link broken over two lines whose middle is beside its words; the test's own check of what the click did must catch those;
 - whether an open combo box list's parents lead to the box, a `Popup` or neither, and whether a menu's items say they are off screen when outside the window.
 
+## After VM C's run (bc839077b, 2026-12-24): each red sorted; written, not built
+
+R = a true fault of the app; H = the helper; T = the test; O = older than this branch. "By reading" is not proven: only the next run settles it.
+
+| Red | Verdict | Evidence | Done |
+|---|---|---|---|
+| `ALink...`, twice; `PreviewStartPage.ATeachersClick...` | **H**, not a cover | The refusal itself says the pointer found `previewWebView`, "behind both": the link is INSIDE that view and nothing is over it. The rule compared only the NEAREST view above the link; a view standing twice above it, one inside the other, fits the message (by reading; the tree was not printed). | What was hit is asked whether it is the web view, not what is above the link |
+| `AButtonUnderADialog...`, once in two | **H** | Any look in which the cover vanished could be the last word when the time ran out, and one slow look can use up the 5 s | Such a look is not an answer; and a menu press is over only when its menu has closed, so Help is not still closing |
+| `MenuBarReach` (Copy a Page); `OpenRecent` (gone folder); `ReferenceGroups.AGroupIsMade...` (second Undo); row 3's About | **H**, by reading | All four: a menu's item pressed with the mouse, no refusal, nothing happened. New with this branch (`Invoke` before). `ReferenceGroups` was 5/5 on 9d2041618 without it. A click landing while a submenu opens was already seen in `ACourseIsMoved...`. Two of the four press where the pointer already rested | Two looks alike, 100 ms apart; the pointer always arrives by a movement; the menu is waited for until it closes, else "the menu did not take the press" |
+| `MenuGreysUnderADialog` | **T and O** | Red with the same words on 81fe7db3d, without this branch. Its course has no Cloudflare Account ID, which greys Deploy since 4d9681912 (#1129), as meant | A folder that is there and a later class: Deploy is live and asks its question |
+| `PageTables` | **T** | `Invoke` itself timed out; not a press of the helper | That button is pressed with the mouse |
+| `CoverageTab.TheMapShows...` | **T**, by reading | No mouse press near it: an arrow key typed with no wait for the tab to have the keyboard | Waited for; a failure says where the keyboard is |
+| `ReferenceGroups.AGroupsRow...` (folded) | **UNDECIDED** | Green on 9d2041618. The triangle is clicked by the test, not the helper. Possible product cause: `SidebarPane.Tree_Collapsed` opens a fold again when it is handled over 1 s after the click | The failure says whether the heading is open again. "Expanded" = the app's fault |
+| `MyProgress.AClickOnAnotherRow...` | **UNDECIDED** | Green on 9d2041618. The file changed while the button was still down; that press is the test's own, not the helper's. Possible product cause: `MyProgressSettingsView.FollowThePress` | The failure prints the rows, keyboard and pointer |
+| `MyProgress.ANewRow...` | **UNDECIDED** | Green on 9d2041618. The box had the keyboard and the typing never showed | As above |
+
+No red shows a control a teacher could not reach, so no fault of the app is proven here.
+
+**Rows.** The run's "3 doubtful" is row 3: it broke the menu's press too, and now breaks only the button's. 17 to 20 follow the new line; 20 proves something only once its test is green. 21 to 24 are new.
+
+**The clerk's next run** (one VM, 100%, nothing else running), after a build:
+1. `HarnessSourceRuleTests`, `RealPressRuleTests`, `ClickRefusalRuleTests`.
+2. `RealPressUiTests` FIVE times. Any red is reported, never run again to green. `ALink...` red: stop.
+3. `MenuBarReach`, `OpenRecent`, `ReferenceGroups`, `MenuGreysUnderADialog`, `CoverageTab`, `PageTables`, `PreviewStartPage`, `MyProgressSettings`: three times each. `ReferenceGroups` and `MyProgressSettings` three times on the tree WITHOUT this branch too, in the same VM.
+4. The other six of the fourteen, once: a press now waits longer.
+5. Rows 1 to 24.
+
 ## The brief's premises on this tree
 - 160 `Invoke()`/`Click()` presses in 52 files are now 198 in 62 (without `HeldKeys`, which is no press); 45 ticks and rows in 20 files are 61 in 27.
 - Course Settings already had a scroll to a button (`ShowInCourseSettings`); its loop is now `ScrollUntilSeen`, used by both.

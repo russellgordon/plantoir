@@ -277,7 +277,8 @@ public class PageTablesUiTests
         var dialog = MenuBar.Dialog(app, "Publish Pages…");
         dialog.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.CheckBox))
               .First(element => element.Name == "Unit 1, Day 1").AsCheckBox().Toggle();
-        dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.AsButton().Invoke();
+        // With the mouse: Invoke waits for the plan to be made and is not answered in time.
+        app.ClickMiddleOf(dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!);
         var table = WaitFor(app, "sectionVerbPlanTable", "the plan's table");
 
         var fold = WaitFor(app, "sectionVerbPlanAlreadyRight", "the checkbox");
