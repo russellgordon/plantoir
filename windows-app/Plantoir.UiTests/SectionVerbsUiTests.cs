@@ -182,6 +182,35 @@ public class SectionVerbsUiTests
     }
 
     /// <summary>
+    /// #1043, end to end: a file of the course held by another program stops
+    /// the copy saved first. The sheet names the file under its own title, and
+    /// with the file let go Try Again adds the class. MUST FAIL with the
+    /// ordinary result.
+    /// </summary>
+    [UiFact]
+    public void AddClassStoppedByAHeldFileNamesItAndOffersTryAgain()
+    {
+        using var app = ACourseWithTwoClasses();
+        string handout = Path.Combine(app.WorkspacePath, "courses", Code, "Unit 2 Handout.docx");
+        File.WriteAllText(handout, "A handout.");
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesAddClass");
+        WaitFor(app, "sectionVerbAddClassWay-nextInThisUnit", "the first way");
+        using (new FileStream(handout, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Press(app, "PrimaryButton", "Add Class… (Add)");
+            Assert.Equal(Plantoir.Core.Assist.BackupStopped.CloseThatFile, WaitFor(app, "sectionVerbBackupStoppedMessage", "what to do").Name);
+            Assert.StartsWith("In use, Unit 2 Handout.docx", WaitFor(app, "sectionVerbBackupStoppedRow0", "the file").Name);
+            Assert.NotNull(MenuBar.Dialog(app, "the backup that stopped").FindFirstDescendant(cf => cf.ByName($"{Code} could not be backed up, so no pages were created.")));
+            Assert.False(File.Exists(Page(app, "Unit 1, Day 3")), "a page was made with no copy saved");
+            CaptureTheWindowIfAsked(app, "windows-backup-stopped.png");
+        }
+        Press(app, "PrimaryButton", "Try Again");
+        WaitFor(app, "sectionVerbResult", "what Add Class… did");
+        MenuBar.CloseDialog(app);
+        Assert.True(File.Exists(Page(app, "Unit 1, Day 3")), "Try Again did not add the class");
+    }
+
+    /// <summary>
     /// #927, as a copy: the copy list (Page and Date), a class chosen,
     /// Continue, the plan, Duplicate. The copy is the section's NEXT class,
     /// hidden however the source was, and nothing else moves

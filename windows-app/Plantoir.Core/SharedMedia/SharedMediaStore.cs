@@ -208,7 +208,7 @@ public sealed partial class SharedMediaStore
             folders.AddRange(walked.Folders);
             foreach (SharedMediaWalkedFile file in walked.Files)
             {
-                string? checksum = SharedMediaFiles.Checksum(file.SourcePath);
+                string? checksum = SharedMediaFiles.ChecksumWaitingForAHold(file.SourcePath);
                 if (checksum is null)
                 {
                     // Named by its path inside Media ("unit 2/graph.png"), as ruled (#912 eve-2b).

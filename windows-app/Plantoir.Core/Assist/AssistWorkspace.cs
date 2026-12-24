@@ -166,6 +166,21 @@ public sealed partial class AssistWorkspace
         return made;
     }
 
+    /// <summary>
+    /// The one refusal of an action whose copy of the course could not be
+    /// saved first, so nothing was changed (#1043): the menu's window shows
+    /// its facts as the standard sheet, an assistant reads the same words.
+    /// </summary>
+    private AssistRefusal RefusalForACopyThatStopped(Course course, BackupStopped.NotDone notDone, Exception error)
+    {
+        if (error is AssistRefusal alreadySaid) return alreadySaid;
+        var stopped = BackupStopped.For(course, notDone, error, ProgramsOfATest);
+        return new AssistRefusal(stopped.AsText) { BackupStopped = stopped };
+    }
+
+    /// <summary>Who holds a file, said by a test; null in the product, where Windows is asked.</summary>
+    internal Plantoir.Core.Undo.IProgramUsingAFile? ProgramsOfATest { get; init; }
+
     /// <param name="lockedCourse">
     /// When given, the session can see and touch this course and nothing else.
     /// Plantoir uses it when a teacher starts an assistant from a particular
@@ -2079,8 +2094,7 @@ public sealed partial class AssistWorkspace
         catch (Exception error)
         {
             // No backup, no edits. This is the one step that has no fallback.
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so nothing was changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
         }
 
         // PAST TENSE, and "unpublished" rather than "hid". This clause is
@@ -2384,7 +2398,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, section); }
         catch (Exception error)
         {
-            throw new AssistRefusal($"{course.Code} couldn’t be backed up, so nothing was changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingChanged, error);
         }
 
         string verb = publishing ? "published" : "unpublished";
@@ -3902,8 +3916,7 @@ public sealed partial class AssistWorkspace
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
                 throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so no dates were changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NoDatesChanged, error);
         }
 
         // Named again once the classes it wrote are counted.
@@ -4184,8 +4197,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so no dates were changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NoDatesChanged, error);
         }
 
         using var recording = UndoHistory.Record(_undo,
@@ -4578,7 +4590,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal($"{course.Code} couldn’t be backed up, so the page was not changed: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.PageNotChanged, error);
         }
 
         // BEGIN and END are a pair, and the END is the half that was missing
@@ -5000,8 +5012,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so nothing was moved: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingMoved, error);
         }
 
         var step = NewUndoStep("makeRoomForClasses", course.Code, section);
@@ -5353,8 +5364,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.Insertion.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so nothing was moved: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NothingMoved, error);
         }
 
         var step = NewUndoStep("duplicateClass", course.Code, section);
@@ -5692,8 +5702,7 @@ public sealed partial class AssistWorkspace
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
         catch (Exception error)
         {
-            throw new AssistRefusal(
-                $"{course.Code} couldn’t be backed up, so no pages were created: {error.Message}");
+            throw RefusalForACopyThatStopped(course, BackupStopped.NotDone.NoPagesCreated, error);
         }
 
         // Undoable, and the END is what makes that true. `Save` records each
@@ -6236,6 +6245,9 @@ public sealed class AssistRefusal(string message, string? forTheTeacher = null) 
     /// any other refusal.
     /// </summary>
     public RollOverLastStep.Record? RollOverStoppedAt { get; init; }
+
+    /// <summary>The facts of a copy that could not be saved before a change (#1043), which the menu's sheet shows; null for any other refusal.</summary>
+    public BackupStopped? BackupStopped { get; init; }
 }
 
 /// <summary>How an operation ended, and where the backup went.</summary>

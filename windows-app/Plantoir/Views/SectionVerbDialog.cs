@@ -50,6 +50,10 @@ internal sealed class SectionVerbDialog
     private JsonObject? _pendingCall;
     /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
     private AssistToolAnswer? _planRead;
+    /// <summary>The plan twin's last call, which Try Again makes again after a copy that could not be saved (#1043).</summary>
+    private JsonObject? _planAsked;
+    /// <summary>The change a copy that could not be saved stopped (#1043); null at every other stage.</summary>
+    private JsonObject? _changeThatStopped;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -1486,6 +1490,7 @@ internal sealed class SectionVerbDialog
     private void ShowThatItStopped(RollOverLastStep.Record record)
     {
         _stage = Stage.Stopped;
+        _changeThatStopped = null;
         var title = new Grid { ColumnSpacing = 8 };
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1519,6 +1524,26 @@ internal sealed class SectionVerbDialog
         DialogButtons.EnablePrimary(_dialog, true);
         _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = AssistWording.RollOverDoneButton;
+        _dialog.DefaultButton = ContentDialogButton.Primary;
+    }
+
+    /// <summary>
+    /// The course could not be backed up first, so nothing was changed (#1043,
+    /// ruling 154): the standard sheet, with the file and the program holding
+    /// it as its row. Try Again is the default button, and Cancel closes.
+    /// </summary>
+    private void ShowThatTheBackupStopped(BackupStopped stopped, JsonObject change)
+    {
+        _stage = Stage.Stopped;
+        _changeThatStopped = change;
+        var body = FactsQuestionDialog.Body(stopped.AsQuestion, "sectionVerbBackupStopped");
+        body.MinWidth = 420;
+        SetContent(body);
+        _dialog.Title = stopped.Title;   // Working puts the item's own back
+        _dialog.PrimaryButtonText = BackupStopped.TryAgainButton;
+        DialogButtons.EnablePrimary(_dialog, true);
+        _dialog.SecondaryButtonText = "";
+        _dialog.CloseButtonText = BackupStopped.CancelButton;
         _dialog.DefaultButton = ContentDialogButton.Primary;
     }
 
@@ -1556,7 +1581,20 @@ internal sealed class SectionVerbDialog
         else if (_stage == Stage.Plan && _rollOver is { } planned && planned.MustLookAgain(atThePlan: true, DomainsNow(_course, _section))) ShowTheRollOverStep();
         else if (_stage == Stage.Choose && _planCall is not null) await RunPlan(_planCall());
         else if (_stage == Stage.Plan && _pendingCall is not null) await RunChange(_pendingCall);
+        else if (_stage == Stage.Stopped && _changeThatStopped is { } change) await TryTheChangeAgain(change);
         else if (_stage == Stage.Stopped && _planCall is not null) await TryAgain(_planCall);
+    }
+
+    /// <summary>
+    /// Try Again after a copy that could not be saved (#1043), as #958's:
+    /// planned again, and the plan the teacher read is carried out; another is
+    /// shown first. A new class has no plan, so the change itself is made again.
+    /// </summary>
+    private async Task TryTheChangeAgain(JsonObject change)
+    {
+        _changeThatStopped = null;
+        if (_planAsked is { } asked && _planRead is { } read) await RunPlan(asked, alreadyRead: read);
+        else await RunChange(change);
     }
 
     /// <summary>
@@ -1574,6 +1612,7 @@ internal sealed class SectionVerbDialog
     /// <param name="alreadyRead">Try Again's: the plan that is carried out at once when it is made again.</param>
     private async Task RunPlan(JsonObject planCall, AssistToolAnswer? alreadyRead = null)
     {
+        _planAsked = planCall;
         ShowWorking(AssistWording.MenuWorking);
         var answer = await _verbs.Perform(planCall, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
                                           SubjectMenuLayout.MenuContaining(_item), Counts());
@@ -1616,6 +1655,7 @@ internal sealed class SectionVerbDialog
             }));
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
         if (_rollOver is not null && answer.RollOverStoppedAt is { } record) ShowThatItStopped(record);
+        else if (answer.BackupStopped is { } stopped) ShowThatTheBackupStopped(stopped, call);
         else ShowResult(answer.Summary);
     }
 
