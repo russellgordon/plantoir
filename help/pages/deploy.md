@@ -22,7 +22,6 @@ keywords:
 - students cannot see
 - site address
 - cannot deploy yet
-- deploy greyed
 - undo deploy
 - take back a deploy
 description: Deploy sends a section's whole website, with every page published for that section, to the place the course deploys to.

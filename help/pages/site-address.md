@@ -86,7 +86,7 @@ If your Cloudflare account already has a website with that name, because the sec
 
 ## A new address for a new class
 
-A section can be used again for a new class. You then choose between two addresses: {{say:assist-wording#wording.menuRollOverNewWebsite}} and {{say:assist-wording#wording.menuRollOverKeepWebsite}}. With a new address, the old website stays as it is, for the students who used it. The new website is made the next time the section is deployed. See [Roll over to a new class](page:roll-over).
+A section can be used again for a new class. You then choose between two addresses: {{say:assist-wording#wording.menuRollOverNewWebsite}} and {{say:assist-wording#wording.menuRollOverKeepWebsite}}. With a new address, the website the last class used stays as it is. The new website is made the next time the section is deployed. See [Roll over to a new class](page:roll-over).
 
 ## An address on a domain you own
 
