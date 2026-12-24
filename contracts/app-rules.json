@@ -9853,7 +9853,7 @@
       "deploying" : "A deploy of this section is running: by this copy of the app from any window or its assistant, or by another program whose live `publish` lease NAMES this section (an outside assistant, a deploy set for later, another copy of Plantoir). It ends when the deploy ends, finished, failed or stopped.",
       "buildingThePreview" : "A preview of this section is being built, from the press until its page first answers (previewPorts.theSiteHasLanded) or its run ends; or another program's live `build` lease names this section and no `publish` lease of that section does.",
       "previewOpen" : "A preview of this section is held open and is no longer being built: this app's own preview lease, or another program's live `preview` lease that names this section.",
-      "deployedAt" : "publishedAt of the section's stamp, .publish_state/section<N>.json (publishedFreshness): written only when every destination succeeded, whoever deployed. So a deploy that failed or was stopped leaves no new time and earns no checkmark, and a deploy set for later earns one when it runs (drawing c6).",
+      "deployedAt" : "publishedAt of the section's stamp, .publish_state/section<N>.json (publishedFreshness): written only when every destination succeeded, whoever deployed. So a deploy that failed or was stopped leaves no new time and earns no checkmark, and a deploy set for later earns one when it runs (drawing c6). NOT read for a course kept for reference (`keptForReference` in the cases): it is never deployed, and the stamp in its folder is the original course's, copied with it.",
       "seenDeployAt" : "The publishedAt the section's stamp had when a teacher last went to the section or left it, in any window; or, when that is later, the moment this app first kept such times on this computer, so nothing deployed before the feature arrived wears a checkmark. The checkmark shows while deployedAt is LATER than this. Kept between launches, for each working folder, course and section; a renamed course keeps its times.",
       "deployStoppedAt" : "The time of the section's record of a scheduled deploy that needs attention (the stopped-deploy warning's own record), until its notice is dismissed.",
       "problems" : "shared-rules.json -> sectionProblems.sectionMarker.",
@@ -9977,6 +9977,14 @@
           "seenDeployAt" : "2026-12-22T06:30:00Z"
         },
         "expect" : "deployed"
+      },
+      {
+        "name" : "a course kept for reference, copied with the original's deploy stamp",
+        "facts" : {
+          "keptForReference" : true,
+          "deployedAt" : "2026-12-22T14:14:00Z"
+        },
+        "expect" : "none"
       },
       {
         "name" : "a deploy that has been seen",
