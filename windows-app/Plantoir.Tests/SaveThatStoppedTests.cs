@@ -96,19 +96,34 @@ public sealed class SaveThatStoppedTests : IDisposable
         {
             [Class("Unit 3, Day 1")] = 3, [Class("Unit 3, Day 2")] = 3, [Class("Unit 3, Day 3")] = 3, [Class("Unit 4, Day 1")] = 4,
         };
-        foreach (JsonNode? each in Rule["whatCases"]!.AsArray())
+        // A numbered course: every page of it reads as unit 1 inside Plantoir.
+        var numbered = new ClassPageNaming("Meeting", ClassPageScheme.Numbered);
+        var meetings = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
+        for (int number = 1; number <= 3; number++)
         {
+            meetings[Class($"Meeting {number}")] = SaveThatStopped.UnitOf(numbered, $"Meeting {number}");
+        }
+        Assert.Equal(3, SaveThatStopped.UnitOf(new ClassPageNaming("Unit", ClassPageScheme.UnitDay), "Unit 3, Day 2"));
+        JsonArray cases = Rule["whatCases"]!.AsArray();
+        Assert.True(cases.Count >= 8, "the contract's cases are missing");
+        int numberedCases = 0;
+        foreach (JsonNode? each in cases)
+        {
+            bool isNumbered = each!["numbered"]?.GetValue<bool>() ?? false;
+            if (isNumbered) numberedCases++;
             var pages = new List<string>();
             foreach (JsonNode? title in each!["pages"]!.AsArray()) pages.Add(Class(title!.ToString()));
             SaveThatStopped.WhatWasAsked asked =
-                SaveThatStopped.WhatWasAskedFor(pages, classes, "Unit", fromASheet: each["from"]!.ToString() == "sheet");
+                SaveThatStopped.WhatWasAskedFor(pages, isNumbered ? meetings : classes, isNumbered ? "Meeting" : "Unit", fromASheet: each["from"]!.ToString() == "sheet");
             Assert.Equal((each["expect"]!.ToString(), each["several"]!.GetValue<bool>()), (asked.What, asked.IsSeveral));
         }
+        Assert.True(numberedCases > 0, "no numbered course among the cases");
     }
 
     [Fact]
     public void TheRowNamesAPageAndNeverAHiddenFile()
     {
+        Assert.NotEmpty(Rule["rowCases"]!.AsArray());
         foreach (JsonNode? each in Rule["rowCases"]!.AsArray())
         {
             FactsQuestionRow? row = SaveThatStopped.RowFor(each!["path"]!.ToString(), each["program"]?.ToString());
@@ -119,6 +134,7 @@ public sealed class SaveThatStoppedTests : IDisposable
     [Fact]
     public void AnAssistantSaysTheSameFacts()
     {
+        Assert.NotEmpty(Rule["sentenceCases"]!.AsArray());
         foreach (JsonNode? each in Rule["sentenceCases"]!.AsArray())
         {
             FactsQuestionRow? row = each!["label"] is { } label ? new FactsQuestionRow(label.ToString(), each["value"]!.ToString()) : null;
@@ -136,12 +152,25 @@ public sealed class SaveThatStoppedTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(retry["forSeconds"]!.GetValue<int>()), SavePatience.AFewSeconds.TryFor);
         Assert.Equal(TimeSpan.FromMilliseconds(retry["everyMilliseconds"]!.GetValue<int>()), SavePatience.AFewSeconds.Between);
         Assert.Equal(SavePatience.AFewSeconds, new AssistWorkspace(_folder, new FakeLauncher()).Patience);
-        foreach (JsonNode? each in retry["cases"]!.AsArray())
+        JsonArray cases = retry["cases"]!.AsArray();
+        Assert.True(cases.Count >= 9, "the contract's cases are missing");
+        File.WriteAllText(Path.Combine(_folder, "a.md"), "Body.");
+        string readOnly = Path.Combine(_folder, "read-only.md");
+        File.WriteAllText(readOnly, "Body.");
+        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+        try
         {
-            var kind = Enum.Parse<UndoRefusalKind>(each!["refusal"]!.ToString(), ignoreCase: true);
-            var refusal = new UndoRefusal(kind, "a.md") { DiskIsFull = each["diskIsFull"]?.GetValue<bool>() ?? false };
-            Assert.Equal(each["triedAgain"]!.GetValue<bool>(), SavePatience.MayPassByItself(refusal));
+            foreach (JsonNode? each in cases)
+            {
+                // Locked in the Finder: a Mac's alone. Another change: AnotherChangeIsNotTriedAgain.
+                if (each!["onlyOn"]?.ToString() == "macOS" || each["refusal"]!.ToString() == "anotherChange") continue;
+                var kind = Enum.Parse<UndoRefusalKind>(each["refusal"]!.ToString(), ignoreCase: true);
+                string path = each["because"]?.ToString() == "readOnly" ? "read-only.md" : "a.md";
+                var refusal = new UndoRefusal(kind, path) { DiskIsFull = each["diskIsFull"]?.GetValue<bool>() ?? false };
+                Assert.True(each["triedAgain"]!.GetValue<bool>() == SavePatience.MayPassByItself(refusal, _folder), each.ToJsonString());
+            }
         }
+        finally { File.SetAttributes(readOnly, FileAttributes.Normal); }
         Assert.False(SavePatience.MayPassByItself(new UndoRefusal(UndoRefusalKind.CouldNotWrite)), "the list itself could not be written");
     }
 
@@ -170,6 +199,88 @@ public sealed class SaveThatStoppedTests : IDisposable
             throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.ChangedSince, "a.md"), "changed");
         }));
         Assert.Equal(1, tries);
+    }
+
+    /// <summary>The list held by another change was waited for already. MUST FAIL when that refusal is made again as a file in use.</summary>
+    [Fact]
+    public void AnotherChangeIsNotTriedAgain()
+    {
+        int tries = 0;
+        Assert.Throws<UndoStepAnotherChangeException>(() => Brief.Make(() =>
+        {
+            tries++;
+            throw new UndoStepAnotherChangeException(listIsBusy: true);
+        }));
+        Assert.Equal(1, tries);
+    }
+
+    // ---- Functions: one copy of the course for a chain of attempts ----------------------
+
+    /// <summary>
+    /// Try Again uses the copy the stopped attempt saved; a change begun
+    /// afresh saves its own, and so does Try Again when that copy has gone.
+    /// </summary>
+    [Fact]
+    public async Task TryAgainFromTheMenuSavesNoSecondCopy()
+    {
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null),
+        };
+        using (new FileStream(Class("Unit 1, Day 2"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo"));
+            Assert.Single(Copies());
+            workspace.IsTryingAgain = true;
+            await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo"));
+            Assert.Single(Copies());
+            workspace.IsTryingAgain = false;
+            await Assert.ThrowsAsync<AssistRefusal>(Change(workspace, "publishTwo"));
+            Assert.Equal(2, Copies().Count);
+        }
+        foreach (string copy in Copies()) File.Delete(copy);
+        workspace.IsTryingAgain = true;
+        await Change(workspace, "publishTwo")();
+        Assert.Single(Copies());
+    }
+
+    /// <summary>Try Again is told to the menu's server in the call, and the server forgets it after the call. Read from source.</summary>
+    [Fact]
+    public void TryAgainIsToldToTheMenusServer()
+    {
+        string windowsApp = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        string client = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Services", "McpClient.cs"));
+        Assert.Contains("meta[Plantoir.Core.Assist.AssistWorkspace.TryingAgainMetaKey] = \"yes\";", client, StringComparison.Ordinal);
+        string server = File.ReadAllText(Path.Combine(windowsApp, "Plantoir.Mcp", "Program.cs"));
+        Assert.Contains("AssistWorkspace.TryingAgainMetaKey) == \"yes\";", server, StringComparison.Ordinal);
+        Assert.Contains("workspace.IsTryingAgain = false;", server, StringComparison.Ordinal);
+        string dialog = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "SectionVerbDialog.cs"));
+        Assert.Contains("tryingAgain: tryingAgain);", dialog, StringComparison.Ordinal);
+        string checklist = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "LinksChecklistDialog.cs"));
+        Assert.Contains("workspace.IsTryingAgain = ui._beforeItStopped is not null;", checklist, StringComparison.Ordinal);
+        string getReady = File.ReadAllText(Path.Combine(windowsApp, "Plantoir", "Views", "StartOfYearDialog.cs"));
+        Assert.Contains("new BackupOccasion.BeforeAnAction(), copyForTryAgain);", getReady, StringComparison.Ordinal);
+        // Try Again with a section changed meanwhile shows the list as it stands now.
+        Assert.Contains("restoreAnswers, StartOfYearWording.ChangedSinceShown);", getReady, StringComparison.Ordinal);
+    }
+
+    /// <summary>A whole numbered course is never "Unit 1": it has no unit to name.</summary>
+    [Fact]
+    public async Task EveryPageOfANumberedCourseIsNeverCalledAUnit()
+    {
+        string settings = Path.Combine(CourseFolder, "course_config.json");
+        File.WriteAllText(settings, File.ReadAllText(settings).Replace("\"unit_word\": \"Unit\"",
+            "\"unit_word\": \"Meeting\", \"class_page_scheme\": \"numbered\""));
+        for (int number = 1; number <= 3; number++) File.Move(Class($"Unit 1, Day {number}"), Class($"Meeting {number}"));
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says(null),
+        };
+        PublishPlan every = workspace.PlanPublish(Code, 1, ["Meeting 1", "Meeting 2", "Meeting 3"], draft: false);
+        AssistRefusal refusal;
+        using (new FileStream(Class("Meeting 2"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            refusal = await Assert.ThrowsAsync<AssistRefusal>(() => workspace.Apply(every, preview: false));
+        Assert.Equal("The pages you ticked were not published.", Assert.IsType<SaveThatStopped>(refusal.SaveStopped).Title);
     }
 
     // ---- Functions: each place, with a page that is never let go ---------------------------
@@ -312,6 +423,13 @@ public sealed class SaveThatStoppedTests : IDisposable
     }
 
     // ---- Helpers ---------------------------------------------------------------------------
+
+    /// <summary>The copies of the course in Backups.</summary>
+    private List<string> Copies()
+    {
+        string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
+        return Directory.Exists(backups) ? [.. Directory.EnumerateFiles(backups, "*.zip")] : [];
+    }
 
     private string Class(string title) => Path.Combine(CourseFolder, "section1", "All Classes", title + ".md");
 

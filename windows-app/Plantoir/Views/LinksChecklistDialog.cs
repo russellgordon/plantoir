@@ -314,6 +314,8 @@ public sealed class LinksChecklistDialog
             if (ui._saving || pressed) return;
             pressed = true;
             SaveThatStopped? stopped = null;
+            // Try Again uses the safety copy the stopped press saved.
+            workspace.IsTryingAgain = ui._beforeItStopped is not null;
             ui.ShowTheChecklistAgain();
             // Answered after the window moved to another folder: act on nothing.
             if (folderMovedMeanwhile?.Invoke() != true)

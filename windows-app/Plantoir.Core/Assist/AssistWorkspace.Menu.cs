@@ -265,7 +265,7 @@ public sealed partial class AssistWorkspace
         foreach (PlannedPage page in plan.NamedPages) named.Add(Path.GetFullPath(PagePaths.ResolveInside(_folder, page.RelativePath)));
         var classes = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
         foreach (string page in ClassPages(course, section))
-            classes[Path.GetFullPath(page)] = course.Configuration.Naming.Parse(Path.GetFileNameWithoutExtension(page))?.Unit;
+            classes[Path.GetFullPath(page)] = SaveThatStopped.UnitOf(course.Configuration.Naming, Path.GetFileNameWithoutExtension(page));
         var asked = SaveThatStopped.WhatWasAskedFor(named, classes, course.Configuration.UnitWord, fromASheet: SpeaksFromTheMenu);
         return plan.Hiding ? new SaveThatStopped.Change.Hidden(asked) : new SaveThatStopped.Change.Published(asked);
     }

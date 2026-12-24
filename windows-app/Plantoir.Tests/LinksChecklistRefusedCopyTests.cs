@@ -130,6 +130,31 @@ public sealed class LinksChecklistRefusedCopyTests : IDisposable
         Assert.Empty(ZipsOfTheCourse());
     }
 
+    /// <summary>Try Again after a page that could not be saved uses the copy the stopped press saved (#1068).</summary>
+    [Fact]
+    public void TryAgainSavesNoSecondCopy()
+    {
+        AssistWorkspace workspace = Open(new UndoHistory());
+        LinksChecklistSheet sheet = Sheet(workspace);
+        var held = new List<FileStream>();
+        try
+        {
+            foreach (string page in _pages.Values) held.Add(new FileStream(page, FileMode.Open, FileAccess.Read, FileShare.Read));
+            AssistRefusal refusal = Assert.Throws<AssistRefusal>(() => workspace.PublishAndRemember(sheet));
+            Assert.NotNull(refusal.SaveStopped);
+        }
+        finally
+        {
+            foreach (FileStream page in held) page.Dispose();
+        }
+        Assert.Single(ZipsOfTheCourse());
+
+        workspace.IsTryingAgain = true;
+        workspace.PublishAndRemember(sheet);
+
+        Assert.Single(ZipsOfTheCourse());
+    }
+
     /// <summary>
     /// Test 3 (red on the base): a failure that is not the store's own says the store's plain
     /// sentence, and its words appear nowhere. The store turns every error inside its copy into

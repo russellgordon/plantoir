@@ -152,6 +152,9 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         return new WhatWasAsked(fromASheet ? PagesYouTicked : PagesYouNamed, true);
     }
 
+    /// <summary>The unit a class page's name carries; null in a numbered course, which has none (every page of it reads as unit 1).</summary>
+    internal static int? UnitOf(ClassPageNaming naming, string title) => naming.IsNumbered ? null : naming.Parse(title)?.Unit;
+
     /// <summary>The one unit whose classes are exactly the pages asked for.</summary>
     private static int? TheWholeUnit(HashSet<string> asked, IReadOnlyDictionary<string, int?> classes)
     {
@@ -212,7 +215,8 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
     /// each of them again. Never on the window's thread. The pause is the
     /// point here: another program lets go of a page when it is done.
     /// </summary>
-    internal void Make(Action make)
+    /// <param name="folder">The working folder a step's path is counted from.</param>
+    internal void Make(Action make, string folder = "")
     {
         var since = Stopwatch.StartNew();
         while (true)
@@ -222,7 +226,9 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
                 make();
                 return;
             }
-            catch (UndoStepRefusedException refused) when (MayPassByItself(refused.Refusal) && since.Elapsed < TryFor)
+            // A list held by another change was waited for already, as on the mac.
+            catch (UndoStepRefusedException refused) when (refused is not UndoStepAnotherChangeException
+                                                           && MayPassByItself(refused.Refusal, folder) && since.Elapsed < TryFor)
             {
                 Thread.Sleep(Between);
             }
@@ -230,13 +236,22 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
     }
 
     /// <summary>Whether the same step may go in a moment later.</summary>
-    internal static bool MayPassByItself(UndoRefusal refusal) => refusal.Kind switch
+    internal static bool MayPassByItself(UndoRefusal refusal, string folder = "") => refusal.Kind switch
     {
         UndoRefusalKind.FileIsInUse or UndoRefusalKind.CannotTellNow => true,
         // With no path it is the list that could not be written; a deploy set
         // for later is no page, and its caller goes on without it.
         UndoRefusalKind.CouldNotWrite => !refusal.DiskIsFull && !refusal.EveryKeptNameTaken && refusal.Path is { } path
-                                         && !path.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal),
+                                         && !path.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal)
+                                         && !IsReadOnly(path, folder),
         _ => false,
     };
+
+    /// <summary>A page marked read-only stays so until the teacher changes it.</summary>
+    private static bool IsReadOnly(string path, string folder)
+    {
+        string full = Path.IsPathRooted(path) ? path : UndoDoor.FullPath(folder, path);
+        try { return File.Exists(full) && File.GetAttributes(full).HasFlag(FileAttributes.ReadOnly); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
 }

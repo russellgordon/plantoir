@@ -273,7 +273,8 @@ public sealed class SectionVerbs : IAsyncDisposable
     public async Task<AssistToolAnswer> Perform(JsonObject call, string item, string course, int section,
                                                 SubjectMenuLayout.Menu? menu,
                                                 string? counts = null, CancellationToken cancellation = default,
-                                                Action<string>? progress = null, bool previewFollows = true)
+                                                Action<string>? progress = null, bool previewFollows = true,
+                                                bool tryingAgain = false)
     {
         string name = call["function"]?["name"]?.GetValue<string>() ?? "";
         bool writes = AssistToolRunner.IsWriteTool(name);
@@ -304,6 +305,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                 {
                     hears.MenuOfTheNextCalls = SubjectMenuLayout.ContractName(menu ?? SubjectMenuLayout.Menu.Section);
                     hears.CourseOfTheNextCalls = course;   // #1027
+                    hears.TheNextCallsTryAgain = tryingAgain;   // #1068
                 }
                 try { (answer, _) = await runner.Run(call, cancellation); }
                 finally
@@ -312,6 +314,7 @@ public sealed class SectionVerbs : IAsyncDisposable
                     {
                         heard.MenuOfTheNextCalls = null;
                         heard.CourseOfTheNextCalls = null;
+                        heard.TheNextCallsTryAgain = false;
                     }
                 }
             }

@@ -149,7 +149,7 @@ public sealed partial class AssistWorkspace
         if (SpeaksFromTheMenu)
         {
             progress?.Report(AssistWording.MenuSavingACopy(course.Code));
-            string fresh = MenuBackup(course, sectionNumber);
+            string fresh = MenuCopy(course, sectionNumber, MenuOfTheChange);
             ConversationBackupPath = fresh;
             return fresh;
         }
@@ -2516,7 +2516,10 @@ public sealed partial class AssistWorkspace
             if (error is UndoStepRefusedException or UndoStepAnotherChangeException)
             {
                 string wholeUnit = $"{course.Configuration.UnitWord} {unit}";
-                var asked = new SaveThatStopped.WhatWasAsked(wholeUnit, false);
+                // A numbered course has no unit to name.
+                var asked = course.Configuration.Naming.UnitName(unit) is { } named
+                    ? new SaveThatStopped.WhatWasAsked(named, false)
+                    : new SaveThatStopped.WhatWasAsked(SpeaksFromTheMenu ? SaveThatStopped.PagesYouTicked : SaveThatStopped.PagesYouNamed, true);
                 throw RefusalForASaveThatStopped(error, publishing ? new SaveThatStopped.Change.Published(asked) : new SaveThatStopped.Change.Hidden(asked),
                                                  wholeUnit, course, section);
             }
@@ -4372,7 +4375,33 @@ public sealed partial class AssistWorkspace
     /// course" line per zip, with its name, size and seconds, or why it could
     /// not. Pruned to five of its own, apart from the assistant's.
     /// </summary>
-    private string MenuBackup(Course course, int sectionNumber) => MenuBackup(course, sectionNumber, MenuOfTheChange);
+    /// <remarks>
+    /// Try Again after a change that was put back (<see cref="IsTryingAgain"/>,
+    /// #1068) uses the copy that attempt saved: it still holds the course as it
+    /// is, so none is added. A copy that has gone is saved again.
+    /// </remarks>
+    private string MenuCopy(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
+    {
+        if (IsTryingAgain && _copyOfTheLastMenuChange is { } last && last.CourseCode == course.Code && File.Exists(last.Path))
+            return last.Path;
+        _copyOfTheLastMenuChange = null;
+        string made = MenuBackup(course, sectionNumber, menu);
+        _copyOfTheLastMenuChange = (course.Code, made);
+        return made;
+    }
+
+    /// <summary>The copy the last change from a menu or the links checklist saved, which its Try Again uses.</summary>
+    private (string CourseCode, string Path)? _copyOfTheLastMenuChange;
+
+    /// <summary>
+    /// Whether the running change is a Try Again of the one just put back
+    /// (#1068): on the menu's server from the call's <c>_meta</c>
+    /// (<see cref="TryingAgainMetaKey"/>), set for one call.
+    /// </summary>
+    public bool IsTryingAgain { get; set; }
+
+    /// <summary>The key in a tools/call request's <c>_meta</c> that says it is a Try Again: "yes".</summary>
+    public const string TryingAgainMetaKey = "plantoirTryingAgain";
 
     /// <summary>The same copy, named for <paramref name="menu"/>: the links checklist's Publish names the Section menu, as the mac's does (#1079).</summary>
     internal string MenuBackup(Course course, int sectionNumber, SubjectMenuLayout.Menu menu)
@@ -5849,6 +5878,15 @@ public sealed partial class AssistWorkspace
             // All or none: "Nothing was changed" unless the door left a page
             // holding the new content, said as part way (the mac's
             // saidWhenTheStepStopped, "the classes you asked for").
+            // Refused for another change: Add Class's own ruled sentence, the
+            // model reading the class form, the teacher the course's own word.
+            if (error is UndoStepAnotherChangeException another)
+            {
+                string forTheModel = RefusedForAnotherChange.Said(RefusedForAnotherChange.AddClass(ClassNoun.Class, course.Code, another.ListIsBusy));
+                string forTheTeacher = RefusedForAnotherChange.Said(
+                    RefusedForAnotherChange.AddClass(course.Configuration.ClassNoun, course.Code, another.ListIsBusy));
+                throw new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
+            }
             throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Added(), "the classes you asked for", course, section);
         }
         recording.Done();
@@ -6262,7 +6300,7 @@ public sealed partial class AssistWorkspace
             try { if (File.Exists(page)) text = File.ReadAllText(page); } catch { }
             frontBefore.Add((page, text));
         }
-        if (tryingAgain) Patience.Make(step.Make);
+        if (tryingAgain) Patience.Make(step.Make, _folder);
         else step.Make();
         foreach (var (path, before, after, beforeBytes) in changes)
         {

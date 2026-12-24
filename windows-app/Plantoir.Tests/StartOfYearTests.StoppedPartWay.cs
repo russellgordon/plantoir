@@ -65,7 +65,7 @@ public partial class StartOfYearTests
     /// shares reading and writing but not delete, so the rename is refused)
     /// and <c>putBackFailsAt</c>'s put-back refused.
     /// </summary>
-    private StartOfYearOutcome GoWithTheDoor(int? fileInUseAtSwap, int? putBackFailsAt, BackupOccasion occasion)
+    private StartOfYearOutcome GoWithTheDoor(int? fileInUseAtSwap, int? putBackFailsAt, BackupOccasion occasion, string? copyAlreadySaved = null)
     {
         string listFolder = Path.Combine(_folder, "state", "undo");
         Directory.CreateDirectory(listFolder);
@@ -87,7 +87,7 @@ public partial class StartOfYearTests
         try
         {
             return workspace.PrepareForStartOfYear(Code, 1, workspace.PlanStartOfYear(Code, 1).Code,
-                StartOfYearAskedFrom.TheApp, occasion);
+                StartOfYearAskedFrom.TheApp, occasion, copyAlreadySaved);
         }
         finally
         {
@@ -164,6 +164,14 @@ public partial class StartOfYearTests
                     Assert.Contains("did not get ready for the start of the year from the app — nothing was changed (writeFailed)", trail, StringComparison.Ordinal);
                     Assert.DoesNotContain("stopped part way", trail, StringComparison.Ordinal);
                     Assert.Null(stopCase["then"]);
+                    // Try Again, the page let go: made ready, with the copy the stopped Go saved.
+                    string backups = CourseArchiver.BackupsDirectory(Path.Combine(_folder, "courses"), Code);
+                    int copies = Directory.GetFiles(backups, "*.zip").Length;
+                    Assert.True(File.Exists(outcome.CopyForTryAgain), name);
+                    StartOfYearOutcome again = GoWithTheDoor(null, null, new BackupOccasion.BeforeAnAction(), outcome.CopyForTryAgain);
+                    Assert.True(again.Changed, $"{name}: {again.Message}");
+                    Assert.Equal(outcome.CopyForTryAgain, again.BackupPath);
+                    Assert.Equal(copies, Directory.GetFiles(backups, "*.zip").Length);
                     break;
                 default:
                     Assert.Fail($"{name}: an expect this replay does not know");

@@ -286,7 +286,7 @@ public sealed partial class AssistWorkspace
         // The Section menu's kind of copy (#1079's rider; the mac's pm-8 saves
         // BackupOccasion.menu(sectionNumber:inMenu: .section)): a fresh one at every
         // Publish, named and recorded as the Section menu's, never an assistant chat's.
-        try { MenuBackup(course, section, SubjectMenuLayout.Menu.Section); }
+        try { MenuCopy(course, section, SubjectMenuLayout.Menu.Section); }
         catch (AssistRefusal) { throw; }
         catch (Exception error) { throw new AssistRefusal(NothingWasChangedForACopy(error)); }
         using var recording = UndoHistory.Record(_undo, $"published pages that links lead to in {course.Code} Section {section}");
