@@ -110,7 +110,7 @@ A box written as `- [ ]`, as in the example above, is empty.
 
 ## If it does not work
 
-- **The website has no My Progress page.** Check that {{control:myProgressInclude}} is on in the course's settings. Check the heading's words against the list named {{control:myProgressHeadings}}. Check that the page with the boxes is published for this section: see [Show or hide pages for a section](page:publish-pages).
+- **The website has no My Progress page.** Check that {{control:myProgressInclude}} is on in the course's settings. Check the heading's words against the list of headings there. Check that the page with the boxes is published for this section. See [Show or hide pages for a section](page:publish-pages).
 - **The My Progress page says this:**
   {{say:shared-rules#myProgress.words.unreadable}}
   The website was opened as a file on a computer. Open it from its web address.
