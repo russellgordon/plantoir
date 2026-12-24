@@ -28744,7 +28744,7 @@
        "causeLabel": "Likely cause",
        "unreachableCause": "The token belongs to another {service} account",
        "sitesNotCheckedTitle": "Plantoir could not check one of your class websites",
-       "sitesNotCheckedMessage": "{service} accepted the token. If it belongs to a different {service} account, the next deploy of this website will stop and say so.",
+       "sitesNotCheckedMessage": "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address.",
        "sitesNotCheckedCause": "{service} is slow, or not answering properly just now",
        "whatToDoLabel": "What to do",
        "sitesNotCheckedWhatToDo": "Try again. If that fails, use the token if it is from the same {service} account",
@@ -28801,21 +28801,33 @@
        ]
      },
      "accountRow": {
-       "rule": "Course Settings, under Cloudflare Pages wherever it is chosen (#1129; Russell, 2026-12-23): one quiet row with words.openSettingsButton, and a button drawn as an i in a circle that shows the explanation in a small pop-up beside it, closed by a click elsewhere. No Account ID, no token, no end date and no sentence about them. notSetUp when deployGreyed's rule finds anything short for Cloudflare alone; connected when nothing is short and the token is saved; no value while the token's state is not known. The new-course window has no such row and refuses nothing over an account.",
+       "rule": "Course Settings, under Cloudflare Pages and under Netlify wherever each is chosen, as the first destination or one more (#1129; Russell, 2026-12-23, ruling 154): one quiet row, in this order: the label, a button drawn as an i in a circle, the value in grey, and words.openSettingsButton at the far end. The i shows the explanation in a small pop-up beside it, closed by a click elsewhere: explanation, {service} being the row's own, or explanationBoth when the course deploys to both. No Account ID, no token, no end date and no sentence about them. notSetUp when deployGreyed's rule finds anything short for the row's own service alone (Netlify has no Account ID); connected when nothing is short and that service's token is saved; no value while the token's state is not known. A folder has no row. The new-course window has no such row and refuses nothing over an account.",
        "label": "Account",
-       "connected": "Cloudflare, connected",
+       "connected": "{service}, connected",
        "notSetUp": "Not set up",
-       "explanationFrom": "proposed (asked of Russell).",
-       "explanation": "Plantoir uses one Cloudflare account for all your courses. You set it up once, in Settings.",
+       "explanationFrom": "Ruling 154 (page five, D2).",
+       "explanation": "Plantoir uses one {service} account for all your courses. You set it up once, in Settings.",
+       "explanationBoth": "Plantoir uses one Cloudflare account and one Netlify account for all your courses. You set them up once, in Settings.",
        "explanationButton": "About this account",
+       "explanationCases": [
+         { "destinations": ["cloudflare_pages"], "row": "cloudflare_pages", "expect": "Plantoir uses one Cloudflare account for all your courses. You set it up once, in Settings." },
+         { "destinations": ["netlify"], "row": "netlify", "expect": "Plantoir uses one Netlify account for all your courses. You set it up once, in Settings." },
+         { "destinations": ["netlify", "local_folder"], "row": "netlify", "expect": "Plantoir uses one Netlify account for all your courses. You set it up once, in Settings." },
+         { "destinations": ["cloudflare_pages", "netlify"], "row": "cloudflare_pages", "expect": "Plantoir uses one Cloudflare account and one Netlify account for all your courses. You set them up once, in Settings." },
+         { "destinations": ["cloudflare_pages", "netlify"], "row": "netlify", "expect": "Plantoir uses one Cloudflare account and one Netlify account for all your courses. You set them up once, in Settings." }
+       ],
        "cases": [
-         { "name": "an ID and a saved token", "accountID": "0123456789abcdef0123456789abcdef", "token": "saved", "expect": "connected" },
-         { "name": "no ID", "accountID": "", "token": "saved", "expect": "notSetUp" },
-         { "name": "no token", "accountID": "0123456789abcdef0123456789abcdef", "token": "notSaved", "expect": "notSetUp" },
-         { "name": "neither", "accountID": "", "token": "notSaved", "expect": "notSetUp" },
-         { "name": "an ID that cannot be one", "accountID": "abc", "token": "saved", "expect": "notSetUp" },
-         { "name": "a token Cloudflare turned away", "accountID": "0123456789abcdef0123456789abcdef", "token": "refused", "expect": "notSetUp" },
-         { "name": "the token's state is not known: nothing is claimed", "accountID": "0123456789abcdef0123456789abcdef", "token": "unknown", "expect": null }
+         { "name": "an ID and a saved token", "destination": "cloudflare_pages", "accountID": "0123456789abcdef0123456789abcdef", "token": "saved", "expect": "connected" },
+         { "name": "no ID", "destination": "cloudflare_pages", "accountID": "", "token": "saved", "expect": "notSetUp" },
+         { "name": "no token", "destination": "cloudflare_pages", "accountID": "0123456789abcdef0123456789abcdef", "token": "notSaved", "expect": "notSetUp" },
+         { "name": "neither", "destination": "cloudflare_pages", "accountID": "", "token": "notSaved", "expect": "notSetUp" },
+         { "name": "an ID that cannot be one", "destination": "cloudflare_pages", "accountID": "abc", "token": "saved", "expect": "notSetUp" },
+         { "name": "a token Cloudflare turned away", "destination": "cloudflare_pages", "accountID": "0123456789abcdef0123456789abcdef", "token": "refused", "expect": "notSetUp" },
+         { "name": "the token's state is not known: nothing is claimed", "destination": "cloudflare_pages", "accountID": "0123456789abcdef0123456789abcdef", "token": "unknown", "expect": null },
+         { "name": "Netlify: a saved token, and no Account ID is asked for", "destination": "netlify", "accountID": "", "token": "saved", "expect": "connected" },
+         { "name": "Netlify: no token", "destination": "netlify", "accountID": "0123456789abcdef0123456789abcdef", "token": "notSaved", "expect": "notSetUp" },
+         { "name": "Netlify: a token it turned away", "destination": "netlify", "accountID": "", "token": "refused", "expect": "notSetUp" },
+         { "name": "Netlify: the token's state is not known", "destination": "netlify", "accountID": "", "token": "unknown", "expect": null }
        ]
      },
      "partWay": {
@@ -28824,11 +28836,11 @@
        "lines": ["Plantoir needs your {need} to deploy.", "Add it in Settings."]
      },
      "customAddressNotValid": {
-       "rule": "R43-65: after a deploy that went out while the SAVED custom address of the section cannot be an address (savingSettings.customDomainAtTheEndOfAnEdit.canBeAnAddress), a banner on the section says so until the address is changed or another deploy starts. A value only typed is never saved, so this is an address written some other way, or by an older Plantoir.",
-       "wordsFrom": "proposed (asked of Russell). {place} is the course and section, as 'ICS3U Section 1'.",
-       "title": "{place}’s custom address isn’t valid.",
+       "rule": "R43-65 and ruling 154: a deploy goes ahead at the ordinary address while the SAVED custom domain of the section cannot be an address (savingSettings.customDomainAtTheEndOfAnEdit.canBeAnAddress). From then on a banner on the section says so, until the domain is corrected or removed: another deploy, or quitting, does not take it away. So it is worked out, not remembered: a website the course deploys to has such a domain AND the section has been deployed there (its .cloudflare_sites or .netlify_sites record exists). Never for a course kept for reference. A value only typed is never saved, so this is one written some other way, or by an older Plantoir.",
+       "wordsFrom": "Ruling 154 (page five, D3). {place} is the course and section, as 'ICS3U Section 1'.",
+       "title": "{place}’s custom domain isn’t valid.",
        "message": "Students cannot reach the website at that address. Correct it in Course Settings.",
-       "button": "Course Settings"
+       "button": "Open Course Settings"
      },
      "accountIDBox": {
        "rule": "Settings ▸ Deploying's Account ID box (ruling 90, part 4): marked at once for what can never be right (anything but a letter or a digit, spaces round it aside), and on leaving the box for what is only unfinished. Empty is not marked.",
@@ -28845,13 +28857,13 @@
      },
      "deployGreyed": {
        "rule": "GitHub #1129 (Russell, 2026-12-23: \"No alert; greyed with banner\"). Deploy, a deploy set for later and an assistant's deploy ask this one rule before anything starts; nothing pops up. While something is missing Deploy is greyed and a banner gives the title, the message and words.openSettingsButton. Read from the last answer kept, never from the network when a screen opens. A token's state: notSaved (the launcher said notSaved); refused (refused with tokenRefused, tokenExpired or tokenDisabled); saved (accepted, notChecked, or refused with tokenCannotUseAccount, whose banner has no accepted words); unknown (anything else). A pasted token that was refused and not saved says nothing about the saved one: refused and saved are only learned from an answer whose saved is true. A notChecked answer leaves a token already known to be refused as refused: nobody has said otherwise. The state is read by --token saved when a working folder opens, and before and after each deploy, and from every answer the Settings pane gets. An assistant, a deploy set for later and Deploy at… say the same as one text: the title, a space, and the message with its paragraph break as a space. A deploy that runs by itself does not ask about the token: it stops with its own sentence. Only notSaved and refused grey Deploy. bothMissing is for a course on both services with no Account ID and neither token. Otherwise the destinations are taken in the course's order and the first thing short is the one said: the Account ID before the token.",
-       "bannersFrom": "The accepted accounts page's table of titles and messages, without its ending \"then choose Deploy again\", which a greyed button cannot do. proposed.",
+       "bannersFrom": "The accepted accounts page's table of titles and messages, without its ending \"then choose Deploy again\", which a greyed button cannot do. Ruling 154 (page five, D1): each message is one line, with no blank line in it.",
        "banners": {
          "accountAndTokenMissing": ["Plantoir needs your Cloudflare account to deploy.", "Add your Account ID and token in Settings."],
          "accountIDMissing": ["Plantoir needs your Cloudflare Account ID to deploy.", "Add it in Settings."],
          "tokenMissing": ["Plantoir needs your {service} token to deploy.", "Add it in Settings."],
-         "accountIDNotRight": ["The Cloudflare Account ID in Settings isn’t right.", "An Account ID is 32 letters and digits. Part of it may have been missed when it was copied.\n\nCopy it from Cloudflare again and paste it in Settings."],
-         "tokenNotAccepted": ["{service} didn’t accept your token.", "It may have expired or been turned off.\n\nChange it in Settings."],
+         "accountIDNotRight": ["The Cloudflare Account ID in Settings isn’t right.", "An Account ID is 32 letters and digits. Copy it from Cloudflare again and paste it in Settings."],
+         "tokenNotAccepted": ["{service} didn’t accept your token.", "It may have expired or been turned off. Change it in Settings."],
          "bothMissing": ["Plantoir needs your Cloudflare and Netlify accounts to deploy.", "Add them in Settings."]
        },
        "cases": [
@@ -28879,7 +28891,7 @@
       "rule": "Two placeholders the words and the deploy-time lines carry besides {service}, {date}, {count}, {sections}, {course}, {section} and {year}. The computer's name is the contract's own machine placeholder (specialNames.platformWording.machine). {deployingSettings} is the path to the Deploying settings, which differs by platform; each app puts in its own (review W5).",
       "deployingSettings": {"mac": "Plantoir ▸ Settings ▸ Deploying", "windows": "File ▸ Settings ▸ Deploying"},
       "passwordStore": {"mac": "keychain", "windows": "Credential Manager", "windowsWords": "proposed: the accepted drawing names only the Mac's."},
-       "paragraphs": "A blank line in a sentence of words, or of deployGreyed.banners, parts two paragraphs. A sitesNotChecked save opens a question of its own since #925 (sitesNotCheckedTitle), one website of unchecked to a line, with cancelButton, useNewToken (--use-anyway) and, as the default, tryAgainButton, which saves the same paste again.",
+       "paragraphs": "A blank line in a sentence of words parts two paragraphs. A sitesNotChecked save opens a question of its own since #925 (sitesNotCheckedTitle), one website of unchecked to a line, with cancelButton, useNewToken (--use-anyway) and, as the default, tryAgainButton, which saves the same paste again.",
        "apps": "The unreachable question's buttons (#987, Apple's HIG, Alerts): cancelButton, which answers Escape and Command-Period, then useNewToken, drawn plain, never red (#1129); neither is the default, so Return does nothing, because the new token would move students' links. cancelButton replaced keepOldToken (\"Keep My Old Token\") and dontSaveNewToken (\"Don't Save It\"): \"Always use 'Cancel' to title a button that cancels the alert's action.\" Its trail line still depends on whether a token was saved before the change: keptOld when one was, refused with tokenCannotReachSites when none was (review M7). notAnswered (answerShape.fields.answer) is shown with statusNotAnswered and problemNotAnswered (review M2)."
     },
     "trail": {

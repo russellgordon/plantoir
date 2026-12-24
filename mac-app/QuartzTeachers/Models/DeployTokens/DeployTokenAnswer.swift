@@ -18,6 +18,16 @@ nonisolated enum DeployTokenDestination: String, CaseIterable, Equatable {
         }
     }
 
+    /// The deploy target this service is, as a course's settings name it.
+    nonisolated var deployTargetType: String {
+        switch self {
+        case .netlify:
+            return "netlify"
+        case .cloudflare:
+            return "cloudflare_pages"
+        }
+    }
+
     /// What the launcher's `--target` is given.
     nonisolated var launcherTarget: String {
         return rawValue

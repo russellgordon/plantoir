@@ -9946,8 +9946,12 @@ the deploy's own dialog.
 - **`--accounts-from-settings`** goes with a deploy the window runs, so a token
   refused part-way stops the deploy with the contract's two lines and is not
   asked for; a deploy that runs by itself keeps `--non-interactive`.
-- **The Account row** in Course Settings says whether the account is set up,
-  never the ID, with nothing said while a token's state is not known.
+- **The Account row** in Course Settings, under Cloudflare Pages and under
+  Netlify, says whether that service's account is set up, never the ID, with
+  nothing said while a token's state is not known (ruling 154).
+- **The custom domain banner** is worked out, not remembered: the saved domain
+  cannot be an address and the section has been deployed there. So it stays
+  until the domain is corrected or removed, across a quit too.
 - **Rejected:** checking the token with its service before every deploy (a
   network wait, and the launcher checks anyway); keeping the states on disk (a
   token removed in Credential Manager would still read as saved).

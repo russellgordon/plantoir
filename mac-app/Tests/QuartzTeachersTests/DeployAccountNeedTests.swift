@@ -178,19 +178,71 @@ final class DeployAccountNeedTests: XCTestCase {
         XCTAssertEqual(row["connected"] as? String, DeployAccountWording.rowConnected)
         XCTAssertEqual(row["notSetUp"] as? String, DeployAccountWording.rowNotSetUp)
         XCTAssertEqual(row["explanation"] as? String, DeployAccountWording.rowExplanation)
+        XCTAssertEqual(row["explanationBoth"] as? String, DeployAccountWording.rowExplanationBoth)
         XCTAssertEqual(row["explanationButton"] as? String, DeployAccountWording.rowExplanationButton)
         let cases: [[String: Any]] = try XCTUnwrap(row["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        XCTAssertGreaterThanOrEqual(cases.count, 11)
         for testCase in cases {
+            let destination: DeployTokenDestination = try service(testCase["destination"])
             var expected: String?
             if let key = testCase["expect"] as? String {
-                expected = try XCTUnwrap(row[key] as? String)
+                expected = DeployTokenWording.filled(
+                    try XCTUnwrap(row[key] as? String), ["service": destination.serviceName]
+                )
+            }
+            let state: DeployAccountNeed.TokenState = try XCTUnwrap(
+                DeployAccountNeed.TokenState(rawValue: testCase["token"] as? String ?? "")
+            )
+            // The other service's token is never what the row speaks of.
+            var tokens: SavedDeployTokens = SavedDeployTokens(cloudflare: .notSaved, netlify: .notSaved)
+            if destination == .netlify {
+                tokens.netlify = state
+            } else {
+                tokens.cloudflare = state
             }
             XCTAssertEqual(DeployAccountWording.rowValue(
+                for: destination,
                 accountID: try XCTUnwrap(testCase["accountID"] as? String),
-                cloudflareToken: try XCTUnwrap(DeployAccountNeed.TokenState(rawValue: testCase["token"] as? String ?? ""))
+                tokens: tokens
             ), expected, testCase["name"] as? String ?? "")
         }
+    }
+
+    func testTheAccountRowsExplanationNamesTheCoursesServices() throws {
+        let cases: [[String: Any]] = try XCTUnwrap(try part("accountRow")["explanationCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        for testCase in cases {
+            let types: [String] = try XCTUnwrap(testCase["destinations"] as? [String])
+            XCTAssertEqual(
+                DeployAccountWording.rowExplanation(for: try service(testCase["row"]), deployTypes: types),
+                testCase["expect"] as? String, "\(types)"
+            )
+        }
+    }
+
+    /// Netlify has the row too, as the first destination and as one more
+    /// (ruling 154), and only where the view shows account rows at all.
+    func testNetlifyHasAnAccountRowWhereverItIsChosen() throws {
+        let source: String = try DeployAccountNeedTests.source("Views/CourseSettings/PublishingChoiceView.swift")
+        XCTAssertEqual(source.components(separatedBy: "DeployAccountRow(destination: .netlify").count - 1, 2)
+        XCTAssertEqual(source.components(separatedBy: "DeployAccountRow(destination: .cloudflare").count - 1, 1)
+        XCTAssertTrue(source.contains("if deployTarget == \"netlify\" && showsTheAccountRow {"))
+        XCTAssertTrue(source.contains("showsNetlifyNote && showsTheAccountRow {"))
+        let row: DeployAccountRow = DeployAccountRow(destination: .netlify, deployTypes: ["netlify"])
+        XCTAssertEqual(
+            row.explanation,
+            "Plantoir uses one Netlify account for all your courses. You set it up once, in Settings."
+        )
+    }
+
+    private func service(_ deployType: Any?) throws -> DeployTokenDestination {
+        var found: DeployTokenDestination?
+        for destination in DeployTokenDestination.allCases {
+            if destination.deployTargetType == deployType as? String {
+                found = destination
+            }
+        }
+        return try XCTUnwrap(found, "the contract names a service this test does not know")
     }
 
     func testEveryAccountIDBoxCase() throws {
@@ -234,14 +286,32 @@ final class DeployAccountNeedTests: XCTestCase {
         XCTAssertEqual(banner["button"] as? String, DeployAccountWording.customAddressButton)
         XCTAssertEqual(
             DeployAccountWording.customAddressTitle(course: "ICS3U", section: 1),
-            "ICS3U Section 1’s custom address isn’t valid."
+            "ICS3U Section 1’s custom domain isn’t valid."
         )
+        // The banner's button says where it goes, in the ruling's words (154).
+        XCTAssertEqual(DeployAccountWording.customAddressButton, "Open Course Settings")
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("custom-domain-banner-\(UUID().uuidString)")
+        let records: URL = folder.appendingPathComponent(".netlify_sites")
+        try FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
         for (address, isWrong) in [("ics3u", true), ("ics3u.school.ca", false), ("", false)] {
             let configuration: CourseConfiguration = CourseConfiguration(values: [
                 "course_code": "ICS3U", "deploy_target": "netlify",
                 "custom_domains": ["sections": ["section1": ["netlify": address]]],
             ], lastSavedData: Data())
-            XCTAssertEqual(SectionDetailView.customAddressCannotBeOne(in: configuration, section: 1), isWrong, address)
+            let course: Course = Course(code: "ICS3U", directoryURL: folder, configuration: configuration)
+            let record: URL = records.appendingPathComponent("section1.json")
+            XCTAssertFalse(SectionDetailView.hasDeployedWithACustomAddressThatCannotBeOne(
+                configuration, course: course, section: 1
+            ), "nothing has been deployed: \(address)")
+            try Data("{}".utf8).write(to: record)
+            XCTAssertEqual(SectionDetailView.hasDeployedWithACustomAddressThatCannotBeOne(
+                configuration, course: course, section: 1
+            ), isWrong, address)
+            try FileManager.default.removeItem(at: record)
         }
     }
 

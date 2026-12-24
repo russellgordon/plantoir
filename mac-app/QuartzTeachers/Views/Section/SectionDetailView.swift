@@ -2724,7 +2724,6 @@ struct SectionDetailView: View {
         // is about to give its legs fresh runners of their own and start
         // reporting real progress on them.
         run.isPreparing = false
-        run.wentOutWithACustomAddressThatCannotBeOne = false
 
         // What the launcher is asked to do, for each destination, is
         // decided in one place — shared with the scheduled deploy and the
@@ -2771,15 +2770,12 @@ struct SectionDetailView: View {
         // Handed over through the run, as above (#706).
         run.noteEnded()
 
-        let result: AssistSiteWorkResult = MultiDestinationDeployRunner.result(
+        return MultiDestinationDeployRunner.result(
             course: course.code,
             section: String(sectionNumber),
             destinationCount: destinations.count,
             outcome: run.runner.outcome
         )
-        run.wentOutWithACustomAddressThatCannotBeOne = result.succeeded
-            && SectionDetailView.customAddressCannotBeOne(in: saved.configuration, section: sectionNumber)
-        return result
     }
 
     /// Opens the page currently shown in the preview (not just the site

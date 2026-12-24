@@ -92,7 +92,7 @@ nonisolated enum DeployTokenWording {
     nonisolated static let unreachableCause: String = "The token belongs to another {service} account"
     nonisolated static let sitesNotCheckedTitle: String = "Plantoir could not check one of your class websites"
     nonisolated static let sitesNotCheckedMessage: String =
-        "{service} accepted the token. If it belongs to a different {service} account, the next deploy of this website will stop and say so."
+        "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address."
     nonisolated static let sitesNotCheckedCause: String = "{service} is slow, or not answering properly just now"
     nonisolated static let whatToDoLabel: String = "What to do"
     nonisolated static let sitesNotCheckedWhatToDo: String =

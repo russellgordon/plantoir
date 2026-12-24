@@ -132,8 +132,8 @@
  {
   "row": 11,
   "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountWording.swift",
-  "find": "return cloudflareToken == .saved ? rowConnected : nil",
-  "replace": "return rowConnected",
+  "find": "        if token != .saved {",
+  "replace": "        if false {",
   "classes": [
    "DeployAccountNeedTests"
   ],
@@ -158,8 +158,8 @@
  {
   "row": 13,
   "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift",
-  "find": "if !CourseConfiguration.canBeAnAddress(",
-  "replace": "if CourseConfiguration.canBeAnAddress(",
+  "find": "            if CourseConfiguration.canBeAnAddress(",
+  "replace": "            if !CourseConfiguration.canBeAnAddress(",
   "classes": [
    "DeployAccountNeedTests"
   ],
@@ -259,5 +259,44 @@
    "testClosingTheClassWebsitesQuestionIsCancel"
   ],
   "breaks": "the question closed by no button is left unanswered"
+ },
+ {
+  "row": 21,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountWording.swift",
+  "find": "if deployTypes.contains(\"cloudflare_pages\") && deployTypes.contains(\"netlify\") {",
+  "replace": "if false {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheAccountRowsExplanationNamesTheCoursesServices"
+  ],
+  "breaks": "ruling 154: a course on both services is told of one"
+ },
+ {
+  "row": 22,
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift",
+  "find": "if deployTarget == \"netlify\" && showsTheAccountRow {",
+  "replace": "if false {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testNetlifyHasAnAccountRowWhereverItIsChosen"
+  ],
+  "breaks": "ruling 154: a Netlify course has no Account row"
+ },
+ {
+  "row": 23,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift",
+  "find": "if DeployCommand.hasDeployedBefore(section: section, in: course, destinationType: destination.type) {",
+  "replace": "if true {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheCustomAddressBanner"
+  ],
+  "breaks": "ruling 154: the banner shows before anything was deployed"
  }
 ]

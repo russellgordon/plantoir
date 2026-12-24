@@ -6,7 +6,7 @@ using Plantoir.Core.Scripting;
 namespace Plantoir.Tests;
 
 /// <summary>
-/// The Account row, the Account ID box, a custom address that cannot be one, a
+/// The Account row, the Account ID box, a custom domain that cannot be one, a
 /// deploy that stops part-way, and one text for every way to deploy
 /// (<c>contracts/shared-rules.json</c> → <c>deployTokens</c>; #1129).
 /// </summary>
@@ -25,6 +25,7 @@ public class DeployAccountWordingContractTests
         Assert.Equal(Text("accountRow", "connected"), DeployAccountWording.RowConnected);
         Assert.Equal(Text("accountRow", "notSetUp"), DeployAccountWording.RowNotSetUp);
         Assert.Equal(Text("accountRow", "explanation"), DeployAccountWording.RowExplanation);
+        Assert.Equal(Text("accountRow", "explanationBoth"), DeployAccountWording.RowExplanationBoth);
         Assert.Equal(Text("accountRow", "explanationButton"), DeployAccountWording.RowExplanationButton);
         Assert.Equal(Text("customAddressNotValid", "title"), DeployAccountWording.CustomAddressTitle);
         Assert.Equal(Text("customAddressNotValid", "message"), DeployAccountWording.CustomAddressMessage);
@@ -33,21 +34,54 @@ public class DeployAccountWordingContractTests
         Assert.Equal(new[] { DeployAccountWording.PartWayFirstLine, DeployAccountWording.PartWaySecondLine },
                      Tokens["partWay"]!["lines"]!.AsArray().Select(line => (string)line!));
         Assert.Equal(Text("accountIDBox", "sentence"), DeployingSettings.AccountIdShape);
-        Assert.Equal("ICS3U Section 1’s custom address isn’t valid.", DeployAccountWording.CustomAddressTitleFor("ICS3U", 1));
+        Assert.Equal("ICS3U Section 1’s custom domain isn’t valid.", DeployAccountWording.CustomAddressTitleFor("ICS3U", 1));
     }
 
     [Fact]
     public void TheAccountRowsValueIsTheContracts()
     {
         var cases = Tokens["accountRow"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 7);
+        Assert.True(cases.Count >= 11);
         foreach (var c in cases)
         {
-            string? expected = (string?)c!["expect"] is { } key ? Text("accountRow", key) : null;
-            string? said = DeployAccountWording.RowValue((string)c["accountID"]!, State(c["token"]));
+            var destination = Service(c!["destination"]);
+            string? expected = (string?)c["expect"] is { } key
+                ? Text("accountRow", key).Replace("{service}", DeployTokenAnswer.ServiceName(destination)) : null;
+            // The other service's token is never what the row speaks of.
+            var tokens = new SavedDeployTokens(DeployAccountNeed.TokenState.NotSaved, DeployAccountNeed.TokenState.NotSaved)
+                .With(destination, State(c["token"]));
+            string? said = DeployAccountWording.RowValue(destination, (string)c["accountID"]!, tokens);
             Assert.True(expected == said, $"{c["name"]}: expected {expected ?? "nothing"}, got {said ?? "nothing"}");
         }
     }
+
+    [Fact]
+    public void TheAccountRowsExplanationNamesTheCoursesServices()
+    {
+        var cases = Tokens["accountRow"]!["explanationCases"]!.AsArray();
+        Assert.True(cases.Count >= 5);
+        foreach (var c in cases)
+        {
+            var types = c!["destinations"]!.AsArray().Select(type => (string)type!).ToList();
+            Assert.Equal((string)c["expect"]!, DeployAccountWording.RowExplanationFor(Service(c["row"]), types));
+        }
+    }
+
+    /// <summary>Netlify has the row too, as the first destination and as one more (ruling 154).</summary>
+    [Fact]
+    public void NetlifyHasAnAccountRowWhereverItIsChosen()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "PublishingChoiceView.cs"));
+        Assert.Contains("AddAccountRow(_netlifyArea, DeployTokenDestination.Netlify, \"netlifyAccount\")", source);
+        Assert.Contains("AddAccountRow(detailArea, DeployTokenDestination.Netlify, \"additionalNetlifyAccount\")", source);
+    }
+
+    private static DeployTokenDestination Service(JsonNode? type) => (string?)type switch
+    {
+        "cloudflare_pages" => DeployTokenDestination.Cloudflare,
+        "netlify" => DeployTokenDestination.Netlify,
+        _ => throw new InvalidDataException($"a service this test does not know: {type}"),
+    };
 
     [Fact]
     public void TheAccountIdBoxIsMarkedWhenTheContractSays()
@@ -76,7 +110,21 @@ public class DeployAccountWordingContractTests
             ["deploy_target"] = target,
             ["custom_domains"] = new JsonObject { ["sections"] = new JsonObject { ["section1"] = new JsonObject { [target] = address } } },
         }.ToJsonString()));
-        Assert.Equal(found, DeployAccountWording.HasACustomAddressThatIsNotValid(configuration, 1));
+        string folder = Path.Combine(Path.GetTempPath(), "custom-domain-banner-" + Guid.NewGuid().ToString("N"));
+        var course = new Course("ICS3U", folder, configuration);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Assert.False(DeployAccountWording.HasACustomAddressThatIsNotValid(configuration, course, 1), "nothing has been deployed");
+            // From the first deploy the banner stays until the domain is put right (ruling 154).
+            Directory.CreateDirectory(Path.Combine(folder, ".netlify_sites"));
+            File.WriteAllText(Path.Combine(folder, ".netlify_sites", "section1.json"), "{}");
+            Assert.Equal(found, DeployAccountWording.HasACustomAddressThatIsNotValid(configuration, course, 1));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Theory]

@@ -104,9 +104,9 @@ public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenD
         Kind.TokenMissing => ("Plantoir needs your {service} token to deploy.",
             "Add it in Settings."),
         Kind.AccountIDNotRight => ("The Cloudflare Account ID in Settings isn’t right.",
-            "An Account ID is 32 letters and digits. Part of it may have been missed when it was copied.\n\nCopy it from Cloudflare again and paste it in Settings."),
+            "An Account ID is 32 letters and digits. Copy it from Cloudflare again and paste it in Settings."),
         Kind.TokenNotAccepted => ("{service} didn’t accept your token.",
-            "It may have expired or been turned off.\n\nChange it in Settings."),
+            "It may have expired or been turned off. Change it in Settings."),
         _ => ("Plantoir needs your Cloudflare and Netlify accounts to deploy.", "Add them in Settings."),
     };
 }

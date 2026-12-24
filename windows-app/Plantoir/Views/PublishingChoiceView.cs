@@ -53,7 +53,9 @@ public sealed class PublishingChoiceView
     private readonly StackPanel _folderArea;
     private readonly StackPanel _cloudflareArea;
     private readonly StackPanel _additionalArea;
-    private TextBlock? _accountValue;
+    private readonly AccountRow? _cloudflareAccount;
+    private readonly AccountRow? _netlifyAccount;
+    private readonly StackPanel _netlifyArea;
     private readonly FolderDetail _folder;
     private FolderDetail? _additionalFolder;
     private readonly ComboBox _targetBox;
@@ -71,7 +73,8 @@ public sealed class PublishingChoiceView
     /// The Account row under "Also deploy to" when Cloudflare is the ADDITIONAL
     /// destination: the primary's own Cloudflare block is collapsed then.
     /// </summary>
-    private TextBlock? _additionalAccountValue;
+    /// <summary>Two when the first destination is a folder and both services are added.</summary>
+    private readonly List<AccountRow?> _additionalAccounts = new();
     private TextBlock? _additionalNetlifyNote;
 
     /// <summary>
@@ -135,8 +138,11 @@ public sealed class PublishingChoiceView
 
         // ---- Netlify as the primary: its note sits under the picker (#739).
         // As an additional destination it sits under that switch instead.
+        _netlifyArea = new StackPanel { Spacing = 4 };
+        _netlifyAccount = AddAccountRow(_netlifyArea, DeployTokenDestination.Netlify, "netlifyAccount");
         _netlifyNote = NoteLine("netlifyNote");
-        Root.Children.Add(_netlifyNote);
+        _netlifyArea.Children.Add(_netlifyNote);
+        Root.Children.Add(_netlifyArea);
 
         // ---- Folder ----
         _folderArea = new StackPanel { Spacing = 4 };
@@ -151,7 +157,7 @@ public sealed class PublishingChoiceView
         var recommended = FormBuilders.ExampleCaption(PublishingDestinations.CloudflareCaption);
         AutomationProperties.SetAutomationId(recommended, "cloudflareCaption");
         _cloudflareArea.Children.Add(recommended);
-        _accountValue = AccountRow(_cloudflareArea, "cloudflareAccount");
+        _cloudflareAccount = AddAccountRow(_cloudflareArea, DeployTokenDestination.Cloudflare, "cloudflareAccount");
         // The 25 MB sentence never hides while Cloudflare is chosen: a standing
         // fact about the destination, met while choosing rather than when a
         // deploy fails halfway through an upload.
@@ -369,16 +375,24 @@ public sealed class PublishingChoiceView
     /// <summary>The Account ID or a token changed in Settings, on whichever thread learned it.</summary>
     private void OnAccountChanged() => Root.DispatcherQueue?.TryEnqueue(RefreshAccountValues);
 
+    /// <summary>One Account row's changing parts: its value, and the words behind the i.</summary>
+    private sealed record AccountRow(DeployTokenDestination Destination, TextBlock Value, TextBlock Explanation);
+
     /// <summary>
-    /// The one quiet Account row: its value, an i in a circle that explains it
-    /// in a small pop-up, and Open Settings…. Null, and nothing added, where
-    /// there is no such row.
+    /// The quiet Account row under one web service (ruling 154): the label, an
+    /// i in a circle that explains it in a small pop-up, the value in grey, and
+    /// Open Settings… at the far end. Null, and nothing added, where there is
+    /// no such row.
     /// </summary>
-    private TextBlock? AccountRow(Panel into, string id)
+    private AccountRow? AddAccountRow(Panel into, DeployTokenDestination destination, string id)
     {
         if (_getAccount is null) return null;
-        var value = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var label = new TextBlock { Text = DeployAccountWording.RowLabel, VerticalAlignment = VerticalAlignment.Center };
+        var value = FormBuilders.ExampleCaption("");
+        value.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetAutomationId(value, id + "Value");
+        // A fixed width: a flyout whose text has only a maximum is measured as one line.
+        var explanation = new TextBlock { TextWrapping = TextWrapping.Wrap, Width = FormBuilders.BlockedReasonFlyoutWidth };
         var explain = new Button
         {
             Content = new FontIcon { Glyph = Glyphs.Info, FontSize = 14 },
@@ -386,10 +400,7 @@ public sealed class PublishingChoiceView
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
-            Flyout = new Flyout
-            {
-                Content = new TextBlock { Text = DeployAccountWording.RowExplanation, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 },
-            },
+            Flyout = new Flyout { Content = explanation },
         };
         AutomationProperties.SetAutomationId(explain, id + "Explain");
         AutomationProperties.SetName(explain, DeployAccountWording.RowExplanationButton);
@@ -397,26 +408,40 @@ public sealed class PublishingChoiceView
         var openSettings = new Button { Content = DeployTokenWording.OpenSettingsButton };
         AutomationProperties.SetAutomationId(openSettings, id + "OpenSettings");
         openSettings.Click += (_, _) => SettingsWindow.Show(SettingsSection.Deploying);
-        into.Children.Add(FormBuilders.LabeledRow(DeployAccountWording.RowLabel, new StackPanel
+
+        var line = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        FrameworkElement[] parts = { label, explain, value, openSettings };
+        for (int column = 0; column < parts.Length; column++)
         {
-            Orientation = Orientation.Horizontal, Spacing = 8, Children = { value, explain, openSettings },
-        }));
-        ShowAccount(value);
-        return value;
+            Grid.SetColumn(parts[column], column);
+            line.Children.Add(parts[column]);
+        }
+        into.Children.Add(line);
+        var row = new AccountRow(destination, value, explanation);
+        ShowAccount(row);
+        return row;
     }
 
-    /// <summary>Empty while the token's state is not known: nothing is claimed.</summary>
-    private void ShowAccount(TextBlock? value)
+    /// <summary>The value is empty while the token's state is not known: nothing is claimed.</summary>
+    private void ShowAccount(AccountRow? row)
     {
-        if (value is null || _getAccount is null) return;
-        value.Text = DeployAccountWording.RowValue(_getAccount(), DeployTokenStates.Shared.Tokens.Cloudflare) ?? "";
-        value.Visibility = value.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (row is null || _getAccount is null) return;
+        row.Value.Text = DeployAccountWording.RowValue(row.Destination, _getAccount(), DeployTokenStates.Shared.Tokens) ?? "";
+        row.Value.Visibility = row.Value.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var types = new List<string> { _getTarget() };
+        types.AddRange(_getAdditional().Select(target => target.Type));
+        row.Explanation.Text = DeployAccountWording.RowExplanationFor(row.Destination, types);
     }
 
     private void RefreshAccountValues()
     {
-        ShowAccount(_accountValue);
-        ShowAccount(_additionalAccountValue);
+        ShowAccount(_cloudflareAccount);
+        ShowAccount(_netlifyAccount);
+        foreach (var row in _additionalAccounts) ShowAccount(row);
     }
 
     private static int IndexOf(string type)
@@ -441,7 +466,7 @@ public sealed class PublishingChoiceView
     private void RebuildAdditionalArea()
     {
         _additionalArea.Children.Clear();
-        _additionalAccountValue = null;
+        _additionalAccounts.Clear();
         _additionalNetlifyNote = null;
         _additionalFolder = null;
         _additionalFolderSwitch = null;
@@ -490,7 +515,7 @@ public sealed class PublishingChoiceView
                 var recommended = FormBuilders.ExampleCaption(PublishingDestinations.CloudflareCaption);
                 AutomationProperties.SetAutomationId(recommended, "additionalCloudflareCaption");
                 detailArea.Children.Add(recommended);
-                _additionalAccountValue = AccountRow(detailArea, "additionalCloudflareAccount");
+                _additionalAccounts.Add(AddAccountRow(detailArea, DeployTokenDestination.Cloudflare, "additionalCloudflareAccount"));
                 detailArea.Children.Add(SizeNote("additionalCloudflareSizeNote"));
                 _additionalArea.Children.Add(detailArea);
             }
@@ -499,6 +524,7 @@ public sealed class PublishingChoiceView
                 // An additional Netlify destination is deployed every time the
                 // primary is, so it spends the allowance as a primary one does.
                 detailArea = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 4) };
+                _additionalAccounts.Add(AddAccountRow(detailArea, DeployTokenDestination.Netlify, "additionalNetlifyAccount"));
                 _additionalNetlifyNote = NoteLine("additionalNetlifyNote");
                 detailArea.Children.Add(_additionalNetlifyNote);
                 _additionalArea.Children.Add(detailArea);
@@ -559,6 +585,8 @@ public sealed class PublishingChoiceView
         _netlifyNote.Visibility = shows && netlifyIsPrimary ? Visibility.Visible : Visibility.Collapsed;
         if (_additionalNetlifyNote is not null)
             _additionalNetlifyNote.Visibility = shows && !netlifyIsPrimary ? Visibility.Visible : Visibility.Collapsed;
+        // The words behind the i name both services once the course uses both.
+        RefreshAccountValues();
     }
 
     private void RefreshAreas()
@@ -566,6 +594,7 @@ public sealed class PublishingChoiceView
         string target = _getTarget();
         bool folderMode = target == "local_folder";
         bool cloudflareMode = target == "cloudflare_pages";
+        _netlifyArea.Visibility = !folderMode && !cloudflareMode ? Visibility.Visible : Visibility.Collapsed;
         _folderArea.Visibility = folderMode ? Visibility.Visible : Visibility.Collapsed;
         _cloudflareArea.Visibility = cloudflareMode ? Visibility.Visible : Visibility.Collapsed;
 

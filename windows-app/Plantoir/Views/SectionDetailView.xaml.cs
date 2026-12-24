@@ -555,8 +555,8 @@ public sealed partial class SectionDetailView : UserControl
             ? DeployTokenWording.DeployScreenWarning(_window.Workspace.Settings.CloudflareTokenEndsOn, DateTimeOffset.Now, TimeZoneInfo.Local)
             : null);
 
-        bool wrongAddress = _deployRun.WentOutWithACustomAddressThatIsNotValid
-                            && DeployAccountWording.HasACustomAddressThatIsNotValid(saved, _sectionNumber);
+        bool wrongAddress = !ReferenceCourse.IsKeptForReference(_course)
+                            && DeployAccountWording.HasACustomAddressThatIsNotValid(saved, _course, _sectionNumber);
         ShowNotice(CustomAddressNotice,
             wrongAddress ? DeployAccountWording.CustomAddressTitleFor(ReferenceCourse.ShownCode(_course), _sectionNumber) : null,
             wrongAddress ? DeployAccountWording.CustomAddressMessage : null);
@@ -3249,7 +3249,6 @@ public sealed partial class SectionDetailView : UserControl
             // still hold the PREVIOUS deploy's runners until RunAsync
             // replaces them with fresh ones a little further down.
             run.Runner.ClaimConsole();
-            run.WentOutWithACustomAddressThatIsNotValid = false;
             run.IsPreparing = true;   // every view of the section redraws
 
             // The claim is taken BEFORE the preview stop, and looked at at once
@@ -3356,8 +3355,6 @@ public sealed partial class SectionDetailView : UserControl
                               ?? MultiDestinationDeployRunner.Result(
                                   _course.Code, _sectionNumber.ToString(), destinations.Count, run.Runner.CurrentOutcome);
             outcomeMessage = result.Message;
-            run.WentOutWithACustomAddressThatIsNotValid = result.Succeeded
-                && DeployAccountWording.HasACustomAddressThatIsNotValid(saved.Configuration, _sectionNumber);
             run.EndPublish();
 
             // What the build said about this course's folders, taken from the

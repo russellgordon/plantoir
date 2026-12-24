@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What a section says when a deploy needs something from Settings, or its
-/// custom address cannot be one (#1129). Both are banners above the site;
+/// custom domain cannot be one (#1129). Both are banners above the site;
 /// neither is ever an alert.
 extension SectionDetailView {
 
@@ -35,7 +35,7 @@ extension SectionDetailView {
 
     @ViewBuilder
     var customAddressNotValidNotice: some View {
-        if deployRun.wentOutWithACustomAddressThatCannotBeOne && savedCustomAddressCannotBeOne {
+        if showsTheCustomAddressBanner {
             DeployNoticeView(
                 title: DeployAccountWording.customAddressTitle(course: course.displayCode, section: sectionNumber),
                 message: DeployAccountWording.customAddressMessage,
@@ -48,21 +48,32 @@ extension SectionDetailView {
         }
     }
 
-    /// Whether the settings file holds a custom address for this section that
-    /// cannot be an address, for a place the course deploys to.
-    var savedCustomAddressCannotBeOne: Bool {
+    /// Whether the section has been deployed while the settings file holds a
+    /// custom domain for it that cannot be an address. Worked out each time,
+    /// so it stays until the domain is corrected or removed (ruling 154).
+    var showsTheCustomAddressBanner: Bool {
+        if course.isKeptForReference {
+            return false
+        }
         guard let saved = course.configuration.savedCopy else {
             return false
         }
-        return SectionDetailView.customAddressCannotBeOne(in: saved, section: sectionNumber)
+        return SectionDetailView.hasDeployedWithACustomAddressThatCannotBeOne(saved, course: course, section: sectionNumber)
     }
 
     // MARK: - Functions
 
-    static func customAddressCannotBeOne(in configuration: CourseConfiguration, section: Int) -> Bool {
+    /// True when a place the course deploys to has a custom domain that
+    /// cannot be an address, and this section has been deployed there.
+    static func hasDeployedWithACustomAddressThatCannotBeOne(
+        _ configuration: CourseConfiguration, course: Course, section: Int
+    ) -> Bool {
         for destination in configuration.allDeployDestinations {
             let stored: String = configuration.customDomain(forSection: section, destinationType: destination.type)
-            if !CourseConfiguration.canBeAnAddress(CourseConfiguration.normalizedCustomDomain(stored)) {
+            if CourseConfiguration.canBeAnAddress(CourseConfiguration.normalizedCustomDomain(stored)) {
+                continue
+            }
+            if DeployCommand.hasDeployedBefore(section: section, in: course, destinationType: destination.type) {
                 return true
             }
         }

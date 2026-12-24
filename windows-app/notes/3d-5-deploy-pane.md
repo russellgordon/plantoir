@@ -48,9 +48,16 @@ For the clerk by eye, besides the list above: the ring in Deploy, on its own and
 - A refusal learned in Settings is forgotten at a quit, so the Account row reads "connected" until Settings is opened or a deploy fails.
 - A custom address that cannot be one, written by hand, is still built into the pages.
 - A token in the old tokens file that Settings refuses still reads as saved to the store question.
-- Course Settings has no Account row for a course that deploys only to Netlify, as on the Mac.
 - An outside assistant's deploy does not teach the app the token's end date.
 
 ## Words Help still has to change (#839)
 
 As in `mac-app/notes/3d-deploy-accounts.md`; nothing more for Windows.
+
+## Rulings 154 and 208 (2026-12-24), written, not built
+
+- `sitesNotCheckedMessage` says a deploy with the new token would make a new website at a new address.
+- The banner says "custom domain" and its button "Open Course Settings". It is worked out from the saved domain and the section's deploy record, so another deploy or a quit no longer takes it away; `SectionDeployRun` no longer remembers it.
+- "Part of it may have been missed when it was copied." is gone; the Account ID and refused-token banners are one line each, with no blank line.
+- The Account row is drawn label, i, value, Open Settings… at the far end, and Netlify has one too, with its own words, and the words for both services when a course uses both.
+- For the clerk by eye: the row under each service, as the first destination and as one more; the i's pop-up is wrapped, not cut off.

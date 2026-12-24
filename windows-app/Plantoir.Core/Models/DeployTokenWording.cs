@@ -65,7 +65,7 @@ public static class DeployTokenWording
     public const string CauseLabel = "Likely cause";
     public const string UnreachableCause = "The token belongs to another {service} account";
     public const string SitesNotCheckedTitle = "Plantoir could not check one of your class websites";
-    public const string SitesNotCheckedMessage = "{service} accepted the token. If it belongs to a different {service} account, the next deploy of this website will stop and say so.";
+    public const string SitesNotCheckedMessage = "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address.";
     public const string SitesNotCheckedCause = "{service} is slow, or not answering properly just now";
     public const string WhatToDoLabel = "What to do";
     public const string SitesNotCheckedWhatToDo = "Try again. If that fails, use the token if it is from the same {service} account";

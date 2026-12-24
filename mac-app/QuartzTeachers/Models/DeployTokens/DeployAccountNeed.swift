@@ -158,11 +158,11 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
         case .accountIDNotRight:
             return (
                 "The Cloudflare Account ID in Settings isn’t right.",
-                "An Account ID is 32 letters and digits. Part of it may have been missed when it was copied."
-                    + "\n\nCopy it from Cloudflare again and paste it in Settings."
+                "An Account ID is 32 letters and digits."
+                    + " Copy it from Cloudflare again and paste it in Settings."
             )
         case .tokenNotAccepted:
-            return ("{service} didn’t accept your token.", "It may have expired or been turned off.\n\nChange it in Settings.")
+            return ("{service} didn’t accept your token.", "It may have expired or been turned off. Change it in Settings.")
         case .bothMissing:
             return ("Plantoir needs your Cloudflare and Netlify accounts to deploy.", "Add them in Settings.")
         }

@@ -60,6 +60,11 @@ struct PublishingChoiceView: View {
         return result
     }
 
+    /// Every place the course deploys to, the first destination first.
+    var deployTypes: [String] {
+        return [deployTarget] + additionalTypes
+    }
+
     /// Whether Netlify's note is shown (#668) — wherever Netlify is
     /// configured, primary or additional.
     var showsNetlifyNote: Bool {
@@ -156,11 +161,14 @@ struct PublishingChoiceView: View {
         })
 
         if deployTarget == "cloudflare_pages" {
-            CloudflareDetailFields(showsTheAccountRow: showsTheAccountRow)
+            CloudflareDetailFields(showsTheAccountRow: showsTheAccountRow, deployTypes: deployTypes)
         }
 
         // Netlify as the primary: the note sits under the picker. As an
         // additional destination it sits under that toggle instead.
+        if deployTarget == "netlify" && showsTheAccountRow {
+            DeployAccountRow(destination: .netlify, deployTypes: deployTypes)
+        }
         if deployTarget == "netlify" && showsNetlifyNote {
             NetlifyNote()
         }
@@ -203,10 +211,14 @@ struct PublishingChoiceView: View {
         .accessibilityIdentifier("additionalDeployTargetToggle-\(type)")
 
         if type == "cloudflare_pages" && hasAdditionalCloudflare {
-            CloudflareDetailFields(showsTheAccountRow: showsTheAccountRow)
+            CloudflareDetailFields(showsTheAccountRow: showsTheAccountRow, deployTypes: deployTypes)
             .padding(.leading, 20)
         }
 
+        if type == "netlify" && deployTarget != "netlify" && showsNetlifyNote && showsTheAccountRow {
+            DeployAccountRow(destination: .netlify, deployTypes: deployTypes)
+                .padding(.leading, 20)
+        }
         if type == "netlify" && deployTarget != "netlify" && showsNetlifyNote {
             NetlifyNote()
                 .padding(.leading, 20)
@@ -321,19 +333,8 @@ struct CloudflareDetailFields: View {
     /// See `PublishingChoiceView.showsTheAccountRow`.
     let showsTheAccountRow: Bool
 
-    @State private var isShowingTheExplanation: Bool = false
-
-    @Environment(\.openSettings) private var openSettings
-
-    // MARK: - Computed properties
-
-    /// `DeployAccountWording.rowValue` from what is known now.
-    var accountValue: String? {
-        return DeployAccountWording.rowValue(
-            accountID: AppSettings.shared.cloudflareAccountID,
-            cloudflareToken: DeployTokenStates.shared.tokens.cloudflare
-        )
-    }
+    /// See `DeployAccountRow.deployTypes`.
+    let deployTypes: [String]
 
     // MARK: - Body
 
@@ -344,7 +345,7 @@ struct CloudflareDetailFields: View {
             ExampleCaption(PublishingDestinations.cloudflareCaption)
                 .accessibilityIdentifier("cloudflareCaption")
             if showsTheAccountRow {
-                accountRow
+                DeployAccountRow(destination: .cloudflare, deployTypes: deployTypes)
             }
             // A fact about this destination that never hides: a teacher
             // should meet it while choosing rather than when a deploy fails
@@ -355,31 +356,65 @@ struct CloudflareDetailFields: View {
                 .accessibilityIdentifier("cloudflareSizeNote")
         }
     }
+}
 
-    var accountRow: some View {
-        LabeledContent(DeployAccountWording.rowLabel) {
-            HStack {
-                if let accountValue {
-                    Text(accountValue)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("cloudflareAccountValue")
-                }
-                Button(DeployAccountWording.rowExplanationButton, systemImage: "info.circle") {
-                    isShowingTheExplanation = true
-                }
-                .labelStyle(.iconOnly)
-                .foregroundStyle(.secondary)
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("cloudflareAccountExplain")
-                .popover(isPresented: $isShowingTheExplanation, arrowEdge: .bottom) {
-                    ExplanationPopoverText(reason: DeployAccountWording.rowExplanation)
-                }
-                Button(DeployTokenWording.openSettingsButton) {
-                    SettingsPane.select(.deploying)
-                    openSettings()
-                }
-                .accessibilityIdentifier("cloudflareAccountOpenSettings")
+/// The quiet Account row under Cloudflare Pages and under Netlify in Course
+/// Settings (`deployTokens.accountRow`, ruling 154): the label, the info
+/// button, whether the service's account is set up, and Open Settings….
+struct DeployAccountRow: View {
+
+    // MARK: - Stored properties
+
+    let destination: DeployTokenDestination
+
+    /// Every place the course deploys to, for the words behind the button.
+    let deployTypes: [String]
+
+    @State private var isShowingTheExplanation: Bool = false
+
+    @Environment(\.openSettings) private var openSettings
+
+    // MARK: - Computed properties
+
+    /// `DeployAccountWording.rowValue` from what is known now.
+    var accountValue: String? {
+        return DeployAccountWording.rowValue(
+            for: destination,
+            accountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens
+        )
+    }
+
+    var explanation: String {
+        return DeployAccountWording.rowExplanation(for: destination, deployTypes: deployTypes)
+    }
+
+    // MARK: - Body
+
+    var body: some View {
+        HStack {
+            Text(DeployAccountWording.rowLabel)
+            Button(DeployAccountWording.rowExplanationButton, systemImage: "info.circle") {
+                isShowingTheExplanation = true
             }
+            .labelStyle(.iconOnly)
+            .foregroundStyle(.secondary)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("\(destination.rawValue)AccountExplain")
+            .popover(isPresented: $isShowingTheExplanation, arrowEdge: .bottom) {
+                ExplanationPopoverText(reason: explanation)
+            }
+            if let accountValue {
+                Text(accountValue)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("\(destination.rawValue)AccountValue")
+            }
+            Spacer()
+            Button(DeployTokenWording.openSettingsButton) {
+                SettingsPane.select(.deploying)
+                openSettings()
+            }
+            .accessibilityIdentifier("\(destination.rawValue)AccountOpenSettings")
         }
     }
 }
