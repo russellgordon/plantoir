@@ -113,6 +113,10 @@ final class PreviewLandedLineTests: XCTestCase {
         XCTAssertTrue(phase.contains("PreviewLanding.nextStep("))
         XCTAssertFalse(phase.contains("orAfter: .seconds(1))"), "a reading once a second is back")
         XCTAssertFalse(phase.contains("Task.sleep"))
+        XCTAssertTrue(
+            phase.contains("silence = nil\n                noticeWhatTheRunIsSaying()\n                break waitForTheSiteToLand"),
+            "the quiet is counted again from the line"
+        )
         let pieces: [String] = phase.components(separatedBy: "builtIndexWrittenAt()")
         XCTAssertEqual(pieces.count, 2, "the built page is read in one place")
         let before: String = try XCTUnwrap(pieces.first)

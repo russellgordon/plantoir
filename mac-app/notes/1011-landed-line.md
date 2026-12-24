@@ -29,6 +29,10 @@ Left as they are, on purpose:
 - An older launcher's preview opens 45 quiet seconds after its server starts; the reading used to find it in a second or two. Nothing tells an old launcher from a new one sooner without a guess. The app replaces a folder's launchers whenever it loads the folder's courses.
 - No trail line: nothing a teacher sees changes.
 
+## The review's lows (2026-12-24)
+- LOW 1, measured with a scratch section of 388 MB, three previews: `index.html` changed at 13.56, 6.04 and 6.38 s; the line at 15.31, 7.91 and 7.79 s. 1.4 to 1.9 s later, so the order stands. Not measured on Windows, which used to open when the server answered.
+- LOW 2: a failed copy is made again (`test_a_copy_that_failed_is_made_again_and_then_lands`). LOWs 3, 4 and 6: contract text. LOW 5: the quiet is counted again from the line.
+
 ## What Windows must write (3l-7)
 Change nothing under `contracts/` or `scripts/`: the line is printed by the shared `scripts/build_site.py`, natively on Windows too.
 

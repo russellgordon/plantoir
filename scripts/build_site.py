@@ -8709,9 +8709,11 @@ def _start_public_sync_watcher(output_dir: Path, host_output_dir: Path,
                 if index_path.exists():
                     mtime = index_path.stat().st_mtime
                     if mtime != last_mtime:
-                        last_mtime = mtime
                         if _sync_public_to_host(output_dir, host_output_dir):
                             mirrored = True
+                        # After the copy: one that raised is made again on
+                        # the next turn, not at the next change of a page.
+                        last_mtime = mtime
                 if mirrored and not landing_said:
                     if not is_serving():
                         time.sleep(0.25)

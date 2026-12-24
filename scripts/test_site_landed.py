@@ -137,6 +137,27 @@ class WhenItIsSaid(unittest.TestCase):
             build_site._sync_public_to_host = original
 
 
+    def test_a_copy_that_failed_is_made_again_and_then_lands(self):
+        original = build_site._sync_public_to_host
+        tries = []
+
+        def fails_once(*places):
+            tries.append(1)
+            if len(tries) == 1:
+                raise OSError("no space left")
+            return original(*places)
+        build_site._sync_public_to_host = fails_once
+        try:
+            self.write_the_front_page()
+            self.serving = True
+            self.watch()
+            self.assertTrue(self.landed.wait(10), "one failed copy ended the copying until a page changed")
+            self.assertTrue(self.on_the_host_when_said)
+            self.assertEqual(len(tries), 2, "copied again once, and not after it worked")
+        finally:
+            build_site._sync_public_to_host = original
+
+
 class WhoSaysIt(unittest.TestCase):
     """A preview says it, both when the build's end can be told and when it
     cannot; a build for deploying never does (its end is the word)."""

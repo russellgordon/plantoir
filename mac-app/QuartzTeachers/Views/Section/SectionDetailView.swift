@@ -3078,6 +3078,10 @@ struct SectionDetailView: View {
                 return
             case .askForTheSite:
                 buildFinished = true
+                // The console hides the line, so the quiet is counted again
+                // from its arrival here (the review's LOW 5).
+                silence = nil
+                noticeWhatTheRunIsSaying()
                 break waitForTheSiteToLand
             case .askWithoutTheLine:
                 if let written = builtIndexWrittenAt(), written != siteAsItWas {

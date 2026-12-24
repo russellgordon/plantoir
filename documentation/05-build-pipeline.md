@@ -5081,7 +5081,12 @@ it does every `PLANTOIR_` line. The rule and its cases are
 the Mac under a load of 21 to 30), three previews: the line came 1.0 to 1.9 s
 after Quartz's "Started a Quartz server" and 0.4 to 1.1 s after the built
 `index.html` first changed on the Mac's side; the forwarded address answered
-the first ask after it every time, in 0.01 to 0.04 s.
+the first ask after it every time, in 0.01 to 0.04 s. With 360 MB of pictures
+on the front page (a site of 388 MB, load 18), three previews: the line came
+1.4 to 1.9 s after `index.html` changed, 2.1 to 2.6 s after Quartz's line. The
+preview reads the builder's own copy, not the one the line waits for, so the
+line could come before the copy; at this cost it was left after it. Not
+measured on Windows. A copy that fails is made again a second later.
 
 **What Quartz itself does.** In the builder's Quartz (v4.5.0,
 `cli/handlers.js`, read 2026-12-24) `build --serve` builds first, then listens,

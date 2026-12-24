@@ -6680,7 +6680,7 @@
           "secondsOfSilence" : null
         }
       ],
-      "fields" : "launched: this run has printed 'Launching Quartz preview'. landed: it has printed the landed line. runIsOver: the run ended or was stopped. secondsOfSilence: how long it has said nothing since 'Started a Quartz server' (whenThePreviewNeverAppears), or null before that line. expect: askForTheSite, ask the announced address now, and again after a second while it does not answer; askWithoutTheLine, the same, after the platform's own older checks, made once; wait, until the run changes or the quiet bound is reached; leaveIt, open nothing.",
+      "fields" : "launched: this run has printed 'Launching Quartz preview'. landed: it has printed the landed line. runIsOver: the run ended or was stopped. secondsOfSilence: how long it has said nothing since 'Started a Quartz server' (whenThePreviewNeverAppears), or null before that line. expect: askForTheSite, ask the announced address now, and again after a second while it does not answer; askWithoutTheLine, ask the announced address once, after the platform's own older checks, made once: the quiet bound is already used up, so an address that does not answer ends the wait as whenThePreviewNeverAppears says; wait, until the run changes or the quiet bound is reached; leaveIt, open nothing.",
       "lineCases" : [
         {
           "landed" : true,
@@ -6726,7 +6726,7 @@
           ]
         }
       ],
-      "lineCasesWhy" : "Read as each line ARRIVES, a whole line at a time, like announcedAddress, and forgotten when a new run starts. pieces are what the terminal delivers, in order.",
+      "lineCasesWhy" : "Read as each line ARRIVES and forgotten when a new run starts. A line cut short is never the line. The mac waits for the line's end, which its terminal always delivers; Windows also takes an unfinished line once its JSON object is whole, because its console can hold a line's end back. Windows also asks that the line name the course and section of the run; the mac reads the marker alone. Either is enough, since a run has a terminal of its own and builds one section. pieces are what the terminal delivers, in order.",
       "marker" : "PLANTOIR_SITE_LANDED:",
       "note" : "GitHub #1011. How an app knows that a preview it started can be opened: scripts/build_site.py says so. The apps wait for the line and read nothing meanwhile.",
       "onceTheLineHasCome" : "The line says the server answers where it runs. On the mac this Mac reaches it through a forwarded address, so the address is still asked before it is shown, and whenThePreviewNeverAppears still bounds a site that never answers.",
