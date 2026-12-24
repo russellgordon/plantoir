@@ -28,7 +28,7 @@ Started 02:43 on 2026-12-24, hard stop 06:43. Branch `batch/mac-3d-1-2` from `or
 **Set aside.** (1) A custom address that cannot be one, written by hand or by an older Plantoir: the banner says so, but `build_site.py` still bakes it into the pages as R43-65 says it should not. (2) Settings refuses the old tokens file's token ("None yet") and the store question then says it is there: Deploy is not greyed and the deploy stops with its sentence. (3) Built since, ruling 209: a refusal learned in Settings is remembered across a quit, in the app's own preferences. (4) The Save notice about a deploy set for later names a missing Account ID, not a missing token: no clause was accepted for it.
 
 ## Words Help still has to change (#839; not changed here)
-`help/pages/deploy-tokens.md` lines 31, 47 and 80, `deploy-failed.md` line 69, `cloudflare.md` lines 30 and 85 (an alert for a missing Account ID), `deploy.md` line 80 (the same), `destinations.md` line 41 (the ID in Course Settings): each says a deploy asks for a token, or "Not connected".
+`help/pages/deploy-tokens.md` lines 31, 47 and 80, `deploy-failed.md` line 69, `cloudflare.md` lines 30 and 85 (an alert for a missing Account ID), `deploy.md` line 80 (the same), `destinations.md` line 41 (the ID in Course Settings): each says a deploy asks for a token, or "Not connected". Also `netlify.md` line 62 ("the token, then your surname, then the name"), with that page's steps 2 and 3, which it follows.
 
 ## What Windows must write (3d-4, 3d-5)
 Contract: `shared-rules.json` > `deployTokens` unless named.

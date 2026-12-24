@@ -839,8 +839,8 @@ public static class ActivityTrail
         /// because the Cloudflare Account ID is missing or not a whole ID (#739,
         /// the mac's #668): by KIND, never the ID
         /// (<see cref="Plantoir.Core.Models.PublishingDestinations.AccountIdRefusalTrailLine"/>).
-        /// Since a new course starts on Cloudflare Pages, this is the refusal
-        /// every new teacher meets at their first deploy. A windowless MCP
+        /// Since #1129 the button is greyed instead, so the line is written only
+        /// for the in-app assistant, or an answer that changed at the press. A windowless MCP
         /// deploy refuses with the same sentence and writes no line.
         /// </summary>
         DeployRefusedForTheCloudflareAccountId,

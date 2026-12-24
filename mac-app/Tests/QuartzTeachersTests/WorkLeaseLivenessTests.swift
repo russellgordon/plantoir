@@ -333,7 +333,7 @@ final class WorkLeaseLivenessTests: XCTestCase {
     // MARK: - What a lease is written as
 
     /// The import's lease keeps its NAME (so an older Plantoir still reads
-    /// it) and is written in Windows' three lines plus the start.
+    /// it) and is written in the shared four lines, the start the last.
     func testTheImportLeaseIsWrittenInTheSharedShape() throws {
         ReferenceStaging.takeLease(for: "ICS4U-2025", inCoursesDirectory: coursesDirectoryURL)
         let lease: URL = ReferenceStaging.activityDirectory(inCoursesDirectory: coursesDirectoryURL)

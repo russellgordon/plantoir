@@ -74,7 +74,7 @@ After the section's next deploy, the link to the live website uses your domain. 
 
 ## If it does not work
 
-- **Deploying says something is missing after you chose Cloudflare Pages.** No Cloudflare Account ID is saved in Plantoir's settings, or the one saved is not a valid one. The choice is kept, and a deploy is stopped until the ID is there. See [Put your site online with Cloudflare Pages](page:cloudflare).
+- **{{control:deployButton}} is grey after you chose Cloudflare Pages.** No Cloudflare Account ID is saved in Plantoir's settings, or the one saved is not a valid one. A banner above the website says so, and has an {{control:openSettings}} button. The choice is kept, and you can deploy once the ID is there. See [Put your site online with Cloudflare Pages](page:cloudflare).
 - **The domain you typed goes away.** It had a space in it, or no dot, so it cannot be an address. The field goes back to the last domain that could be one, or is empty if there was none. Type the domain again.
 - **A course says Netlify and you never chose it.** A course made before these choices existed, and the example course, deploy to Netlify until you choose another place.
 - **The website does not open at your domain.** Plantoir only uses the domain in its links. The domain must be set up in Cloudflare or Netlify.

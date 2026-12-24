@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 
@@ -70,6 +71,39 @@ public sealed class DeployHeldElsewhereTests
         Assert.Equal(Grey(SectionButtons.BuildingElsewhere(Course)), Deploy(DeployHold.ThisAppsAssistant, need: need));
         Assert.Equal(Grey(need.Title), Deploy(DeployHold.ACopyBeingSaved, need: need));
         Assert.Equal(Grey(CourseSettingsWording.DeployFolderGone), Deploy(DeployHold.Nothing, foldersUsable: false, need: need));
+    }
+
+    /// <summary>
+    /// What Deploy's help says when more than one thing greys it, and that each
+    /// greys it: every case of <c>deployTokens.deployGreyed.helpOrderCases</c>.
+    /// </summary>
+    [Fact]
+    public void EveryHelpOrderCaseIsSaidAsTheContractSays()
+    {
+        const string notReady = "The folder is not ready.";
+        JsonArray cases = ContractLoader.LoadJson("shared-rules.json")["deployTokens"]!["deployGreyed"]!["helpOrderCases"]!.AsArray();
+        Assert.True(cases.Count >= 6, $"only {cases.Count} cases");
+        foreach (JsonNode? one in cases)
+        {
+            string name = one!["name"]!.ToString();
+            DeployAccountNeed? need = one["banner"] is { } banner
+                ? new DeployAccountNeed(Enum.Parse<DeployAccountNeed.Kind>(banner.ToString(), ignoreCase: true), DeployTokenDestination.Cloudflare)
+                : null;
+            string expected = one["help"]!.ToString() switch
+            {
+                "notReady" => notReady,
+                "heldElsewhere" => Help,
+                "deployFolderGone" => CourseSettingsWording.DeployFolderGone,
+                "bannerTitle" => need!.Title,
+                string other => throw new InvalidOperationException($"{name}: no such help as {other}"),
+            };
+            SectionButtons.Look look = Deploy(
+                one["heldElsewhere"]!.GetValue<bool>() ? DeployHold.AnotherProgram : DeployHold.Nothing,
+                notReady: one["notReady"]!.GetValue<bool>() ? notReady : null,
+                foldersUsable: one["foldersUsable"]!.GetValue<bool>(), need: need);
+            Assert.True(look.Enabled == one["deployAvailable"]!.GetValue<bool>(), name);
+            Assert.True(look.Tip == expected && look.HelpText == expected, $"{name}: said {look.Tip}");
+        }
     }
 
     [Fact]

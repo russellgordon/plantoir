@@ -4,7 +4,7 @@ Branch `int/71-twelfth-window`, joined 2026-12-24 on `int/70-eleventh-window` 45
 
 ## Unit classes, one line
 
-UndoTodaysClassStepTests TodaysClassContractTests UndoHowITeachStepTests HowITeachTests ContractTests UndoActionStepTests UndoActionStepsOnWindowsTests UndoPutBackGuardTests UndoStoppedStepTests UndoRecoveryContractTests UndoWriterScanTests NamedGapLedgerTests ReferenceReplacerTests ReferenceNameTakenTests ReferenceCreationTests ReferenceCopierTests ReferenceImportTests ReferenceShelfTests QuestionDialogScanTests DialogTitleScanTests SectionRowMarkTests WorkLeaseContractTests LauncherLeaseTests LeaseWatcherTests TrailLinesContractTests ActivityTrailWiringTests LauncherRulesContractTests PublishAndLauncherContractTests DeployTokenLauncherContractTests AssistSurfaceContractTests PythonToolchainTests
+UndoTodaysClassStepTests TodaysClassContractTests UndoHowITeachStepTests HowITeachTests ContractTests UndoActionStepTests UndoActionStepsOnWindowsTests UndoPutBackGuardTests UndoStoppedStepTests UndoRecoveryContractTests UndoWriterScanTests NamedGapLedgerTests ReferenceReplacerTests ReferenceNameTakenTests ReferenceCreationTests ReferenceCopierTests ReferenceImportTests ReferenceShelfTests QuestionDialogScanTests DialogTitleScanTests SectionRowMarkTests WorkLeaseContractTests LauncherLeaseTests LeaseWatcherTests TrailLinesContractTests ActivityTrailWiringTests LauncherRulesContractTests PublishAndLauncherContractTests DeployTokenLauncherContractTests AssistSurfaceContractTests PythonToolchainTests DeployHeldElsewhereTests HeadlessCloudflareDeployTests
 
 ## Window classes
 
@@ -12,11 +12,11 @@ ReferenceNameTakenUiTests ReferenceCourseUiTests NewReferenceCourseUiTests Impor
 
 ## Must-fail rows
 
-`vm-tools/guest/`, each `-mustfail.json`. Windows: `1068-win` (10), `209-p6` rows 7 to 15. Mac: `mac-1068` (7; 6 and 7 are new), `209-p6` rows 1 to 6 and 16 (seen red on their own branch), `mac-836` (18). Python: `209-p8` (8, seen red on its own branch). Every `find` is once in this tree and every test named exists; no `find` had moved. `int70.md`'s rows were read too: every one still matches once.
+`vm-tools/guest/`, each `-mustfail.json`. Windows: `1068-win` (10), `209-p6` rows 7 to 15, `win-int71` (1). Mac: `mac-int71` (1), `mac-1068` (7; 6 and 7 are new), `209-p6` rows 1 to 6 and 16 (seen red on their own branch), `mac-836` (18). Python: `209-p8` (8, seen red on its own branch). Every `find` is once in this tree and every test named exists; no `find` had moved. `int70.md`'s rows were read too: every one still matches once.
 
 ## Mac classes owed, after a build
 
-UndoActionStepsTests HowITeachTests TodaysClassOnTheFrontPageTests UndoKeptCopiesTests UndoStoppedStepTests UndoLaunchRecoveryTests JournaledStepTests PublishStoppedPartWayTests AssistContractTests ClassPlanningContractTests ContractTextShapeTests SharedRulesContractTests AppRulesContractTests FileFormatsContractTests UndoWriterScanTests ActivityTrailWiringTests ReferenceReplacerTests ReferenceNameIsTakenTests ReferenceCreationTests ReferenceCopierTests LongerScheduledDeployTests BuilderWarmUpTests ScheduledPublishOutcomeTests ScheduledDeployTests WorkLeaseLivenessTests WorkLeaseDecliningTests LeaseWatcherTests SectionRowMarkTests
+UndoActionStepsTests HowITeachTests TodaysClassOnTheFrontPageTests UndoKeptCopiesTests UndoStoppedStepTests UndoLaunchRecoveryTests JournaledStepTests PublishStoppedPartWayTests AssistContractTests ClassPlanningContractTests ContractTextShapeTests SharedRulesContractTests AppRulesContractTests FileFormatsContractTests UndoWriterScanTests ActivityTrailWiringTests ReferenceReplacerTests ReferenceNameIsTakenTests ReferenceCreationTests ReferenceCopierTests LongerScheduledDeployTests BuilderWarmUpTests ScheduledPublishOutcomeTests ScheduledDeployTests WorkLeaseLivenessTests WorkLeaseDecliningTests LeaseWatcherTests SectionRowMarkTests RefusedEntryTests DeployAccountNeedTests
 
 Real window: TodaysClassOnTheFrontPageUITests.
 
@@ -44,7 +44,9 @@ In the same file, the case "#836: line 7 on a build lease is ignored" now gives 
 - Mac, LOW 2: tests and a row for the guard "settle only when the page holds exactly the new content" (`UndoRaceOnOneFile.settle`), as Windows has.
 - Mac: `TodaysClassOnTheFrontPageUITests` still expected the alert before #1068, so it would have been red on its own branch; it now expects the accepted words and the visible kept page.
 
-None of the three has been compiled or run.
+- From the sweep of tree eleven (`vm-tools/briefs/2026-12-24-sweep-int70.md`): `RefusedEntryTests.swift` follows the Account ID box's mark; `whenDeployIsGreyed` says what #1129 built; `deployTokens.deployGreyed` has `helpOrder` and six `helpOrderCases`, read by `DeployAccountNeedTests.testEveryHelpOrderCase` and `DeployHeldElsewhereTests.EveryHelpOrderCaseIsSaidAsTheContractSays`; four stale comments; Help lines in `outline.json`, `deploy.md` and `destinations.md`. `netlify.md` line 62 is left for #839: it follows from that page's steps 2 and 3, which describe the same sheet.
+
+None of this has been compiled or run.
 
 ## Checked by script or by reading, on the Mac
 

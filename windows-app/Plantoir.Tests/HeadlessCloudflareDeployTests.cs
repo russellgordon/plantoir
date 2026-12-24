@@ -13,7 +13,7 @@ namespace Plantoir.Tests;
 /// every new course, that left an outside assistant able to schedule a new
 /// course's deploy but never to deploy it. Now it refuses exactly when the
 /// window's Deploy does (<see cref="MultiDestinationDeployRunner.RefusalReason"/>,
-/// <c>publishingDestinations.deployWithoutAnAccountID</c>), with the same
+/// <c>deployTokens.deployGreyed</c>), with the same
 /// sentence, and otherwise hands the launcher the ID as the window does.
 /// The launcher is a stub (<see cref="FakeLauncher"/>): nothing is built or
 /// deployed, and the ID is a made-up one.

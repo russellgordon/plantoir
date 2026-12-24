@@ -58,7 +58,7 @@ final class RefusedEntryTests: XCTestCase {
             NamedBox(name: "Keep a Copy for Reference: folder name", file: "Wizard/KeepACopyForReferenceSheet.swift", mark: ".refusedEntry(whyNotWhateverItsName == nil ? entryProblem : nil)", times: 1),
             NamedBox(name: "A group of reference courses: its name", file: "Wizard/ReferenceGroupNameSheet.swift", mark: ".refusedEntry(refusedName)", times: 1),
             NamedBox(name: "Pasting a token, and the other answers that sheet asks for", file: "Console/CredentialRequestSheet.swift", mark: ".refusedEntry(refusedAnswer)", times: 2),
-            NamedBox(name: "Settings, Deploying: Cloudflare Account ID", file: "Settings/DeployingSettingsView.swift", mark: ".refusedEntry(DeployingSettingsView.problem(with: settings.cloudflareAccountID))", times: 1),
+            NamedBox(name: "Settings, Deploying: Cloudflare Account ID", file: "Settings/DeployingSettingsView.swift", mark: ".refusedEntry(accountIDProblem)", times: 1),
         ]
         var namesHere: [String] = []
         var marksHere: Int = 0
