@@ -13,6 +13,8 @@ fails the build instead of leaving Help wrong:
 - `{{say:<file>#<key path>}}` a sentence from contracts/<file>.json; a
                      path with a list position, `[n]`, carries a pin,
                      `{{say:<file>#<key path> ~ <opening words>}}` (#952);
+                     a sentence with a placeholder carries what fills it,
+                     `{{say:<file>#<key path> ; moment = Monday}}` (#1007);
 - `{{fact:<id>}}`    help/facts.json;
 - `{{key:<id>}}`     a shortcut: a menu id's key from the golden, or
                      help/controls.json -> keys;
@@ -143,6 +145,46 @@ INDEX_IN_KEY_PATH = re.compile(r"\[\d+\]")
 PIN_FLOOR_WORDS = 3
 
 
+# What fills a sentence's placeholders (#1007):
+# `{{say:<file>#<key path> ; moment = Monday at 7:00 ; section = Section 2}}`,
+# after the pin when there is one. A `;` with no `name =` after it is an
+# ordinary semicolon. {machine} is never written: each form fills its own word.
+FILL_START = re.compile(r"\s*;\s*([A-Za-z][A-Za-z0-9 ]*?)\s*=")
+SAY_PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
+MACHINE_PLACEHOLDER = "machine"
+# Unfilled sentences already on a page when the rule arrived: a warning, not a
+# failure, until the page's writer adds the fill. Never add to this list.
+FILLS_OWED: List[Tuple[str, str]] = [
+    ("help/pages/schedule-deploy.md", "assist-wording#wording.scheduleReplaces"),
+]
+
+
+def split_fills(argument: str) -> Tuple[str, List[Tuple[str, str]]]:
+    """A say token without its fills, and the fills as (placeholder, words)."""
+    starts: List[Any] = list(FILL_START.finditer(argument))
+    if len(starts) == 0:
+        return argument, []
+    fills: List[Tuple[str, str]] = []
+    index: int = 0
+    while index < len(starts):
+        end: int = starts[index + 1].start() if index + 1 < len(starts) else len(argument)
+        fills.append((starts[index].group(1), argument[starts[index].end():end].strip()))
+        index += 1
+    return argument[:starts[0].start()], fills
+
+
+def fill_sentence(sentence: str, fills: Dict[str, str], platform: str) -> str:
+    """The sentence as a page shows it: {machine} and every named fill put in.
+    A placeholder nothing fills is left as it is, for the check to refuse."""
+    def words_for(found: Any) -> str:
+        name: str = found.group(1)
+        if name == MACHINE_PLACEHOLDER:
+            return machine_word(platform)
+        return fills.get(name, found.group(0))
+
+    return SAY_PLACEHOLDER.sub(words_for, sentence)
+
+
 def split_pin(argument: str) -> Tuple[str, Optional[str]]:
     """A say token's reference and its pin (None when it carries none)."""
     if PIN_SEPARATOR not in argument:
@@ -175,6 +217,9 @@ class Registries:
         self.counts: Dict[str, str] = site_counts(repo / "support")
         self._contracts: Dict[str, Any] = {}
         self._swift_texts: Optional[List[Tuple[Path, str]]] = None
+        # Tokens in Windows passages whose Windows column is still empty
+        # (#1007): (file, line, message). build_help.py says what each stops.
+        self.windows_gaps: List[Tuple[str, int, str]] = []
         self.used: Dict[str, Set[str]] = {"menu": set(), "control": set(), "fact": set(), "key": set(), "scene": set()}
 
     # MARK: checking the registries themselves
@@ -218,7 +263,10 @@ class Registries:
             self._contracts[file_name] = read_json(path)
         return resolve_key_path(self._contracts[file_name], key_path)
 
-    def pin_problem(self, reference: str, pin: Optional[str], value: str) -> Optional[str]:
+    def pin_problem(
+        self, reference: str, pin: Optional[str], value: str,
+        fills: Optional[Dict[str, str]] = None, platform: str = "mac",
+    ) -> Optional[str]:
         """Why a say token's pin does not hold, or None (#952).
 
         A token that names a sentence by its position in a list (`cases[9]`)
@@ -230,7 +278,11 @@ class Registries:
 
         A pin is at least PIN_FLOOR_WORDS words long, or the whole sentence
         when that is shorter. A one-letter pin still catches an insertion, but
-        not a case replaced in place by one that opens with the same letter."""
+        not a case replaced in place by one that opens with the same letter.
+
+        `value` is the sentence as the page shows it, and the neighbours are
+        filled the same way: a pin cannot hold a brace, so it is written with
+        the words that stand in the placeholders' places (#1007)."""
         positions: List[Any] = list(INDEX_IN_KEY_PATH.finditer(reference))
         if pin is None:
             if len(positions) == 0:
@@ -239,7 +291,9 @@ class Registries:
                     "as {{say:" + reference + " ~ <opening words>}}, so a case inserted before it fails the build")
         if pin == "":
             return "has an empty pin: write the opening words of the sentence it expects after the ~"
-        neighbours: List[Tuple[str, str]] = self.pin_neighbours(reference, positions)
+        neighbours: List[Tuple[str, str]] = []
+        for neighbour_reference, neighbour in self.pin_neighbours(reference, positions):
+            neighbours.append((neighbour_reference, fill_sentence(neighbour, fills or {}, platform)))
         if not value.startswith(pin):
             problem: str = "expects a sentence opening " + repr(pin) + " but now reads " + repr(value)
             for other_reference, other in neighbours:
@@ -337,6 +391,41 @@ class Registries:
             return None
         return "names an unknown kind of Mac source"
 
+    def windows_control_label(self, entry: Dict[str, Any]) -> Optional[str]:
+        """A control's Windows label: written out, or read from the contract
+        when the entry names only a `say`. None while it is not filled."""
+        windows_entry: Any = entry.get("windows")
+        if not isinstance(windows_entry, dict):
+            return None
+        value: Any = windows_entry.get("label")
+        if value is None and "say" in windows_entry:
+            try:
+                value = self.contract_value(str(windows_entry["say"]))
+            except KeyError:
+                return None
+        if not isinstance(value, str) or value == "":
+            return None
+        return value
+
+    def windows_control_problem(self, entry: Dict[str, Any]) -> Optional[str]:
+        """Why a filled Windows column is not true, or None. A label with no
+        `say` is the Windows side's word: this build reads no C#."""
+        windows_entry: Any = entry.get("windows")
+        if windows_entry is None:
+            return None
+        if not isinstance(windows_entry, dict) or ("label" not in windows_entry and "say" not in windows_entry):
+            return "windows is null, or holds a label, a say, or both"
+        if "say" in windows_entry:
+            try:
+                value: Any = self.contract_value(str(windows_entry["say"]))
+            except KeyError as error:
+                return "windows say " + repr(windows_entry["say"]) + " does not resolve (" + str(error) + ")"
+            if "label" in windows_entry and value != windows_entry["label"]:
+                return "windows say " + repr(windows_entry["say"]) + " reads " + repr(value) + ", not " + repr(windows_entry["label"])
+        if self.windows_control_label(entry) is None:
+            return "windows names no label"
+        return None
+
     def check_registries(self, problems: Problems) -> None:
         for menu_id in sorted(self.menus):
             problem = self.menu_path_problem(self.menus[menu_id])
@@ -350,6 +439,9 @@ class Registries:
             problem = self.control_problem(self.controls[control_id])
             if problem is not None:
                 problems.fail("help/controls.json", None, control_id + " " + problem)
+            windows_problem = self.windows_control_problem(self.controls[control_id])
+            if windows_problem is not None:
+                problems.fail("help/controls.json", None, control_id + " " + windows_problem)
         for key_id in sorted(self.keys):
             if not isinstance(self.keys[key_id].get("mac"), str):
                 problems.fail("help/controls.json", None, "keys -> " + key_id + " has no Mac shortcut")
@@ -386,6 +478,60 @@ class Registries:
 
     # MARK: rendering inline tokens
 
+    def windows_gap(self, token: str, what: str, file: str, line: int) -> str:
+        """A token in a Windows passage whose Windows column is empty: noted,
+        and rendered as nothing (never as the Mac's words)."""
+        self.windows_gaps.append((file, line, "{{" + token + "}} has no Windows " + what + " yet"))
+        return ""
+
+    def render_say(self, argument: str, platform: str, file: str, line: int, problems: Problems) -> str:
+        """A sentence from the contract, its placeholders filled (#1007)."""
+        unfilled_argument, written_fills = split_fills(argument)
+        reference, pin = split_pin(unfilled_argument)
+        named: str = "{{say:" + reference + "}} "
+        try:
+            value = self.contract_value(reference)
+        except KeyError as error:
+            problems.fail(file, line, named + "does not resolve (" + str(error) + ")")
+            return ""
+        if not isinstance(value, str):
+            problems.fail(file, line, named + "names a " + type(value).__name__ + ", not a sentence")
+            return ""
+        placeholders: List[str] = []
+        for found in SAY_PLACEHOLDER.finditer(value):
+            if found.group(1) not in placeholders:
+                placeholders.append(found.group(1))
+        fills: Dict[str, str] = {}
+        for name, words in written_fills:
+            if name == MACHINE_PLACEHOLDER:
+                problems.fail(file, line, named + "fills {machine}, which Help fills itself: take that fill away")
+            elif name not in placeholders:
+                problems.fail(file, line, named + "fills {" + name + "}, which its sentence does not hold: " + repr(value))
+            elif name in fills:
+                problems.fail(file, line, named + "fills {" + name + "} twice")
+            elif words == "":
+                problems.fail(file, line, named + "fills {" + name + "} with nothing: write the words a teacher would see there")
+            fills[name] = words
+        missing: List[str] = []
+        for name in placeholders:
+            if name != MACHINE_PLACEHOLDER and name not in fills:
+                missing.append(name)
+        if len(missing) > 0:
+            shown_missing: str = "{" + "}, {".join(missing) + "}"
+            message: str = (
+                named + "would show a teacher " + shown_missing + ": write what stands there, as in {{say:" + reference
+                + " ; " + missing[0] + " = <words>}}, or describe the sentence instead"
+            )
+            if (file, reference) in FILLS_OWED:
+                problems.warn(file, line, message)
+            else:
+                problems.fail(file, line, message)
+        sentence: str = fill_sentence(value, fills, platform)
+        pin_problem: Optional[str] = self.pin_problem(reference, pin, sentence, fills, platform)
+        if pin_problem is not None:
+            problems.fail(file, line, named + pin_problem)
+        return '<span class="say">' + html.escape(sentence) + "</span>"
+
     def render_inline(self, token: str, platform: str, file: str, line: int, problems: Problems) -> str:
         """The HTML for one inline token; a failure renders as nothing."""
         if token.strip() == "machine":
@@ -402,6 +548,8 @@ class Registries:
                 return ""
             self.used["menu"].add(argument)
             path_text: Any = entry.get(platform)
+            if not isinstance(path_text, str) and platform == "windows":
+                return self.windows_gap(token, "path", file, line)
             if not isinstance(path_text, str):
                 problems.fail(file, line, "{{menu:" + argument + "}} has no " + platform + " path yet")
                 return ""
@@ -414,26 +562,13 @@ class Registries:
             self.used["control"].add(argument)
             label: str = str(entry.get("label", ""))
             if platform == "windows":
-                windows_entry: Any = entry.get("windows")
-                if not isinstance(windows_entry, dict) or "label" not in windows_entry:
-                    problems.fail(file, line, "{{control:" + argument + "}} has no Windows label yet")
-                    return ""
-                label = str(windows_entry["label"])
+                windows_label: Optional[str] = self.windows_control_label(entry)
+                if windows_label is None:
+                    return self.windows_gap(token, "label", file, line)
+                label = windows_label
             return '<b class="control">' + html.escape(label) + "</b>"
         if kind == "say":
-            reference, pin = split_pin(argument)
-            try:
-                value = self.contract_value(reference)
-            except KeyError as error:
-                problems.fail(file, line, "{{say:" + reference + "}} does not resolve (" + str(error) + ")")
-                return ""
-            if not isinstance(value, str):
-                problems.fail(file, line, "{{say:" + reference + "}} names a " + type(value).__name__ + ", not a sentence")
-                return ""
-            pin_problem: Optional[str] = self.pin_problem(reference, pin, value)
-            if pin_problem is not None:
-                problems.fail(file, line, "{{say:" + reference + "}} " + pin_problem)
-            return '<span class="say">' + html.escape(value) + "</span>"
+            return self.render_say(argument, platform, file, line, problems)
         if kind == "fact":
             fact = self.facts.get(argument)
             if fact is None:
@@ -455,6 +590,8 @@ class Registries:
             else:
                 problems.fail(file, line, "{{key:" + argument + "}}: no menu id or keys entry by that name")
                 return ""
+            if platform == "windows" and (not isinstance(shortcut, str) or shortcut == ""):
+                return self.windows_gap(token, "shortcut", file, line)
             if not isinstance(shortcut, str) or shortcut == "":
                 problems.fail(file, line, "{{key:" + argument + "}} has no " + platform + " shortcut")
                 return ""
