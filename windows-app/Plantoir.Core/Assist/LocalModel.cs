@@ -89,7 +89,18 @@ public sealed class LocalModel : IChatModel, IDisposable
 
     public string Endpoint => $"http://127.0.0.1:{Port}/v1/chat/completions";
 
+    /// <summary>
+    /// The engine this object keeps. Started on the thread pool and stopped
+    /// from wherever the window closes, so it is only ever exchanged whole
+    /// (#1096): who takes it out ends it, and a start ends its own.
+    /// </summary>
     private Process? _serverProcess;
+
+    /// <summary>A test's program in place of the engine.</summary>
+    internal Func<ProcessStartInfo, Process?>? StartsTheServerForTests { get; init; }
+
+    /// <summary>A test's answer in place of the engine's health.</summary>
+    internal Func<Task<bool>>? AnswersItsHealthForTests { get; init; }
 
     /// <summary>Find the model path on disk, supporting current and legacy naming.</summary>
     public static string GetModelPath(AssistModelTier? tier = null)
@@ -125,7 +136,7 @@ public sealed class LocalModel : IChatModel, IDisposable
     /// <summary>True when the server process is alive and responding.</summary>
     public bool IsRunning()
     {
-        return _serverProcess is { HasExited: false };
+        return Volatile.Read(ref _serverProcess) is { } server && !HasEnded(server);
     }
 
     /// <summary>
@@ -351,7 +362,7 @@ public sealed class LocalModel : IChatModel, IDisposable
         return started;
     }
 
-    private async Task<bool> TryStartServerProcessAsync(string serverExe, string modelPath, int threads, bool useGpu, CancellationToken cancellation)
+    internal async Task<bool> TryStartServerProcessAsync(string serverExe, string modelPath, int threads, bool useGpu, CancellationToken cancellation)
     {
         Stop();
         var args = BuildArguments(modelPath, Port, threads, ctxSize: ContextSize, useGpu: useGpu);
@@ -370,43 +381,70 @@ public sealed class LocalModel : IChatModel, IDisposable
             startInfo.ArgumentList.Add(arg);
         }
 
+        Process? server = null;
+        bool answers = false;
         try
         {
-            _serverProcess = Process.Start(startInfo);
-            if (_serverProcess is null) return false;
+            server = StartsTheServerForTests is { } start ? start(startInfo) : Process.Start(startInfo);
+            if (server is null) return false;
+            Volatile.Write(ref _serverProcess, server);
             // The pipes are redirected so the server never opens a console —
             // but a redirected pipe NOBODY READS fills up, and once full the
             // server blocks on its next log write, mid-request, looking
             // exactly like a hung model. Drain both, keeping a short tail
             // for diagnosis.
-            _serverProcess.OutputDataReceived += (_, e) => NoteServerLine(e.Data);
-            _serverProcess.ErrorDataReceived += (_, e) => NoteServerLine(e.Data);
-            _serverProcess.BeginOutputReadLine();
-            _serverProcess.BeginErrorReadLine();
+            server.OutputDataReceived += (_, e) => NoteServerLine(e.Data);
+            server.ErrorDataReceived += (_, e) => NoteServerLine(e.Data);
+            server.BeginOutputReadLine();
+            server.BeginErrorReadLine();
         }
         catch
         {
+            if (server is not null) EndTheServer(server);
             return false;
         }
 
-        for (int i = 0; i < 60 && !cancellation.IsCancellationRequested; i++)
+        try
         {
-            if (_serverProcess.HasExited)
+            for (int i = 0; i < 60 && !cancellation.IsCancellationRequested; i++)
             {
-                Stop();
-                return false;
-            }
+                // Ended by itself, or by the window closing meanwhile.
+                if (HasEnded(server)) return false;
 
-            if (await CheckHealthAsync(cancellation).ConfigureAwait(false))
-            {
-                return true;
-            }
+                if (await CheckHealthAsync(cancellation).ConfigureAwait(false))
+                {
+                    answers = true;
+                    return true;
+                }
 
-            await Task.Delay(500, cancellation).ConfigureAwait(false);
+                await Task.Delay(500, cancellation).ConfigureAwait(false);
+            }
+            return false;
         }
+        finally
+        {
+            // Never left behind, whoever has taken it out meanwhile.
+            if (!answers) EndTheServer(server);
+        }
+    }
 
-        Stop();
-        return false;
+    /// <summary>Whether the engine has gone, or was ended and let go on another thread.</summary>
+    private static bool HasEnded(Process server)
+    {
+        try { return server.HasExited; }
+        catch (InvalidOperationException) { return true; }
+    }
+
+    /// <summary>Ends this very engine; safe from any thread and to call twice.</summary>
+    private void EndTheServer(Process server)
+    {
+        Interlocked.CompareExchange(ref _serverProcess, null, server);
+        try
+        {
+            if (!server.HasExited) server.Kill(entireProcessTree: true);
+        }
+        catch { }
+        try { server.Dispose(); } catch { }
     }
 
     private readonly object _serverLogGate = new();
@@ -459,6 +497,7 @@ public sealed class LocalModel : IChatModel, IDisposable
 
     private async Task<bool> CheckHealthAsync(CancellationToken cancellation)
     {
+        if (AnswersItsHealthForTests is { } answer) return await answer().ConfigureAwait(false);
         try
         {
             using var response = await Http.GetAsync($"http://127.0.0.1:{Port}/health", cancellation).ConfigureAwait(false);
@@ -499,19 +538,7 @@ public sealed class LocalModel : IChatModel, IDisposable
     /// </summary>
     public void Stop()
     {
-        if (_serverProcess is not null)
-        {
-            try
-            {
-                if (!_serverProcess.HasExited)
-                {
-                    _serverProcess.Kill(entireProcessTree: true);
-                }
-            }
-            catch { }
-            try { _serverProcess.Dispose(); } catch { }
-            _serverProcess = null;
-        }
+        if (Interlocked.Exchange(ref _serverProcess, null) is { } server) EndTheServer(server);
     }
 
     public void Dispose()

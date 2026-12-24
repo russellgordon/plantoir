@@ -547,6 +547,14 @@ public sealed partial class AssistWindow : Window
         }
 
         _tools = await McpClient.Start(server, _folder, _course.Code, _section, _closing.Token);
+        if (_closing.IsCancellationRequested)
+        {
+            // The window closed as the tools answered, and Shutdown had none
+            // to end yet (#1096): left alone they would hold the course until
+            // Plantoir quits. Off this thread, since ending them can wait.
+            if (_tools is { } answeredTooLate) await Task.Run(async () => await answeredTooLate.DisposeAsync());
+            return;
+        }
         if (_tools is null)
         {
             ActivityTrail.Note(ActivityTrail.Event.AssistantWouldNotStart,

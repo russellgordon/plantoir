@@ -392,9 +392,11 @@ public static partial class TaskScheduling
     /// </summary>
     public static IReadOnlyList<ScheduledTask> All()
     {
+        int changesBefore;
         lock (ListGate)
         {
             if (_list is { } fresh && DateTime.UtcNow - _listTakenAt < TimeSpan.FromSeconds(2)) return fresh;
+            changesBefore = _listChanges;
         }
 
         var found = new List<ScheduledTask>();
@@ -415,8 +417,14 @@ public static partial class TaskScheduling
 
         lock (ListGate)
         {
-            _list = found;
-            _listTakenAt = DateTime.UtcNow;
+            // A deploy set or cancelled on another thread while Windows was
+            // answering (#1096): this answer may be from before it, so it is
+            // not remembered.
+            if (_listChanges == changesBefore)
+            {
+                _list = found;
+                _listTakenAt = DateTime.UtcNow;
+            }
         }
         return found;
     }
@@ -425,10 +433,17 @@ public static partial class TaskScheduling
     private static List<ScheduledTask>? _list;
     private static DateTime _listTakenAt;
 
+    /// <summary>How many times the list has been forgotten.</summary>
+    private static int _listChanges;
+
     /// <summary>Forget the remembered list — after anything that changes it.</summary>
     public static void ForgetTheList()
     {
-        lock (ListGate) { _list = null; }
+        lock (ListGate)
+        {
+            _list = null;
+            _listChanges++;
+        }
     }
 
     /// <summary>
