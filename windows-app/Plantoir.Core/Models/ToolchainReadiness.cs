@@ -720,7 +720,7 @@ public static class ToolchainReadiness
             string writing = Path.Combine(ActivityDirectory(workspacePath), $"writing-{MarkerPrefix}{Environment.ProcessId}.tmp");
             string body = WorkLease.LeaseBody(withStart: true);
             File.WriteAllText(writing, body);
-            File.Move(writing, path, overwrite: true);
+            HeldFiles.Replace(writing, path, () => File.Move(writing, path, overwrite: true));
             return (path, MomentIn(body));
         }
         catch { return (null, null); }
@@ -848,31 +848,13 @@ public static class ToolchainReadiness
     /// </summary>
     private static void DeleteMarker(string workspacePath, string marker)
     {
-        for (int attempt = 1; ; attempt++)
+        try { HeldFiles.RemoveAskingAgain(() => File.Delete(marker)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            try
-            {
-                File.Delete(marker);
-                return;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                if (attempt >= MarkerDeleteAttempts)
-                {
-                    Diagnostic?.Invoke($"tools copy for '{workspacePath}': its marker could not be removed " +
-                                       $"after {attempt} tries ({error.Message})");
-                    return;
-                }
-                Thread.Sleep(MarkerDeleteRetryPause);
-            }
+            Diagnostic?.Invoke($"tools copy for '{workspacePath}': its marker could not be removed " +
+                               $"after {HeldFiles.Pauses.Count + 1} tries ({error.Message})");
         }
     }
-
-    /// <summary>How many times a finished copy tries to remove its marker.</summary>
-    internal const int MarkerDeleteAttempts = 5;
-
-    /// <summary>The pause between those tries.</summary>
-    internal static readonly TimeSpan MarkerDeleteRetryPause = TimeSpan.FromMilliseconds(200);
 
     // ---- The refresh: the window's and the scheduled run's (#477) ----------
 

@@ -219,7 +219,7 @@ internal sealed class UndoRestoreSectionStep
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(heldAt)!);
-            File.Move(_backup, heldAt);
+            HeldFiles.WhileHeld(() => File.Move(_backup, heldAt), _backup);
             _archiveIsHeld = true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -236,7 +236,7 @@ internal sealed class UndoRestoreSectionStep
         if (!_archiveIsHeld || _archiveHeldAt is not { } heldAt) return;
         try
         {
-            File.Move(heldAt, _backup);
+            HeldFiles.WhileHeld(() => File.Move(heldAt, _backup), heldAt);
             _archiveIsHeld = false;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }

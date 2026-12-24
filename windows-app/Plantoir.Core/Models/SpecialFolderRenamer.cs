@@ -269,15 +269,16 @@ public static class SpecialFolderRenamer
         try { RemoveRenameRecord(courseDirectory); } catch (Exception) { }
     }
 
-    /// <summary>The record's bytes as they are on disk, or null when there is none or it cannot be read.</summary>
-    internal static byte[]? ReadRenameRecordBytes(string courseDirectory)
+    /// <summary>
+    /// The record's bytes as they are on disk, or null when there is none or
+    /// it cannot be read; <paramref name="couldNotBeRead"/> says which, so a
+    /// record that is there is never written over as if there were none (#1037).
+    /// </summary>
+    internal static byte[]? ReadRenameRecordBytes(string courseDirectory, out bool couldNotBeRead)
     {
-        try
-        {
-            string path = RenameRecordPath(courseDirectory);
-            return File.Exists(path) ? File.ReadAllBytes(path) : null;
-        }
-        catch (Exception) { return null; }
+        HeldFiles.FileBytes read = HeldFiles.ReadBytes(RenameRecordPath(courseDirectory));
+        couldNotBeRead = read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow;
+        return read.Data;
     }
 
     /// <summary>
@@ -363,8 +364,9 @@ public static class SpecialFolderRenamer
         return whatHappened + " could not tidy the note kept while a folder rename is unfinished (" + said + ")";
     }
 
+    /// <summary>The record for a question the sheet asks, which writes nothing: one that cannot be read answers as none.</summary>
     private static RenameRecordNote? RenameRecordOnDisk(string courseDirectory) =>
-        ReadRenameRecord(ReadRenameRecordBytes(courseDirectory));
+        ReadRenameRecord(HeldFiles.ReadBytes(RenameRecordPath(courseDirectory)).Data);
 
     /// <summary>
     /// The name a rename of this folder was heading for when it stopped, or
@@ -1372,6 +1374,11 @@ public static class SpecialFolderRenamer
 /// folder; any other earlier record is put back if this run replaced it,
 /// and left untouched if this run wrote nothing.</description></item>
 /// </list>
+/// <para>An earlier record that cannot be read counts as none and the folder
+/// is renamed, as on the mac (<c>try? Data(contentsOf:)</c>, which writes no
+/// record since u7-19), and that record is left alone on every exit: not
+/// written over, put back or removed (#1037). That one run has no record of
+/// its own.</para>
 /// <para>A put-back or a clear that fails writes a <c>folder renamed</c>
 /// trail line (<see cref="SpecialFolderRenamer.RenameNoteNotTidiedLine"/>),
 /// "did not rename" after a refusal, "renamed" only once whole.</para>
@@ -1395,6 +1402,9 @@ internal sealed class RenameRecordClaim
     /// <summary>The record on disk before this run wrote anything, as its bytes, or null when there was none.</summary>
     private readonly byte[]? _earlierRecord;
 
+    /// <summary>Whether a record was there and could not be read: this run then writes none, so every exit leaves it as it is.</summary>
+    private readonly bool _earlierRecordCouldNotBeRead;
+
     /// <summary>Whether the record on disk is this run's own.</summary>
     private bool _thisRunWroteTheRecord;
 
@@ -1408,12 +1418,12 @@ internal sealed class RenameRecordClaim
         _scope = scope;
         _courseDirectory = courseDirectory;
         _changesTheSettings = changesTheSettings;
-        _earlierRecord = SpecialFolderRenamer.ReadRenameRecordBytes(courseDirectory);
+        _earlierRecord = SpecialFolderRenamer.ReadRenameRecordBytes(courseDirectory, out _earlierRecordCouldNotBeRead);
     }
 
     // ---- Computed properties ---------------------------------------------------------
 
-    /// <summary>The record on disk before this run wrote anything, as read (the mac's <c>earlierRecord</c>), or null when there was none or it is not a record.</summary>
+    /// <summary>The record on disk before this run wrote anything, as read (the mac's <c>earlierRecord</c>), or null when there was none, it could not be read or it is not a record.</summary>
     internal SpecialFolderRenamer.RenameRecordNote? EarlierNote => SpecialFolderRenamer.ReadRenameRecord(_earlierRecord);
 
     // ---- Functions -------------------------------------------------------------------
@@ -1425,10 +1435,12 @@ internal sealed class RenameRecordClaim
     /// places it says an earlier run moved, then this run's moves. The places
     /// an earlier run may have moved without its record saying so, read
     /// before anything moves, are carried forward as <c>mayHaveMoved</c>,
-    /// less anything in <c>moved</c>.
+    /// less anything in <c>moved</c>. Not written over a record that could not
+    /// be read (#1037).
     /// </summary>
     internal void RenameIsStarting(IReadOnlyList<(string From, string To, int? Section)> moves, IReadOnlyList<int> sectionNumbers)
     {
+        if (_earlierRecordCouldNotBeRead) return;
         var earlier = SpecialFolderRenamer.ReadRenameRecord(_earlierRecord);
         var moved = new List<string>();
         if (SpecialFolderRenamer.PlacesMoved(earlier, _oldName, _newName, _scope) is { } recorded)

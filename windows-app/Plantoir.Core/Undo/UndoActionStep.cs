@@ -1209,6 +1209,18 @@ internal sealed class UndoActionStep
     internal static bool NamesAnExternal(UndoRefusal refusal) =>
         refusal.Path is { } named && named.IndexOf(':') > 1 && !Path.IsPathRooted(named);
 
+    /// <summary>
+    /// The refusal of a step for a file of its action that is there and could
+    /// not be read just now (#1037), found by the caller before the make:
+    /// nothing is written, and the words are the step's own for it.
+    /// </summary>
+    internal UndoStepRefusedException CouldNotReadNow(string fullPath)
+    {
+        string full = Path.GetFullPath(fullPath);
+        var refusal = new UndoRefusal(UndoRefusalKind.CannotTellNow, RelativeOf(full) ?? full);
+        return new UndoStepRefusedException(refusal, Reason(refusal));
+    }
+
     /// <summary>The refusal as a teacher reads it after "Nothing was changed: ".</summary>
     private string Reason(UndoRefusal refusal)
     {

@@ -165,7 +165,7 @@ public static class NetlifyRecords
                 stream.Flush(flushToDisk: true);
             }
             if (diesAfterWriting?.Invoke(beside) == true) return false;
-            File.Move(beside, place, overwrite: false);
+            Plantoir.Core.Models.HeldFiles.WhileHeld(() => File.Move(beside, place, overwrite: false), beside);
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

@@ -96,9 +96,24 @@ def check_scenes(source: HelpSource) -> None:
             problems.fail(file, None, scene_id + " names page " + repr(scene.get("page")) + ", which is not in the outline")
         elif scene_id not in page.scene_ids:
             problems.fail(file, None, scene_id + " is not in the sceneIds of page " + page.id)
+        if scene.get("windows") is not None and scene.get("windows") is not True:
+            problems.fail(file, None, scene_id + ": windows is null, or true once its two Windows pictures are in help/pictures/windows/")
         waiting_on = scene.get("waiting_on")
         if waiting_on is not None and re.match(r"^#\d+$", str(waiting_on)) is None:
             problems.fail(file, None, scene_id + ": waiting_on is \"#<issue>\" or absent")
+
+
+# A page's front matter field: why its {{mac}} runs need no {{windows}} run (#886).
+NEEDS_NO_RUN = "windowsNeedsNoRun"
+
+
+def run_lines(page: Page, platform: str) -> List[int]:
+    """The lines on which the page's runs for `platform` start."""
+    lines: List[int] = []
+    for block in walk_blocks(page.blocks):
+        if block["kind"] == "platform" and block["platform"] == platform:
+            lines.append(int(block["line"]))
+    return lines
 
 
 def check_page_fields(source: HelpSource) -> None:
@@ -128,6 +143,11 @@ def check_page_fields(source: HelpSource) -> None:
                 problems.fail(file, 1, "`" + date_field + ":` is a date written YYYY-MM-DD")
         if "authority" in page.fields and not str(page.fields["authority"]).startswith("https://"):
             problems.fail(file, 1, "`authority:` is an https:// address")
+        if NEEDS_NO_RUN in page.fields:
+            if str(page.fields[NEEDS_NO_RUN]).strip() == "":
+                problems.fail(file, 1, "`" + NEEDS_NO_RUN + ":` says why Windows needs no passage of its own")
+            if len(run_lines(page, "mac")) == 0 or len(run_lines(page, "windows")) > 0:
+                problems.fail(file, 1, "`" + NEEDS_NO_RUN + ":` is for a page with a {{mac}} run and no {{windows}} run: take it away")
         if "authority" in page.fields and "factsChecked" not in page.fields:
             problems.fail(file, 1, "`authority:` is printed with the date its facts were checked: add `factsChecked:`")
 

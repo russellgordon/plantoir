@@ -44,7 +44,7 @@ public sealed record ObsidianFigureAddOn(string Kind, string Id, string Name, st
 /// <see cref="FileSystemInfo.LinkTarget"/> — a junction or a symbolic link —
 /// so a OneDrive placeholder folder, which is a reparse point too, is neither
 /// refused nor skipped. And every rename, replace and delete is retried for a
-/// moment (<see cref="Retrying"/>): right after a 7.8 MB write, Defender, the
+/// moment (<see cref="HeldFiles.RemoveAskingAgain"/>): right after a 7.8 MB write, Defender, the
 /// indexer or OneDrive can hold the file or folder open, and a refusal that
 /// clears in 200 ms is not a reason to fail a pass (#581 plan review, M5).</para>
 /// </remarks>
@@ -356,12 +356,12 @@ public static class ObsidianFigureAddOns
         foreach (var addOn in addOns)
         {
             string partial = Path.Combine(plugins, addOn.Id + PartialSuffix);
-            if (KindOf(partial) != EntryKind.None) { try { Retrying(() => Remove(partial)); } catch { } }
+            if (KindOf(partial) != EntryKind.None) { try { HeldFiles.RemoveAskingAgain(() => Remove(partial)); } catch { } }
             if (Decide(addOn, plugins, listed) is { } kept) { results.Add(new Result(addOn, kept)); continue; }
             string place = Path.Combine(plugins, addOn.Id);
             if (KindOf(place) != EntryKind.None)
             {
-                try { Retrying(() => Remove(place)); }
+                try { HeldFiles.RemoveAskingAgain(() => Remove(place)); }
                 catch (Exception error)
                 {
                     results.Add(new Result(addOn, new Outcome(OutcomeKind.CouldNotWrite, Reason: error.Message)));
@@ -695,25 +695,6 @@ public static class ObsidianFigureAddOns
     {
         if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
         else File.Delete(path);
-    }
-
-    /// <summary>
-    /// A rename, replace or delete, tried again for about 0.75 s when the
-    /// disk says the thing is in use or refused — a scanner holding a file it
-    /// has just seen written. Anything still refused after that is the
-    /// pass's failure (couldNotWrite), with the system's reason.
-    /// </summary>
-    internal static void Retrying(Action action)
-    {
-        int[] pauses = { 50, 100, 200, 400 };
-        for (int attempt = 0; ; attempt++)
-        {
-            try { action(); return; }
-            catch (Exception error) when ((error is IOException or UnauthorizedAccessException) && attempt < pauses.Length)
-            {
-                Thread.Sleep(pauses[attempt]);
-            }
-        }
     }
 
     private static List<Result> Every(IReadOnlyList<ObsidianFigureAddOn> addOns, OutcomeKind kind) =>
