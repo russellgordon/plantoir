@@ -371,6 +371,19 @@ public class NewCourseWizardUiTests
         Assert.True(Retry.WhileFalse(() => pattern.ToggleState.Value == ToggleState.On, TimeSpan.FromSeconds(10)).Result, $"{describedAs} never turned on");
     }
 
+    /// <summary>Advanced is folded when the wizard opens, and folds down to Language and region, as on the Mac.</summary>
+    [UiFact]
+    public void AdvancedFoldsDownToLanguageAndRegion()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth);
+        OpenWizard(app);
+        var advanced = app.Find("advancedDisclosure", "Advanced").Patterns.ExpandCollapse.Pattern;
+        Assert.Equal(ExpandCollapseState.Collapsed, advanced.ExpandCollapseState.Value);
+        app.AssertAbsent("newCourseLocalePicker", "Language and region, with Advanced folded");
+        advanced.Expand();
+        Assert.Equal(CourseSettingsWording.LocaleLabel, app.Find("newCourseLocalePicker", "Language and region").Name);
+    }
+
     /// <summary>
     /// #920: the terminology switch says the contract's words and nothing
     /// else, moves the lists a teacher sees, and never puts a curriculum

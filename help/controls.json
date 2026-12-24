@@ -1465,7 +1465,8 @@
     "file": "mac-app/QuartzTeachers/Views/Wizard/NewCourseWizardView.swift"
    },
    "windows": {
-    "none": "New Course has no fold-down of that name; Language and region is a row of its first part."
+    "label": "Advanced",
+    "file": "windows-app/Plantoir/Views/NewCourseDialog.cs"
    }
   },
   "newCourseSheetCreateCourse": {

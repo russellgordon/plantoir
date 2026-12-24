@@ -663,10 +663,6 @@ public sealed class NewCourseDialog : ContentDialog
         _unitWordBox.TextChanged += (_, _) => { RefreshUnitWord(); RefreshCreateEnabled(); };
         RefreshUnitWord();
 
-        foreach (string code in LocaleCatalog.Codes) _localeBox.Items.Add(LocaleCatalog.DisplayName(code));
-        _localeBox.SelectedIndex = LocaleCatalog.Codes.ToList().IndexOf(WizardDefaults.DefaultLocale);
-        form.Children.Add(FormBuilders.LabeledRow(CourseSettingsWording.LocaleLabel, _localeBox));
-
         // -------- Starting Content (offered per course code) --------
         form.Children.Add(FormBuilders.SectionHeaderWithCaption("Starting Content", null));
         form.Children.Add(_startingContentBody);
@@ -857,6 +853,23 @@ public sealed class NewCourseDialog : ContentDialog
         AutomationProperties.SetAutomationId(footerBox, "footerEditor");
         footerBox.TextChanged += (_, _) => _footerHtml = footerBox.Text;
         form.Children.Add(footerBox);
+
+        // -------- Advanced --------
+        // Last and folded, the mac's: what a teacher rarely needs to touch
+        // does not compete with what almost everyone sets.
+        foreach (string code in LocaleCatalog.Codes) _localeBox.Items.Add(LocaleCatalog.DisplayName(code));
+        _localeBox.SelectedIndex = LocaleCatalog.Codes.ToList().IndexOf(WizardDefaults.DefaultLocale);
+        AutomationProperties.SetAutomationId(_localeBox, "newCourseLocalePicker");
+        var advanced = new Expander
+        {
+            Header = "Advanced",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 18, 0, 0),
+            Content = FormBuilders.LabeledRow(CourseSettingsWording.LocaleLabel, _localeBox),
+        };
+        AutomationProperties.SetAutomationId(advanced, "advancedDisclosure");
+        form.Children.Add(advanced);
 
         return form;
     }

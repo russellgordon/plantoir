@@ -21,6 +21,7 @@ public class SameWordsAsTheMacTests
     [Theory]
     [InlineData("folderListRenameMenuItem", "Views/FormBuilders.cs", @"var rename = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
     [InlineData("folderListRemove", "Views/FormBuilders.cs", @"var remove = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
+    [InlineData("newCourseSheetAdvanced", "Views/NewCourseDialog.cs", @"Header = ""WORDS"",")]
     [InlineData("back", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewBackButton""")]
     [InlineData("forward", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewForwardButton""")]
     [InlineData("reload", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewReloadButton""")]
