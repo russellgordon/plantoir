@@ -64,6 +64,9 @@ public static class RestoreWholeCourseWording
     {
         if (error is CourseRestorer.BackupWillNotUnpack)
             return (BackupCouldNotBeOpenedTitle, BackupCouldNotBeOpened);
+        // #1163: an earlier restore's leftovers that could not be tidied up at the press; it has a title of its own.
+        if (error is CourseRestorer.EarlierRestoreNotTidiedException)
+            return (EarlierRestoreNotTidiedTitle(courseCode), EarlierRestoreNotTidied(courseCode));
         // #912 night 1w (Russell's pm round 2): three more backups that cannot be opened, each saying why,
         // told apart by kind; Restore from Archived never comes here and keeps the archive's own sentence.
         if (error is CourseRestorer.BackupHoldsNoCopy)
@@ -75,9 +78,18 @@ public static class RestoreWholeCourseWording
         return (BackupProblemTitle.Restoring(courseCode), error.Message);
     }
 
-    /// <summary><c>anEarlierRestoreDidNotFinish</c>: this computer wrote a record of the course that nothing is restoring.</summary>
-    public static string AnEarlierRestoreDidNotFinish(string course) =>
-        $"An earlier restore of {course} did not finish, and the files it set aside could not be tidied away yet. Quit Plantoir and open it again, then restore.";
+    /// <summary><c>earlierRestoreNotTidiedTitle</c>: the sheet for what an earlier restore left that could not be tidied up at the press (#1163).</summary>
+    public static string EarlierRestoreNotTidiedTitle(string course) =>
+        $"{course} was not restored. Nothing was changed.";
+
+    /// <summary><c>earlierRestoreNotTidied</c>: that sheet's two paragraphs.</summary>
+    public static string EarlierRestoreNotTidied(string course) =>
+        $"Plantoir could not finish tidying up after an earlier restore of {course}."
+        + "\n\n"
+        + "Another program, such as one that syncs your files, may be using those files.";
+
+    /// <summary><c>doneButton</c>: closes that sheet; <c>tryAgainButton</c>, the default, presses Restore again.</summary>
+    public const string DoneButton = "Done";
 
     /// <summary><c>leftAsItWasLocked</c>: <paramref name="name"/> is the course's top-level item a move was refused for by a lock.</summary>
     public static string LeftAsItWasLocked(string course, string name) =>
@@ -158,14 +170,16 @@ public static class RestoreWholeCourseWording
 
     /// <summary><c>keptWhatWasInTheFolder</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string KeptWhatWasInTheFolder(string course, string keptAt) =>
-        $"What was in the {course} folder before the restore is kept in the folder \"{keptAt}\" inside your working folder. Plantoir never deletes it: delete it yourself once you no longer need it.";
+        $"What was in the {course} folder before the restore is kept in the folder \u201c{keptAt}\u201d inside your working folder."
+        + "\n\n"
+        + $"You do not need that folder unless something is missing from {course}. Delete it whenever you like.";
 
     /// <summary><c>keptWhatTheArchiveMayNotHold</c>: <paramref name="keptAt"/> is a path inside the working folder.</summary>
     public static string KeptWhatTheArchiveMayNotHold(string course, string keptAt) =>
         $"Some files that were in {course} may not be in the copy that moved to Archived, because they were added or changed while that copy was being made or are of a kind backups leave out. They are kept in the folder \"{keptAt}\" inside your working folder.";
 
     /// <summary><c>restoredTitle</c>: the title of the alert a restore that worked shows when it kept files (873-9a).</summary>
-    public static string RestoredTitle(string course) => $"{course} is restored";
+    public static string RestoredTitle(string course) => $"{course} is restored.";
 
     /// <summary>
     /// What a restore that worked tells the teacher about what it kept, or
@@ -226,7 +240,7 @@ public static class RestoreWholeCourseWording
     /// The whole-course question's facts, in the contract's order
     /// (<c>questionRows</c>; the mac's <c>confirmRows</c>). What happens to the
     /// course as it is now is decided by the restore's own test; with no folder
-    /// there is nothing to say about it, so there is no row. "Made by" for a
+    /// the row says what the course comes back as instead (#1163). "Made by" for a
     /// backup the teacher made and "Made" for one Plantoir made is ruling 178.
     /// </summary>
     public static IReadOnlyList<FactsQuestionRow> ConfirmRows(
@@ -241,15 +255,21 @@ public static class RestoreWholeCourseWording
             rows.Add(new(AsItIsNowLabel(course), MovesToArchived));
         else if (whatHappens == CourseRestorer.WhatHappensToTheCourse.KeptWithItsBackups)
             rows.Add(new(AsItIsNowLabel(course), "Kept in a folder of its own with its backups"));
+        else
+            rows.Add(new("Comes back as", $"A course named {course}, beside the courses you have now"));
         rows.Add(new("This backup", "Kept"));
         return rows;
     }
 
-    /// <summary>The whole question for a backup whose whole course goes back.</summary>
+    /// <summary>
+    /// The whole question for a backup whose whole course goes back. The
+    /// sentence is left out when nothing of the course is there: it does not
+    /// go back to how it was, it comes back (#1163).
+    /// </summary>
     public static FactsQuestion Question(
         string course, BackupMaker maker, ClassNoun noun, string when, CourseRestorer.WhatHappensToTheCourse whatHappens) => new(
         OneSectionRestoreWording.Title(course),
-        ConfirmMessage(course),
+        whatHappens == CourseRestorer.WhatHappensToTheCourse.NothingReplaced ? "" : ConfirmMessage(course),
         ConfirmRows(course, maker, noun, when, whatHappens),
         Action: RestoreButton,
         Cancel: "Cancel");

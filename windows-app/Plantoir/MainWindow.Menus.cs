@@ -533,7 +533,9 @@ public sealed partial class MainWindow
             // A course or section row's hold, or a backup or archived row's
             // course under a Rename folder (#899 W8b-19b1): one function.
             StructuralHold = folder is not null && (code ?? archived?.CourseCode) is { } heldCode
-                             && CourseActivity.StructuralHoldOn(row, folder, heldCode),
+                             && (CourseActivity.StructuralHoldOn(row, folder, heldCode)
+                                 // #1162: a copy of the archived row's course being made in this app.
+                                 || (row == Row.Archived && SidebarPane.IsZipping(folder, heldCode))),
             Busy = folder is not null && course is not null && CourseActivity.IsPreviewingOrPublishing(folder, course.Code),
             Copying = copying,
             Deploying = folder is not null && course is not null && CourseActivity.IsBeingDeployed(folder, course.Code),

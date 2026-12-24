@@ -213,8 +213,37 @@ internal static class UndoReplaceContents
         return true;
     }
 
-    /// <summary>The judgement read from the disk: the course's listing, each zip by its identity alone, and the course's restore records.</summary>
-    internal static bool IsAvailable(UndoOp op, string root, bool backward)
+    /// <summary>
+    /// The other place a side's zip can be (#1162,
+    /// <c>undo.replaceContentsZipPlaceCases</c>): the step names it where it
+    /// LEAVES it, and a move of the same step may take it there (Restore from
+    /// Archive over a course that is there). Null when no move of the step
+    /// names it, or no step is given.
+    /// </summary>
+    internal static string? ZipCameFrom(UndoStep? step, string zip)
+    {
+        if (step is null) return null;
+        foreach (UndoOp other in step.Ops)
+        {
+            if (other.Kind == UndoOp.Move && other.From is { } from && string.Equals(other.To, zip, StringComparison.Ordinal)) return from;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Where a side's zip is now: its own place while that very zip is there,
+    /// else where the step's move takes it from. Never by the direction: a
+    /// step's contents move before its moves, and may be put back before them.
+    /// </summary>
+    internal static string ZipPlaceNow(UndoStep? step, string zip, UndoTrashIdentity identity, string root)
+    {
+        if (ZipCameFrom(step, zip) is not { } from) return zip;
+        if (UndoHeldByZip.IdentityAnswer(root, zip, identity) == UndoHeldByAnswer.Available) return zip;
+        return UndoHeldByZip.IdentityAnswer(root, from, identity) == UndoHeldByAnswer.Available ? from : zip;
+    }
+
+    /// <summary>The judgement read from the disk: the course's listing, each zip by its identity alone where it is now, and the course's restore records.</summary>
+    internal static bool IsAvailable(UndoOp op, string root, bool backward, UndoStep? step = null)
     {
         if (!op.Readable || op.Kind != UndoOp.ReplaceContents || op.Path is not { } path
             || op.ContentsBefore is not { } before || op.ContentsAfter is not { } after) return false;
@@ -226,8 +255,8 @@ internal static class UndoReplaceContents
             : now == after.ListingSha ? ListingNow.After
             : now == before.ListingSha ? ListingNow.Before
             : ListingNow.Other;
-        UndoHeldByAnswer beforeZip = UndoHeldByZip.IdentityAnswer(root, before.Zip, before.Identity);
-        UndoHeldByAnswer afterZip = UndoHeldByZip.IdentityAnswer(root, after.Zip, after.Identity);
+        UndoHeldByAnswer beforeZip = UndoHeldByZip.IdentityAnswer(root, ZipPlaceNow(step, before.Zip, before.Identity, root), before.Identity);
+        UndoHeldByAnswer afterZip = UndoHeldByZip.IdentityAnswer(root, ZipPlaceNow(step, after.Zip, after.Identity, root), after.Identity);
         UndoHeldByAnswer? leftOutZip = op.ContentsLeftOut is { } leftOut ? UndoHeldByZip.IdentityAnswer(root, leftOut.Zip, leftOut.Identity) : null;
         return Decide(backward, listing, beforeZip, afterZip, leftOutZip, unsettled);
     }
@@ -261,7 +290,7 @@ internal static class UndoReplaceContents
     {
         foreach (UndoOp op in step.Ops)
         {
-            if (op.Kind == ReplaceContentsKind && !IsAvailable(op, root, backward)) return false;
+            if (op.Kind == ReplaceContentsKind && !IsAvailable(op, root, backward, step)) return false;
         }
         return true;
     }
@@ -282,7 +311,7 @@ internal static class UndoReplaceContents
     /// archive is made. Throws what the restore throws. A section's op goes by the one-section swap, with <paramref name="sectionHooks"/> (a test's kill points).
     /// </summary>
     internal static void Perform(UndoOp op, bool backward, string root, string journalStep, RestoreSwap.Hooks? hooks = null,
-        CourseRestorer.SectionSwapHooks? sectionHooks = null)
+        CourseRestorer.SectionSwapHooks? sectionHooks = null, UndoStep? step = null)
     {
         if (op.Path is not { } path || op.ContentsBefore is not { } before || op.ContentsAfter is not { } after)
             throw new RestoreSwap.Failure.Unreadable("the step cannot be read");
@@ -290,7 +319,7 @@ internal static class UndoReplaceContents
         UndoContentsSide other = backward ? after : before;
         string code = CourseCode(path);
         string courses = Path.Combine(root, "courses");
-        string zip = UndoDoor.FullPath(root, side.Zip);
+        string zip = UndoDoor.FullPath(root, ZipPlaceNow(step, side.Zip, side.Identity, root));
         if (SectionNumber(path) is int section)
         {
             // A section's op: the one-section swap, route undo (#949 S5b).
@@ -303,8 +332,9 @@ internal static class UndoReplaceContents
             }, sectionHooks);
             return;
         }
-        string? archive = UndoHeldByZip.IdentityAnswer(root, other.Zip, other.Identity) == UndoHeldByAnswer.Available
-            ? UndoDoor.FullPath(root, other.Zip) : null;
+        string otherZip = ZipPlaceNow(step, other.Zip, other.Identity, root);
+        string? archive = UndoHeldByZip.IdentityAnswer(root, otherZip, other.Identity) == UndoHeldByAnswer.Available
+            ? UndoDoor.FullPath(root, otherZip) : null;
         string? leftOut = backward && op.ContentsLeftOut is { } held ? UndoDoor.FullPath(root, held.Zip) : null;
         IReadOnlyList<string> addOns = backward ? op.ContentsAddOns ?? [] : [];
         string? staged = null;
@@ -358,11 +388,11 @@ internal static class UndoReplaceContents
     /// going <paramref name="backward"/>, by the restore the other way. False
     /// when any could not be put back now: the step then stays in flight.
     /// </summary>
-    internal static bool PutBack(IReadOnlyList<UndoOp> moved, bool backward, string root, string journalStep)
+    internal static bool PutBack(IReadOnlyList<UndoOp> moved, bool backward, string root, string journalStep, UndoStep? step = null)
     {
         for (int index = moved.Count - 1; index >= 0; index--)
         {
-            try { Perform(moved[index], !backward, root, journalStep); }
+            try { Perform(moved[index], !backward, root, journalStep, step: step); }
             catch (Exception) { return false; }
         }
         return true;
@@ -412,10 +442,11 @@ internal static class UndoReplaceContents
         }
     }
 
-    /// <summary>Every zip the op names, as full paths: the backups prune never deletes one while the step is on the list.</summary>
-    internal static void AddZipsNamed(UndoOp op, string root, HashSet<string> named)
+    /// <summary>Every zip the op names, as full paths, and where a move of its step takes one from: the backups prune never deletes one while the step is on the list.</summary>
+    internal static void AddZipsNamed(UndoOp op, string root, HashSet<string> named, UndoStep? step = null)
     {
         if (op.Kind != UndoOp.ReplaceContents) return;
+        if (op.ContentsAfter is { } moved && ZipCameFrom(step, moved.Zip) is { } from) named.Add(Path.GetFullPath(UndoDoor.FullPath(root, from)));
         if (op.ContentsBefore is { } before) named.Add(Path.GetFullPath(UndoDoor.FullPath(root, before.Zip)));
         if (op.ContentsAfter is { } after) named.Add(Path.GetFullPath(UndoDoor.FullPath(root, after.Zip)));
         if (op.ContentsLeftOut is { } leftOut) named.Add(Path.GetFullPath(UndoDoor.FullPath(root, leftOut.Zip)));
@@ -426,12 +457,22 @@ internal static class UndoReplaceContents
     /// a main zip only when it is there) are deleted for good, only if still
     /// those very zips and named by no step still on the list (relative names, as the list writes them).
     /// </summary>
-    internal static void ReleaseZipsInTheHeldPlace(UndoOp op, string root, IReadOnlySet<string>? namedOnTheList)
+    /// <param name="step">The op's step: a zip its own move took to the held place is the teacher's archive.</param>
+    /// <param name="neverWhollyMade">The step failed, was rolled back or was interrupted: that archive goes back to Archived, never deleted (#1162).</param>
+    internal static void ReleaseZipsInTheHeldPlace(UndoOp op, string root, IReadOnlySet<string>? namedOnTheList, UndoStep? step = null,
+        bool neverWhollyMade = false, Func<string, bool>? namedByANewerStep = null)
     {
         if (op.Kind != UndoOp.ReplaceContents) return;
+        bool theArchiveIsTheTeachers = false;
+        if (neverWhollyMade && op.ContentsAfter is { } teachers && ZipCameFrom(step, teachers.Zip) is { } cameFrom)
+        {
+            bool namedElsewhere = (namedOnTheList is not null && namedOnTheList.Contains(teachers.Zip)) || (namedByANewerStep is not null && namedByANewerStep(teachers.Zip));
+            if (!namedElsewhere) UndoHeldByZip.PutBack(teachers.Zip, cameFrom, teachers.Identity, root);
+            theArchiveIsTheTeachers = true;
+        }
         var held = new List<(string Zip, UndoTrashIdentity Identity)>();
         if (op.ContentsBefore is { } before) held.Add((before.Zip, before.Identity));
-        if (op.ContentsAfter is { } after) held.Add((after.Zip, after.Identity));
+        if (op.ContentsAfter is { } after && !theArchiveIsTheTeachers) held.Add((after.Zip, after.Identity));
         if (op.ContentsLeftOut is { } leftOut) held.Add((leftOut.Zip, leftOut.Identity));
         foreach ((string zip, UndoTrashIdentity identity) in held)
         {

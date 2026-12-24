@@ -355,7 +355,7 @@ internal static class UndoHeldByZip
             foreach (UndoOp op in record.Step.Ops)
             {
                 // #949 S4a: a course's contents replaced in place holds its two zips and leftOut's.
-                UndoReplaceContents.AddZipsNamed(op, root, named);
+                UndoReplaceContents.AddZipsNamed(op, root, named, record.Step);
                 if (op.HeldBy is not { } heldBy) continue;
                 named.Add(Path.GetFullPath(UndoDoor.FullPath(root, heldBy.Zip)));
                 // #949 S3: an archive the step moves into the held place is kept where it was too.
@@ -380,7 +380,7 @@ internal static class UndoHeldByZip
     {
         foreach (UndoOp op in step.Ops)
         {
-            UndoReplaceContents.ReleaseZipsInTheHeldPlace(op, root, namedOnTheList);
+            UndoReplaceContents.ReleaseZipsInTheHeldPlace(op, root, namedOnTheList, step, neverWhollyMade, namedByANewerStep);
             // A deploy's folder leg keeps what it replaced in a folder of its
             // own in the held place (#1071 D2b, the mac's D3a), made by
             // deploy.ps1 --keep-replaced-in for that step alone: it goes with it.
@@ -418,7 +418,7 @@ internal static class UndoHeldByZip
     }
 
     /// <summary>Renames that very zip (<paramref name="identity"/>) in the held place at <paramref name="from"/> back to <paramref name="to"/>, when nothing is there; anything else is left as it is (the mac's <c>putBack</c>).</summary>
-    private static void PutBack(string from, string to, UndoTrashIdentity identity, string root)
+    internal static void PutBack(string from, string to, UndoTrashIdentity identity, string root)
     {
         if (!IsInTheHeldPlace(from) || !IsAPlainRelativePath(to)) return;
         if (IdentityAnswer(root, from, identity) != UndoHeldByAnswer.Available) return;

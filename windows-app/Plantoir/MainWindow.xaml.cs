@@ -315,6 +315,12 @@ public sealed partial class MainWindow : Window
             });
         }
         CourseActivity.FolderRenameChanged += RestorePaneChanged;
+        // #1162: the archived pane's Restore waits for a preview, a deploy, a session and an Undo too.
+        CourseActivity.PublishChanged += RestorePaneChanged;
+        CourseActivity.PreviewChanged += RestorePaneChanged;
+        CourseActivity.AssistChanged += RestorePaneChanged;
+        CourseActivity.UndoHoldsChanged += RestorePaneChanged;
+        Plantoir.Core.Assist.LeaseWatcher.Changed += RestorePaneChanged;
         // #899 W8b-19b3: and each course row's spinner shows or goes.
         void RowWorkChanged()
         {
@@ -412,6 +418,11 @@ public sealed partial class MainWindow : Window
             _leaseWatch = null;
             CourseActivity.UndoHoldsChanged -= ActivityChanged;
             CourseActivity.FolderRenameChanged -= RestorePaneChanged;
+            CourseActivity.PublishChanged -= RestorePaneChanged;
+            CourseActivity.PreviewChanged -= RestorePaneChanged;
+            CourseActivity.AssistChanged -= RestorePaneChanged;
+            CourseActivity.UndoHoldsChanged -= RestorePaneChanged;
+            Plantoir.Core.Assist.LeaseWatcher.Changed -= RestorePaneChanged;
             CourseActivity.FolderRenameChanged -= RowWorkChanged;
             SidebarPane.CopyMarkChanged -= ActivityChanged;
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
@@ -1751,9 +1762,9 @@ public sealed partial class MainWindow : Window
                 break;
             case SidebarSelection.ArchivedEntry(var id)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:
-                // Restore is disabled while a Rename folder of the course
-                // runs (#899 W8b-19b2b, the mac's MainWindowView 193,
-                // restoreFromArchivedWaits); no reason shown, as on the mac.
+                // Restore is disabled while anything it waits for runs
+                // (#899 W8b-19b2b, #1162, the mac's restoreFromArchivedWaits);
+                // no reason shown, as on the mac.
                 // Its Restore carries the keyboard focus across a greying as
                 // the backup pane's does (#899 W8b-19b3, 19b2b's parked LOW).
                 bool archivedEnabled = ArchivedRestoreEnabled(item);
@@ -1856,10 +1867,10 @@ public sealed partial class MainWindow : Window
         return enabled;
     }
 
-    /// <summary>Whether an archive's pane draws its Restore… enabled: no Rename folder of its course.</summary>
+    /// <summary>Whether an archive's pane draws its Restore enabled: nothing under way that a restore of its course waits for (#1162).</summary>
     private bool ArchivedRestoreEnabled(ArchivedItem item)
     {
-        bool archivedEnabled = !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
+        bool archivedEnabled = !Sidebar.RestoreWaits(item.CourseCode) && !Sidebar.RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode);
         return archivedEnabled;
     }
 

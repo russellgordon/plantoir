@@ -19,7 +19,7 @@ public sealed record FactsQuestionRow(string Label, string Value)
 /// by <c>FactsQuestionDialog</c>.
 /// </summary>
 /// <param name="Title">The question.</param>
-/// <param name="Message">The one sentence.</param>
+/// <param name="Message">The one sentence, or empty when the facts say it all: then no line is drawn for it.</param>
 /// <param name="Rows">Only the facts there are: a missing fact is no row, never a blank one.</param>
 /// <param name="Action">The button that goes ahead.</param>
 /// <param name="Cancel">The button that does nothing, which Escape presses.</param>

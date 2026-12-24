@@ -459,6 +459,8 @@ internal sealed class UndoJournal
             foreach (UndoOp op in naming.Step.Ops)
             {
                 if (op.HeldBy is { } heldBy) newestStepNaming[heldBy.Zip] = namingSeq;
+                // #1162: a restore over a course that is there holds its archive by its contents' after side.
+                if (op.ContentsAfter is { } holding) newestStepNaming[holding.Zip] = namingSeq;
             }
         }
         foreach ((long seq, UndoFoldedStep folded) in reading.Folded.Steps)
