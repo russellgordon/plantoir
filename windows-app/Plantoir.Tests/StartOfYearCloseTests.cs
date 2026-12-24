@@ -185,7 +185,7 @@ public sealed class StartOfYearCloseTests
         // The question counts only the window's own zips (Back Up Now, the
         // restores' archives); Go's copy and the assistant's never join them.
         string window = MemberBody(WithoutComments("Plantoir", "MainWindow.xaml.cs"), "private async void AskBeforeQuittingThroughWork(");
-        Assert.Contains("var underWay = CourseActivity.UnderWay() with { CopiesBeingSaved = SidebarPane.CopiesBeingSaved() };", window);
+        Assert.Contains("var underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };", window);
         foreach (string[] file in new[]
                  {
                      new[] { "Plantoir", "Views", "StartOfYearDialog.cs" },

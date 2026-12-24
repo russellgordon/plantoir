@@ -114,6 +114,7 @@ public class QuestionDialogScanTests
         ["MainWindow.EditMenu.cs"] = 1,            // #949 S7c1: Delete the new website too? (Round 33: no default, Keep Website on Escape)
         ["MainWindow.xaml.cs"] = 2,                // the quit question; the synced folder
         ["Views/AssistantSettingsPane.cs"] = 1,    // Remove the downloaded assistant (D22)
+        ["Views/FactsQuestionDialog.cs"] = 1,      // a question with facts as rows (#1000): the quit question with two or more kinds of work under way (#992, ruling 207)
         ["Views/SidebarPane.xaml.cs"] = 2,         // #949 E3f: Remove Course's Obsidian question (#1092), the one a removal still asks since #1002; (Remove the scheduled deploy asks nothing since #949 S6b, Round 37 number 9); the no-Recycle-Bin question every delete of one file asks (TheTeacherChoseDeleteForGood: Delete Backup, All Backups with one chosen, Delete Archive; #899 W9d and W9e: the confirmations gone)
         ["Views/StartOfYearDialog.cs"] = 1,        // Get Ready's go-ahead (D39); its undo sheet went in #949 E10b
     };

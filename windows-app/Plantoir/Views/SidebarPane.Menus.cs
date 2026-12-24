@@ -377,12 +377,24 @@ public sealed partial class SidebarPane
     }
 
     /// <summary>
-    /// How many copies of courses this app is saving right now (Back Up Now, the one-section restore, the whole-course
-    /// restore's archive), for the quit question: the mac's <c>CourseActivity.activeCopies</c> (873-9d1f).
+    /// The courses this app is saving a copy of right now (Back Up Now, the one-section restore, the whole-course
+    /// restore's archive), each by the code a teacher reads, for the quit question: the mac's
+    /// <c>CourseActivity.copiesAQuitAsksAbout</c> (873-9d1f; by name since #992, ruling 207). The code comes from
+    /// <paramref name="shown"/>, the asking window's courses, never from the disk a restore is writing.
     /// </summary>
-    internal static int CopiesBeingSaved()
+    internal static IReadOnlyList<string> CopiesBeingSaved(IEnumerable<Course> shown)
     {
-        lock (_zipping) return _zipping.Count;
+        List<string> marks;
+        lock (_zipping) marks = _zipping.ToList();
+        var codes = new List<string>();
+        foreach (string mark in marks)
+        {
+            // ZipKey: the folder, a bar (which no path may hold), the course's folder name.
+            string code = mark[(mark.LastIndexOf('|') + 1)..];
+            Course? course = shown.FirstOrDefault(one => one.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+            codes.Add(course is null ? code : ReferenceCourse.ShownCode(course));
+        }
+        return codes;
     }
 
     // ---- Running a Course or Section item ----------------------------------

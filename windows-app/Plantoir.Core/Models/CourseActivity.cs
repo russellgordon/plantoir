@@ -125,8 +125,14 @@ public static partial class CourseActivity
             // however it is spelled, through SectionKey (#769). Copies being
             // saved are the window's mark, not Core's: the quit question adds
             // them (SidebarPane.CopiesBeingSaved, 873-9d1f).
-            return new QuitConfirmation.UnderWay(_publishes.Count, PreviewLeases.Active.Count(), _previewBuilds.Select(b => SectionKey.For(b.FolderPath, b.CourseCode, b.SectionNumber)).Distinct().Count(), 0,
-                                                 DeployedFolderShows.Shared.Count);
+            return new QuitConfirmation.UnderWay
+            {
+                Deploys = _publishes.Select(p => new QuitConfirmation.SectionAtWork(p.CourseCode, p.SectionNumber)).ToList(),
+                PreviewBuilds = _previewBuilds.DistinctBy(b => SectionKey.For(b.FolderPath, b.CourseCode, b.SectionNumber))
+                    .Select(b => new QuitConfirmation.SectionAtWork(b.CourseCode, b.SectionNumber)).ToList(),
+                PreviewsOpen = PreviewLeases.Active.Count(),
+                DeployedFoldersShown = DeployedFolderShows.Shared.Count,
+            };
     }
 
     public static bool IsPreviewing(string folderPath, string courseCode) =>
