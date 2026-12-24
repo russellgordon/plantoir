@@ -6,8 +6,8 @@ public interface IDialogSlot
     /// <summary>Whether a dialog has the place now, one that is still closing included.</summary>
     bool IsHeld { get; }
 
-    /// <summary>Completes as the place comes free, on the closing of the dialog that has it.</summary>
-    Task UntilItIsFree();
+    /// <summary>Completes as the place comes free, on the closing of the dialog that has it, or is cancelled by <paramref name="leaves"/>.</summary>
+    Task UntilItIsFree(CancellationToken leaves);
 
     /// <summary>Completes once the window has done what it already had to do.</summary>
     Task UntilTheWindowHasCaughtUp();
@@ -38,7 +38,18 @@ public sealed class DialogLine
     /// <summary>Completed when the last to join has had its turn, or left. Read and written under <see cref="_gate"/>.</summary>
     private Task _lastInLine = Task.CompletedTask;
 
+    /// <summary>Cancelled when the window has closed. Never disposed: it holds no timer.</summary>
+    private readonly CancellationTokenSource _emptied = new();
+
+    // MARK: - Computed properties
+
+    /// <summary>The window has closed: nothing more is shown in it.</summary>
+    public bool IsEmptied => _emptied.IsCancellationRequested;
+
     // MARK: - Functions
+
+    /// <summary>The window has closed: everyone waiting leaves, and nobody joins from now on.</summary>
+    public void Empty() => _emptied.Cancel();
 
     /// <summary>
     /// Waits for the turn, then runs <paramref name="show"/>, which builds the
@@ -57,6 +68,8 @@ public sealed class DialogLine
     public async Task<DialogTurn<T>> InTurnAsync<T>(IDialogSlot slot, Func<bool> isStillWanted, Func<Task<T>> show,
                                                     CancellationToken leaves = default, Action<Exception>? refused = null)
     {
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(leaves, _emptied.Token);
+        leaves = either.Token;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task before;
         lock (_gate)
@@ -73,7 +86,7 @@ public sealed class DialogLine
                 while (slot.IsHeld)
                 {
                     refusedWithNothingUp = false;
-                    if (!await Comes(slot.UntilItIsFree(), leaves)) return default;
+                    if (!await Comes(slot.UntilItIsFree(leaves), leaves)) return default;
                 }
                 if (leaves.IsCancellationRequested || !isStillWanted()) return default;
                 try

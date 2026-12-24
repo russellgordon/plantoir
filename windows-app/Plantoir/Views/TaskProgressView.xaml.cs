@@ -51,6 +51,12 @@ public sealed partial class TaskProgressView : UserControl
     private bool _questionDialogShowing;
     private long _renderedTranscriptVersion = -1;
     private readonly DispatcherTimer _tick;
+    /// <summary>
+    /// The run whose question could not be shown though no other dialog was
+    /// up: nothing announces when it can be, so it is asked again at the
+    /// panel's next tick, a second later, for as long as the script waits.
+    /// </summary>
+    private ScriptRunner? _questionRefused;
 
     public TaskProgressView()
     {
@@ -62,7 +68,15 @@ public sealed partial class TaskProgressView : UserControl
         // Re-renders once a second while a task runs, so the "still working…"
         // timer keeps moving even when the script itself is momentarily quiet.
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _tick.Tick += (_, _) => { if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) Render(); };
+        _tick.Tick += (_, _) =>
+        {
+            bool isWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner);
+            if (isWorking) Render();
+            if (_questionRefused is not { } refused) return;
+            _questionRefused = null;
+            if (!isWorking) EnsureTicking(false);
+            AskIfStillWaiting(refused);
+        };
         Loaded += (_, _) =>
         {
             _leaving = false;
@@ -85,6 +99,7 @@ public sealed partial class TaskProgressView : UserControl
     {
         {
             _tick.Stop();
+            _questionRefused = null;   // asked when a view next shows the section
             _leaving = true;
             // A stop question up as the view goes: it is taken down and counts
             // as Cancel, so nothing is stopped or remembered unasked.
@@ -237,7 +252,7 @@ public sealed partial class TaskProgressView : UserControl
         _multiRunner = null;
         OnCancel = null;
         _stopQuestion = null;
-        EnsureTicking(false);
+        EnsureTicking(_questionRefused is not null);
 
         TitleText.Text = title;
         DestinationChecklist.Visibility = Visibility.Collapsed;
@@ -403,7 +418,7 @@ public sealed partial class TaskProgressView : UserControl
             DestinationLinks.Visibility = Visibility.Collapsed;
         }
 
-        if (!MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) EnsureTicking(false);
+        if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) EnsureTicking(false);
 
         // Under way, so Cancel stays on screen, and holds its key, between a
         // leg's build and its deploy (#1009's review).
@@ -590,8 +605,13 @@ public sealed partial class TaskProgressView : UserControl
         catch (Exception ex)
         {
             // Not for another dialog, which it would have waited for. The
-            // question is asked again when this view is next shown.
+            // script must not be left waiting with nobody asking.
             App.LogDiagnostic($"The question dialog could not be shown: {ex.Message}");
+            if (!_leaving && runner.IsAwaitingInput)
+            {
+                _questionRefused = runner;
+                EnsureTicking(true);
+            }
         }
         finally
         {

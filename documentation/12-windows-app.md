@@ -331,8 +331,14 @@ whose view or window has gone, is not shown. Refused with no dialog up, it is
 tried once more when the window has done what it already had to do, and is then
 the caller's to say. In the line: the guidance question, the quit question, a
 script's question, the report after a repair, the dialog of a share of unit
-plans. The quit question reads the work under way again when its turn comes,
-and a second press of Close meanwhile adds nothing. The assistant's Open in
+plans. A window that closes empties its line. A script's question refused
+with no dialog up is asked again at the panel's next one-second tick, since
+nothing announces when it can be shown. The refusal of Preview Again is read
+again at its turn. The quit question reads the work under way again when its
+turn comes: with none left, Plantoir stays open and never quits unasked, since
+the teacher may just have agreed to a deploy in the dialog before it; a second
+press of Close meanwhile adds nothing. The sidebar's `ShowWhenTheSlotIsFree`
+and the section page's two waits on `WhenFreeAsync` are not in the line. The assistant's Open in
 Obsidian shows no dialog, so it waits on `WhenFreeAsync` instead.
 
 **Also woken by the thing itself:** a section's stop sweeps (`StopSweeps`, at

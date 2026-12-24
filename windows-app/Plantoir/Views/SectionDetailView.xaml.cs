@@ -1565,7 +1565,7 @@ public sealed partial class SectionDetailView : UserControl
 
     private async Task SayAsync(string sentence)
     {
-        await ShowHealthDialogAsync(new ContentDialog
+        await ShowHealthDialogAsync(() => new ContentDialog
         {
             Title = LinksChecklistWording.MenuItem.TrimEnd('…'),
             Content = new TextBlock { Text = sentence, TextWrapping = TextWrapping.Wrap },
@@ -1573,11 +1573,17 @@ public sealed partial class SectionDetailView : UserControl
         });
     }
 
-    private async Task PresentRepairOutcomeAsync(SiteHealthRepair.Outcome outcome)
+    /// <param name="readAgain">Read when its turn comes: what to say by then, or null for nothing. None: <paramref name="outcome"/> as it is.</param>
+    private async Task PresentRepairOutcomeAsync(SiteHealthRepair.Outcome outcome, Func<SiteHealthRepair.Outcome?>? readAgain = null)
     {
+        SiteHealthRepair.Outcome? now = outcome;
         _healthDialogIsUp = true;
         ContentDialogResult? choice;
-        try { choice = await ShowHealthDialogAsync(FolderProblemsDialog.RepairOutcome(outcome)); }
+        try
+        {
+            choice = await ShowHealthDialogAsync(() => FolderProblemsDialog.RepairOutcome(now!),
+                                                 () => readAgain is null || (now = readAgain()) is not null);
+        }
         finally { _healthDialogIsUp = false; }
         if (choice == ContentDialogResult.Primary) await PreviewAgainAfterRepairAsync();
     }
@@ -1597,7 +1603,8 @@ public sealed partial class SectionDetailView : UserControl
     /// the course code and deliberately ignores the section number — publishing
     /// section 2 would otherwise be reported as section 1 publishing.</para>
     /// </summary>
-    private SiteHealthRepair.Outcome? WhyTheRepairCannotBePreviewedNow()
+    /// <param name="notesIt">False when the answer is only read again, so the trail has the press once.</param>
+    private SiteHealthRepair.Outcome? WhyTheRepairCannotBePreviewedNow(bool notesIt = true)
     {
         if (_window.Workspace.WorkspacePath is not { } workspacePath) return null;
 
@@ -1616,8 +1623,9 @@ public sealed partial class SectionDetailView : UserControl
         // program's build, publish or preview of this course declines it.
         if (WorkLease.InTheWay(WorkLease.Asker.ABuild, workspacePath, _course.Code, claim: null) is { } other)
         {
-            ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
-                WorkLease.DeclineTrailLine("Preview after a repair", other), _course.Code, _sectionNumber);
+            if (notesIt)
+                ActivityTrail.Note(ActivityTrail.Event.BuildDeclinedCourseBusyElsewhere,
+                    WorkLease.DeclineTrailLine("Preview after a repair", other), _course.Code, _sectionNumber);
             return new SiteHealthRepair.Outcome(
                 "Cannot Preview Yet",
                 WorkLease.DeclinedInTheWindow(_course.Code, other.Kind),
@@ -1730,8 +1738,21 @@ public sealed partial class SectionDetailView : UserControl
             _repairRefusalHeldOnCoverage = outcome;
             return;
         }
-        try { await PresentRepairOutcomeAsync(outcome); }
+        try { await PresentRepairOutcomeAsync(outcome, TheRepairsRefusalAsItStandsNow); }
         catch (Exception ex) { App.LogDiagnostic($"Preview Again's refusal could not be shown: {ex}"); }
+    }
+
+    /// <summary>
+    /// The refusal, read again when its turn to be shown comes: another dialog
+    /// may have been up for long. Null when nothing stands in the way any
+    /// more; kept for later when the Coverage tab is up by then.
+    /// </summary>
+    private SiteHealthRepair.Outcome? TheRepairsRefusalAsItStandsNow()
+    {
+        if (_isTornDown || WhyTheRepairCannotBePreviewedNow(notesIt: false) is not { } stands) return null;
+        if (!SectionTabBar.AlertsWait(ShownTab)) return stands;
+        _repairRefusalHeldOnCoverage = stands;
+        return null;
     }
 
     /// <summary>The repair's start, once its press has survived the stop.</summary>
@@ -1755,8 +1776,9 @@ public sealed partial class SectionDetailView : UserControl
     /// <see cref="ShowDialogSafelyAsync"/>, for a report that must not be lost
     /// because another dialog is up or still closing: it waits its turn (#1126).
     /// </summary>
-    private Task<ContentDialogResult?> ShowHealthDialogAsync(ContentDialog dialog) =>
-        DialogGate.ShowInTurnAsync(dialog, () => EffectiveXamlRoot, () => !_window.IsClosed);
+    private Task<ContentDialogResult?> ShowHealthDialogAsync(Func<ContentDialog> make, Func<bool>? isStillWanted = null) =>
+        DialogGate.ShowInTurnAsync(make, () => _window.IsClosed ? null : EffectiveXamlRoot,
+                                   () => !_window.IsClosed && (isStillWanted is null || isStillWanted()));
 
     // ---- Preview ---------------------------------------------------------
 

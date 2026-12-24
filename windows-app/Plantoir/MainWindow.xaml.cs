@@ -385,6 +385,14 @@ public sealed partial class MainWindow : Window
             // own task — and the quit question was asked before Closed.
             try { (DetailHost.Content as SectionDetailView)?.LetGoAsTheWindowCloses(); }
             catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the section view could not let go: {ex.Message}"); }
+            // Every dialog still waiting its turn here goes with the window (#1022),
+            // after a script's question was handed on above.
+            try
+            {
+                DialogGate.EmptyTheLine(_dialogRoot);
+                if (_dialogRoot is not null) Views.PlanShareDialog.ComeBack(_dialogRoot);   // one that had given way ends
+            }
+            catch (Exception ex) { App.LogDiagnostic($"MainWindow.Closed: the dialogs waiting could not let go: {ex.Message}"); }
             // Course Settings the same way (#899 W8b-19b review 1, MEDIUM 1):
             // its static notices would otherwise root this closed window.
             try { (DetailHost.Content as CourseSettingsView)?.HaltTheRenameStillPlanningAsTheWindowCloses(); }
@@ -845,11 +853,15 @@ public sealed partial class MainWindow : Window
                     {
                         TakeTheGuidanceQuestionDown();
                         Views.PlanShareDialog.GiveWay(Content.XamlRoot);
-                        quit = (await DialogGate.InTurnAsync(() => Content?.XamlRoot, () => !IsClosed, async () =>
+                        quit = (await DialogGate.InTurnAsync(() => IsClosed ? null : Content?.XamlRoot, () => !IsClosed, () =>
                         {
-                            // Read again: work may have ended, or begun, while this waited.
+                            // Read again: work may have ended, or begun, while this waited. Never quits unasked.
                             underWay = CourseActivity.UnderWay() with { Copies = SidebarPane.CopiesBeingSaved(Workspace.Courses) };
-                            if (!QuitConfirmation.ShouldAsk(underWay, reason)) return true;   // nothing left to ask about
+                            return QuitConfirmation.GoesAheadAtItsTurnAsync(underWay, reason, AskAsync);
+                        })).Answer;
+
+                        async Task<bool> AskAsync()
+                        {
                             asked = true;
                             var (title, message) = QuitConfirmation.Question(underWay);
                             var rows = QuitConfirmation.Rows(underWay);
@@ -878,7 +890,7 @@ public sealed partial class MainWindow : Window
                                 AutomationProperties.SetAutomationId(dialog, "quitQuestionDialog");
                             }
                             return await DialogButtons.ShowAsync(dialog) == ContentDialogResult.Primary;
-                        })).Answer;
+                        }
                     }
                     finally { _quitQuestionUp = false; }
                     // The work ended while this waited, and a later close went through: that one decides.

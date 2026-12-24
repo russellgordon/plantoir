@@ -20,7 +20,7 @@ public class DialogLineTests
         public readonly List<string> Shown = new();
 
         public bool IsHeld => _up is not null;
-        public Task UntilItIsFree() { Interlocked.Increment(ref Waits); return _up?.Task ?? Task.CompletedTask; }
+        public Task UntilItIsFree(CancellationToken leaves) { Interlocked.Increment(ref Waits); return (_up?.Task ?? Task.CompletedTask).WaitAsync(leaves); }
         public Task UntilTheWindowHasCaughtUp() { CaughtUp++; return Task.CompletedTask; }
 
         /// <summary>Shows a dialog; it completes when <see cref="Close"/> is called.</summary>
@@ -177,6 +177,25 @@ public class DialogLineTests
         Assert.True((await next.WaitAsync(ABackstop)).WasShown);
     }
 
+    /// <summary>A window that closes leaves nobody waiting in it, and nothing joins after.</summary>
+    [Fact]
+    public async Task AClosedWindowsLineIsEmptyAndStaysSo()
+    {
+        var slot = new FakeSlot();
+        var line = new DialogLine();
+        _ = slot.Show("already up")();
+        var first = line.InTurnAsync(slot, () => true, slot.Show("first"));
+        var second = line.InTurnAsync(slot, () => true, slot.Show("second"));
+        Assert.False(line.IsEmptied);
+        line.Empty();   // the dialog that was up never says it closed
+        Assert.False((await first.WaitAsync(ABackstop)).WasShown);
+        Assert.False((await second.WaitAsync(ABackstop)).WasShown);
+        slot.Close();
+        Assert.False((await line.InTurnAsync(slot, () => true, slot.Show("late")).WaitAsync(ABackstop)).WasShown);
+        Assert.Equal(new[] { "already up" }, slot.Shown);
+        Assert.True(line.IsEmptied);
+    }
+
     // MARK: - The app's own places
 
     private static string AppSource(params string[] parts) =>
@@ -210,7 +229,7 @@ public class DialogLineTests
     public void TheRepairsReportWaitsItsTurn()
     {
         string view = AppSource("Views", "SectionDetailView.xaml.cs");
-        Assert.Matches(new Regex(@"Task<ContentDialogResult\?> ShowHealthDialogAsync\(ContentDialog dialog\) =>\s*DialogGate\.ShowInTurnAsync\("), view);
+        Assert.Matches(new Regex(@"Task<ContentDialogResult\?> ShowHealthDialogAsync\([^\n]*\) =>\s*DialogGate\.ShowInTurnAsync\("), view);
     }
 
     /// <summary>The guidance question has no timer left, and Keep Working asks it again.</summary>
@@ -221,6 +240,36 @@ public class DialogLineTests
         string quitting = Method(AppSource("MainWindow.xaml.cs"), "private async void AskBeforeQuittingThroughWork(");
         Assert.Matches(new Regex(@"if \(!quit\)\s*\{\s*//[^\n]*\n\s*_ = AskAboutTheNextFileAsync\(\);"), quitting);
         Assert.Matches(new Regex(@"if \(_quitQuestionUp\) \{ pass\.NotAQuit\(\); return; \}"), quitting);
+    }
+
+    /// <summary>The closing window empties its line, after its view has handed a script's question on.</summary>
+    [Fact]
+    public void AClosingWindowEmptiesItsLine()
+    {
+        string window = AppSource("MainWindow.xaml.cs");
+        int handsOn = window.IndexOf("LetGoAsTheWindowCloses(); }", StringComparison.Ordinal);
+        int empties = window.IndexOf("DialogGate.EmptyTheLine(_dialogRoot);", StringComparison.Ordinal);
+        Assert.True(handsOn > 0 && empties > handsOn);
+    }
+
+    /// <summary>A question refused with no dialog up is asked again at the panel's next tick, never dropped.</summary>
+    [Fact]
+    public void AScriptsQuestionRefusedTwiceIsAskedAgain()
+    {
+        string panel = AppSource("Views", "TaskProgressView.xaml.cs");
+        Assert.Matches(new Regex(@"_questionRefused = runner;\s*EnsureTicking\(true\);"), Method(panel, "private async System.Threading.Tasks.Task AskQuestion("));
+        Assert.Matches(new Regex(@"_questionRefused = null;\s*if \(!isWorking\) EnsureTicking\(false\);\s*AskIfStillWaiting\(refused\);"), panel);
+    }
+
+    /// <summary>Why Preview Again was refused is read again at its turn: a refusal no longer true is not shown.</summary>
+    [Fact]
+    public void TheRepairsRefusalIsReadAgainAtItsTurn()
+    {
+        string view = AppSource("Views", "SectionDetailView.xaml.cs");
+        Assert.Contains("(now = readAgain()) is not null", Method(view, "private async Task PresentRepairOutcomeAsync("));
+        string again = Method(view, "private SiteHealthRepair.Outcome? TheRepairsRefusalAsItStandsNow()");
+        Assert.Contains("WhyTheRepairCannotBePreviewedNow(notesIt: false)", again);
+        Assert.Contains("SectionTabBar.AlertsWait(ShownTab)", again);
     }
 
     /// <summary>A view that leaves hands its question on BEFORE it leaves the line, or nobody would ask it.</summary>

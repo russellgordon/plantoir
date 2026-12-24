@@ -194,7 +194,7 @@ public class SectionPageTabsTests
         string refusal = Body(Page, "    private async Task PresentTheRepairsRefusalAsync(");
         int asks = refusal.IndexOf("if (SectionTabBar.AlertsWait(ShownTab))", StringComparison.Ordinal);
         int keeps = refusal.IndexOf("_repairRefusalHeldOnCoverage = outcome;", StringComparison.Ordinal);
-        int shows = refusal.IndexOf("await PresentRepairOutcomeAsync(outcome);", StringComparison.Ordinal);
+        int shows = refusal.IndexOf("await PresentRepairOutcomeAsync(outcome, TheRepairsRefusalAsItStandsNow);", StringComparison.Ordinal);
         Assert.True(asks >= 0 && keeps > asks && shows > keeps);
         Assert.Contains("await PresentTheRepairsRefusalAsync(instead);", Body(Page, "    private async Task PreviewAgainAfterRepairAsync("));
         Assert.Contains("_ = PresentTheRepairsRefusalAsync(nowInstead);", Body(Page, "    private void StartPreviewAgainAfterTheStop("));

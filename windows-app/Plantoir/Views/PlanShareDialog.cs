@@ -139,7 +139,7 @@ public sealed class PlanShareDialog
                 bool wasShown = (await Plantoir.Services.DialogGate.InTurnAsync(
                     () => _dialog.XamlRoot, () => !_isDone && _givesWay is null, async () => await _dialog.ShowAsync())).WasShown;
                 if (_givesWay is { } givingWay) await givingWay.Task;
-                else if (!wasShown && _dialog.XamlRoot is null) break;   // its window has gone
+                else if (!wasShown && Plantoir.Services.DialogGate.HasClosed(_dialog.XamlRoot)) break;   // its window has gone
                 if (!_isDone && Step == PlanShareDialogStep.Closed) _isDone = true;
             }
         }

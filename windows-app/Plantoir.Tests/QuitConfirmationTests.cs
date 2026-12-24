@@ -243,6 +243,28 @@ public class QuitConfirmationTests
         Assert.Equal("Saving a copy of SCH3U, The copy could be left unfinished", row.Spoken);
     }
 
+    /// <summary>
+    /// A Close that waited for another dialog (#1022): asked when work is still
+    /// under way, and never a quit unasked when it has ended meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task ACloseThatWaitedNeverQuitsUnasked()
+    {
+        int asked = 0;
+        Func<bool, Func<Task<bool>>> answering = quits => () => { asked++; return Task.FromResult(quits); };
+        var deploying = new QuitConfirmation.UnderWay { Deploys = Sections("ADA1O", 1) };
+        const QuitConfirmation.Reason Teacher = QuitConfirmation.Reason.TheTeacherAskedToQuit;
+
+        Assert.False(await QuitConfirmation.GoesAheadAtItsTurnAsync(new QuitConfirmation.UnderWay(), Teacher, answering(true)));
+        Assert.Equal(0, asked);
+        Assert.True(await QuitConfirmation.GoesAheadAtItsTurnAsync(deploying, Teacher, answering(true)));
+        Assert.False(await QuitConfirmation.GoesAheadAtItsTurnAsync(deploying, Teacher, answering(false)));
+        Assert.Equal(2, asked);
+
+        string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.xaml.cs")).Replace("\r\n", "\n");
+        Assert.Matches(@"underWay = CourseActivity\.UnderWay\(\) with \{[^}]*\};\s*return QuitConfirmation\.GoesAheadAtItsTurnAsync\(underWay, reason, AskAsync\);", window);
+    }
+
     [Fact]
     public void NoButtonIsTheDefaultCancelKeepsWorkingAndAPublishIsNamedFirst()
     {

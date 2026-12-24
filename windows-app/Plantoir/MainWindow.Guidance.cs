@@ -38,6 +38,8 @@ public sealed partial class MainWindow
     private bool _quitQuestionUp;
     /// <summary>The question is up, or waits its turn: it is asked for once.</summary>
     private bool _askingAboutAFile;
+    /// <summary>What this window's dialogs are shown on, kept so that a closing window can empty its line of them.</summary>
+    private XamlRoot? _dialogRoot;
 
     private void AttachGuidance()
     {
@@ -57,7 +59,12 @@ public sealed partial class MainWindow
         };
         // A file already waiting when the window opened: asked about as soon
         // as the window can show a dialog.
-        if (Content is FrameworkElement root) root.Loaded += (_, _) => { if (!IsClosed) _ = AskAboutTheNextFileAsync(); };
+        if (Content is FrameworkElement root)
+            root.Loaded += (_, _) =>
+            {
+                _dialogRoot = root.XamlRoot;
+                if (!IsClosed) _ = AskAboutTheNextFileAsync();
+            };
         GuidanceNotice.CloseButtonClick += (_, _) =>
         {
             if (Workspace.WorkspacePath is { Length: > 0 } folder) ToolchainReadiness.DismissGuidanceNotice(folder);
@@ -89,7 +96,7 @@ public sealed partial class MainWindow
         bool answered = false;
         try
         {
-            answered = (await DialogGate.InTurnAsync(() => Content?.XamlRoot, AFileWaitsForItsQuestion, AskAboutAFileAsync)).Answer;
+            answered = (await DialogGate.InTurnAsync(() => IsClosed ? null : Content?.XamlRoot, AFileWaitsForItsQuestion, AskAboutAFileAsync)).Answer;
         }
         catch (Exception error)
         {
