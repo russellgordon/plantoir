@@ -102,6 +102,8 @@ public sealed class UndoRenameCourseStepTests : IDisposable
         string old = BuildOutputLocation.ForCourse(buildsRoot, "ICS3U");
         _buildsMade.Add(old);
         _buildsMade.Add(BuildOutputLocation.ForCourse(buildsRoot, "ICS3X"));
+        _buildsMade.Add(BuildOutputLocation.WorkspaceForCourse(buildsRoot, "ICS3U"));
+        _buildsMade.Add(BuildOutputLocation.WorkspaceForCourse(buildsRoot, "ICS3X"));
         Directory.CreateDirectory(Path.Combine(old, "section1"));
         File.WriteAllText(Path.Combine(old, "section1", "index.html"), "<html></html>");
         return buildsRoot;
@@ -352,6 +354,39 @@ public sealed class UndoRenameCourseStepTests : IDisposable
         RecoverAsTheNextOpeningDoes();
 
         AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3X", notUnder: "ICS3U");
+    }
+
+    /// <summary>
+    /// 11. A preview left up runs inside the workspace of the code being left:
+    /// Undo lands, the site goes with the course, and the workspace keeps
+    /// every file, so that code's next build is not a broken one (#1156's
+    /// review, M1). Once nothing is in it, it goes whole.
+    /// </summary>
+    [Fact]
+    public void AWorkspaceInUseIsLeftWholeAndOneThatIsNotGoes()
+    {
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+        Rename(list);
+        string workspace = BuildOutputLocation.WorkspaceForCourse(buildsRoot, "ICS3X");
+        string[] files = ["section1/content/a.md", "section1/node_modules/b.js", "section1/server.js", "section2/z.txt"];
+        foreach (string file in files)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(workspace, file))!);
+            File.WriteAllText(Path.Combine(workspace, file), file);
+        }
+
+        using (new FileStream(Path.Combine(workspace, "section1/server.js"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+            AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3U", notUnder: "ICS3X");
+            foreach (string file in files) Assert.True(File.Exists(Path.Combine(workspace, file)), file + " was deleted under the preview");
+        }
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        foreach (string file in files) Assert.True(File.Exists(Path.Combine(workspace, file)), file);
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(workspace));
     }
 
     /// <summary>The course as the app reads it from the working folder.</summary>

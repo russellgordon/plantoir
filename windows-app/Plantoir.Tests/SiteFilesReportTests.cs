@@ -108,12 +108,22 @@ public sealed class SiteFilesReportTests : IDisposable
         const string noCount = SiteFilesReport.Marker + " {\"course\":\"SCH3U\"}";
         Assert.Null(SiteFilesReport.Parse(noCount));
         Assert.Null(SiteFilesReport.Parse(SiteFilesReport.Marker + " {not json"));
+        Assert.Null(SiteFilesReport.Parse(SiteFilesReport.Marker + " {\"course\":\"SCH3U\",\"stopped\":\"somethingNewer\"}"));
         Assert.Null(SiteFilesReport.Parse("The website leaves off 12 files"));
 
         Assert.True(BuildMachineLines.Record(noCount).WasMachineLine);
         Assert.True(BuildMachineLines.Record(FirstLine(written: false)).WasMachineLine);
 
         Assert.Empty(TrailLines());
+    }
+
+    /// <summary><c>writtenWhen</c>'s Quartz clause alone: the contract's own case for it takes files out too, so it cannot tell.</summary>
+    [Fact]
+    public void QuartzsOwnEmitterIsAlwaysWorthALine()
+    {
+        var quiet = new SiteFilesReport { LeftOff = 12 };
+        Assert.False(quiet.IsWorthWriting);
+        Assert.True((quiet with { AssetsEmitter = SiteFilesReport.QuartzsOwnEmitter }).IsWorthWriting);
     }
 
     /// <summary>A scheduled deploy's record leaves the line in the morning, under its course and section.</summary>
@@ -123,11 +133,15 @@ public sealed class SiteFilesReportTests : IDisposable
         string line = FirstLine(written: true);
         SiteFilesReport report = SiteFilesReport.Parse(line)!;
         Assert.Contains(SiteFilesReport.Marker, BuildMachineLines.ScheduledRecordMarkers);
-        File.WriteAllLines(Path.Combine(_root, TaskScheduling.OldHealthRecordName(report.Course!, report.Section!.Value)), new[] { line });
+        string record = Path.Combine(_root, TaskScheduling.OldHealthRecordName(report.Course!, report.Section!.Value));
+        File.WriteAllLines(record, new[] { line });
+        File.SetLastWriteTime(record, new DateTime(2026, 3, 4, 2, 5, 6));
 
         Assert.Empty(ScheduledHealthFindings.TakeFrom(_root, report.Course!, report.Section!.Value));
 
-        Assert.EndsWith($" · {report.Course}/{report.Section} · {report.TrailSentence}", Assert.Single(TrailLines()));
+        string written = Assert.Single(TrailLines());
+        Assert.StartsWith("2026-03-04 02:05", written);   // the night it happened
+        Assert.EndsWith($" · {report.Course}/{report.Section} · {report.TrailSentence}", written);
     }
 
     /// <summary>Counts and a course code only: the problem report's redactor takes nothing out.</summary>
@@ -152,8 +166,12 @@ public sealed class SiteFilesReportTests : IDisposable
     public void TheFollowLimitStopsMarkerIsInBothOfTheContractsSentences()
     {
         string limitReached = SiteFiles["followed"]!["limitReached"]!.ToString();
-        Assert.Contains(FailureExplainer.FollowLimitStopMarker, SiteFiles["words"]!["followLimitStopped"]!.ToString());
-        Assert.Contains(FailureExplainer.FollowLimitStopMarker, SiteFiles["words"]!["followLimitStoppedPreview"]!.ToString());
+        foreach (string key in new[] { "followLimitStopped", "followLimitStoppedPreview" })
+        {
+            string sentence = SiteFiles["words"]![key]!.ToString().Replace("{section}", "2").Replace("{limit}", "50,000");
+            Assert.Contains(FailureExplainer.FollowLimitStopMarker, sentence);
+            Assert.Equal(sentence, FailureExplainer.Explanation("Failed to emit\r\n❌ " + sentence + "\r\nexit status 1\r\n"));
+        }
         Assert.DoesNotContain(FailureExplainer.FollowLimitStopMarker, limitReached);
         Assert.Null(FailureExplainer.Explanation("Failed to emit from plugin `PlantoirAssets`: " + limitReached));
     }

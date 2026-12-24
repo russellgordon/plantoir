@@ -152,6 +152,23 @@ public sealed class KeptCopiesTests : IDisposable
         Assert.False(Directory.Exists(BuildOutputLocation.WorkspaceForCourse(BuildsRoot, "ICS3U")));
     }
 
+    /// <summary>What a rename discards is set aside whole and deleted, with what an earlier Plantoir set aside and never finished (#1156).</summary>
+    [Fact]
+    public async Task WhatARenameDiscardsIsDeletedAndSoIsALeftover()
+    {
+        MakeBuildWithACopy("ICS3U");
+        MakeBuildWithACopy("ICS4U");
+        string leftover = Path.Combine(BuildsRoot, ".discarded-earlier", "section1");
+        Directory.CreateDirectory(leftover);
+        File.WriteAllText(Path.Combine(leftover, "half.js"), "");
+
+        await BuildOutputLocation.MoveBuild(BuildsRoot, "ICS3U", "ICS4U");
+
+        Assert.True(File.Exists(Built("ICS4U")));
+        Assert.False(Directory.Exists(BuildOutputLocation.WorkspaceForCourse(BuildsRoot, "ICS3U")));
+        Assert.Empty(Directory.GetFileSystemEntries(BuildsRoot, ".discarded-*"));
+    }
+
     [Fact]
     public void ABuildsFolderThatIsALinkIsRemovedAsALinkOnRenameAndWhatItPointsAtIsUntouched()
     {

@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Plantoir.Core.Scripting;
 
 namespace Plantoir.Core.Models;
 
@@ -14,7 +15,7 @@ namespace Plantoir.Core.Models;
 ///
 /// <para>Shape and words from <c>contracts/shared-rules.json</c> →
 /// <c>siteFiles.marker</c> and <c>activityTrail.mustRecord</c>. Read through
-/// <see cref="Plantoir.Core.Scripting.BuildMachineLines.Record"/>, as every
+/// <see cref="BuildMachineLines.Record"/>, as every
 /// build line is.</para>
 /// </summary>
 public sealed record SiteFilesReport
@@ -145,12 +146,10 @@ public sealed record SiteFilesReport
     public void Record(DateTime? moment = null)
     {
         if (!IsWorthWriting) return;
-        const Plantoir.Core.Scripting.ActivityTrail.Event leavesOff =
-            Plantoir.Core.Scripting.ActivityTrail.Event.SiteLeavesOffFilesNoPublishedPageUses;
         if (Course is { } course && Section is { } section)
-            Plantoir.Core.Scripting.ActivityTrail.Note(leavesOff, TrailSentence, course, section, moment);
+            ActivityTrail.Note(ActivityTrail.Event.SiteLeavesOffFilesNoPublishedPageUses, TrailSentence, course, section, moment);
         else
-            Plantoir.Core.Scripting.ActivityTrail.Note(leavesOff, TrailSentence, moment);
+            ActivityTrail.Note(ActivityTrail.Event.SiteLeavesOffFilesNoPublishedPageUses, TrailSentence, moment);
     }
 
     private static string? Text(JsonObject read, string key) =>
