@@ -238,11 +238,14 @@ public static class ReferenceCopier
     /// last year's live one. Renamed, not deleted: it holds the site id and
     /// the admin address a teacher may still want. Every section's marker,
     /// listed or not. A name waiting for a section's next website is the live
-    /// section's own, so the copy's is removed.
+    /// section's own, so the copy's is removed. The markers of the course's
+    /// shared unit plans go the same way, every school year, under the same
+    /// moment (#824).
     /// </summary>
-    public static void ReleaseSiteMarkers(string folder)
+    /// <param name="moment">The moment in the kept names, in local time; now when it is not given.</param>
+    public static void ReleaseSiteMarkers(string folder, DateTime? moment = null)
     {
-        string stamp = DateText.Invariant(DateTime.Now, "yyyy-MM-dd_HHmmss");
+        string stamp = DateText.Invariant(moment ?? DateTime.Now, "yyyy-MM-dd_HHmmss");
         foreach (string markers in new[] { ".netlify_sites", ".cloudflare_sites" })
         {
             string directory = Path.Combine(folder, markers);
@@ -256,6 +259,7 @@ public static class ReferenceCopier
             foreach (string waiting in Directory.GetFiles(directory).Where(f => NameForANewWebsite.IsMatch(Path.GetFileName(f))))
                 File.Delete(waiting);
         }
+        PlanSharing.ReleasePlanMarkers(folder, stamp);
     }
 
     public const string ReadingViewKey = "defaultViewMode";
