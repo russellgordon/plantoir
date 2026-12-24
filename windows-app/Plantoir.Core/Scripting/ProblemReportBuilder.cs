@@ -170,7 +170,7 @@ public class ProblemReportBuilder
         try
         {
             WriteZip(partial, rootFolderName, aboutContent, trail, runPaths, installerLog, installerText);
-            File.Move(partial, destinationZipPath, overwrite: true);
+            HeldFiles.Replace(partial, destinationZipPath, () => File.Move(partial, destinationZipPath, overwrite: true));
         }
         catch
         {

@@ -586,7 +586,6 @@ public sealed partial class MainWindow
             PreviewButtonEnabled = detail?.PreviewButtonIsEnabled == true,
             DeployButtonEnabled = detail?.DeployButtonIsEnabled == true,
             PreviewIsShowing = detail?.HasPreview == true,
-            PreviewTakesCommands = detail?.PreviewTakesCommands != false,
             PreviewIsRunning = detail?.PreviewIsRunning == true,
             // #489: whether the menu (any window's) or the assistant is
             // changing the section.
@@ -639,7 +638,7 @@ public sealed partial class MainWindow
             App.LogDiagnostic($"ApplyMenuEnablement could not read the situation: {ex.Message}");
             return;
         }
-        var enabled = SubjectMenuRules.Enabled(situation);
+        var enabled = SubjectMenuRules.Enabled(situation, previewTakesCommands: SelectedSectionDetail()?.PreviewTakesCommands != false);
         foreach (var (item, view) in _ruled) view.IsEnabled = SubjectMenuRules.EnabledInTheMenuBar(item, enabled, IsInstalledHere);
         RefreshMoveToGroup(enabled.Contains(Item.MoveToGroup));
         // The sidebar's − follows the same rule (#491 item 5).

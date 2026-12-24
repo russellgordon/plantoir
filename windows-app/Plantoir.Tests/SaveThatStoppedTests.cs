@@ -49,10 +49,12 @@ public sealed class SaveThatStoppedTests : IDisposable
              "deploy_target": "netlify", "deploy_folder_path": ""}
             """);
         Directory.CreateDirectory(Path.GetDirectoryName(Class("Unit 1, Day 1"))!);
+        // No two bodies alike: classes that differ in nothing but their day change
+        // no file when room is made among them, and a held one is never met.
         for (int day = 1; day <= 3; day++)
         {
             File.WriteAllText(Class($"Unit 1, Day {day}"),
-                $"---\npublish: false\ncreated: 2026-09-{6 + day * 2:00}T07:00:00.000-0400\n---\nBody.\n");
+                $"---\npublish: false\ncreated: 2026-09-{6 + day * 2:00}T07:00:00.000-0400\n---\nBody of day {day}.\n");
         }
         var dates = new List<DateOnly>();
         for (int day = 0; day < 8; day++) dates.Add(new DateOnly(2026, 9, 8).AddDays(day * 2));
