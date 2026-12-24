@@ -217,7 +217,7 @@ public sealed class CourseRestoreGreysTests : IDisposable
         using (CourseActivity.BeginRestore(Folder, Code))
             held = CourseActivity.LongChangeMenuReason(Folder, Code);
         Assert.Equal(Restoring, SectionButtons.GreyedReason(null, renamingAFolder: true, held));
-        var deploy = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: true, copying: false, courseCode: Code, heldReason: held);
+        var deploy = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: null, renamingAFolder: true, copying: false, courseCode: Code, heldReason: held);
         Assert.False(deploy.Enabled);
         Assert.Equal(Restoring, deploy.Tip);
         var preview = SectionButtons.Preview(running: false, busy: false, building: false, notReady: null, renamingAFolder: true, copying: false, courseCode: Code, heldReason: held);
@@ -230,7 +230,7 @@ public sealed class CourseRestoreGreysTests : IDisposable
     {
         string section = WindowsSource("Plantoir", "Views", "SectionDetailView.xaml.cs");
         Assert.Contains("CourseActivity.LongChangeMenuReason(renamingIn, _course.Code)", section);
-        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held,", section);
+        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,", section);
         Assert.Contains("SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held, deployingElsewhere)", section);
     }
 

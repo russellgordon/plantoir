@@ -64,12 +64,14 @@ public sealed class LeaseWatcherTests : IDisposable
     /// Does <paramref name="act"/> and waits to be TOLD of the answer: only what
     /// a notice's own reading finds counts, as a window reads.
     /// </summary>
-    private async Task ToldAfter(Action act, bool deploying, string what)
+    private Task ToldAfter(Action act, bool deploying, string what) => ToldAfter(act, () => IsBeingDeployed == deploying, what);
+
+    private static async Task ToldAfter(Action act, Func<bool> isSo, string what)
     {
         var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Heard()
         {
-            if (IsBeingDeployed == deploying) told.TrySetResult();
+            if (isSo()) told.TrySetResult();
         }
         LeaseWatcher.Changed += Heard;
         try
@@ -99,6 +101,39 @@ public sealed class LeaseWatcherTests : IDisposable
         await ToldAfter(TakeTheLease, deploying: true, "nothing was said when the deploy began");
         await ToldAfter(GiveTheLeaseBack, deploying: false, "nothing was said when the deploy ended");
         await ToldAfter(TakeTheLease, deploying: true, "nothing was said when a second deploy began");
+    }
+
+    /// <summary>
+    /// #828: what greys Deploy is there to be drawn when the notice comes, for a
+    /// lease taken, given back, and left by a program that was ended.
+    /// </summary>
+    [Fact]
+    public async Task WhatGreysDeployFollowsTheOtherProgram()
+    {
+        DeployHold Hold() => LeaseWatcher.HoldOn(_folder, "ICS3U");
+        using IDisposable watch = await Watching();
+        Assert.Equal(DeployHold.Nothing, Hold());
+
+        await ToldAfter(TakeTheLease, () => Hold() == DeployHold.AnotherProgram, "Deploy was not greyed when the other program began");
+        Assert.Equal(DeployHold.Nothing, LeaseWatcher.HoldOn(_folder, "ICS4U"));
+        Assert.Equal(DeployHold.AnotherProgram, LeaseWatcher.HoldOn(_folder + Path.DirectorySeparatorChar, "ICS3U"));
+        await ToldAfter(GiveTheLeaseBack, () => Hold() == DeployHold.Nothing, "Deploy stayed greyed when the other program finished");
+        await ToldAfter(TakeTheLease, () => Hold() == DeployHold.AnotherProgram, "Deploy was not greyed the second time");
+        await ToldAfter(() => _other.Kill(entireProcessTree: true), () => Hold() == DeployHold.Nothing, "Deploy stayed greyed when the other program was ended");
+    }
+
+    /// <summary>#828: whoever draws Deploy is answered from the last look, and reads no lease itself.</summary>
+    [Fact]
+    public async Task AskingWhatGreysDeployReadsNoLease()
+    {
+        TakeTheLease();
+        using IDisposable watch = await Watching();
+        int read = 0;
+        // Goes with this test alone: a look begun by anyone else does not carry it.
+        LeaseFiles.OfATest.Value = new LeaseFiles.Seams { LeaseIsOpen = _ => Interlocked.Increment(ref read) };
+        try { Assert.Equal(DeployHold.AnotherProgram, LeaseWatcher.HoldOn(_folder, "ICS3U")); }
+        finally { LeaseFiles.OfATest.Value = null; }
+        Assert.Equal(0, read);
     }
 
     /// <summary>One change alone, the lease taken away, is told: no earlier one is still being looked at.</summary>

@@ -120,14 +120,18 @@ public sealed class LauncherLeaseTests : IDisposable
     [Fact]
     public void EveryDeployHeldElsewhereCaseIsDecidedAsTheContractSays()
     {
-        var cases = Rules["returningToASectionMidDeploy"]!["heldElsewhere"]!["cases"]!.AsArray();
+        var rule = Rules["returningToASectionMidDeploy"]!["heldElsewhere"]!;
+        var cases = rule["cases"]!.AsArray();
+        string courseWide = rule["help"]!.ToString().Replace("{course}", Course);
+        string forASection = rule["helpForASection"]!.ToString().Replace("{course}", Course).Replace("{section}", "1");
         Assert.True(cases.Count >= 21, $"only {cases.Count} cases were read");
         var holders = new Dictionary<string, int>();
         var wrong = new List<string>();
         int held = 0;
         foreach (var c in cases)
         {
-            if (!(bool)c!["folderReady"]! || c["keptForReference"] is not null) continue;
+            // A course kept for reference has no Deploy button: DeployIsGreyedFor's first line.
+            if (c!["keptForReference"] is not null || c["button"]?.ToString() == "none") continue;
             string name = c["name"]!.ToString();
             string folder = Path.Combine(_root, Guid.NewGuid().ToString("N"));
             string elsewhere = folder + "-another";
@@ -142,8 +146,17 @@ public sealed class LauncherLeaseTests : IDisposable
                 written.Add(WriteLease(hold["folder"]!.ToString() == "this" ? folder : elsewhere,
                     hold["course"]!.ToString(), hold["kind"]!.ToString(), id));
             }
-            bool Available() => WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, Course, claim: null) is null;
-            bool available = Available();
+            string? notReady = (bool)c["folderReady"]! ? null : "the folder is not ready";
+            SectionButtons.Look Drawn()
+            {
+                DeployHold hold = DeployHolds.Of(Course, WorkLease.LiveLeasesOfOthers(folder), _ => false);
+                // What greys the button is what refuses its press (#828).
+                if ((hold == DeployHold.Nothing) != (WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, Course, claim: null) is null))
+                    wrong.Add($"{name}: the button's answer is {hold}, and the press's is not");
+                return SectionButtons.Deploy(deployUnderWay: false, hold, notReady, renamingAFolder: false, copying: false, courseCode: Course);
+            }
+            SectionButtons.Look look = Drawn();
+            bool available = look.Enabled;
             bool right = available == (bool)c["deployAvailable"]!;
             if (NamedGapLedger.Holding(NamedGapLedger.DeployHeldElsewhereCases, name) is { } gap)
             {
@@ -152,6 +165,22 @@ public sealed class LauncherLeaseTests : IDisposable
                 continue;
             }
             if (!right) wrong.Add($"{name}: available {available}");
+            string help = c["help"]!.ToString();
+            if (NamedGapLedger.Holding(NamedGapLedger.DeployHeldElsewhereHelp, name) is { } unnamed)
+            {
+                Assert.Equal("heldElsewhereForASection", help);
+                Assert.True(look.Tip != forASection, NamedGapLedger.ClosedMessage(unnamed));
+                help = "heldElsewhere";
+            }
+            string expected = help switch
+            {
+                "heldElsewhere" => courseWide,
+                "heldElsewhereForASection" => forASection,
+                "folderReadinessReason" => notReady!,
+                "ordinary" => SectionButtons.DeployOrdinaryHelp,
+                _ => throw new Xunit.Sdk.XunitException($"a help nobody knows: {help}"),
+            };
+            if (look.Tip != expected) wrong.Add($"{name}: says \"{look.Tip}\"");
             switch (c["then"]!.ToString())
             {
                 case "theHolderRemovesItsLease": foreach (string file in written) File.Delete(file); break;
@@ -160,9 +189,10 @@ public sealed class LauncherLeaseTests : IDisposable
                     holders.Clear();
                     break;
             }
-            if (c["afterThen"] is { } after && Available() != (bool)after) wrong.Add($"{name}: after {c["then"]}");
+            if (c["afterThen"] is { } after && Drawn().Enabled != (bool)after) wrong.Add($"{name}: after {c["then"]}");
         }
         NamedGapLedger.StillNamed(NamedGapLedger.DeployHeldElsewhereCases, cases.Select(c => c!["name"]!.ToString()));
+        NamedGapLedger.StillNamed(NamedGapLedger.DeployHeldElsewhereHelp, cases.Select(c => c!["name"]!.ToString()));
         Assert.Equal(2, held);
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }

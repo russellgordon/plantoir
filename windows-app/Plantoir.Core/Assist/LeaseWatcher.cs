@@ -11,12 +11,12 @@ namespace Plantoir.Core.Assist;
 /// with the window still in front.
 /// </summary>
 /// <remarks>
-/// <para>It holds no answer of its own. <see cref="Changed"/> means "ask
-/// again", and whoever draws reads the leases as before
-/// (<see cref="CourseActivity.IsBeingDeployed"/>), so the two cannot
-/// disagree. It is raised at every look, never only for a difference: a page
-/// may have drawn a lease between two looks that both missed it, and its
-/// button would stay grey.</para>
+/// <para><see cref="Changed"/> means "ask again". Most of what is drawn then
+/// reads the leases for itself (<see cref="CourseActivity.IsBeingDeployed"/>);
+/// Deploy asks <see cref="HoldOn"/>, which answers from the last look, so no
+/// window's thread waits for a disk (#828). Changed is raised at every look,
+/// never only for a difference: a page may have drawn a lease between two looks
+/// that both missed it, and its button would stay grey.</para>
 ///
 /// <para>Two events, no clock. The notice every program gives once it has
 /// written or taken away a lease (<see cref="LeaseNotice"/>), heard once for
@@ -82,6 +82,22 @@ public static class LeaseWatcher
         List<FolderWatch> watches;
         lock (Gate) watches = new List<FolderWatch>(Watches);
         foreach (FolderWatch watch in watches) watch.LookSoon();
+    }
+
+    /// <summary>
+    /// What another program holds of a course that would turn a press of Deploy
+    /// away, by the last look at the folder (#828; the mac's
+    /// <c>LeaseWatcher.holding</c>). Nothing for a folder no window shows, and
+    /// before its first look has ended: the press asks the leases again itself.
+    /// </summary>
+    public static DeployHold HoldOn(string workingFolder, string courseCode)
+    {
+        List<FolderWatch> watches;
+        lock (Gate) watches = new List<FolderWatch>(Watches);
+        FolderWatch? watch = watches.Find(one => WorkingFolder.IsTheSame(one.WorkingFolderPath, workingFolder));
+        return watch is null
+            ? DeployHold.Nothing
+            : DeployHolds.Of(courseCode, watch.HeldByOthers, processId => WindowServers.Find(processId) is not null);
     }
 
     /// <summary>Begins listening for the notice, unless it is listened for already or no folder is shown any more.</summary>
@@ -180,12 +196,19 @@ public static class LeaseWatcher
         /// <summary>The programs holding a lease here, by process id, each followed to its end.</summary>
         private readonly Dictionary<int, Process> _holders = new();
 
+        /// <summary>The live leases of other programs by the last look that could read them; replaced whole, never changed.</summary>
+        private volatile IReadOnlyList<WorkLease.Other> _heldByOthers = Array.Empty<WorkLease.Other>();
+
         private bool _looking;
 
         /// <summary>Asked for since the look under way began: one more look answers all of them.</summary>
         private bool _lookOnceMore;
 
         private bool _stopped;
+
+        // ---- Computed properties -----------------------------------------------------
+
+        public IReadOnlyList<WorkLease.Other> HeldByOthers => _heldByOthers;
 
         // ---- Functions ---------------------------------------------------------------
 
@@ -238,24 +261,25 @@ public static class LeaseWatcher
             LeaseFiles.OfATest.Value?.ALookBegins?.Invoke();
             // Listened for before the leases are read, so one taken in between is seen by one or the other.
             ListenForTheNotice();
-            HashSet<int>? holding = WhoHoldsALease();
+            IReadOnlyList<WorkLease.Other>? held = WhatOthersHold();
             lock (_own)
             {
                 if (_stopped) return;
-                if (holding is not null) FollowTheHolders(holding);
+                if (held is not null)
+                {
+                    _heldByOthers = held;
+                    var holding = new HashSet<int>();
+                    foreach (WorkLease.Other lease in held) holding.Add(lease.Pid);
+                    FollowTheHolders(holding);
+                }
             }
             Raise();
         }
 
-        /// <summary>The other live programs with a lease here, by process id; null when the folder could not be read to the end.</summary>
-        private HashSet<int>? WhoHoldsALease()
+        /// <summary>The live leases other programs have here; null when the folder could not be read to the end.</summary>
+        private IReadOnlyList<WorkLease.Other>? WhatOthersHold()
         {
-            try
-            {
-                var holding = new HashSet<int>();
-                foreach (WorkLease.Other lease in WorkLease.LiveLeasesOfOthers(WorkingFolderPath)) holding.Add(lease.Pid);
-                return holding;
-            }
+            try { return WorkLease.LiveLeasesOfOthers(WorkingFolderPath); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
         }
 

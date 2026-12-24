@@ -257,6 +257,9 @@ public sealed partial class SectionDetailView : UserControl
         _course = course;
         _sectionNumber = sectionNumber;
         _leasesRedraw = new RedrawOnce(draw => DispatcherQueue?.TryEnqueue(() => draw()) ?? false, DrawWhatTheLeasesHold);
+        // #828: the pointer reaching Deploy has the leases looked at again. The
+        // frame's, since a greyed button hears no pointer.
+        DeployFrame.PointerEntered += (_, _) => LeaseWatcher.LookAgain();
         _folderThisSectionRegisteredIn = window.Workspace.WorkspacePath;
         // On the interface thread, so a run made here binds its runner to it.
         _deployRun = SectionRuns.Deploy(_folderThisSectionRegisteredIn, course.Code, sectionNumber);
@@ -733,6 +736,11 @@ public sealed partial class SectionDetailView : UserControl
         // Another program's deploy greys Preview with its own reason (#1152).
         bool deployingElsewhere = _window.Workspace.WorkspacePath is { } deployedIn &&
                                   CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code);
+        // Deploy greys for whatever would refuse its press (#828): another
+        // program's build, deploy, preview or copy, by the last look.
+        DeployHold heldElsewhere = _window.Workspace.WorkspacePath is { } heldIn
+                                       ? LeaseWatcher.HoldOn(heldIn, _course.Code)
+                                       : DeployHold.Nothing;
         // Deploying WHILE a preview runs is allowed (parity with the mac,
         // commit "Allow Deploy button to stop active preview before
         // publishing"): Deploy_Click stops the preview itself and waits for
@@ -758,7 +766,7 @@ public sealed partial class SectionDetailView : UserControl
         // #949 E2b: an Undo moving this section greys both the same way, with
         // no reason added (no sentence names an Undo under way).
         bool undoing = ThisSectionIsBeingUndone;
-        var deploy = SectionButtons.Deploy(DeployIsUnderWay, building, notReady, renaming, copying || undoing, _course.Code, held,
+        var deploy = SectionButtons.Deploy(DeployIsUnderWay, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,
                                            DeployFolders.AllUsable(_course.Configuration.SavedDeployDestinations));
         DeployButton.IsEnabled = deploy.Enabled;
         ToolTipService.SetToolTip(DeployFrame, deploy.Tip);
@@ -3512,12 +3520,12 @@ public sealed partial class SectionDetailView : UserControl
     {
         if (ReferenceCourse.IsKeptForReference(course)) return true;
         bool underWay = SectionDeployRun.UnderWay(SectionRuns.Deploy(folder, course.Code, section), folder, course.Code, section);
-        bool building = CourseActivity.IsBuildingElsewhere(folder, course.Code);
+        DeployHold heldElsewhere = LeaseWatcher.HoldOn(folder, course.Code);
         string? notReady = ToolchainReadiness.Refusal(folder);
         string? held = CourseActivity.LongChangeMenuReason(folder, course.Code);
         bool copying = SidebarPane.IsZipping(folder, course.Code);
         bool undoing = CourseActivity.SectionIsBeingUndone(folder, course.Code, section);
-        return !SectionButtons.Deploy(underWay, building, notReady, held is not null, copying || undoing, course.Code, held,
+        return !SectionButtons.Deploy(underWay, heldElsewhere, notReady, held is not null, copying || undoing, course.Code, held,
                                      DeployFolders.AllUsable(course.Configuration.SavedDeployDestinations)).Enabled;
     }
 

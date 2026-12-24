@@ -70,15 +70,15 @@ public sealed class FolderRenameButtonsTests : IDisposable
         Assert.Equal(MenuReason, preview.Tip);
         Assert.Equal(MenuReason, preview.HelpText);
 
-        var deploy = SectionButtons.Deploy(deployUnderWay: false, building: true, notReady: null, renamingAFolder: true, copying: false, courseCode: "ICS3U");
+        var deploy = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.AnotherProgram, notReady: null, renamingAFolder: true, copying: false, courseCode: "ICS3U");
         Assert.False(deploy.Enabled);
         Assert.Equal(MenuReason, deploy.Tip);
         Assert.Equal(MenuReason, deploy.HelpText);
 
-        var notReady = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: "not ready", renamingAFolder: true, copying: false, courseCode: "ICS3U");
+        var notReady = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: "not ready", renamingAFolder: true, copying: false, courseCode: "ICS3U");
         Assert.Equal("not ready", notReady.Tip);
 
-        var free = SectionButtons.Deploy(deployUnderWay: false, building: false, notReady: null, renamingAFolder: false, copying: false, courseCode: "ICS3U");
+        var free = SectionButtons.Deploy(deployUnderWay: false, heldElsewhere: DeployHold.Nothing, notReady: null, renamingAFolder: false, copying: false, courseCode: "ICS3U");
         Assert.True(free.Enabled);
         Assert.Equal(SectionButtons.DeployOrdinaryHelp, free.Tip);
         Assert.Equal("", free.HelpText);
