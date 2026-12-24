@@ -46,6 +46,10 @@ public class FixWithButtonsUiTests
         // npm's shape where it matters — %* parsed by cmd a second time — and
         // an exit, so the window the door's cmd /k opens closes again.
         File.WriteAllText(Path.Combine(stubs, "codex.cmd"), "@\"%~dp0node.exe\" \"%~dp0cli.js\" %*\r\n@exit\r\n");
+        // npm's own shape: its text names the package, which is how the door knows it for GitHub's (CopilotIdentity).
+        string package = Directory.CreateDirectory(Path.Combine(stubs, "node_modules", "@github", "copilot")).FullName;
+        File.WriteAllText(Path.Combine(package, "cli.js"), "");
+        File.WriteAllText(Path.Combine(stubs, "copilot.cmd"), "@\"%~dp0node.exe\" \"%~dp0node_modules\\@github\\copilot\\cli.js\" %*\r\n@exit\r\n");
 
         string? oldPath = Environment.GetEnvironmentVariable("PATH");
         string? oldOutput = Environment.GetEnvironmentVariable("PLANTOIR_PROBE_OUTPUT");
@@ -85,7 +89,10 @@ public class FixWithButtonsUiTests
             var codex = Wait(app, "fixWithCodexButton");
             Assert.Equal(FixWithAssistant.ClaudeButtonTitle, claude.Name);
             Assert.Equal(FixWithAssistant.CodexButtonTitle, codex.Name);
-            Assert.True(claude.IsEnabled && codex.IsEnabled, "every row starts ticked, so both can be pressed");
+            var copilot = Wait(app, "fixWithCopilotButton");
+            Assert.Equal(FixWithAssistant.CopilotButtonTitle, copilot.Name);
+            Assert.True(claude.IsEnabled && codex.IsEnabled && copilot.IsEnabled, "every row starts ticked, so each can be pressed");
+            Assert.True(codex.BoundingRectangle.Right <= copilot.BoundingRectangle.Left, "GitHub Copilot's last");
             Assert.True(claude.BoundingRectangle.Left < codex.BoundingRectangle.Left, "Claude's first");
             Assert.True(claude.BoundingRectangle.Top > app.Find("problemsTable", "the table").BoundingRectangle.Bottom - 1, "under the table");
 
@@ -137,9 +144,18 @@ public class FixWithButtonsUiTests
             AssertTheCodexPairs(codexArgv, Code);
             Assert.Equal(expected, codexArgv[^1]);
 
+            Wait(app, "fixWithCopilotButton").AsButton().Invoke();
+            var copilotArgv = Arrived(output);
+            Assert.EndsWith("cli.js", copilotArgv[0]);
+            Assert.Equal("--additional-mcp-config", copilotArgv[1]);
+            Assert.StartsWith("@", copilotArgv[2]);
+            Assert.EndsWith($"mcp-{Code}-copilot.json", copilotArgv[2]);
+            Assert.Equal(expected, copilotArgv[^1]);
+
             string trail = File.ReadAllText(Path.Combine(app.StateDirectory, "Logs", "activity.txt"));
             Assert.Contains($"{Code}/1 · asked Claude to fix 2 problems (pageSettingsUnreadable); named in the message: 2; left out: 0 unticked, 0 fixed in the source", trail);
             Assert.Contains($"{Code}/1 · asked Codex to fix 2 problems", trail);
+            Assert.Contains($"{Code}/1 · asked GitHub Copilot to fix 2 problems", trail);
             Assert.DoesNotContain("Lesson 1", trail);
             Console.WriteLine($"MEASURED: a press of each door handed a {expected.Length}-unit message with the course named \"{HostileName}\" over whole.");
         }

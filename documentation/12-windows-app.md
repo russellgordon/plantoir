@@ -1529,43 +1529,52 @@ which a `'` in a course's name broke out of, and `wt -d "{path}"` split at a
 `;`. `OutsideTerminalTests` pins it for a folder named with `'`, `;`, `&` and a
 trailing `\`.
 
-### A third door, GitHub Copilot (#783, mac first, owed here)
+### A third door, GitHub Copilot (#783 on the mac, #884 here)
 
-The mac added Revise With ▸ GitHub Copilot…, Fix with GitHub Copilot… and
-Plan a Unit with GitHub Copilot… for v2.0.0, listed after Codex. The design,
-what was measured and what was rejected are in
-`10-local-ai-assistant.md` → "The third door: GitHub Copilot (#783)", and the
-data in `app-rules.json` → `outsideAgents.agents[copilot]`. What this side
-inherits by reading the contract: the arguments, the connection file's shape
-(`connectionFile`, with its 30-minute `timeout`), the titles, the
-`stoppedAtOnce` sentence, the identity rule's npm package name, the
-`fixWith.buttonCases`, `planAUnit.buttons`, `doorCourseHold` and `tabCases`
-entries, and the nine hold sentences in `assist-wording.json`, which since #783
-name the assistant holding the course through one `{assistant}` slot
-(`doorCourseHold.naming`). For that, every Windows door writes
-`PLANTOIR_DOOR_ASSISTANT` (its own key) in its server's environment — the
-Claude and Codex doors do since #884's first part (2026-11-13: the config's
-`env`, and a sixth `-c` pair; `AssistWorkspace.DoorAssistantVariable`), and
-`plantoir-mcp` does not read it yet — and `plantoir-mcp` owes the key as its `assist` lease's fifth line
-(`file-formats.json` → `workLease.lines`), writing line 4 first (the start, or
-an empty line): its assist lease has those four lines since #828, so the key
-follows them (`workLease.bodyCases`); until then a Windows hold names
-none and the mac's sentences list all three, which is still true. (Windows
-keeps its older "Claude or Codex" words until then, held by name: see
-"After the mac's #783, #850 and #865" below.) What it owes, and the windows issue for #783 lists:
-a `CopilotLauncher` that writes `mcp-<CODE>-copilot.json` into Plantoir's data
-folder and starts `copilot.exe` by argument vector, or npm's `copilot.cmd`
-through `OutsideDoor.CmdArguments` (the `@` path's quoting measured per parse,
-and the longest `fixWith.greetingCases` line measured against cmd's 8,191);
-detection on PATH and in WinGet's links folder, `%APPDATA%\npm` and
-`~\.local\bin`, with Windows' own way of telling GitHub's `copilot` from
-another program of the same name; a third presence flag and the three places
-in the window, keyboard reachable with Narrator labels; and never ADDING
-`COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` to the child's
-environment, because Copilot signs in from any of them ahead of the
-teacher's stored sign-in. GitHub's install page says the Windows tool's
-shell needs PowerShell 6 or later; whether a handout can be made on a stock
-PowerShell 5.1 machine is a measurement owed here.
+Revise With ▸ GitHub Copilot…, Fix with GitHub Copilot… and Plan a Unit with
+GitHub Copilot…, each after Codex's. The design, what was measured on the mac
+and what was rejected are in `10-local-ai-assistant.md` → "The third door:
+GitHub Copilot (#783)", and the data in `app-rules.json` →
+`outsideAgents.agents[copilot]`.
+
+- **The door** is `CopilotLauncher`: it writes `mcp-<CODE>-copilot.json` in
+  Plantoir's data folder and starts Copilot through `OutsideDoor`, an `.exe`
+  directly and npm's `copilot.cmd` through cmd. The `@` in front of the file's
+  path needs no quoting of its own (measured 2026-12-23), and the longest
+  greeting is about 470 characters under cmd's limit.
+- **Only GitHub's own program is offered** (`CopilotIdentity`;
+  `identity.onWindows`). A `copilot.exe` must have a valid signature whose
+  certificate names the organisation "GitHub, Inc."; the issuer and the
+  thumbprint are never compared, because the certificates are Microsoft's
+  short-lived ones and change with each release. A `copilot.cmd` cannot be
+  signed, so its text must start npm's `@github/copilot` package. Any other
+  `copilot` is passed over and the search goes on. Checking a signature reads
+  the whole program, so a program found to be GitHub's is remembered by path,
+  length and time of writing, and a menu asks `OutsideAssistantPresence`, never
+  the launcher.
+- **Where it looks**: PATH, then winget's own Links folder (a Plantoir already
+  running does not see the PATH winget changed), `%APPDATA%\npm`, `~\.local\bin`.
+- **Stopped as soon as it started** (`stoppedAtOnce`): a `copilot.exe`'s window
+  closes with it, so the sentence cannot be printed there as the mac prints it.
+  `OutsideDoor.StartAndTell` returns at once and watches for the contract's ten
+  seconds without holding the window; a failure in that time is an alert.
+  Ctrl+C and closing the window are not failures. Through `copilot.cmd` the
+  window is cmd's and stays open with Copilot's own message, and nothing here
+  can see that the program in it stopped, so no sentence is added.
+- **No GitHub token is ever added** to its environment: Copilot signs in from
+  `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` ahead of the teacher's
+  own sign-in.
+- **PowerShell**: Copilot uses PowerShell 7 when it is there and Windows
+  PowerShell 5.1 otherwise, by its own text (1.0.129). A signed-in handout made
+  by Copilot is still to be seen on the PC.
+
+**Still owed under #884: naming the assistant at work.** Every door writes
+`PLANTOIR_DOOR_ASSISTANT` with its own key, but `plantoir-mcp` does not read it
+yet. It owes the key as its `assist` lease's fifth line (`file-formats.json` →
+`workLease.lines`), after line 4 (`workLease.bodyCases`), and the nine hold
+sentences and the trail line then fill `{assistant}` by `doorCourseHold.naming`.
+Until then they say "Claude or Codex", which is wrong for a GitHub Copilot
+session (`NamedGapLedger`, `Reason884Naming`).
 
 ---
 

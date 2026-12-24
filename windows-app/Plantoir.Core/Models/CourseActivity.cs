@@ -317,12 +317,12 @@ public static partial class CourseActivity
         return null;
     }
 
-    /// <summary>The three Revise items on a course (<c>doorCourseHold.reviseCases</c> → <c>item</c>).</summary>
-    public enum ReviseItem { Claude, Codex, Local }
+    /// <summary>The four Revise items on a course (<c>doorCourseHold.reviseCases</c> → <c>item</c>).</summary>
+    public enum ReviseItem { Claude, Codex, Copilot, Local }
 
     /// <summary>
     /// The pure rule of <c>doorCourseHold.reviseCases</c> on Windows: an
-    /// outside session greys ALL THREE items with
+    /// outside session greys EVERY item with
     /// <see cref="Assist.AssistWording.AvailableOnceYouFinishRevisingWithClaude"/>.
     /// The mac's <c>reviseUnavailableReason</c> minus its <c>active</c> half,
     /// which describes the mac's lease-less, one-at-a-time window; Windows'

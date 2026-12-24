@@ -121,7 +121,7 @@ public sealed class DoorCourseHoldTests : IDisposable
         var wording = ContractLoader.LoadJson("assist-wording.json")["wording"]!;
         var cases = Contract()["reviseCases"]!.AsArray();
         Assert.Equal(11, cases.Count);
-        // A door this app does not have yet (GitHub Copilot, #884) is held
+        // A door this app does not have yet (none since #884) is held
         // open by name: its case is not run here, and has no item to run.
         var heldDoors = NamedGapLedger.OutsideDoorsHeld(
             ContractLoader.LoadJson("app-rules.json")["outsideAgents"]!["agents"]!.AsArray().Select(a => a!["key"]!.ToString()));
@@ -145,7 +145,7 @@ public sealed class DoorCourseHoldTests : IDisposable
                 // not leave it to Windows or name the Claude-or-Codex sentence.
                 if (c["active"]?["course"]?.ToString() == "ICS3U" && heldDoors.Contains(c["item"]!.ToString()))
                 {
-                    // A door held open by name (GitHub Copilot, #884): its note
+                    // A door held open by name: its note
                     // must name the window's own member, and is read in full
                     // with the other window notes once the door is built here.
                     Assert.Contains("WindowHoldWording.AvailableOnceTheAssistantCloses", note);
@@ -164,6 +164,7 @@ public sealed class DoorCourseHoldTests : IDisposable
             {
                 "claude" => CourseActivity.ReviseItem.Claude,
                 "codex" => CourseActivity.ReviseItem.Codex,
+                "copilot" => CourseActivity.ReviseItem.Copilot,
                 "local" => CourseActivity.ReviseItem.Local,
                 var other => throw new InvalidOperationException($"an item this app does not know: {other}"),
             };

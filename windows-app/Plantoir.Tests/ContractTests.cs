@@ -1717,9 +1717,9 @@ public class ContractTests
         string Title(string key) => agents.Single(a => a!["key"]!.ToString() == key)!["menuItem"]!.ToString();
         Assert.Equal(Title("claude"), ClaudeCodeLauncher.MenuItemTitle);
         Assert.Equal(Title("codex"), CodexLauncher.MenuItemTitle);
-        // GitHub Copilot's door is held open by name (#884).
+        Assert.Equal(Title("copilot"), CopilotLauncher.MenuItemTitle);
         var held = NamedGapLedger.OutsideDoorsHeld(agents.Select(a => a!["key"]!.ToString()));
-        Assert.Equal(2, agents.Count - held.Count);
+        Assert.Equal(3, agents.Count - held.Count);
     }
 
     /// <summary>

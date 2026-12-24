@@ -591,11 +591,9 @@ internal static class NamedGapLedger
     // the same run. Each piece deletes its own entries as it lands, and the
     // ledger fails, naming the entry, the moment a held thing exists here.
     private const string Reason811 = "a section's Coverage tab is #811's piece of v2.0.0, not built here yet";
-    private const string Reason884 = "GitHub Copilot as a third outside assistant (the mac's #783) is #884's piece of v2.0.0; Windows has no Copilot door yet";
 
     // #884's first part (2026-11-13): the mac's #783 and #850 merged into dev.
-    private const string Reason884Door = "GitHub Copilot as a third outside door (its launcher, detection, menu items and buttons) is #884's piece of v2.0.0, not built here yet";
-    private const string Reason884Naming = "naming the assistant at work through {assistant} needs plantoir-mcp to write the door's key as the assist lease's fifth line (#884 item 7, with WorkLease); until then every Windows hold names none, and the contract's anyAssistant for that names GitHub Copilot, which a Windows teacher cannot open yet, so the older 'Claude or Codex' words stay the true ones";
+    private const string Reason884Naming = "naming the assistant at work through {assistant} needs plantoir-mcp to write the door's key as the assist lease's fifth line (#884 item 7, with WorkLease); until then every Windows hold names none, and the 'Claude or Codex' words stay, and are wrong for a GitHub Copilot session, whose door is here since #884's first piece: the naming piece follows it before the release";
 
     // #868's held-by-name piece (2026-11-13): the mac's #835 part 3 and #855 merged into dev.
     private const string Reason868Sections = "a build, preview or deploy holding only its own section (a work lease's sixth line, the mac's #835 part 3) is #868's piece of v2.0.0; until it lands every Windows lease holds the whole course and a lease's sixth line is read as course-wide, so no hold here is ever on one section and the course-wide sentence is the true one";
@@ -641,8 +639,6 @@ internal static class NamedGapLedger
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).
-        // 790a (2026-11-13): Plan a Unit's third button arrived with the mac's #783.
-        Owed(PlanAUnitButtons, 884, V200, Reason884, "copilot"),
         Owed(ActivityTrailEvents, 811, V200, Reason811,
              "looked at a section's curriculum coverage", "asked to make a section's coverage map again"),
 
@@ -670,8 +666,7 @@ internal static class NamedGapLedger
         // Copilot, and the busy sentences naming the assistant) and #850
         // (Open in Browser for a deployed folder) brought. The two doors'
         // PLANTOIR_DOOR_ASSISTANT was built at once, not held.
-        Owed(OutsideDoors, 884, V200, Reason884Door, "copilot"),
-        Owed(SubjectMenuItems, 884, V200, Reason884Door, "courseReviseWithCopilot", "sectionReviseWithCopilot"),
+        // The door itself (its menu items and buttons) left with #884's first piece.
         Owed(AssistWordingSaidDifferently, 884, V200, Reason884Naming,
              "availableOnceYouFinishRevisingWithClaude", "finishTheClaudeSessionFirst",
              "claudeIsRevisingTheCourseRename", "claudeIsRevisingTheCourseRestore", "claudeIsRevisingTheCourseAddSection",

@@ -127,7 +127,7 @@ public sealed partial class MainWindow
         Add(course, "Back Up Now", "courseBackUpNow", Item.BackUpNow);
         Add(course, "Restore from Backup…", "courseRestoreFromBackup", Item.RestoreFromBackup);
         course.Add(new MenuFlyoutSeparator());
-        AddReviseWith(course, "course", "Revise With", Item.CourseReviseWithClaude, Item.CourseReviseWithCodex, Item.CourseReviseWithLocalAssistant);
+        AddReviseWith(course, "course", "Revise With", Item.CourseReviseWithClaude, Item.CourseReviseWithCodex, Item.CourseReviseWithCopilot, Item.CourseReviseWithLocalAssistant);
         var courseObsidian = Add(course, "Open in Obsidian", "courseOpenInObsidian", Item.CourseOpenInObsidian);
         _courseObsidianKey = Key(VirtualKey.O, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "Ctrl+Shift+O")!.Value.Make(this, Item.CourseOpenInObsidian);
         courseObsidian.KeyboardAccelerators.Add(_courseObsidianKey);
@@ -236,9 +236,9 @@ public sealed partial class MainWindow
                 switch (entry)
                 {
                     case SubjectMenuLayout.Entry.OfSubmenu(var submenu):
-                        // Its items in the layout's order: Claude, Codex, the local assistant.
+                        // Its items in the layout's order: Claude, Codex, GitHub Copilot, the local assistant.
                         var doors = SubjectMenuLayout.ItemsOf(submenu);
-                        AddReviseWith(into, "section", SubjectMenuLayout.Title(submenu), doors[0], doors[1], doors[2]);
+                        AddReviseWith(into, "section", SubjectMenuLayout.Title(submenu), doors[0], doors[1], doors[2], doors[3]);
                         break;
                     case SubjectMenuLayout.Entry.OfItem(var item):
                         AddLayoutItem(into, layout, item);
@@ -321,7 +321,7 @@ public sealed partial class MainWindow
     internal const string LocalAssistantMenuItemTitle = "Local AI Assistant…";
 
     /// <summary>
-    /// Revise With ▸ Claude… / Codex… / Local AI Assistant… (mac #491 item 8's
+    /// Revise With ▸ Claude… / Codex… / GitHub Copilot… / Local AI Assistant… (mac #491 item 8's
     /// titles). Since #990 (the mac's D11, Russell's ruling Q9) every item is
     /// DRAWN on every PC, and one whose assistant this PC does not have is
     /// DIMMED, not left out: HIG, The menu bar, "Always show the same set of
@@ -334,12 +334,13 @@ public sealed partial class MainWindow
     /// Until #990 Claude and Codex were left out of this menu when not installed.
     /// No Set Up an Assistant… after them: Windows has no set-up yet (#903).
     /// </summary>
-    private void AddReviseWith(IList<MenuFlyoutItemBase> into, string prefix, string title, Item claude, Item codex, Item local)
+    private void AddReviseWith(IList<MenuFlyoutItemBase> into, string prefix, string title, Item claude, Item codex, Item copilot, Item local)
     {
         var sub = new MenuFlyoutSubItem { Text = title };
         AutomationProperties.SetAutomationId(sub, prefix + "ReviseWith");
         Add(sub.Items, ClaudeCodeLauncher.MenuItemTitle, prefix + "ReviseWithClaude", claude);
         Add(sub.Items, CodexLauncher.MenuItemTitle, prefix + "ReviseWithCodex", codex);
+        Add(sub.Items, CopilotLauncher.MenuItemTitle, prefix + "ReviseWithCopilot", copilot);
         Add(sub.Items, LocalAssistantMenuItemTitle, prefix + "ReviseWithLocalAssistant", local);
         into.Add(sub);
     }
@@ -355,6 +356,7 @@ public sealed partial class MainWindow
     {
         SubjectMenuRules.ReviseTarget.Claude => OutsideAssistantPresence.ClaudeIsInstalled,
         SubjectMenuRules.ReviseTarget.Codex => OutsideAssistantPresence.CodexIsInstalled,
+        SubjectMenuRules.ReviseTarget.Copilot => OutsideAssistantPresence.CopilotIsInstalled,
         _ => true,
     };
 
@@ -446,6 +448,9 @@ public sealed partial class MainWindow
                 or Item.AddClass or Item.ReDateClasses or Item.MakeRoomForClasses
                 or Item.ClassDates or Item.RollOverToANewYear:
                 _ = RunSectionVerb(item);
+                return;
+            case Item.CourseReviseWithCopilot or Item.SectionReviseWithCopilot:
+                if (Workspace.SelectedCourse is { } revised) _ = Sidebar.ReviseWithCopilot(revised);
                 return;
         }
         if (!Sidebar.Perform(item)) App.LogDiagnostic($"menu item {item} has no route yet");
@@ -555,10 +560,10 @@ public sealed partial class MainWindow
                                    && CourseActivity.FolderRenameUnderWayOn(row, folder, course.Code),
             HasSchedule = course is not null && sectionNumber is int scheduled && Sidebar.ScheduledDeployShownFor(course.Code, scheduled) is not null,
             HasLinksOffer = course is not null && sectionNumber is int linksIn && LinksChecklistShowing.Offer(course, linksIn) is not null,
-            // Windows' hold (#468): ANY assistant on the course greys all
-            // three — the context menus' rule, kept so the two cannot disagree.
+            // Windows' hold (#468): ANY assistant on the course greys
+            // every item — the context menus' rule, kept so the two cannot disagree.
             ReviseBlocked = assisting
-                ? new HashSet<SubjectMenuRules.ReviseTarget> { SubjectMenuRules.ReviseTarget.Claude, SubjectMenuRules.ReviseTarget.Codex, SubjectMenuRules.ReviseTarget.LocalAssistant }
+                ? new HashSet<SubjectMenuRules.ReviseTarget> { SubjectMenuRules.ReviseTarget.Claude, SubjectMenuRules.ReviseTarget.Codex, SubjectMenuRules.ReviseTarget.Copilot, SubjectMenuRules.ReviseTarget.LocalAssistant }
                 : new HashSet<SubjectMenuRules.ReviseTarget>(),
             ObsidianInstalled = FolderActions.ObsidianIsInstalled,
             PreviewButtonEnabled = detail?.PreviewButtonIsEnabled == true,
