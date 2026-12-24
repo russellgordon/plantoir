@@ -26,6 +26,10 @@ Labels that branch changes, with its own edits to `controls.json` (take them):
 | `deployingPartAccountIDNotSetYet` | Not set yet | Not set up |
 | `plantoirSettingsCloudflareAccountID` | Cloudflare Account ID | Account ID |
 
+`openSettings` was checked against the button in `SectionDetailView.swift`,
+which that branch takes away; it is now checked against the contract sentence,
+so it holds on both sides. The branch by itself still fails Help's check on it.
+
 Sentences that branch removes, so no page may cite them:
 `shared-rules#deployTokens.words.problemSitesNotChecked`,
 `app-rules#publishingDestinations.sentences.accountIDCanWait`.

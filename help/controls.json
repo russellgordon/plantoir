@@ -391,7 +391,7 @@
   "openSettings": {
    "label": "Open Settings\u2026",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift"
+    "say": "shared-rules#deployTokens.words.openSettingsButton"
    },
    "windows": null
   },
