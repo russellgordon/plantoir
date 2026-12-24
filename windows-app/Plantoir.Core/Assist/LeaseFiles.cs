@@ -18,6 +18,9 @@ internal static class LeaseFiles
         /// <summary>Called with the lease open for reading.</summary>
         internal Action<string>? LeaseIsOpen { get; init; }
 
+        /// <summary>Called as <see cref="LeaseWatcher"/> begins a look, on the look's own thread.</summary>
+        internal Action? ALookBegins { get; init; }
+
         /// <summary>Called when the tries at taking a refused lease away have ended, however they ended.</summary>
         internal Action? TriesEnded { get; init; }
     }

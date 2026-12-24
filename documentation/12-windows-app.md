@@ -1127,7 +1127,9 @@ notification).
 - **Another program's deploy is followed live** (#1152, `LeaseWatcher`). Whoever
   writes or removes a lease then touches one file in Plantoir's own folder,
   `lease-notice\changed` (`LeaseNotice`, called by `LeaseFiles.Write` and `Remove`,
-  the one way every Plantoir program does either). One `FileSystemWatcher` on that
+  through which every Plantoir program takes and gives back its own; a sweep that
+  deletes the leases of a program that has ended gives no notice, since those count
+  for nothing already). One `FileSystemWatcher` on that
   folder tells every open Plantoir, which reads the leases of each folder it shows;
   it also follows the end of each process that holds a lease, since a program that
   was ended leaves its file behind and gives no notice. `LeaseWatcher.Changed` means

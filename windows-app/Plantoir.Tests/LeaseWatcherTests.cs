@@ -229,6 +229,40 @@ public sealed class LeaseWatcherTests : IDisposable
         await ToldAfter(TakeTheLease, deploying: true, "the second window's watch went with the first's");
     }
 
+    /// <summary>A look that fails in a way nobody foresaw is one look lost: the folder is still looked at afterwards.</summary>
+    [Fact]
+    public async Task ALookThatFailsDoesNotEndTheLooking()
+    {
+        using IDisposable watch = await Watching();
+        using var failing = new SemaphoreSlim(0);
+        int looks = 0;
+        LeaseFiles.OfATest.Value = new LeaseFiles.Seams { ALookBegins = () =>
+        {
+            if (Interlocked.Increment(ref looks) > 1) return;
+            failing.Release();
+            throw new InvalidOperationException("a fault for the test");
+        } };
+        LeaseWatcher.LookAgain();
+        LeaseFiles.OfATest.Value = null;
+        Assert.True(await failing.WaitAsync(TimeSpan.FromSeconds(30)), "the look was never begun");
+
+        await ToldAfter(TakeTheLease, deploying: true, "the folder was not looked at again after a look failed");
+    }
+
+    /// <summary>
+    /// .NET raises Exited holding the Process's lock, which disposing of it
+    /// takes too: a handler that waited for the watch's own lock could stop
+    /// both for good, and the window with them. Too short an overlap to be met
+    /// on purpose, so the wiring is what is read.
+    /// </summary>
+    [Fact]
+    public void AProgramsEndIsLookedAtOnAnotherThread()
+    {
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Assist", "LeaseWatcher.cs"));
+        Assert.Contains("holder.Exited += (_, _) => Task.Run(LookSoon);", source);
+        Assert.True(source.Split(".Exited +=").Length == 2, "a program's end is heard in a second place");
+    }
+
     /// <summary>A lease whose notice was not heard is seen as a window comes to the front, and the next notice is heard again.</summary>
     [Fact]
     public async Task AWindowComingToTheFrontLooksAgainAndListensAgain()

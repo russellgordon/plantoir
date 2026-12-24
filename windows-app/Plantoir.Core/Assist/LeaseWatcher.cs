@@ -219,7 +219,8 @@ public static class LeaseWatcher
         {
             while (true)
             {
-                Look();
+                // A fault nobody foresaw costs one look, never every later one of this folder.
+                try { Look(); } catch { }
                 lock (_own)
                 {
                     if (_stopped || !_lookOnceMore)
@@ -234,6 +235,7 @@ public static class LeaseWatcher
 
         private void Look()
         {
+            LeaseFiles.OfATest.Value?.ALookBegins?.Invoke();
             // Listened for before the leases are read, so one taken in between is seen by one or the other.
             ListenForTheNotice();
             HashSet<int>? holding = WhoHoldsALease();
@@ -279,7 +281,11 @@ public static class LeaseWatcher
             try
             {
                 holder = Process.GetProcessById(processId);
-                holder.Exited += (_, _) => LookSoon();
+                // On another thread: .NET raises this holding the Process's own lock, and
+                // LookSoon takes _own, which Stop and FollowTheHolders hold as they
+                // dispose of a Process. Taken in both orders, the two would wait for
+                // each other for ever, and a window coming to the front with them.
+                holder.Exited += (_, _) => Task.Run(LookSoon);
                 // Said at once for one that has ended already.
                 holder.EnableRaisingEvents = true;
                 _holders[processId] = holder;
