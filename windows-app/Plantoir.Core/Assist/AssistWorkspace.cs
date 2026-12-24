@@ -2720,13 +2720,16 @@ public sealed partial class AssistWorkspace
             ? SettingsCannotBeAddedTo(declined)
             : null;
         if (changed.Count == 0) return declinedSentence ?? "Nothing needed changing.";
-        string verb = hiding ? "Unpublished" : "Published";
-        string what = changed.Count == 1
-            ? $"{verb} “{changed[0]}”."
-            : $"{verb} {changed.Count} pages ({string.Join(", ", changed)}).";
-        string said = previewed
-            ? $"{what.TrimEnd('.')} and rebuilt the preview of {code} Section {section}."
-            : what;
+        string what = (hiding, changed.Count) switch
+        {
+            (true, 1) => $"“{changed[0]}” is now hidden.",
+            (true, _) => $"{changed.Count} pages are now hidden ({string.Join(", ", changed)}).",
+            (false, 1) => $"Published “{changed[0]}”.",
+            (false, _) => $"Published {changed.Count} pages ({string.Join(", ", changed)}).",
+        };
+        string said = !previewed ? what
+            : hiding ? $"{what} Rebuilt the preview of {code} Section {section}."
+            : $"{what.TrimEnd('.')} and rebuilt the preview of {code} Section {section}.";
         return declinedSentence is null ? said : said + " " + declinedSentence;
     }
 

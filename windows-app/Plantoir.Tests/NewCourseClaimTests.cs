@@ -108,7 +108,7 @@ public sealed class NewCourseClaimTests : IDisposable
         await creator.CreateCourse(new JObject { ["course_code"] = "ICS3U" }, Workspace);
 
         Assert.Equal(
-            "A course named ICS3U already exists. If that's last year's, keep a copy of it for reference and then remove it.",
+            "A course with the code ICS3U already exists. If that’s last year’s, keep a copy of it for reference and then remove it.",
             creator.PreparationProblem);
         Assert.Null(creator.Runner.StartedAt);
         Assert.False(Directory.Exists(Path.Combine(Courses, "ICS3U 2")));

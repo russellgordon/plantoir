@@ -224,7 +224,9 @@ def share_words() -> dict:
 
 
 def say_refused(course: str, key: str, count: int | None = None, **values) -> None:
-    sentence = share_words()["refusals"][key]
+    refusals = share_words()["refusals"]
+    # One of the thing counted has a sentence of its own (ruling 211.F6).
+    sentence = refusals.get(key + "One", refusals[key]) if count == 1 else refusals[key]
     if values:
         sentence = sentence.format(**values)
     print(f"❌ {sentence}")
@@ -896,7 +898,8 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
     planning_dir = course_dir / ".internal" / "planning"
     problems = unit_plan_site.check(planning_dir, unit_plan_site.bundled_assets_dir())
     if problems:
-        print(f"Plantoir found {len(problems)} thing(s) to fix in {course}'s unit plans before they can be shared:")
+        things = "1 thing" if len(problems) == 1 else f"{len(problems)} things"
+        print(f"Plantoir found {things} to fix in {course}'s unit plans before they can be shared:")
         for problem in problems:
             print(f"   • {problem.line()}")
         only_size = True
@@ -953,7 +956,8 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
             return 1
         settled, held = settle_for_this_share(listing, protected, include_answer_keys, chosen, send_keys_openly)
         if held:
-            print("🔒 " + share_words()["openShareLists"]["keysHeldBackUnattended"].replace("{n}", str(held)),
+            word = "keysHeldBackUnattendedOne" if held == 1 else "keysHeldBackUnattended"
+            print("🔒 " + share_words()["openShareLists"][word].replace("{n}", str(held)),
                   flush=True)
         choices = unit_plan_site.kept_choices(chosen, listing)
         staged = unit_plan_site.stage(planning_dir, public, unit_plan_site.bundled_assets_dir(),
@@ -1041,7 +1045,8 @@ def share(course: str, course_dir: Path, year: int, protect: bool, remove_passwo
         # wrangler uploads a functions/ folder from the folder it runs in,
         # not from the one it is handed, so it runs beside the staged folder.
         os.chdir(staging_root)
-        print(f" Sending {staged.units} unit plan(s) to Cloudflare Pages…", flush=True)
+        plans = "1 unit plan" if staged.units == 1 else f"{staged.units} unit plans"
+        print(f" Sending {plans} to Cloudflare Pages…", flush=True)
         if project_is_new:
             # wait_for_project saw the project's record; the upload is
             # answered by another part of Cloudflare, later still (#1072).
@@ -1983,8 +1988,8 @@ def main(argv=None) -> int:
     course_dir = toolchain_paths.COURSES_DIR / course
     try:
         if reference_course.cannot_tell(course_dir):
-            print(f"❌ Plantoir cannot tell whether {course} is kept for reference —")
-            print(f"   {reference_course.why_cannot_tell(course_dir)}. Nothing was shared.")
+            for line in reference_course.cannot_tell_lines(course_dir, course, "Nothing was shared."):
+                print(line)
             print(f"{REFUSED_MARKER} {code_word(course)} referenceCourse", flush=True)
             return 1
         if reference_course.is_reference(course_dir):

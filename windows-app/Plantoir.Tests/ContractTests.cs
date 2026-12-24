@@ -87,9 +87,14 @@ public class ContractTests
         Assert.Equal(wording["editUndoCancelled"]!.ToString(), AssistWording.EditUndoCancelled("Undo {step}"));
         Assert.Equal(wording["editRedoCancelled"]!.ToString(), AssistWording.EditRedoCancelled("Redo {step}"));
 
+        // Ruling 132: hiding pages, and the section check when every link works.
+        Assert.Equal(wording["pageIsNowHidden"]!.ToString(), AssistWording.PagesAreNowHidden(1));
+        Assert.Equal(wording["pagesAreNowHidden"]!.ToString(), AssistWording.PagesAreNowHidden(3));
+        Assert.Equal(wording["everyLinkWorks"]!.ToString(), AssistWording.EveryLinkWorks);
+
         // Both said straight to a teacher now that "back up this course" and
         // "what does publishing mean?" are fixed phrasings, matched in code.
-        Assert.Equal(wording["backedUpCourse"]!.ToString(),
+        Assert.Equal(wording["backedUpCourse"]!.ToString().Replace("{when}", Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups("{course}_backup_2026-09-08_190000.zip").When),
                      AssistWording.BackedUpCourse("{course}", "{course}_backup_2026-09-08_190000.zip"));
         Assert.Equal(wording["publishingAlreadyExplained"]!.ToString(),
                      AssistWording.PublishingAlreadyExplained("{course}", "{section}"));
@@ -372,11 +377,11 @@ public class ContractTests
         Assert.Equal(wording["notANumberedClassPageForAMeeting"]!.ToString(), ClassChangeWording.NotANumberedClassPageForAMeeting("{page}"));
         Assert.Equal(wording["thePlaceForTheCopyIsStillTakenForAMeeting"]!.ToString(),
                      ClassChangeWording.ThePlaceForTheCopyIsStillTakenForAMeeting("{copy}", null));
-        Assert.Equal(wording["thePlaceForTheCopyIsStillTakenNamingTheBackupForAMeeting"]!.ToString(),
+        Assert.Equal(wording["thePlaceForTheCopyIsStillTakenNamingTheBackupForAMeeting"]!.ToString().Replace("{when}", Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups("{course}_backup_2026-09-08_190000.zip").When),
                      ClassChangeWording.ThePlaceForTheCopyIsStillTakenNamingTheBackupForAMeeting("{copy}", "{course}_backup_2026-09-08_190000.zip"));
         Assert.Equal(wording["theCopyCouldNotBeMadeHiddenForAMeeting"]!.ToString(),
                      ClassChangeWording.TheCopyCouldNotBeMadeHiddenForAMeeting("{page}", "{copy}", null));
-        Assert.Equal(wording["theCopyCouldNotBeMadeHiddenNamingTheBackupForAMeeting"]!.ToString(),
+        Assert.Equal(wording["theCopyCouldNotBeMadeHiddenNamingTheBackupForAMeeting"]!.ToString().Replace("{when}", Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups("{course}_backup_2026-09-08_190000.zip").When),
                      ClassChangeWording.TheCopyCouldNotBeMadeHiddenNamingTheBackupForAMeeting("{page}", "{copy}", "{course}_backup_2026-09-08_190000.zip"));
 
         // #1027: the Class Dates dialog's own sentences, with the generator's examples.
@@ -388,12 +393,12 @@ public class ContractTests
         Pair("classDatesNotWrittenAsDates", AssistWording.ClassDatesNotWrittenAsDates(new[] { "2026-13-01" }, "{course}", "{section}"),
              AssistWording.ClassDatesNotWrittenAsDatesForAMeeting(new[] { "2026-13-01" }, "{course}", "{section}"));
         Pair("classDatesOnFileUnreadable",
-             AssistWording.ClassDatesOnFileUnreadable(new[] { "the file is not readable JSON" }, "{course}", "{section}"),
-             AssistWording.ClassDatesOnFileUnreadableForAMeeting(new[] { "the file is not readable JSON" }, "{course}", "{section}"));
+             AssistWording.ClassDatesOnFileUnreadable("{course}", "{section}"),
+             AssistWording.ClassDatesOnFileUnreadableForAMeeting("{course}", "{section}"));
         Pair("classDatesTooFarFromToday", AssistWording.ClassDatesTooFarFromToday(new[] { "2569-09-08" }, "{course}", "{section}"),
              AssistWording.ClassDatesTooFarFromTodayForAMeeting(new[] { "2569-09-08" }, "{course}", "{section}"));
-        Pair("classDatesCouldNotBeSaved", AssistWording.ClassDatesCouldNotBeSaved("{course}", "{section}", "{reason}"),
-             AssistWording.ClassDatesCouldNotBeSavedForAMeeting("{course}", "{section}", "{reason}"));
+        Pair("classDatesCouldNotBeSaved", AssistWording.ClassDatesCouldNotBeSaved("{course}", "{section}"),
+             AssistWording.ClassDatesCouldNotBeSavedForAMeeting("{course}", "{section}"));
         Pair("classDatesAreRemembered", AssistWording.ClassDatesAreRemembered("{course}", "{section}"),
              AssistWording.ClassDatesAreRememberedForAMeeting("{course}", "{section}"));
         Pair("classDatesSetAside", AssistWording.ClassDatesSetAside("2569-09-08"), AssistWording.ClassDatesSetAsideForAMeeting("2569-09-08"));

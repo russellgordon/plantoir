@@ -66,7 +66,7 @@ final class EndedByItselfTests: XCTestCase {
         XCTAssertEqual(ended.first?.ending, .crashed(reportFileName: "Plantoir-2026-12-16-214000.ips"))
         XCTAssertEqual(ended.first?.isOffered, true)
         XCTAssertEqual(ended.first?.endedAt, moment("2026-12-16 21:40:00"))
-        XCTAssertEqual(ProblemReportPresenter.title(after: ended.first), "Plantoir quit unexpectedly")
+        XCTAssertEqual(ProblemReportPresenter.title(after: ended.first), "Plantoir quit unexpectedly.")
     }
 
     func testAForceQuitIsOfferedAsForcedToQuit() {
@@ -76,7 +76,7 @@ final class EndedByItselfTests: XCTestCase {
         XCTAssertEqual(ended.first?.ending, .forcedToQuit)
         XCTAssertEqual(ended.first?.isOffered, true)
         XCTAssertEqual(ended.first?.endedAt, moment("2026-12-16 21:39:00"))
-        XCTAssertEqual(ProblemReportPresenter.title(after: ended.first), "Plantoir was forced to quit")
+        XCTAssertEqual(ProblemReportPresenter.title(after: ended.first), "Plantoir was forced to quit.")
     }
 
     func testAQuitAnUpdateALogOutARestartAndAShutDownAreNeverOffered() {

@@ -3606,15 +3606,15 @@
     "wording": {
       "rule": "#1084, Round 31 (Russell, 2026-12-16, words approved by dialog). The first dialog: from Help > Report a Problem… it is titled helpTitle with the buttons saveReportButton and cancelButton; offered at launch after a crash it is titled quitUnexpectedlyTitle, after a Force Quit (End task on Windows) forcedToQuitTitle, its text opens with happenedParagraph and its buttons are saveReportButton and notNowButton. Both then say usualParagraphs. After the save, the second dialog stays until doneButton: savedTitle, savedText with the file name the teacher saved, the support address as a link, and the buttons doneButton and showInFinderButton (on Windows showInFileExplorerButton), which leaves the dialog open. Offered once the first window is up, never over a sheet.",
       "helpTitle": "Send a report about a problem",
-      "quitUnexpectedlyTitle": "Plantoir quit unexpectedly",
-      "forcedToQuitTitle": "Plantoir was forced to quit",
+      "quitUnexpectedlyTitle": "Plantoir quit unexpectedly.",
+      "forcedToQuitTitle": "Plantoir was forced to quit.",
       "happenedParagraph": "This happened on {date} at {time}. A report about it can help get the problem fixed.",
       "happenedExample": "This happened on December 16 at 9:40 PM. A report about it can help get the problem fixed.",
       "usualParagraphs": "This gathers what Plantoir did on the last few things you asked it to do, so somebody can see what went wrong.\n\nIt includes the messages Plantoir showed you while it worked, your course codes and section numbers, the names of your pages, and what kind of Mac this is. It leaves out what you have written on your pages, your sign-in details for Netlify or Cloudflare, and your name.\n\nSave the report first. Plantoir will then help you send it.",
       "saveReportButton": "Save Report…",
       "cancelButton": "Cancel",
       "notNowButton": "Not Now",
-      "savedTitle": "Your report is saved",
+      "savedTitle": "Your report is saved.",
       "savedText": "Click the address below to start an email to support. Then attach the report, “{fileName}”, and send the email.",
       "doneButton": "Done",
       "showInFinderButton": "Show in Finder",
@@ -5090,14 +5090,9 @@
   },
   "scheduledDeployCancellation": {
     "removingOne": {
-      "rule": "#987 (Russell, 2026-11-18): the verb for taking away a scheduled deploy is Remove, not cancel. The command (the menu bar's and a section's right-click menu) is menuItem; it asks question, with message (or messageWithoutTime) under it; its buttons are cancelButton, leading, which answers Escape and Command-Period, and removeButton, trailing. Neither is the default. Until #987 the command, the question and both of its buttons used the verb cancel, so the button that backed out and the button that went ahead said the same word. #1091 (Russell, Round 37 number 9 of 2026-12-12-RULINGS-pm, 2026-12-17, by dialog): the command no longer asks first, since Edit > Undo brings the schedule back: menuItem removes the section's scheduled deploy at once, as one Undo step (cancelScheduledDeploy), from the menu bar and from the right-click menu alike. On the Mac since Mac B (2026-12-17): every way a teacher removes a schedule is that step (the two doors of menuItem, and the assistants' cancel_scheduled_deploy, which never asked), so question, message, messageWithoutTime, cancelButton and removeButton are said nowhere. Windows still asks until its S6 (NamedGapLedger, the #1091 line); those five words leave this file then, and menuItem stays.",
+      "rule": "#987 (Russell, 2026-11-18): the verb for taking away a scheduled deploy is Remove, not cancel. The command (the menu bar's and a section's right-click menu) is menuItem. Until #987 the command, the question and both of its buttons used the verb cancel, so the button that backed out and the button that went ahead said the same word. #1091 (Russell, Round 37 number 9 of 2026-12-12-RULINGS-pm, 2026-12-17, by dialog): the command no longer asks first, since Edit > Undo brings the schedule back: menuItem removes the section's scheduled deploy at once, as one Undo step (cancelScheduledDeploy), from the menu bar and from the right-click menu alike. On the Mac since Mac B (2026-12-17): every way a teacher removes a schedule is that step (the two doors of menuItem, and the assistants' cancel_scheduled_deploy, which never asked), and on Windows since #949 S6b. The question's five words, said by neither app, left this file with ruling 211.F15 (2026-12-24); menuItem stays.",
       "words": {
-        "menuItem": "Remove Scheduled Deploy",
-        "question": "Remove the scheduled deploy?",
-        "message": "{course} Section {section} is set to deploy on its own at {time} on {day}. Removing it means it will not go out then, and the site stays as it is until you deploy it yourself.",
-        "messageWithoutTime": "This section will no longer deploy on its own.",
-        "cancelButton": "Cancel",
-        "removeButton": "Remove"
+        "menuItem": "Remove Scheduled Deploy"
       }
     },
     "note": "Which acts turn a scheduled deploy off without being asked, which deliberately turn none off, and how late is too late for one to still run. The MECHANISM is not shared and never was - launchd against Task Scheduler - but which act cancels what is a rule with inputs and outputs, it is true of both products, and on 2026-09-20 the two apps disagreed about it by accident rather than by decision: Windows cancels when a SECTION is removed and does not when a COURSE is (Plantoir.Core/Models/CourseArchiver.cs), and the mac did neither. That is exactly the quiet difference this folder exists to catch.",
@@ -5590,7 +5585,7 @@
       "removalFailedAfterTurningItOffOneSection": "{sections} of {course} will no longer deploy on its own — that was turned off first. Removing it then failed: {reason}",
       "removalFailedAfterTurningItOffSeveralSections": "{sections} of {course} will no longer deploy on their own — that was turned off first. Removing it then failed: {reason}",
       "settingTitle": "How late a scheduled deploy may still run",
-      "settingCaption": "A deploy set to happen on its own runs at the time you chose. If this Mac was off or asleep then, it runs the deploy the next time this computer wakes instead. This setting identifies how long after your chosen time the deploy is still worth doing. If your computer wakes after this time, Plantoir will cancel the scheduled deploy.",
+      "settingCaption": "A scheduled deploy runs at the time you chose. If this Mac was off or asleep then, the deploy runs when it next wakes, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
       "settingChoices": {
         "1": "1 day",
         "3": "3 days",
@@ -14445,7 +14440,7 @@
       "why": "Explains why the folder is still present in Obsidian after being removed in Course Settings, and that it is ignored during build. Written into existing index.md files by preflight; stripped during merge so it never ships."
     },
     "curriculumFolderBlockedByCoverageSetting": {
-      "reason": "The curriculum coverage map needs this folder to show your expectations. To remove it, turn off “Include the curriculum coverage map” in Settings first.",
+      "reason": "The curriculum coverage map needs this folder to show your expectations. To remove it, turn off “Include the curriculum coverage map” first.",
       "why": "Explains why the curriculum folder cannot be removed while the coverage map is enabled in Course Settings, naming the switch to turn off first."
     },
     "curriculumFolderBlockedByCurriculumPages": {
@@ -14457,11 +14452,11 @@
       "why": "Explains why the curriculum folder cannot be removed in the New Course Wizard while the coverage map is enabled, naming the switch to turn off first."
     },
     "lastGradedFolderBlocked": {
-      "reason": "At least one folder must count for marks while the curriculum coverage map is enabled. To remove or uncheck this folder, choose another graded folder under Marks first, or turn off “Include the curriculum coverage map”.",
+      "reason": "At least one folder must count for marks while the curriculum coverage map is turned on. To remove or untick this folder, tick another folder under Marks first, or turn off “Include the curriculum coverage map”.",
       "why": "Explains why the last graded folder cannot be removed or un-ticked in Course Settings while the coverage map is enabled, preventing an empty marks pool."
     },
     "lastGradedFolderBlockedWizard": {
-      "reason": "At least one folder must count for marks while the curriculum coverage map is enabled. To remove or uncheck this folder, choose another graded folder under Marks first, or turn off “Include the curriculum coverage map”.",
+      "reason": "At least one folder must count for marks while the curriculum coverage map is turned on. To remove or untick this folder, tick another folder under Marks first, or turn off “Include the curriculum coverage map”.",
       "why": "Explains why the last graded folder cannot be removed or un-ticked in the New Course Wizard while the coverage map is enabled, preventing an empty marks pool."
     },
     "classFolderBlocked": {
@@ -14476,7 +14471,7 @@
       "why": "Explains why the last per-section folder cannot be removed, ensuring each section has a folder for its lessons."
     },
     "sectionIndexFileBlocked": {
-      "reason": "Every section needs an index.md page for its home page. Without it, the section cannot be deployed.",
+      "reason": "Every section needs its front page. Without it, the section cannot be deployed.",
       "why": "Explains why index.md cannot be removed from per-section files."
     },
     "neededItemsAreGreyed": {
@@ -15599,7 +15594,7 @@
       "rowCaptionNumberedForAMeeting": "Meeting pages are named “{word} 1”, “{word} 2” and so on.",
       "renameLockedNumbered": "This course numbers its pages one after another, so its word was chosen when the course was made and cannot be renamed here.",
       "renameLockedNumberedWhy": "A numbered course (class_page_scheme \"numbered\" — a club's “Week 1”, #267) shows the word but its Rename… button is DISABLED, with this sentence under it. Russell, 2026-09-24: a club's settings are chosen in the wizard and are not switchable afterwards. The rename itself is not the danger — the renamer reads pages through the course's scheme, so “Week 3” would become “Meeting 3” — but a club's page word, class folder, front-page heading and assistant noun are one choice, and renaming one of the four afterwards leaves a course none of the settings describes. The caption says the numbered shape, never “{word} 1, Day 1”, which no page in such a course is called. Proposed from the mac 2026-09-24; Windows owes both sentences and the disabled button.",
-      "explanation": "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away. To change it back, rename it again; a backup of the whole course is saved first, as a last resort.",
+      "explanation": "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away.",
       "proseIsLeftAlone": "Pages and sentences that mention a unit by number, other than the class pages themselves, are left as they are.",
       "proseIsLeftAloneWhy": "The 2026-09-01 decision, restated for a course already in use: the payload rewrite that pours 'by the end of Unit 3' as 'by the end of Module 3' runs only over content Plantoir ships, never over a teacher's own writing, where 'Unit 3 of the textbook' would be a false positive nobody could undo. So a course poured as Unit and renamed to Module keeps its prose — around 574 payload files carry such a sentence — and a shared task called 'Unit 2 Test' keeps its name. Said in the sheet, because otherwise the first teacher who compares the two would report it as a defect.",
       "lookingOver": "Looking over the course’s pages…",
@@ -15611,9 +15606,9 @@
         "unchangedWhy": "Only the IDENTICAL word is unchanged. A change of capitalisation alone is a real rename — the configured spelling is what every new class page is written in, so a course whose word is 'module' would get a 'module 3, Day 1' next-class page beside 'Module 2, Day 9' — and it is safe because a page is MOVED, never copied and deleted, so a case-insensitive volume cannot lose one.",
         "pageInTheWay": "{code} Section {n} already has a page called “{name}”, so the pages cannot be renamed. Move or rename that page first.",
         "pageInTheWayWhy": "Refuses the WHOLE rename, not the one page. Skipping it would leave two numbering schemes in one section — 'Unit 2, Day 3' beside 'Module 2, Day 3' — which every feature that counts class pages would then read as two classes.",
-        "pageUnreadable": "“{name}” in {code} Section {n} could not be read, so nothing was renamed. If the course is kept in iCloud Drive, wait for it to finish downloading and try again.",
+        "pageUnreadable": "“{name}” in {code} Section {n} could not be read, so nothing was renamed. Wait for the working folder to finish syncing, then try again.",
         "pageUnreadableWhy": "Every planned page is read into memory BEFORE anything moves, and one that cannot be read refuses everything. Skipping it — the insertion planner's habit — would write unit_word: Module while that page still said Unit, recognised by nothing: the exact silent failure unit_word exists to prevent.",
-        "recordNotWritten": "Plantoir could not write its note of the rename under way ({reason}), so nothing was renamed. Check that the working folder can be written to, then try again.",
+        "recordNotWritten": "Nothing was renamed, because the working folder could not be written to. Check that it is available, then try again.",
         "recordNotWrittenWhy": "The note under courses/.internal/renames/ is written after the backup and before the first page moves, and a failure to write it is a refusal with its own sentence — a rename with no note cannot be recognised if it stops, and 'renamed 0 of 3 and could not rename Unit 1, Day 1' would blame a page nothing had touched. On the Mac no record is written since M0 (#899 u7-19, Round 25 number 2): the list's recovery settles a stopped rename, and that a rename is running is its CourseActivity claim (#899 u7-19b); a record an older version left is still read. Windows writes it until W0.",
         "busy": "{code} is previewing or deploying right now. Stop that first, then rename.",
         "busyWhy": "The same sentence shape restoring a backup uses, for the same reason: a build copies the course's pages, and copying half of a rename builds a site with two numbering schemes. Checked against the preview and deploy leases before anything is touched.",
@@ -18363,7 +18358,9 @@
       "settingsCanBePutBack": "Plantoir can put them back as they were.",
       "settingCouldNotBeChangedNote": "#899, Russell's ruling of 2026-11-26. Said ONLY when a Course Settings change whose step is the settings file alone stopped part way and Plantoir could not finish it at once by content (undo.rule.recovery): an alert, message settingCouldNotBeChanged, informative text settingCanBePutBack or settingsCanBePutBack, Not Now (cancel, Escape, leading) and Put It Back (the default, Return, trailing). Three callers today. Set School Year: {setting} 'school year', {value} the year as the picker labels it ('2026\u201327'), or the no-year group's title. Save Course Settings: {setting} the one setting changed when it is one a teacher can be offered by name ('course name') with a readable old value, and settingCanBePutBack with that value; otherwise {setting} 'course settings' and settingsCanBePutBack. Rename folder, when the rename moves no folder and relinks no page: {setting} 'folder name', {value} the folder's old name. A stopped change whose file holds the new value is closed as made and nothing is said. One whose file holds the old value or neither value is said as that change's own failure: Set School Year with couldNotSetSchoolYear; Save Course Settings with 'Could not save: The file couldn\u2019t be saved.'; Rename folder with '\u201c{old}\u201d was not renamed, and nothing was changed: \u2026'. Put It Back that fails is said the same way for Set School Year and Save Course Settings, and for Rename folder with renameFolderStoppedPartWay. Each caller leaves a trail line for the offer and for each answer. Never a file name or a kept copy.",
       "cannotTellHeadline": "Plantoir cannot tell whether {course} is kept for reference",
-      "cannotTellBecauseUnreadable": "its settings file could not be read",
+      "cannotTellBecauseUnreadable": "Plantoir could not read {course}’s settings, so it could not tell whether the course is kept for reference. Nothing was deployed. Open Course Settings and check them.",
+      "cannotTellBecauseUnreadableToChange": "Plantoir could not read {course}’s settings, so it could not tell whether the course is kept for reference. Open Course Settings and check them.",
+      "cannotTellBecauseUnreadableToShare": "Plantoir could not read {course}’s settings, so it could not tell whether the course is kept for reference. Nothing was shared. Open Course Settings and check them.",
       "cannotTellBecauseOddValue": "its settings say something other than true or false",
       "pagesAreLocked": "Plantoir keeps this course's pages locked, so they stay as they were.",
       "obsidianOpensThemForReading": "Obsidian opens them for reading. If you switch a page to editing and type, Obsidian will say it couldn\u2019t save, and the page stays as it was.",
@@ -18378,7 +18375,7 @@
       "setSchoolYearMenuItem": "Set School Year…",
       "rule": "{course} is the code a TEACHER reads - ICS3U, never the folder name. The register is calm: a teacher who kept a course for reference asked for this, so being told about it reads as a fact rather than a warning. No 'cannot', no 'error', no icon, and never a word about how it is done. Said by the app when an act that would change the course is not available; the sentence does NOT tell the teacher to copy anything. Plantoir DOES copy pages between courses since issue #207 - 'Copy a Page from This Course...', on this course's own row - and the sentence still does not mention it: it is a refusal about changing THIS course, and naming a different feature inside it is a non-sequitur. A page a teacher takes out BY HAND in Finder still arrives locked; the sentence that said so (\"A file you copy out of it stays locked until you untick Locked in Get Info.\") was RETIRED by Russell on 2026-09-22 - a hand copy is unlikely now that the copy feature exists and unlocks what it copies, and 'Get Info' without 'Finder' told a teacher nothing. If a sentence about the Finder ever returns, it names the Finder.",
       "machineryCheck": "No 'lock flag', 'immutable', 'permission', 'chflags', 'script' or 'container' in any sentence here. 'Locked' on its own is allowed: it is the word Finder and Get Info already use, and it is what a teacher sees on the file.",
-      "theCannotTellSentence": "Said by the LAUNCHERS only, as 'cannotTellHeadline - <one of the two reasons>. Nothing was deployed.' (It said 'Nothing was published.' until v1.4.4, #443.) Both launchers carry it as a constant and a test compares them against these keys, the same arrangement refusal.sentence has. app-rules.json -> failureExplanations turns it back into the teacher's sentence when a deploy set to happen on its own hits it, which is the population it exists for: that one runs with the app closed, and the app reads such a course as ORDINARY, so the teacher can schedule it and only the launcher will refuse.",
+      "theCannotTellSentence": "Said by the LAUNCHERS, in one of two ways. A settings file that cannot be read: cannotTellBecauseUnreadable, whole and on one line (ruling 211.25D, 2026-12-24); cannotTellBecauseUnreadableToShare when unit plans are shared (share_plan.py), and cannotTellBecauseUnreadableToChange when an assistant asks for a change (Windows' ReferenceWriteGate). A marker with an odd value: 'cannotTellHeadline - cannotTellBecauseOddValue. Nothing was deployed.' (It said 'Nothing was published.' until v1.4.4, #443.) Both launchers carry it as a constant and a test compares them against these keys, the same arrangement refusal.sentence has. app-rules.json -> failureExplanations turns it back into the teacher's sentence when a deploy set to happen on its own hits it, which is the population it exists for: that one runs with the app closed, and the app reads such a course as ORDINARY, so the teacher can schedule it and only the launcher will refuse.",
       "whyTheLaunchersStillSayPublished": "Russell's rule of 2026-10-03: DEPLOY (a site sent to Netlify, Cloudflare or a folder) and PUBLISH (a page marked so a deploy includes it) are each used only in their own sense in every sentence a teacher reads - in the app, the launchers and the contract's teacher-facing sentences. Developer-only text (case names, the trail's event keys, 'why' fields, code comments, docs quoting old output as history) deliberately still says publish where it did (inventory class D), so a search of the code finds both words. That replaced the reason this note used to give (that one launcher run saying both words for the same act would be worse than one old word). Since v1.4.4 (#443) NO launcher line says published for a deploy. The lines this note used to list as held back by a pin moved in one change across the contract, the mac app, deploy.sh and deploy.py: ' Nothing was deployed.' after a scheduled run's unanswerable question (test_deploy_sh_questions.py, test_deploy_non_interactive.py); the two reference-course refusals ending 'Nothing was deployed.' (app-rules.json failureExplanations, theCannotTellSentence above); 'Deploying <course> section <n> to a folder' and 'Not every page could be copied into the deploy folder' (app-rules.json failureExplanations, read by FailureExplainer); '...stops your deploys working...' (app-rules.json credentialRequests, CredentialRequest.swift); 'This deploy was set to happen on its own', 'so there is nothing to deploy', 'Deploy this section once from Plantoir' and 'Deployed: N file(s) updated.' The PUBLISHED_FOLDER= marker after that last line is parsed by both apps and never changes. deploy.ps1's twins, Windows' FailureExplainer.cs, CredentialRequests.cs and ReferenceRefusalTests moved under #441 in the same release (Windows v1.4.4), and scripts/test_deploy_words.py reads the Windows sources and deploy.ps1 for the old phrases since then. The key keeps its name: Windows' ReferenceCourseTests names it as a note, not a sentence."
     },
     "settingStoppedCasesNote": "#899, fix round one (2026-11-27). AUTHORED; edit as text. A Course Settings change (Set School Year here) whose one-file step stopped part way, judged at once by content with undo.rule.recovery's own check while the app runs. fileHolds is what the settings file holds once the swap stopped: theNewValue (the whole new year), theOldValue (the year before), aThirdValue (a year another program wrote), halfWritten (half the bytes, so the member cannot be read as JSON: neither value), unreadable (the file cannot be read now). said is what the teacher reads: nothing (saved, as any save), couldNotSetSchoolYear (the save's own failure sentence), settingCouldNotBeChanged (the Put It Back alert, settingCanBePutBack with the old value). leftInFlight: the step stays open for Put It Back or the next launch's recovery. undoOffers, when not left in flight: theChange (Undo takes the new year back), theStepBefore (the change is off the list, the older step stays), nothing (the list was cleared, the door's own rule for a file changed by hand). A file holding neither value is never offered Put It Back (it could not succeed) and is never written over.",
@@ -23036,7 +23033,7 @@
       "aPageInsideOneSectionsFolderIsNotCopied": "\u201c{page}\u201d belongs to one section's classes, so it was not copied.",
       "aPageInsideOneSectionsFolderIsNotCopiedForAMeeting": "\u201c{page}\u201d belongs to one section's meetings, so it was not copied.",
       "savingACopyFirst": "Saving a copy of {course} first…",
-      "theBackupTaken": "A copy of {course} from before this is saved as {named}.",
+      "theBackupTaken": "A copy of {course} from before this is saved as the backup of {course} made {when}.",
       "copiedInto": "Copied {pages} pages into {course}, in {folder}.",
       "willBringPicturesAndFiles": "Brings {count} pictures and files, {size}.",
       "picturesAlreadyThere": "{count} are already in this course and will be used as they are.",
@@ -28130,7 +28127,7 @@
       {"name": "the same stop, and the teacher restores", "door": {"fileInUseAtSwap": 1, "putBackFailsAt": 0}, "expect": "stoppedPartWay", "expectInDraft": 1, "then": "restoreCourse", "why": "Restore Course runs the existing whole-course restore from the backup Go made, with no second confirmation: Archived holds the course as it was, so it can be got back."},
       {"name": "the first page is held open, and nothing was written", "door": {"fileInUseAtSwap": 0}, "expect": "saveStopped", "expectInDraft": 0, "why": "A stop that changed nothing is not part way: no offer to restore, and Try Again (#1068)."}
     ],
-    "wordingNote": "Every sentence the app's sheet says, and the plan an outside assistant is shown. Placeholders: {course} {section} {first} (the first class's name) {noun} {nouns} (\"class\"/\"classes\", or \"meeting\"/\"meetings\" in a club) {page} {pages} (a number with its word: \"1 page\", \"12 pages\") {classes} (the same, with the noun) {links} (\"1 link\", \"3 links\") {name} (a page as named by pageName or pageNameInFolder) {folder} (the folder a page is in, within the course: its segments joined with \"/\", or the course code for a page at the top of the course folder) {reason} (one of the reason clauses) {moment} {backup} (a backup's file name) {code}. The mac pins StartOfYearWording to these key by key (StartOfYearPlannerTests); the two refusals only an outside assistant meets are AssistWording's, in assist-wording.json (startOfYearNeedsItsPlan, startOfYearPlanHasChanged, startOfYearNeedsABackup).",
+    "wordingNote": "Every sentence the app's sheet says, and the plan an outside assistant is shown. Placeholders: {course} {section} {first} (the first class's name) {noun} {nouns} (\"class\"/\"classes\", or \"meeting\"/\"meetings\" in a club) {page} {pages} (a number with its word: \"1 page\", \"12 pages\") {classes} (the same, with the noun) {links} (\"1 link\", \"3 links\") {name} (a page as named by pageName or pageNameInFolder) {folder} (the folder a page is in, within the course: its segments joined with \"/\", or the course code for a page at the top of the course folder) {reason} (one of the reason clauses) {moment} {when} (when the backup was made, as the Backups list shows it: ruling 211.23, 2026-12-24) {backup} (a backup's file name, in writeFailed) {code}. The mac pins StartOfYearWording to these key by key (StartOfYearPlannerTests); the two refusals only an outside assistant meets are AssistWording's, in assist-wording.json (startOfYearNeedsItsPlan, startOfYearPlanHasChanged, startOfYearNeedsABackup).",
     "wording": {
       "menuItem": "Get Ready for the Start of the Year…",
       "sheetTitle": "Get {course} Section {section} Ready for the Start of the Year",
@@ -28161,13 +28158,13 @@
       "wheel": "Getting ready for the start of the year",
       "nothingToDo": "There is nothing to do: every one of the {nouns} after “{first}” is already hidden, and so is every page only later {nouns} use.",
       "done": "Hidden: {pages}. Nothing has changed for students yet — that happens when you deploy.",
-      "takeThisBack": "To take this back, choose Edit > Undo. After that, the backup “{backup}” is the way back.",
+      "takeThisBack": "To take this back, choose Edit > Undo. After that, the backup of {course} made {when} is the way back.",
       "changedSinceShown": "The section changed after this list was made, so nothing was changed. This is the list as it stands now.",
       "deployUnderWay": "{course} is being deployed right now, so nothing was changed. Try again once the deploy has finished.",
       "backupFailed": "Plantoir could not save a copy of {course} first, so nothing was changed.",
       "writeFailed": "Plantoir could not finish hiding the pages. The backup “{backup}” holds the course as it was before you pressed the button.",
       "stoppedPartWay": "Plantoir stopped part way through putting the pages into draft, so Section {section} of {course} now has some pages in draft and some as they were.",
-      "restoreOffer": "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup “{backup}”. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.",
+      "restoreOffer": "Restore Course puts {course} back as it was before you pressed Hide These Pages, from the backup of {course} made {when}. The course as it is now moves to Archived, at the bottom of the sidebar, so nothing is lost.",
       "leaveAsItIsButton": "Leave As It Is",
       "restoreCourseButton": "Restore Course",
       "noFirstClass": "{course} Section {section} has no numbered {noun} yet, so there is no first {noun} to keep. Nothing was changed."
@@ -29665,8 +29662,8 @@
       "problemCouldNotSave": "{service} accepted this token, but it could not be saved on this {machine}.\n\nThe {machine}’s {passwordStore}, where passwords are kept, may be locked.\n\nRestart the {machine}, then add the token again.",
       "problemAccountNotValid": "The Cloudflare Account ID in Settings is not a whole ID, so the token was not checked or saved. Correct the Account ID first.",
       "problemNotAnswered": "Plantoir could not check that token just now, so nothing was changed. Try again.",
-      "unreachableTitle": "That token cannot reach {count} of your class websites",
-      "unreachableTitleOne": "That token cannot reach one of your class websites",
+      "unreachableTitle": "That token cannot reach {count} of your class websites.",
+      "unreachableTitleOne": "That token cannot reach one of your class websites.",
       "unreachableMessage": "A deploy with it would make a new website at a new address.",
        "websiteLabel": "Website",
        "websitesLabel": "Websites",
@@ -29674,8 +29671,8 @@
        "linksValue": "Would stop working",
        "causeLabel": "Likely cause",
        "unreachableCause": "The token belongs to another {service} account",
-       "sitesNotCheckedTitle": "Plantoir could not check {count} of your class websites",
-       "sitesNotCheckedTitleOne": "Plantoir could not check one of your class websites",
+       "sitesNotCheckedTitle": "Plantoir could not check {count} of your class websites.",
+       "sitesNotCheckedTitleOne": "Plantoir could not check one of your class websites.",
        "sitesNotCheckedMessage": "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address.",
        "sitesNotCheckedCause": "{service} is slow, or not answering properly just now",
        "whatToDoLabel": "What to do",
@@ -33004,7 +33001,7 @@
     "cap": 10,
     "titleRule": "Each entry is titled with the folder's own name. When two entries share a name, each of THOSE is titled '<name> — <the folder it is in>', Xcode-style, so the two can be told apart; when that still collides (two folders of one name in two folders of one name), as much more of the path as tells them apart, joined with '/' ('Courses — A/2025').",
     "wording": {
-      "title": "“{folder}” could not be opened",
+      "title": "“{folder}” could not be opened.",
       "gone": "It can’t be found — if you moved it, choose it again with File ▸ Open Working Folder… from its new place.",
       "inTrash": "It is in the Trash — put it back and choose it again, or choose another folder.",
       "driveNotConnected": "It is on a drive that isn’t connected — connect the drive, then choose it again.",
@@ -38040,7 +38037,8 @@
       "notLiveFrame": "a video, a PDF or another web page in a frame",
       "notLivePicture": "a picture from another website",
       "notLiveOther": "something from another website",
-      "notLiveCapped": "{count} page(s) with code students run take their input in a box before Run on this Cloudflare website, which can be set up for only so many pages - publishing to Netlify lets every page ask as the program runs"
+      "notLiveCapped": "{count} pages with code students run take their input in a box before Run on this Cloudflare website, which can be set up for only so many pages - publishing to Netlify lets every page ask as the program runs",
+      "notLiveCappedOne": "1 page with code students run takes its input in a box before Run on this Cloudflare website, which can be set up for only so many pages - publishing to Netlify lets every page ask as the program runs"
     },
     "swift": {
       "rule": "#493, v1.8.0. A ```swift run block is compiled AHEAD OF TIME to a small WebAssembly program, and the student runs that program: Swift has no interpreter a browser can carry, so the code is read-only and the input box is what a student changes (Path A of the Phase 0 report on #493: Embedded Swift per block, with an automatic fall back to the full standard library). Three steps, in three places. PLAN, by the launcher through the main container, before the build: scripts/swift_blocks.py reads every page of the course that opts in (generously: hidden pages and other sections too) and writes each block the cache does not hold into a job folder of this run's own. COMPILE, only when there are jobs, in a SECOND image the launcher builds the first time it is needed (contracts/toolchain.json -> swiftImage; `teaching-quartz-swift:src-<hash of support/swift>`), one container per preview with no network (support/swift/compile.py). PREPARE, in the build, every build: each block's program is copied into the site and every block without one is said (siteHealth -> swiftCouldNotBePrepared, and a `plantoir: error:` line). The build never compiles (it runs in the main container, which cannot start another) and is never stopped by a block that does not compile (#493 ruling Q1: the preview must open so the teacher can fix it). Scheduled publishes run the same launcher, so they compile too (ruling Q4); deploy.py's own rebuild for a different web address (rebuild_for_production) runs inside the container and uses the cache only - a block it finds no program for ships not ready, said the same way.",
@@ -44323,7 +44321,7 @@
       "wholeSection": "Whole section",
       "wholeCourse": "Whole course",
       "intro": "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when a build no longer finds it.",
-      "fixedInTheSource": "Fixed in the source — preview or deploy this section to update it.",
+      "fixedInTheSource": "Fixed on the page — preview or deploy this section to update it.",
       "bandOne": "A new problem in {course} Section {section}.",
       "bandSeveral": "{count} new problems in {course} Section {section}.",
       "show": "Show",
@@ -46933,12 +46931,17 @@
           {
             "shared": 9,
             "heldBack": 3,
-            "sentence": "9 document(s) will be shared and 3 held back."
+            "sentence": "9 documents will be shared and 3 held back."
+          },
+          {
+            "shared": 1,
+            "heldBack": 2,
+            "sentence": "1 document will be shared and 2 held back."
           },
           {
             "shared": 0,
             "heldBack": 0,
-            "sentence": "0 document(s) will be shared and 0 held back."
+            "sentence": "0 documents will be shared and 0 held back."
           }
         ]
       },
@@ -46969,7 +46972,8 @@
         "noteOpenKey": "Answer key, open to anyone with the address",
         "noteCannotShare": "Plantoir shares PDFs, text files, pages and pictures, not files of this kind. Save it as a PDF to share it.",
         "ownFilesLine": "The plan's own pages, pictures, stylesheets and fonts ({n} files) always go and are not listed here.",
-        "shareCounts": "{shared} document(s) will be shared and {heldBack} held back.",
+        "shareCounts": "{shared} documents will be shared and {heldBack} held back.",
+        "shareCountsOne": "1 document will be shared and {heldBack} held back.",
         "emptyTable": "(none)"
       },
       "openShareLists": {
@@ -46982,7 +46986,8 @@
         "question": "Share these files with anyone who has the address? [y/N]: ",
         "questionProtected": "Share these files with anyone who has the address and the password? [y/N]: ",
         "nonInteractive": "Sharing as the lists say, because nobody is here to look at them.",
-        "keysHeldBackUnattended": "{n} answer key(s) were held back, because nobody is here to look at the lists and these plans have no password. To send them anyway, share again with --send-answer-keys-openly.",
+        "keysHeldBackUnattended": "{n} answer keys were held back, because nobody is here to look at the lists and these plans have no password. To send them anyway, share again with --send-answer-keys-openly.",
+        "keysHeldBackUnattendedOne": "1 answer key was held back, because nobody is here to look at the lists and these plans have no password. To send it anyway, share again with --send-answer-keys-openly.",
         "declined": "Nothing was shared.",
         "markers": {
           "begin": "PLANTOIR_PLAN_LISTS_BEGIN:",
@@ -48195,7 +48200,21 @@
               "passwordRowLabel"
             ],
             "documentsRow": "6 shared, 0 held back",
-            "answerKeysRow": "Includes 2 answer key(s)"
+            "answerKeysRow": "Includes 2 answer keys"
+          },
+          {
+            "name": "one key in Shared",
+            "shared": 6,
+            "heldBack": 0,
+            "keysInShared": 1,
+            "rows": [
+              "crawlerRowLabel",
+              "documentsRowLabel",
+              "answerKeysRowLabel",
+              "passwordRowLabel"
+            ],
+            "documentsRow": "6 shared, 0 held back",
+            "answerKeysRow": "Includes 1 answer key"
           }
         ]
       },
@@ -48544,7 +48563,8 @@
         "withPassword": "Shared with a username and password.",
         "openToAnyone": "Open to anyone with the address.",
         "lastShared": "Last shared {when}.",
-        "answerKeysLeftOut": "{n} answer key(s) left out. Protect the plans with a password, or tick Include Answer Keys, to share them.",
+        "answerKeysLeftOut": "{n} answer keys left out. Protect the plans with a password, or tick Include Answer Keys, to share them.",
+        "answerKeysLeftOutOne": "1 answer key left out. Protect the plans with a password, or tick Include Answer Keys, to share it.",
         "crawlerWarningTitle": "Share without a password?",
         "crawlerWarningMessage": "Anyone with the address can open these plans.",
         "crawlerRowLabel": "Search engines and AI crawlers",
@@ -48552,7 +48572,8 @@
         "documentsRowLabel": "Documents",
         "documentsRowValue": "{shared} shared, {heldBack} held back",
         "answerKeysRowLabel": "Answer keys",
-        "answerKeysRowValue": "Includes {n} answer key(s)",
+        "answerKeysRowValue": "Includes {n} answer keys",
+        "answerKeysRowValueOne": "Includes 1 answer key",
         "passwordRowLabel": "To require a password",
         "passwordRowValue": "Choose Protect with a Username and Password",
         "shareAnyway": "Share Without a Password",
@@ -48606,7 +48627,8 @@
         "newPasswordNotInUse": "The new password is not in use yet: people who open the address are still asked for the old one until these plans are shared again."
       },
       "refusals": {
-        "checkFound": "These plans were not shared, because {n} thing(s) in them need fixing first.",
+        "checkFound": "These plans were not shared, because {n} things in them need fixing first.",
+        "checkFoundOne": "These plans were not shared, because 1 thing in them needs fixing first.",
         "tooLarge": "These plans were not shared, because a file in them is larger than the 25 MB Cloudflare Pages takes.",
         "noPassword": "These plans were not shared, because no username and password were given for them.",
         "notProtectedYet": "These plans were sent, but Plantoir could not confirm that the address asks for the password, so they are not shown as protected and may be open to anyone with the address. Share Again in a minute.",
@@ -49699,7 +49721,7 @@
       "notDeployedYet": "Nothing has been deployed to this section’s folder yet. Deploy it first.",
       "folderNotFound": "Plantoir can’t find this section’s deploy folder. If it’s on a drive, connect the drive, or deploy again.",
       "stoppedFolderGone": "Your deployed folder is no longer where it was, so Plantoir stopped showing it.",
-      "couldNotOpenTitle": "Your Deployed Folder Could Not Be Opened",
+      "couldNotOpenTitle": "Your deployed folder could not be opened.",
       "couldNotOpen": "Plantoir could not show this folder in your web browser. Try again, or restart your computer if it happens again.",
       "renderNote": "Opened straight from the folder, its pages won’t work. Click Open in Browser to see them working.",
       "dismissButton": "Dismiss",
@@ -61685,7 +61707,7 @@
       "undoObsidianHoldTitle": "{course} is open in Obsidian.",
       "undoObsidianHoldUndoButton": "Close Obsidian and Undo",
       "undoObsidianHoldRedoButton": "Close Obsidian and Redo",
-      "renameCourseObsidianDidNotCloseTitle": "Obsidian didn’t close",
+      "renameCourseObsidianDidNotCloseTitle": "Obsidian didn’t close.",
       "undoRenameCourseObsidianDidNotClose": "Plantoir did not undo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
       "redoRenameCourseObsidianDidNotClose": "Plantoir did not redo Rename Course, because Obsidian is still open. Close Obsidian, then choose Edit > Redo again.",
       "undoNewCourseObsidianDidNotClose": "Plantoir did not undo New Course, because Obsidian is still open. Close Obsidian, then choose Edit > Undo again.",
@@ -62101,9 +62123,9 @@
       { "id": "couldNotRestore", "says": "Could not restore", "couldBeLost": null, "critical": false },
       { "id": "couldNotRemove", "says": "Could not remove, or Obsidian did not close", "couldBeLost": null, "critical": false },
       { "id": "scheduledDeployNotChanged", "says": "Could not change the scheduled deploy", "couldBeLost": null, "critical": false },
-      { "id": "claudeDidNotOpen", "says": "Claude didn’t open", "couldBeLost": null, "critical": false },
-      { "id": "codexDidNotOpen", "says": "Codex didn’t open", "couldBeLost": null, "critical": false },
-      { "id": "copilotDidNotOpen", "says": "GitHub Copilot didn’t open", "couldBeLost": null, "critical": false },
+      { "id": "claudeDidNotOpen", "says": "Claude didn’t open.", "couldBeLost": null, "critical": false },
+      { "id": "codexDidNotOpen", "says": "Codex didn’t open.", "couldBeLost": null, "critical": false },
+      { "id": "copilotDidNotOpen", "says": "GitHub Copilot didn’t open.", "couldBeLost": null, "critical": false },
       { "id": "reviseWithCannotStart", "says": "Why Revise With cannot start on this course, from the sidebar", "couldBeLost": null, "critical": false },
       { "id": "sectionNotAdded", "says": "Could not add a section", "couldBeLost": null, "critical": false },
       { "id": "closeObsidianAndRename", "says": "course-management.json renamingWhileOpenInObsidian.wording.title", "couldBeLost": null, "critical": false },

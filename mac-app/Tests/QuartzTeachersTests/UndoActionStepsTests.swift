@@ -1308,7 +1308,7 @@ final class UndoActionStepsTests: XCTestCase {
 
     /// Class dates left part way (an edit raced the swap and the put-back
     /// failed) are in the file, so they are said as remembered, naming where
-    /// what the file held is kept, never "NOT remembered" (the third review
+    /// what the file held is kept, never "could not be saved" (the third review
     /// of U3a, LOW 2). MUST FAIL with the error wrapped into
     /// `Problem.couldNotWrite`.
     func testClassDatesLeftPartWayAreSaidAsRemembered() throws {

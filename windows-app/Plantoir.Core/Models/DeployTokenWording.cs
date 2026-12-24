@@ -55,8 +55,8 @@ public static class DeployTokenWording
     public const string ProblemCouldNotSave = "{service} accepted this token, but it could not be saved on this {machine}.\n\nThe {machine}’s {passwordStore}, where passwords are kept, may be locked.\n\nRestart the {machine}, then add the token again.";
     public const string ProblemAccountNotValid = "The Cloudflare Account ID in Settings is not a whole ID, so the token was not checked or saved. Correct the Account ID first.";
     public const string ProblemNotAnswered = "Plantoir could not check that token just now, so nothing was changed. Try again.";
-    public const string UnreachableTitle = "That token cannot reach {count} of your class websites";
-    public const string UnreachableTitleOne = "That token cannot reach one of your class websites";
+    public const string UnreachableTitle = "That token cannot reach {count} of your class websites.";
+    public const string UnreachableTitleOne = "That token cannot reach one of your class websites.";
     public const string UnreachableMessage = "A deploy with it would make a new website at a new address.";
     public const string WebsiteLabel = "Website";
     public const string WebsitesLabel = "Websites";
@@ -64,8 +64,8 @@ public static class DeployTokenWording
     public const string LinksValue = "Would stop working";
     public const string CauseLabel = "Likely cause";
     public const string UnreachableCause = "The token belongs to another {service} account";
-    public const string SitesNotCheckedTitle = "Plantoir could not check {count} of your class websites";
-    public const string SitesNotCheckedTitleOne = "Plantoir could not check one of your class websites";
+    public const string SitesNotCheckedTitle = "Plantoir could not check {count} of your class websites.";
+    public const string SitesNotCheckedTitleOne = "Plantoir could not check one of your class websites.";
     public const string SitesNotCheckedMessage = "{service} accepted the token. If it belongs to a different {service} account, a deploy with it would make a new website at a new address.";
     public const string SitesNotCheckedCause = "{service} is slow, or not answering properly just now";
     public const string WhatToDoLabel = "What to do";

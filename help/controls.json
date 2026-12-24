@@ -3689,12 +3689,12 @@
    }
   },
   "problemReportSavedTitle": {
-   "label": "Your report is saved",
+   "label": "Your report is saved.",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.savedTitle"
    },
    "windows": {
-    "label": "Your report is saved",
+    "label": "Your report is saved.",
     "say": "shared-rules#problemReportDialog.wording.savedTitle",
     "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }
@@ -3722,23 +3722,23 @@
    }
   },
   "problemReportQuitUnexpectedlyTitle": {
-   "label": "Plantoir quit unexpectedly",
+   "label": "Plantoir quit unexpectedly.",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.quitUnexpectedlyTitle"
    },
    "windows": {
-    "label": "Plantoir quit unexpectedly",
+    "label": "Plantoir quit unexpectedly.",
     "say": "shared-rules#problemReportDialog.wording.quitUnexpectedlyTitle",
     "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }
   },
   "problemReportForcedToQuitTitle": {
-   "label": "Plantoir was forced to quit",
+   "label": "Plantoir was forced to quit.",
    "mac": {
     "say": "shared-rules#problemReportDialog.wording.forcedToQuitTitle"
    },
    "windows": {
-    "label": "Plantoir was forced to quit",
+    "label": "Plantoir was forced to quit.",
     "say": "shared-rules#problemReportDialog.wording.forcedToQuitTitle",
     "file": "windows-app/Plantoir.Core/Scripting/ReportOffer.cs"
    }

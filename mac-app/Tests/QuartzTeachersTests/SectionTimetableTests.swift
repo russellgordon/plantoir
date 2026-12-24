@@ -121,8 +121,13 @@ final class SectionTimetableTests: XCTestCase {
         try handWritten.write(to: fileURL, atomically: true, encoding: .utf8)
 
         XCTAssertThrowsError(try SectionTimetableStore.read(forSection: 1, in: course)) { error in
-            XCTAssertTrue(error.localizedDescription.contains("Thursday"))
-            XCTAssertTrue(error.localizedDescription.contains("half-trusted"))
+            XCTAssertEqual(
+                error.localizedDescription, AssistWording.classDatesOnFileUnreadable(place: "\(course.code) Section 1")
+            )
+            guard case SectionTimetableStore.Problem.halfRemembered(_, _, ["“Thursday”"]) = error else {
+                XCTFail("the entry that could not be read is kept with the problem: \(error)")
+                return
+            }
         }
     }
 

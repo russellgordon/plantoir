@@ -451,10 +451,11 @@ final class TheWordsApprovedOn1217Tests: XCTestCase {
     /// the section's menu and quitting.
     func testGetReadysFinishedSheetPointsAtEditUndo() {
         XCTAssertEqual(
-            StartOfYearWording.takeThisBack(backup: "TST1O 2026-12-17 09.00.zip"),
-            "To take this back, choose Edit > Undo. After that, the backup “\(BackupItem.nameAsShown("TST1O 2026-12-17 09.00.zip"))” is the way back."
+            StartOfYearWording.takeThisBack(backup: "TST1O_backup_2026-12-17_090000.zip"),
+            "To take this back, choose Edit > Undo. After that, the backup of TST1O made "
+                + "\(SharedMediaWording.shownInBackups("TST1O_backup_2026-12-17_090000.zip").when) is the way back."
         )
-        XCTAssertTrue(StartOfYearWording.takeThisBack(backup: "x.zip").hasPrefix("To take this back, choose Edit > Undo. After that, the backup “"))
+        XCTAssertTrue(StartOfYearWording.takeThisBack(backup: "x.zip").hasPrefix("To take this back, choose Edit > Undo. After that, the backup of "))
     }
 
     /// The four steps that wait for Obsidian say their own names (Round 33

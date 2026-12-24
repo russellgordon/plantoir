@@ -39,7 +39,7 @@ public static class SectionProblemsWording
     public const string WholeSection = "Whole section";
     public const string WholeCourse = "Whole course";
     public const string Intro = "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when a build no longer finds it.";
-    public const string FixedInTheSource = "Fixed in the source — preview or deploy this section to update it.";
+    public const string FixedInTheSource = "Fixed on the page — preview or deploy this section to update it.";
 
     // ---- The band (#991)
 

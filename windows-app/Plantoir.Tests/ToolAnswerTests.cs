@@ -170,7 +170,7 @@ public class ToolAnswerTests : IDisposable
         var answer = await tools.UnpublishPages("ICS3U", 1, progress: new Progress<ProgressNotificationValue>(), cancellation: default,
             pages: new[] { "Unit 1, Day 1", "Unit 1, Day 2" });
 
-        Assert.Equal("Unpublished 2 pages.", answer.Summary());
+        Assert.Equal("2 pages are now hidden.", answer.Summary());
     }
 
     /// <summary>

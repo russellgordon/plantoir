@@ -128,9 +128,8 @@ enum SectionTimetableStore {
         case cannotBeClassDates(String, Int, [String])
         case couldNotWrite(String, Int, String)
         /// Not written because the Undo list is held by another change to the
-        /// course (#899 u7-22, Round 18). The sheet says the ruled two
-        /// paragraphs (`SectionScheduleSheet.sentence(for:noun:)`); anything
-        /// else reads it as `couldNotWrite`, the assistant included.
+        /// course (#899 u7-22, Round 18): the ruled two paragraphs, for the
+        /// sheet and the assistant alike.
         case refusedForAnotherChange(String, Int, String, listIsBusy: Bool)
         /// The dates went in, but what the file held just before could not
         /// be put back over them after a check, so it is kept beside it
@@ -155,19 +154,18 @@ enum SectionTimetableStore {
                     offenders: SectionTimetableStore.list(offenders), count: offenders.count,
                     place: "\(code) Section \(number)", noun: noun
                 )
-            case .halfRemembered(let code, let number, let offenders):
-                return AssistWording.classDatesOnFileUnreadable(
-                    offenders: SectionTimetableStore.list(offenders), count: offenders.count,
-                    place: "\(code) Section \(number)", noun: noun
-                )
+            case .halfRemembered(let code, let number, _):
+                return AssistWording.classDatesOnFileUnreadable(place: "\(code) Section \(number)", noun: noun)
             case .cannotBeClassDates(let code, let number, let offenders):
                 return AssistWording.classDatesTooFarFromToday(
                     offenders: SectionTimetableStore.list(offenders), count: offenders.count,
                     place: "\(code) Section \(number)", noun: noun
                 )
-            case .couldNotWrite(let code, let number, let reason), .refusedForAnotherChange(let code, let number, let reason, _):
-                return AssistWording.classDatesCouldNotBeSaved(
-                    place: "\(code) Section \(number)", reason: reason, noun: noun
+            case .couldNotWrite(let code, let number, _):
+                return AssistWording.classDatesCouldNotBeSaved(place: "\(code) Section \(number)", noun: noun)
+            case .refusedForAnotherChange(let code, let number, _, let listIsBusy):
+                return RefusedForAnotherChange.said(
+                    RefusedForAnotherChange.timetable(section: number, course: code, listIsBusy: listIsBusy)
                 )
             case .savedWithWhatItHeldKept(let code, let number, let keptOriginals):
                 return Problem.rememberedTitle(code, number, noun: noun) + " " + Problem.keptMessage(keptOriginals)
@@ -504,7 +502,7 @@ enum SectionTimetableStore {
         if case JournaledStepError.leftPartWay(let refusal, let fileName, let keptOriginals) = error {
             // The dates went in and what the file held could not be put
             // back over them: carried through as it is, so every caller says
-            // what is true, never "NOT remembered" (the third review of U3a,
+            // what is true, never "could not be saved" (the third review of U3a,
             // LOW 2). The assistant says it as part way
             // (`saidWhenTheStepStopped`); the sheet as remembered
             // (`Problem.savedWithWhatItHeldKept`).
@@ -516,6 +514,12 @@ enum SectionTimetableStore {
                 listIsBusy: RefusedForAnotherChange.listIsBusy(error)
             )
         }
+        // The sentence says what to do; the computer's own report goes in the
+        // activity record (ruling 211.25A).
+        ActivityTrail.note(
+            .actionMetAnError, "the class dates could not be saved: \(error.localizedDescription)",
+            course: plan.courseCode, section: plan.sectionNumber
+        )
         return Problem.couldNotWrite(plan.courseCode, plan.sectionNumber, error.localizedDescription)
     }
 

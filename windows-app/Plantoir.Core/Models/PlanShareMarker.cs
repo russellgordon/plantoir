@@ -317,7 +317,8 @@ public static partial class PlanSharing
                 .Replace("{shared}", Written(shared)).Replace("{heldBack}", Written(heldBack))),
         };
         if (keysInShared > 0)
-            rows.Add(new(PlanSharingWording.AnswerKeysRowLabel, PlanSharingWording.AnswerKeysRowValue.Replace("{n}", Written(keysInShared))));
+            rows.Add(new(PlanSharingWording.AnswerKeysRowLabel, (keysInShared == 1 ? PlanSharingWording.AnswerKeysRowValueOne
+                : PlanSharingWording.AnswerKeysRowValue).Replace("{n}", Written(keysInShared))));
         rows.Add(new(PlanSharingWording.PasswordRowLabel, PlanSharingWording.PasswordRowValue));
         return new FactsQuestion(PlanSharingWording.CrawlerWarningTitle, PlanSharingWording.CrawlerWarningMessage, rows,
                                  PlanSharingWording.ShareAnyway, StopQuestionWording.CancelButton);

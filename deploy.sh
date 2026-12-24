@@ -1879,8 +1879,7 @@ REFERENCE_COURSE_REFUSAL="is kept for reference, so it is never deployed. Deploy
 _course_config="courses/${COURSE_CODE}/course_config.json"
 if [[ -f "$_course_config" ]]; then
   if ! _config_text="$(cat "$_course_config" 2>/dev/null)"; then
-    echo "❌ Plantoir cannot tell whether $COURSE_CODE is kept for reference —"
-    echo "   its settings file could not be read. Nothing was deployed."
+    echo "❌ Plantoir could not read ${COURSE_CODE}’s settings, so it could not tell whether the course is kept for reference. Nothing was deployed. Open Course Settings and check them."
     exit 1
   fi
   # ONE LINE, because `grep` works a line at a time and `[[:space:]]` cannot

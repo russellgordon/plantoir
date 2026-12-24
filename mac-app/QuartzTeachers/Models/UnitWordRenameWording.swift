@@ -20,7 +20,7 @@ nonisolated enum UnitWordRenameWording {
     static let renameButton: String = "Rename…"
 
     static let explanation: String =
-        "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away. To change it back, rename it again; a backup of the whole course is saved first, as a last resort."
+        "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away."
 
     /// The one thing a teacher would otherwise report as a defect: a page
     /// called "Unit 2 Test", or a sentence saying "by the end of Unit 3",
@@ -101,8 +101,8 @@ nonisolated enum UnitWordRenameWording {
     /// tried — a rename with no note is one that cannot be recognised if it
     /// stops. Its own sentence, because "renamed 0 of 3 and could not rename
     /// Unit 1, Day 1" would blame a page nothing had touched.
-    static func problemRecordNotWritten(reason: String) -> String {
-        return "Plantoir could not write its note of the rename under way (\(reason)), so nothing was renamed. Check that the working folder can be written to, then try again."
+    static func problemRecordNotWritten() -> String {
+        return "Nothing was renamed, because the working folder could not be written to. Check that it is available, then try again."
     }
 
     /// Links the rename could not follow because their page could not be
@@ -120,7 +120,7 @@ nonisolated enum UnitWordRenameWording {
     }
 
     static func problemPageUnreadable(courseCode: String, sectionNumber: Int, name: String) -> String {
-        return "“\(name)” in \(courseCode) Section \(sectionNumber) could not be read, so nothing was renamed. If the course is kept in iCloud Drive, wait for it to finish downloading and try again."
+        return "“\(name)” in \(courseCode) Section \(sectionNumber) could not be read, so nothing was renamed. Wait for the working folder to finish syncing, then try again."
     }
 
     /// The same shape as restoring a backup uses, because it is the same

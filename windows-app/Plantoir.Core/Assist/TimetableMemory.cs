@@ -260,7 +260,14 @@ public sealed class TimetableMemory
             return TimetableWriteOutcome.NotSavedForAnotherChange(Plantoir.Core.Undo.RefusedForAnotherChange.Said(
                 Plantoir.Core.Undo.RefusedForAnotherChange.Timetable(sectionNumber, courseCode, another.ListIsBusy)));
         }
-        catch { return TimetableWriteOutcome.NotSaved; }
+        // The sentence says what to do; the computer's own report goes in the
+        // activity record (ruling 211.25A).
+        catch (Exception error)
+        {
+            ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, "the class dates could not be saved: " + error.Message,
+                               courseCode, sectionNumber);
+            return TimetableWriteOutcome.NotSaved;
+        }
     }
 
     /// <summary>

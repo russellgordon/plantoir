@@ -312,7 +312,7 @@ class ThreeReadersAgree(unittest.TestCase):
             ])
             said = (result.stdout + result.stderr).decode("utf-8", "replace")
             refused = "is kept for reference, so it is never deployed" in said \
-                or "cannot tell whether" in said.lower()
+                or "cannot tell whether" in said.lower() or "could not tell whether" in said.lower()
             self.assertEqual(
                 refused, expect == "refused",
                 "%s: deploy.sh disagrees with the contract. It said: %s" % (name, said)
@@ -384,11 +384,17 @@ class TheSentence(unittest.TestCase):
             self.assertIn(headline_start, text, launcher)
             self.assertIn(headline_end, text, launcher)
             self.assertIn(wording["cannotTellBecauseOddValue"], text, launcher)
-            self.assertIn(wording["cannotTellBecauseUnreadable"], text, launcher)
+            unreadable = wording["cannotTellBecauseUnreadable"]
+            if launcher == "deploy.sh":
+                unreadable = unreadable.replace("{course}", "${COURSE_CODE}")
+            else:
+                # PowerShell 5.1 garbles a literal curly apostrophe (#490).
+                unreadable = unreadable.replace("{course}’s", "{0}{1}s")
+            self.assertIn(unreadable, text, launcher)
 
     def test_the_python_says_which_reason(self):
-        # deploy.py printed "its settings file could not be read" for every
-        # cause, including a file that opened perfectly well and said `1`.
+        # A file that cannot be read, and one that opened perfectly well and
+        # says `1`, are two reasons, each said truly (ruling 211.25D).
         wording = _rules()["wording"]
         folder = Path(self.tmp) / "WHY"
         folder.mkdir()
@@ -396,15 +402,19 @@ class TheSentence(unittest.TestCase):
             '{"course_code": "WHY", "kept_for_reference": 1}', encoding="utf-8"
         )
         self.assertEqual(
-            reference_course.why_cannot_tell(folder), wording["cannotTellBecauseOddValue"]
+            reference_course.cannot_tell_lines(folder, "WHY", "Nothing was deployed."),
+            ["❌ " + wording["cannotTellHeadline"].replace("{course}", "WHY") + " —",
+             "   " + wording["cannotTellBecauseOddValue"] + ". Nothing was deployed."],
         )
         (folder / "course_config.json").chmod(0o000)
         self.addCleanup((folder / "course_config.json").chmod, 0o644)
         if not os.access(str(folder / "course_config.json"), os.R_OK):
-            self.assertEqual(
-                reference_course.why_cannot_tell(folder),
-                wording["cannotTellBecauseUnreadable"]
-            )
+            for key, nothing in (("cannotTellBecauseUnreadable", "Nothing was deployed."),
+                                 ("cannotTellBecauseUnreadableToShare", "Nothing was shared.")):
+                self.assertEqual(
+                    reference_course.cannot_tell_lines(folder, "WHY", nothing),
+                    ["❌ " + wording[key].replace("{course}", "WHY")],
+                )
 
     def test_both_launchers_carry_the_same_sentence(self):
         # The launchers cannot read the contract: the host-side check runs
@@ -499,7 +509,9 @@ class TheLauncherRefusesBeforePublishing(unittest.TestCase):
         result = _run_launcher(folder, ["ICS3U-2025", "1", "--image", "no-such-image"])
         said = (result.stdout + result.stderr).decode("utf-8", "replace")
         self.assertEqual(result.returncode, 1, said)
-        self.assertIn("cannot tell whether", said.lower(), said)
+        self.assertIn(
+            _rules()["wording"]["cannotTellBecauseUnreadable"].replace("{course}", "ICS3U-2025"), said, said
+        )
 
 
 class DeployPyRefusesFirst(unittest.TestCase):

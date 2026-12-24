@@ -133,6 +133,17 @@ public static class UnitWordRenamer
     public static UnitWordRenameOutcome Rename(UnitWordRenamePlan plan, Course course, string coursesDirectory) =>
         Rename(plan, course, coursesDirectory, null, null);
 
+    /// <summary>
+    /// The rename refused because its record could not be read or written
+    /// (ruling 211.25E): the teacher reads what to do, and the computer's own
+    /// report goes in the activity record.
+    /// </summary>
+    private static UnitWordRenameProblem RecordNotWritten(string courseCode, string report)
+    {
+        ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, courseCode + " · the word for a unit was not renamed: " + report);
+        return new UnitWordRenameProblem(UnitWordRenameWording.ProblemRecordNotWritten, 0, 0, false);
+    }
+
     /// <summary>The whole rename on a course: read, back up, write the record, ONE step, clear the record.</summary>
     /// <remarks>
     /// <para>#899 Win-17 (the mac's U4d-3): nothing is written until ONE step
@@ -166,12 +177,12 @@ public static class UnitWordRenamer
         try { earlierRecord = ReadRecordBytes(facts.DirectoryPath); }
         catch (FileRefusedException error)
         {
-            throw new UnitWordRenameProblem(UnitWordRenameWording.ProblemRecordNotWritten(HeldFiles.SystemWords(error)), 0, 0, false);
+            throw RecordNotWritten(course.Code, HeldFiles.SystemWords(error));
         }
         try { RecordRenameStarting(plan.From, plan.To, facts.DirectoryPath); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw new UnitWordRenameProblem(UnitWordRenameWording.ProblemRecordNotWritten(error.Message), 0, 0, false);
+            throw RecordNotWritten(course.Code, error.Message);
         }
 
         var step = new UndoActionStep(new UndoStepMaker("sheet", RenameUnitWordActionKey),

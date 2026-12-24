@@ -100,7 +100,7 @@ public class StartOfYearRestoreOfferUiTests
 
         Assert.Equal(1, DialogsOnScreen(app));
         string stopped = StartOfYearWording.Fill(StartOfYearWording.StoppedPartWay, ("section", "1"), ("course", Code));
-        string restore = StartOfYearWording.Fill(StartOfYearWording.RestoreOffer, ("course", Code), ("backup", backupName));
+        string restore = StartOfYearWording.Fill(StartOfYearWording.RestoreOffer, ("course", Code), ("when", backupName));
         var first = offer.FindFirstDescendant(cf => cf.ByName(stopped));
         var second = offer.FindFirstDescendant(cf => cf.ByName(restore));
         Assert.True(first is not null, "the offer does not say stoppedPartWay");

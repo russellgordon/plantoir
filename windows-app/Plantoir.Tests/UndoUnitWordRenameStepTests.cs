@@ -267,7 +267,7 @@ public sealed class UndoUnitWordRenameStepTests : IDisposable
         using (HeldFiles.PausingWith(_ => { }))
             refused = Assert.Throws<UnitWordRenameProblem>(() => UnitWordRenamer.Rename(plan, course, CoursesFolder, list, list.Door()));
 
-        Assert.Equal(UnitWordRenameWording.ProblemRecordNotWritten(HeldFiles.SystemWords(new FileInUseException("x"))), refused.Message);
+        Assert.Equal(UnitWordRenameWording.ProblemRecordNotWritten, refused.Message);
         Assert.False(refused.ChangedTheCourse);
         Assert.Equal(earlier, File.ReadAllBytes(RecordFile));
         Assert.True(File.Exists(OldDayOne));
