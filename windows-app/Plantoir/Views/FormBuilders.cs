@@ -261,7 +261,8 @@ public static class FormBuilders
             var menu = new MenuFlyout();
             if (onRenameRequested is not null)
             {
-                var rename = new MenuFlyoutItem { Text = "Rename…" };
+                // The key is the lists' own, below; the menu shows it (ruling 222.10).
+                var rename = new MenuFlyoutItem { Text = "Rename…", KeyboardAcceleratorTextOverride = "F2" };
                 AutomationProperties.SetAutomationId(rename, $"rowMenuRename:{title}:{display}");
                 rename.Click += (_, _) => onRenameRequested(item);
                 menu.Items.Add(rename);
@@ -417,6 +418,29 @@ public static class FormBuilders
         var addFlyout = new Flyout { Content = addPanel };
         addButton.Flyout = addFlyout;
         addFlyout.Opened += (_, _) => { field.Text = ""; field.Focus(FocusState.Programmatic); };
+
+        // F2 renames the selected folder, and does nothing where there is none
+        // to rename: a list of files, an empty list, no row selected (ruling
+        // 222.10). It is spent every time, or the Course menu's F2 would open
+        // Rename for the whole COURSE. On its way DOWN: Microsoft's order of
+        // events puts PreviewKeyDown before every keyboard accelerator, and one
+        // that is handled stops them. On the whole panel, so + and − are in it too.
+        panel.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.F2) return;
+            args.Handled = true;
+            if (onRenameRequested is null || !list.IsEnabled) return;
+            // A key held down asks once; the + flyout has the keyboard to itself.
+            if (args.KeyStatus.WasKeyDown || addFlyout.IsOpen) return;
+            if (Selected() is not { } item || DialogGate.Holds(list.XamlRoot, "F2")) return;
+            onRenameRequested(item);
+        };
+        // The + flyout is drawn outside the panel: F2 on its field or its Add
+        // button renames neither the folder nor the course.
+        addPanel.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == Windows.System.VirtualKey.F2) args.Handled = true;
+        };
 
         void Add()
         {

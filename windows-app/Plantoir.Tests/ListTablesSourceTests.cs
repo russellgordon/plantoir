@@ -49,6 +49,43 @@ public class ListTablesSourceTests
         Assert.Contains("if (at is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return;", source);
     }
 
+    /// <summary>
+    /// Ruling 222.10: in these lists F2 renames the selected folder or does
+    /// nothing. It is marked handled BEFORE anything is asked, in every list
+    /// the one builder makes, or the Course menu's F2 renames the course.
+    /// </summary>
+    [Fact]
+    public void F2IsSpentInEveryListAndRenamesOnlyTheSelectedFolder()
+    {
+        string source = FormBuilders().Replace("\r\n", "\n");
+        int start = source.IndexOf("        panel.PreviewKeyDown += (_, args) =>\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the lists do not see F2 on its way down");
+        string handler = source[start..source.IndexOf("\n        };", start, StringComparison.Ordinal)];
+        Assert.StartsWith("        panel.PreviewKeyDown += (_, args) =>\n        {\n"
+                          + "            if (args.Key != Windows.System.VirtualKey.F2) return;\n"
+                          + "            args.Handled = true;\n", handler);
+        Assert.Contains("if (onRenameRequested is null || !list.IsEnabled) return;", handler);
+        Assert.Contains("if (args.KeyStatus.WasKeyDown || addFlyout.IsOpen) return;", handler);
+        Assert.Contains("if (Selected() is not { } item || DialogGate.Holds(list.XamlRoot, \"F2\")) return;", handler);
+        Assert.EndsWith("            onRenameRequested(item);", handler);
+        // Hooked for every list, not only where renaming is offered.
+        Assert.DoesNotContain("if (onRenameRequested is not null) panel.PreviewKeyDown", source);
+        Assert.Contains("addPanel.PreviewKeyDown += (_, args) =>\n        {\n"
+                        + "            if (args.Key == Windows.System.VirtualKey.F2) args.Handled = true;\n        };", source);
+    }
+
+    /// <summary>The folder's menu shows F2, as text only: a real accelerator there would be a second F2 in the window. Elsewhere F2 stays the Course menu's.</summary>
+    [Fact]
+    public void TheFoldersMenuShowsF2AndTheCourseMenuKeepsIt()
+    {
+        string source = FormBuilders();
+        Assert.Contains("new MenuFlyoutItem { Text = \"Rename…\", KeyboardAcceleratorTextOverride = \"F2\" };", source);
+        Assert.DoesNotContain("KeyboardAccelerators.Add(", source);
+        string menus = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "MainWindow.Menus.cs"));
+        Assert.Contains("rename.KeyboardAccelerators.Add(_courseRenameKey);", menus);
+    }
+
     /// <summary>A removal asks nothing; a row that became needed says nothing and is drawn again (specialNames.neededItemsAreGreyed).</summary>
     [Fact]
     public void ARemovalAsksNothingAndANeededRowSaysNothing()

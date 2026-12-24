@@ -7430,6 +7430,18 @@ and records `removal blocked`. A disabled list ignores both keys, asked in the h
 `FormBuilders.SidebarVisibilityTable`, de-duplicated by exact name. Unproven on
 screen: `ListTablesUiTests`, `MarksPoolRemovalUiTests` (now select-then-−).
 
+**F2 in these lists renames the selected folder, or does nothing** (ruling
+222.10, 2026-12-24). F2 is the Course menu's key and works from anywhere in the
+window, so with a folder selected it opened Rename for the whole course. The
+builder's panel now hears F2 in `PreviewKeyDown` and marks it handled in EVERY
+list, before it asks anything: the lists of files, an empty list and no row
+selected included. `PreviewKeyDown` and not `KeyDown`, because Microsoft's
+"Keyboard accelerators" page puts it before any accelerator. The + flyout is
+drawn outside the panel and spends F2 itself. The row's menu shows the key as
+text (`KeyboardAcceleratorTextOverride`), never as a second accelerator.
+Everywhere else F2 is as ruling 213.8 left it. Pinned by `ListTablesSourceTests`;
+in the window by `FolderListF2UiTests`.
+
 ### The front page's class line, and today's class (#274, #406)
 
 `SectionIndex.Repointed(text, Pointer)` replaces `WithMostRecent`: the line is

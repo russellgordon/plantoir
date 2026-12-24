@@ -1,0 +1,31 @@
+# 222-C: F2 renames the selected folder (ruling 222.10)
+
+Written, not built. Branch `fix/win-f2-renames-the-folder`, from `int/74-fifteenth-window` at 879e1af7b.
+
+## Premise check
+
+- `FormBuilders.StringListEditor` is at 194, as the work file says; the four lists are `CourseSettingsView.xaml.cs` 1514 to 1536, folders with a rename and files without. Holds.
+- F2 is the Course menu's (`MainWindow.Menus.cs` 119, 121), and `Invoke` gives way only to a text box. Holds: with a folder's row chosen it renamed the course.
+- Not already so. No sentence was needed: the menu shows "F2" beside "Rename…", as ruled.
+
+## The trap: does a handled key stop an accelerator?
+
+Microsoft, "Keyboard accelerators", read live on 2026-12-24: "The preview input events are fired before any other events. If you don't handle these events, the accelerator for the element that has the focus is fired, followed by the KeyDown event." For `KeyDown` the page gives an order and no such plain sentence. So the key is taken in `PreviewKeyDown`. An accelerator on the list was not used: unscoped, it would answer F2 from the whole window.
+
+## What changed
+
+- `Views/FormBuilders.cs` only: F2 on the panel (list, + and −), F2 on the + flyout, "F2" in the row's menu. `MainWindow.Menus.cs`, `SidebarPane.xaml.cs` and the contract are not touched.
+- The New Course wizard uses the same builder with no rename: F2 does nothing there, as before.
+
+## For the clerk
+
+- Build the app, Plantoir.Tests and Plantoir.UiTests.
+- `ListTablesSourceTests`, `SidebarRowInTheListTests`, `AcceleratorDialogGateTests`, `HarnessSourceRuleTests`.
+- In the window, once `issue/1139-real-presses` is in: `FolderListF2UiTests`, `MarksPoolRemovalUiTests`, `ListTablesUiTests`. It uses only helpers both trees have, so it builds on either.
+- Must-fail rows: `vm-tools/guest/222-c-mustfail.json` (6).
+
+## Set aside
+
+- F2 while a row's own menu, or the note behind its info button, is open: both are drawn outside the panel, so the Course menu's F2 may still answer.
+- F2 in the tick lists of Course Settings (Marks, Sidebar Visibility): not lists of this builder, left as they are.
+- Help's `course-folders.md` ("Rename a folder") does not mention F2: a line for the Help writer, its words for the owner.
