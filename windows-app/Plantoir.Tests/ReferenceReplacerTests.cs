@@ -427,7 +427,8 @@ public sealed class ReferenceReplacerTests : IDisposable
     private static List<string> PathsIn(JsonNode? list)
     {
         var paths = new List<string>();
-        foreach (JsonNode? path in list?.AsArray() ?? []) paths.Add(path!.ToString());
+        if (list is null) return paths;
+        foreach (JsonNode? path in list.AsArray()) paths.Add(path!.ToString());
         return paths;
     }
 

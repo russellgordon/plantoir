@@ -71,7 +71,7 @@ public static class ReferenceCopier
     private static Exception GivenUp(Exception problem, string shownFrom, string folderName)
     {
         string sentence = problem is NotMade or ReferenceReplacer.NotReplaced ? problem.Message : ReferenceCourse.CopyCouldNotBeMade(problem.Message);
-        ActivityTrail.Note(ActivityTrail.Event.CourseCouldNotBeKeptForReference, FailureTrailLine(shownFrom, folderName, problem is ReferenceReplacer.NotReplaced not ? not.ForTheTrail : sentence));
+        ActivityTrail.Note(ActivityTrail.Event.CourseCouldNotBeKeptForReference, FailureTrailLine(shownFrom, folderName, (problem as ReferenceReplacer.NotReplaced)?.ForTheTrail ?? sentence));
         return problem is NotMade ? problem : new NotMade(sentence);
     }
 
