@@ -12,6 +12,9 @@ namespace Plantoir.Core.Models;
 /// <summary>What the share bar or its dialog asked for (<c>deployArguments.planShareCases</c>).</summary>
 public enum PlanShareChoice { ShareOpen, ShareProtected, ShareAgain, AddPassword, ChangePassword, RemovePassword, Stop }
 
+/// <summary>What a run of the unit plans' launcher was started to do (<c>quittingWhileWorkIsUnderWay.whileUnitPlansAreShared</c>).</summary>
+public enum PlanWork { Sharing, ChangingPassword, Stopping }
+
 /// <summary>What the share bar shows for one school year (<c>unitPlanning.share.barCases</c>).</summary>
 public enum PlanShareBar { NotShared, NotPutBack, Stopping, StopNotChecked, StillOpen, Unfinished, Protected, Open }
 
@@ -33,6 +36,20 @@ public static class PlanSharing
 {
     /// <summary>The course's folder of website records.</summary>
     public const string MarkerFolderName = ".cloudflare_sites";
+
+    /// <summary>
+    /// The section a share's work is recorded under. No section is numbered 0,
+    /// so the course reads as busy and no section's own deploy is refused by it.
+    /// </summary>
+    public const int LeaseSection = 0;
+
+    /// <summary>What a choice does, for the quit question and for Cancel.</summary>
+    public static PlanWork WorkOf(PlanShareChoice choice) => choice switch
+    {
+        PlanShareChoice.Stop => PlanWork.Stopping,
+        PlanShareChoice.ChangePassword => PlanWork.ChangingPassword,
+        _ => PlanWork.Sharing,
+    };
 
     /// <summary>What <c>deploy.ps1</c> is asked for one choice. Never a username or a password.</summary>
     public static IReadOnlyList<string> Arguments(
@@ -205,7 +222,8 @@ public sealed record PlanShareBefore(PlanSharePhase Phase, bool WasCancelled, bo
 /// One share, Stop Sharing or Change Password while it runs, and what Cancel
 /// may still do about it (the mac's <c>PlanShareRunner</c>, the rule only).
 /// It is told each console line and reads the year's record itself; it starts
-/// and ends nothing. Used from one thread, the window's.
+/// and ends nothing. Told from one thread, the window's, and read from any: the
+/// updater asks what is under way on a thread of its own.
 /// </summary>
 public sealed class PlanShareProgress
 {
@@ -214,7 +232,9 @@ public sealed class PlanShareProgress
 
     private readonly PlanShareChoice _choice;
     private readonly Func<PlanSharePhase?> _phaseInTheFile;
-    private readonly List<PlanShareStep> _steps = new();
+    // A new array for each step, never one changed in place.
+    private volatile PlanShareStep[] _steps = Array.Empty<PlanShareStep>();
+    private volatile bool _isPuttingBack;
 
     public PlanShareProgress(PlanShareChoice choice, Func<PlanSharePhase?> phaseInTheFile)
     {
@@ -228,18 +248,18 @@ public sealed class PlanShareProgress
     }
 
     /// <summary>Set by the caller once its Cancel has started <c>--put-back</c>.</summary>
-    public bool IsPuttingBack { get; set; }
+    public bool IsPuttingBack { get => _isPuttingBack; set => _isPuttingBack = value; }
 
     public IReadOnlyList<PlanShareStep> Steps => _steps;
 
-    private bool IsAShare => _choice is not (PlanShareChoice.Stop or PlanShareChoice.ChangePassword);
+    private bool IsAShare => PlanSharing.WorkOf(_choice) == PlanWork.Sharing;
 
     /// <summary>Notes a console line; true when it was a step's, which the console leaves out.</summary>
     public bool Note(string line)
     {
         if (!line.StartsWith(StepPrefix, StringComparison.Ordinal)) return false;
         string[] words = line[StepPrefix.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (words.Length == 2 && StepNamed(words[1]) is { } step) _steps.Add(step);
+        if (words.Length == 2 && StepNamed(words[1]) is { } step) _steps = _steps.Append(step).ToArray();
         return true;
     }
 

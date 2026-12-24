@@ -669,7 +669,6 @@ internal static class NamedGapLedger
         // barCases and planPutBackCases are read since 2026-12-24.
         Owed(StoppedShareRules, 824, V200, Reason824,
              "interruptionCases", "watchedAddresses", "lookAgain", "courseRowMark", "stillOpenSheet"),
-        Owed(QuitKindsNotRecordedHere, 824, V200, Reason824, "shares", "passwordChanges", "stops"),
 
         // ---- step 0: shared-rules.json → deployWhileItsSectionDeploys, and
         // the launcher runner's rows: none held open. #828's fifteen

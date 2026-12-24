@@ -1,0 +1,496 @@
+using System.ComponentModel;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Core.Scripting;
+
+/// <summary>The course and school year a share of unit plans is for, and where it runs.</summary>
+public sealed record PlanShareWork(string WorkingFolder, string CourseCode, string CourseFolder, int Year, string CloudflareAccountID = "")
+{
+    public PlanShareWork(string workingFolder, Course course, int year, string cloudflareAccountID)
+        : this(workingFolder, course.Code, course.DirectoryPath, year, cloudflareAccountID)
+    {
+    }
+}
+
+/// <summary>What stopping a run has come to (the mac's <c>PlanShareRunner.Stopping</c>, #992).</summary>
+public enum PlanShareStopping
+{
+    /// <summary>It is not being stopped.</summary>
+    No,
+    /// <summary>Cancel was pressed, or the app is quitting: the launcher and all it started are ending.</summary>
+    EndingTheRun,
+    /// <summary>Everything is being put back as it was.</summary>
+    PuttingBack,
+    /// <summary>It could not be put back yet.</summary>
+    NotPutBack,
+}
+
+/// <summary>How a run ended, once nothing more follows it.</summary>
+public enum PlanShareEnding
+{
+    /// <summary>It did what it was started to do, also when a Cancel came too late to meet it.</summary>
+    Finished,
+    /// <summary>Cancelled before anything was changed: nothing ran after it.</summary>
+    NothingChanged,
+    /// <summary>Everything is as it was before.</summary>
+    PutBack,
+    /// <summary>The putting back met a share or a Stop Sharing past its point of no return, and finished it.</summary>
+    FinishedInstead,
+    /// <summary>The share is still to be put back: a later try does it.</summary>
+    NotPutBack,
+    /// <summary>Past its point of no return and not finished: a later try, or the next opening, finishes it.</summary>
+    LeftToFinish,
+    /// <summary>It failed, and nothing of it is left to put back.</summary>
+    Failed,
+    /// <summary>The launcher never started.</summary>
+    CouldNotStart,
+}
+
+/// <summary>
+/// Runs one share, Stop Sharing or Change Password of a course's unit plans:
+/// <c>deploy.ps1 &lt;CODE&gt; --plans …</c> (#824, the mac's
+/// <c>PlanShareRunner</c>). The course is held under <c>build</c> and
+/// <c>publish</c> leases from the click until nothing more follows, however
+/// that comes about.
+/// </summary>
+/// <remarks>
+/// <para><b>What follows a run that did not succeed</b> (#992, #1153,
+/// <c>unitPlanning.share.stopPutsBack</c>). Its whole process tree is ended
+/// (<see cref="LauncherTree"/>) and only then <c>--put-back</c> starts, a
+/// launcher of its own, which relies on nothing the stopped run did on its way
+/// out. That is so after Cancel, at Quit Anyway, and when something else ended
+/// the launcher. A share that failed by itself has put itself back, so nothing
+/// runs a second time after it.</para>
+///
+/// <para><b>Threading.</b> Started, cancelled and settled on the window's
+/// thread, whose context the runner is made with. <see cref="IsPastTakingBack"/>
+/// may be asked from any thread.</para>
+/// </remarks>
+public sealed class PlanShareRunner : INotifyPropertyChanged
+{
+    // MARK: - Stored properties
+
+    public const string LauncherName = "deploy.ps1";
+
+    // The launcher's last line of each kind of run (unitPlanning.share.markers).
+    private const string SharedPrefix = "PLANTOIR_PLAN_SHARED:";
+    private const string StoppedPrefix = "PLANTOIR_PLAN_STOPPED:";
+    private const string PasswordSavedPrefix = "PLANTOIR_PLAN_PASSWORD_SAVED:";
+
+    private static readonly object s_gate = new();
+    private static readonly List<PlanShareRunner> s_sharesUnderWay = new();
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>The console's runner, the same for every run started here.</summary>
+    public ScriptRunner Runner { get; }
+
+    /// <summary>What the current or last run was for; null before the first.</summary>
+    public PlanShareWork? Work { get; private set; }
+
+    /// <summary>What the current or last run was.</summary>
+    public PlanShareChoice Choice { get; private set; } = PlanShareChoice.ShareOpen;
+
+    /// <summary>How the last run ended; null while one is under way.</summary>
+    public PlanShareEnding? Ending { get; private set; }
+
+    /// <summary>The last start did not begin because the course was in use: <c>unitPlanning.share.words.courseBusy</c>.</summary>
+    public bool CourseWasBusy { get; private set; }
+
+    private PlanShareStopping _stopping = PlanShareStopping.No;
+
+    // Read from any thread (IsPastTakingBack), and replaced whole for each run.
+    private volatile PlanShareProgress _progress = new(PlanShareChoice.ShareOpen, () => null);
+
+    /// <summary>The course's leases and its place on the app's own record, while a run is under way.</summary>
+    private readonly List<IDisposable> _held = new();
+
+    /// <summary>The year's record as it was when the run started: one still like it is an earlier share's.</summary>
+    private string? _recordAtTheStart;
+
+    private bool _wasCancelled;
+    private bool _saidItFinished;
+    private bool _isPuttingBack;
+    private bool _putsBackACancel;
+    private bool _isForAQuit;
+    private bool _beginsAgainForTheQuit;
+    private Task _settled = Task.CompletedTask;
+
+    // MARK: - Computed properties
+
+    public PlanShareStopping Stopping
+    {
+        get => _stopping;
+        private set
+        {
+            if (_stopping == value) return;
+            _stopping = value;
+            Notify(nameof(Stopping));
+            Notify(nameof(CancelIsGrey));
+        }
+    }
+
+    /// <summary>From the click until nothing more follows, a putting back included.</summary>
+    public bool IsUnderWay => _held.Count > 0;
+
+    /// <summary>How far the run has got (<c>stopPutsBack.steps</c>).</summary>
+    public IReadOnlyList<PlanShareStep> Steps => _progress.Steps;
+
+    /// <summary>
+    /// Whether it can no longer be taken back, by the printed step or by the
+    /// record on disk, which says so first. A quit leaves it to the next opening.
+    /// </summary>
+    public bool IsPastTakingBack => _progress.IsPastTakingBack;
+
+    /// <summary>Whether Cancel is grey.</summary>
+    public bool CancelIsGrey => Stopping is PlanShareStopping.EndingTheRun or PlanShareStopping.PuttingBack || _progress.CancelIsGrey;
+
+    /// <summary>Done once nothing more follows the last start; never fails because a run did.</summary>
+    public Task Settled => _settled;
+
+    private bool IsAShare => PlanSharing.WorkOf(Choice) == PlanWork.Sharing;
+
+    private PlanSharePhase? PhaseInTheRecord =>
+        Work is { } work ? PlanShareBefore.Read(work.CourseFolder, work.Year)?.Phase : null;
+
+    /// <summary>Whether the year's record is this run's own: not the one that was there when it started.</summary>
+    private bool TheRecordIsThisRuns => RecordText() is { } now && now != _recordAtTheStart;
+
+    /// <summary>
+    /// Whether the run did its work. After a Cancel an exit code of 0 is not
+    /// enough: Windows PowerShell gives it too when Control-C ends it (#962),
+    /// so the launcher must have printed its last line as well.
+    /// </summary>
+    private bool TheRunFinished => Runner.LastExitCode == 0 && (!_wasCancelled || _saidItFinished);
+
+    /// <summary>A Stop Sharing or a Change Password cancelled before the launcher had handed it over.</summary>
+    private bool NothingWasChanged =>
+        _wasCancelled && !IsAShare && !_progress.Steps.Contains(PlanShareStep.HandedOver) && !TheRecordIsThisRuns;
+
+    /// <summary>A quit does not wait for a share to be finished, which can take over a minute.</summary>
+    private bool IsLeftForTheNextOpening => _isForAQuit && PhaseInTheRecord == PlanSharePhase.Closing;
+
+    // MARK: - Initializer
+
+    public PlanShareRunner(SynchronizationContext? uiContext = null)
+    {
+        Runner = new ScriptRunner(uiContext) { HoldsItsTree = true };
+        Runner.EachLine = NoteALine;
+    }
+
+    // MARK: - Functions
+
+    /// <summary>
+    /// Starts a share, a Stop Sharing or a Change Password. False when it could
+    /// not: <see cref="CourseWasBusy"/>, or the launcher's own
+    /// <see cref="ScriptRunner.LaunchProblem"/>.
+    /// </summary>
+    public bool Start(PlanShareWork work, PlanShareChoice choice, bool includeAnswerKeys)
+    {
+        if (!TakeTheCourse(work, choice)) return false;
+        _putsBackACancel = false;
+        return RunToTheEnd(() => StartTheLauncher(
+            PlanSharing.Arguments(work.CourseCode, choice, includeAnswerKeys, work.Year, work.CloudflareAccountID), isAPuttingBack: false));
+    }
+
+    /// <summary>
+    /// Puts a share stopped earlier back, or finishes one past its point of no
+    /// return: Try Again in the interface, and each later try
+    /// (<see cref="PlanShareLaterTries"/>). False when it could not start.
+    /// </summary>
+    public bool PutBack(PlanShareWork work)
+    {
+        if (!TakeTheCourse(work, IsAShare ? Choice : PlanShareChoice.ShareAgain)) return false;
+        _putsBackACancel = PlanShareBefore.Read(work.CourseFolder, work.Year)?.WasCancelled ?? false;
+        return RunToTheEnd(StartThePuttingBack);
+    }
+
+    /// <summary>
+    /// Cancel, pressed and confirmed. Nothing happens once Cancel is grey: the
+    /// question may have been open while the share was proved.
+    /// </summary>
+    public void Cancel()
+    {
+        if (!Runner.IsRunning || CancelIsGrey) return;
+        EndTheRun();
+    }
+
+    /// <summary>
+    /// Whether Quit Anyway has a share to put back before the app goes
+    /// (<c>whileUnitPlansAreShared.whatEachLeaves</c>). Windows ending the
+    /// session is never held up: the next opening does it.
+    /// </summary>
+    public static bool AQuitPutsSomethingBack(QuitConfirmation.Reason reason)
+    {
+        if (reason == QuitConfirmation.Reason.TheSystemIsEnding) return false;
+        foreach (PlanShareRunner share in SharesUnderWay())
+        {
+            if (!share.IsPastTakingBack) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Quit Anyway: every share under way is ended and put back, all at once,
+    /// before the app goes. One that cannot be is left for the next opening.
+    /// </summary>
+    public static Task PutBackEveryShareForAQuit()
+    {
+        var puttingBack = new List<Task>();
+        foreach (PlanShareRunner share in SharesUnderWay()) puttingBack.Add(share.PutBackForAQuit());
+        return Task.WhenAll(puttingBack);
+    }
+
+    /// <summary>One share's part of a quit. What is being put back already is begun again without its wait for the address.</summary>
+    private async Task PutBackForAQuit()
+    {
+        _isForAQuit = true;
+        if (IsPastTakingBack) return;
+        if (Runner.IsRunning && Stopping == PlanShareStopping.No)
+        {
+            EndTheRun();
+        }
+        else if (Runner.IsRunning && Stopping == PlanShareStopping.PuttingBack)
+        {
+            _beginsAgainForTheQuit = true;
+            EndTheRun();
+        }
+        await _settled;
+    }
+
+    private static List<PlanShareRunner> SharesUnderWay()
+    {
+        lock (s_gate) return s_sharesUnderWay.ToList();
+    }
+
+    /// <summary>
+    /// Control-C first, so the launcher can delete the file that holds the
+    /// plans' password, then the whole tree when it has not gone in two
+    /// seconds. Whatever the launcher leaves behind is ended either way before
+    /// the run is over (<see cref="ScriptRunner.HoldsItsTree"/>).
+    /// </summary>
+    private void EndTheRun()
+    {
+        _wasCancelled = true;
+        Stopping = PlanShareStopping.EndingTheRun;
+        _ = Runner.CancelByUser();
+    }
+
+    // ---- The course ------------------------------------------------------
+
+    /// <summary>Holds the course for this run's work; false, holding nothing, when something else has it.</summary>
+    private bool TakeTheCourse(PlanShareWork work, PlanShareChoice choice)
+    {
+        CourseWasBusy = false;
+        if (IsUnderWay || Runner.IsRunning || QuitGoingAhead.Shared.HasGoneAhead) return false;
+        PlanWork kind = PlanSharing.WorkOf(choice);
+        try
+        {
+            if (CourseActivity.BeginPlanWork(work.WorkingFolder, work.CourseCode, kind, () => IsPastTakingBack) is not { } record)
+            {
+                CourseWasBusy = true;
+                return false;
+            }
+            _held.Add(record);
+            // Taken, then looked at, with nothing awaited in between, as a deploy does.
+            WorkLease.Held build = WorkLease.Take(work.WorkingFolder, work.CourseCode, WorkLease.Building);
+            _held.Add(build);
+            _held.Add(WorkLease.Take(work.WorkingFolder, work.CourseCode, WorkLease.Publishing));
+            if (WorkLease.InTheWay(WorkLease.Asker.ABuild, work.WorkingFolder, work.CourseCode, build.Claim) is not null)
+            {
+                GiveTheCourseBack();
+                CourseWasBusy = true;
+                return false;
+            }
+        }
+        catch
+        {
+            GiveTheCourseBack();
+            throw;
+        }
+        if (kind == PlanWork.Sharing)
+        {
+            lock (s_gate) s_sharesUnderWay.Add(this);
+        }
+        Work = work;
+        Choice = choice;
+        Ending = null;
+        _wasCancelled = false;
+        _isForAQuit = false;
+        _beginsAgainForTheQuit = false;
+        Stopping = PlanShareStopping.No;
+        Notify(nameof(IsUnderWay));
+        return true;
+    }
+
+    /// <summary>Safe to call twice.</summary>
+    private void GiveTheCourseBack()
+    {
+        lock (s_gate) s_sharesUnderWay.Remove(this);
+        List<IDisposable> giving = _held.ToList();
+        _held.Clear();
+        // The last taken first, so the app's own record goes once the leases have.
+        giving.Reverse();
+        foreach (IDisposable held in giving) held.Dispose();
+    }
+
+    // ---- The runs --------------------------------------------------------
+
+    private bool RunToTheEnd(Func<bool> start)
+    {
+        bool hasStarted = false;
+        try
+        {
+            hasStarted = start();
+        }
+        finally
+        {
+            if (!hasStarted)
+            {
+                _settled = Task.CompletedTask;
+                End(IsAShare && _isPuttingBack && PhaseInTheRecord == PlanSharePhase.Sending
+                    ? PlanShareEnding.NotPutBack : PlanShareEnding.CouldNotStart);
+            }
+        }
+        if (hasStarted) _settled = SettleAsync();
+        return hasStarted;
+    }
+
+    /// <summary>
+    /// The one launch both kinds of run go through. Kept between phases until
+    /// <see cref="End"/>, so the panel never says "Done", or that something
+    /// went wrong, between a run and the putting back that follows it.
+    /// </summary>
+    private bool StartTheLauncher(IReadOnlyList<string> arguments, bool isAPuttingBack)
+    {
+        PlanShareWork work = Work!;
+        _isPuttingBack = isAPuttingBack;
+        _saidItFinished = false;
+        _recordAtTheStart = RecordText();
+        _progress = new PlanShareProgress(Choice, work.CourseFolder, work.Year) { IsPuttingBack = isAPuttingBack };
+        Runner.Run(LauncherName, arguments, work.WorkingFolder);
+        if (Runner.LaunchProblem is not null) return false;
+        Runner.IsBetweenPhases = true;
+        Notify(nameof(Steps));
+        Notify(nameof(CancelIsGrey));
+        return true;
+    }
+
+    private bool StartThePuttingBack()
+    {
+        PlanShareWork work = Work!;
+        Stopping = PlanShareStopping.PuttingBack;
+        return StartTheLauncher(
+            PlanSharing.PutBackArguments(work.CourseCode, work.Year, _putsBackACancel, waits: !_isForAQuit, work.CloudflareAccountID),
+            isAPuttingBack: true);
+    }
+
+    /// <summary>Waits for the run, and for the putting back that follows it when one does; gives the course back however that goes.</summary>
+    private async Task SettleAsync()
+    {
+        PlanShareEnding ending = PlanShareEnding.Failed;
+        try
+        {
+            await Runner.WaitUntilFinished();
+            while (APuttingBackFollows())
+            {
+                if (!StartThePuttingBack()) break;
+                await Runner.WaitUntilFinished();
+            }
+            ending = HowItEnded();
+        }
+        finally
+        {
+            End(ending);
+        }
+    }
+
+    /// <summary>
+    /// Whether <c>--put-back</c> runs now that a run is over and its whole tree
+    /// has gone. Never after a putting back, but for one a quit begins again.
+    /// </summary>
+    private bool APuttingBackFollows()
+    {
+        if (IsLeftForTheNextOpening) return false;
+        if (_isPuttingBack)
+        {
+            bool beginsAgain = _beginsAgainForTheQuit;
+            _beginsAgainForTheQuit = false;
+            return beginsAgain && PhaseInTheRecord is PlanSharePhase.Asking or PlanSharePhase.Sending;
+        }
+        if (TheRunFinished || NothingWasChanged) return false;
+        if (_wasCancelled)
+        {
+            _putsBackACancel = true;
+            return true;
+        }
+        // Something else ended the launcher part way. One that failed by itself
+        // has put itself back, or has just said that it could not.
+        return TheRecordIsThisRuns && !_progress.ThisRunPutsBack
+            && PhaseInTheRecord is PlanSharePhase.Asking or PlanSharePhase.Sending;
+    }
+
+    /// <summary>The year's record decides, never the exit code alone: a launcher that could not start left everything as it was.</summary>
+    private PlanShareEnding HowItEnded()
+    {
+        if (!_isPuttingBack && TheRunFinished) return PlanShareEnding.Finished;
+        if (!_isPuttingBack && NothingWasChanged) return PlanShareEnding.NothingChanged;
+        if (IsAShare)
+        {
+            if (PhaseInTheRecord == PlanSharePhase.Sending) return PlanShareEnding.NotPutBack;
+            if (PhaseInTheRecord == PlanSharePhase.Closing) return PlanShareEnding.LeftToFinish;
+        }
+        if (!_isPuttingBack || Runner.LastExitCode != 0) return PlanShareEnding.Failed;
+        return _progress.Steps.Contains(PlanShareStep.TooLateToCancel) ? PlanShareEnding.FinishedInstead : PlanShareEnding.PutBack;
+    }
+
+    /// <summary>Every way out comes here. The course goes back first, so whatever draws from the notices finds it free.</summary>
+    private void End(PlanShareEnding ending)
+    {
+        try
+        {
+            GiveTheCourseBack();
+        }
+        finally
+        {
+            Ending = ending;
+            Runner.IsBetweenPhases = false;
+            Stopping = ending == PlanShareEnding.NotPutBack ? PlanShareStopping.NotPutBack : PlanShareStopping.No;
+            Notify(nameof(IsUnderWay));
+            Notify(nameof(Ending));
+        }
+    }
+
+    // ---- What the launcher says -----------------------------------------
+
+    private void NoteALine(string line)
+    {
+        string itsLast = Choice switch
+        {
+            PlanShareChoice.Stop => StoppedPrefix,
+            PlanShareChoice.ChangePassword => PasswordSavedPrefix,
+            _ => SharedPrefix,
+        };
+        if (line.StartsWith(itsLast, StringComparison.Ordinal)) _saidItFinished = true;
+        if (!_progress.Note(line)) return;
+        Notify(nameof(Steps));
+        Notify(nameof(CancelIsGrey));
+    }
+
+    /// <summary>The year's record, or null for none: compared whole, never shown.</summary>
+    private string? RecordText()
+    {
+        if (Work is not { } work) return null;
+        try
+        {
+            return File.ReadAllText(PlanShareBefore.PathFor(work.CourseFolder, work.Year));
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

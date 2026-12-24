@@ -118,21 +118,33 @@ public static partial class CourseActivity
     /// <summary>What this app has under way right now, for the quit question.</summary>
     public static QuitConfirmation.UnderWay UnderWay()
     {
+        List<PlanWorkRecord> planWork;
+        QuitConfirmation.UnderWay underWay;
         lock (_gate)
+        {
+            planWork = _planWork.ToList();
             // Each section once however many starts hold a claim on it
             // (previewBuildRecord.rule, #928): a window's start beside the
             // assistant's rebuild is one preview being built — and one folder
             // however it is spelled, through SectionKey (#769). Copies being
             // saved are the window's mark, not Core's: the quit question adds
             // them (SidebarPane.CopiesBeingSaved, 873-9d1f).
-            return new QuitConfirmation.UnderWay
+            // A run of the unit plans' launcher is a publish as well, and is
+            // named for what it does, never as a section being deployed (#863).
+            underWay = new QuitConfirmation.UnderWay
             {
-                Deploys = _publishes.Select(p => new QuitConfirmation.SectionAtWork(p.CourseCode, p.SectionNumber)).ToList(),
+                Deploys = _publishes.Where(p => p.SectionNumber != PlanSharing.LeaseSection).Select(p => new QuitConfirmation.SectionAtWork(p.CourseCode, p.SectionNumber)).ToList(),
                 PreviewBuilds = _previewBuilds.DistinctBy(b => SectionKey.For(b.FolderPath, b.CourseCode, b.SectionNumber))
                     .Select(b => new QuitConfirmation.SectionAtWork(b.CourseCode, b.SectionNumber)).ToList(),
                 PreviewsOpen = PreviewLeases.Active.Count(),
                 DeployedFoldersShown = DeployedFolderShows.Shared.Count,
+                Shares = CoursesWith(planWork, PlanWork.Sharing),
+                PasswordChanges = CoursesWith(planWork, PlanWork.ChangingPassword),
+                Stops = CoursesWith(planWork, PlanWork.Stopping),
             };
+        }
+        // Outside the gate: this reads each share's own record on disk.
+        return underWay with { SharesPastTakingBack = SharesPastTakingBack(planWork) };
     }
 
     public static bool IsPreviewing(string folderPath, string courseCode) =>
@@ -829,7 +841,7 @@ public static partial class CourseActivity
         List<TaskCompletionSource> swapsEnded;
         lock (_gate)
         {
-            _publishes.Clear(); _previewBuilds.Clear(); _folderRenames.Clear(); _restores.Clear();
+            _publishes.Clear(); _planWork.Clear(); _previewBuilds.Clear(); _folderRenames.Clear(); _restores.Clear();
             swapsEnded = TakeSwapWaitersIfNoneSwapsLocked();
         }
         CompleteSwapWaiters(swapsEnded);
