@@ -14,7 +14,7 @@ namespace Plantoir.Tests;
 /// every page it publishes and dates, then the answered record, then the
 /// record of the later classes it published, all or none, and names no
 /// recompute (the front page is not repointed, ruling F1, and the mac's
-/// step names none). Not Now holds the answered record alone. Laid out on
+/// step names none). The band's Dismiss holds the answered record alone (#991). Laid out on
 /// <c>shared-rules.json</c> → <c>linksChecklist.publishCases</c>' case iv-b
 /// (a ticked class with the pages it brings, one of them a ticked row). The
 /// record alone, with the mac's values, is the fixture row
@@ -207,20 +207,47 @@ public sealed class UndoLinksChecklistStepTests : IDisposable
     }
 
     [Fact]
-    public void NotNowIsOneStepOfTheAnsweredRecord()
+    public void NotNowAnswersNothingAndMakesNoStep()
     {
         AssistWorkspace workspace = Open();
 
-        Assert.True(workspace.NotNow(Sheet(workspace)));
+        AssistWorkspace.NotNow(Sheet(workspace));
 
-        Assert.Equal([Key], WindowsActionsOnTheMacFixture.BeginKeys(ListFolder));
+        Assert.Empty(WindowsActionsOnTheMacFixture.BeginKeys(ListFolder));
+        Assert.False(File.Exists(Answered));
+        AssertNoPageChanged();
+        Assert.Contains("hidden that links lead to", File.ReadAllText(Path.Combine(_root, "trail.txt")));
+    }
+
+    /// <summary>The band's Dismiss (#991, ruling 152): one step under its own key, so Edit reads "Undo Dismiss" and a real Publish does not.</summary>
+    [Fact]
+    public void DismissIsOneStepOfTheAnsweredRecordUnderItsOwnKey()
+    {
+        AssistWorkspace workspace = Open();
+        WriteTheOffer();
+
+        Assert.True(workspace.DismissTheHiddenPagesLine(Course, 1));
+
+        Assert.Equal(["dismissHiddenPagesLine"], WindowsActionsOnTheMacFixture.BeginKeys(ListFolder));
+        Assert.Equal(_case["offer"]!.AsArray().Select(r => LinksChecklist.Key(r!["place"]!.ToString())).Order(), LinksChecklist.ReadAnswered(CourseDirectory, 1).Offered.Order());
         var (madeBy, paths, kinds) = NewestStep();
         Assert.Equal("sheet", madeBy);
         Assert.Equal([UndoOp.WriteFile], kinds);
         Assert.Equal([AnsweredPath], paths);
         AssertNoPageChanged();
-        var (_, leftUnticked) = LinksChecklist.ReadAnswered(CourseDirectory, 1);
-        Assert.Equal(["Concepts/Published Once"], leftUnticked.ToList());
+        // Each page's tick as it would have started: the offer's own.
+        Assert.Equal(_case["offer"]!.AsArray().Where(r => !r!["ticked"]!.GetValue<bool>()).Select(r => LinksChecklist.Key(r!["place"]!.ToString())).Order(),
+                     LinksChecklist.ReadAnswered(CourseDirectory, 1).LeftUnticked.Order());
+        Assert.Contains(", Dismiss", File.ReadAllText(Path.Combine(_root, "trail.txt")));
+        Assert.Equal(0, LinksChecklistShowing.BandCount(new Plantoir.Core.Models.Course(Course, CourseDirectory, CourseConfiguration.Load(Path.Combine(CourseDirectory, "course_config.json"))), 1));
+    }
+
+    /// <summary>The offer as the build leaves it, from the contract's case.</summary>
+    private void WriteTheOffer()
+    {
+        string path = LinksChecklistOffer.PathFor(CourseDirectory, 1);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, new JsonObject { ["version"] = 1, ["course"] = Course, ["section"] = 1, ["buildId"] = "build-1", ["pages"] = _case["offer"]!.DeepClone() }.ToJsonString());
     }
 
     /// <summary>The door refuses the press before anything changes: nothing is written, the records included, and it is said as "Nothing was changed: …".</summary>

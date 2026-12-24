@@ -264,6 +264,25 @@ public sealed class UndoDeployLaterStepTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// #525, ruling 143: moved by Change Deploy Time… the step is that
+    /// action's, one Undo puts the earlier job back, and only the dialog
+    /// opened by that command says so (source text): an assistant's set stays
+    /// Schedule Deploy, replacing or not.
+    /// </summary>
+    [Fact]
+    public void ADeployMovedByChangeDeployTimeIsThatStep()
+    {
+        Assert.Equal("scheduleDeploy", TaskScheduling.SetActionKey);
+        Assert.Equal("changeDeployTime", TaskScheduling.ChangeActionKey);
+        string app = Path.Combine(ContractLoader.RepositoryRoot, "windows-app");
+        string sidebar = File.ReadAllText(Path.Combine(app, "Plantoir", "Views", "SidebarPane.xaml.cs"));
+        Assert.Contains("actionKey: existing is null ? TaskScheduling.SetActionKey : TaskScheduling.ChangeActionKey)", sidebar);
+        Assert.Contains("AskWhenToDeploy(course, number, existing: when)", sidebar);
+        Assert.Contains("AskWhenToDeploy(course, changing, existing: setFor)", File.ReadAllText(Path.Combine(app, "Plantoir", "Views", "SidebarPane.Menus.cs")));
+        Assert.Contains("NewUndoStep(\"scheduleDeploy\", courseCode, section)", File.ReadAllText(Path.Combine(app, "Plantoir.Core", "Assist", "AssistWorkspace.cs")));
+    }
+
     /// <summary>8. The task's own tidy after it runs is not a step (its step is D6's): source text.</summary>
     [Fact]
     public void TheTidyAfterARunIsNotAStep()

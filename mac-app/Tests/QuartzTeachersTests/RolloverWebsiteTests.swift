@@ -303,8 +303,8 @@ final class RolloverWebsiteTests: XCTestCase {
         XCTAssertEqual(PublishedPagesRecord.places(courseDirectory: course.directoryURL, section: 1), ["Concepts/Worksheet"])
     }
 
-    /// Answering "a new website" cuts the section loose and names where last
-    /// year's details went.
+    /// Answering "a new website" cuts the section loose, says the old website's
+    /// details are kept, and names no file (ruling 189).
     @MainActor
     func testStartingANewWebsiteCutsTheSectionLoose() async throws {
         let (root, course, runner) = try makeSectionNeedingReDating(withMarker: true)
@@ -313,8 +313,9 @@ final class RolloverWebsiteTests: XCTestCase {
         let said: String = await reDate(
             runner, course: course, arguments: ["rollover": "yes", "website": "new"]
         )
-        XCTAssertTrue(said.contains("no longer tied to last year"), said)
-        XCTAssertTrue(said.contains(".previous-"), "It must say where the way back is: \(said)")
+        XCTAssertTrue(said.contains(AssistWording.rolloverIsOnANewWebsite), said)
+        XCTAssertTrue(said.contains(AssistWording.rolloverStartedANewWebsite), "It must say there is a way back: \(said)")
+        XCTAssertFalse(said.contains(".netlify_sites"), "It must name no file: \(said)")
 
         let live: URL = course.directoryURL.appendingPathComponent(".netlify_sites/section1.json")
         XCTAssertFalse(FileManager.default.fileExists(atPath: live.path))
@@ -476,7 +477,7 @@ final class RolloverWebsiteTests: XCTestCase {
             runner, course: course, arguments: ["rollover": "yes", "website": "new"]
         )
         XCTAssertTrue(
-            answered.contains("no longer tied to last year"),
+            answered.contains(AssistWording.rolloverIsOnANewWebsite),
             "Answering must settle the website even though the re-date now changes nothing: \(answered)"
         )
         let live: URL = course.directoryURL.appendingPathComponent(".netlify_sites/section1.json")
@@ -548,7 +549,7 @@ final class RolloverWebsiteTests: XCTestCase {
             runner, course: course, arguments: ["rollover": "yes", "website": "new"]
         )
         XCTAssertTrue(said.contains(AssistWording.rolloverCouldNotTell), said)
-        XCTAssertFalse(said.contains("move this section off"), said)
+        XCTAssertFalse(said.contains(AssistWording.rolloverCouldNotStartANewWebsite), said)
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "The record must stay where it is.")
     }
 
@@ -589,7 +590,7 @@ final class RolloverWebsiteTests: XCTestCase {
 
         // No `rollover` key, as an MCP client would call it.
         let said: String = await reDate(runner, course: course, arguments: ["website": "new"])
-        XCTAssertTrue(said.contains("no longer tied to last year"), said)
+        XCTAssertTrue(said.contains(AssistWording.rolloverIsOnANewWebsite), said)
         let live: URL = course.directoryURL.appendingPathComponent(".netlify_sites/section1.json")
         XCTAssertFalse(FileManager.default.fileExists(atPath: live.path))
     }

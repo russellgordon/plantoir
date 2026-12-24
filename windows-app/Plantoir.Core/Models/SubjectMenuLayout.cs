@@ -13,7 +13,7 @@ namespace Plantoir.Core.Models;
 /// <c>contracts/shared-rules.json</c> → <c>subjectMenus.layout</c> holds the
 /// same lists, and <c>SubjectMenuLayoutContractTests</c> checks the two agree,
 /// with the items this app does not have yet (the named gaps: GitHub
-/// Copilot, Roll Over to a New Year…) left out. Which items
+/// Copilot, Roll Over…) left out. Which items
 /// can be used is still <see cref="SubjectMenuRules"/>' job: every item here
 /// is drawn in every situation and dimmed when it cannot be used, never
 /// hidden.
@@ -40,9 +40,7 @@ public static class SubjectMenuLayout
 
     /// <summary>
     /// Section ▸, group by group; a separator goes between groups. The menu
-    /// has no Undo of its own: Edit ▸ Undo is the only one (#949 E10). Change Deploy
-    /// Time… (#525) will go between Schedule Deploy… and Remove Scheduled
-    /// Deploy (<c>subjectMenus.layout.reservedPlaces</c>).
+    /// has no Undo of its own: Edit ▸ Undo is the only one (#949 E10).
     /// </summary>
     public static IReadOnlyList<IReadOnlyList<Entry>> SectionGroups { get; } = new List<IReadOnlyList<Entry>>
     {
@@ -51,7 +49,7 @@ public static class SubjectMenuLayout
         {
             I(Item.PublishClassForADate), I(Item.PublishPages), I(Item.HidePages), I(Item.PublishPagesLinksLeadTo),
         },
-        new[] { I(Item.Deploy), I(Item.ScheduleDeploy), I(Item.CancelScheduledDeploy) },
+        new[] { I(Item.Deploy), I(Item.ScheduleDeploy), I(Item.ChangeDeployTime), I(Item.CancelScheduledDeploy) },
         new Entry[] { new Entry.OfSubmenu(Submenu.SectionReviseWith) },
         new[] { I(Item.SectionOpenInObsidian), I(Item.SectionShowInFinder), I(Item.SectionNewTerminalAtFolder) },
         new[] { I(Item.RemoveSection) },
@@ -154,13 +152,14 @@ public static class SubjectMenuLayout
         Item.PublishPagesLinksLeadTo => LinksChecklistWording.MenuItem,
         Item.Deploy => "Deploy…",
         Item.ScheduleDeploy => "Schedule Deploy…",
+        Item.ChangeDeployTime => "Change Deploy Time…",
         Item.CancelScheduledDeploy => ScheduledDeployRemovalWording.MenuItem,
         Item.SectionOpenInObsidian => "Open in Obsidian",
         Item.SectionShowInFinder => "Show in File Explorer",
         Item.SectionNewTerminalAtFolder => "Open in Terminal",
         Item.RemoveSection => "Remove Section",
         Item.GetReadyForTheStartOfTheYear => StartOfYearWording.MenuItem,
-        Item.RollOverToANewYear => "Roll Over to a New Year…",
+        Item.RollOverToANewYear => "Roll Over…",
         _ => null,   // not an item of Section or Classes: SubjectMenuLayoutContractTests fails on a layout item with none (#990 review, LOW c)
     };
 
@@ -208,6 +207,7 @@ public static class SubjectMenuLayout
             Item.PublishPagesLinksLeadTo => "PublishPagesLinksLeadTo",
             Item.Deploy => "Deploy",
             Item.ScheduleDeploy => "ScheduleDeploy",
+            Item.ChangeDeployTime => "ChangeDeployTime",
             Item.CancelScheduledDeploy => "CancelScheduledDeploy",
             Item.SectionOpenInObsidian => "OpenInObsidian",
             Item.SectionShowInFinder => "ShowInFileExplorer",

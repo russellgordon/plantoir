@@ -70,7 +70,7 @@ extension UndoActionStepsTests {
         recorded.append(try await record("scheduleDeployReplacing", root: workingFolder) {
             XCTAssertNil(ScheduledDeploy.scheduleDeploy(
                 course: course, sectionNumber: 1, when: second, workspaceURL: workingFolder,
-                cloudflareAccountID: "", maker: UndoStepMaker.sheet(ScheduledDeploy.setActionKey),
+                cloudflareAccountID: "", maker: UndoStepMaker.sheet(ScheduledDeploy.changeActionKey),
                 runner: FakeLaunchControl()
             ))
         })

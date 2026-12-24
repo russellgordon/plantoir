@@ -100,6 +100,40 @@ public static class ObsidianProcesses
         return false;
     }
 
+    /// <summary>
+    /// Asks every shown Obsidian window to close and returns at once (#1008):
+    /// whoever asked waits with <see cref="WaitUntilClosedAsync"/>. Asked
+    /// once, with no second look: by a later look Plantoir may have opened
+    /// Obsidian again, and that one is not to be closed. Never forced.
+    /// </summary>
+    public static void AskToQuit()
+    {
+        var shown = Windows().Where(w => w.Visible).ToList();
+        foreach (var window in shown.Where(w => !w.Owned)) PostMessage(window.Handle, WmClose, IntPtr.Zero, IntPtr.Zero);
+        foreach (var window in shown.Where(w => w.Owned)) PostMessage(window.Handle, WmClose, IntPtr.Zero, IntPtr.Zero);
+        if (shown.Count > 0) return;
+        AskEachProcess();
+    }
+
+    /// <summary>For an Obsidian with no window shown, or one whose shown windows have had their chance.</summary>
+    private static void AskEachProcess()
+    {
+        foreach (var process in InThisSession())
+        {
+            try { process.CloseMainWindow(); } catch { }
+            process.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Completes once every Obsidian process of this session has ended,
+    /// however long that takes (#1008, <see cref="Plantoir.Core.Models.ProgramsGone"/>):
+    /// its processes and not only its windows, since a list written before the
+    /// last has gone could be written over as it exits (#581).
+    /// </summary>
+    public static Task WaitUntilClosedAsync(System.Threading.CancellationToken stop) =>
+        Plantoir.Core.Models.ProgramsGone.WaitAsync(InThisSession, stop);
+
     private static async Task CloseWindowsAndWaitAsync()
     {
         if (!IsRunning) return;
@@ -117,11 +151,7 @@ public static class ObsidianProcesses
                 // Nothing shown left, or the shown ones had their chance: a
                 // window that is not shown must not be a dead end.
                 nudged = true;
-                foreach (var process in InThisSession())
-                {
-                    try { process.CloseMainWindow(); } catch { }
-                    process.Dispose();
-                }
+                AskEachProcess();
             }
         }
     }

@@ -12,7 +12,7 @@ namespace Plantoir.Core.Models;
 /// courses/_backups/&lt;CODE&gt;/, then delete. The archive root contains the
 /// folder itself (section3/…, ICS3U/…) — the restorer depends on that.
 /// </summary>
-public static class CourseArchiver
+public static partial class CourseArchiver
 {
     /// <summary>The same exclusion list the setup wizard uses for its own backups.</summary>
     public static readonly IReadOnlyList<string> ExcludedFromArchives = new[]
@@ -365,8 +365,14 @@ public static class CourseArchiver
             held = HoldWhatTheArchiveLeavesOut(course.DirectoryPath, archivePath, workingFolder);
         }
         var step = new UndoActionStep(new UndoStepMaker("menu", "removeCourse"), workingFolder, course.Code, null, holds: "course", undo, door);
+        bool shelfWillChange;
         try
         {
+            // Its folder name is free once the step is made, and the next course
+            // of that code and year is given it: its place in a made group goes
+            // with it (#827). The shelf's lock, then the list's.
+            using ReferenceShelfStore.HeldLock shelf = ReferenceShelfStore.HeldLock.Take(coursesDirectory);
+            shelfWillChange = ReferenceShelfStore.PlanArrival(step, shelf, course.Code, madeGroupId: null, coursesDirectory);
             MakeTheRemoval(step, course.Code, course.DirectoryPath, workingFolder, archivePath, held, deploys);
         }
         catch (UndoStepAnotherChangeException another)
@@ -374,6 +380,7 @@ public static class CourseArchiver
             // Round 27 (Win-36's sentence): nothing removed, the archive stays.
             throw new RemovalRefusedForAnotherChange(RefusedForAnotherChange.Said(RefusedForAnotherChange.RemoveCourse(course.Code, another.ListIsBusy)));
         }
+        if (shelfWillChange) ReferenceShelfStore.SayItChanged(coursesDirectory);
         NoteTheDeploysTurnedOff(deploys, course.Code, "turned off: the course was removed");
         NameTheSections(deploys, deploysTurnedOff);
         DiscardBuilds(coursesDirectory, course.Code);

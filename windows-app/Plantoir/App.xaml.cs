@@ -241,6 +241,12 @@ public partial class App : Application
         // #1079: the links checklist's Publish holds, its wheel turning, before anything is saved or changed, until this file exists.
         string linksCopyRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--links-checklist-copy-holds-for-tests");
         if (linksCopyRelease.Length > 0) Views.LinksChecklistDialog.CopyHoldsForTestsUntil = linksCopyRelease;
+        // #1064: Copy a Page's copy holds, before anything is saved or written, until this file exists.
+        string pageCopyRelease = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--copy-a-page-holds-for-tests");
+        if (pageCopyRelease.Length > 0) Views.CopyAPageDialog.CopyHoldsForTestsUntil = pageCopyRelease;
+        // #1064: Class Dates' Google Sheet answers with this file's lines once it exists, and Google is never asked.
+        string sheetAnswer = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--class-dates-sheet-answers-from-for-tests");
+        if (sheetAnswer.Length > 0) Views.SectionScheduleDialog.SheetAnswersFromForTests = sheetAnswer;
         // #873 R3w: every Show in File Explorer and Open Folder is written to this file, never to File Explorer.
         string fileExplorerRecords = ArgumentAfter(Environment.GetCommandLineArgs(), args.Arguments ?? "", "--file-explorer-records-to-for-tests");
         if (fileExplorerRecords.Length > 0) Views.FolderActions.RecordsForTests = fileExplorerRecords;

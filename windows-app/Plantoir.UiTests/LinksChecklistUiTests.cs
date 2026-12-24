@@ -80,15 +80,11 @@ public class LinksChecklistUiTests
     public void ARowAClassBringsIsShownTickedAndDisabledAndTheButtonCountsIt()
     {
         using var app = new DrivenApp(WriteCourseWithAnOffer);
-        app.SelectCourse(Code);
-        var section = app.Find($"sidebar-{Code}-section1", "the sidebar entry for Section 1");
-        AutomationElement? classRow = null;
-        for (int attempt = 0; attempt < 3 && classRow is null; attempt++)
-        {
-            app.ClickMiddleOf(section);
-            classRow = app.FindOrNull(RowId(ClassPlace), TimeSpan.FromSeconds(8));
-        }
-        Assert.True(classRow is not null, "the links checklist was not offered when the section opened");
+        app.SelectSection(Code, 1);
+        Assert.Null(app.FindOrNull(RowId(ClassPlace), TimeSpan.FromSeconds(3)));   // nothing opens by itself (#991)
+        app.Find("hiddenPagesReview", "Review…").AsButton().Invoke();
+        var classRow = app.FindOrNull(RowId(ClassPlace), TimeSpan.FromSeconds(10));
+        Assert.True(classRow is not null, "Review… did not open the links checklist");
 
         var worksheet = app.Find(RowId(WorksheetPlace), "the worksheet's row").AsCheckBox();
         var publish = app.Find("linksChecklistPublish", "the Publish button");
@@ -103,7 +99,7 @@ public class LinksChecklistUiTests
         Assert.Contains(DrivenApp.TextsUnder(app.Window), t => t.StartsWith("comes with", StringComparison.Ordinal));
         Assert.Equal("Publish 2 pages", publish.Name);
 
-        // Nothing published: Not Now writes only the answer.
+        // Nothing published: Not Now writes nothing.
         app.Find("linksChecklistNotNow", "Not Now").AsButton().Invoke();
         string page = File.ReadAllText(Path.Combine(app.WorkspacePath, "courses", Code, "Concepts", "Worksheet.md"));
         Assert.Contains("publishForSection1: false", page);

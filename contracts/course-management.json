@@ -3468,7 +3468,7 @@
         "section": 2,
         "description": "before a change from the Classes menu to Section 2",
         "kept": "The Classes menu made this one before a change; the five most recent the Section and Classes menus made are kept.",
-        "why": "#990 (Russell, 2026-11-20: name the real menu). Add Class..., Class Dates..., Re-date Classes..., Make Room for Classes... and Roll Over to a New Year... are in the Classes menu (shared-rules.json -> subjectMenus.layout), so the copy saved before one of them says so: 'classes-section' in the name, and the Classes menu in the Backups list. A copy from a Section item keeps the 'menu-section' name every menu copy had before #990, so a copy made before the split still reads as it was written. Pruned with the Section menu's (backups.pruneCases): the menus keep their five most recent between them. A released app before #990 does not know the piece and leaves the copy unlisted, as zipNames does with any maker it does not know."
+        "why": "#990 (Russell, 2026-11-20: name the real menu). Add Class..., Class Dates..., Re-date Classes..., Make Room for Classes... and Roll Over... are in the Classes menu (shared-rules.json -> subjectMenus.layout), so the copy saved before one of them says so: 'classes-section' in the name, and the Classes menu in the Backups list. A copy from a Section item keeps the 'menu-section' name every menu copy had before #990, so a copy made before the split still reads as it was written. Pruned with the Section menu's (backups.pruneCases): the menus keep their five most recent between them. A released app before #990 does not know the piece and leaves the copy unlisted, as zipNames does with any maker it does not know."
       },
       {
         "kind": "backup",

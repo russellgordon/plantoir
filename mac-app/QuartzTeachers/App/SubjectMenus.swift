@@ -296,6 +296,10 @@ struct SectionMenu: Commands {
             return "Deploy…"
         case .scheduleDeploy:
             return "Schedule Deploy…"
+        case .changeDeployTime:
+            // #525: one title in the menu bar and the row's menu, on both
+            // platforms, with no time in it.
+            return "Change Deploy Time…"
         case .cancelScheduledDeploy:
             // #987: Remove, not Cancel, and the same title whether or not it
             // can be used; the time is in the question it opens.
@@ -321,7 +325,7 @@ struct SectionMenu: Commands {
         case .rollOverToANewYear:
             // #897 piece B: an ellipsis (a choice and a plan follow); no key;
             // not on the row's right-click menu, being once a year.
-            return "Roll Over to a New Year…"
+            return "Roll Over…"
         case .getReadyForTheStartOfTheYear:
             return StartOfYearWording.menuItem
         case .sectionReviseWithClaude, .sectionReviseWithCodex, .sectionReviseWithCopilot,

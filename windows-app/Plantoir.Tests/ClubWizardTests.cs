@@ -18,6 +18,9 @@ public class ClubWizardTests
     private static JsonNode ClubToggle => ContractLoader.LoadJson("shared-rules.json")["wizard"]!["clubToggle"]!;
     private static JsonNode Wizard => ContractLoader.LoadJson("shared-rules.json")["wizard"]!;
 
+    private static CourseNameCatalog Catalog => CourseNameCatalog.Load(
+        ContractLoader.GetSupportPath("ontario_secondary_courses.json"), ContractLoader.GetSupportPath("british_columbia_secondary_courses.json"));
+
     private static List<string> Strings(JsonNode? node) => node!.AsArray().Select(x => x!.ToString()).ToList();
 
     [Fact]
@@ -45,6 +48,52 @@ public class ClubWizardTests
             Assert.Equal(expect["frontPageHeading"]!.ToString(), filled.FrontPageHeading);
             Assert.Equal(ClassPageSchemes.NounReading(expect["noun"]!.ToString()), filled.Noun);
         }
+    }
+
+    /// <summary>
+    /// <c>clubToggle.typingCases</c> (#1144): what typing does to the club box
+    /// and to "Keep this course for reference". Each text is typed a letter at
+    /// a time, as a teacher types it; the reference box is cleared by a ticked
+    /// club box, the dialog's own <c>OnClubBoxChanged</c>
+    /// (<c>NewReferenceCourseUiTests</c> reads both boxes in the running app).
+    /// </summary>
+    [Fact]
+    public void TypingMovesTheClubBoxOnlyInNewCourse()
+    {
+        JsonArray cases = ClubToggle["typingCases"]!["cases"]!.AsArray();
+        Assert.Equal(5, cases.Count);
+        foreach (JsonNode? theCase in cases)
+        {
+            bool cameForReference = theCase!["opened"]!.ToString() == "newReferenceCourse";
+            bool isClub = false;
+            bool keepsForReference = cameForReference;
+            foreach (string text in Strings(theCase["typed"]))
+            {
+                for (int length = 1; length <= text.Length; length++)
+                {
+                    isClub = ClubCodeRule.ClubBoxAfterTyping(text[..length].ToUpperInvariant(), Catalog, isClub,
+                        teacherTouchedTheBox: false, cameForReference);
+                    if (isClub) keepsForReference = false;
+                }
+            }
+            Assert.True(theCase["expectClub"]!.GetValue<bool>() == isClub, theCase.ToJsonString());
+            Assert.True(theCase["expectForReference"]!.GetValue<bool>() == keepsForReference, theCase.ToJsonString());
+        }
+    }
+
+    [Fact]
+    public void ATeachersOwnTickOfTheClubBoxIsNeverMovedByTyping()
+    {
+        Assert.True(ClubCodeRule.ClubBoxAfterTyping("SCH3U", Catalog, isTicked: true, teacherTouchedTheBox: true, cameForReference: false));
+        Assert.False(ClubCodeRule.ClubBoxAfterTyping("CHESS", Catalog, isTicked: false, teacherTouchedTheBox: true, cameForReference: false));
+    }
+
+    /// <summary>The dialog asks that one rule, with what opened it.</summary>
+    [Fact]
+    public void TheWizardAsksTheRuleWithWhatOpenedIt()
+    {
+        string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        Assert.Contains("ClubCodeRule.ClubBoxAfterTyping(NormalizedCode, _nameCatalog, IsClub, _clubTouched, _cameForReference)", dialog, StringComparison.Ordinal);
     }
 
     [Fact]

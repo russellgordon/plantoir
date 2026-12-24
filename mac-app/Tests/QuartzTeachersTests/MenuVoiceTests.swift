@@ -34,12 +34,11 @@ final class MenuVoiceTests: XCTestCase {
         ("noPagesCalled", "noPagesCalledFromTheMenu"),
         ("courseIsBeingCopied", "courseIsBeingCopiedFromTheMenu"),
         ("restoreSectionPutsItBack", "restoreFromBackupPutsItBack"),
-        ("whatPublishingMeans", "publishingAndDeployingExplained"),
         ("pagesAChangeCouldNotFinish", "pagesAChangeCouldNotFinishFromTheMenu"),
         ("pagesAChangeCouldNotFinishNamingSeveral", "pagesAChangeCouldNotFinishFromTheMenuNamingSeveral"),
         // #897: Section ▸ Duplicate as Next Class…'s copy that cannot be made hidden.
         ("theCopyCouldNotBeMadeHidden", "theCopyCouldNotBeMadeHiddenFromTheMenu"),
-        // #897 piece B: Classes ▸ Roll Over to a New Year…'s marker that cannot be moved.
+        // #897 piece B: Classes ▸ Roll Over…'s marker that cannot be moved.
         ("rolloverCouldNotStartANewWebsite", "rolloverCouldNotStartANewWebsiteFromTheMenu"),
         // #899 night-2: the record that cannot be read (Russell, 2026-12-12).
         ("rolloverCouldNotTell", "rolloverCouldNotTellFromTheMenu"),
@@ -62,15 +61,9 @@ final class MenuVoiceTests: XCTestCase {
         for pair in MenuVoiceTests.twins {
             let original: String = try XCTUnwrap(wording[pair.conversation], pair.conversation)
             let twin: String = try XCTUnwrap(wording[pair.menu], pair.menu)
-            if pair.conversation != "whatPublishingMeans" {
-                XCTAssertTrue(MenuVoiceTests.speaksAsAConversation(original), "\(pair.conversation) did not need a twin")
-            }
+            XCTAssertTrue(MenuVoiceTests.speaksAsAConversation(original), "\(pair.conversation) did not need a twin")
             XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(twin), "\(pair.menu): “\(twin)”")
         }
-        // `whatPublishingMeans` was twinned for "the teacher", in an alert
-        // the teacher reads (#457's plan review, note 14).
-        XCTAssertTrue(try XCTUnwrap(wording["whatPublishingMeans"]).contains("the teacher"))
-        XCTAssertFalse(try XCTUnwrap(wording["publishingAndDeployingExplained"]).contains("the teacher"))
     }
 
     /// Every sentence the menu's sheets show is in the menu's voice — the
@@ -195,5 +188,28 @@ final class MenuVoiceTests: XCTestCase {
             try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any]
         )
         return try XCTUnwrap(object["wording"] as? [String: String])
+    }
+
+    // MARK: - Help ▸ Publishing and Deploying
+
+    /// The item opens Help's page about the two words and shows no alert
+    /// (#991, HIG D14); its name has no dots, since it asks for nothing more.
+    func testPublishingAndDeployingOpensItsHelpPage() throws {
+        let root: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let source: String = try String(
+            contentsOf: root.appendingPathComponent("mac-app/QuartzTeachers/App/ProblemReportCommands.swift"), encoding: .utf8
+        )
+        let start: Range<String.Index> = try XCTUnwrap(source.range(of: "struct PublishingAndDeployingCommand: View {"))
+        let end: Range<String.Index> = try XCTUnwrap(source.range(of: "\n}\n", range: start.upperBound..<source.endIndex))
+        let command: String = String(source[start.lowerBound..<end.lowerBound])
+        XCTAssertFalse(command.contains("NSAlert"), command)
+        XCTAssertTrue(command.contains("PlantoirHelpPage.open(anchor: PublishingAndDeployingCommand.helpPage)"), command)
+        XCTAssertTrue(command.contains("Button(AssistWording.publishingAndDeployingTitle)"), command)
+        XCTAssertEqual(AssistWording.publishingAndDeployingTitle, "Publishing and Deploying")
+
+        let outline: String = try String(contentsOf: root.appendingPathComponent("help/outline.json"), encoding: .utf8)
+        XCTAssertTrue(outline.contains("\"anchor\": \"\(PublishingAndDeployingCommand.helpPage)\""), "Help has no such page")
     }
 }

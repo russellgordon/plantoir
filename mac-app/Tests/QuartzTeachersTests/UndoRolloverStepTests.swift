@@ -1,7 +1,7 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// U3b of #899: Roll Over to a New Year is ONE step through the door, from
+/// U3b of #899: Roll Over is ONE step through the door, from
 /// the menu and from the assistant: the re-dated pages, the published-pages
 /// record set aside, the website's markers moved aside (`moveApart`), and a
 /// deploy set for later turned off (`external`, `scheduledDeploy:`).
@@ -262,7 +262,7 @@ final class UndoRolloverStepTests: XCTestCase {
         XCTAssertEqual(fold.records.count, 1, said.summary)
         XCTAssertEqual(fold.records[1]?.step.action?.key, "rollOver")
         XCTAssertEqual(made.runner.changeCount - depth, 2, said.summary)
-        XCTAssertTrue(said.summary.contains(AssistWording.rolloverStartedANewWebsite(keptAs: "").prefix(20)), said.summary)
+        XCTAssertTrue(said.summary.contains(AssistWording.rolloverStartedANewWebsite), said.summary)
     }
 
     // MARK: - Q3: a deploy, then Undo
@@ -1138,8 +1138,9 @@ final class UndoRolloverStepTests: XCTestCase {
     /// the menu, undone and redone. At each point, what a deploy goes on
     /// with: before the rollover and after the Undo the same site; after the
     /// rollover and after the Redo none (a new website). What the teacher
-    /// is told: "last year's details are kept at" a file that holds them
-    /// only when the section was on a website, else that it was on none.
+    /// is told: that Plantoir keeps the old website's details, true of a file
+    /// that holds them, only when the section was on a website, else that it
+    /// was on none. No reply names the file (ruling 189).
     /// Nothing refuses, no file already there is changed or decides
     /// anything, and Undo puts every one back where it was (round four).
     /// MUST FAIL with the broken current record set aside beside a
@@ -1176,16 +1177,18 @@ final class UndoRolloverStepTests: XCTestCase {
                 XCTAssertNil(siteADeployReads(made), "\(name): a deploy now starts the new website")
                 if before.site == nil {
                     XCTAssertTrue(said.summary.contains(AssistWording.menuRollOverNotDeployedYet), "\(name): \(said.summary)")
-                    XCTAssertFalse(said.summary.contains("kept at"), "\(name): \(said.summary)")
-                    XCTAssertFalse(said.summary.contains("last year's website"), "\(name): \(said.summary)")
+                    XCTAssertFalse(said.summary.contains("Plantoir keeps"), "\(name): \(said.summary)")
+                    XCTAssertFalse(said.summary.contains("the old website"), "\(name): \(said.summary)")
                 } else {
                     XCTAssertFalse(said.summary.contains(AssistWording.menuRollOverNotDeployedYet), "\(name): \(said.summary)")
-                    let keptName: String? = UndoRolloverStepTests.keptNameSaid(in: said.summary)
-                    XCTAssertNotNil(keptName, "\(name): \(said.summary)")
-                    if let keptName {
+                    XCTAssertTrue(said.summary.contains(AssistWording.rolloverStartedANewWebsiteFromTheMenu()), "\(name): \(said.summary)")
+                    XCTAssertFalse(said.summary.contains(".netlify_sites"), "\(name): \(said.summary)")
+                    let keptRecords: [URL] = UndoRolloverStepTests.recordsKept(in: folder, besides: laid)
+                    XCTAssertEqual(keptRecords.count, 1, "\(name): \(keptRecords)")
+                    if let keptRecord = keptRecords.first {
                         XCTAssertEqual(
-                            try? String(contentsOf: made.course.directoryURL.appendingPathComponent(keptName), encoding: .utf8),
-                            recordBefore, "\(name): the file named holds last year's details"
+                            try? String(contentsOf: keptRecord, encoding: .utf8),
+                            recordBefore, "\(name): the kept file holds the old website's details"
                         )
                     }
                 }
@@ -1208,14 +1211,21 @@ final class UndoRolloverStepTests: XCTestCase {
         }
     }
 
-    /// The `.netlify_sites/…` file a reply says last year's details are
-    /// kept at, as a path inside the course, or nil.
-    static func keptNameSaid(in summary: String) -> String? {
-        guard let start = summary.range(of: ".netlify_sites/section1.previous-"),
-              let end = summary.range(of: ".json", range: start.upperBound..<summary.endIndex) else {
-            return nil
+    /// The website records the rollover kept in `folder`: every
+    /// `section1.previous-….json` the test did not put there itself.
+    static func recordsKept(in folder: URL, besides laid: [URL: String]) -> [URL] {
+        var namesLaid: Set<String> = []
+        for url in laid.keys {
+            namesLaid.insert(url.lastPathComponent)
         }
-        return String(summary[start.lowerBound..<end.upperBound])
+        let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        var kept: [URL] = []
+        for name in names.sorted() {
+            if name.hasPrefix("section1.previous-") && name.hasSuffix(".json") && !namesLaid.contains(name) {
+                kept.append(folder.appendingPathComponent(name))
+            }
+        }
+        return kept
     }
 
     /// The reviewer's probe: a current record that is not JSON (a
@@ -1230,7 +1240,7 @@ final class UndoRolloverStepTests: XCTestCase {
         let made: AssistFixture.Made = try sectionWith(["current": "{\"site_id\": \"la", "legacy": "{\"site_id\":\"legacy-good\"}"])
         XCTAssertEqual(siteADeployReads(made), "legacy-good")
         let said: AssistToolOutcome = await rollOver(made, surface: .menu)
-        XCTAssertTrue(said.summary.contains("section1.previous-"), said.summary)
+        XCTAssertTrue(said.summary.contains(AssistWording.rolloverStartedANewWebsiteFromTheMenu()), said.summary)
         var kinds: [String: String] = [:]
         for op in try journal().read().records[1]?.step.ops ?? [] where op.knownKind == .moveApart || op.knownKind == .setAside {
             kinds[op.from ?? ""] = op.kind
@@ -1273,7 +1283,7 @@ final class UndoRolloverStepTests: XCTestCase {
 
     /// A legacy record that is not JSON and no current record: the section
     /// was on no website, and the reply says so, never "started a new
-    /// website… last year's details are kept at…" for a junk file (LOW 4).
+    /// website… Plantoir keeps the old website's details…" for a junk file (LOW 4).
     /// The junk file needs no moving (no deploy reads it, before or after)
     /// and stays where it is (round four). MUST FAIL with the leftover
     /// counted among the kept records.

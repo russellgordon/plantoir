@@ -13,9 +13,20 @@ namespace Plantoir.UiTests;
 /// </summary>
 public sealed class UiFactAttribute : FactAttribute
 {
-    public UiFactAttribute()
-    {
-        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_TESTS") != "1")
-            Skip = "UI test — set PLANTOIR_UI_TESTS=1 (or run run-ui-tests.ps1) to drive the real app.";
-    }
+    public UiFactAttribute() => Skip = WhySkipped;
+
+    /// <summary>Why no window test runs now, or null when they do.</summary>
+    internal static string? WhySkipped =>
+        Environment.GetEnvironmentVariable("PLANTOIR_UI_TESTS") == "1" ? null
+        : "UI test — set PLANTOIR_UI_TESTS=1 (or run run-ui-tests.ps1) to drive the real app.";
+}
+
+/// <summary>
+/// A <see cref="UiFactAttribute"/> that may also find, part way, that this
+/// computer cannot show what it is about (<c>Xunit.Skip.If</c>): reported as
+/// skipped, with the reason, instead of failed (#769).
+/// </summary>
+public sealed class UiSkippableFactAttribute : SkippableFactAttribute
+{
+    public UiSkippableFactAttribute() => Skip = UiFactAttribute.WhySkipped;
 }

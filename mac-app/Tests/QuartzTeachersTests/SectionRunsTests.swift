@@ -104,9 +104,8 @@ final class SectionRunsTests: XCTestCase {
         )
     }
 
-    /// A finished run keeps its outcome for the view that comes back, and its
-    /// findings are taken by exactly one view.
-    func testAFinishedRunKeepsItsOutcomeAndFindings() throws {
+    /// A finished run keeps its outcome for the view that comes back.
+    func testAFinishedRunKeepsItsOutcome() throws {
         let folder: URL = try makeFolder()
         let run: SectionDeployRun = SectionRuns.shared.deploy(folder: folder, courseCode: "EXC2O", sectionNumber: 1)
         let startedAt: Date = Date(timeIntervalSince1970: 1_790_000_000)
@@ -119,8 +118,6 @@ final class SectionRunsTests: XCTestCase {
         XCTAssertTrue(run === returning)
         XCTAssertEqual(returning.runner.startedAt, startedAt, "the finished run is the one shown, not a fresh one")
         XCTAssertEqual(returning.endings, endingsBefore + 1, "a view showing the section is told it ended")
-        XCTAssertTrue(returning.takeFindings(), "the first view to look takes the findings")
-        XCTAssertFalse(returning.takeFindings(), "a second view on the same section does not raise them again")
         XCTAssertTrue(
             SectionDetailView.deployIsAvailable(
                 run: returning, folderPath: folder.path, courseCode: "EXC2O", sectionNumber: 1,

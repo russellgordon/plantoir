@@ -82,6 +82,9 @@ nonisolated enum SubjectMenuRules {
         /// Stop Showing Deployed Folder (#850).
         case stopShowingDeployedFolder
         case scheduleDeploy
+        /// Change Deploy Time… (#525): the Schedule Deploy sheet, already
+        /// holding the time that was set.
+        case changeDeployTime
         case cancelScheduledDeploy
         case getReadyForTheStartOfTheYear
         case publishPagesLinksLeadTo
@@ -108,7 +111,7 @@ nonisolated enum SubjectMenuRules {
         case reDateClasses
         case makeRoomForClasses
         case classDates
-        /// Roll Over to a New Year… (#897 piece B): the rollover only the
+        /// Roll Over… (#897 piece B): the rollover only the
         /// built-in assistant's window offered before, its website question
         /// asked in a sheet (`RollOverFromTheMenu`). Greyed exactly as
         /// Re-date Classes… is, since it is a re-date first.
@@ -257,6 +260,14 @@ nonisolated enum SubjectMenuRules {
 
     // MARK: - Functions
 
+    /// Whether Get Ready for the Start of the Year… and the list of hidden
+    /// pages wait: for a deploy of the course, and for a change moving parts
+    /// of it (`Situation.folderRenameUnderWay`). The menu bar's items and the
+    /// band's Review… (#991) all ask this.
+    static func startOfYearGroupWaits(deploying: Bool, folderRenameUnderWay: Bool) -> Bool {
+        return deploying || folderRenameUnderWay
+    }
+
     /// The items that can be used in `situation`.
     static func enabledItems(_ situation: Situation) -> Set<Item> {
         var enabled: Set<Item> = []
@@ -377,12 +388,15 @@ nonisolated enum SubjectMenuRules {
                 enabled.insert(.scheduleDeploy)
             }
             if isLive && situation.hasSchedule {
+                enabled.insert(.changeDeployTime)
                 enabled.insert(.cancelScheduledDeploy)
             }
             // The start-of-the-year group waits for a deploy and for a
             // Rename Folder of the course (#1067); each item's refusal at
             // the click stays as the backstop.
-            if isLive && !situation.deploying && !situation.folderRenameUnderWay {
+            if isLive && !SubjectMenuRules.startOfYearGroupWaits(
+                deploying: situation.deploying, folderRenameUnderWay: situation.folderRenameUnderWay
+            ) {
                 enabled.insert(.getReadyForTheStartOfTheYear)
                 if situation.hasLinksOffer {
                     enabled.insert(.publishPagesLinksLeadTo)

@@ -50,7 +50,7 @@ extension SectionDetailView {
 
     /// Something is already on this window that a sheet may not go over.
     var somethingIsUpOnThisWindow: Bool {
-        return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || healthDialog != nil
+        return verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp
             || deployRefusal != nil || workspace.sheetIsUp
     }
 
@@ -103,7 +103,7 @@ extension SectionDetailView {
         if workspace.isBeingUndone(course.code, section: sectionNumber) {
             return false
         }
-        if verbSheet != nil || linksChecklist != nil || previewAlertIsUp || healthDialog != nil || deployRefusal != nil {
+        if verbSheet != nil || linksChecklist != nil || previewAlertIsUp || repairOutcomeIsUp || deployRefusal != nil {
             return false
         }
         if workspace.sheetIsUp && !afterTheDates {
@@ -223,7 +223,7 @@ extension SectionDetailView {
         }
     }
 
-    /// Add Class…, Re-date Classes…, Roll Over to a New Year… and Make Room for Classes… need the
+    /// Add Class…, Re-date Classes…, Roll Over… and Make Room for Classes… need the
     /// section's class dates. With none on file, THIS window asks for them
     /// first — its own Class Dates sheet, never the assistant's prompt, which
     /// only the assistant's window shows (#457's plan review, blocker 1) —
@@ -397,11 +397,26 @@ extension SectionDetailView {
             planCall = SectionVerbs.reDateClasses(course: code, section: sectionNumber, planning: true)
             model.pendingCall = SectionVerbs.reDateClasses(course: code, section: sectionNumber, planning: false)
         case .rollOver:
+            if model.rollOver.mustLookAgain(
+                atThePlan: false, now: RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
+            ) {
+                return
+            }
             guard let website = model.rollOver.websiteSent else {
                 return
             }
-            planCall = SectionVerbs.rollOver(course: code, section: sectionNumber, website: website, planning: true)
-            model.pendingCall = SectionVerbs.rollOver(course: code, section: sectionNumber, website: website, planning: false)
+            // The custom domain's step comes first, one for each (#957).
+            if model.rollOver.anotherDomainFollows {
+                model.rollOver.showTheNextDomain()
+                return
+            }
+            let domains: [String: [String: String]] = model.rollOver.domainsSent
+            planCall = SectionVerbs.rollOver(
+                course: code, section: sectionNumber, website: website, domains: domains, planning: true
+            )
+            model.pendingCall = SectionVerbs.rollOver(
+                course: code, section: sectionNumber, website: website, domains: domains, planning: false
+            )
         case .makeRoom:
             var unit: Int = 1
             var atDay: Int = 1
@@ -469,6 +484,13 @@ extension SectionDetailView {
     func goAhead(_ model: SectionVerbSheetModel) {
         guard let verbs = workspace.sectionVerbs(), let call = model.pendingCall, let item = model.item else {
             verbSheet = nil
+            return
+        }
+        if model.kind == .rollOver && model.rollOver.mustLookAgain(
+            atThePlan: true, now: RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
+        ) {
+            // An answer is about one domain, and the settings hold another now.
+            model.stage = .choosing
             return
         }
         model.stage = .working

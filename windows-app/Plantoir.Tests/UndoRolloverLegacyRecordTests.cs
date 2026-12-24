@@ -219,7 +219,8 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
         Assert.False(File.Exists(Home(home)), "brought into the working folder, not moved where it lay");
         Assert.Equal([$"moveApart {Relative(Netlify, Folder)} {Relative(KeptNetlify, Folder)}"], RecordOps());
         Assert.Contains("legacy-good", File.ReadAllText(KeptNetlify));
-        Assert.Contains($".netlify_sites/section1.previous-{Stamp}.json", reply);
+        Assert.Contains("Plantoir keeps the old website's details, so you can go back to it.", reply);
+        Assert.DoesNotContain(".netlify_sites", reply);
         Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door().Undo().Kind);
         Assert.Equal("""{"id": "legacy-good"}""", File.ReadAllText(Netlify));
         Assert.Equal("legacy-good", Site);

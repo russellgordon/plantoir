@@ -1612,6 +1612,11 @@
   "failureExplanations" : {
     "cases" : [
       {
+        "output": " Cloudflare said: Cloudflare API error 400: (Cloudflare's own words)\n❌ ICS3U Section 1 was not deployed. Your Cloudflare account has no room for another website. Each section uses one every year.\n   On Cloudflare, delete a website you no longer need, such as one from an earlier year. Its address will stop working.\n   Then choose Deploy again.",
+        "expect": "ICS3U Section 1 was not deployed. Your Cloudflare account has no room for another website. Each section uses one every year.\n\nOn Cloudflare, delete a website you no longer need, such as one from an earlier year. Its address will stop working.\n\nThen choose Deploy again.",
+        "why": "GitHub #723: Cloudflare refuses another Pages project (its error code 8000027), and scripts/deploy.py prints these lines, which the app lifts, one paragraph each. No number: accounts differ (ruling 142, 2026-12-23). The code is known from the titles of Cloudflare's community forum only; no real refusal has been seen. scripts/test_deploy_cloudflare_project.py pins the printed lines to this output."
+      },
+      {
         "expect" : "SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu. Not downloaded yet: “gas-properties” on “Unit 3/Gas Laws”.",
         "output" : "⚠️ Could not prepare the science simulations (No space left on device).\n\n❌ SPH3U Section 1 was not built: a science simulation that its pages use could not be made ready on this computer, so nothing was changed. Build again; if it stops the same way, choose “Report a Problem…” from the Help menu.\n   “gas-properties” on “Unit 3/Gas Laws”\nPLANTOIR_DOWNLOADED: {\"kind\":\"phet\",\"course\":\"SPH3U\",\"section\":1,\"failed\":1,\"reason\":\"notReady\"}",
         "why" : "#674 keptDownloads.stop, notReady (phetFences.stop.passFails): the PhET pass itself failed (here a full disk) on a section whose pages show a simulation, so the build stopped rather than make a site with the simulation missing. The first line LIFTED, then which page uses which; the warning line above it is not the stop and is never read here."

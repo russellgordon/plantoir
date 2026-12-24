@@ -26,6 +26,26 @@ nonisolated enum LinksChecklistWording {
 
     static let menuItem: String = "Publish Pages That Links Lead To…"
 
+    /// The line in the band at the top of the section's page (#991).
+    static func band(count: String) -> String {
+        return "Pages students can see link to \(count) hidden pages."
+    }
+
+    static let bandOne: String = "Pages students can see link to a hidden page."
+
+    static let review: String = "Review…"
+
+    /// The band's line for this many pages, or nil for none.
+    static func bandLine(count: Int) -> String? {
+        if count < 1 {
+            return nil
+        }
+        if count == 1 {
+            return bandOne
+        }
+        return band(count: String(count))
+    }
+
     // MARK: - The sheet
 
     static func sheetTitle(course: String, section: String) -> String {

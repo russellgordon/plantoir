@@ -82,10 +82,7 @@ public class ReferenceCopyNumberTests : IDisposable
 
     // ---- The number ----------------------------------------------------------------
 
-    /// <summary>
-    /// <c>copyNumber.givenCases</c>. The one about a group a teacher MAKES is
-    /// held open by name for #827, as the shelf rule's own are.
-    /// </summary>
+    /// <summary><c>copyNumber.givenCases</c>, a group a teacher makes (#827) included; its name stands for its id here.</summary>
     [Fact]
     public void EveryGivenCaseHolds()
     {
@@ -99,11 +96,13 @@ public class ReferenceCopyNumberTests : IDisposable
             foreach (JsonNode? entry in testCase!["shelf"]!.AsArray())
                 shelf.Add(new ReferenceCourse.Shelved(
                     ReferenceCourse.ShownName(entry!["code"]!.ToString(), Number(entry["copyNumber"])),
-                    Number(entry["year"]), "FOLDER" + shelf.Count));
+                    Number(entry["year"]), "FOLDER" + shelf.Count, entry["madeGroup"]?.ToString()));
             JsonNode placing = testCase["placing"]!;
             string name = testCase["name"]!.ToString();
             names.Add(name);
-            int? given = ReferenceCourse.CopyNumberForAnArrival(placing["code"]!.ToString(), Number(placing["year"]), shelf);
+            ReferenceShelf.Place place = placing["madeGroup"]?.ToString() is { } made
+                ? new ReferenceShelf.Place.Made(made) : ReferenceShelf.Place.ForYear(Number(placing["year"]));
+            int? given = ReferenceCourse.CopyNumberForAnArrival(placing["code"]!.ToString(), place, shelf);
             if (given != Number(testCase["expect"])) failing.Add(name);
         }
         var deferred = NamedGapLedger.GapsIn(NamedGapLedger.CopyNumberGivenCases, names, names.Except(failing));
@@ -160,7 +159,7 @@ public class ReferenceCopyNumberTests : IDisposable
         foreach (JsonNode? testCase in Rule["groups"]!["orderCases"]!.AsArray())
         {
             if (testCase!["expectFolders"] is not JsonObject expectedByGroup) continue;
-            Assert.Null(testCase["file"]);   // a case with made groups belongs to #827's runner
+            Assert.Null(testCase["file"]);   // a case with made groups is ReferenceShelfTests' to run
             var courses = new List<Course>();
             foreach (JsonNode? entry in testCase["courses"]!.AsArray())
                 courses.Add(Kept(entry!["folder"]!.ToString(), entry["code"]!.ToString(), Number(entry["copyNumber"]), Number(entry["year"])));

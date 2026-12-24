@@ -91,10 +91,14 @@ public class ReferenceCourseTests
             var shelf = c!["shelf"]!.AsArray().Select((s, i) => new ReferenceCourse.Shelved(
                 NameOf(s!),
                 s!["year"] is null ? null : s["year"]!.GetValue<int>(),
-                s["folderName"]?.ToString() ?? $"FOLDER{i}")).ToList();
+                s["folderName"]?.ToString() ?? $"FOLDER{i}",
+                s["madeGroup"]?.ToString())).ToList();
             var placing = c["placing"]!;
             int? year = placing["year"] is null ? null : placing["year"]!.GetValue<int>();
-            string? trouble = ReferenceCourse.ShelfTrouble(NameOf(placing), year, shelf,
+            // A made group's name stands for its id in these cases.
+            string? madeGroup = placing["madeGroup"]?.ToString();
+            ReferenceShelf.Place place = madeGroup is null ? ReferenceShelf.Place.ForYear(year) : new ReferenceShelf.Place.Made(madeGroup);
+            string? trouble = ReferenceCourse.ShelfTrouble(NameOf(placing), place, madeGroup ?? "", shelf,
                 c["ignoringFolderName"]?.ToString());
             string name = c["name"]!.ToString();
             names.Add(name);
@@ -106,7 +110,8 @@ public class ReferenceCourseTests
             {
                 "codeAlreadyInThatYear" => ReferenceCourse.CodeAlreadyInThatYear(named, SchoolYear.Label(year!.Value)),
                 "codeAlreadyWithNoYear" => ReferenceCourse.CodeAlreadyWithNoYear(named),
-                _ => null,   // a made group's sentence (#827): not said here, so never equal
+                "codeAlreadyInThatGroup" => ReferenceCourse.CodeAlreadyInThatGroup(named, madeGroup!),
+                _ => null,   // a key this test does not know: never equal, so the case fails
             };
             if (trouble != expected) failing.Add(name);
         }

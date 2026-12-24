@@ -246,7 +246,14 @@ public static class LinksChecklist
         string? moved = null;
         if (Directory.Exists(record))
         {
-            var fragments = Directory.GetFiles(record).OrderBy(path => path, StringComparer.Ordinal).ToList();
+            List<string> fragments;
+            try { fragments = Directory.GetFiles(record).OrderBy(path => path, StringComparer.Ordinal).ToList(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Named as the step names a file it cannot read, so the
+                // rollover says the record's own sentence (#958).
+                throw new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CannotTellNow, record), error.Message);
+            }
             if (fragments.Count > 0)
             {
                 moved = Path.Combine(state, $"section{section}.published-pages.previous-" +
@@ -264,6 +271,33 @@ public static class LinksChecklist
         string kept = LaterClassesKept.PathFor(courseDirectory, section);
         if (step.Exists(kept)) step.Remove(kept);
         return moved;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="error"/> is a step refused because the
+    /// section's published-pages record could not be changed: a file of it,
+    /// its folder, or the folder it is set aside in (#958; the mac's
+    /// <c>PublishedPagesRecord.couldNotBeUpdated</c>). On this platform that
+    /// is also a file another program lets nobody read: the rollover stops
+    /// for it too, since it cannot be moved either, and the copy of the
+    /// course made first, which reads it, is stopped there as well.
+    /// </summary>
+    internal static bool TheRecordCouldNotBeUpdated(Exception error, int section)
+    {
+        string? refusedAt = error switch
+        {
+            UndoStepRefusedException refused => refused.Refusal.Path,
+            Plantoir.Core.Models.FileHeldOpenException held => held.FilePath,
+            // The assistant's and the menu's copy is a small backup, which says any failure as its own problem.
+            Plantoir.Core.SharedMedia.SharedMediaProblem { InnerException: Plantoir.Core.Models.FileHeldOpenException held } => held.FilePath,
+            _ => null,
+        };
+        if (refusedAt is null) return false;
+        foreach (string part in refusedAt.Split('/', '\\'))
+        {
+            if (part.StartsWith($"section{section}.published-pages", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -302,7 +336,7 @@ public static class LinksChecklist
     /// <c>answerTheLinksChecklist</c>, made by <c>sheet</c>), on this
     /// process's list: the working folder is the one holding the course's
     /// <c>courses</c> folder, as the mac's <c>JournaledStep(courseCode:courseDirectory:)</c>
-    /// finds it. Written by the app only, after Publish or Not Now
+    /// finds it. Written by the app only, after Publish or the band's Dismiss
     /// (<see cref="PlanAnswered"/>).
     /// </summary>
     /// <returns>False when the record could not be written: the checklist is offered again, nothing else.</returns>
@@ -327,9 +361,12 @@ public static class LinksChecklist
     /// <summary>The links checklist's answer, as a step's key (<c>undo-action-steps.json</c> → <c>answerTheLinksChecklist</c>).</summary>
     internal const string AnsweredActionKey = "answerTheLinksChecklist";
 
+    /// <summary>The band's Dismiss, as a step's key (#991, ruling 152): Edit reads "Undo Dismiss", and a real Publish keeps its own name.</summary>
+    internal const string DismissedActionKey = "dismissHiddenPagesLine";
+
     /// <summary>
     /// Plans the answered record into <paramref name="step"/> and makes it:
-    /// ONE step of that one file (Not Now's, and the record on a step of its
+    /// ONE step of that one file (the band's Dismiss, and the record on a step of its
     /// own). The step must be new.
     /// </summary>
     /// <returns>
@@ -353,7 +390,7 @@ public static class LinksChecklist
 
     /// <summary>
     /// Plans the answered record in <paramref name="step"/>, without making
-    /// it: Not Now's one file, and a file of the press's own step after its
+    /// it: Dismiss's one file, and a file of the press's own step after its
     /// pages (#899 W7b2-8). <c>leftUnticked</c> holds rows whose OWN tick was
     /// off (#399) — a locked row with its own tick on is not remembered as
     /// unticked. Its folder is made by the swap. Never told to today's undo

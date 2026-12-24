@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace Plantoir.Core.Models;
 
 /// <summary>
@@ -147,14 +145,11 @@ public static class ReferenceCourse
         var sorted = new List<Course>(courses);
         sorted.Sort((first, second) =>
         {
-            int order = StrCmpLogicalW(ShownCode(first), ShownCode(second));
+            int order = ReferenceShelf.CompareNames(ShownCode(first), ShownCode(second));
             return order != 0 ? order : string.CompareOrdinal(first.Code, second.Code);
         });
         return sorted;
     }
-
-    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int StrCmpLogicalW(string first, string second);
 
     /// <summary>
     /// How a reference course is named wherever a sheet, a summary or a trail
@@ -171,14 +166,24 @@ public static class ReferenceCourse
     // ---- The shelf rule: codeUniqueWithinAGroup ---------------------------
 
     /// <summary>One course on the shelf, as the uniqueness rule sees it.</summary>
-    public sealed record Shelved(string ShownCode, int? SchoolYear, string FolderName);
+    /// <param name="MadeGroupId">The made group it is in (#827), or null: a course in one is in no school year's group.</param>
+    public sealed record Shelved(string ShownCode, int? SchoolYear, string FolderName, string? MadeGroupId = null);
 
-    /// <summary>The shelf as it stands: every reference course, with the year it reads as today.</summary>
-    public static List<Shelved> Shelf(IEnumerable<Course> courses, DateOnly today) =>
-        courses.Where(IsKeptForReference)
-            .Select(course => new Shelved(ShownCode(course),
-                SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, today), course.Code))
-            .ToList();
+    /// <summary>
+    /// The shelf as it stands: every reference course, with the year it reads
+    /// as today, and the made group <paramref name="arrangement"/> puts it in.
+    /// </summary>
+    public static List<Shelved> Shelf(IEnumerable<Course> courses, DateOnly today, ReferenceShelf.Arrangement? arrangement = null)
+    {
+        var entries = new List<ReferenceShelf.Entry>();
+        foreach (Course course in courses)
+        {
+            if (!IsKeptForReference(course)) continue;
+            entries.Add(new ReferenceShelf.Entry(course.Code, ShownCode(course),
+                SchoolYear.Read(course.Configuration.StoredReferenceSchoolYear, today)));
+        }
+        return ReferenceShelfStore.Shelved(entries, arrangement ?? new ReferenceShelf.Arrangement());
+    }
 
     /// <summary>
     /// The sentence refusing <paramref name="code"/> in <paramref name="schoolYear"/>
@@ -189,18 +194,25 @@ public static class ReferenceCourse
     /// <paramref name="ignoringFolder"/> is the course being re-filed, so it
     /// does not find itself where it is moving from.
     /// </summary>
-    public static string? ShelfTrouble(string code, int? schoolYear, IEnumerable<Shelved> shelf, string? ignoringFolder = null)
+    public static string? ShelfTrouble(string code, int? schoolYear, IEnumerable<Shelved> shelf, string? ignoringFolder = null) =>
+        ShelfTrouble(code, ReferenceShelf.Place.ForYear(schoolYear), "", shelf, ignoringFolder);
+
+    /// <summary>The same, for any group: <paramref name="groupTitle"/> names a made one in its sentence.</summary>
+    public static string? ShelfTrouble(string code, ReferenceShelf.Place place, string groupTitle, IEnumerable<Shelved> shelf, string? ignoringFolder = null)
     {
         string wanted = CourseCodeValidator.Normalize(code);
         if (wanted.Length == 0) return null;
         bool clash = shelf.Any(existing =>
             !(ignoringFolder is not null && string.Equals(existing.FolderName, ignoringFolder, StringComparison.OrdinalIgnoreCase))
-            && existing.SchoolYear == schoolYear
+            && (existing.MadeGroupId is { } id ? new ReferenceShelf.Place.Made(id) : ReferenceShelf.Place.ForYear(existing.SchoolYear)) == place
             && CourseCodeValidator.Normalize(existing.ShownCode) == wanted);
         if (!clash) return null;
-        return schoolYear is int year
-            ? CodeAlreadyInThatYear(wanted, SchoolYear.Label(year))
-            : CodeAlreadyWithNoYear(wanted);
+        return place switch
+        {
+            ReferenceShelf.Place.Year year => CodeAlreadyInThatYear(wanted, SchoolYear.Label(year.StartingYear)),
+            ReferenceShelf.Place.Made => CodeAlreadyInThatGroup(wanted, groupTitle),
+            _ => CodeAlreadyWithNoYear(wanted),
+        };
     }
 
     /// <summary>
@@ -210,12 +222,16 @@ public static class ReferenceCourse
     /// from 2 whose name no course there has. Asked once, at the arrival; a
     /// course keeps its number afterwards.
     /// </summary>
-    public static int? CopyNumberForAnArrival(string code, int? schoolYear, IReadOnlyCollection<Shelved> shelf)
+    public static int? CopyNumberForAnArrival(string code, int? schoolYear, IReadOnlyCollection<Shelved> shelf) =>
+        CopyNumberForAnArrival(code, ReferenceShelf.Place.ForYear(schoolYear), shelf);
+
+    /// <summary>The same, for any group, a made one (#827) included.</summary>
+    public static int? CopyNumberForAnArrival(string code, ReferenceShelf.Place place, IReadOnlyCollection<Shelved> shelf)
     {
         string realCode = CourseCodeValidator.Normalize(code);
-        if (ShelfTrouble(realCode, schoolYear, shelf) is null) return null;
+        if (ShelfTrouble(realCode, place, "", shelf) is null) return null;
         int number = 2;
-        while (ShelfTrouble(ShownName(realCode, number), schoolYear, shelf) is not null) number++;
+        while (ShelfTrouble(ShownName(realCode, number), place, "", shelf) is not null) number++;
         return number;
     }
 
@@ -280,6 +296,7 @@ public static class ReferenceCourse
             "The copy is made without {course}'s Obsidian add-ons and their settings, so nothing in them can put it online. {course} keeps them.",
         ["codeAlreadyInThatYear"] = "You already have a {code} kept for reference from {year}. Choose a different school year.",
         ["codeAlreadyWithNoYear"] = "You already have a {code} kept for reference with no school year. Choose a school year for this one.",
+        ["codeAlreadyInThatGroup"] = "You already have a {code} kept for reference in {group}. Choose a different group.",
         ["groupTitle"] = "Reference Courses",
         ["keepACopyMenuItem"] = "Keep a Copy for Reference…",
         ["setSchoolYearMenuItem"] = "Set School Year…",
@@ -307,6 +324,7 @@ public static class ReferenceCourse
     public static string KeepACopyLeavesAddOnsBehind(string course) => Say("keepACopyLeavesAddOnsBehind", ("course", course));
     public static string CodeAlreadyInThatYear(string code, string year) => Say("codeAlreadyInThatYear", ("code", code), ("year", year));
     public static string CodeAlreadyWithNoYear(string code) => Say("codeAlreadyWithNoYear", ("code", code));
+    public static string CodeAlreadyInThatGroup(string code, string group) => Say("codeAlreadyInThatGroup", ("code", code), ("group", group));
     public static string PagesAreLocked => Wording["pagesAreLocked"];
     public static string ObsidianOpensThemForReading => Wording["obsidianOpensThemForReading"];
     public static string GroupTitle => Wording["groupTitle"];

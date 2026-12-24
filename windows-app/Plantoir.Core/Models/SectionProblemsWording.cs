@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Plantoir.Core.Models;
 
 /// <summary>
-/// Every sentence the Problems tab, its marker and its alert say (#734).
+/// Every sentence the Problems tab, its marker and its line in the band say (#734).
 /// </summary>
 /// <remarks>
 /// <para>Retyped from <c>contracts/shared-rules.json</c> →
@@ -41,14 +41,15 @@ public static class SectionProblemsWording
     public const string Intro = "What the last preview or deploy of {course} Section {section} found. A problem leaves this list when a build no longer finds it.";
     public const string FixedInTheSource = "Fixed in the source — preview or deploy this section to update it.";
 
-    // ---- The alert
+    // ---- The band (#991)
 
-    public const string AlertTitleOne = "A new problem in {course} Section {section}";
-    public const string AlertTitleSeveral = "{count} new problems in {course} Section {section}";
-    public const string AlertMessage = "Show opens this section’s Problems tab, which names the page of each problem and what to change.";
-    public const string AlertAlsoGoneOne = "One problem found before is gone.";
-    public const string AlertAlsoGoneSeveral = "{count} problems found before are gone.";
+    public const string BandOne = "A new problem in {course} Section {section}.";
+    public const string BandSeveral = "{count} new problems in {course} Section {section}.";
     public const string Show = "Show";
+    public const string Dismiss = "Dismiss";
+
+    /// <summary>What Narrator calls a line's Dismiss (#991): the button's word, then the line it answers, since two can show at once.</summary>
+    public static string DismissNamed(string line) => $"{Dismiss}: {line}";
 
     // ---- The marker
 
@@ -139,27 +140,13 @@ public static class SectionProblemsWording
     public static string IntroFor(string course, int section) =>
         Fill(Intro, new Dictionary<string, string> { ["course"] = course, ["section"] = section.ToString() });
 
-    /// <summary>The alert's title for a record's new problems.</summary>
-    public static string AlertTitle(int newCount, string course, int section) =>
-        newCount == 1
-            ? Fill(AlertTitleOne, new Dictionary<string, string> { ["course"] = course, ["section"] = section.ToString() })
-            : Fill(AlertTitleSeveral, new Dictionary<string, string>
-                { ["count"] = newCount.ToString(), ["course"] = course, ["section"] = section.ToString() });
-
-    /// <summary>
-    /// The alert's message, as paragraphs: the new problem's own sentence when
-    /// there is exactly one, where Show takes you, and how many went.
-    /// </summary>
-    public static IReadOnlyList<string> AlertParagraphs(IReadOnlyList<SectionProblemRow> newRows, int goneCount)
-    {
-        var paragraphs = new List<string>();
-        if (newRows.Count == 1 && newRows[0].Sentence.Length > 0) paragraphs.Add(newRows[0].Sentence);
-        paragraphs.Add(AlertMessage);
-        if (goneCount == 1) paragraphs.Add(AlertAlsoGoneOne);
-        else if (goneCount > 1)
-            paragraphs.Add(Fill(AlertAlsoGoneSeveral, new Dictionary<string, string> { ["count"] = goneCount.ToString() }));
-        return paragraphs;
-    }
+    /// <summary>The band's line about new problems (<c>sectionProblems.band</c>, #991), or null for none.</summary>
+    public static string? BandLine(int newCount, string course, int section) =>
+        newCount <= 0 ? null
+        : Fill(newCount == 1 ? BandOne : BandSeveral, new Dictionary<string, string>
+        {
+            ["count"] = newCount.ToString(), ["course"] = course, ["section"] = section.ToString(),
+        });
 
     /// <summary>
     /// What the Problem column says: the contract's sentence for a row fixed

@@ -1273,10 +1273,9 @@ public sealed partial class SidebarPane : UserControl
             : null;
         if (scheduled is { } when)
         {
-            // Windows' own: the menu bar has no Change Deploy Time… (the
-            // contract's subjectMenus names none, and a `mac` issue asks which
-            // side moves), so the row keeps the one route to it.
-            menu.Items.Add(MenuItem($"Change Deploy Time ({when:h:mm tt})…", Glyphs.Clock,
+            // #525: the same dialog, already holding the time that was set,
+            // and the menu bar's own words.
+            menu.Items.Add(MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.ChangeDeployTime, course.Configuration.ClassNoun)!, Glyphs.Clock,
                                      Selecting(row, () => AskWhenToDeploy(course, number, existing: when))));
             menu.Items.Add(MenuItem(ScheduledDeployRemovalWording.MenuItem, Glyphs.Remove,
                                      Selecting(row, () => RemoveScheduledDeploy(course, number))));
@@ -1398,7 +1397,6 @@ public sealed partial class SidebarPane : UserControl
             return;
         }
         var initial = existing ?? DateTime.Today.AddDays(1).AddHours(6).AddMinutes(30);
-        bool isChange = existing is not null;
 
         var day = new CalendarDatePicker
         {
@@ -1445,9 +1443,9 @@ public sealed partial class SidebarPane : UserControl
 
         var dialog = new ContentDialog
         {
-            Title = isChange ? "Change the scheduled deploy" : "Schedule a deploy",
+            Title = "Schedule a deploy",
             Content = body,
-            PrimaryButtonText = isChange ? "Save" : "Schedule",
+            PrimaryButtonText = "Schedule",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
@@ -1493,7 +1491,8 @@ public sealed partial class SidebarPane : UserControl
         try
         {
             failure = TaskScheduling.ScheduleDeployAsAStep(folder, course.Code, number, when,
-                                                           course.Configuration.AllDeployDestinations, madeBy: "sheet");
+                                                           course.Configuration.AllDeployDestinations, madeBy: "sheet",
+                                                           actionKey: existing is null ? TaskScheduling.SetActionKey : TaskScheduling.ChangeActionKey);
         }
         catch (DeployLaterRefusedForAnotherChangeException another) { failure = another.Message; }
         if (failure is not null)
@@ -2448,8 +2447,9 @@ public sealed partial class SidebarPane : UserControl
             said = Plantoir.Core.Assist.LinksChecklistWording.Fill(Plantoir.Core.Assist.LinksChecklistWording.NeedsAPreviewFirst,
                 new Dictionary<string, string> { ["course"] = course.Code, ["section"] = section.ToString() });
         else
-            said = await LinksChecklistDialog.OfferAsync(folder, course, section, offer, "from the menu", ShowDialogSafelyAsync,
+            said = await LinksChecklistDialog.OfferAsync(folder, course, section, offer, Plantoir.Core.Assist.LinksChecklistShowing.FromTheMenu, ShowDialogSafelyAsync,
                                                          () => TheFolderMovedUnderThisConfirmation(folder));
+        SectionProblems.ReloadTheHiddenPages(folder, course, section);   // #991: the list closed; Publish answered the band's line
         if (said is null) return;
         // folder-check: not needed — an OK that tells what already happened, and acts on nothing.
         await ShowDialogSafelyAsync(new ContentDialog
@@ -2771,11 +2771,12 @@ public sealed partial class SidebarPane : UserControl
     public void ShowWhetherCoursesCanBeAdded(string? refusal)
     {
         AddCourseButton.IsEnabled = refusal is null;
+        if (_newReferenceCourseItem is not null) _newReferenceCourseItem.IsEnabled = refusal is null;
         ToolTipService.SetToolTip(AddCourseButton, refusal ?? "Add a course or club");
         AutomationProperties.SetHelpText(AddCourseButton, refusal ?? "");   // read aloud, unlike a tooltip
     }
 
-    public async Task OpenNewCourseWizard(string? autoCreateCode = null, string? autoSections = null)
+    public async Task OpenNewCourseWizard(string? autoCreateCode = null, string? autoSections = null, bool forReference = false)
     {
         // #473: every way in (the + button, the empty pane's "New Course…",
         // the automation hooks) — the button is greyed, this is what the
@@ -2788,7 +2789,7 @@ public sealed partial class SidebarPane : UserControl
         // Which folder this confirmation belongs to, taken BEFORE it goes up.
         string? askedIn = Workspace.WorkspacePath;
         if (EffectiveXamlRoot is null) return;
-        var wizard = new NewCourseDialog(_window) { XamlRoot = EffectiveXamlRoot };
+        var wizard = new NewCourseDialog(_window, forReference) { XamlRoot = EffectiveXamlRoot };
         if (autoCreateCode is not null) wizard.AutoCreate(autoCreateCode, autoSections);
         try
         {
@@ -3046,7 +3047,11 @@ public sealed partial class SidebarPane : UserControl
             if (FolderActions.ObsidianIsInstalled)
             {
                 string newVaultPath = Path.Combine(coursesDir, outcome.NewCode);
-                FolderActions.RegisterVault(newVaultPath);
+                // Not added (its list is busy, or could not be read whole): the
+                // list is as it was, startup.log says why, and the rename is
+                // done all the same. The course's next Open in Obsidian adds
+                // it, or says why it cannot (#1008).
+                _ = FolderActions.RegisterVault(newVaultPath);
             }
 
             // Asked again after the step (#899 Win-27 review, MEDIUM 1): the

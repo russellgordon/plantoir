@@ -200,6 +200,16 @@ internal sealed record UndoOp
                                  && target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal);
 
     /// <summary>
+    /// Whether this is a rollover's change to a course's custom domains, which
+    /// goes with the step's website records (#957; the mac's
+    /// <c>goesWithTheWebsiteRecords</c>): an Undo or a Redo that leaves those
+    /// where they are leaves this too, so a domain never goes back while the
+    /// section still uses the new website (<c>customDomain.oneStep</c>).
+    /// </summary>
+    internal bool GoesWithTheWebsiteRecords =>
+        Kind == EditJson && KeyPath is { Count: > 0 } path && path[0] == Plantoir.Core.Assist.RollOverCustomDomain.SettingKey;
+
+    /// <summary>
     /// A move, a <c>moveApart</c> or a <c>setAside</c>: one shape, judged,
     /// made, undone and redone alike (<c>opKinds.moveApart</c>,
     /// <c>opKinds.setAside</c>; #949 S7a). Only an Undo or a Redo tells them

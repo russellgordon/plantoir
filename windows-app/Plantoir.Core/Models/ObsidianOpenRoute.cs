@@ -67,27 +67,43 @@ public interface IObsidianWorld
     /// Opens a folder in Obsidian - or <paramref name="page"/>, a file, when one
     /// is named (the page door, #681) - registering the course first when
     /// Obsidian has never seen it and is NOT running. Never closes Obsidian
-    /// (#1003): false means nothing was handed over, because Obsidian is
-    /// running and does not know the course, so the route asks first.
+    /// (#1003), and hands over no link for a course that is not in Obsidian's
+    /// list (#1008): the answer says which.
     /// </summary>
-    Task<bool> OpenAsync(string folder, string vault, string? page = null);
+    Task<ObsidianHandOver> OpenAsync(string folder, string vault, string? page = null);
 
     /// <summary>Asks Obsidian to quit and waits for it to be gone, or for the wait to run out. Called only on an answer that said Obsidian closes.</summary>
     Task QuitAndWaitAsync();
 
-    /// <summary>
-    /// The answer Close Obsidian and Open (#1003): closes Obsidian, adds the
-    /// course to its list and opens again what its list marked open
-    /// (<see cref="ObsidianClosingRule.CloseAndRegisterAsync"/>). False:
-    /// Obsidian did not close, and nothing was written or handed over.
-    /// </summary>
-    Task<bool> CloseAndRegisterAsync(string vault);
+    /// <summary>Asks Obsidian to quit and returns at once; never forced (#1008). Called only from the answer Close Obsidian and Open.</summary>
+    void AskToQuit();
+
+    /// <summary>Completes once every Obsidian of this session has ended, however long that takes, on Windows' own signal; <paramref name="stop"/> ends the wait.</summary>
+    Task UntilClosedAsync(CancellationToken stop);
+
+    /// <summary>Adds the course to Obsidian's list, only ever while Obsidian is closed. False: it could not be added, and the list is as it was.</summary>
+    bool Register(string vault);
+
+    /// <summary>The time Obsidian has to close before the waiting dialog comes up.</summary>
+    Task BeforeTheWaitingSheetAsync(CancellationToken stop);
+
+    /// <summary>How long after Cancel the wait goes on: a real limit, after which Obsidian's closing is the teacher's own (ruling 157).</summary>
+    Task AfterCancelAsync(double seconds, CancellationToken stop);
+
+    /// <summary>The pause before adding the course is tried again.</summary>
+    Task BetweenTriesAsync();
+
+    /// <summary>Completes once no other dialog is up in the window, at once when none is; <paramref name="stop"/> ends the wait (as cancelled).</summary>
+    Task UntilNoDialogIsUpAsync(CancellationToken stop);
+
+    /// <summary>Shows "Waiting for Obsidian to close" until Cancel (Escape too), or until <paramref name="goesByItself"/>.</summary>
+    Task<ObsidianWaitingAnswer> ShowWaitingAsync(ObsidianClosingRequest request, CancellationToken goesByItself);
 
     /// <summary>Shows "Close Obsidian to open {course}?": true is Close Obsidian and Open, false is Cancel (Escape too).</summary>
     Task<bool> AskClosingAsync(ObsidianClosingRequest request);
 
-    /// <summary>Shows "Could not open {course} in Obsidian", one sentence and OK, for an answer that could not finish (Russell's ruling 2 on #995).</summary>
-    Task ShowCouldNotOpenAsync(ObsidianClosingRequest request, ObsidianClosingTrail.Outcome outcome);
+    /// <summary>Shows "Could not open {course} in Obsidian" (#1008): true is Try Again, false is Cancel (Escape too).</summary>
+    Task<bool> ShowCouldNotOpenAsync(ObsidianClosingRequest request);
 
     /// <summary>Opens these vaults again, in order, so the last is in front.</summary>
     Task ReopenAsync(IReadOnlyList<string> vaultPaths);
@@ -135,6 +151,15 @@ public interface IObsidianWorld
 public sealed class ObsidianOpenRoute
 {
     private readonly IObsidianWorld _world;
+
+    /// <summary>The window's one wait for Obsidian to close (#1008): a window keeps one route, so a later press finds the earlier one's wait and takes its place.</summary>
+    private ObsidianWait? _wait;
+
+    /// <summary>The course <see cref="_wait"/> is to open, for its trail line.</summary>
+    private string _waitingToOpen = "";
+
+    /// <summary>What still goes on behind a cancelled wait, for at most a minute.</summary>
+    internal Task WorkAfterCancel { get; private set; } = Task.CompletedTask;
 
     public ObsidianOpenRoute(IObsidianWorld world) => _world = world;
 
@@ -189,6 +214,7 @@ public sealed class ObsidianOpenRoute
                     : new OpenInObsidianPress.AlreadyOpening());
                 return false;
             }
+            press.LetGo = () => ObsidianFigureAddOnsThisRun.BeingOpened.Remove(coursePath);
             try
             {
                 var (needed, wouldAdd) = await _world.ScanAsync(coursePath);
@@ -198,7 +224,7 @@ public sealed class ObsidianOpenRoute
                 NoteThePress(answer, course, section);
                 await OpenAfterTheScanAsync(press, course, folder, page, needed, wouldAdd);
             }
-            finally { ObsidianFigureAddOnsThisRun.BeingOpened.Remove(coursePath); }
+            finally { press.LetTheCourseGo(); }
             return true;
         }
         catch
@@ -216,7 +242,22 @@ public sealed class ObsidianOpenRoute
     }
 
     /// <summary>One press's answer and its report, carried through the route.</summary>
-    private sealed record Pressing(PreviewedPageSource.Answer? Answer, TaskCompletionSource<OpenInObsidianPress> Report);
+    private sealed record Pressing(PreviewedPageSource.Answer? Answer, TaskCompletionSource<OpenInObsidianPress> Report)
+    {
+        /// <summary>Lets the course be pressed again; null when this press holds nothing.</summary>
+        public Action? LetGo { get; set; }
+
+        /// <summary>
+        /// Once only: a wait for Obsidian lets the course go early, so a later
+        /// press of it takes this one's place (#1008), and this press's own
+        /// end must not then let go of what the later one holds.
+        /// </summary>
+        public void LetTheCourseGo()
+        {
+            LetGo?.Invoke();
+            LetGo = null;
+        }
+    }
 
     private static void NoteThePress(PreviewedPageSource.Answer? answer, Course course, int? section)
     {
@@ -243,17 +284,35 @@ public sealed class ObsidianOpenRoute
     /// handing Obsidian the file means closing a running Obsidian first - a
     /// course it has never seen - nothing is opened or closed, and the closing
     /// question is asked instead. Obsidian starting between this check and
-    /// the open is caught too: the open hands nothing over and answers false,
+    /// the open is caught too: the open hands nothing over and answers MustCloseFirst,
     /// and the question is asked rather than the press doing nothing.
     /// </summary>
-    private async Task OpenThenReportAsync(Pressing press, Course course, string folder, string? page)
+    /// <remarks>
+    /// Obsidian not running and the course not added: that open was the first
+    /// try (#1008), and more follow before the teacher is told.
+    /// <paramref name="lineOnceOpened"/> is the trail line of an answer that
+    /// led here, written only once the course has opened.
+    /// </remarks>
+    private async Task OpenThenReportAsync(Pressing press, Course course, string folder, string? page,
+                                           ObsidianClosingTrail.Outcome? lineOnceOpened = null)
     {
-        if (!MustCloseObsidian(course, folder, page) && await _world.OpenAsync(folder, course.DirectoryPath, page))
+        var request = new ObsidianClosingRequest(course, folder, page);
+        var handOver = MustCloseObsidian(course, folder, page)
+            ? ObsidianHandOver.MustCloseFirst
+            : await _world.OpenAsync(folder, course.DirectoryPath, page);
+        switch (handOver)
         {
-            press.Report.TrySetResult(new OpenInObsidianPress.Opened(press.Answer));
-            return;
+            case ObsidianHandOver.HandedOver:
+                press.Report.TrySetResult(new OpenInObsidianPress.Opened(press.Answer));
+                if (lineOnceOpened is { } line) ObsidianClosingTrail.Note(line, course.Code);
+                break;
+            case ObsidianHandOver.NotAdded:
+                await AddAndOpenAsync(press, request, Array.Empty<string>(), triesAlreadyMade: 1, lineOnceOpened);
+                break;
+            default:
+                await AskClosingAsync(press, request);
+                break;
         }
-        await AskClosingAsync(press, new ObsidianClosingRequest(course, folder, page));
     }
 
     /// <summary><see cref="ObsidianClosingRule.MustAsk"/> for the file this open hands Obsidian, read now.</summary>
@@ -265,10 +324,14 @@ public sealed class ObsidianOpenRoute
     /// <c>answerObsidianClosing</c>). Cancel opens nothing and closes nothing.
     /// Close Obsidian and Open looks again first: if Obsidian has quit
     /// meanwhile, or now knows the course, it simply opens and nothing is
-    /// closed. If Obsidian does not close, nothing is written or handed to it;
-    /// if it closed but the course still cannot be handed over (its list
-    /// could not be written), nothing more is tried. Each answer leaves one
-    /// trail line, and each of the two failures its alert.
+    /// closed.
+    ///
+    /// <para>Then Plantoir waits for Obsidian to close, for as long as it
+    /// takes, on Windows' own signal that it has (#1008, rulings 127, 132, 144
+    /// and 157; <c>afterClosing</c> in the contract). If it takes a while,
+    /// "Waiting for Obsidian to close" comes up, and goes by itself. Nothing
+    /// is written or handed over while Obsidian runs, and it is never forced.
+    /// Cancel leaves the course unopened.</para>
     /// </summary>
     private async Task AskClosingAsync(Pressing press, ObsidianClosingRequest request)
     {
@@ -285,29 +348,182 @@ public sealed class ObsidianOpenRoute
         }
         if (!MustCloseObsidian(request.Course, request.Folder, request.Page))
         {
-            ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.NotNeeded, code);
+            await OpenThenReportAsync(press, request.Course, request.Folder, request.Page, ObsidianClosingTrail.Outcome.NotNeeded);
+            return;
+        }
+        ObsidianWait.ForgetTheCancelledOne();
+        var wait = new ObsidianWait(ObsidianFigureAddOnsOffer.VaultsOpen(_world.IsRunning(), _world.RegistryText()));
+        // One wait in a window: a later press takes the earlier one's place
+        // and opens what was asked for last.
+        _wait?.End();
+        _waitingToOpen = code;
+        _wait = wait;
+        press.LetTheCourseGo();
+        // Listening before asking, so an Obsidian that goes at once is seen to go.
+        Task closed = _world.UntilClosedAsync(wait.Over);
+        _world.AskToQuit();
+        Task sheet = ShowTheSheetIfItTakesAWhileAsync(wait, request);
+        await Task.WhenAny(closed, wait.NoLongerWaiting);
+        switch (wait.Now)
+        {
+            case ObsidianWait.State.Over:
+                await sheet;
+                return;
+            case ObsidianWait.State.Cancelled:
+                // The press is over; what may still happen goes on behind it,
+                // so the course can be pressed again at once.
+                WorkAfterCancel = OpenAgainIfItClosesSoonAsync(wait, closed, code);
+                return;
+        }
+        // A wait that failed says nothing about Obsidian having gone, so it
+        // is thrown here and nothing is written.
+        try { await closed; }
+        finally
+        {
+            wait.End();
+            await sheet;
+        }
+        await AddAndOpenAsync(press, request, wait.VaultsToOpenAgain, triesAlreadyMade: 0, ObsidianClosingTrail.Outcome.Opened);
+    }
+
+    /// <summary>
+    /// Brings the waiting dialog up after its five seconds, if this wait still
+    /// goes on, and takes its Cancel. Another dialog in the way is waited out:
+    /// a wait with no dialog would have no Cancel and no end.
+    /// </summary>
+    private async Task ShowTheSheetIfItTakesAWhileAsync(ObsidianWait wait, ObsidianClosingRequest request)
+    {
+        try
+        {
+            await _world.BeforeTheWaitingSheetAsync(wait.Over);
+            Task noDialogIsUp = _world.UntilNoDialogIsUpAsync(wait.Over);
+            while (true)
+            {
+                await noDialogIsUp;
+                // Read again now: Obsidian may have closed, or a later press
+                // taken this one's place, while another dialog was up.
+                if (wait.Now != ObsidianWait.State.Waiting) return;
+                var answer = await _world.ShowWaitingAsync(request, wait.Over);
+                if (wait.Now != ObsidianWait.State.Waiting || answer == ObsidianWaitingAnswer.WentByItself) return;
+                if (answer == ObsidianWaitingAnswer.Cancelled) break;
+                // Not shown. Another dialog got there first: after that one.
+                // None is up: there is no window to show it in, so nobody
+                // could ever cancel, and it ends as Cancel does, or an
+                // Obsidian closed hours later would be opened again.
+                noDialogIsUp = _world.UntilNoDialogIsUpAsync(wait.Over);
+                if (noDialogIsUp.IsCompleted) break;
+            }
+        }
+        catch (OperationCanceledException) { return; }
+        CancelTheWait(wait, request.Course.Code);
+    }
+
+    /// <summary>
+    /// The window is closing, and with it any way to cancel its wait: the wait
+    /// ends as Cancel does, so an Obsidian closed within the minute still opens
+    /// again and one closed later is left alone. Called by the window, since
+    /// nothing says a dialog up in a closing window ever answers.
+    /// </summary>
+    public void CancelTheWaitAsTheWindowCloses()
+    {
+        if (_wait is { Now: ObsidianWait.State.Waiting } wait) CancelTheWait(wait, _waitingToOpen);
+    }
+
+    private static void CancelTheWait(ObsidianWait wait, string code)
+    {
+        ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.DidNotClose, code);
+        wait.Cancel();
+    }
+
+    /// <summary>
+    /// After Cancel (ruling 157): an Obsidian that closes within the minute
+    /// was still answering Plantoir, so what it had open opens again and
+    /// nothing is added; one that closes later was closed by the teacher and
+    /// is left alone.
+    /// </summary>
+    private async Task OpenAgainIfItClosesSoonAsync(ObsidianWait wait, Task closed, string code)
+    {
+        Task limit = _world.AfterCancelAsync(ObsidianWaitingWording.SecondsReopenedAfterCancel, wait.Over);
+        await Task.WhenAny(closed, limit);
+        bool opensAgain = closed.IsCompletedSuccessfully && !limit.IsCompletedSuccessfully && wait.OpensAgain;
+        wait.End();
+        if (!opensAgain) return;
+        ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.OpenedAgainAfterCancel, code);
+        await OpenAgainAsync(wait.VaultsToOpenAgain);
+    }
+
+    /// <summary>
+    /// Obsidian is closed (#1008): adds the course to its list, trying again
+    /// a few times when another program has hold of the list, then opens again
+    /// what Obsidian had open, and the course last. Only when it keeps failing
+    /// is the teacher told. <paramref name="triesAlreadyMade"/> counts the open
+    /// that found the course could not be added.
+    /// </summary>
+    private async Task AddAndOpenAsync(Pressing press, ObsidianClosingRequest request, IReadOnlyList<string> vaultsToOpenAgain,
+                                       int triesAlreadyMade, ObsidianClosingTrail.Outcome? lineOnceOpened)
+    {
+        string coursePath = request.Course.DirectoryPath;
+        bool added = false;
+        for (int triesMade = triesAlreadyMade; !added && triesMade < ObsidianWaitingWording.Tries; triesMade++)
+        {
+            if (triesMade > 0)
+            {
+                await _world.BetweenTriesAsync();
+                // Opened meanwhile: it holds its list in memory again, so it
+                // is asked about like any running Obsidian.
+                if (_world.IsRunning())
+                {
+                    await OpenThenReportAsync(press, request.Course, request.Folder, request.Page, lineOnceOpened);
+                    return;
+                }
+            }
+            added = _world.Register(coursePath);
+        }
+        if (!added)
+        {
+            await NotAddedAsync(press, request, vaultsToOpenAgain, lineOnceOpened);
+            return;
+        }
+        await OpenAgainAsync(vaultsToOpenAgain);
+        if (await _world.OpenAsync(request.Folder, coursePath, request.Page) != ObsidianHandOver.HandedOver)
+        {
+            // Added, and yet not in the list Obsidian now has.
+            await NotAddedAsync(press, request, Array.Empty<string>(), lineOnceOpened);
+            return;
+        }
+        press.Report.TrySetResult(new OpenInObsidianPress.Opened(press.Answer));
+        if (lineOnceOpened is { } line) ObsidianClosingTrail.Note(line, request.Course.Code);
+    }
+
+    /// <summary>
+    /// "Could not open {course} in Obsidian" and its answer. The trail line
+    /// and the press's report come first, so both are made even if the alert
+    /// cannot be shown. Try Again does all of it again; if Obsidian has been
+    /// opened meanwhile, it is not closed without asking. Cancel opens again
+    /// what Obsidian had open, as the closing question said it would.
+    /// </summary>
+    private async Task NotAddedAsync(Pressing press, ObsidianClosingRequest request, IReadOnlyList<string> vaultsToOpenAgain,
+                                     ObsidianClosingTrail.Outcome? lineOnceOpened)
+    {
+        ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.NotAdded, request.Course.Code);
+        press.Report.TrySetResult(new OpenInObsidianPress.DidNotOpen());
+        if (!await _world.ShowCouldNotOpenAsync(request))
+        {
+            await OpenAgainAsync(vaultsToOpenAgain);
+            return;
+        }
+        if (_world.IsRunning())
+        {
             await OpenThenReportAsync(press, request.Course, request.Folder, request.Page);
             return;
         }
-        if (!await _world.CloseAndRegisterAsync(coursePath))
-        {
-            await CouldNotOpenAsync(request, ObsidianClosingTrail.Outcome.DidNotClose);
-            return;
-        }
-        if (!await _world.OpenAsync(request.Folder, coursePath, request.Page))
-        {
-            await CouldNotOpenAsync(request, ObsidianClosingTrail.Outcome.NotAdded);
-            return;
-        }
-        ObsidianClosingTrail.Note(ObsidianClosingTrail.Outcome.Opened, code);
+        await AddAndOpenAsync(press, request, vaultsToOpenAgain, triesAlreadyMade: 0,
+                              lineOnceOpened ?? ObsidianClosingTrail.Outcome.NotNeeded);
     }
 
-    /// <summary>The trail line first, so it is written even if the alert cannot be shown; then the alert.</summary>
-    private async Task CouldNotOpenAsync(ObsidianClosingRequest request, ObsidianClosingTrail.Outcome outcome)
-    {
-        ObsidianClosingTrail.Note(outcome, request.Course.Code);
-        await _world.ShowCouldNotOpenAsync(request, outcome);
-    }
+    /// <summary>Opens again what Obsidian had open, when it had anything.</summary>
+    private Task OpenAgainAsync(IReadOnlyList<string> vaultPaths) =>
+        vaultPaths.Count == 0 ? Task.CompletedTask : _world.ReopenAsync(vaultPaths);
 
     /// <summary>A question is about to be shown: the press is waiting for its answer.</summary>
     private static void Asking(Pressing press, string coursePath)

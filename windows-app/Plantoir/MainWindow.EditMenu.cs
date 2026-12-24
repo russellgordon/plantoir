@@ -376,7 +376,8 @@ public sealed partial class MainWindow
         if (choice.MovedTheStep && (choice.NewWebsiteQuestion is not null || choice.DeployOffer is not null))
         {
             await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(choice.NewWebsiteQuestion, choice.DeployOffer, choice.WorkingFolder,
-                                                                   new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this));
+                                                                   new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this),
+                                                                   () => ReadTheCoursesAgain(choice.WorkingFolder));
         }
     }
 
@@ -411,6 +412,10 @@ public sealed partial class MainWindow
         return AssistEditUndoReply.Answer(choice, backward);
     }
 
+    /// <summary>After Delete Website put a custom domain back in the settings (#957): every window on the folder shows the file.</summary>
+    private static void ReadTheCoursesAgain(string? folder) =>
+        UndoResultShown.ShowTheResult(folder, null, null, null, WorkspaceViewModel.WindowModels);
+
     /// <summary>
     /// The question about the new website (#949 S7c1), then the offer to
     /// deploy, after "undo that", not waited for: their own failure is logged,
@@ -421,7 +426,8 @@ public sealed partial class MainWindow
         try
         {
             await UndoNewWebsiteAfterRollOver.AskThenOfferToDeploy(newWebsite, offer, folder,
-                                                                   new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this));
+                                                                   new AskAboutTheNewWebsiteHere(this), new OfferToDeployHere(this),
+                                                                   () => ReadTheCoursesAgain(folder));
         }
         catch (Exception ex)
         {
@@ -562,7 +568,9 @@ public sealed partial class MainWindow
         () => FolderActions.ObsidianIsRunning,
         (from, to) =>
         {
-            if (FolderActions.ObsidianIsInstalled) FolderActions.RegisterVault(to);
+            // Not added: as the rename, the list is as it was and the next
+            // Open in Obsidian adds the course or says why it cannot (#1008).
+            if (FolderActions.ObsidianIsInstalled) _ = FolderActions.RegisterVault(to);
         },
         FolderActions.ReopenVaults);
 

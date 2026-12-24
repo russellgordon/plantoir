@@ -578,6 +578,103 @@ final class PageTablesSheetTests: XCTestCase {
         XCTAssertFalse(openedReachedAScreen || host.reachedAScreen, "the sheet reached a display")
     }
 
+    /// Folder and Date can be dragged wider (#1025, prototype page four): the
+    /// line beside each heading is dragged with the mouse, the column grows by
+    /// what it was dragged, Page gives the room up, and no sideways scroll bar
+    /// comes. Dragged past what Page can give, the column stops there. The
+    /// widths a teacher chose are kept when the rows change.
+    func testFolderAndDateCanBeDraggedWider() throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let model: SectionVerbSheetModel = PageTablesSheetTests.pickerModel(course: made.course, classes: 3, pages: 20)
+        let host: SheetHost = SheetHost(SectionVerbSheet(model: model, pressDefault: {}, cancel: {}))
+        defer {
+            host.close()
+        }
+        let opened = try pickerColumnsEnd(in: host)
+        XCTAssertEqual(opened.widths[1], SectionVerbSheet.pickerFolderColumnWidth, accuracy: 0.01)
+        XCTAssertEqual(opened.widths[2], SectionVerbSheet.pickerDateColumnWidth, accuracy: 0.01)
+        let table: NSTableView = try XCTUnwrap(host.tables().first)
+
+        // The columns open to dragging when the window says it has updated.
+        PageTablesSheetTests.letTheWindowUpdate(host)
+        try PageTablesSheetTests.dragTheLineBeside(column: 1, of: table, by: 20)
+        PageTablesSheetTests.letTheWindowUpdate(host)
+        let folderWider = try pickerColumnsEnd(in: host)
+        XCTAssertEqual(folderWider.widths[1], opened.widths[1] + 20, accuracy: 1.5, "Folder: \(opened.widths) to \(folderWider.widths)")
+        XCTAssertEqual(folderWider.widths[2], opened.widths[2], accuracy: 0.01, "Date moved")
+        XCTAssertLessThanOrEqual(folderWider.end, folderWider.shown + 0.01, "it scrolls sideways")
+
+        try PageTablesSheetTests.dragTheLineBeside(column: 2, of: table, by: 300)
+        PageTablesSheetTests.letTheWindowUpdate(host)
+        let dateWidest = try pickerColumnsEnd(in: host)
+        XCTAssertGreaterThan(dateWidest.widths[2], folderWider.widths[2] + 10, "Date: \(folderWider.widths) to \(dateWidest.widths)")
+        XCTAssertGreaterThanOrEqual(dateWidest.widths[0], 90, "Page narrower than its least")
+        XCTAssertLessThanOrEqual(dateWidest.end, dateWidest.shown + 0.01, "it scrolls sideways")
+
+        model.pageRows.removeLast()
+        host.pump(0.6)
+        PageTablesSheetTests.letTheWindowUpdate(host)
+        let later = try pickerColumnsEnd(in: host)
+        XCTAssertEqual(later.widths[1], dateWidest.widths[1], accuracy: 0.01, "Folder went back")
+        XCTAssertEqual(later.widths[2], dateWidest.widths[2], accuracy: 0.01, "Date went back")
+        XCTAssertLessThanOrEqual(later.end, later.shown + 0.01, "it scrolls sideways")
+
+        // Still draggable after the rows changed, and Page still takes the
+        // width added to the sheet.
+        try PageTablesSheetTests.dragTheLineBeside(column: 1, of: table, by: -10)
+        PageTablesSheetTests.letTheWindowUpdate(host)
+        let narrower = try pickerColumnsEnd(in: host)
+        XCTAssertEqual(narrower.widths[1], later.widths[1] - 10, accuracy: 1.5, "Folder can no longer be dragged")
+        let sheet: NSWindow = try XCTUnwrap(host.sheet)
+        host.resizeSheet(to: NSSize(width: 800, height: sheet.contentLayoutRect.height))
+        PageTablesSheetTests.letTheWindowUpdate(host)
+        let wide = try pickerColumnsEnd(in: host)
+        XCTAssertGreaterThan(wide.widths[0], narrower.widths[0] + 100, "Page did not take the width added")
+        XCTAssertEqual(wide.widths[1], narrower.widths[1], accuracy: 0.01)
+        XCTAssertEqual(wide.end, wide.shown, accuracy: 0.5, "the columns do not fill the table")
+        print("PageTablesSheetTests: picker dragged \(opened.widths), \(folderWider.widths), \(dateWidest.widths), \(later.widths)")
+        XCTAssertFalse(host.reachedAScreen, "the sheet reached a display")
+    }
+
+    /// A window says it has updated after each event the app handles; the
+    /// test host handles none, so it is told to.
+    static func letTheWindowUpdate(_ host: SheetHost) {
+        host.pump()
+        NSApp.updateWindows()
+        host.pump()
+        NSApp.updateWindows()
+    }
+
+    /// Drags the line at the right of a column's heading, as a mouse does:
+    /// the header follows the drag in its own event loop, so the drags and
+    /// the release are queued before it is pressed.
+    static func dragTheLineBeside(column: Int, of table: NSTableView, by distance: CGFloat) throws {
+        // The app opens the columns to dragging when the window says it has
+        // updated; a drag before that moves nothing.
+        XCTAssertGreaterThan(
+            table.tableColumns[column].maxWidth, table.tableColumns[column].minWidth,
+            "column \(column) is not open to dragging: the window has not updated"
+        )
+        let header: NSTableHeaderView = try XCTUnwrap(table.headerView)
+        let window: NSWindow = try XCTUnwrap(table.window)
+        let heading: NSRect = header.headerRect(ofColumn: column)
+        let from: NSPoint = header.convert(NSPoint(x: heading.maxX - 1, y: heading.midY), to: nil)
+        func event(_ type: NSEvent.EventType, _ across: CGFloat) throws -> NSEvent {
+            return try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: from.x + across, y: from.y), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+        }
+        NSApp.postEvent(try event(.leftMouseDragged, distance / 2), atStart: false)
+        NSApp.postEvent(try event(.leftMouseDragged, distance), atStart: false)
+        NSApp.postEvent(try event(.leftMouseUp, distance), atStart: false)
+        header.mouseDown(with: try event(.leftMouseDown, 0))
+    }
+
     /// The width a teacher adds goes to the Page column: dragged from 560 to
     /// 900 wide, Page gains more than Folder and What changes together.
     func testThePageColumnTakesTheWidthAdded() async throws {

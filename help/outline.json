@@ -5,7 +5,7 @@
  "voice": "Documentation, not marketing: one task a page, steps in order, what you see after each, what to do when it goes wrong. Written by Fable from an Opus fact sheet; reviewed adversarially for accuracy, clarity, simple language and tone.",
  "anchorRule": "One anchor a page, written <a name=\"<anchor>\"></a> before the title; the file is <anchor>.html; a Help button opens a PAGE, never a place inside one (measured 2026-11-13: every anchor on a page resolves to its first).",
  "pageCount": 102,
- "sceneCount": 194,
+ "sceneCount": 193,
  "pictureFilesMac": 388,
  "readingTimeTotalMinutes": 272,
  "landingPage": {
@@ -279,20 +279,12 @@
       "Publishing marks a page so a section's students may see it; nothing leaves your Mac",
       "Deploying sends a section's whole website to where students read it",
       "A page you publish appears for students at the section's next deploy",
-      "Help ▸ Publishing and Deploying… says the same in the app"
+      "Help ▸ Publishing and Deploying opens this page"
      ],
-     "pictures": [
-      {
-       "shows": "The Publishing and Deploying… dialog from the Help menu",
-       "labels": [
-        "Help ▸ Publishing and Deploying…"
-       ],
-       "scene": "publish-and-deploy-1"
-      }
-     ],
-     "scenes": 1,
+     "pictures": [],
+     "scenes": 0,
      "readMinutes": 2,
-     "notes": "The dialog's own sentences are quoted from the contract by key (assist-wording publishingAndDeployingExplained), never retyped.",
+     "notes": "Opened by Help > Publishing and Deploying (#991).",
      "id": "publish-and-deploy",
      "section": "Start here",
      "status": "kept",
@@ -304,13 +296,11 @@
      "waitsOn": [],
      "revisitAfter": [],
      "opensFrom": [
-      "alert: Help > Publishing and Deploying... (NSAlert, ProblemReportCommands.explain)"
+      "menu: Help > Publishing and Deploying (PublishingAndDeployingCommand)"
      ],
      "assistant": false,
-     "needsPictures": true,
-     "sceneIds": [
-      "publish-and-deploy-1"
-     ],
+     "needsPictures": false,
+     "sceneIds": [],
      "indexed": true
     },
     {
@@ -924,12 +914,12 @@
      "anchor": "links-checklist",
      "title": "Publish the pages a class page links to",
      "question": "A class page links to pages students cannot see: how do I publish them?",
-     "about": "The checklist of hidden pages a class page links to: when it is offered and what Publish writes.",
+     "about": "The checklist of hidden pages a class page links to: when Plantoir tells you about them and what Publish writes.",
      "steps": [
-      "Section > Publish Pages That Links Lead To... (or the offer at Preview or Deploy)",
+      "Section > Publish Pages That Links Lead To... (or Review... in the band at the top of the section's page)",
       "Tick the pages to publish; a ticked box always means included",
       "Publish",
-      "When it is offered by itself and when it is not"
+      "When the band has a line about these pages and when it does not"
      ],
      "scenes": 2,
      "readMinutes": 2,
@@ -1312,7 +1302,7 @@
       "Classes > Re-date Classes… moves EVERY class in the section onto the class dates on file, in order; nothing is chosen",
       "Check the plan before you agree",
       "To put new classes in front of planned ones, use Make Room for Classes… instead (link make-room)",
-      "At the start of a new year, Classes > Roll Over to a New Year… re-dates the same way and also settles the website: keep last year's address, or start a new one; it asks only when the section has a website, and not when a new website would get the address the section's website already has (a Cloudflare website started earlier the same calendar year)",
+      "At the start of a new year, Classes > Roll Over… re-dates the same way and also settles the website: keep the old address, or start a new one; it asks only when the section has a website, and not when a new website would get the address the section's website already has (a Cloudflare website started earlier the same calendar year)",
       "Preview, then deploy"
      ],
      "pictures": [
@@ -1411,7 +1401,7 @@
       "Classes > Get Ready for the Start of the Year…",
       "Read what goes into draft and why; agree. Nothing is re-dated or published",
       "To take it back, choose Edit > Undo.",
-      "To move a copied course onto this year's dates, use Re-date Classes… (link redate), or Classes > Roll Over to a New Year…, which also asks whether to keep last year's website or start a new one",
+      "To move a copied course onto this year's dates, use Re-date Classes… (link redate), or Classes > Roll Over…, which also asks whether to keep the old website or start a new one",
       "Deploy when it looks right"
      ],
      "pictures": [
@@ -4224,9 +4214,9 @@
      "anchor": "problems",
      "title": "The Problems tab",
      "question": "What does the warning on a section mean, and what do I do about it?",
-     "about": "The section's warning marker, the new-problem alert, the Problems tab's columns and kinds, repair buttons, and how a row leaves.",
+     "about": "The section's warning marker, the band's line about new problems, the Problems tab's columns and kinds, repair buttons, and how a row leaves.",
      "steps": [
-      "A warning symbol beside the section says its last preview or deploy found problems; a short alert names new ones, with Show",
+      "A warning symbol beside the section says its last preview or deploy found problems; a line at the top of the section's page counts new ones, with Show",
       "The section's Problems tab: columns Include, Kind, Page, Problem, First found, Last found",
       "A problem that can be repaired from here carries its repair button in its row (FS-12)",
       "Fix the rest in Obsidian, then preview or deploy the section again: a row leaves the list when a build no longer finds it",

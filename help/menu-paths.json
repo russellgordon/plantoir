@@ -46,8 +46,8 @@
    "windows": null
   },
   "publishingAndDeploying": {
-   "mac": "Help \u25b8 Publishing and Deploying\u2026",
-   "windows": null
+   "mac": "Help \u25b8 Publishing and Deploying",
+   "windows": "Help \u25b8 Publishing and Deploying"
   },
   "rebuildPreview": {
    "mac": "Section \u25b8 Rebuild Preview",
@@ -82,8 +82,8 @@
    "windows": null
   },
   "rollOverToANewYear": {
-   "mac": "Classes \u25b8 Roll Over to a New Year\u2026",
-   "windows": "Classes \u25b8 Roll Over to a New Year\u2026"
+   "mac": "Classes \u25b8 Roll Over\u2026",
+   "windows": "Classes \u25b8 Roll Over\u2026"
   },
   "getReadyForStartOfYear": {
    "mac": "Classes \u25b8 Get Ready for the Start of the Year\u2026",

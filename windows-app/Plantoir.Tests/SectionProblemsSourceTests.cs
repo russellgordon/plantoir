@@ -29,20 +29,75 @@ public sealed class SectionProblemsSourceTests
         return source[start..end];
     }
 
-    /// <summary>ONE alert, raised from the record and the store — never from a run's findings — and held by one view of the section.</summary>
+    /// <summary>
+    /// THE invariant (#991): nothing a build, a deploy, the assistant or an
+    /// opened section does opens a dialog or the list. The list has two doors,
+    /// both presses: Review… on the page (named once in its XAML, once where it
+    /// is defined, nowhere else) and the section menu's item.
+    /// </summary>
     [Fact]
-    public void OneAlertIsRaisedFromTheRecord()
+    public void NothingABuildFindsOpensByItself()
     {
-        string raise = Body(View, "    private async Task RaiseTheProblemsAlertIfDueAsync(");
-        Assert.Contains("SectionProblems.RecordWithAnAlertDue(folder, _course.Code, _sectionNumber)", raise);
-        Assert.Contains("SectionProblems.ClaimTheAlert(folder, _course.Code, _sectionNumber, due.AlertKey)", raise);
-        Assert.Contains("SectionProblems.ReleaseTheAlert(folder, _course.Code, _sectionNumber);", raise);
-        Assert.Contains("if (_healthDialogIsUp || _todaysClassQuestionUp || _linksChecklistUp) return;", raise);
-        Assert.Contains("SectionProblems.Answer(due, answer, folder, _course.Code, _sectionNumber);", raise);
-        Assert.Contains("if (choice is { } answered && !_windowIsClosing)", raise);
-        Assert.Contains("_windowIsClosing = true;", Body(View, "    internal void LetGoAsTheWindowCloses("));
-        Assert.Contains("ShowTab(SectionProblems.Tab.Problems, focusTheTable: true);", raise);
+        string view = View;
+        Assert.Equal(1, Times(view, "LinksChecklistDialog.OfferAsync("));
+        Assert.Contains("LinksChecklistDialog.OfferAsync(", Body(view, "    private async void HiddenPagesReview_Click("));
+        Assert.Equal(1, Times(view, "HiddenPagesReview_Click"));
+        string xaml = Source("Views", "SectionDetailView.xaml");
+        Assert.Equal(1, Times(xaml, "HiddenPagesReview_Click"));
+        Assert.Contains("x:Name=\"HiddenPagesReview\" Grid.Column=\"2\" Click=\"HiddenPagesReview_Click\"", xaml);
+
+        int doors = 0;
+        string app = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir");
+        foreach (string file in Directory.EnumerateFiles(app, "*.cs", SearchOption.AllDirectories))
+            if (!file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+                doors += Times(File.ReadAllText(file), "LinksChecklistDialog.OfferAsync(");
+        Assert.Equal(2, doors);
+        string sidebar = Source("Views", "SidebarPane.xaml.cs");
+        Assert.Contains("LinksChecklistDialog.OfferAsync(", Body(sidebar, "    private async Task OpenLinksChecklist("));
+
+        // The one dialog about a problem is what a repair did, after its press.
+        Assert.DoesNotContain("NewProblems(", Source("Views", "FolderProblemsDialog.cs"));
+        Assert.Equal(1, Times(view, "FolderProblemsDialog."));
+        Assert.Contains("FolderProblemsDialog.RepairOutcome(", Body(view, "    private async Task PresentRepairOutcomeAsync("));
+        // The band's own drawing and reading show no dialog.
+        foreach (string method in new[] { "    private void ShowTheFindingsBand(", "    private void ReadTheHiddenPages(", "    private void ShowTheProblems(", "    private async void ReadTheProblems(" })
+            Assert.DoesNotContain("Dialog", Body(view, method));
     }
+
+    /// <summary>Review… waits by the menu item's own rule, asked again whenever a deploy, a rename, a restore or an Undo begins or ends.</summary>
+    [Fact]
+    public void ReviewAsksTheMenuItemsRule()
+    {
+        string view = View;
+        Assert.Contains("!CourseActivity.TheHiddenPagesListWaits(folder, _course.Code, _sectionNumber)", view);
+        Assert.Contains("RefreshReview();", Body(view, "    private void RefreshChrome("));
+        Assert.Contains("CourseActivity.PublishChanged += OnPublishChanged;", view);
+        Assert.Contains("!StartOfYearGroupWaits(situation)",
+            File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models", "SubjectMenuRules.cs")));
+    }
+
+    /// <summary>When the hidden pages' line is read (<c>linksChecklist.offeredWhen.whenItIsRead</c>).</summary>
+    [Fact]
+    public void TheHiddenPagesLineIsReadWhenItCanHaveChanged()
+    {
+        string view = View;
+        foreach (string method in new[]
+                 {
+                     "    internal void ShowTheUndoResult(", "    private void OnWindowActivated(", "    private void TakeWhatTheDeployLeft(",
+                     "    private async void HiddenPagesReview_Click(", "    private void HiddenPagesDismiss_Click(",
+                 })
+            Assert.Contains("ReadTheHiddenPages();", Body(view, method));
+        Assert.EndsWith("        ReadTheHiddenPages();", Body(view, "    private void OnLoaded(").TrimEnd());
+        const string runEnds = "if (args.PropertyName == nameof(_previewRunner.IsRunning) && !_previewRunner.IsRunning)\n            {\n                ReadTheProblems();\n                ReadTheHiddenPages();\n            }";
+        Assert.Contains(runEnds, view.Replace("\r\n", "\n"));
+        string window = Source("", "MainWindow.xaml.cs");
+        Assert.Contains("SectionProblems.LinksMarkerArrived += LinksMarkerArrived;", window);
+        Assert.Contains("SectionProblems.LinksMarkerArrived -= LinksMarkerArrived;", window);
+        Assert.Contains("SectionProblems.NoteLinksMarker(offered);",
+            File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Scripting", "ScriptRunner.cs")));
+    }
+
+    private static int Times(string text, string what) => text.Split(what).Length - 1;
 
     /// <summary>The per-build dialog, its queue and the route that fed them are gone.</summary>
     [Fact]
@@ -55,17 +110,6 @@ public sealed class SectionProblemsSourceTests
         Assert.DoesNotContain("nameof(_previewRunner.HealthFindings)", view);
         Assert.DoesNotContain("public static ContentDialog Findings(", Source("Views", "FolderProblemsDialog.cs"));
         Assert.False(File.Exists(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Models", "FolderProblemQueue.cs")));
-    }
-
-    /// <summary>The alert carries no box (#731: the mac's suppression toggle was window-wide), and Show is its default.</summary>
-    [Fact]
-    public void TheAlertCarriesNoBox()
-    {
-        string alert = Body(Source("Views", "FolderProblemsDialog.cs"), "    public static ContentDialog NewProblems(");
-        Assert.DoesNotContain("CheckBox", alert);
-        Assert.Contains("PrimaryButtonText = SectionProblemsWording.Show,", alert);
-        Assert.Contains("DefaultButton = ContentDialogButton.Primary,", alert);
-        Assert.Contains("CloseButtonText = SiteHealthRepair.CloseTitle(besideAnotherButton: true, isARepair: false),", alert);
     }
 
     /// <summary>
@@ -135,7 +179,8 @@ public sealed class SectionProblemsSourceTests
         Assert.Contains("row.HasProblems = SectionProblems.HasMarker(folder, row.CourseCode, row.SectionNumber);",
                         Body(sidebar, "    public void RefreshProblemMarkers("));
         Assert.DoesNotContain("SectionProblemsRecord.Read(", sidebar);
-        Assert.DoesNotContain("SectionProblems.Reload", sidebar);
+        Assert.DoesNotContain("SectionProblems.Reload(", sidebar);
+        Assert.DoesNotContain("SectionProblems.ReloadA", sidebar);
         int rowStart = sidebar.IndexOf("public sealed class SidebarRow", StringComparison.Ordinal);
         string row = sidebar[rowStart..sidebar.IndexOf("public sealed partial class SidebarPane", rowStart, StringComparison.Ordinal)];
         Assert.Contains("PublishStopped is not null || HasProblems ? Visibility.Visible : Visibility.Collapsed;", row);
@@ -163,7 +208,6 @@ public sealed class SectionProblemsSourceTests
         Assert.Contains("SectionProblems.Changed += OnProblemsChanged;", loaded);
         Assert.Contains("ReadTheProblems();", loaded);
         Assert.Contains("SectionProblems.Changed -= OnProblemsChanged;", Body(view, "    private void OnUnloaded("));
-        Assert.Contains("QueueTheProblemsAlert();", Body(view, "    private void OnWindowActivated("));
         Assert.Contains("ScheduledHealthFindings.Take(", Body(view, "    private void TakeAnythingTheScheduledDeployFound("));
 
         string window = Source("MainWindow.xaml.cs");
@@ -174,46 +218,5 @@ public sealed class SectionProblemsSourceTests
         Assert.Contains("if (args.PropertyName is nameof(WorkspaceViewModel.Courses)) ReadTheProblems(throttled: false);", window);
         Assert.Contains("SectionProblems.NoteMarker(problems);",
             File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir.Core", "Scripting", "ScriptRunner.cs")));
-    }
-
-    /// <summary>The links checklist FOLLOWS the alert (#379 after #734), and waits for a record that is current.</summary>
-    [Fact]
-    public void TheLinksChecklistFollowsTheAlert()
-    {
-        string present = Body(View, "    private async Task PresentTheLinksChecklistAsync(");
-        int read = present.IndexOf("await ReadTheProblemsNowAsync();", StringComparison.Ordinal);
-        int wait = present.IndexOf("SectionProblemsRules.TheChecklistWaits(", StringComparison.Ordinal);
-        int up = present.IndexOf("_linksChecklistUp = true;", StringComparison.Ordinal);
-        int offer = present.IndexOf("LinksChecklistDialog.OfferAsync(", StringComparison.Ordinal);
-        Assert.True(read > 0 && wait > read, "the checklist reads the record, then waits by the one rule");
-        // The flag the alert waits behind is set only once the checklist is
-        // going on screen — never while it waits for the alert (review finding 1).
-        Assert.True(up > wait && offer > up, "_linksChecklistUp is set after the wait and just before the checklist shows");
-        Assert.DoesNotContain("_linksChecklistUp = true;", present[..wait]);
-        // With nothing due it is shown in the SAME turn: the at-once test comes
-        // before the first await, and the wait is only on the other branch.
-        int atOnce = present.IndexOf("SectionProblemsRules.TheChecklistGoesAtOnce(", StringComparison.Ordinal);
-        int firstAwait = present.IndexOf("await ", StringComparison.Ordinal);
-        Assert.True(atOnce > 0 && atOnce < firstAwait, "the checklist asks whether it can go at once before it awaits anything");
-        Assert.Contains("if (!SectionProblemsRules.TheChecklistGoesAtOnce(", present);
-        // A view rebuilt while it waited hands the offer on, and the next view takes it.
-        Assert.Contains("ChecklistsWaiting[SectionKey.For(folder, _course.Code, _sectionNumber)] = (offer, occasion);", present);
-        Assert.Contains("ChecklistsWaiting.Remove(", Body(View, "    private void OfferTheLinksChecklistIfWaiting("));
-        Assert.Contains("if (_healthDialogIsUp || _todaysClassQuestionUp || _linksChecklistUp) return;",
-                        Body(View, "    private async Task RaiseTheProblemsAlertIfDueAsync("));
-    }
-
-    /// <summary>A due alert that could not get on screen is asked for again when whatever held the slot goes.</summary>
-    [Fact]
-    public void ADueAlertIsAskedForAgain()
-    {
-        string view = View;
-        Assert.Contains("QueueTheProblemsAlert();", Body(view, "    private async Task<ContentDialogResult?> ShowDialogSafelyAsync("));
-        Assert.Contains("QueueTheProblemsAlert();", Body(view, "    private async Task PresentRepairOutcomeAsync("));
-        Assert.Contains("QueueTheProblemsAlert();", Body(view, "    private async Task<bool> OfferTodaysClassAsync("));
-        Assert.Contains("QueueTheProblemsAlert();", Body(view, "    private async Task PresentTheLinksChecklistAsync("));
-        string raise = Body(view, "    private async Task RaiseTheProblemsAlertIfDueAsync(");
-        int notShown = raise.IndexOf("if (choice is null)", StringComparison.Ordinal);
-        Assert.True(notShown > 0 && raise.IndexOf("QueueTheProblemsAlert();", notShown, StringComparison.Ordinal) > notShown);
     }
 }

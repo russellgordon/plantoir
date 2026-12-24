@@ -40,7 +40,7 @@ public class SectionVerbsUiTests
     private static string[] MenuCopies(DrivenApp app)
     {
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        return Directory.Exists(backups) ? Directory.GetFiles(backups, $"{Code}_backup_*_menu-section1.zip") : Array.Empty<string>();
+        return Directory.Exists(backups) ? Directory.GetFiles(backups, $"{Code}_backup_*_menu-section1_shared-media.zip") : Array.Empty<string>();
     }
 
     [UiFact]
@@ -95,6 +95,40 @@ public class SectionVerbsUiTests
         FlaUI.Core.Capturing.Capture.Screen().ToFile(Path.Combine(folder, fileName));
     }
 
+    /// <summary>
+    /// A picture of Plantoir's own window, drawn by the window itself
+    /// (<c>PrintWindow</c>), never of the screen: whatever else is open is not in it.
+    /// </summary>
+    private static void CaptureTheWindowIfAsked(DrivenApp app, string fileName)
+    {
+        if (Environment.GetEnvironmentVariable("PLANTOIR_UI_CAPTURE_DIR") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        IntPtr window = app.Window.Properties.NativeWindowHandle.Value;
+        // Asked in the screen's own pixels: on a scaled display the window is larger than this process is told.
+        SetThreadDpiAwarenessContext(new IntPtr(-4));
+        Assert.True(GetWindowRect(window, out Edges edges));
+        using var picture = new System.Drawing.Bitmap(edges.Right - edges.Left, edges.Bottom - edges.Top);
+        using (var graphics = System.Drawing.Graphics.FromImage(picture))
+        {
+            IntPtr context = graphics.GetHdc();
+            const uint renderFullContent = 2;
+            try { PrintWindow(window, context, renderFullContent); }
+            finally { graphics.ReleaseHdc(context); }
+        }
+        picture.Save(Path.Combine(folder, fileName));
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool PrintWindow(IntPtr window, IntPtr context, uint flags);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr window, out Edges edges);
+
+    private struct Edges { public int Left, Top, Right, Bottom; }
+
     private static DrivenApp ACourseWithTwoClasses()
     {
         var app = new DrivenApp(courses =>
@@ -141,7 +175,7 @@ public class SectionVerbsUiTests
 
         Assert.Contains("publish: false", File.ReadAllText(Page(app, "Unit 1, Day 3")));
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1.zip"));
+        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip"));
         Assert.Empty(MenuCopies(app));
         Assert.Contains($"{Code}/1 · the Classes menu backed up the course as ", MenuBar.Trail(app));
         Assert.Contains($"{Code}/1 · Classes ▸ Add Class… — carried out, the next class in this unit", MenuBar.Trail(app));
@@ -200,7 +234,7 @@ public class SectionVerbsUiTests
         using var app = ACourseWithTwoClasses();
         string marker = Path.Combine(app.WorkspacePath, "courses", Code, ".netlify_sites", "section1.json");
         Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
-        File.WriteAllText(marker, """{"name": "uiverb-s1-2025-gordon"}""");
+        File.WriteAllText(marker, """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
 
         EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
         var startNew = WaitFor(app, "sectionVerbRollOverWebsite-new", "the new-website answer");
@@ -209,21 +243,21 @@ public class SectionVerbsUiTests
         Assert.False(startNew.AsRadioButton().IsChecked, "an answer was chosen when the dialog opened");
         Assert.False(keep.AsRadioButton().IsChecked, "an answer was chosen when the dialog opened");
         WaitFor(app, "sectionVerbRollOverDatesAreOld", "the line saying the dates have passed");
-        var dialog = MenuBar.Dialog(app, "Roll Over to a New Year…");
+        var dialog = MenuBar.Dialog(app, "Roll Over…");
         var primary = dialog.FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"));
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuContinueButton, primary?.Name);
         Assert.False(primary!.IsEnabled, "Continue was live before the website question had an answer");
         CaptureIfAsked("windows-roll-over-dialog.png");
 
         keep.AsRadioButton().IsChecked = true;
-        Press(app, "PrimaryButton", "Roll Over to a New Year… (Continue)");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
         var plan = WaitFor(app, "sectionVerbPlan", "the rollover's plan");
         Assert.Contains(Plantoir.Core.Assist.AssistWording.MenuRollOverPlanKeepsTheWebsite, plan.Name);
         Assert.Contains(Plantoir.Core.Assist.AssistWording.MenuRollOverPlanSetsTheRecordAside, plan.Name);
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverButton,
                      MenuBar.Dialog(app, "Roll Over (plan)").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
         CaptureIfAsked("windows-roll-over-plan.png");
-        Press(app, "PrimaryButton", "Roll Over to a New Year… (Roll Over)");
+        Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
         var result = WaitFor(app, "sectionVerbResult", "what the rollover did");
         _output.WriteLine("result: " + result.Name);
         Assert.Contains(Plantoir.Core.Assist.AssistWording.RolloverKeptTheSameWebsite, result.Name);
@@ -231,10 +265,60 @@ public class SectionVerbsUiTests
 
         Assert.True(File.Exists(marker), "keeping the website moved its marker");
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1.zip"));
+        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip"));
         string trail = MenuBar.Trail(app);
-        Assert.Contains($"{Code}/1 · Classes ▸ Roll Over to a New Year… — ", trail);
+        Assert.Contains($"{Code}/1 · Classes ▸ Roll Over… — ", trail);
         Assert.Contains("website: kept", trail);
+    }
+
+    /// <summary>
+    /// #957, end to end: a new address on a section with a custom domain asks
+    /// about the domain in a step of its own, Remove it chosen; Change it opens
+    /// an empty box with the cursor in it and dims Continue; Back keeps the
+    /// first answer and the step's own; the plan names the choice, and Roll
+    /// Over writes the new domain. MUST FAIL with the domain dropped or kept unasked.
+    /// </summary>
+    [UiFact]
+    public void RollOverOntoANewAddressAsksAboutTheCustomDomainInAStepOfItsOwn()
+    {
+        const string old = "ics3u.example-school.ca", another = "new.example-school.ca";
+        using var app = ACourseWithTwoClasses();
+        string course = Path.Combine(app.WorkspacePath, "courses", Code), settings = Path.Combine(course, "course_config.json");
+        var configuration = Plantoir.Core.Models.CourseConfiguration.Load(settings);
+        configuration.SetCustomDomain(1, old);
+        configuration.Write(settings);
+        Assert.Equal("netlify", configuration.DeployTarget);
+        Directory.CreateDirectory(Path.Combine(course, ".netlify_sites"));
+        File.WriteAllText(Path.Combine(course, ".netlify_sites", "section1.json"), """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
+
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
+        CaptureTheWindowIfAsked(app, "windows-roll-over-step-1.png");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        var remove = WaitFor(app, "rollOverDomainChoice-remove", "the domain's step");
+        Assert.True(remove.AsRadioButton().IsChecked, "Remove it was not chosen when the step came");
+        Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverDomainExplanation("Netlify"), WaitFor(app, "rollOverDomainExplanation", "the explanation").Name);
+        CaptureTheWindowIfAsked(app, "windows-roll-over-step-2.png");
+        WaitFor(app, "rollOverDomainChoice-change", "Change it").AsRadioButton().IsChecked = true;
+        var box = WaitFor(app, "rollOverDomainField", "the box");
+        Assert.True(app.WaitAnsweringDialogs(() => box.Properties.HasKeyboardFocus.ValueOrDefault, TimeSpan.FromSeconds(10)), "the cursor was not in the box");
+        Assert.False(MenuBar.Dialog(app, "Roll Over…").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))!.IsEnabled, "Continue was live over an empty box");
+        box.AsTextBox().Text = "ics3u 2.example-school.ca";
+        WaitFor(app, "rollOverDomainNotPossible", "the red line");
+        CaptureTheWindowIfAsked(app, "windows-roll-over-step-2-marked.png");
+        box.AsTextBox().Text = another;
+        Press(app, "SecondaryButton", "Roll Over… (Back)");
+        Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-new", "the first step again").AsRadioButton().IsChecked, "Back lost the first answer");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        Assert.Equal(another, WaitFor(app, "rollOverDomainField", "the box again").AsTextBox().Text);
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        Assert.Contains($"{old}: Change it. ", WaitFor(app, "sectionVerbPlan", "the rollover's plan").Name);
+        Assert.Equal(old, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
+        Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+        Assert.Equal(another, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
+        Assert.Contains("the Netlify custom domain: change", MenuBar.Trail(app));
     }
 
     [UiFact]

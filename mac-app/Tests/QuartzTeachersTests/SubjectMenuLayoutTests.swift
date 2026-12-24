@@ -154,9 +154,9 @@ final class SubjectMenuLayoutTests: XCTestCase {
     }
 
     /// Every entry names an item of `subjectMenus.items` or a submenu, and
-    /// no item is in two places; Change Deploy Time… (#525) is reserved
-    /// between Schedule Deploy… and Remove Scheduled Deploy, and is no item
-    /// yet.
+    /// no item is in two places; a place kept for an item not built yet is
+    /// between its neighbours (none is since #525 built Change Deploy
+    /// Time…).
     func testEveryEntryIsAnItemOnceAndTheReservedPlaceIsBetweenItsNeighbours() throws {
         let rule: [String: Any] = try SharedRulesContractTests.section("subjectMenus")
         let items: [String] = try XCTUnwrap(rule["items"] as? [String])
@@ -321,7 +321,7 @@ final class SubjectMenuLayoutTests: XCTestCase {
         XCTAssertEqual(SectionVerbs.menuPath(of: .classDates, noun: .class), "Classes ▸ Class Dates…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .reDateClasses, noun: .class), "Classes ▸ Re-date Classes…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .makeRoomForClasses, noun: .class), "Classes ▸ Make Room for Classes…")
-        XCTAssertEqual(SectionVerbs.menuPath(of: .rollOverToANewYear, noun: .class), "Classes ▸ Roll Over to a New Year…")
+        XCTAssertEqual(SectionVerbs.menuPath(of: .rollOverToANewYear, noun: .class), "Classes ▸ Roll Over…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .publishPages, noun: .class), "Section ▸ Publish Pages…")
         XCTAssertEqual(SectionVerbs.menuPath(of: .rebuildPreview, noun: .class), "Section ▸ Rebuild Preview")
         // A club's trail names its menus as its menu bar does (#990, 2026-11-20 evening).

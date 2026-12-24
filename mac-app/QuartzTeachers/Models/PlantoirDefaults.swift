@@ -243,6 +243,14 @@ nonisolated enum PlantoirDefaults {
         }
     }
 
+    #if DEBUG
+    /// The settings saved in a domain, for `RealWriteRecorder` alone (#985):
+    /// read, never written, and without what the launch arguments give.
+    static func savedSettings(inDomain domainName: String) -> [String: Any] {
+        return UserDefaults.standard.persistentDomain(forName: domainName) ?? [:]
+    }
+    #endif
+
     /// The store for a process: the standard one without a state folder, a
     /// preferences file inside the folder with one.
     static func makeStore(stateDirectory: URL?) -> UserDefaults {

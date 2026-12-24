@@ -329,6 +329,7 @@ public class ReferenceRefusalTests : IDisposable
         Assert.Equal("No course you are teaching is called ICS3U. ICS3U-2025 is kept for reference and shows that code \u2014 name it as ICS3U-2025.", refused.Message);
     }
 
+<<<<<<< /dev/fd/11
     private const string SecondCopyOfMcv4u =
         """{"course_code":"MCV4U","kept_for_reference":true,"reference_school_year":2025,"reference_copy_number":2,"section_numbers":[1],"num_sections":1}""";
 
@@ -384,6 +385,8 @@ public class ReferenceRefusalTests : IDisposable
         Assert.Equal("MCV4U 2", ReferenceCourse.ShownCode(restored));
     }
 
+=======
+>>>>>>> /dev/fd/13
     [Fact]
     public void ListCoursesTellsAnOutsideSessionAndNotTheLocalWindow()
     {

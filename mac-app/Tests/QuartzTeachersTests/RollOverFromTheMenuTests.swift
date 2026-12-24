@@ -1,7 +1,7 @@
 import XCTest
 @testable import QuartzTeachers
 
-/// Classes ▸ Roll Over to a New Year… (#897 piece B): the rollover the
+/// Classes ▸ Roll Over… (#897 piece B): the rollover the
 /// built-in assistant's window asks about in words, run from the Section
 /// menu through the same tool call, its website question asked in the sheet.
 ///
@@ -98,7 +98,7 @@ final class RollOverFromTheMenuTests: XCTestCase {
             checked += 1
         }
         XCTAssertGreaterThanOrEqual(checked, 20)
-        XCTAssertEqual(SectionVerbs.menuPath(of: .rollOverToANewYear, noun: .class), "Classes ▸ Roll Over to a New Year…")
+        XCTAssertEqual(SectionVerbs.menuPath(of: .rollOverToANewYear, noun: .class), "Classes ▸ Roll Over…")
     }
 
     // MARK: - The sheet
@@ -151,10 +151,15 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertEqual(choice.website, .deploysToAFolder)
         XCTAssertEqual(choice.websiteSent, "same")
 
-        // The legacy marker alone pins the section: asked, never cut loose unasked.
+        // The legacy marker of a host the course no longer deploys to counts
+        // as no marker (#960); on a course that deploys to Netlify it pins.
         try RollOverFromTheMenuTests.writeLegacyMarker(in: folderCourse)
-        XCTAssertTrue(DeployCommand.sectionIsPinned(forSection: 1, in: folderCourse))
+        XCTAssertFalse(DeployCommand.sectionIsPinned(forSection: 1, in: folderCourse))
         choice = RollOverFromTheMenu.choice(forSection: 1, in: folderCourse, today: today)
+        XCTAssertEqual(choice.website, .deploysToAFolder)
+        XCTAssertEqual(choice.websiteSent, "same")
+        let netlifyCourse: Course = try RollOverFromTheMenuTests.deployingTo("netlify", made.course)
+        choice = RollOverFromTheMenu.choice(forSection: 1, in: netlifyCourse, today: today)
         XCTAssertEqual(choice.website, .asked)
         XCTAssertNil(choice.websiteSent)
     }
@@ -352,13 +357,17 @@ final class RollOverFromTheMenuTests: XCTestCase {
         XCTAssertFalse(AssistWording.rolloverANewWebsiteIsMadeAtTheNextDeploy.contains("ask"), "Cloudflare asks for no name")
     }
 
-    /// "same" from the menu: every marker stays where it is.
+    /// "same" from the menu: every marker of a host the course deploys to
+    /// stays where it is (one of a host it does not is set aside, #960:
+    /// `RollOverRecordsTests`).
     func testKeepingTheWebsiteFromTheMenuLeavesEveryMarker() async throws {
         let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .menu, for: self)
         defer {
             try? FileManager.default.removeItem(at: made.root)
         }
         _ = RollOverFromTheMenuTests.countCopies(of: made)
+        _ = try RollOverFromTheMenuTests.deployingTo("netlify", made.course, alsoTo: "cloudflare_pages")
+        try made.course.configuration.reloadFromDisk(url: made.course.configFileURL)
         let markers: [URL] = try RollOverFromTheMenuTests.writeEveryMarker(in: made.course)
         let outcome: AssistToolOutcome = await made.runner.run(
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "same", planning: false)
@@ -456,7 +465,7 @@ final class RollOverFromTheMenuTests: XCTestCase {
             call: SectionVerbs.rollOver(course: "ICS3U", section: 1, website: "new", planning: false)
         )
         XCTAssertTrue(outcome.summary.contains(AssistWording.rolloverCouldNotTellFromTheMenu), outcome.summary)
-        XCTAssertFalse(outcome.summary.contains("moved off"), outcome.summary)
+        XCTAssertFalse(outcome.summary.contains(AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu), outcome.summary)
         XCTAssertFalse(outcome.summary.contains(AssistWording.rolloverCouldNotTell), outcome.summary)
         XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(outcome.summary), outcome.summary)
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "The record must stay where it is.")
@@ -472,11 +481,11 @@ final class RollOverFromTheMenuTests: XCTestCase {
         )
         XCTAssertEqual(
             AssistToolRunner.whatTheUnreleasedRecordsSay(movedNot, fromTheMenu: true),
-            AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: ".netlify_sites/section1.json")
+            AssistWording.rolloverCouldNotStartANewWebsiteFromTheMenu
         )
         XCTAssertEqual(
             AssistToolRunner.whatTheUnreleasedRecordsSay(movedNot, fromTheMenu: false),
-            AssistWording.rolloverCouldNotStartANewWebsite(stillPinned: ".netlify_sites/section1.json")
+            AssistWording.rolloverCouldNotStartANewWebsite
         )
     }
 
@@ -595,7 +604,7 @@ final class RollOverFromTheMenuTests: XCTestCase {
     }
 
     /// A course that deploys only to a folder, with a marker an old web host
-    /// left: asked, and "same" is said as the folder's line, never "the same
+    /// left: no question (#960), and "same" is said as the folder's line, never "the same
     /// website as last year" (the review's M2).
     func testSameOnAFolderCourseWithAnOldMarkerSaysFolder() async throws {
         let made = try AssistFixture.makeSectionNeedingReDating(withMarker: true, surface: .menu, for: self)

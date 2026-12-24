@@ -121,7 +121,8 @@ class OfferRuleTests(unittest.TestCase):
             lay_out(case, course_folder, content_root)
             said = []
             document = build_site._offer_the_links_checklist(
-                content_root, course_folder, "TEST", 1, False, "this-build", printer=said.append)
+                content_root, course_folder, "TEST", 1, False, "this-build", printer=said.append,
+                declared_folders=case.get("curriculumFolders", []))
             written = build_site._links_checklist_path(course_folder, 1)
             on_disk = json.loads(written.read_text(encoding="utf-8")) if written.exists() else None
             return document, on_disk, said
@@ -156,6 +157,8 @@ class OfferRuleTests(unittest.TestCase):
         body = source[start:source.index("\ndef ", start + 1)]
         steps = sorted([(body.index("_date_the_pages_still_undated(content_root)"), "date"),
                         (body.index("_offer_the_links_checklist(content_root"), "offer")])
+        self.assertIn("declared_folders=curriculum_folders_here", body[steps[0][0]:],
+                      "the build does not tell the checklist the course's curriculum folders")
         changed_at = 1764460800.0  # 30 November 2025, a day no case dates a class
         # The contract's cases date every visible class; these two leave one
         # undated, as a class page made in Obsidian is (#1085 F2's sweep).
@@ -174,8 +177,8 @@ class OfferRuleTests(unittest.TestCase):
                  {"path": "Concepts/How Loops Work", "links": ["Loop Worksheet"]},
                  {"path": "Exercises/Loop Worksheet", "visible": False, "links": ["Deeper"]},
                  {"path": "Exercises/Deeper", "visible": False}],
-             "expect": {"Exercises/Loop Worksheet": {"date": None, "why": "noClassToDateFrom"},
-                        "Exercises/Deeper": {"date": None, "why": "noClassToDateFrom"}}},
+             "expect": {"Exercises/Loop Worksheet": {"date": None, "why": "noClassToDateFrom"}},
+             "expectAbsent": ["Exercises/Deeper"]},
         ]
         for case in self.rule["cases"] + undated_class:
             with self.subTest(case=case["name"]):
@@ -197,7 +200,8 @@ class OfferRuleTests(unittest.TestCase):
                         else:
                             document = build_site._offer_the_links_checklist(
                                 content_root, course_folder, "TEST", 1, False, "this-build",
-                                printer=lambda line: None)
+                                printer=lambda line: None,
+                                declared_folders=case.get("curriculumFolders", []))
                 if case.get("expectNoOffer"):
                     self.assertIsNone(document, "An offer was made with nothing to offer")
                     continue
@@ -234,35 +238,24 @@ class OfferRuleTests(unittest.TestCase):
                 self.assertIn(row["group"], _load("file-formats", "linksChecklistOffer", "groups"))
                 self.assertIn(row["why"], _load("file-formats", "linksChecklistOffer", "whyValues"))
 
-    def test_a_row_is_listed_under_a_row_that_is_offered_and_never_under_itself(self):
-        """#385 (shared-rules.json -> linksChecklist.followingARow): every
-        place a row depends on is a NON-CLASS row of the same offer and never
-        the row itself; a class row depends on nothing; and following each
-        row's FIRST parent always ends, so the sheet's nesting cannot loop."""
+    def test_every_row_is_linked_from_a_page_students_can_see(self):
+        """#991: a page only hidden pages link is never offered, in any
+        group, so the first page a row says it is linked from is one students
+        can see, and no row waits for another."""
         rows_seen = 0
         for case in self.rule["cases"]:
             document, _, _ = self.offer_for(case)
             if document is None:
                 continue
-            rows = rows_by_place(document)
-            for place, row in rows.items():
+            shown = set()
+            for page in case["pages"]:
+                if page.get("visible", True):
+                    shown.add(page["path"])
+            for place, row in rows_by_place(document).items():
                 rows_seen += 1
                 with self.subTest(case=case["name"], place=place):
-                    if row["group"] == "class":
-                        self.assertEqual(row["dependsOn"], [], "A class row depends on another row")
-                    for parent in row["dependsOn"]:
-                        self.assertNotEqual(parent, place, "A row depends on itself")
-                        self.assertIn(parent, rows, f"“{parent}” is not a row of this offer")
-                        self.assertNotEqual(rows[parent]["group"], "class", "A class row is a parent")
-                    self.assertEqual(len(row["dependsOn"]), len(set(row["dependsOn"])),
-                                     "A parent is named twice")
-                    visited = set()
-                    current = place
-                    while rows[current]["dependsOn"]:
-                        self.assertNotIn(current, visited,
-                                         f"Following the first parent from “{place}” loops")
-                        visited.add(current)
-                        current = rows[current]["dependsOn"][0]
+                    self.assertIn(row["linkedFrom"][0], shown, "No page students can see links it")
+                    self.assertEqual(row["dependsOn"], [])
         self.assertGreater(rows_seen, 0)
 
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -25,7 +26,7 @@ namespace Plantoir.Views;
 /// </summary>
 /// <remarks>
 /// <para>A stage changes by cancelling the button's own close
-/// (<c>args.Cancel</c>) and doing the work under its deferral, so the dialog
+/// (<c>args.Cancel</c>) and doing the work while it stays up, so the dialog
 /// stays up throughout. While a call runs, no button can be pressed and the
 /// dialog cannot be closed: a change half-seen is worse than a wait.</para>
 ///
@@ -42,6 +43,7 @@ internal sealed class SectionVerbDialog
     private readonly Course _course;
     private readonly int _section;
     private readonly Item _item;
+    private readonly string _title;
     private Stage _stage = Stage.Choose;
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
@@ -65,6 +67,7 @@ internal sealed class SectionVerbDialog
         _course = course;
         _section = section;
         _item = item;
+        _title = title;
         _dialog = new ContentDialog
         {
             Title = title,
@@ -108,6 +111,7 @@ internal sealed class SectionVerbDialog
             SizeTheHost(root);
         }
         _dialog.PrimaryButtonClick += PrimaryPressed;
+        _dialog.SecondaryButtonClick += BackPressed;
         // The resize handler is on the WINDOW's XamlRoot, which outlives this
         // dialog: attached while the dialog is up, and taken off when it closes
         // — at any stage, Cancel and Escape included.
@@ -457,13 +461,20 @@ internal sealed class SectionVerbDialog
         return planning;
     }
 
-    // ---- Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece B) -------
+    // ---- Classes ▸ Roll Over… (#954, the mac's #897 piece B) -------
 
-    /// <summary>The website rule's answer for this section, read when the dialog opened; null for every other item.</summary>
-    private RollOverFromTheMenu.Website? _rollOverWebsite;
+    /// <summary>
+    /// The website rule's answer for this section, the teacher's answer (none
+    /// to begin with: the question guesses neither), and one step for each
+    /// custom domain (#957); null for every other item.
+    /// </summary>
+    private RollOverSteps? _rollOver;
 
-    /// <summary>The answer chosen to the website question; none to begin with (the question guesses neither).</summary>
-    private string? _rollOverAnswer;
+    /// <summary>The first step as it was drawn, shown again after Back with every choice kept.</summary>
+    private UIElement? _rollOverFirstStep;
+
+    /// <summary>Every window's copy of the course read again, once a rollover may have changed its custom domain.</summary>
+    private Action? _afterACustomDomainChanged;
 
     /// <summary>
     /// Narrator's name for the two answers' group: the mac's
@@ -473,18 +484,32 @@ internal sealed class SectionVerbDialog
     private const string RollOverWebsiteGroupName = "Website";
 
     /// <summary>What a rollover's call carries, or null while the question is unanswered.</summary>
-    private string? RollOverSent() =>
-        _rollOverWebsite is { } website ? RollOverFromTheMenu.WebsiteSent(website, _rollOverAnswer) : null;
+    private string? RollOverSent() => _rollOver?.WebsiteSent;
 
     /// <summary>
-    /// Roll Over to a New Year…: the intro, the dates on file (and a line when
+    /// The section's custom domains as the file holds them now (another window
+    /// may have saved it), else as this window last read them.
+    /// </summary>
+    private static List<RollOverCustomDomain.Question> DomainsNow(Course course, int section)
+    {
+        try { return RollOverCustomDomain.Questions(section, CourseConfiguration.Load(course.ConfigFilePath)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or Newtonsoft.Json.JsonException)
+        {
+            // The rollover itself reads the file again, and stops when it cannot.
+            return RollOverCustomDomain.Questions(section, course.Configuration);
+        }
+    }
+
+    /// <summary>
+    /// Roll Over…: the intro, the dates on file (and a line when
     /// they have all passed), then the website: the window's own question over
     /// two choices with NOTHING chosen where the section has a website, or one
     /// line saying why there is no question (<c>subjectMenus.rollOverSheet</c>).
-    /// Continue stays dimmed until there is an answer to send; then the plan,
-    /// then Roll Over. The mac's <c>rollOverChoosing</c>.
+    /// Continue stays dimmed until there is an answer to send; then a step for
+    /// each custom domain when a new address was chosen (#957), the plan, then
+    /// Roll Over. The mac's <c>rollOverChoosing</c>.
     /// </summary>
-    public static Task ChooseHowToRollOver(XamlRoot root, SectionVerbs verbs, Course course, int section)
+    public static Task ChooseHowToRollOver(XamlRoot root, SectionVerbs verbs, Course course, int section, Action afterACustomDomainChanged)
     {
         var noun = course.Configuration.ClassNoun;
         var view = new SectionVerbDialog(root, verbs, course, section, Item.RollOverToANewYear,
@@ -492,7 +517,8 @@ internal sealed class SectionVerbDialog
         view._verbButton = AssistWording.MenuRollOverButton;
         var today = DateOnly.FromDateTime(DateTime.Now);
         var website = RollOverFromTheMenu.WebsiteFor(verbs.Folder, course, section, today.Year);
-        view._rollOverWebsite = website;
+        view._rollOver = new RollOverSteps(website, DomainsNow(course, section));
+        view._afterACustomDomainChanged = afterACustomDomainChanged;
 
         var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560 };
         panel.Children.Add(Words(RollOverWords.Intro(noun)));
@@ -514,25 +540,24 @@ internal sealed class SectionVerbDialog
 
         if (website == RollOverFromTheMenu.Website.Asked)
         {
-            panel.Children.Add(Words(AssistWording.RolloverWebsiteQuestion));
+            panel.Children.Add(Words(RollOverWords.WebsiteQuestion(noun)));
             // In the question's own order: a new website, or the same one.
             // Two RadioButtons of one group, neither checked: a RadioButtons
             // control would be the same, and these give each answer its own id.
             var choices = new StackPanel { Spacing = 4 };
             AutomationProperties.SetName(choices, RollOverWebsiteGroupName);
             AutomationProperties.SetAutomationId(choices, "sectionVerbRollOverWebsite");
-            foreach (var (answer, label) in new[]
+            foreach (var (answer, label, under) in new[]
                      {
-                         (RollOverFromTheMenu.StartANewWebsite, AssistWording.MenuRollOverNewWebsite),
-                         (RollOverFromTheMenu.KeepTheSameWebsite, AssistWording.MenuRollOverKeepWebsite),
+                         (RollOverFromTheMenu.StartANewWebsite, AssistWording.MenuRollOverNewWebsite, AssistWording.MenuRollOverNewWebsiteLine),
+                         (RollOverFromTheMenu.KeepTheSameWebsite, AssistWording.MenuRollOverKeepWebsite, RollOverWords.KeepWebsiteLine(noun)),
                      })
             {
-                var radio = new RadioButton { Content = label, GroupName = "rollOverWebsite", IsChecked = false };
-                AutomationProperties.SetName(radio, label);
+                RadioButton radio = ChoiceWithALine(label, under, "rollOverWebsite");
                 AutomationProperties.SetAutomationId(radio, "sectionVerbRollOverWebsite-" + answer);
                 radio.Checked += (_, _) =>
                 {
-                    view._rollOverAnswer = answer;
+                    view._rollOver.Answer = answer;
                     view.UpdateRollOverButton();
                 };
                 choices.Children.Add(radio);
@@ -555,19 +580,143 @@ internal sealed class SectionVerbDialog
         view._planCall = () =>
         {
             string sent = view.RollOverSent()!;
-            view._pendingCall = SectionVerbs.RollOver(course.Code, section, sent, plan: false);
-            return SectionVerbs.RollOver(course.Code, section, sent, plan: true);
+            view._pendingCall = SectionVerbs.RollOver(course.Code, section, sent, plan: false, view._rollOver.DomainsSent());
+            return SectionVerbs.RollOver(course.Code, section, sent, plan: true, view._rollOver.DomainsSent());
         };
-        view.ShowChoosing(panel);
-        view.UpdateRollOverButton();
+        view._rollOverFirstStep = panel;
+        view.ShowTheRollOverStep();
         return view.Show();
     }
 
-    /// <summary>Continue is live only once the call has a website to send.</summary>
+    /// <summary>A radio button with a grey line under its words; Narrator reads the line after them.</summary>
+    private static RadioButton ChoiceWithALine(string label, string under, string group)
+    {
+        var words = new StackPanel { Spacing = 2 };
+        words.Children.Add(Words(label));
+        var line = Secondary(Words(under));
+        line.FontSize = 12;
+        words.Children.Add(line);
+        var radio = new RadioButton { Content = words, GroupName = group, IsChecked = false };
+        AutomationProperties.SetName(radio, label);
+        AutomationProperties.SetHelpText(radio, under);
+        return radio;
+    }
+
+    /// <summary>The step showing: the dates and the website, or one custom domain, with Back between Continue and Cancel.</summary>
+    private void ShowTheRollOverStep()
+    {
+        if (_rollOver?.QuestionShowing is { } question)
+        {
+            _dialog.Title = AssistWording.RollOverDomainTitle(question.Domain);
+            ShowChoosing(DomainStep(question));
+            _dialog.SecondaryButtonText = AssistWording.RollOverDomainBack;
+        }
+        else
+        {
+            _dialog.Title = _title;
+            ShowChoosing(_rollOverFirstStep!);
+        }
+        UpdateRollOverButton();
+    }
+
+    /// <summary>
+    /// What happens to one custom domain (#957, the mac's
+    /// <c>RollOverDomainStep</c>): what the domain does, naming only the
+    /// service that holds it, then three choices, Remove it chosen. Change it
+    /// opens a box with the cursor in it; one that cannot be a domain is
+    /// marked, a space at once and anything else when the box is left, and
+    /// Continue is dimmed until it can be one.
+    /// </summary>
+    private StackPanel DomainStep(RollOverCustomDomain.Question asked)
+    {
+        var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560 };
+        var explanation = Words(AssistWording.RollOverDomainExplanation(asked.Service));
+        AutomationProperties.SetAutomationId(explanation, "rollOverDomainExplanation");
+        panel.Children.Add(explanation);
+
+        var box = new TextBox { Header = AssistWording.RollOverDomainLabel, Text = asked.Typed, IsSpellCheckEnabled = false };
+        AutomationProperties.SetAutomationId(box, "rollOverDomainField");
+        var wrong = Words(AssistWording.RollOverDomainNotPossible);
+        wrong.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        wrong.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(wrong, "rollOverDomainNotPossible");
+        AutomationProperties.SetLiveSetting(wrong, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        var change = new StackPanel { Spacing = 4, Margin = new Thickness(28, 0, 0, 0) };
+        change.Children.Add(box);
+        change.Children.Add(wrong);
+
+        var showing = asked;
+        void Take(RollOverCustomDomain.Question changed, bool boxWasLeft)
+        {
+            showing = changed;
+            _rollOver!.Take(changed);
+            change.Visibility = changed.Choice == RollOverCustomDomain.Choice.Change ? Visibility.Visible : Visibility.Collapsed;
+            wrong.Visibility = changed.IsMarked(boxWasLeft) ? Visibility.Visible : Visibility.Collapsed;
+            UpdateRollOverButton();
+        }
+
+        var choices = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetName(choices, AssistWording.RollOverDomainTitle(asked.Domain));
+        AutomationProperties.SetAutomationId(choices, "rollOverDomainChoice");
+        foreach (var choice in Enum.GetValues<RollOverCustomDomain.Choice>())
+        {
+            RadioButton radio = ChoiceWithALine(RollOverCustomDomain.TitleOf(choice), asked.LineUnder(choice), "rollOverDomain");
+            AutomationProperties.SetAutomationId(radio, "rollOverDomainChoice-" + RollOverCustomDomain.Spelled(choice));
+            radio.IsChecked = choice == asked.Choice;
+            radio.Checked += (_, _) =>
+            {
+                Take(showing with { Choice = choice }, boxWasLeft: false);
+                // Laid out first: a box still collapsed cannot take the cursor.
+                if (choice != RollOverCustomDomain.Choice.Change) return;
+                box.UpdateLayout();
+                box.Focus(FocusState.Programmatic);
+            };
+            choices.Children.Add(radio);
+        }
+        panel.Children.Add(choices);
+        panel.Children.Add(change);
+
+        change.Visibility = asked.Choice == RollOverCustomDomain.Choice.Change ? Visibility.Visible : Visibility.Collapsed;
+        box.Loaded += (_, _) => { if (showing.Choice == RollOverCustomDomain.Choice.Change) box.Focus(FocusState.Programmatic); };
+        box.TextChanged += (_, _) => { if (box.Text != showing.Typed) Take(showing with { Typed = box.Text }, boxWasLeft: false); };
+        box.LostFocus += (_, _) => Take(showing, boxWasLeft: true);
+        return panel;
+    }
+
+    /// <summary>
+    /// Continue on a rollover's step: the next domain's step while there is
+    /// one, else the plan. A domain changed in Course Settings meanwhile shows
+    /// its step again, with nothing said.
+    /// </summary>
+    private async Task AdvanceRollOver(RollOverSteps rollOver)
+    {
+        if (!rollOver.MustLookAgain(atThePlan: false, DomainsNow(_course, _section)))
+        {
+            if (rollOver.WebsiteSent is null) return;
+            if (!rollOver.AnotherDomainFollows)
+            {
+                await RunPlan(_planCall!());
+                return;
+            }
+            rollOver.ShowTheNextDomain();
+        }
+        ShowTheRollOverStep();
+    }
+
+    /// <summary>Back: the step before, every choice kept.</summary>
+    private void BackPressed(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        args.Cancel = true;
+        if (_stage != Stage.Choose || _rollOver is not { } rollOver) return;
+        rollOver.GoBack();
+        ShowTheRollOverStep();
+    }
+
+    /// <summary>Continue is live only once the step showing can go on.</summary>
     private void UpdateRollOverButton()
     {
         if (_item != Item.RollOverToANewYear || _stage != Stage.Choose) return;
-        DialogButtons.EnablePrimary(_dialog, RollOverSent() is not null);
+        DialogButtons.EnablePrimary(_dialog, _rollOver?.GoesOn == true);
     }
 
     /// <summary>A line in the secondary text colour, as the mac's <c>.foregroundStyle(.secondary)</c>.</summary>
@@ -634,6 +783,7 @@ internal sealed class SectionVerbDialog
         _stage = Stage.Choose;
         SetContent(content);
         _dialog.PrimaryButtonText = AssistWording.MenuContinueButton;
+        _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = AssistWording.MenuCancelButton;
         // Live until a caller says otherwise (a pick with nothing ticked greys it).
         DialogButtons.EnablePrimary(_dialog, true);
@@ -657,7 +807,9 @@ internal sealed class SectionVerbDialog
         _held = held;
         _heldChrome = held > 0 && box > held ? box - held : 0;
         ApplyTheHold();
+        _dialog.Title = _title;
         _dialog.PrimaryButtonText = "";
+        _dialog.SecondaryButtonText = "";
         _dialog.CloseButtonText = "";
         if (LogsTheBox)
         {
@@ -1092,10 +1244,8 @@ internal sealed class SectionVerbDialog
 
     private async void PrimaryPressed(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        args.Cancel = true;
-        var deferral = args.GetDeferral();
-        try { await Advance(); }
-        finally { deferral.Complete(); }
+        args.Cancel = true;   // the press never closes the dialog, and holds no deferral across the work (#1064)
+        await Advance();
     }
 
     /// <summary>
@@ -1109,6 +1259,9 @@ internal sealed class SectionVerbDialog
         // (#726, the mac's #694; classesDatedLater.neverAskedFrom): publishing
         // changes only the preview, and the question is put at Deploy.
         if (_stage == Stage.Choose && _item == Item.AddClass) await AdvanceAddClass();
+        else if (_stage == Stage.Choose && _rollOver is { } choosing) await AdvanceRollOver(choosing);
+        // An answer is about one domain, and the settings hold another now.
+        else if (_stage == Stage.Plan && _rollOver is { } planned && planned.MustLookAgain(atThePlan: true, DomainsNow(_course, _section))) ShowTheRollOverStep();
         else if (_stage == Stage.Choose && _planCall is not null) await RunPlan(_planCall());
         else if (_stage == Stage.Plan && _pendingCall is not null) await RunChange(_pendingCall);
     }
@@ -1148,6 +1301,7 @@ internal sealed class SectionVerbDialog
                 if (_stage == Stage.Working && _workingWords is not null)
                     _workingWords.Text = note == savingACopy ? savingACopy : AssistWording.MenuWorking;
             }));
+        if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
         ShowResult(answer.Summary);
     }
 
@@ -1228,8 +1382,8 @@ internal sealed class SectionVerbDialog
         Item.PublishPages or Item.HidePages => Ticked().Count == 1 ? "1 page ticked" : $"{Ticked().Count} pages ticked",
         Item.MakeRoomForClasses when _howMany is not null => (int)_howMany.Value == 1 ? "room for 1" : $"room for {(int)_howMany.Value}",
         Item.AddClass when _way is { } way => SectionVerbs.AddClassCounts(way, _course.Configuration.ClassNoun),
-        Item.RollOverToANewYear when _rollOverWebsite is { } website && RollOverSent() is { } sent
-            => RollOverFromTheMenu.Counts(website, sent),
+        Item.RollOverToANewYear when _rollOver is { } rollOver && RollOverSent() is { } sent
+            => RollOverFromTheMenu.Counts(rollOver.Website, sent),
         _ => null,
     };
 }

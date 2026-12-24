@@ -441,7 +441,7 @@ class TheBuildWritesIt(unittest.TestCase):
         pages = source.index("    visible_places_here = _visible_places(content_root)\n")
         record = source.index("    section_problems.write_after_build(")
         offer = source.index("    _offer_the_links_checklist(content_root, course_dir, course_code, section_number,\n"
-                             "                               frozen_course, _this_build_id)")
+                             "                               frozen_course, _this_build_id,")
         health = source.index("    site_health.announce_or_stay_quiet(health_facts, course_code, section_number)")
         quartz = source.index("    _write_site_said(output_dir, content_root, course_code, section_number, swift_here,")
         self.assertLess(health, pages)

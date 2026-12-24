@@ -34,7 +34,7 @@ internal static class WindowsActionsOnTheMacFixture
         "publishPages", "hidePages", "publishPagesAWholeUnit", "publishClassForADate",
         "addNextClass", "addNextClassInANewUnit", "addClasses", "addCurriculumMentions", "rememberTimetable",
         "reDateClasses", "writeHowITeach", "startHowITeachPage", "getReadyForTheStartOfTheYear",
-        "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist",
+        "showTodaysClassOnTheFrontPage", "notTodayOnTheFrontPage", "keepClassesDatedLater", "answerTheLinksChecklist", "dismissHiddenPagesLine",
         "makeRoomForClasses", "duplicateClass", "duplicateAsTheNextClass", "setSchoolYear", "saveCourseSettings",
         "addFolder", "renameFolder", "renameFolderPerSection",
         "newCourse", "installExampleCourse", "copyAPage", "addSection", "renameUnitWord",
@@ -42,6 +42,7 @@ internal static class WindowsActionsOnTheMacFixture
         "renameCourseWithASchedule",
         "scheduleDeploy", "scheduleDeployReplacing", "cancelScheduledDeploy",
         "rollOverKeepingTheWebsite", "rollOverOntoANewWebsite",
+        "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain",
     ];
 
     /// <summary>The example course's code in the recorded step, and the claim its staged folder is laid under (#899 Win-12).</summary>
@@ -82,6 +83,8 @@ internal static class WindowsActionsOnTheMacFixture
             ["keepClassesDatedLater"] = (["version", "answeredAt"],
                 "Windows writes the kept classes as it always has (System.Text.Json, indented two spaces, \"key\": value, its members version, answeredAt, kept in that order, each row place then date, a slash written plainly), where the mac's JSONSerialization writes sorted keys with \" : \" and escapes the slash; and each row's place is the page's place without .md, as file-formats.json -> laterClassesKept names it. Its date is the same, 2026-09-14. Both readers look members up by name"),
             ["answerTheLinksChecklist"] = (["version", "answeredAt", "offered", "leftUnticked"],
+                "Windows writes the links checklist's answer as it always has (System.Text.Json, indented two spaces, \"key\": value, its members version, answeredAt, offered, leftUnticked in that order, a slash written plainly, an empty list as [] and no newline at the end, and the offered and leftUnticked lists in the sheet's row order), where the mac's JSONSerialization writes sorted keys with \" : \", escapes the slash, opens an empty list over a blank line, and writes both lists sorted (LinksChecklistAnswered.write). On this fixture each list has at most one place, so every member holds the same value; both readers look members up by name and read the lists as sets"),
+            ["dismissHiddenPagesLine"] = (["version", "answeredAt", "offered", "leftUnticked"],
                 "Windows writes the links checklist's answer as it always has (System.Text.Json, indented two spaces, \"key\": value, its members version, answeredAt, offered, leftUnticked in that order, a slash written plainly, an empty list as [] and no newline at the end, and the offered and leftUnticked lists in the sheet's row order), where the mac's JSONSerialization writes sorted keys with \" : \", escapes the slash, opens an empty list over a blank line, and writes both lists sorted (LinksChecklistAnswered.write). On this fixture each list has at most one place, so every member holds the same value; both readers look members up by name and read the lists as sets"),
         };
 
@@ -170,6 +173,11 @@ internal static class WindowsActionsOnTheMacFixture
             LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(Course));
             return;
         }
+        if (ReferenceGroupSteps.Contains(recorded.GetProperty("name").GetString()!))
+        {
+            LayTheShelf(workingFolder, recorded);
+            return;
+        }
         if (recorded.GetProperty("name").GetString() == "installExampleCourse")
         {
             LayTheStagedCourse(workingFolder, recorded, ReferenceStaging.StagingName(ExampleClaim));
@@ -227,6 +235,24 @@ internal static class WindowsActionsOnTheMacFixture
         foreach ((string path, string text) in MacSection()) WriteAt(workingFolder, path, new UTF8Encoding(false).GetBytes(text));
         foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
             WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+    }
+
+    /// <summary>The shelf's five group changes (#827), each a step with no course.</summary>
+    internal static readonly IReadOnlySet<string> ReferenceGroupSteps = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "newReferenceGroup", "renameReferenceGroup", "moveToReferenceGroup", "removeReferenceGroup", "startReferenceGroupsAgain",
+    };
+
+    /// <summary>The shelf's file as the step found it, and the one reference course the mac's recording moves.</summary>
+    private static void LayTheShelf(string workingFolder, JsonElement recorded)
+    {
+        Directory.CreateDirectory(Path.Combine(workingFolder, "courses", "ICS3U-2025"));
+        File.WriteAllText(Path.Combine(workingFolder, Workspace.MarkerLauncher), "");
+        foreach (JsonElement file in recorded.GetProperty("files").EnumerateArray())
+            WriteAt(workingFolder, file.GetProperty("path").GetString()!, Bytes(file.GetProperty("before")));
+        if (!recorded.TryGetProperty("moves", out JsonElement moves)) return;
+        foreach (JsonElement move in moves.EnumerateArray())
+            WriteAt(workingFolder, move.GetProperty("from").GetString()!, Bytes(move.GetProperty("content")));
     }
 
     /// <summary>
@@ -823,6 +849,22 @@ internal static class WindowsActionsOnTheMacFixture
                 Course, courses, "newCourse", workspace.UndoList, workspace.UndoDoorOfATest);
             return "landed";
         }
+        // The shelf's group changes, given what the mac's recording was given,
+        // on the workspace's list and door (#827).
+        if (ReferenceGroupSteps.Contains(stepName))
+        {
+            string courses = Path.Combine(workspace.FolderPath, "courses");
+            const string group = "g-0000c0de";
+            var course = new ReferenceShelf.Entry("ICS3U-2025", "ICS3U", 2025);
+            return stepName switch
+            {
+                "newReferenceGroup" => ReferenceShelfStore.MakeGroup("Department shares", courses, null, workspace.UndoList, workspace.UndoDoorOfATest, "g-00000ae1").Refusal,
+                "renameReferenceGroup" => ReferenceShelfStore.RenameGroup(new ReferenceShelf.Place.Made(group), "Shared with me", courses, workspace.UndoList, workspace.UndoDoorOfATest),
+                "moveToReferenceGroup" => ReferenceShelfStore.Move(course, new ReferenceShelf.Place.Made(group), [course], courses, workspace.UndoList, workspace.UndoDoorOfATest),
+                "removeReferenceGroup" => CourseArchiver.RemoveReferenceGroup(group, [], courses, workspace.UndoList, workspace.UndoDoorOfATest).Refusal,
+                _ => ReferenceShelfStore.StartAgain(courses, new DateTime(2026, 9, 8, 7, 0, 0), workspace.UndoList, workspace.UndoDoorOfATest).Refusal,
+            } ?? "done";
+        }
         // Install Example Course lands the example its setup copied into the
         // example claim's staged folder under the code the run named (#899
         // Win-12), the mac's installExampleCourse.
@@ -949,14 +991,14 @@ internal static class WindowsActionsOnTheMacFixture
         }
         // The links checklist's answered record, written with the values the
         // mac's LinksChecklistAnswered(offered:leftUnticked:) is given, at its
-        // moment, on the workspace's list and door: Not Now's one file, and
-        // the record of the press's one step after its pages.
-        if (stepName == "answerTheLinksChecklist")
+        // moment, on the workspace's list and door: the one file of
+        // Dismiss (#991), and the record of the press's one step after its pages.
+        if (stepName is "answerTheLinksChecklist" or "dismissHiddenPagesLine")
         {
             string courseDirectory = Path.Combine(workspace.FolderPath, "courses", Course);
             return LinksChecklist.WriteAnswered(workspace.FolderPath, Course, courseDirectory, 1,
-                ["section1/All Classes/Unit 1, Day 2.md"], [], new DateTime(2026, 9, 8, 11, 0, 0, DateTimeKind.Utc),
-                new UndoStepMaker("sheet", LinksChecklist.AnsweredActionKey), workspace.UndoList, workspace.UndoDoorOfATest).ToString();
+                [stepName == LinksChecklist.DismissedActionKey ? "section1/All Classes/Unit 1, Day 2" : "section1/All Classes/Unit 1, Day 2.md"], [],
+                new DateTime(2026, 9, 8, 11, 0, 0, DateTimeKind.Utc), new UndoStepMaker("sheet", stepName), workspace.UndoList, workspace.UndoDoorOfATest).ToString();
         }
         // Set School Year is the sheet's write, given the year and the day
         // the mac's SetSchoolYearSheet.write(2025, to:on:) was given, on the

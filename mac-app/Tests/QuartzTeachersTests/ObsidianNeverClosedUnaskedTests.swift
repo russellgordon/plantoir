@@ -19,6 +19,7 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
 
     override func tearDown() async throws {
         ObsidianFigureAddOnsThisRun.forget()
+        ObsidianWait.forgetTheCancelledOne()
     }
 
     // MARK: - The rule and the words
@@ -138,7 +139,8 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
         made.workspace.openInObsidian(course: made.course, sectionNumber: 1)
         let second: ObsidianClosingRequest = try XCTUnwrap(made.workspace.obsidianClosingRequest)
         await made.workspace.answerObsidianClosing(second, closeObsidian: true)
-        XCTAssertEqual(made.log.closes, [made.course.directoryURL.path], "closed once, for this course")
+        XCTAssertEqual(made.log.closes, ["asked"], "closed once")
+        XCTAssertTrue(made.log.registryVaults.contains(made.course.directoryURL.path), "the course is in the list")
         XCTAssertEqual(made.log.opened, [made.course.sectionDirectoryURL(forSection: 1).path], "then the section opened")
         XCTAssertNil(made.workspace.obsidianClosingRequest)
         XCTAssertTrue(ObsidianNeverClosedUnaskedTests.trail().contains(ObsidianClosingTrail.line(.opened, course: made.course.code)))
@@ -221,92 +223,11 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
         XCTAssertEqual(made.log.opened.count, 2)
     }
 
-    /// Review LOW 1 and the second review's MEDIUM, the route's half:
-    /// Obsidian did not close, so it is handed nothing — it does not know
-    /// the course — and the trail says why.
-    func testAnObsidianThatDoesNotCloseIsHandedNothingMore() async throws {
-        let made: Driven = try drive()
-        made.log.running = true
-        made.log.registryVaults = []
-        made.log.closeSucceeds = false
-        made.workspace.openInObsidian(course: made.course, sectionNumber: nil)
-        let request: ObsidianClosingRequest = try XCTUnwrap(made.workspace.obsidianClosingRequest)
-        await made.workspace.answerObsidianClosing(request, closeObsidian: true)
-        XCTAssertEqual(made.log.closes, [made.course.directoryURL.path])
-        XCTAssertEqual(made.log.opened, [])
-        XCTAssertEqual(made.log.registryVaults, [])
-        XCTAssertTrue(ObsidianNeverClosedUnaskedTests.trail().contains(ObsidianClosingTrail.line(.didNotClose, course: made.course.code)))
-    }
-
-    /// Second review, LOW 2: Obsidian closed, but the hand-over still
-    /// failed (its list could not be written). Nothing more is tried, and
-    /// the trail says so.
-    func testAHandOverThatFailsAfterTheCloseIsNoted() async throws {
-        let made: Driven = try drive()
-        made.log.running = true
-        made.log.registryVaults = []
-        made.workspace.openInObsidian(course: made.course, sectionNumber: nil)
-        let request: ObsidianClosingRequest = try XCTUnwrap(made.workspace.obsidianClosingRequest)
-        made.log.openHandsOver = false
-        await made.workspace.answerObsidianClosing(request, closeObsidian: true)
-        XCTAssertEqual(made.log.closes, [made.course.directoryURL.path], "closed once, never twice")
-        XCTAssertEqual(made.log.opened, [])
-        XCTAssertNil(made.workspace.obsidianClosingRequest, "not asked again in a loop")
-        XCTAssertTrue(ObsidianNeverClosedUnaskedTests.trail().contains(ObsidianClosingTrail.line(.notAdded, course: made.course.code)))
-    }
-
-    /// Review LOW 1 and the second review's MEDIUM, FolderActions' half:
-    /// after the quit, a still-running Obsidian is never written under and
-    /// never handed the course. Once it is gone, the list is written and
-    /// everything its list marked open opens again.
-    func testCloseAndRegisterWritesNothingUnderAnObsidianThatStayed() async throws {
-        let vault: URL = URL(fileURLWithPath: "/w/MPM2D")
-        var registered: [String] = []
-        var reopened: [[String]] = []
-        var quits: Int = 0
-        let stayed: Bool = await FolderActions.closeObsidianAndRegister(
-            vaultURL: vault,
-            vaultsMarkedOpen: { return ["/w/ICS3U", "/w/Notes"] },
-            quit: { quits += 1 },
-            stillRunning: { return true },
-            register: { url in registered.append(url.path) },
-            reopen: { paths in reopened.append(paths) }
-        )
-        XCTAssertFalse(stayed)
-        XCTAssertEqual(quits, 1)
-        XCTAssertEqual(registered, [], "written under a running Obsidian")
-        XCTAssertEqual(reopened, [], "handed a running Obsidian something")
-
-        let closed: Bool = await FolderActions.closeObsidianAndRegister(
-            vaultURL: vault,
-            vaultsMarkedOpen: { return ["/w/ICS3U", "/w/Notes"] },
-            quit: { quits += 1 },
-            stillRunning: { return false },
-            register: { url in registered.append(url.path) },
-            reopen: { paths in reopened.append(paths) }
-        )
-        XCTAssertTrue(closed)
-        XCTAssertEqual(registered, [vault.path])
-        XCTAssertEqual(reopened, [["/w/ICS3U", "/w/Notes"]], "everything the list marked open, not only what had a window")
-    }
-
-    /// What opens again is read the add-ons' reopen's way: every vault the
-    /// list marks open while Obsidian runs, hidden or not.
-    func testWhatOpensAgainIsWhatTheListMarksOpen() throws {
-        let source: String = TextFieldStyleScanTests.codeWithoutComments(try String(
-            contentsOf: UserFacingLabelWordsTests.macAppRoot().appendingPathComponent("QuartzTeachers/Views/Helpers/FolderActions.swift"),
-            encoding: .utf8
-        ))
-        let body: String = try XCTUnwrap(ObsidianNeverClosedUnaskedTests.body(of: "static func closeObsidianAndRegister(", in: source))
-        XCTAssertTrue(body.contains("ObsidianFigureAddOnsOffer.vaultsOpen("))
-        XCTAssertFalse(body.contains("openVaultPathsNow"), "a hidden Obsidian's courses would stay closed")
-    }
-
     // MARK: - Nothing else can close it
 
     /// The only code that closes Obsidian is the answer to a question that
     /// says so: the closing question's answer (through
-    /// `FolderActions.closeObsidianAndRegister`), the add-ons offer's and
+    /// `FolderActions.askObsidianToQuit`), the add-ons offer's and
     /// the reopen question's (through `ObsidianOpening.quitAndWait`), and
     /// the rename's (`renameClosingObsidian`). Until #995
     /// `FolderActions.open` quit Obsidian itself, unasked.
@@ -325,7 +246,7 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
             if code.contains("md.obsidian") && code.contains(".terminate()") {
                 terminators.append(file.lastPathComponent)
             }
-            let registers: Int = SaveEnablesTests.occurrences(of: "closeObsidianAndRegister(", in: code)
+            let registers: Int = SaveEnablesTests.occurrences(of: "askObsidianToQuit()", in: code)
             if registers > 0 {
                 registrations.append(file.lastPathComponent + " x" + String(registers))
             }
@@ -334,12 +255,12 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
                 directPageOpens.append(file.lastPathComponent + " x" + String(pageOpens))
             }
         }
-        // FolderActions: the definition and closeObsidianAndRegister's own
-        // call. The route: ObsidianOpening.quitAndWait's default. The model:
+        // FolderActions: the definition. The route:
+        // ObsidianOpening.quitAndWait's default. The model:
         // renameClosingObsidian.
-        XCTAssertEqual(callers.sorted(), ["FolderActions.swift x2", "OpenInObsidianRoute.swift x1", "WorkspaceModel.swift x1"])
-        XCTAssertEqual(terminators, ["FolderActions.swift"], "only quitObsidianAndWait ends Obsidian")
-        // The definition, and ObsidianOpening.closeAndRegister's default.
+        XCTAssertEqual(callers.sorted(), ["FolderActions.swift x1", "OpenInObsidianRoute.swift x1", "WorkspaceModel.swift x1"])
+        XCTAssertEqual(terminators, ["FolderActions.swift"], "only quitObsidianAndWait and askObsidianToQuit end Obsidian")
+        // The definition, and ObsidianOpening.askToQuit's default.
         XCTAssertEqual(registrations.sorted(), ["FolderActions.swift x1", "OpenInObsidianRoute.swift x1"])
         // Only the route's own door opens a page; How I Teach goes through it.
         XCTAssertEqual(directPageOpens, ["OpenInObsidianRoute.swift x1"])
@@ -354,7 +275,8 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
                 contentsOf: source.appendingPathComponent("Models/OpenInObsidianRoute.swift"), encoding: .utf8
             ))
         ))
-        XCTAssertTrue(answer.contains("closeAndRegister"))
+        XCTAssertTrue(answer.contains("askToQuit"))
+        XCTAssertFalse(folderActions.contains("forceTerminate"), "Obsidian is never forced to quit")
     }
 
     // MARK: - Helpers
@@ -370,8 +292,6 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
         /// as `FolderActions.open` does when Obsidian started after the
         /// route's check.
         var openHandsOver: Bool = true
-        /// False: Obsidian did not close when asked to.
-        var closeSucceeds: Bool = true
     }
 
     struct Driven {
@@ -384,15 +304,20 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
     /// stand-in. The add-ons answer is no, so no scan runs and the route
     /// opens at once: the question under test is the only one asked.
     func drive() throws -> Driven {
+        return try ObsidianNeverClosedUnaskedTests.drive(for: self)
+    }
+
+    /// The same for another class's test, which removes what this makes.
+    static func drive(for test: XCTestCase) throws -> Driven {
         let fixtureURL: URL = try FixtureWorkspace.materialize()
-        addTeardownBlock {
+        test.addTeardownBlock {
             try? FileManager.default.removeItem(at: fixtureURL)
         }
         let courses: [Course] = try WorkspaceModel.discoverCourses(in: fixtureURL.appendingPathComponent("courses"))
         let course: Course = try XCTUnwrap(courses.first)
         let previous: ProblemReportStore = ActivityTrail.store
         ActivityTrail.store = ProblemReportStore(folderURL: fixtureURL.appendingPathComponent("trail-\(UUID().uuidString)"))
-        addTeardownBlock {
+        test.addTeardownBlock {
             ActivityTrail.store = previous
         }
         let settings: AppSettings = AppSettings(store: TestDefaults.makeStore())
@@ -423,14 +348,17 @@ final class ObsidianNeverClosedUnaskedTests: XCTestCase {
         opening.quitAndWait = {
             log.closes.append("quit")
         }
-        opening.closeAndRegister = { vault in
-            log.closes.append(vault.path)
-            if !log.closeSucceeds {
-                return false
-            }
+        opening.askToQuit = {
+            log.closes.append("asked")
+            log.running = false
+        }
+        opening.untilClosed = {}
+        opening.beforeTheWaitingSheet = {
+            await Task.yield()
+        }
+        opening.betweenTries = {}
+        opening.register = { vault in
             log.registryVaults.append(vault.path)
-            log.running = true
-            return true
         }
         opening.reopen = { _ in }
         opening.previewedAddress = { _, _, _ in

@@ -716,8 +716,18 @@ nonisolated enum AssistWording {
     /// last year's site up for last year's students. Both are ordinary things
     /// to want, and the sentence says nothing about which is better.
     static let rolloverWebsiteQuestion: String =
-        "Should this be a new website, or the same one students used last year?"
+        "Which address should the new class use?"
 
+    /// The same question in the course's own noun: a club's is about the new
+    /// club, never a class or a year (ruling 201). Only what the teacher
+    /// reads says it this way; the model's copy keeps
+    /// `rolloverWebsiteQuestion` as it is (#267).
+    static func rolloverWebsiteQuestion(for noun: ClassNoun) -> String {
+        if noun == .class {
+            return rolloverWebsiteQuestion
+        }
+        return "Which address should the new club use?"
+    }
 
     /// Confirming a new website, when the section had one to be cut loose from.
     ///
@@ -725,28 +735,20 @@ nonisolated enum AssistWording {
     /// thing that happens to this teacher is a publish that asks them
     /// something new.
     ///
-    /// **Naming the file is a considered exception to rule 1, not an
-    /// oversight.** A filename is machinery, and plain words are the standing
-    /// rule. But the folder it sits in is HIDDEN, so "kept in your course
-    /// folder" points a teacher at something Finder will not show them — less
-    /// use than a precise string they can search for, and this sentence exists
-    /// for the teacher who wants last year's website back. Windows says the
-    /// same thing in the same shape, so a shared sentence stays shared.
-    static func rolloverStartedANewWebsite(keptAs: String) -> String {
-        return rolloverIsOnANewWebsite + " Last year's details are "
-             + "kept at \(keptAs), so you can go back to it. The next time you deploy this "
-             + "section, Plantoir will ask what to call the new website."
-    }
+    /// It names no file (ruling 189, 2026-12-23): the record is still kept
+    /// in a file, whose name the activity trail carries.
+    static let rolloverStartedANewWebsite: String =
+        rolloverIsOnANewWebsite + rolloverKeepsTheOldWebsitesDetails
+        + "The next time you deploy this section, Plantoir will ask what to call the new website."
 
-    /// The half of that sentence with no filename in it.
-    ///
-    /// **Named so a contract case can assert it.** The whole sentence carries
-    /// the kept file's name, which has a timestamp in it, so no fixed string
-    /// can ever match the whole thing — and a test that cannot name the
-    /// sentence ends up matching prose it typed itself, which is the copy that
-    /// keeps passing after the product's words change.
+    /// The sentence every new-website reply begins with, named so a contract
+    /// case can assert it whichever way the reply ends.
     static let rolloverIsOnANewWebsite: String =
-        "This section is no longer tied to last year's website." 
+        "This section is no longer tied to the old website."
+
+    /// What follows it, with the space on each side.
+    private static let rolloverKeepsTheOldWebsitesDetails: String =
+        " Plantoir keeps the old website's details, so you can go back to it. "
 
     /// Confirming a new website for a section that had never been deployed.
     static let rolloverHadNoWebsiteYet: String =
@@ -755,7 +757,7 @@ nonisolated enum AssistWording {
 
     /// Confirming the same website.
     static let rolloverKeptTheSameWebsite: String =
-        "This section still deploys to the same website as last year, so every link anybody "
+        "This section still deploys to the old website, so every link anybody "
         + "saved keeps working. Nothing goes out until you deploy."
 
     /// What a teacher is told when the question was never answered.
@@ -769,7 +771,7 @@ nonisolated enum AssistWording {
     /// defect it was built to fix.
     static let rolloverWebsiteNotDecided: String =
         "I have not changed which website this section deploys to — deploying it will still "
-        + "go to last year's website. Ask me to roll it over again if you would like to choose."
+        + "go to the old website. Ask me to roll it over again if you would like to choose."
 
     /// A destination that could not be released, so the section is still
     /// pinned to it.
@@ -780,21 +782,19 @@ nonisolated enum AssistWording {
     /// had not been published anywhere yet" (as it then said) about a section that is still
     /// deploying over last year's site. That is a lie about the one fact this
     /// whole feature turns on.
-    static func rolloverCouldNotStartANewWebsite(stillPinned: String) -> String {
-        return "I could not move this section off \(stillPinned), so deploying it will still "
-             + "replace last year's website there. Try again, or check whether that file is "
-             + "locked or open somewhere else."
-    }
+    static let rolloverCouldNotStartANewWebsite: String =
+        "I could not start a new website for this section, so deploying it will still "
+        + "replace the old website. Ask me to try again in a moment."
 
     /// Said when a rollover asked to start a new website met a website
     /// record that exists but cannot be read (#899 night-2; Russell's ruling
     /// of 2026-12-12, round 5, Q-N2). Its own sentence because "could not
-    /// move this section off" is untrue there: nothing was moved or tried,
-    /// and whether the section is still tied to last year's website cannot
+    /// start a new website" is untrue there: nothing was moved or tried,
+    /// and whether the section is still tied to the old website cannot
     /// be told. No file name, by the same ruling as the menu's twin.
     static let rolloverCouldNotTell: String =
         "I could not read the file that records which website this section deploys to, so I "
-        + "could not tell whether the section is still tied to last year's website. Nothing about "
+        + "could not tell whether the section is still tied to the old website. Nothing about "
         + "its website was changed.\n\nWait for the working folder to finish syncing, then ask me "
         + "again to roll the section over and start a new website."
 
@@ -2210,11 +2210,11 @@ nonisolated enum AssistWording {
 
     /// The one sentence an assistant says for the #333 finding when the
     /// build has written a links checklist offer the teacher has not yet
-    /// answered (#379): the section window will offer to publish the pages,
+    /// answered (#379): a line on the section's page offers to publish them (#991),
     /// so the list of pairs is not read out.
     static func linksIntoHiddenPagesWillBeOffered(course: String, section: String) -> String {
         return "Some links on pages students can see lead to pages that are still hidden. "
-             + "Plantoir will offer to publish them when you next open \(course) Section \(section)."
+             + "A line on \(course) Section \(section)'s page offers to publish them."
     }
 
     /// (T) Asked to publish or hide the page by name. The local window can
@@ -2697,17 +2697,17 @@ nonisolated enum AssistWording {
              + "course's settings, then choose this again."
     }
 
-    // #897 piece B: Classes ▸ Roll Over to a New Year…, the rollover the
+    // #897 piece B: Classes ▸ Roll Over…, the rollover the
     // built-in assistant's window asks about in words, in the menu's voice.
     // The window's own sentences are unchanged.
 
     static func menuRollOverTitle(course: String, section: String) -> String {
-        return "Roll over \(course) Section \(section) to a new year"
+        return "Roll over \(course) Section \(section)"
     }
 
     static func menuRollOverIntro(noun: ClassNoun = .class) -> String {
         return "Rolling over puts this section's \(noun.plural) onto the \(noun.singular) dates on file, "
-             + "and sets aside last year's record of which pages students could reach."
+             + "and sets aside the old record of which pages students could reach."
     }
 
     /// The dates the rollover will use, first to last.
@@ -2719,16 +2719,80 @@ nonisolated enum AssistWording {
     /// names the item as the menu bar has it, Meetings ▸ Meeting Dates… in
     /// a club (#1027), as `menuNeedsClassDatesFirst` does.
     static func menuRollOverDatesAreOld(noun: ClassNoun = .class) -> String {
-        return "The last of these dates has passed, so they may be last year's. To give this year's "
+        return "The last of these dates has passed, so they may be the old ones. To give the new "
              + "\(noun.singular) dates, cancel and choose \(classDatesPath(noun: noun)) first."
     }
 
     /// The question's two answers, under `rolloverWebsiteQuestion`.
     static let menuRollOverKeepWebsite: String =
-        "Keep last year's website, so links students saved keep working"
+        "The same address"
+
+    /// The grey line under it (ruling 124), and a club's (ruling 201).
+    static func menuRollOverKeepWebsiteLine(noun: ClassNoun = .class) -> String {
+        if noun == .class {
+            return "The new class's pages replace the old ones there."
+        }
+        return "The new club's pages replace the old ones there."
+    }
 
     static let menuRollOverNewWebsite: String =
-        "Start a new website, and leave last year's as it is"
+        "A new address"
+
+    /// The grey line under it (rulings 124 and 163).
+    static let menuRollOverNewWebsiteLine: String =
+        "The old website stays as it is, for the students who used it."
+
+    // MARK: Roll Over's second step, the custom domain (#957)
+
+    static let rollOverDomainRemove: String = "Remove it"
+    static let rollOverDomainKeep: String = "Keep it"
+    static let rollOverDomainChange: String = "Change it"
+
+    /// The label of the box under Change it, as Course Settings has it.
+    static let rollOverDomainLabel: String = "Custom domain"
+
+    static let rollOverDomainNotPossible: String =
+        "A custom domain looks like ics3u.yourschool.ca, with no spaces."
+
+    static let rollOverDomainBack: String = "Back"
+
+    static func rollOverDomainTitle(domain: String) -> String {
+        return "What should happen to \(domain)?"
+    }
+
+    /// `service` is the one host that holds this domain, never both.
+    static func rollOverDomainExplanation(service: String) -> String {
+        return "Plantoir uses this domain only in the links it makes. Your settings in \(service) decide which "
+             + "website it opens. After you roll over, it still opens the old website until you change that in "
+             + "\(service)."
+    }
+
+    /// `address` is the host's own: "Cloudflare Pages" or "Netlify".
+    static func rollOverDomainRemoveLine(address: String) -> String {
+        return "Links to the new website use its \(address) address."
+    }
+
+    static func rollOverDomainKeepLine(service: String) -> String {
+        return "Links to the new website use this domain. After you deploy, point it at the new website in "
+             + "\(service)."
+    }
+
+    static func rollOverDomainChangeLine(service: String) -> String {
+        return "Links to the new website use another domain, which you set up in \(service)."
+    }
+
+    /// One domain's line in the list of what will change: the step's own words.
+    static func rollOverDomainPlan(domain: String, choice: String, line: String) -> String {
+        return "\(domain): \(choice). \(line)"
+    }
+
+    /// An assistant never guesses what happens to a custom domain: how it
+    /// would ask is not ruled, so it names the menu.
+    static func rollOverDomainNeedsTheMenu(noun: ClassNoun = .class) -> String {
+        let path: String = SubjectMenuLayout.path(of: .rollOverToANewYear, titled: "Roll Over…", noun: noun)
+        return "Nothing was changed. This section has its own custom domain, and only you can say what happens "
+             + "to it. Choose \(path) to roll the section over."
+    }
 
     /// No question: no record ties the section to a website at the moment.
     /// True of a section never deployed, of one whose website a rollover
@@ -2762,32 +2826,38 @@ nonisolated enum AssistWording {
     /// The plan, for "same" (the plan review's amendment 14): the card the
     /// window shows says nothing about the website on that answer.
     static let menuRollOverPlanKeepsTheWebsite: String =
-        "It would keep deploying this section to the same website as last year."
+        "It would keep deploying this section to the old website."
 
     /// The plan, for either answer: what `PublishedPagesRecord.release` sets aside.
     static let menuRollOverPlanSetsTheRecordAside: String =
-        "It would also set aside last year's record of which pages students could reach, and the "
-        + "answers given about them last year, so the new year starts afresh."
+        "It would also set aside the old record of which pages students could reach, and the "
+        + "answers given about them, so the section starts afresh."
 
-    /// `rolloverCouldNotTell` in the menu's voice, for Classes ▸ Roll Over
-    /// to a New Year… (Russell's ruling of 2026-12-12, round 2, "Without the
+    /// `rolloverCouldNotTell` in the menu's voice, for Classes ▸ Roll
+    /// Over… (Russell's ruling of 2026-12-12, round 2, "Without the
     /// file's name").
     static let rolloverCouldNotTellFromTheMenu: String =
         "Plantoir could not read the file that records which website this section deploys to, "
-        + "so it could not tell whether the section is still tied to last year's website. Nothing "
+        + "so it could not tell whether the section is still tied to the old website. Nothing "
         + "about its website was changed.\n\nWait for the working folder to finish syncing, then "
-        + "roll the section over again and choose Start a new website."
+        + "roll the section over again and choose A new address."
 
     /// `rolloverCouldNotStartANewWebsite` without the first person (the plan
     /// review's amendment 13).
-    static func rolloverCouldNotStartANewWebsiteFromTheMenu(stillPinned: String) -> String {
-        return "This section could not be moved off \(stillPinned), so deploying it will still "
-             + "replace last year's website there. Try again, or check whether that file is "
-             + "locked or open somewhere else."
-    }
+    static let rolloverCouldNotStartANewWebsiteFromTheMenu: String =
+        "Plantoir could not start a new website for this section, so deploying it will still "
+        + "replace the old website. Try again in a moment."
+
+    /// The whole reply when the old website's record of published pages cannot be
+    /// changed, so the rollover stopped (#958; Russell's words of
+    /// 2026-12-23), from the menu and from the assistant.
+    static let rolloverCouldNotUpdateThePublishedPagesRecord: String =
+        "Nothing was changed, because Plantoir could not update the old record of "
+        + "published pages. Try again in a moment."
 
     /// The finished line for a section that deploys only to a folder, in
-    /// place of `rolloverKeptTheSameWebsite`, which says "website".
+    /// place of `rolloverKeptTheSameWebsite`, which says "website". The
+    /// assistant says it too (#960).
     static let rolloverDeploysToAFolderFromTheMenu: String =
         "This section deploys to a folder, so where it deploys is unchanged. Nothing goes out until "
         + "you deploy."
@@ -2802,29 +2872,20 @@ nonisolated enum AssistWording {
     /// that now deploys only to a folder, whose marker an old web host left,
     /// ends on `menuRollOverDeploysToAFolder` instead, since no website is
     /// made for it (the sweep's T7).
-    static func rolloverStartedANewWebsiteFromTheMenu(keptAs: String, deploysToAFolder: Bool = false) -> String {
+    static func rolloverStartedANewWebsiteFromTheMenu(deploysToAFolder: Bool = false) -> String {
         var ending: String = rolloverANewWebsiteIsMadeAtTheNextDeploy
         if deploysToAFolder {
             ending = menuRollOverDeploysToAFolder
         }
-        return rolloverIsOnANewWebsite + " Last year's details are "
-             + "kept at \(keptAs), so you can go back to it. " + ending
+        return rolloverIsOnANewWebsite + rolloverKeepsTheOldWebsitesDetails + ending
     }
 
-    /// The last sentence of that line, named so a test can find it in a
-    /// line whose kept file carries a timestamp.
+    /// The last sentence of that line, named so a test can find it.
     static let rolloverANewWebsiteIsMadeAtTheNextDeploy: String =
         "A new website is made the next time this section is deployed."
 
-    /// Help ▸ Publishing and Deploying…: the difference, said to the teacher
-    /// — `whatPublishingMeans` is the assistant's, and says "the teacher".
+    /// Help ▸ Publishing and Deploying, which opens Help's own page (#991).
     static let publishingAndDeployingTitle: String = "Publishing and Deploying"
-
-    static let publishingAndDeployingExplained: String =
-        "Publishing a page decides whether students can see it in this section's website. Deploying "
-        + "sends the whole website out to the web. They are different acts: a page can be published for "
-        + "days and still not be online, and deploying puts everything already published in front of "
-        + "students straight away. Preview after a change to look it over first, which is the safer order."
 
     // MARK: - Classes dated after the next class (#475)
     //

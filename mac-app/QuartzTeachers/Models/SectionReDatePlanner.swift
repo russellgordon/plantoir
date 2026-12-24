@@ -59,12 +59,12 @@ struct ReDatedPage: Equatable {
 ///    what this section's Key Links points at: the pages a teacher wants
 ///    reachable from the first week rather than buried under a day in March.
 ///
-/// **Curriculum pages are deliberately NOT here.** `build_site.py` already
-/// dates them, on every build, to the LATEST date in the section so they sort
-/// to the top of a listing — and it does it to the copy it publishes, so
-/// anything written to the source would be overwritten on the way out. Moving
-/// them here would be work that does nothing, fighting a rule that already
-/// exists.
+/// **Curriculum pages are deliberately NOT here.** `build_site.py` dates them
+/// on every build, in the copy it publishes: the day of the first published
+/// class that links to one, and otherwise the first day of class, whatever date
+/// the file carries (ruling 190, #1118; `class-planning.json` →
+/// `datingNonClassPages.curriculumPages`). A date written here would change
+/// nothing a student sees.
 ///
 /// Nothing here writes. `apply` does, once the teacher has seen the list.
 @MainActor

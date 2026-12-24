@@ -20,23 +20,21 @@ rule only: no door offers a second copy until 1002-e.
   second copy only.
 - A printed corner says the real code.
 
-## Found, not built
+## The session briefing (fix round, 2026-12-23)
 
-Windows' MCP instructions (`McpInstructions.Text`) are fixed text and name no
-reference course, though the contract's `theMCPSurface` says the session
-briefing names each one. Older than this piece. So item 9's briefing line
-("shown to the teacher as ICS3U 2") has nowhere to go here yet; `list_courses`
-says it.
+`McpInstructions.For` names each reference course in the MCP `instructions`, as
+the contract's `theMCPSurface` says and the Mac does: folder, real code, year,
+and "shown to the teacher as ICS3U 2" for a second copy. The words are the
+Mac's (`AssistMCPServer.referenceCourseParagraph`); the contract gives the rule,
+not the words. It stands right after the back-up sentence, not at the end of the
+long text. Plantoir's own window gets the text without it (#241).
 
-## Owed when `issue/827-a-groups-core-win` is merged with this
+## Merged with #827's groups (int/64), 2026-12-23
 
-- `ReferenceCourse.cs`: 827 changes `Shelved`, `Shelf` and `ShelfTrouble`.
-  `CopyNumberForAnArrival` must then take a place, made groups included.
-- `ReferenceShelfTests` builds its courses from `code` alone: it must read
-  `copyNumber` (the two new `moveCases`, `sentenceNames`) and `expectFolders`.
-- `ReferenceShelf.GroupsOf` keeps the order it is given: use the order here, and
-  one `StrCmpLogicalW` instead of two.
-- Close two ledger entries: "a second copy into a made group with a second
-  copy" and, in `CopyNumberGivenCases`, "in a made group".
-- Undo and Redo of an arrival keep the number: the Mac tests it, and on Windows
-  an arrival is not a step on Edit > Undo in this tree.
+- `CopyNumberForAnArrival` takes a `ReferenceShelf.Place`; the year form calls it.
+- `ReferenceShelf.GroupsOf` sorts its courses itself (`CoursesInOrder`), and
+  `ReferenceCourse.InOrder` uses the same `CompareNames`: one `StrCmpLogicalW`.
+- `ReferenceShelfTests` reads `copyNumber`, `sentenceNames` and `expectFolders`.
+- All four ledger lines the groups held open here are gone.
+- Undo and Redo of an arrival keep the number:
+  `ReferenceShelfTests.UndoAndRedoOfASecondCopyKeepItsNumber`.

@@ -73,7 +73,7 @@ final class UndoReadAheadTests: XCTestCase {
         let made: AssistFixture.Made = try made()
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: made.course, sectionNumber: 1, workspaceURL: made.root,
-            offer: try LinksChecklistTests.offer(from: []), answered: nil, occasion: .afterAPreview
+            offer: try LinksChecklistTests.offer(from: []), answered: nil, occasion: .fromTheBand
         )
         let readAhead: XCTestExpectation = expectingAReadAhead("the links checklist")
         show(LinksChecklistSheet(model: model))
