@@ -78,9 +78,11 @@ public sealed partial class SidebarPane
     /// <summary>
     /// The highlighted row IS the selected one, for every kind of row, however
     /// the highlight moved: a click, the arrow keys (which never raise
-    /// ItemInvoked) or a screen reader. A heading has nothing of its own to
-    /// select, so with one highlighted nothing is selected, and no command
-    /// acts on the row left behind.
+    /// ItemInvoked) or a screen reader. A heading is not a selection, as on the
+    /// mac: the open page and its preview stay. The arrow keys must be able to
+    /// pass over one, so while it is highlighted the menus' commands wait
+    /// (<see cref="AHeadingIsHighlighted"/>): none acts on a row that is not
+    /// the highlighted one.
     /// </summary>
     private void Tree_SelectionChanged(TreeView sender, TreeViewSelectionChangedEventArgs args)
     {
@@ -88,19 +90,29 @@ public sealed partial class SidebarPane
         foreach (object item in args.AddedItems)
             highlighted = item as SidebarRow ?? (item as TreeViewNode)?.Content as SidebarRow ?? highlighted;
         // A highlight that only went (its row was redrawn, or folded away) chooses nothing.
-        if (highlighted is null || Equals(Workspace.Selection, highlighted.Selection)) return;
+        if (highlighted is null) return;
+        if (highlighted.Selection is null || Equals(Workspace.Selection, highlighted.Selection))
+        {
+            _window.ApplyMenuEnablement();   // onto a heading, or back from one to the row still selected
+            return;
+        }
         _followingTheTree = true;
         try { Workspace.Selection = highlighted.Selection; }
         finally { _followingTheTree = false; }
     }
 
+    /// <summary>True while the highlighted row is a heading ("Backups", "Archived"), which no command acts on.</summary>
+    internal bool AHeadingIsHighlighted => Tree.SelectedItem is SidebarRow { Selection: null };
+
     /// <summary>
     /// The other way round: a selection made elsewhere (the last one, restored
     /// at launch; the assistant's; a row made again by a rename) highlights its
     /// row. No other row stays highlighted when it has none on screen. Folds
-    /// and scrolls nothing (<see cref="RevealTheSelection"/> does).
+    /// and scrolls nothing (<see cref="RevealTheSelection"/> does). A heading
+    /// the arrow keys are on keeps the highlight, unless the selection itself
+    /// changed or the heading was clicked (<paramref name="evenFromAHeading"/>).
     /// </summary>
-    private void HighlightTheSelection()
+    private void HighlightTheSelection(bool evenFromAHeading = false)
     {
         if (_followingTheTree) return;
         SidebarRow? target = null;
@@ -111,10 +123,11 @@ public sealed partial class SidebarPane
         }
         var highlighted = Tree.SelectedItem as SidebarRow;
         if (ReferenceEquals(highlighted, target)) return;
-        // Nothing selected, and a heading highlighted: that is what a heading is.
-        if (Workspace.Selection is null && highlighted is { Selection: null }) return;
+        bool fromAHeading = highlighted is { Selection: null };
+        if (fromAHeading && (!evenFromAHeading || Workspace.Selection is null)) return;
         try { Tree.SelectedItem = target; }
         catch (Exception ex) { App.LogDiagnostic($"HighlightTheSelection could not move the highlight: {ex.Message}"); }
+        if (fromAHeading) _window.ApplyMenuEnablement();   // the commands act on the selected row again
     }
 
     /// <summary>The way to the row <see cref="RevealTheSelection"/> is bringing on screen, outermost first; null when none is.</summary>

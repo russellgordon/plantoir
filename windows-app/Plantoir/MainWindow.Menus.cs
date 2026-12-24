@@ -482,7 +482,8 @@ public sealed partial class MainWindow
     /// the course's activity, the section window's own buttons and Course
     /// Settings' own Save — so the menu and the button cannot disagree.
     /// </summary>
-    internal SubjectMenuRules.Situation CurrentSituation() => SituationFor(Workspace.Selection);
+    internal SubjectMenuRules.Situation CurrentSituation() =>
+        SituationFor(Sidebar.AHeadingIsHighlighted ? null : Workspace.Selection);   // a heading is no row to act on; the open page stays
 
     /// <summary>
     /// The situation for <paramref name="selection"/> — the selected row, or a

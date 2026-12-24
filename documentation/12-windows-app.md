@@ -7189,8 +7189,12 @@ in the menu bar and left out of the row's own menu.
   (`Tree_SelectionChanged`). The arrow keys and a screen reader move
   `TreeView.SelectedItem` without raising `ItemInvoked`. Following it for groups
   only would leave a group selected under a highlighted course, and Remove
-  Group would act on a row nobody sees highlighted. A heading has nothing to
-  select, so with one highlighted nothing is selected.
+  Group would act on a row nobody sees highlighted.
+- **A heading ("Backups", "Archived") is not a selection**, as on the mac: the
+  open page and its preview stay. A click on one gives the highlight back to
+  the selected row. The arrow keys leave it on the heading, because putting it
+  back would stop them there, and while it is there no command of the menus acts
+  (`AHeadingIsHighlighted`).
 - **The other way round** is `HighlightTheSelection`: after each `Refresh`, and
   when the selection changes elsewhere. A renamed group's row is made again (a
   row's title is fixed), and a selection restored at launch was never clicked.

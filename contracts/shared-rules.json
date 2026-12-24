@@ -29904,13 +29904,13 @@
     },
     "holds": {
       "backups": "Each backup the session's conversation made is recorded beside its lease (file-formats.json -> heldBackupRecord); a delete keeps it while that process holds a live assist lease on any course in the folder. Said with assist-wording.json -> backupKeptForAClaudeSession / backupsKeptForAClaudeSession before a delete-several, and finishTheClaudeSessionToDeleteItsBackup(s) after one, or at once for the single Delete Backup. A backup the in-app assistant window holds keeps its own sentences - the two are told apart, never merged.",
-      "reviseItems": "Every Revise item on the course - Revise with Claude, Revise with Codex, Revise with GitHub Copilot (#783), Revise with Local AI Assistant - is greyed, with assist-wording.json -> availableOnceYouFinishRevisingWithClaude once under them; and a click that gets past the menu is refused with courseIsAlreadyBeingRevised and finishTheClaudeSessionFirst. See reviseCases.",
+      "reviseItems": "Every Revise item on the course - Revise with Claude, Revise with Codex, Revise with GitHub Copilot (#783), Revise with Local AI Assistant - is greyed in the menu bar and left out of a row's own menu, with no line in either saying why (#1014); and a click that gets past the menu is refused with courseIsAlreadyBeingRevised and finishTheClaudeSessionFirst. See reviseCases.",
       "structuralWork": [
         "Rename",
         "Add Section",
         "restoring a backup of the course"
       ],
-      "structuralWorkSays": "availableOnceYouFinishRevisingWithClaude under the greyed menu items; at the click, claudeIsRevisingTheCourseRename, claudeIsRevisingTheCourseRestore or claudeIsRevisingTheCourseAddSection.",
+      "structuralWorkSays": "In the menus, nothing: the item is greyed in the menu bar and left out of a row's own menu (#1014), and assist-wording.json -> availableOnceYouFinishRevisingWithClaude is only the reason the hold's rule answers with (reviseCases); at the click, claudeIsRevisingTheCourseRename, claudeIsRevisingTheCourseRestore or claudeIsRevisingTheCourseAddSection.",
       "notHeld": [
         "removing the course",
         "removing a section",

@@ -120,13 +120,34 @@ public sealed class ReferenceGroupRowTests
         Assert.Contains("Selection = new SidebarSelection.ReferenceGroup(ReferenceGroupActions.SelectionId(group.Place)),", Source("Views", "SidebarPane.Reference.cs"));
     }
 
+    /// <summary>
+    /// A heading ("Backups", "Archived") is not a selection, as on the mac: the
+    /// open page and its preview stay when one is clicked or passed with the
+    /// arrow keys. Nor is it a row to act on: the commands wait while it is
+    /// highlighted, and a click gives the highlight back.
+    /// </summary>
+    [Fact]
+    public void AHeadingIsNotASelectionAndTheOpenPageStays()
+    {
+        string menus = Source("Views", "SidebarPane.Menus.cs");
+        string handler = Between(menus, "private void Tree_SelectionChanged(", "/// <summary>");
+        string heading = Between(handler, "if (highlighted.Selection is null ||", "return;");
+        Assert.Contains("_window.ApplyMenuEnablement();", heading);
+        Assert.DoesNotContain("Workspace.Selection =", handler[..handler.IndexOf("_followingTheTree = true;", StringComparison.Ordinal)]);
+        Assert.Contains("internal bool AHeadingIsHighlighted => Tree.SelectedItem is SidebarRow { Selection: null };", menus);
+        Assert.Contains("SituationFor(Sidebar.AHeadingIsHighlighted ? null : Workspace.Selection);", Source("MainWindow.Menus.cs"));
+        string clicked = Between(Source("Views", "SidebarPane.xaml.cs"), "private void Tree_ItemInvoked(", "// ---- Context menus");
+        Assert.Contains("is TreeViewItem { FocusState: FocusState.Pointer })", clicked);
+        Assert.Contains("HighlightTheSelection(evenFromAHeading: true)", clicked);
+    }
+
     /// <summary>A renamed group's row is made again, and a restored selection was never clicked: the highlight is put back from the selection.</summary>
     [Fact]
     public void TheHighlightIsPutBackWhenARowIsMadeAgainOrTheSelectionChangesElsewhere()
     {
         string sidebar = Source("Views", "SidebarPane.xaml.cs");
         Assert.Contains("RefreshNoMatches(); // A row made again or moved lost its highlight; tried again once the rows are laid out. HighlightTheSelection();", sidebar);
-        Assert.Contains("HighlightTheSelection(); RefreshMinusButton(_window.CurrentSituation());", sidebar);
+        Assert.Contains("HighlightTheSelection(evenFromAHeading: true); RefreshMinusButton(_window.CurrentSituation());", sidebar);
     }
 
     /// <summary>Ruling 211.1: a selected group shows exactly what nothing selected shows, with courses in the folder and with none; never "Course Not Found".</summary>

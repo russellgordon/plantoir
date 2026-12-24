@@ -477,7 +477,7 @@ public sealed partial class SidebarPane : UserControl
         RefreshSectionsWork(row);
         if (ReferenceEquals(row, _referenceGroup)) _window.ApplyMenuEnablement();   // its groups are in sight again
         // The selected row may be one just uncovered; it has a place once this expanding is done.
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, HighlightTheSelection);
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => HighlightTheSelection());
     }
 
     /// <summary>Write a group/course toggle into the window's memory.</summary>
@@ -552,7 +552,7 @@ public sealed partial class SidebarPane : UserControl
         window.Workspace.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is not nameof(WorkspaceViewModel.Selection)) return;
-            HighlightTheSelection();
+            HighlightTheSelection(evenFromAHeading: true);
             RefreshMinusButton(_window.CurrentSituation());
         };
         // A reading whose settles said something (873-9c): the alert, on this window's own thread.
@@ -1283,8 +1283,17 @@ public sealed partial class SidebarPane : UserControl
 
     private void Tree_ItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
     {
-        if (args.InvokedItem is SidebarRow { Selection: { } selection })
+        if (args.InvokedItem is not SidebarRow row) return;
+        if (row.Selection is { } selection)
+        {
             Workspace.Selection = selection;
+            return;
+        }
+        // A heading CLICKED cannot be selected, as on the mac: the highlight
+        // goes back to the row that is, once the click is done with. Not from
+        // the keyboard, which would then never get past a heading.
+        if (Tree.ContainerFromItem(row) is TreeViewItem { FocusState: FocusState.Pointer })
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => HighlightTheSelection(evenFromAHeading: true));
     }
 
     // ---- Context menus ---------------------------------------------------
