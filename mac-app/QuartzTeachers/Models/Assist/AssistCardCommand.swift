@@ -28,6 +28,10 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
     static let rollOverOntoANewWebsite: String =
         "roll this section over onto a new website"
 
+    /// The word in the example a teacher is shown when a new address needs
+    /// one (#915): "roll this section over onto a new website, fall".
+    static let exampleWord: String = "fall"
+
     /// The sentence that means "roll over, and keep last year's website".
     static let rollOverKeepingTheSameWebsite: String =
         "roll this section over, keeping the same website"
@@ -97,6 +101,9 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
             if tidied == phrasing {
                 return command
             }
+        }
+        if let rollover = AssistCardCommand.rolloverWithAWord(tidied) {
+            return rollover
         }
         if let unit = AssistCardCommand.wholeUnitOrClassPage(tidied) {
             return unit
@@ -1403,6 +1410,25 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
         return command.toolName == "schedule_deploy" && command.arguments["when"] == moment
     }
 
+    /// "roll this section over onto a new website, fall": the answer to the
+    /// question for a short word (#915). Everything after the comma is the
+    /// word, one that cannot be used included, which is then asked for again
+    /// rather than handed to the model.
+    private static func rolloverWithAWord(_ tidied: String) -> AssistCardCommand? {
+        let opening: String = AssistCardCommand.rollOverOntoANewWebsite + ","
+        guard tidied.hasPrefix(opening) else {
+            return nil
+        }
+        let word: String = String(tidied.dropFirst(opening.count)).trimmingCharacters(in: .whitespaces)
+        if word.isEmpty {
+            return nil
+        }
+        return AssistCardCommand(
+            toolName: "re_date_classes",
+            arguments: ["rollover": "yes", "website": "new", RollOverAddressWord.argument: word]
+        )
+    }
+
     /// A message trimmed, case-folded, and with a trailing full stop or
     /// exclamation mark taken off — the one tidying every shape is matched
     /// after.
@@ -2131,6 +2157,20 @@ nonisolated struct AssistCardCommand: Sendable, Equatable {
     /// Every parsed family, for the contract.
     static var everyParsedShape: [ParsedShape] {
         return [
+            ParsedShape(
+                shape: "roll this section over onto a new website, <word>",
+                tool: "re_date_classes",
+                fills: [
+                    "rollover": "yes", "website": "new",
+                    "address_word": "<word>: everything after the comma, small letters; one that cannot "
+                                  + "be used is asked for again (shared-rules.json "
+                                  + "subjectMenus.rollOverSheet.addressWord)",
+                ],
+                example: "roll this section over onto a new website, fall",
+                notThis: "roll this section over onto a new website fall",
+                becauseNotThis: "Without the comma nothing says the last word is the word for the "
+                              + "address, and \"please\" would become one."
+            ),
             ParsedShape(
                 shape: "make room for <count> class|classes at unit <unit>, day <day>",
                 tool: "make_room_for_classes",

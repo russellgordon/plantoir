@@ -435,6 +435,10 @@ enum ReferenceCopier {
         // marker that points at somebody's live site.
         for sectionNumber in ReferenceCopier.sectionsToRelease(in: copy) {
             _ = DeployCommand.releaseSite(forSection: sectionNumber, in: copy, at: moment)
+            // The name chosen for the live section's next website is its own.
+            try? FileManager.default.removeItem(
+                at: RollOverAddressWord.waitingURL(forSection: sectionNumber, in: copy.directoryURL)
+            )
         }
         // And the course's shared unit plans, every school year (#709,
         // review M6): a reference copy must never reach this year's plan site.

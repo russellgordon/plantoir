@@ -400,6 +400,11 @@ extension SectionDetailView {
             planCall = SectionVerbs.reDateClasses(course: code, section: sectionNumber, planning: true)
             model.pendingCall = SectionVerbs.reDateClasses(course: code, section: sectionNumber, planning: false)
         case .rollOver:
+            if model.rollOver.theAddressChanged(
+                now: RollOverFromTheMenu.choice(forSection: sectionNumber, in: course, today: CalendarDay.today())
+            ) {
+                return
+            }
             if model.rollOver.mustLookAgain(
                 atThePlan: false, now: RollOverCustomDomain.questions(forSection: sectionNumber, in: course.configuration)
             ) {
@@ -415,10 +420,12 @@ extension SectionDetailView {
             }
             let domains: [String: [String: String]] = model.rollOver.domainsSent
             planCall = SectionVerbs.rollOver(
-                course: code, section: sectionNumber, website: website, domains: domains, planning: true
+                course: code, section: sectionNumber, website: website, word: model.rollOver.wordSent,
+                domains: domains, planning: true
             )
             model.pendingCall = SectionVerbs.rollOver(
-                course: code, section: sectionNumber, website: website, domains: domains, planning: false
+                course: code, section: sectionNumber, website: website, word: model.rollOver.wordSent,
+                domains: domains, planning: false
             )
         case .makeRoom:
             var unit: Int = 1
@@ -505,6 +512,12 @@ extension SectionDetailView {
     func goAhead(_ model: SectionVerbSheetModel) {
         guard let verbs = workspace.sectionVerbs(), let call = model.pendingCall, let item = model.item else {
             verbSheet = nil
+            return
+        }
+        if model.kind == .rollOver && model.rollOver.theAddressChanged(
+            now: RollOverFromTheMenu.choice(forSection: sectionNumber, in: course, today: CalendarDay.today())
+        ) {
+            model.stage = .choosing
             return
         }
         if model.kind == .rollOver && model.rollOver.mustLookAgain(

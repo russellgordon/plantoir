@@ -97,8 +97,6 @@ nonisolated enum RollOverLastStep {
                 return AssistWording.menuRollOverNewAddressValue
             }
             return AssistWording.menuRollOverSameAddressValue(noun: noun)
-        case .aNewWebsiteWouldReuseItsAddress:
-            return AssistWording.menuRollOverSameAddressValue(noun: noun)
         case .notDeployedYet:
             return AssistWording.menuRollOverNoWebsiteYetValue
         case .deploysToAFolder:

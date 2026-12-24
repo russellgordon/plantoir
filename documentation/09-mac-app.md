@@ -8629,29 +8629,36 @@ dates), then the website by ONE rule, `RollOverFromTheMenu.website`
 | any marker on disk (`.netlify_sites`, `.cloudflare_sites`, or the legacy `.merged_output/section<N>/.netlify_site.json`; an unreadable one counts) | the window's question over two radio buttons, NOTHING chosen; Continue is off until one is | the answer |
 | no marker, a web host among its destinations | "not deployed yet", no question | `new` |
 | no marker, folders only | "deploys to a folder", no question | `same` |
-| Cloudflare among its destinations, and a record the section keeps there (its own, or one a rollover set aside) holds the name a new website would get THIS calendar year | "a new website would get the same address", no question | `same` |
+| Cloudflare among its destinations, no marker, and a record a rollover set aside holds the name a new website would get THIS calendar year, with no name waiting | the question, as in the first row: the next deploy would go on with that old website | the answer |
 
-**The last row exists because a "new" Cloudflare website would not be new**
-(the implementation review's W1, measured with `deploy.py`'s own functions):
-`suggest_pages_name` names a new project for the course, the section and the
-calendar year, and `ensure_pages_project` reuses a project of that name, so a
-section first deployed in February and rolled over in September is given
-`ics3u-s1-2026-<surname>` both times and the "new" website is February's. A
-semestered teacher would overwrite the site last term's students read while
-the sheet said "leave last year's as it is". The fault is in the deploy path
-and its fix is GitHub #915; this piece only stops the sheet promising it. The
-app does not keep the surname (it is saved with the teacher's sign-in details,
-which the app does not read), so a kept name matches when it is the stem
-`<course>-s<section>-<year>`, cleaned as `sanitize_pages_name` cleans it, or
-begins with the stem and a hyphen (`RollOverFromTheMenu.aNewWebsiteWouldReuseItsAddress`,
-contract `cloudflareAddressReuse`). That errs toward keeping the website
-students use. A rollover in late December deployed in January is told the
-website is kept when the January deploy would in fact have made a new one; the
-year is read when the sheet opens because that is the only moment the app
-knows. Netlify is not affected: its names are global and a taken one is asked
-again. REJECTED: offering "new" with a warning beside it (an answer whose
-result is the opposite of its words is not an answer), and changing the name
-rule here (#915).
+**A new address in the same calendar year asks for a short word** (#915;
+rulings 114, 124, 125, 132 and 163; `RollOverAddressWord`, contract
+`rollOverSheet.addressWord`). `suggest_pages_name` names a new Cloudflare
+project for the course, the section and the calendar year, and
+`ensure_pages_project` goes on with a project of that name, so a section first
+deployed in February and rolled over in September would land on February's
+website. When a kept record holds this year's name (`cloudflareAddressReuse`:
+the stem `<course>-s<section>-<year>`, or the stem and a hyphen, since the app
+does not keep the surname), a box appears under A new address
+(`RollOverAddressWordField`): letters and digits, at most twelve, never filled
+in by Plantoir, with the address it makes beneath. Continue is grey until there
+is a word none of the section's websites has. The whole name, not only the
+word, is written in the rollover's one step to
+`.cloudflare_sites/section<N>.address.json`, so Undo takes it back, the deploy
+makes exactly the address the sheet showed, and a deploy in January still does.
+`deploy.py` reads that file only when the section has no record, never changes
+it, and puts `word` in the record it saves, which is how a second rollover
+tells the word from the surname. A later rollover that needs no word removes
+the file.
+
+The assistants ask for the word in a sentence and start nothing without it; the
+built-in one reads "roll this section over onto a new website, fall", an
+outside one sends `address_word`. Netlify asks for the whole name at the next
+deploy, so there is no word. KNOWN LIMIT: only this computer's records are
+read, so a website of the same name made on another computer is not seen.
+REJECTED: a number or the month in place of the word (ruling 114), offering
+"new" with a warning beside it, and SwiftUI's own text field, which goes on
+showing a refused letter (#1147).
 
 **The last step shows every change as rows** (#957, #1118; ruling 200, choices
 1a, 2a and 4a; `SectionVerbSheetLastStep.swift`). First the re-date table, which
@@ -8732,7 +8739,8 @@ Such a record is **set aside on either answer**
 (`planSiteRelease(onlyHostsNotInUse:)` for "same"): left in its place, it would
 send a deploy to last year's website, unasked, once a teacher adds that host
 back. (On Cloudflare, within the same calendar year, the new website's name
-still leads back to the old one: #915.) One that cannot be read or brought in
+still leads back to the old one, unless a rollover to a new address gave it a
+word: #915.) One that cannot be read or brought in
 stays where it is, is not mentioned and does not stop the rollover. One that can
 be read and is locked, or whose folder is, stops it with nothing changed
 (`recordsThatCount.whenARecordCannotGo`). The assistant's window and an outside
