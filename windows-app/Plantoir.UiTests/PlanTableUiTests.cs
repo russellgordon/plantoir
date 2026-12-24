@@ -100,7 +100,9 @@ public class PlanTableUiTests
     {
         app.SelectSection(Code, 1);
         EndToEnd.PressMenuBarItem(app, "Section", "sectionPublishPages");
-        WaitFor(app, "sectionVerbPage0", "the checklist");
+        WaitFor(app, "sectionVerbPickerTable", "the checklist");
+        PageTablesUiTests.OpenTheGroup(app, "unit 1");   // closed, when a later unit is the current one (#900)
+        WaitFor(app, "sectionVerbPage0", "Unit 1, Day 1");
         var dialog = MenuBar.Dialog(app, "Publish Pages…");
         var box = dialog.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.CheckBox))
                         .FirstOrDefault(element => element.Name == "Unit 1, Day 1")
