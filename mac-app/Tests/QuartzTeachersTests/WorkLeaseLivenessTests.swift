@@ -213,11 +213,15 @@ final class WorkLeaseLivenessTests: XCTestCase {
     // MARK: - A launcher this app started (#962)
 
     /// `workLeases.ownDescendants.cases`: the walk from a lease's holder up
-    /// to this program, over the process table each case gives.
+    /// to this program, over the process table each case gives. Asked of the
+    /// one reader of the leases, with a lease file of the holder's, because
+    /// it settles a holder that is this program before any walk.
     func testOwnDescendantsAreTheContracts() throws {
         let block: [String: Any] = try WorkLeaseLivenessTests.sharedRules(["workLeases", "ownDescendants"])
         let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 15, "Cases went missing from the contract.")
+        XCTAssertGreaterThanOrEqual(cases.count, 18, "Cases went missing from the contract.")
+        let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: coursesDirectoryURL)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for item in cases {
             let name: String = try XCTUnwrap(item["name"] as? String)
             var table: [Int32: ProcessLiveness.Parentage] = [:]
@@ -230,11 +234,23 @@ final class WorkLeaseLivenessTests: XCTestCase {
                     isPlantoirProgram: process["plantoir"] as? Bool
                 )
             }
-            let own: Bool = ProcessLiveness.descends(
-                Int32(try XCTUnwrap(item["holder"] as? Int, name)),
-                from: Int32(try XCTUnwrap(item["me"] as? Int, name)),
-                parentageOf: { pid in return table[pid] }
+            let holder: Int32 = Int32(try XCTUnwrap(item["holder"] as? Int, name))
+            let lease: URL = directory.appendingPathComponent(
+                WorkLeaseFiles.fileName(courseCode: "ICS3U", kind: "build", pid: holder)
             )
+            let moment: String = ProcessLiveness.leaseMomentText(Date())
+            try Data("\(holder)\nbash\n\(moment)\n".utf8).write(to: lease)
+            let heldByOthers: [WorkLeaseFiles.Holding] = WorkLeaseFiles.heldElsewhere(
+                courseCode: "ICS3U",
+                coursesDirectory: coursesDirectoryURL,
+                ownPID: Int32(try XCTUnwrap(item["me"] as? Int, name)),
+                ownerIsAlive: { _, _, _ in return true },
+                isStartedBy: { pid, owner in
+                    return ProcessLiveness.descends(pid, from: owner, parentageOf: { asked in return table[asked] })
+                }
+            )
+            try FileManager.default.removeItem(at: lease)
+            let own: Bool = heldByOthers.isEmpty
             XCTAssertEqual(own, try XCTUnwrap(item["own"] as? Bool, name), name)
         }
     }

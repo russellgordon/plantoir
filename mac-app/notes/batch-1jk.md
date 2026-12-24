@@ -23,7 +23,7 @@ in the tools repository. This page is what Windows copies.
 - What the Mac does: a run left behind by an ended Plantoir greys Deploy once
   its `deploy.sh` is running. While it is still building before that, Deploy
   can be pressed and the press is refused in words.
-- Contract: `workLeases.ownDescendants` (new, 15 cases since #1141's branch, whose notes page has the rule Windows builds), `workLeases
+- Contract: `workLeases.ownDescendants` (new, 18 cases since #1141's branch, whose notes page has the rule Windows builds), `workLeases
   .launcherLeases` (the app-started case now holds both leases,
   `linesOnTheTrail` false; a new case, `endsDuringTheDeploy`, writes the second
   line only, `linesOnTheTrail` "secondOnly"), `returningToASectionMidDeploy.heldElsewhere.cases`
@@ -40,7 +40,7 @@ in the tools repository. This page is what Windows copies.
   `NamedGapLedger`. Not needed first if `deploy.ps1` writes its start exactly
   as `WorkLease.StartMoment` does.
 - Every new case list is run or entered in `NamedGapLedger`: `ownDescendants`
-  (15), `launcherLeases` (10), `heldElsewhere` (21).
+  (18), `launcherLeases` (10), `heldElsewhere` (21).
 - Tests that need "another program" must use a process the test run did not
   start (`StrangerProcess.swift` here): a child's lease is now the app's own.
   The same trick (a shell that ends) works on Windows, because the parent then
