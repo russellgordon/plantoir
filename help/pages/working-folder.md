@@ -43,6 +43,8 @@ alt: Plantoir's window with no working folder open, showing the words Choose You
 
 The window switches to that folder and shows its courses. Whatever course was selected is no longer selected.
 
+Each working folder has its own list of changes to take back. {{menu:editUndo}} acts on the working folder of the window in front. See [Undo and redo](page:undo).
+
 ## Go back to a folder you used before
 
 {{menu:openRecent}} lists the folders you have opened, with the newest first. Choose one to open it. If a window is in front, that window switches to the folder. If no window is open, a new one opens.
