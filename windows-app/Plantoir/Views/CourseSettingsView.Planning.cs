@@ -19,7 +19,7 @@ namespace Plantoir.Views;
 /// so a box being typed in is LEFT, and what was typed is written as any
 /// finished change is (#986).</para>
 ///
-/// <para>Every course's page opens on Settings. The tab and the unit chosen
+/// <para>Every course's page opens on Settings. The tab and the page of the plan
 /// last as long as the page does, and pass to the page that takes its place
 /// after an Undo (<see cref="TakeOverFrom"/>).</para>
 /// </remarks>
@@ -56,6 +56,7 @@ public sealed partial class CourseSettingsView
         {
             OutsideAssistantPresence.Changed -= AssistantsChanged;
             _window.Activated -= LookAgainAsTheWindowComesBack;
+            _planning?.LetGo();
         }
     }
 
@@ -89,7 +90,7 @@ public sealed partial class CourseSettingsView
         PlanningTabItem.Focus(FocusState.Programmatic);
         SettingsArea.Visibility = Visibility.Collapsed;
         tab.Visibility = Visibility.Visible;
-        tab.LookAgain();
+        tab.Appear();
     }
 
     private PlanningTabView? ThePlanningTab()
@@ -117,8 +118,9 @@ public sealed partial class CourseSettingsView
     private void TakeOverThePlanningTab(CourseSettingsView earlier)
     {
         if (earlier._planning is not { } before || ThePlanningTab() is not { } tab) return;
-        tab.TakeOverFrom(before);
-        if (!earlier.PlanningIsShowing || CourseTabs.Visibility != Visibility.Visible) return;
+        bool goesOn = earlier.PlanningIsShowing && CourseTabs.Visibility == Visibility.Visible;
+        tab.TakeOverFrom(before, goesOn);
+        if (!goesOn) return;
         PlanningTabItem.IsSelected = true;
         // This page is not in the window yet, so the bar may tell of its choice only later.
         ShowTheTab(planning: true);

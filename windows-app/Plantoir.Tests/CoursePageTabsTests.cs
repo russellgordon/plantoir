@@ -82,34 +82,88 @@ public class CoursePageTabsTests
     {
         Assert.Contains("        _autosave.SettingsWereReadAgain();\n        LookAtThePlansAgain();\n", Page);
         Assert.Contains("        TakeOverThePlanningTab(earlier);\n", Page);
-        Assert.Contains("tab.TakeOverFrom(before);", Tabs);
-        Assert.Contains("internal void TakeOverFrom(PlanningTabView earlier) => _chosen = earlier._chosen;", Planning);
+        Assert.Contains("tab.TakeOverFrom(before, goesOn);", Tabs);
+        Assert.Contains("        _chosen = earlier._chosen;\n        _goOnWith = earlier._pageOnScreen;\n        _goesOn = goesOn;\n", Planning);
     }
 
     /// <summary>The list is Core's, off the window's thread; its words and the empty tab's are the contract's.</summary>
     [Fact]
     public void ThePlanningTabShowsWhatCoreReads()
     {
-        Assert.Contains("await Task.Run(() => PlanningTab.LookIn(planning, course));", Planning);
+        Assert.Contains("await Task.Run(() => (PlanningAssets.Refresh(planning, template), PlanningTab.LookIn(planning, course)));", Planning);
         Assert.Contains("if (thisLook != _looks) return;", Planning);
-        Assert.Contains("PlanningTab.ChoiceAfterALook(_chosen, look, DateOnly.FromDateTime(DateTime.Now));", Planning);
+        Assert.Contains("PlanningTab.AfterALook(_chosen, _justChosen, _pageOnScreen, _goOnWith, look, planning,", Planning);
         Assert.Contains("foreach (PlanningTab.Choice choice in _look.Choices)", Planning);
         Assert.Contains("PlanningTab.TitleFor(choice, _look.Plans)", Planning);
-        Assert.Contains("Text = PlanningTabWording.EmptyTitle", Planning);
-        Assert.Contains("Text = PlanningTabWording.EmptyDescription", Planning);
+        Assert.Contains("Words(PlanningTabWording.EmptyTitle, PlanningTabWording.EmptyDescription, \"planningEmpty\")", Planning);
+        Assert.Contains("Words(PlanningTabWording.CannotShowTitle, PlanningTabWording.CannotShowDescription, \"planningCannotShow\")", Planning);
         // Two windows' lists never share a group, so neither takes the other's tick.
         Assert.Contains("\"planningUnits-\" + Guid.NewGuid()", Planning);
         Assert.DoesNotContain("DispatcherTimer", Planning);
         Assert.DoesNotContain("FileSystemWatcher", Planning);
     }
 
-    /// <summary>#824's bar has its row: the last, as tall as what is in it, and gone with the list on the empty tab.</summary>
+    /// <summary>#824's bar has its row: the last, as tall as what is in it, and gone with the plan when none is shown.</summary>
     [Fact]
     public void TheShareBarHasItsPlace()
     {
         Assert.Contains("internal Border ShareBarSlot { get; }", Planning);
         Assert.Contains("public PlanningTabView(Course course, string workingFolder)", Planning);
         Assert.Contains("Grid.SetRow(ShareBarSlot, 2);", Planning);
-        Assert.Contains("_bar.Visibility = PlanArea.Visibility = ShareBarSlot.Visibility = hasPlans", Planning);
+        Assert.Contains("_bar.Visibility = PlanArea.Visibility = ShareBarSlot.Visibility =\n            hasPlans && !_couldNotShow ?", Planning);
+    }
+
+    /// <summary>
+    /// The plan's web view is made on the local pages' own environment, and is
+    /// asked for nothing until every guard is in place; when one cannot be, the
+    /// tab says so and no page is ever loaded.
+    /// </summary>
+    [Fact]
+    public void NoPageIsAskedForWithoutTheGuards()
+    {
+        Assert.Contains("CoreWebView2Environment environment = await LocalPagesEnvironment.GetAsync();", Planning);
+        Assert.Contains("PlanNavigation.Decide(address, newWindow, clicked, _guard)", Planning);
+        Assert.Contains("?? throw new InvalidOperationException(\"the guards could not be put in place\");", Planning);
+        Assert.Contains("            _couldNotShow = true;\n            CloseTheView();\n", Planning);
+        Assert.Contains("        if (_site is not { } site) return;\n", Planning);
+        // The view's own doors to an address: none is used beside the guarded one.
+        Assert.DoesNotContain(".Navigate(", Planning);
+        Assert.DoesNotContain("NavigateToString", Planning);
+        Assert.DoesNotContain(".Source =", Planning);
+        Assert.DoesNotContain("SetVirtualHostNameToFolderMapping", Planning + Source("GuardedSite.cs"));
+    }
+
+    /// <summary>Back, Forward and Reload are buttons that are drawn, named by the contract, and greyed until they can act.</summary>
+    [Fact]
+    public void BackForwardAndReloadAreGreyedUntilTheyCanAct()
+    {
+        Assert.Contains("IconButton(\"\\uE72B\", PlanningTabWording.Back, \"planningBack\")", Planning);
+        Assert.Contains("IconButton(\"\\uE72A\", PlanningTabWording.Forward, \"planningForward\")", Planning);
+        Assert.Contains("IconButton(\"\\uE72C\", PlanningTabWording.Reload, \"planningReload\")", Planning);
+        Assert.Contains("MinWidth = 34, MinHeight = 30, IsEnabled = false,", Planning);
+        Assert.Contains("_back.IsEnabled = core?.CanGoBack == true;", Planning);
+        Assert.Contains("_forward.IsEnabled = core?.CanGoForward == true;", Planning);
+        Assert.Contains("_reload.Click += (_, _) => LookAgain();", Planning);
+        Assert.Contains("ToolTipService.SetToolTip(button, name);", Planning);
+    }
+
+    /// <summary>One trail line for each time the tab is chosen: the looks that follow write none, nor does a page put in its place by an Undo.</summary>
+    [Fact]
+    public void EachAppearanceIsToldOnce()
+    {
+        Assert.Contains("        tab.Appear();\n", Tabs);
+        Assert.Contains("        if (!_appearanceToTell) return;\n        _appearanceToTell = false;\n", Planning);
+        Assert.Equal(2, Planning.Split("_appearanceToTell = ").Length - 1);
+        Assert.Contains("PlanningTab.AppearanceTrailText(_course.Code, _look.Choices, couldShow: !_couldNotShow)", Planning);
+    }
+
+    /// <summary>The web view is closed as the course's page leaves the window, and a look still under way makes no other.</summary>
+    [Fact]
+    public void TheWebViewGoesWithThePage()
+    {
+        Assert.Contains("_planning?.LetGo();", Tabs);
+        Assert.Contains("        try { web.Close(); }\n", Planning);
+        Assert.Contains("if (_chosen is null || _hasLetGo)", Planning);
+        Assert.Contains("if (_hasLetGo || thisLook < _looks) return;", Planning);
     }
 }

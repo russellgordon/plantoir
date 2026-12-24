@@ -103,6 +103,35 @@ public static class PlanningTab
     public static Choice? ChoiceAfterALook(Choice? chosen, Look look, DateOnly today) =>
         chosen is not null && look.Choices.Contains(chosen) ? chosen : StartingChoice(look.Plans, look.Choices, today);
 
+    /// <summary>What a look puts on the screen: the entry the list names, and the page to load; a null page reads the page on screen again.</summary>
+    public sealed record Showing(Choice? Choice, string? Page);
+
+    /// <summary>
+    /// What to show once the folder has been read again (<c>whenItLooksAgain</c>,
+    /// the mac's <c>lookAgain</c>). An entry just chosen always loads its own
+    /// page (<c>followsThePage</c>'s rule); while the unit stays, the page on
+    /// screen is read again, whichever of the unit's pages it is, unless it is
+    /// no longer on the disk; a unit no longer offered gives way to the one the
+    /// tab starts on.
+    /// </summary>
+    /// <param name="chosen">The entry the list names now; null before the first look.</param>
+    /// <param name="justChosen">Whether the teacher chose it in the list and its page has not been asked for yet.</param>
+    /// <param name="onScreen">The page the view is on; null before one has loaded.</param>
+    /// <param name="goOnWith">The page an earlier view of the same course was on, for the view that takes its place.</param>
+    public static Showing AfterALook(Choice? chosen, bool justChosen, string? onScreen, string? goOnWith,
+                                     Look look, string planningFolder, DateOnly today)
+    {
+        Choice? choice = ChoiceAfterALook(chosen, look, today);
+        if (choice is null) return new Showing(null, null);
+        if (choice == chosen && !justChosen)
+        {
+            if (onScreen is not null && File.Exists(onScreen)) return new Showing(choice, null);
+            if (onScreen is null && goOnWith is not null && File.Exists(goOnWith)
+                && ChoiceForPage(goOnWith, planningFolder, look.Choices) == choice) return new Showing(choice, goOnWith);
+        }
+        return new Showing(choice, PageFor(choice, planningFolder));
+    }
+
     /// <summary>The page a choice opens.</summary>
     public static string PageFor(Choice choice, string planningFolder) =>
         choice.Slug is null ? Path.Combine(planningFolder, PageName) : Path.Combine(planningFolder, choice.Slug, PageName);
@@ -159,8 +188,7 @@ public static class PlanningTab
 
     /// <summary>
     /// The line when the tab appears: the course and how many plans it could
-    /// choose from, never a plan's title. Written by 790b's tab; the event is
-    /// ledgered until then.
+    /// choose from, never a plan's title.
     /// </summary>
     public static string OpenedTrailText(string courseCode, IReadOnlyList<Choice> choices)
     {
@@ -173,6 +201,14 @@ public static class PlanningTab
         };
         return courseCode + UnitPlans.TrailSeparator + PlanningTrail.Opened.Replace("{what}", what);
     }
+
+    /// <summary>
+    /// The one line an appearance of the tab writes (<c>unitPlanning.tab.trail</c>):
+    /// what it offered, or, when there was a plan and it could not be shown,
+    /// the could-not-show line in place of the count (708 fix review L3).
+    /// </summary>
+    public static string AppearanceTrailText(string courseCode, IReadOnlyList<Choice> choices, bool couldShow) =>
+        choices.Count > 0 && !couldShow ? CouldNotShowTrailText(courseCode) : OpenedTrailText(courseCode, choices);
 
     /// <summary>The line when no page can be shown at all (the guard could not be put in place).</summary>
     public static string CouldNotShowTrailText(string courseCode) =>

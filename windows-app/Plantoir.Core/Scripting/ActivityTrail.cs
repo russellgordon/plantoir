@@ -939,6 +939,16 @@ public static class ActivityTrail
         /// </summary>
         AskedAnAssistantToFixProblems,
         /// <summary>
+        /// The course page's Planning tab appeared (#801, the mac's #708): once
+        /// for each appearance, the course and how many unit plans it offered,
+        /// or the list only, or nothing to show; in its place the could-not-show
+        /// line when the guarded view could not be made; and, once for each
+        /// appearance, how many files of the plan's look could not be brought
+        /// up to date. Never a plan's title
+        /// (<see cref="Plantoir.Core.Models.PlanningTab.AppearanceTrailText"/>).
+        /// </summary>
+        UnitPlansLookedAt,
+        /// <summary>
         /// A deploy BUILT the section's site first (#799, the mac's #768 and
         /// #748 part 2): the course and section and WHY, one of
         /// <c>buildFreshness.reuseTheLastBuild.reasons</c>, never a page, a
@@ -1203,6 +1213,7 @@ public static class ActivityTrail
         Event.SwiftCouldNotBeGotReady => "Swift could not be got ready",
         Event.ProblemsChanged => "problems changed",
         Event.AskedAnAssistantToFixProblems => "asked an assistant to fix problems",
+        Event.UnitPlansLookedAt => "looked at a course's unit plans",
         Event.SiteBuiltAgainBeforeDeploying => "site built again before deploying",
         Event.SectionRestoreStoppedPartWay => "section restore stopped part way",
         Event.CourseRestoreLeftAsItWas => "course restore left as it was",

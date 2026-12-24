@@ -47,16 +47,23 @@ public static class PlanningAssets
     /// Mirrors <paramref name="bundledAssets"/> into the planning folder's
     /// <c>assets</c>. Null when nothing was done: no planning folder, the
     /// bundled assets missing, or a link on the way (see the remarks). Never throws.
+    /// One at a time in this app: two looks at once (two windows on one course)
+    /// would each find files the other is replacing and count them as failed.
     /// </summary>
     public static Outcome? Refresh(string planningFolder, string bundledAssets)
     {
-        try
+        lock (OneAtATime)
         {
-            if (WhyNot(planningFolder, bundledAssets) is not null) return null;
-            return Mirror(bundledAssets, Path.Combine(planningFolder, FolderName));
+            try
+            {
+                if (WhyNot(planningFolder, bundledAssets) is not null) return null;
+                return Mirror(bundledAssets, Path.Combine(planningFolder, FolderName));
+            }
+            catch { return null; }
         }
-        catch { return null; }
     }
+
+    private static readonly object OneAtATime = new();
 
     /// <summary>Why <see cref="Refresh"/> would do nothing, or null when it would mirror.</summary>
     public enum Refusal { NoPlanningFolder, NoTemplate, ALink }
