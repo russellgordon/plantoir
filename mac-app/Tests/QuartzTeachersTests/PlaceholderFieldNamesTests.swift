@@ -124,8 +124,8 @@ final class PlaceholderFieldNamesTests: XCTestCase {
         let choice: PublishingChoiceView = PublishingChoiceView(
             deployTarget: .constant("local_folder"),
             deployFolderPath: .constant(""),
-            cloudflareAccountID: "",
-            additionalDeployTargets: .constant([])
+            additionalDeployTargets: .constant([]),
+            showsTheAccountRow: true
         )
         let read: AccessibilityTree = try tree(of: Form { choice })
         assertEveryControlIsNamedOnce(in: read)

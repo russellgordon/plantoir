@@ -274,6 +274,7 @@ final class DeployTokenTests: XCTestCase {
     func testANewTokenThatCannotReachTheWebsitesIsKeptOnlyWhenTheTeacherSaysSo() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        panel.states = DeployTokenStates()
         var calls: [(arguments: [String], input: String?)] = []
         panel.findWorkingFolder = {
             return URL(fileURLWithPath: "/nonexistent-working-folder")
@@ -305,6 +306,7 @@ final class DeployTokenTests: XCTestCase {
     func testKeepMyOldTokenChangesNothing() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .cloudflare)
+        panel.states = DeployTokenStates()
         panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.status = .answered(DeployTokenAnswer(saved: true, answer: "accepted", endsOn: nil, problem: nil, unreachable: []))
         var calls: Int = 0
@@ -327,6 +329,7 @@ final class DeployTokenTests: XCTestCase {
     func testARefusedTokenKeepsTheSheetOpenWithItsReason() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .cloudflare)
+        panel.states = DeployTokenStates()
         panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.findWorkingFolder = {
             return URL(fileURLWithPath: "/nonexistent-working-folder")
@@ -345,6 +348,7 @@ final class DeployTokenTests: XCTestCase {
     /// token is saved. MUST-FAIL on ee9007303, which said "It is still saved."
     func testALauncherThatDoesNotAnswerHasItsOwnSentences() async throws {
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        panel.states = DeployTokenStates()
         panel.findWorkingFolder = {
             return URL(fileURLWithPath: "/nonexistent-working-folder")
         }
@@ -367,6 +371,7 @@ final class DeployTokenTests: XCTestCase {
     func testCancelWaitsWhileASaveIsUnderWay() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        panel.states = DeployTokenStates()
         panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.findWorkingFolder = {
             return URL(fileURLWithPath: "/nonexistent-working-folder")
@@ -401,6 +406,7 @@ final class DeployTokenTests: XCTestCase {
     func testDontSaveItWhenNoTokenWasSavedBefore() async throws {
         let trail: () -> String = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        panel.states = DeployTokenStates()
         panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.findWorkingFolder = {
             return URL(fileURLWithPath: "/nonexistent-working-folder")
@@ -460,6 +466,7 @@ final class DeployTokenTests: XCTestCase {
     func testAWebsiteThatCouldNotBeCheckedHasTwoWaysForward() async throws {
         _ = try useATrailOfItsOwn()
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        panel.states = DeployTokenStates()
         panel.settings = AppSettings(store: TestDefaults.makeStore())
         panel.findWorkingFolder = { return URL(fileURLWithPath: "/tmp") }
         var sent: [String] = []
@@ -497,6 +504,7 @@ final class DeployTokenTests: XCTestCase {
     /// so while it checks again; the sheet's title follows.
     func testNoTokenOffersOnlyAddToken() async throws {
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .cloudflare)
+        panel.states = DeployTokenStates()
         panel.settings = AppSettings(store: TestDefaults.makeStore())
         XCTAssertFalse(panel.hasNoToken, "not known before the first answer")
         panel.status = .answered(DeployTokenAnswer(saved: false, answer: "notSaved", endsOn: nil, problem: nil, unreachable: []))
@@ -511,6 +519,106 @@ final class DeployTokenTests: XCTestCase {
         XCTAssertTrue(panel.showsTheStatusLine)
         panel.status = .answered(DeployTokenAnswer.notAnswered)
         XCTAssertTrue(panel.hasSavedToken, "no answer changes nothing that was known")
+    }
+
+    /// The pane asks both services at once: offline, one may take many
+    /// seconds, and the other must not wait for it.
+    func testThePaneAsksBothServicesAtOnce() async throws {
+        let bothAsked: XCTestExpectation = expectation(description: "both services asked before either answered")
+        bothAsked.expectedFulfillmentCount = 2
+        var waiting: [CheckedContinuation<Void, Never>] = []
+        var isReleased: Bool = false
+        var panels: [DeployTokenPanel] = []
+        for destination in DeployTokenDestination.allCases {
+            let panel: DeployTokenPanel = DeployTokenPanel(destination: destination)
+            panel.states = DeployTokenStates()
+            panel.settings = AppSettings(store: TestDefaults.makeStore())
+            panel.findWorkingFolder = {
+                return URL(fileURLWithPath: "/nonexistent-working-folder")
+            }
+            panel.runLauncher = { _, _, _ in
+                bothAsked.fulfill()
+                if !isReleased {
+                    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                        waiting.append(continuation)
+                    }
+                }
+                return DeployTokenAnswer.notAnswered
+            }
+            panels.append(panel)
+        }
+        let checking: Task<Void, Never> = Task { @MainActor in
+            await DeployingSettingsView.checkAtOnce(panels)
+        }
+        await fulfillment(of: [bothAsked], timeout: 5)
+        isReleased = true
+        for continuation in waiting {
+            continuation.resume()
+        }
+        await checking.value
+        let pane: String = try AccessibilityNamesTests.source("Views/Settings/DeployingSettingsView.swift")
+        XCTAssertTrue(pane.contains("await DeployingSettingsView.checkAtOnce([cloudflareToken, netlifyToken])"))
+    }
+
+    /// Remove Token cannot be pressed with no working folder, though the
+    /// token is still known to be saved; Change Token… waits until somebody
+    /// knows whether there is one.
+    func testNoButtonIsOfferedThatCannotWork() {
+        let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        let states: DeployTokenStates = DeployTokenStates()
+        panel.states = states
+        XCTAssertFalse(panel.canChange)
+        XCTAssertFalse(panel.canRemove)
+        let stored: DeployTokenAnswer = DeployTokenAnswer(
+            saved: false, answer: "notSaved", endsOn: nil, problem: nil, unreachable: []
+        )
+        states.learn(stored, for: .netlify)
+        XCTAssertTrue(panel.hasNoToken, "the token store answered before the pane's own check")
+        panel.status = .answered(DeployTokenAnswer(saved: true, answer: "accepted", endsOn: nil, problem: nil, unreachable: []))
+        XCTAssertTrue(panel.canRemove)
+        XCTAssertTrue(panel.canChange)
+        panel.status = .noWorkingFolder
+        XCTAssertTrue(panel.hasSavedToken)
+        XCTAssertFalse(panel.canRemove)
+        XCTAssertFalse(panel.canChange)
+    }
+
+    /// One sheet at a time (Apple's HIG, Sheets): the question takes the
+    /// box's place, and what was pasted is there when the box comes back.
+    /// Try Again takes Return; the question about links has no default.
+    func testTheQuestionTakesTheBoxsPlaceAndGivesItBack() async throws {
+        let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        panel.states = DeployTokenStates()
+        panel.settings = AppSettings(store: TestDefaults.makeStore())
+        panel.findWorkingFolder = {
+            return URL(fileURLWithPath: "/nonexistent-working-folder")
+        }
+        var answers: [String] = ["sitesNotChecked", "tokenRefused"]
+        panel.runLauncher = { _, _, _ in
+            return DeployTokenAnswer(
+                saved: false, answer: "unheard", endsOn: nil, problem: answers.removeFirst(),
+                unreachable: [], unchecked: ["ICS3U/1"]
+            )
+        }
+        panel.openTheSheet()
+        let rows: DeployTokenRows = DeployTokenRows(panel: panel)
+        XCTAssertNil(rows.questionInTheSheet)
+        await panel.save(pasted: "an-invented-token")
+        let asked: FactsQuestion = try XCTUnwrap(rows.questionInTheSheet)
+        XCTAssertTrue(DeployTokenRows.goAheadTakesReturn(asked))
+        XCTAssertFalse(DeployTokenRows.goAheadTakesReturn(
+            DeployTokenWording.unreachableQuestion(places: ["ICS3U/1"], destination: .netlify)
+        ))
+        await panel.tryAgain()?.value
+        XCTAssertTrue(panel.isShowingChange)
+        XCTAssertNil(rows.questionInTheSheet, "the box is back")
+        XCTAssertEqual(panel.pasteForTheSheet, "an-invented-token")
+        XCTAssertNotNil(panel.sheetProblem)
+        panel.cancelChange()
+        XCTAssertEqual(panel.pasteForTheSheet, "", "nothing pasted is kept once the sheet closes")
+        let source: String = try AccessibilityNamesTests.source("Views/Settings/DeployTokenRows.swift")
+        XCTAssertEqual(source.components(separatedBy: ".sheet(").count - 1, 1)
+        XCTAssertEqual(source.components(separatedBy: ".factsQuestionSheet(").count - 1, 1, "Remove Token's only")
     }
 
     /// Review I5: both runners hand a deploy's output to the end-date
@@ -590,6 +698,7 @@ final class DeployTokenTests: XCTestCase {
 
     func testNoWorkingFolderSaysSo() async throws {
         let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+        panel.states = DeployTokenStates()
         panel.findWorkingFolder = {
             return nil
         }

@@ -1239,37 +1239,43 @@ Cloudflare fields; `netlifyScheduleNote` is in Schedule a deploy
 when the SAVED settings deploy to Netlify; the window's section caption is
 `wizardCaption`.
 
-**The Account ID.** Before #668 the new-course window refused Create with no
-Cloudflare Account ID in Settings. With Cloudflare the default that stops
-every first-time teacher at their first course, before they have seen a
-page. Now a MISSING ID is a warning: the orange
-`cloudflareAccountProblem` sentence stays beside Open Settings…, with
-`accountIDCanWait` under it, and Create goes ahead; previews never need the
-ID. An ID that cannot be one (not 32 hexadecimal characters) still refuses
-Create, because something is saved and it is wrong. The refusal moves to the
-first DEPLOY, where it already was: `MultiDestinationDeployRunner.refusalReason`
-(the Deploy button, the assistant, an MCP client), scheduling, and saving
-Course Settings with a changed destination all refuse a Cloudflare
-destination with no ID and name Plantoir ▸ Settings ▸ Deploying. Since that
-refusal is now the path every new teacher meets, the Deploy button's "Cannot
-Deploy Yet" alert offers **Open Settings…** beside OK when its sentence is
-the Account ID's (`PublishingDestinations.deployRefusalOpensSettings`; a
-folder's refusal, put right in Course Settings, does not), and the refusal
-is **on the trail** by kind — "deploy refused: no Cloudflare Account ID is
-saved in Settings", or "…is not a whole ID", never the ID (event `deploy
-refused for the Cloudflare Account ID`, rule 5). Both halves are contract
-cases (`wizardAccountID`, `deployWithoutAnAccountID`, six cases with
-`expectOpenSettings` and `expectTrailLine`).
+**The account and the tokens (#1129, Russell, 2026-12-23).** An Account ID
+and a token are typed in Plantoir ▸ Settings ▸ Deploying and nowhere else in
+the app. The new-course window says nothing about them and refuses nothing
+over them; Course Settings has one quiet **Account** row ("Cloudflare,
+connected" or "Not set up", an i in a circle, Open Settings…) and Save is
+never held back by it.
 
-**One orange block, not two.** With Cloudflare the default, a new teacher
-with no ID would have met two orange warnings on their first course: the
-ID's sentence and the fixed 25 MB fact. When both apply they are one block,
-the ID's sentence first, then "it can wait", then the 25 MB note, as one block (#668 second fixes round).
-The 25 MB note is `publishingDestinations.sentences.cloudflareSizeNote`
-since #775 (Russell, 2026-11-12): until then each app typed its own copy,
-which no test compared, so a drift would have passed both suites. The
-alternative, leaving two copies because the sentence states a fact rather
-than a rule, was rejected for that reason.
+*One rule greys Deploy*, `DeployAccountNeed.first`
+(`contracts/shared-rules.json` → `deployTokens.deployGreyed`): the Deploy
+button and Section ▸ Deploy…, Undo's offer to deploy, Schedule Deploy…, the
+assistant's deploy in a window and an outside assistant's deploy without one.
+The section shows a banner with the reason and Open Settings…; the sheet and
+an assistant say the same words as one text. Nothing is an alert. "Cannot
+Deploy Yet" stays for what is not an account: a deploy folder that cannot be
+used, settings that cannot be read, a course busy elsewhere or being copied.
+
+*What is known of a token* is kept in `DeployTokenStates`: `deploy.sh --token
+saved` asks the store alone (`security find-generic-password` without `-w`:
+no request, the secret is never read, and only status 44 means "not there").
+It is read when a working folder opens and before and after each deploy, and
+every answer the Settings pane gets is taken too. Unknown never greys Deploy.
+It is kept in memory, so a refusal learned in Settings is forgotten at a quit;
+the next deploy or the pane finds it again.
+
+*A deploy never stops part-way to ask.* One the app starts for the teacher to
+watch passes `--accounts-from-settings`: where the launcher would ask for a
+token or the Account ID it prints "Plantoir needs your Netlify token to
+deploy." / "Add it in Settings." and exits 1 (`deployTokens.partWay`,
+`FailureExplainer`). An unattended deploy passes `--non-interactive` as
+before, and a deploy typed in a terminal still asks. **Sharing unit plans is
+not given the flag yet.**
+
+A refusal for the Account ID an assistant meets is still on the trail by kind
+(event `deploy refused for the Cloudflare Account ID`), never the ID.
+
+**The 25 MB note** is `publishingDestinations.sentences.cloudflareSizeNote`
+since #775: until then each app typed its own copy, which no test compared.
 
 **What was rejected, and why.**
 - *Letting the launcher ask for the ID at the first deploy.* The plan's first
@@ -1390,13 +1396,12 @@ platforms, without writing an order of checks into the contract — the two
 apps' explainer chains are hand-ordered and not in the same order. The second
 case is `deploy.ps1`'s shape: no cross, no indent, same words.
 
-**An offline Mac is NOT told apart at the paste check, and that is a known
-limit, not something the order fixes.** `validate_cf_token` sends curl's
-errors to `/dev/null`, so a paste made with no connection prints the same two refusal lines and
-none of `connectionExplanation`'s signs: that teacher is told to check the
-permission. The paste check's classifier is deliberately left as it was: a
-refused paste is not saved, so it costs a re-paste on the next deploy and
-nothing else. Since #696 the paste is tidied first and, for a section that has
+**An offline Mac is told apart at the paste check since #923.**
+`validate_cf_token` and `validate_token` read the one classifier, so a paste
+nobody answered about is not saved and says so (`tokenNotChecked`). A paste
+Cloudflare accepts but calls expired or disabled is refused, as Settings
+refuses it, and `deploy.ps1`'s twins answer the same (3d-4, 3d-5).
+Since #696 the paste is tidied first and, for a section that has
 deployed before, tried against that section's own website before it is saved,
 and Settings ▸ Deploying checks a token more strictly (below, "Deploy tokens
 in Settings").
@@ -1552,8 +1557,8 @@ time, because a Mac has no host `python3` to read JSON with, and a `plutil`
 read of a nested key costs a process per deploy and fails in a way the rest
 of the launcher does not; and keeping `[[:space:]]`, which also takes CR, VT
 and FF (`grep -E` reads line by line, so never LF), so the test could compare
-only behaviour and never the text. The paste checks keep their own
-`[[:space:]]` patterns, deliberately, as above: they are not this rule.
+only behaviour and never the text. The mac's paste checks read this rule too
+since #923.
 
 ### Deploy tokens in Settings, and a token checked before it is saved (#696)
 
@@ -1750,10 +1755,10 @@ known to need it; the rule is the same for every kind. Any unreachable stops
 the save with the list; the app asks its `unreachableTitle` question, naming
 them, with Cancel and Use the New
 Token (`--use-anyway`). Since #987 neither is the default, so Return does
-nothing, Escape and Command-Period are Cancel, and Use the New Token is drawn
-red (Apple's HIG, Alerts: "Note that you don't want to make a Cancel button
-the default button"; the destructive style marks "a destructive action people
-didn't deliberately choose"). Until #987 the back-out button said Keep My Old
+nothing, Escape and Command-Period are Cancel (Apple's HIG, Alerts: "Note that
+you don't want to make a Cancel button the default button"). Use the New Token
+is drawn plain since #1129. The question takes the paste box's place in the
+one sheet; it is never a sheet over a sheet. Until #987 the back-out button said Keep My Old
 Token, or Don't Save It, and was the default. Any unheard stops it with `sitesNotChecked`
 and names those websites in `unchecked`; since #925 the teacher then chooses
 Try Again, Use the New Token or Cancel, because a marker or an answer in an

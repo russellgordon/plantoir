@@ -1539,9 +1539,9 @@
    "windows": null
   },
   "deployingPartAccountIDNotSetYet": {
-   "label": "Not set yet",
+   "label": "Not set up",
    "mac": {
-    "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift"
+    "say": "shared-rules#deployTokens.accountRow.notSetUp"
    },
    "windows": null
   },

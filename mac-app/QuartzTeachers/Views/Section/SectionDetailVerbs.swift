@@ -634,7 +634,8 @@ extension SectionDetailView {
             course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?
         ) = SectionDetailView.whatADeployUses(
             windowCourse: course,
-            cloudflareAccountID: AppSettings.shared.cloudflareAccountID
+            cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens
         )
         if uses.course == nil || uses.refusal != nil {
             return true

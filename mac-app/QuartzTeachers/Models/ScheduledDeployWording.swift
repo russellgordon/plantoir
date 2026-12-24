@@ -75,9 +75,12 @@ nonisolated enum ScheduledDeployRefusal: Equatable, Sendable {
 
     case keptForReference
     case deployFolderNeedsAttention(problem: String)
-    case cloudflareAccountMissing(problem: String)
+    case cloudflareAccountMissing(need: DeployAccountNeed)
     case additionalDeployFolderNeedsAttention(problem: String)
-    case additionalCloudflareAccountMissing(problem: String)
+    case additionalCloudflareAccountMissing(need: DeployAccountNeed)
+    /// The saved token of either service is missing or was turned away. Only
+    /// the open app knows this, so it is never a run's reason.
+    case tokenMissing(need: DeployAccountNeed)
     case neverDeployed(destination: String)
     case additionalDestinationNeverDeployed(destination: String)
 
@@ -99,6 +102,8 @@ nonisolated enum ScheduledDeployRefusal: Equatable, Sendable {
             return "additionalDeployFolderNeedsAttention"
         case .additionalCloudflareAccountMissing:
             return "additionalCloudflareAccountMissing"
+        case .tokenMissing:
+            return "tokenMissing"
         case .neverDeployed:
             return "neverDeployed"
         case .additionalDestinationNeverDeployed:
@@ -122,6 +127,8 @@ nonisolated enum ScheduledDeployRefusal: Equatable, Sendable {
             return "a folder it also deploys to needs attention in this course’s settings, under Deploying"
         case .additionalCloudflareAccountMissing:
             return "it also deploys to Cloudflare Pages, which needs your Account ID, and no Account ID that works is set"
+        case .tokenMissing(let need):
+            return need.asText
         case .neverDeployed(let destination):
             return "it has never been deployed to \(destination), and the first deploy there asks what to call the website"
         case .additionalDestinationNeverDeployed(let destination):
@@ -144,6 +151,8 @@ nonisolated enum ScheduledDeployRefusal: Equatable, Sendable {
             return "a folder"
         case .cloudflareAccountMissing, .additionalCloudflareAccountMissing:
             return "Cloudflare Pages"
+        case .tokenMissing(let need):
+            return need.destination == .cloudflare ? "Cloudflare Pages" : need.destination.serviceName
         case .neverDeployed(let destination), .additionalDestinationNeverDeployed(let destination):
             return destination
         }
@@ -160,12 +169,10 @@ nonisolated enum ScheduledDeployRefusal: Equatable, Sendable {
             return AssistWording.deployRefusedForAReferenceCourse(course: course.displayCode)
         case .deployFolderNeedsAttention(let problem):
             return "\(course.code) deploys to a folder, and that folder needs attention first: \(problem)"
-        case .cloudflareAccountMissing(let problem):
-            return "\(course.code) deploys to Cloudflare Pages, which needs your Account ID. \(problem) Add it in Plantoir ▸ Settings ▸ Deploying, then schedule this again."
+        case .cloudflareAccountMissing(let need), .additionalCloudflareAccountMissing(let need), .tokenMissing(let need):
+            return need.asText
         case .additionalDeployFolderNeedsAttention(let problem):
             return "\(course.code) also deploys to a folder, and that folder needs attention first: \(problem)"
-        case .additionalCloudflareAccountMissing(let problem):
-            return "\(course.code) also deploys to Cloudflare Pages, which needs your Account ID. \(problem) Add it in Plantoir ▸ Settings ▸ Deploying, then schedule this again."
         case .neverDeployed(let destination):
             return ScheduledDeployWording.neverDeployed(course: course.code, section: section, destination: destination)
         case .additionalDestinationNeverDeployed(let destination):

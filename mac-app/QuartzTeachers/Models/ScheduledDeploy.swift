@@ -510,6 +510,7 @@ enum ScheduledDeploy {
         when: Date,
         now: Date,
         cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown,
         locale: Locale = Locale.current
     ) -> String? {
         // FIRST, before "that time has already passed": a course kept for
@@ -523,7 +524,7 @@ enum ScheduledDeploy {
             return "\(dayAndTimeText(when, locale: locale)) has already passed. Pick a time still to come."
         }
         return destinationRefusal(
-            course: course, sectionNumber: sectionNumber, cloudflareAccountID: cloudflareAccountID
+            course: course, sectionNumber: sectionNumber, cloudflareAccountID: cloudflareAccountID, tokens: tokens
         )?.sentence(course: course, section: sectionNumber)
     }
 
@@ -540,7 +541,8 @@ enum ScheduledDeploy {
     static func destinationRefusal(
         course: Course,
         sectionNumber: Int,
-        cloudflareAccountID: String
+        cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown
     ) -> ScheduledDeployRefusal? {
         if course.isKeptForReference {
             return .keptForReference
@@ -559,11 +561,13 @@ enum ScheduledDeploy {
         // Cloudflare needs an Account ID that only the app has. Unlike the
         // Windows app — where the scheduled task cannot be handed one —
         // the wrapper carries `--account`, so the question is asked HERE and
-        // answered once rather than making Cloudflare unschedulable.
-        if configuration.deploysToCloudflare {
-            if let accountProblem = CourseConfiguration.cloudflareAccountProblem(forID: cloudflareAccountID) {
-                return .cloudflareAccountMissing(problem: accountProblem)
-            }
+        // answered once rather than making Cloudflare unschedulable. The one
+        // rule for every way to deploy (#1129).
+        let need: DeployAccountNeed? = DeployAccountNeed.first(
+            destinations: configuration.allDeployDestinations, accountID: cloudflareAccountID, tokens: tokens
+        )
+        if let need, need.isAbout(destinationType: configuration.deployTarget) {
+            return need.isAboutTheToken ? .tokenMissing(need: need) : .cloudflareAccountMissing(need: need)
         }
 
         // Every ADDITIONAL destination gets the same two checks — a
@@ -577,10 +581,8 @@ enum ScheduledDeploy {
                     return .additionalDeployFolderNeedsAttention(problem: folderProblem)
                 }
             }
-            if target.type == "cloudflare_pages" {
-                if let accountProblem = CourseConfiguration.cloudflareAccountProblem(forID: cloudflareAccountID) {
-                    return .additionalCloudflareAccountMissing(problem: accountProblem)
-                }
+            if let need, need.isAbout(destinationType: target.type) {
+                return need.isAboutTheToken ? .tokenMissing(need: need) : .additionalCloudflareAccountMissing(need: need)
             }
         }
 
@@ -620,6 +622,7 @@ enum ScheduledDeploy {
         when: Date,
         now: Date,
         cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown,
         inWorkingFolder workingFolderURL: URL,
         locale: Locale = Locale.current
     ) -> ScheduledDeployPlan {
@@ -629,6 +632,7 @@ enum ScheduledDeploy {
             when: when,
             now: now,
             cloudflareAccountID: cloudflareAccountID,
+            tokens: tokens,
             locale: locale
         )
         // The destination the refusal was reached for, by kind, when it was a
@@ -640,7 +644,7 @@ enum ScheduledDeploy {
         var refusedOver: String? = nil
         if let whyNot {
             if let destinationProblem = destinationRefusal(
-                course: course, sectionNumber: sectionNumber, cloudflareAccountID: cloudflareAccountID
+                course: course, sectionNumber: sectionNumber, cloudflareAccountID: cloudflareAccountID, tokens: tokens
             ) {
                 if destinationProblem.sentence(course: course, section: sectionNumber) == whyNot {
                     refusedOver = destinationProblem.destinationKind

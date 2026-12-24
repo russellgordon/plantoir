@@ -60,4 +60,217 @@ final class DeployAccountNeedTests: XCTestCase {
         XCTAssertEqual(state("unheard"), .unknown)
         XCTAssertEqual(state(DeployTokenAnswer.notAnsweredWord), .unknown)
     }
+
+    // MARK: - What is known about the tokens
+
+    func answer(_ word: String, saved: Bool, problem: String? = nil) -> DeployTokenAnswer {
+        return DeployTokenAnswer(saved: saved, answer: word, endsOn: nil, problem: problem, unreachable: [])
+    }
+
+    /// The store's "there is one" never takes back a refusal, no answer is
+    /// never "not saved", and a failed save says nothing of the saved token.
+    func testWhatAnAnswerLeavesKnown() {
+        let stored: DeployTokenAnswer = answer("notChecked", saved: true)
+        XCTAssertEqual(DeployTokenStates.state(after: stored, from: .unknown), .saved)
+        XCTAssertEqual(DeployTokenStates.state(after: stored, from: .notSaved), .saved)
+        XCTAssertEqual(DeployTokenStates.state(after: stored, from: .refused), .refused)
+        XCTAssertEqual(DeployTokenStates.state(after: answer("accepted", saved: true), from: .refused), .saved)
+        XCTAssertEqual(DeployTokenStates.state(after: answer("notSaved", saved: false), from: .saved), .notSaved)
+        XCTAssertEqual(DeployTokenStates.state(after: answer("unheard", saved: false), from: .unknown), .unknown)
+        XCTAssertEqual(DeployTokenStates.state(after: answer("unheard", saved: true), from: .saved), .saved)
+        XCTAssertEqual(DeployTokenStates.state(after: answer("unheard", saved: true), from: .notSaved), .unknown)
+        XCTAssertEqual(DeployAccountNeed.tokenState(from: answer("refused", saved: false, problem: "tokenRefused")), .unknown)
+        XCTAssertEqual(DeployAccountNeed.tokenState(from: answer("accepted", saved: false, problem: "couldNotSave")), .unknown)
+    }
+
+    /// The store is asked for both services with no network action, and an
+    /// answer the pane got meanwhile is not overwritten.
+    func testReadingAsksTheStoreAloneAndNeverUndoesTheSettingsPane() async throws {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("token-states-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let states: DeployTokenStates = DeployTokenStates()
+        var asked: [[String]] = []
+        states.runLauncher = { _, arguments in
+            asked.append(arguments)
+            if arguments.contains("netlify") {
+                states.learn(DeployTokenAnswer(saved: true, answer: "accepted", endsOn: nil, problem: nil, unreachable: []), for: .netlify)
+            }
+            return DeployTokenAnswer(saved: false, answer: "notSaved", endsOn: nil, problem: nil, unreachable: [])
+        }
+        await states.read(in: folder)
+        XCTAssertEqual(asked, [], "a folder with no launcher is not asked")
+        try Data("#!/bin/bash\n".utf8).write(to: folder.appendingPathComponent("deploy.sh"))
+        await states.read(in: folder)
+        XCTAssertEqual(asked, [
+            ["--token", "saved", "--target", "netlify"], ["--token", "saved", "--target", "cloudflare"],
+        ])
+        XCTAssertEqual(states.tokens, SavedDeployTokens(cloudflare: .notSaved, netlify: .saved))
+    }
+
+    // MARK: - One rule for every way to deploy
+
+    func testTheButtonTheScheduleAndTheAssistantAskOneRule() throws {
+        let tokens: SavedDeployTokens = SavedDeployTokens(cloudflare: .notSaved, netlify: .saved)
+        let account: String = "0123456789abcdef0123456789abcdef"
+        let need: DeployAccountNeed = DeployAccountNeed(kind: .tokenMissing, destination: .cloudflare)
+        XCTAssertEqual(need.asText, "Plantoir needs your Cloudflare token to deploy. Add it in Settings.")
+        XCTAssertFalse(DeployAccountNeed(kind: .accountIDNotRight, destination: .cloudflare).asText.contains("\n"))
+
+        let configuration: CourseConfiguration = CourseConfiguration(
+            values: ["course_code": "ICS3U", "deploy_target": "cloudflare_pages"], lastSavedData: Data()
+        )
+        let course: Course = Course(
+            code: "ICS3U", directoryURL: FileManager.default.temporaryDirectory, configuration: configuration
+        )
+        XCTAssertEqual(
+            MultiDestinationDeployRunner.refusalReason(
+                destinations: configuration.allDeployDestinations, cloudflareAccountID: account, tokens: tokens
+            ), need.asText
+        )
+        let refusal: ScheduledDeployRefusal? = ScheduledDeploy.destinationRefusal(
+            course: course, sectionNumber: 1, cloudflareAccountID: account, tokens: tokens
+        )
+        XCTAssertEqual(refusal, .tokenMissing(need: need))
+        XCTAssertEqual(refusal?.sentence(course: course, section: 1), need.asText)
+
+        let run: SectionDeployRun = SectionDeployRun()
+        XCTAssertFalse(SectionDetailView.deployIsAvailable(
+            run: run, folderPath: nil, courseCode: "ICS3U", sectionNumber: 1, isBeingCopied: false,
+            folderIsGettingReady: false, heldElsewhere: false, deployFoldersAreUsable: true, accountNeed: need
+        ))
+        XCTAssertEqual(SectionDetailView.deployHelp(
+            folderReadinessReason: nil, heldElsewhere: false, courseCode: "ICS3U", accountNeed: need
+        ), need.title)
+    }
+
+    /// `tokens` has a default, for a run with no app; so every place in the
+    /// app that decides is checked to hand over what is known.
+    func testEveryWayToDeployHandsOverTheTokens() throws {
+        let places: [(file: String, times: Int)] = [
+            ("Views/Section/SectionDetailView.swift", 2),
+            ("Views/Section/SectionDetailVerbs.swift", 1),
+            ("Views/Section/SectionDetailDeployAccount.swift", 1),
+            ("Views/Section/ScheduleDeploySheet.swift", 2),
+            ("Models/Assist/AssistToolRunner.swift", 1),
+            ("Models/Assist/AssistSiteWork.swift", 1),
+            ("Models/WorkspaceModel+UndoDeployOffer.swift", 1),
+        ]
+        for place in places {
+            let source: String = try DeployAccountNeedTests.source(place.file)
+            XCTAssertEqual(
+                source.components(separatedBy: "tokens: DeployTokenStates.shared.tokens").count - 1, place.times, place.file
+            )
+        }
+        let section: String = try DeployAccountNeedTests.source("Views/Section/SectionDetailView.swift")
+        XCTAssertTrue(section.contains("result.isAboutTheDestination, !result.isAboutAnAccount"),
+                      "a missing account is an alert again")
+    }
+
+    // MARK: - The row, the box, the banner and the launcher's words
+
+    func testEveryAccountRowCaseAndWord() throws {
+        let row: [String: Any] = try part("accountRow")
+        XCTAssertEqual(row["label"] as? String, DeployAccountWording.rowLabel)
+        XCTAssertEqual(row["connected"] as? String, DeployAccountWording.rowConnected)
+        XCTAssertEqual(row["notSetUp"] as? String, DeployAccountWording.rowNotSetUp)
+        XCTAssertEqual(row["explanation"] as? String, DeployAccountWording.rowExplanation)
+        XCTAssertEqual(row["explanationButton"] as? String, DeployAccountWording.rowExplanationButton)
+        let cases: [[String: Any]] = try XCTUnwrap(row["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for testCase in cases {
+            var expected: String?
+            if let key = testCase["expect"] as? String {
+                expected = try XCTUnwrap(row[key] as? String)
+            }
+            XCTAssertEqual(DeployAccountWording.rowValue(
+                accountID: try XCTUnwrap(testCase["accountID"] as? String),
+                cloudflareToken: try XCTUnwrap(DeployAccountNeed.TokenState(rawValue: testCase["token"] as? String ?? ""))
+            ), expected, testCase["name"] as? String ?? "")
+        }
+    }
+
+    func testEveryAccountIDBoxCase() throws {
+        let box: [String: Any] = try part("accountIDBox")
+        XCTAssertEqual(box["sentence"] as? String, DeployingSettingsView.accountIDSentence)
+        let cases: [[String: Any]] = try XCTUnwrap(box["markedCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for testCase in cases {
+            let typed: String = try XCTUnwrap(testCase["typed"] as? String)
+            let ended: Bool = try XCTUnwrap(testCase["editHasEnded"] as? Bool)
+            XCTAssertEqual(
+                DeployingSettingsView.problem(with: typed, editHasEnded: ended) != nil,
+                testCase["marked"] as? Bool, "\(typed), ended \(ended)"
+            )
+        }
+    }
+
+    /// A redraw asks for the saved settings several times; they are decoded
+    /// once, and again only when the file's content changes.
+    func testTheSavedSettingsAreDecodedOncePerChange() throws {
+        let file: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("saved-copy-\(UUID().uuidString).json")
+        defer {
+            try? FileManager.default.removeItem(at: file)
+        }
+        try Data(#"{"course_code": "ICS3U", "deploy_target": "netlify"}"#.utf8).write(to: file)
+        let configuration: CourseConfiguration = try CourseConfiguration(contentsOf: file)
+        let first: CourseConfiguration = try XCTUnwrap(configuration.savedCopy)
+        XCTAssertTrue(configuration.savedCopy === first)
+        XCTAssertEqual(configuration.savedDeployDestinations?.first?.type, "netlify")
+        try Data(#"{"course_code": "ICS3U", "deploy_target": "cloudflare"}"#.utf8).write(to: file)
+        try configuration.reloadFromDisk(url: file)
+        XCTAssertFalse(configuration.savedCopy === first)
+        XCTAssertEqual(configuration.savedDeployDestinations?.first?.type, "cloudflare")
+    }
+
+    func testTheCustomAddressBanner() throws {
+        let banner: [String: Any] = try part("customAddressNotValid")
+        XCTAssertEqual(banner["title"] as? String, DeployAccountWording.customAddressTitlePattern)
+        XCTAssertEqual(banner["message"] as? String, DeployAccountWording.customAddressMessage)
+        XCTAssertEqual(banner["button"] as? String, DeployAccountWording.customAddressButton)
+        XCTAssertEqual(
+            DeployAccountWording.customAddressTitle(course: "ICS3U", section: 1),
+            "ICS3U Section 1’s custom address isn’t valid."
+        )
+        for (address, isWrong) in [("ics3u", true), ("ics3u.school.ca", false), ("", false)] {
+            let configuration: CourseConfiguration = CourseConfiguration(values: [
+                "course_code": "ICS3U", "deploy_target": "netlify",
+                "custom_domains": ["sections": ["section1": ["netlify": address]]],
+            ], lastSavedData: Data())
+            XCTAssertEqual(SectionDetailView.customAddressCannotBeOne(in: configuration, section: 1), isWrong, address)
+        }
+    }
+
+    /// A deploy the teacher watches never stops to ask for a token: the
+    /// launcher is told so, and its two lines reach the teacher joined.
+    func testADeployInTheAppNeverAsksForAToken() throws {
+        let partWay: [String: Any] = try part("partWay")
+        XCTAssertEqual(partWay["flag"] as? String, DeployCommand.accountsFromSettingsFlag)
+        XCTAssertEqual(partWay["lines"] as? [String], DeployAccountWording.partWayLines)
+        let watched: [String] = DeployCommand.arguments(
+            courseCode: "ICS3U", sectionNumber: 1,
+            destination: CourseConfiguration.DeployDestination(type: "netlify", path: ""),
+            cloudflareAccountID: "", accountsFromSettings: true
+        )
+        XCTAssertEqual(watched, ["ICS3U", "1", "--accounts-from-settings", "--target", "netlify"])
+        let runner: String = try DeployAccountNeedTests.source("Scripting/MultiDestinationDeployRunner.swift")
+        XCTAssertTrue(runner.contains("accountsFromSettings: !unattended"))
+        XCTAssertEqual(
+            FailureExplainer.explanation(in: "Checking…\n❌ Plantoir needs your Netlify token to deploy.\n   Add it in Settings.\n"),
+            "Plantoir needs your Netlify token to deploy. Add it in Settings."
+        )
+    }
+
+    func part(_ key: String) throws -> [String: Any] {
+        let tokens: [String: Any] = try SharedRulesContractTests.section("deployTokens")
+        return try XCTUnwrap(tokens[key] as? [String: Any])
+    }
+
+    static func source(_ path: String) throws -> String {
+        return try AccessibilityNamesTests.source(path)
+    }
 }

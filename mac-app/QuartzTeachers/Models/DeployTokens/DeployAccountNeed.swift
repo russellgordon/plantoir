@@ -41,7 +41,45 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
         return DeployTokenWording.filled(DeployAccountNeed.words(for: kind).message, ["service": destination.serviceName])
     }
 
+    /// Whether the token is what is short, the Account ID being right.
+    var isAboutTheToken: Bool {
+        return kind == .tokenMissing || kind == .tokenNotAccepted
+    }
+
+    /// Title and message as one text, for an assistant and for the sheet that
+    /// sets a deploy for later (`deployGreyed.rule`).
+    var asText: String {
+        return title + " " + message.replacingOccurrences(of: "\n\n", with: " ")
+    }
+
     // MARK: - Functions
+
+    /// The same rule, asked of a course's destinations.
+    @MainActor
+    static func first(
+        destinations: [CourseConfiguration.DeployDestination],
+        accountID: String,
+        tokens: SavedDeployTokens
+    ) -> DeployAccountNeed? {
+        var types: [String] = []
+        for destination in destinations {
+            types.append(destination.type)
+        }
+        return first(
+            deployTypes: types, accountID: accountID,
+            cloudflareToken: tokens.cloudflare, netlifyToken: tokens.netlify
+        )
+    }
+
+    /// Whether this is what a destination of `type` is short of.
+    func isAbout(destinationType type: String) -> Bool {
+        switch destination {
+        case .cloudflare:
+            return type == "cloudflare_pages"
+        case .netlify:
+            return type == "netlify"
+        }
+    }
 
     /// The first thing short, or nil when Deploy may be pressed.
     /// `deployTypes` are the course's destinations in its own order.
@@ -89,15 +127,19 @@ nonisolated struct DeployAccountNeed: Equatable, Sendable {
         }
     }
 
-    /// The state a launcher's answer leaves (`deployGreyed.rule`). A token
+    /// The state the launcher's answer about the SAVED token leaves, never a
+    /// refused paste's (`deployGreyed.rule`). A token
     /// that cannot use the account is a saved one: no banner has words for it.
     static func tokenState(from answer: DeployTokenAnswer) -> TokenState {
         switch answer.answer {
         case "notSaved":
             return .notSaved
-        case "accepted":
-            return .saved
+        case "accepted", DeployTokenAnswer.notCheckedWord:
+            return answer.saved ? .saved : .unknown
         case "refused":
+            if !answer.saved {
+                return .unknown
+            }
             return answer.problem == "tokenCannotUseAccount" ? .saved : .refused
         default:
             return .unknown

@@ -196,8 +196,8 @@ struct CourseSettingsView: View {
                     PublishingChoiceView(
                         deployTarget: $configuration.deployTarget,
                         deployFolderPath: $configuration.deployFolderPath,
-                        cloudflareAccountID: settings.cloudflareAccountID,
-                        additionalDeployTargets: $configuration.additionalDeployTargets
+                        additionalDeployTargets: $configuration.additionalDeployTargets,
+                        showsTheAccountRow: true
                     )
                     ScheduledDeployLatenessPicker(
                         days: $configuration.scheduledDeployMayRunLateDays

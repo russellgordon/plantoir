@@ -849,20 +849,65 @@ final class QuestionKeysTests: XCTestCase {
         let sheetItself: String = app.appendingPathComponent("Views/Helpers/FactsQuestionSheet.swift").path
         var questionsFound: Int = 0
         var presentedSo: Int = 0
+        var filesWithABareSheet: [String] = []
         let walker: FileManager.DirectoryEnumerator? = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
         while let file = walker?.nextObject() as? URL {
             if file.pathExtension != "swift" || file.path == sheetItself {
                 continue
             }
             let text: String = try String(contentsOf: file, encoding: .utf8)
-            questionsFound += text.components(separatedBy: "FactsQuestionSheet(").count - 1
-            presentedSo += text.components(separatedBy: ".factsQuestionSheet(").count - 1
+            let questionsHere: Int = text.components(separatedBy: "FactsQuestionSheet(").count - 1
+            let presentedHere: Int = text.components(separatedBy: ".factsQuestionSheet(").count - 1
+            questionsFound += questionsHere
+            presentedSo += presentedHere
+            if questionsHere != presentedHere {
+                filesWithABareSheet.append(file.lastPathComponent)
+            }
         }
-        XCTAssertEqual(questionsFound, 7, """
+        XCTAssertEqual(questionsFound, 9, """
             Replace It…, the public-address warning, after Change Password, Restore from Backup, Stop Sharing, \
-            and the two that remove an assistant (#1002)
+            the two that remove an assistant (#1002), Remove Token, and a pasted token's class websites (#1129)
             """)
-        XCTAssertEqual(presentedSo, questionsFound, "a question is presented with a bare .sheet")
+        // The class websites question alone takes the place of the box in the
+        // box's own sheet; the test below closes it by each route.
+        XCTAssertEqual(filesWithABareSheet, ["DeployTokenRows.swift"], "a question is presented with a bare .sheet")
+        XCTAssertEqual(presentedSo, 8)
+    }
+
+    /// The class websites question is Cancel however its sheet closes: by
+    /// Escape, by Command-Period, or by no button at all.
+    func testClosingTheClassWebsitesQuestionIsCancel() async throws {
+        let ways: [Key?] = [Key.escape, Key.commandPeriod, nil]
+        for way in ways {
+            let panel: DeployTokenPanel = DeployTokenPanel(destination: .netlify)
+            panel.states = DeployTokenStates()
+            panel.settings = AppSettings(store: TestDefaults.makeStore())
+            panel.findWorkingFolder = {
+                return URL(fileURLWithPath: "/nonexistent-working-folder")
+            }
+            var timesSent: Int = 0
+            panel.runLauncher = { _, _, _ in
+                timesSent += 1
+                return DeployTokenAnswer(
+                    saved: false, answer: "accepted", endsOn: nil, problem: "tokenCannotReachSites", unreachable: ["ICS3U/2"]
+                )
+            }
+            panel.openTheSheet()
+            await panel.save(pasted: "an-invented-token")
+            XCTAssertTrue(panel.isAskingAboutWebsites)
+            let window: NSWindow = windowShowing(Form { DeployTokenRows(panel: panel) })
+            if let way {
+                press(way, in: window)
+            } else {
+                panel.isShowingChange = false
+            }
+            XCTAssertTrue(runUntil(timeout: 3) { window.attachedSheet == nil }, "it closed")
+            XCTAssertTrue(runUntil(timeout: 3) { !panel.isAskingAboutWebsites }, "it was answered")
+            XCTAssertFalse(panel.isShowingChange)
+            XCTAssertEqual(panel.pasteForTheSheet, "")
+            XCTAssertEqual(timesSent, 1, "nothing was saved")
+            close(window)
+        }
     }
 
     /// The five questions that moved from alerts (#1002): Return answers

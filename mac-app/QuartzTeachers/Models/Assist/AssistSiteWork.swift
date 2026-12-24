@@ -26,17 +26,23 @@ struct AssistSiteWorkResult {
     /// from another app, since the program building is the one it talks to.
     let wasBuiltElsewhere: Bool
 
+    /// True when what refused it is a missing account or token (#1129): said
+    /// in a conversation, and in a window by the banner, never by an alert.
+    let isAboutAnAccount: Bool
+
     // MARK: - Initializer
 
     init(
         succeeded: Bool,
         message: String,
         isAboutTheDestination: Bool = false,
+        isAboutAnAccount: Bool = false,
         wasBuiltElsewhere: Bool = false
     ) {
         self.succeeded = succeeded
         self.message = message
         self.isAboutTheDestination = isAboutTheDestination
+        self.isAboutAnAccount = isAboutAnAccount
         self.wasBuiltElsewhere = wasBuiltElsewhere
     }
 
@@ -291,7 +297,9 @@ final class AssistToolchainWork: AssistSiteWork {
         // tools is waited for, not refused. Before the wait for an Undo, so
         // that nothing is awaited between that wait and `beginPublish`: an
         // Undo could begin in the gap, and the deploy would build beside it.
+        // The token store is asked here for the same reason (#1129).
         await ToolchainReadiness.shared.waitUntilReady(workspaceURL)
+        await DeployTokenStates.shared.read(in: workspaceURL)
         // Not while an Undo or Redo of this copy is moving the section
         // (#899 u7-12b): it waits the moment that lasts, then goes on.
         // A recovery moving it holds the same lease (u7-10c), so this waits
@@ -323,7 +331,17 @@ final class AssistToolchainWork: AssistSiteWork {
             )
         }
 
+        // The one rule for a missing account or token (#1129), asked before
+        // anything is built, of the answer read above.
         let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations
+        if let need = DeployAccountNeed.first(
+            destinations: destinations, accountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens
+        ) {
+            return AssistSiteWorkResult(
+                succeeded: false, message: need.asText, isAboutTheDestination: true, isAboutAnAccount: true
+            )
+        }
         let buildReason: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: course, sectionNumber: sectionNumber)
         // `course` here is already the saved copy — #322's reading at the
         // call — so the deploy follows the file.

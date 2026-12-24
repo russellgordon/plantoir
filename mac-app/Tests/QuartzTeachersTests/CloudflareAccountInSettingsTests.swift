@@ -20,7 +20,7 @@ final class CloudflareAccountInSettingsTests: XCTestCase {
         ))
         XCTAssertFalse(shared.contains("TextField(\"Cloudflare Account ID\""), "the course's view has no field for the ID")
         XCTAssertFalse(shared.contains("\"cloudflareAccountField\""), "the field's identifier belongs to the Settings pane")
-        XCTAssertTrue(shared.contains("Button(\"Open Settings…\")"), "the course and the wizard offer the way to Settings")
+        XCTAssertTrue(shared.contains("Button(DeployTokenWording.openSettingsButton)"), "a course offers the way to Settings")
         let pane: String = try String(
             contentsOf: views.appendingPathComponent("Settings/DeployingSettingsView.swift"), encoding: .utf8
         )
@@ -53,11 +53,10 @@ final class CloudflareAccountInSettingsTests: XCTestCase {
     /// deploys to Cloudflare has no reason to give one); a typed one that is
     /// not an ID is, in the contract's own words.
     func testThePaneObjectsOnlyToWhatWasTyped() {
-        XCTAssertNil(DeployingSettingsView.problem(with: ""))
-        XCTAssertNil(DeployingSettingsView.problem(with: "0123456789abcdef0123456789abcdef"))
+        XCTAssertNil(DeployingSettingsView.problem(with: "", editHasEnded: true))
+        XCTAssertNil(DeployingSettingsView.problem(with: "0123456789abcdef0123456789abcdef", editHasEnded: true))
         XCTAssertEqual(
-            DeployingSettingsView.problem(with: "0123"),
-            CourseConfiguration.cloudflareAccountProblem(forID: "0123")
+            DeployingSettingsView.problem(with: "0123", editHasEnded: true), DeployingSettingsView.accountIDSentence
         )
     }
 }

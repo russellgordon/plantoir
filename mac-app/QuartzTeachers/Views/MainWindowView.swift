@@ -98,6 +98,13 @@ struct MainWindowView: View {
         // #1008: what follows its yes when Obsidian is slow to close, or its
         // list cannot be written.
         .modifier(ObsidianWaitingPresenter())
+        // Whether the two deploy tokens are saved (#1129), read once the
+        // folder's own launcher is in place. Asks no service.
+        .task(id: workspace.folderIsGettingReady ? nil : workspace.workspaceURL) {
+            if !workspace.folderIsGettingReady, let folder = workspace.workspaceURL {
+                await DeployTokenStates.shared.read(in: folder)
+            }
+        }
         // Unit plans whose address may still be open are looked at again
         // while this window has its folder (#1087, ruling 187), after a share
         // stopped part way has been put back (#992, ruling 191). Never in the

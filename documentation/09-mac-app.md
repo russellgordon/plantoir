@@ -2115,7 +2115,7 @@ choice." Decided one by one:
 | | question | Return before | Return now | why |
 |---|---|---|---|---|
 | D1 | the assistant's "Put {code} Section {n} back to how it was?" | Cancel (and Escape did nothing) | nothing | it loses the teacher's own edits |
-| D2 | "That token cannot reach … class websites" | Keep My Old Token | nothing | the new token moves students' links; Use the New Token is drawn red, because the teacher chose to change the token, not to break links (Alerts: the destructive style is for "a destructive action people didn't deliberately choose") |
+| D2 | "That token cannot reach … class websites" | Keep My Old Token | nothing | the new token moves students' links; Use the New Token was drawn red until #1129, because the teacher chose to change the token, not to break links (Alerts: the destructive style is for "a destructive action people didn't deliberately choose") |
 | D3 | "Set up {tool}?" | Cancel | Download and Set Up | nothing is lost; the teacher chose Set Up |
 | D4 | Plan Share's two tables | Cancel | nothing | a share cannot be taken back once students can open it, as Get Ready counts (Q-B) |
 | D39 | Get Ready's Put These into Draft | the action | nothing | Russell's ruling Q-B |
@@ -9413,8 +9413,9 @@ session's scratchpad, `C-impl/shots/`). What changed, and the reason for each:
   not:** Cloudflare Pages is the new-course default, so a MISSING ID is a
   warning (the same sentence, with `PublishingDestinations.accountIDCanWait`
   under it) and the first deploy refuses instead; an ID that cannot be one
-  still refuses Create — [07](07-deployment.md) → "Choosing a destination
-  (#668)". Driven: typing an ID
+  still refuses Create. **Since #1129** neither window shows the ID or
+  refuses over it: [07](07-deployment.md) → "Choosing a destination (#668)".
+  Driven: typing an ID
   in Settings updated an open course's Deploying section at once. No data
   moved — the value was always app-wide (`AppSettings.cloudflareAccountID`) —
   so nothing was migrated. The one-tab objection recorded in
@@ -21146,18 +21147,19 @@ checked before it is saved (#696)"; the words are
   button at the sheet's foot opens Help's `deploy-tokens` page (a stub in
   `help/outline.json` until the Help writer writes it; owed before the
   cut). When the new
-  token cannot reach some of the folder's class websites the sheet stays open
-  behind an alert naming them (a course's shared unit plans as "MPM2D unit
+  token cannot reach some of the folder's class websites the sheet shows a
+  question naming them in place of the box (a course's shared unit plans as "MPM2D unit
   plans for 2026", `placeUnitPlans`), with Cancel and Use the New Token,
   which saves it with `--use-anyway`. Since #987 neither is the default:
-  Return does nothing, Escape and Command-Period are Cancel, and Use the New
-  Token is red. (Until #987 the first button was Keep My Old Token, or Don't
+  Return does nothing, Escape and Command-Period are Cancel; Use the New
+  Token is drawn plain since #1129. (Until #987 the first button was Keep My Old Token, or Don't
   Save It when no token was saved before, and it was the default with Escape
   doing nothing.) When no token was saved before the change the trail says a
   new token was not saved rather than writing `keptOld` (review M7). Before
   the pane's first check has answered nothing is known, and the trail says
   the token was not saved, which is true either way (the fix review's M-c). The pasted token is held in memory
-  only while that alert is open.
+  only while the sheet is open, so that the box can come back with it after a
+  question.
 - **Remove Token** asks first and says a deploy set for later will not run.
 - **The end date travels to the Deploy screen** through
   `AppSettings.cloudflareTokenEndsOn`, written by every Settings check and by
