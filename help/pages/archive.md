@@ -30,7 +30,7 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 
 2. Choose {{menu:restoreFromArchive}}, or right-click the row and choose {{control:sidebarArchivedRestoreMenuItem}}.
 
-A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. It is selected in the sidebar, and is no longer listed as archived.
+A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
 
 ## Keep an archived course for reference instead
 
@@ -40,7 +40,7 @@ Right-click the archived course and choose {{control:sidebarRowImportForReferenc
 
 1. Select the row under {{control:sidebarArchived}}.
 2. Choose {{menu:courseDeleteArchive}}. Nothing is asked: the archive moves to the Trash.
-3. To bring it back, choose Undo from the Edit menu while it is still in the Trash.
+3. To bring it back, choose {{menu:editUndo}} while it is still in the Trash.
 
 On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the archive for good.
 
