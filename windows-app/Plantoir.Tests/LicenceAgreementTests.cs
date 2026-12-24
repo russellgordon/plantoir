@@ -81,6 +81,24 @@ public sealed class LicenceAgreementTests : IDisposable
         Assert.True(LicenceAgreement.CanContinue(true));
     }
 
+    [Theory]
+    [InlineData(null, false, false)]    // as it opens
+    [InlineData(false, false, false)]   // "I do not accept the agreement"
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]     // Quit Plantoir has the focus: Enter quits
+    public void EnterPressesContinueOnlyOnceItIsAccepted(bool? accepts, bool aButtonHasTheFocus, bool presses) =>
+        Assert.Equal(presses, LicenceAgreement.EnterPressesContinue(accepts, aButtonHasTheFocus));
+
+    /// <summary>Effective pixels, the scale applied once (#542): the same at every scale, until the screen itself is smaller.</summary>
+    [Theory]
+    [InlineData(1920, 1040, 1.0, 420, 360)]
+    [InlineData(1920, 1008, 1.5, 420, 360)]
+    [InlineData(1920, 984, 2.0, 420, 360)]    // 720 px of 984; scaled twice it was 1440
+    [InlineData(1366, 672, 2.25, 420, 298)]   // never taller than the screen
+    [InlineData(800, 600, 2.0, 400, 300)]
+    public void TheSmallestSizeAlwaysFitsTheScreen(int workWidth, int workHeight, double scale, int width, int height) =>
+        Assert.Equal((width, height), LicenceAgreement.MinimumSize(workWidth, workHeight, scale));
+
     // ---- The words ---------------------------------------------------------
 
     [Fact]
@@ -179,10 +197,14 @@ public sealed class LicenceAgreementTests : IDisposable
         string window = Source("Plantoir", "Views", "LicenceAgreementWindow.cs");
         Assert.Contains("IsChecked = false,", window);
         Assert.DoesNotContain("IsChecked = true", window);
-        Assert.Contains("bool can = LicenceAgreement.CanContinue(accepts);\n        _continue.IsEnabled = can;", window);
+        Assert.Contains("bool can = LicenceAgreement.CanContinue(Accepts);\n        _continue.IsEnabled = can;", window);
         Assert.Contains("_continue.Click += (_, _) => Agree();", window);
         Assert.Contains("quit.Click += (_, _) => Close();", window);
-        Assert.Equal(1, Regex.Matches(window, @"\bAgree\(\);").Count);
+        // Continue, and Enter by its rule; nothing else agrees.
+        Assert.Equal(2, Regex.Matches(window, @"\bAgree\(\);").Count);
+        Assert.Contains("root.PreviewKeyDown +=", window);
+        Assert.Matches(new Regex(@"if \(!LicenceAgreement\.EnterPressesContinue\(Accepts, aButtonHasTheFocus: args\.OriginalSource is Button\)\) return;\s*args\.Handled = true;\s*Agree\(\);"), window);
+        Assert.Contains("(presenter.PreferredMinimumWidth, presenter.PreferredMinimumHeight) =\n                LicenceAgreement.MinimumSize(workArea.Width, workArea.Height, scale);", window);
         Assert.Equal(1, Regex.Matches(window, @"LicenceAgreement\.RecordAgreement\(").Count);
         // Plantoir's windows are open before this one closes: the app ends with its last window.
         Assert.Contains("_agreed();\n        Close();", window);

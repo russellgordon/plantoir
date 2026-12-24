@@ -128,6 +128,16 @@ public sealed class LicenceAgreementWindow : Window
         Grid.SetRow(buttons, 1);
         root.Children.Add(scroll);
         root.Children.Add(buttons);
+        // Enter presses Continue, the default button, once it can be pressed.
+        // Heard before the choice that has the focus hears it, so the press is
+        // judged by what was chosen BEFORE it.
+        root.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            if (!LicenceAgreement.EnterPressesContinue(Accepts, aButtonHasTheFocus: args.OriginalSource is Button)) return;
+            args.Handled = true;
+            Agree();
+        };
 
         try { SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop(); } catch { }
         // Content BEFORE WindowTheme.Apply, which follows the content's theme.
@@ -165,13 +175,21 @@ public sealed class LicenceAgreementWindow : Window
         return radio;
     }
 
+    /// <summary>The teacher's choice; null while neither is made.</summary>
+    private bool? Accepts
+    {
+        get
+        {
+            if (_accept.IsChecked == true) return true;
+            if (_doNotAccept.IsChecked == true) return false;
+            return null;
+        }
+    }
+
     /// <summary>Continue is greyed, and plain, until "I accept the agreement" is the choice; then it can be pressed and wears the accent.</summary>
     private void ShowWhetherContinueCanBePressed()
     {
-        bool? accepts = null;
-        if (_accept.IsChecked == true) accepts = true;
-        else if (_doNotAccept.IsChecked == true) accepts = false;
-        bool can = LicenceAgreement.CanContinue(accepts);
+        bool can = LicenceAgreement.CanContinue(Accepts);
         _continue.IsEnabled = can;
         _continue.Style = (Style)Application.Current.Resources[can ? "AccentButtonStyle" : "DefaultButtonStyle"];
     }
@@ -205,8 +223,9 @@ public sealed class LicenceAgreementWindow : Window
                                       workArea.Y + (workArea.Height - height) / 2));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            presenter.PreferredMinimumWidth = Math.Min((int)(420 * scale), workArea.Width);
-            presenter.PreferredMinimumHeight = Math.Min((int)(360 * scale), workArea.Height);
+            // Effective pixels, unlike the sizes above: the presenter scales them itself (#542).
+            (presenter.PreferredMinimumWidth, presenter.PreferredMinimumHeight) =
+                LicenceAgreement.MinimumSize(workArea.Width, workArea.Height, scale);
         }
     }
 }

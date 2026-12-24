@@ -100,4 +100,23 @@ public static class LicenceAgreement
     /// <summary>Whether Continue can be pressed: only while "I accept the agreement" is the choice. PURE.</summary>
     /// <param name="accepts">The teacher's choice; null while neither is made, as the step opens.</param>
     public static bool CanContinue(bool? accepts) => accepts == true;
+
+    /// <summary>
+    /// Whether Enter presses Continue: it is the default button while it can be
+    /// pressed (drawing 40), and a button that has the focus keeps its own Enter,
+    /// so Enter on Quit Plantoir quits. PURE.
+    /// </summary>
+    public static bool EnterPressesContinue(bool? accepts, bool aButtonHasTheFocus) => CanContinue(accepts) && !aButtonHasTheFocus;
+
+    /// <summary>
+    /// The step's smallest size, in EFFECTIVE pixels, never more than the work
+    /// area holds: the presenter applies the display's scale itself (measured
+    /// for #542, <c>MainWindow.ApplyMinimumSize</c>), and a minimum taller than
+    /// the screen would push the buttons off it. PURE.
+    /// </summary>
+    /// <param name="workWidth">The work area's width in physical pixels, as Windows gives it.</param>
+    /// <param name="workHeight">Its height, the same.</param>
+    /// <param name="scale">The display's scale: 1.5 at 150%.</param>
+    public static (int Width, int Height) MinimumSize(int workWidth, int workHeight, double scale) =>
+        (Math.Min(420, (int)(workWidth / scale)), Math.Min(360, (int)(workHeight / scale)));
 }

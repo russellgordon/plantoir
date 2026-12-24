@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
 using Plantoir.Core.Models;
 
 namespace Plantoir.UiTests;
@@ -82,6 +84,31 @@ public class LicenceAgreementUiTests
         Assert.Equal(LicenceAgreement.TermsVersion, File.ReadAllText(Record(app)));
         Assert.True(Retry.WhileFalse(() => !AWindowHolds(app, "licenceAgreementContinue"), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result, "the step stayed open beside Plantoir's window");
         Assert.Contains(LicenceAgreement.AgreedLine, Trail(app));
+    }
+
+    /// <summary>Continue is the default button (drawing 40): Enter does nothing until "I accept the agreement" is chosen, then presses it.</summary>
+    [UiFact]
+    public void EnterPressesContinueOnceTheAgreementIsAccepted()
+    {
+        using var app = new DrivenApp(CourseFixtures.WriteBoth, hasAgreed: false);
+
+        app.BringToFront();
+        app.Find("licenceAgreementAccept", "the first choice").Focus();
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.False(AWindowHolds(app, "appMenuBar"), "Enter opened Plantoir with nothing chosen");
+        Assert.False(File.Exists(Record(app)));
+
+        app.ClickMiddleOf(app.Find("licenceAgreementDoNotAccept", "the second choice"));
+        Assert.True(Chosen(app, "licenceAgreementDoNotAccept"));
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Assert.False(AWindowHolds(app, "appMenuBar"), "Enter opened Plantoir with \"I do not accept the agreement\" chosen");
+        Assert.False(File.Exists(Record(app)));
+
+        app.ClickMiddleOf(app.Find("licenceAgreementAccept", "the first choice"));
+        Assert.True(ContinueCanBePressedBecomes(app, true));
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        _ = app.FindTopLevel("addCourseButton", "Plantoir's window, on the teacher's courses");
+        Assert.Equal(LicenceAgreement.TermsVersion, File.ReadAllText(Record(app)));
     }
 
     [UiFact]

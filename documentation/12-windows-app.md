@@ -14962,8 +14962,9 @@ the record and the cases are `contracts/toolchain.json` →
 **What a teacher sees.** Before any other window: the title, the installer's
 sentence with "before using Plantoir", the Microsoft part of the installer's
 page word for word, the two choices with neither made, Quit Plantoir, and
-Continue, greyed until "I accept the agreement" is chosen. Continue opens
-Plantoir as any launch does. Quit Plantoir, or closing the window, quits;
+Continue, greyed until "I accept the agreement" is chosen, and then the
+default button: Enter presses it, unless Quit Plantoir has the focus. Continue
+opens Plantoir as any launch does. Quit Plantoir, or closing the window, quits;
 nothing has been opened, and the step is there again next time.
 
 **How it is built.** `Plantoir.Core/Models/LicenceAgreement.cs` holds the
