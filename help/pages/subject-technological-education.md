@@ -74,7 +74,7 @@ alt: The page Reading Schematics on the class website, with its diagram of the s
 {{picture:subject-technological-education-2}}
 alt: The page Ohm's Law on the class website, with its formulas typeset and its table.
 
-- **A program shown on a page.** TEJ2O, TEJ3M and TEJ4M each have a Code folder. TEJ3M's page Your First Embedded Program shows a short program in colour, for students to read. The class page for Unit 3, Day 3 links to it. These programs are written for a board in the classroom, so the page shows them and does not run them. See [Show code on a page](page:code-blocks).
+- **A program shown on a page.** TEJ2O, TEJ3M and TEJ4M each have a Code folder. TEJ3M's page Your First Embedded Program shows a short program in colour, for students to read. The class page for Unit 3, Day 3 links to it. The programs in TEJ3M and TEJ4M are written for a board in the classroom. TEJ2O's are short programs that students type and run somewhere else. The website shows them all and does not run them. See [Show code on a page](page:code-blocks).
 - **Safety notes in a box.** TEJ2O's page Breadboard a Circuit, in Labs, has a box of safety notes above its steps. THJ2O's page Power Tools and Equipment, in Techniques, has one that says who may operate what. See [Tables, boxes and footnotes](page:tables-boxes-footnotes).
 
 {{picture:subject-technological-education-3}}
@@ -82,7 +82,7 @@ alt: The page Breadboard a Circuit on the class website, with its box of safety 
 
 - **Tables.** TEJ2O's page Binary and Number Systems, in Concepts, sets out place values in a table. The class page for Unit 3, Day 1 links to it.
 - **Labs and practical work written once and linked from class pages.** TEJ2O's Labs folder holds Breadboard a Circuit and Build a Small Network, among others. See [One lesson, written once](page:one-lesson).
-- **A checklist students tick.** Every class page has one. On nearly all, its heading is Things to do before our next class. See [Checklists students tick](page:task-boxes).
+- **A checklist students tick.** Every class page has one. Its heading is Things to do before our next class. See [Checklists students tick](page:task-boxes).
 - **What a page can hold.** The page What This Site Can Do, in Style, shows examples for students and for you.
 
 {{assistant}}
@@ -102,4 +102,4 @@ alt: The page Breadboard a Circuit on the class website, with its box of safety 
 
 ## What the Technological education courses do not use
 
-None of the six has a question that students check themselves, a page that prints as a handout, a picture or a video. None has a program that students run on the page. A page can hold each all the same. See [Questions students check themselves](page:quizzes), [A handout that prints](page:printing), [Pictures, PDFs and the Media folder](page:media) and [Put a video on a page](page:videos). For a program that students run, see [Code students can run](page:code).
+None of the six has a question that the website checks for students, a page that prints as a handout, a picture or a video. Some pages fold an answer away for students to open. None has a program that students run on the page. A page can hold each all the same. See [Questions students check themselves](page:quizzes), [A handout that prints](page:printing), [Pictures, PDFs and the Media folder](page:media) and [Put a video on a page](page:videos). For a program that students run, see [Code students can run](page:code).
