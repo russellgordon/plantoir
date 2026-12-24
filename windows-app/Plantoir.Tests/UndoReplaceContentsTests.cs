@@ -498,6 +498,125 @@ public sealed class UndoReplaceContentsTests : IDisposable
         Assert.True(op.Readable);
     }
 
+    /// <summary>An unfinished restore of the course, as a kill leaves it: its first <paramref name="movesMade"/> moves made (-1: every move out, none in).</summary>
+    private string AKilledRestore(int movesMade, string? journalStep)
+    {
+        string staging = Path.Combine(Courses, ".internal", RestoreSwap.RestoringName, Guid.NewGuid().ToString("D").ToUpperInvariant());
+        string unpacked = Path.Combine(staging, RestoreSwap.UnpackName);
+        ZipFile.ExtractToDirectory(UndoDoor.FullPath(Folder, BeforeZip), unpacked);
+        string aside = Path.Combine(staging, RestoreSwap.AsideName);
+        Directory.CreateDirectory(aside);
+        List<RestoreSwap.Move> moves = RestoreSwap.PlanCourseSwap(Course, Path.Combine(unpacked, Code), aside, Courses, RestoreSwap.KeptInPlace);
+        int made = movesMade >= 0 ? movesMade : moves.Count(move => move.Out);
+        for (int index = 0; index < made; index++)
+            CourseRestorer.MoveEntry(Path.Combine(Courses, moves[index].From), Path.Combine(Courses, moves[index].To));
+        RestoreRecord.Write(new RestoreRecord
+        {
+            Course = Code, Backup = Path.GetFileName(BeforeZip), From = "backups", Phase = RestoreRecord.Swapping,
+            Moves = moves, Computer = ThisComputer.Id, Owner = GoneOwner, WrittenAt = RestoreRecord.MomentText(DateTime.UtcNow),
+            JournalStep = journalStep, KeepsWhatWasReplaced = true,
+        }, staging);
+        return staging;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="meanwhile"/> while a settle of this program, on
+    /// another thread, holds the course half moved (it waits inside its claim,
+    /// on an event); then lets that settle finish.
+    /// </summary>
+    private void WhileASettleHereHoldsTheCourse(Action meanwhile)
+    {
+        using var inside = new ManualResetEventSlim(false);
+        using var goOn = new ManualResetEventSlim(false);
+        List<RestoreSettle.Settled>? settled = null;
+        var seams = new RestoreSettle.Seams { JustAfterTheClaim = _ => { inside.Set(); goOn.Wait(TimeSpan.FromSeconds(60)); } };
+        var settling = new Thread(() => settled = RestoreSettle.Settle(Courses, DateTime.UtcNow, seams));
+        settling.Start();
+        try
+        {
+            Assert.True(inside.Wait(TimeSpan.FromSeconds(60)));
+            meanwhile();
+        }
+        finally
+        {
+            goOn.Set();
+            settling.Join();
+        }
+        Assert.Single(settled!);
+    }
+
+    /// <summary>
+    /// #1082: recovery judges no step whose course another settle of this
+    /// program is putting right at that moment: the step stays in flight, the
+    /// list is not cleared, and the next recovery, finding the course whole,
+    /// settles it.
+    /// </summary>
+    [Fact]
+    public void AStepWhoseCourseIsBeingSettledHereIsLeftForTheNextRecovery()
+    {
+        UndoJournal journal = Journal();
+        MakeTheStep(journal);
+        var stopping = new UndoSeams { StopsHere = (point, _) => point == "afterUndoing" };
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, new UndoDoor(journal, seams: stopping).Undo().Kind);
+        long seq = journal.Read().Folded.Steps.Keys.Max();
+        AKilledRestore(movesMade: 1, $"{journal.ComputerId()}-{seq}");
+
+        UndoJournal afterTheKill = Journal(everyProcessIsGone: true);
+        UndoRecoveryRun? run = null;
+        WhileASettleHereHoldsTheCourse(() =>
+            afterTheKill.WithLock(writer => { run = UndoRecovery.Run(writer, afterTheKill, true, false, null, null, null); }));
+
+        Assert.Empty(run!.Settled);
+        Assert.Equal(new UndoRefusal(UndoRefusalKind.CannotTellNow, "courses/" + Code), run.Left![seq]);
+        Assert.True(journal.Read().Folded.Steps[seq].IsInFlight);
+
+        afterTheKill.WithLock(writer => { UndoRecovery.Run(writer, afterTheKill, false, false, null, null, null); });
+        Assert.False(journal.Read().Folded.Steps[seq].IsInFlight);
+        Assert.Equal(ContentsAfter, ContentsOfTheCourse());
+        Assert.Equal(UndoOutcomeKind.Undone, new UndoDoor(Journal()).Undo().Kind);
+    }
+
+    /// <summary>
+    /// #1082, the review's L1: any unfinished step with a file in that course
+    /// is left too, not only the one that restores it. Judged by the
+    /// half-moved course, a step that made a page there read as never having
+    /// taken effect, and the page stayed with no Undo.
+    /// </summary>
+    [Fact]
+    public void AnotherStepInACourseBeingSettledHereIsLeftToo()
+    {
+        UndoJournal journal = Journal();
+        ZipOf(ContentsBefore, BeforeZip, "before");
+        WriteAll(Course, ContentsAfter);
+        const string page = "courses/" + Code + "/made.md";
+        byte[] text = Encoding.UTF8.GetBytes("a page the step made\n");
+        var ops = new JsonArray(new JsonObject
+        {
+            ["kind"] = UndoOp.WriteFile, ["path"] = page, ["afterSha"] = UndoCheck.Sha(text), ["blobs"] = new JsonArray(UndoCheck.Sha(text)),
+        });
+        var stopping = new UndoSeams { StopsHere = (point, _) => point == "beforeApplied" };
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, new UndoDoor(journal, seams: stopping).Perform(new UndoOpsDraft
+        {
+            ActionKey = "newPage", MadeBy = "menu", WorkingFolder = Folder, Course = Code, Ops = ops, Blobs = new List<byte[]> { text },
+        }).Kind);
+        long seq = journal.Read().Folded.Steps.Keys.Max();
+        Assert.True(File.Exists(UndoDoor.FullPath(Folder, page)));
+        AKilledRestore(movesMade: -1, journalStep: null);
+        Assert.False(File.Exists(UndoDoor.FullPath(Folder, page)));
+
+        UndoJournal afterTheKill = Journal(everyProcessIsGone: true);
+        UndoRecoveryRun? run = null;
+        WhileASettleHereHoldsTheCourse(() =>
+            afterTheKill.WithLock(writer => { run = UndoRecovery.Run(writer, afterTheKill, true, false, null, null, null); }));
+
+        Assert.Empty(run!.Settled);
+        Assert.True(journal.Read().Folded.Steps[seq].IsInFlight);
+
+        afterTheKill.WithLock(writer => { UndoRecovery.Run(writer, afterTheKill, false, false, null, null, null); });
+        Assert.True(File.Exists(UndoDoor.FullPath(Folder, page)));
+        Assert.Equal(UndoStepState.Done, journal.Read().Folded.Steps[seq].State);
+    }
+
     private const string OtherPagePath = "courses/MDM4U/notes.md";
     private const string OtherPageBefore = "notes before\n";
     private const string OtherPageAfter = "notes as the step left them\n";

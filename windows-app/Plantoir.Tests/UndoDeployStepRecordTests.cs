@@ -516,6 +516,122 @@ public sealed class UndoDeployStepRecordTests : IDisposable
         Assert.Contains(GaveADate, run.Legs[0].Runner.Transcript.DisplayText, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// (16, #1097) A leg that builds the site again for itself hands its
+    /// changes over as the build before a deploy does: each leg is given a
+    /// report file of its own, the course is untouched while the legs run,
+    /// and the newest report lands once, in the deploy's ONE step.
+    /// </summary>
+    [Fact]
+    public async Task ALegsOwnRebuildLandsInTheDeploysOneStep()
+    {
+        byte[] report = BuildsReport();
+        string reportSource = Path.Combine(_folder, "report-source.json");
+        string filesNamed = Path.Combine(_folder, "files-named.txt");
+        string pagesSeen = Path.Combine(_folder, "pages-seen.txt");
+        File.WriteAllBytes(reportSource, report);
+        File.WriteAllText(Path.Combine(_folder, DeployCommand.ScriptName),
+            $"Add-Content -LiteralPath '{pagesSeen}' -Value (Get-FileHash -LiteralPath '{DayOnePage}').Hash\r\n"
+            + "$at = [Array]::IndexOf($args, '--report-preflight-changes')\r\n"
+            + "if ($at -ge 0) {\r\n"
+            + "  $target = $args[$at + 1]\r\n"
+            + $"  Add-Content -LiteralPath '{filesNamed}' -Value $target\r\n"
+            + "  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null\r\n"
+            + $"  Copy-Item -LiteralPath '{reportSource}' -Destination $target\r\n"
+            + $"  Write-Output '{ReportLine(report)}'\r\n"
+            + "}\r\n"
+            + $"if ($args -contains 'netlify') {{ Write-Output '{NetlifyLine}' }}\r\nexit 0\r\n");
+        Course? course = null;
+        foreach (Course found in Plantoir.Core.Models.Workspace.DiscoverCourses(_folder))
+        {
+            if (found.Code == "ICS3U") course = found;
+        }
+        string pageBefore = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(DayOnePage)));
+        var lists = new UndoLists(Path.Combine(_folder, "lists"), null);
+        using var context = new SingleThreadContext();
+        var run = new MultiDestinationDeployRunner(context) { UndoListsOfATest = lists };
+        await RunOn(context, () => run.RunAsync(course!, 1,
+            [new CourseConfiguration.DeployDestination("netlify", ""), new CourseConfiguration.DeployDestination("cloudflare_pages", "")],
+            "0123456789abcdef0123456789abcdef", _folder, buildReason: null));
+
+        Assert.True(run.CurrentOutcome.AllSucceeded, run.Legs[0].Runner.Transcript.DisplayText);
+        Assert.True(File.Exists(filesNamed), "no leg was given a report file");
+        string[] files = File.ReadAllLines(filesNamed);
+        Assert.Equal(2, files.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        foreach (string file in files) Assert.False(File.Exists(file), file);
+        Assert.Equal([pageBefore, pageBefore], File.ReadAllLines(pagesSeen));
+        UndoFoldedStep deploy = Assert.Single(Steps(lists.ForWorkingFolder(_folder)));
+        Assert.True(AnyEndsWith(PathsNamed(deploy), "Day 1.md"), string.Join(" | ", PathsNamed(deploy)));
+        Assert.Contains("date: 2026-09-08", File.ReadAllText(DayOnePage), StringComparison.Ordinal);
+        // Said once, on the console of the leg whose report it was.
+        Assert.DoesNotContain(GaveADate, run.Legs[0].Runner.Transcript.DisplayText, StringComparison.Ordinal);
+        Assert.Contains(GaveADate, run.Legs[1].Runner.Transcript.DisplayText, StringComparison.Ordinal);
+    }
+
+    /// <summary>A launcher whose deploy builds the site again for itself: the report goes to the file after the flag, or the page is written when no file is named, as a rebuild does.</summary>
+    private sealed class RebuildingDeploy(byte[] report, string page) : ILauncherRunner
+    {
+        private readonly object _gate = new();
+        private readonly List<string> _filesNamed = new();
+
+        internal string[] FilesNamed { get { lock (_gate) return _filesNamed.ToArray(); } }
+
+        Task<LaunchOutcome> ILauncherRunner.Run(string launcher, IReadOnlyList<string> arguments, string workingFolder,
+                                                IProgress<string>? progress, CancellationToken cancellation)
+        {
+            if (launcher != "deploy") return Task.FromResult(new LaunchOutcome(true, "built"));
+            int at = -1;
+            for (int index = 0; index < arguments.Count; index++)
+            {
+                if (arguments[index] == PreflightReport.Flag) at = index;
+            }
+            if (at < 0)
+            {
+                File.AppendAllText(page, "written by the rebuild\n");
+                return Task.FromResult(new LaunchOutcome(true, "deployed", DeployReplacedLines: [NetlifyLine]));
+            }
+            string file = arguments[at + 1];
+            lock (_gate) _filesNamed.Add(file);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, report);
+            return Task.FromResult(new LaunchOutcome(true, "deployed", PreflightChangesLine: ReportLine(report),
+                                                     DeployReplacedLines: [NetlifyLine]));
+        }
+    }
+
+    /// <summary>
+    /// (17, #1097) The assistant window's own deploy loop gives each leg a
+    /// report file and lands what its rebuild found in the deploy's ONE step;
+    /// an outside assistant's deploy, which is no step, names none, and its
+    /// rebuild writes in the course as before.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheAssistantsLegsOwnRebuildLandsInTheDeploysOneStep(bool inTheWindow)
+    {
+        var launcher = new RebuildingDeploy(BuildsReport(), DayOnePage);
+        var said = new SaidSentences();
+        UndoForThisProcess list = List();
+        var workspace = new AssistWorkspace(_folder, launcher, undo: new UndoHistory())
+        {
+            Surface = inTheWindow ? AssistSurface.LocalWindow : AssistSurface.Outside, UndoList = list,
+        };
+        await workspace.Deploy("ICS3U", 1, said);
+
+        if (!inTheWindow)
+        {
+            Assert.Empty(launcher.FilesNamed);
+            Assert.EndsWith("written by the rebuild\n", File.ReadAllText(DayOnePage), StringComparison.Ordinal);
+            return;
+        }
+        Assert.False(File.Exists(Assert.Single(launcher.FilesNamed)));
+        UndoFoldedStep deploy = Assert.Single(Steps(list));
+        Assert.True(AnyEndsWith(PathsNamed(deploy), "Day 1.md"), string.Join(" | ", PathsNamed(deploy)));
+        Assert.Contains("date: 2026-09-08", File.ReadAllText(DayOnePage), StringComparison.Ordinal);
+        Assert.Contains(GaveADate, said.Said);
+    }
+
     /// <summary>A launcher that writes the build's report to the file after the flag, prints its line, then the deploy's.</summary>
     private sealed class ReportingLauncher : ILauncherRunner
     {

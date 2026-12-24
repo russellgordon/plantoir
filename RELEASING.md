@@ -312,6 +312,9 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    section from an app** — see step 2 for why that is not optional. And
    **revisit the npm audit** (#667): read verify.sh's npm-audit line, and on
    Windows run `windows-app\audit-runtime.ps1` (#685) (step 2).
+   **2.0.0 is not cut while #966 is open:** a Mac on macOS 15.0 to 15.7.6
+   must be told why it gets no update ("The update feed (macOS)", "The oldest
+   macOS").
 1a. **Minor releases (x.y.0) only: is Cloudflare Pages still safe?** Check
    Cloudflare's changelog for a Pages end-of-life date and whether Workers now
    takes custom domains with outside nameservers. Checklist step 1a says what
@@ -345,8 +348,9 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    56 MB before GeoGebra joined, under a minute — 49 s measured on the build
    PC on 2026-10-22, 31 s for a vendor-only run on 2026-10-28) when the
    runtime predates any of them. **A BASE pin change is different: the fetch
-   REFUSES** when the manifest's Node, Python, Quartz, wrangler or emoji
-   differs from its pin (#675's Node 22.23.4 is one), because that phase
+   REFUSES** when the manifest's Node, Python, Quartz, wrangler or emoji,
+   or a package moved inside Quartz's tree (#1119), differs from its pin
+   (#675's Node 22.23.4 is one), because that phase
    cannot be redone in place — delete `windows-app\Vendor\runtime` and
    re-run it, a full fetch of about 600 MB (218 s on the build PC, Lenovo
    20QES70500, 2026-10-28). `publish.ps1` never runs it, and the build now
@@ -678,8 +682,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > the wait for Cloudflare's production address against a stub, so a real
    > run's Cloudflare lines can be trusted, and (since #740 on the mac, #743
    > on Windows) that a first-publish run retries a brand-new site's files
-   > for up to 60 s before failing one. Since #869 on the mac, the same goes
-   > for its pages: the page of runnable code, the page and front-page
+   > for up to 60 s before failing one. Since #869 on the mac (#877 on
+   > Windows), the same goes for its pages: the page of runnable code, the page and front-page
    > headers, and the page links. The run's Result block counts the
    > retries. Since #762 a plain run asks a just-uploaded file or page
    > again too (once after 10 s, then until 60 s), counted as answered on
@@ -694,8 +698,8 @@ For future-you, mid-school-year, who remembers nothing. The whys are below.
    > deployment, and the launchers' trail kept in the run's own folder
    > (#829's sweep). It reads 93 passed, 0 failed on
    > the mac (about 2 minutes; counted on `issue/800-deploy-freshness` with
-   > stack 12 and `dev` d75c36543 merged, 2026-11-14), and 13 passed, 0 failed on Windows until
-   > Windows has #869's, #762's, #597's and #892's cases.
+   > stack 12 and `dev` d75c36543 merged, 2026-11-14), and 25 passed, 0 failed on Windows (since #877, which brought #869's cases) until
+   > Windows has #762's, #597's and #892's.
 3. **Build the signed Windows bundle**, after re-running the runtime fetch
    (it is quick when nothing changed, and the build refuses a runtime made
    before its `vendor` folder — #503; when a BASE pin changed — Node, Python,
@@ -1011,6 +1015,23 @@ the release side.
 - **After deploying**, `--deploy` (and `--verify-deploy`) fetch the live feed,
   compare its SHA-256 with `site/`, and follow its newest download to a 200 of
   the right length. **Do not report a mac release complete until that line is ✅.**
+- **The oldest macOS (#966).** From 2.0.0 Plantoir opens on **macOS 15.7.7 or
+  later** (it was 15.0). `mac-app/project.yml` says it once, all three parts:
+  Xcode 27.2 takes them, and the built program's own minimum
+  (`LC_BUILD_VERSION`, `minos 15.7.7`) and `LSMinimumSystemVersion` both came
+  out as 15.7.7 (measured 2026-12-23), so nothing has to be set in `Info.plist`
+  by hand. `generate_appcast` copies that number into the new item's
+  `sparkle:minimumSystemVersion`; the items before it keep 15.0, because those
+  releases do run there (`test_each_release_asks_for_the_macos_it_opens_on`).
+  **What a Mac on 15.0 to 15.7.6 is told is NOT BUILT.** Russell ruled that it
+  must be told why there is no update (rulings 98 and 103: a notice in the
+  update window of the Plantoir already installed there, 1.9.3 or older). The
+  way in is a second feed item for those Macs alone, with
+  `sparkle:maximumSystemVersion`, an `informationalUpdate` element, no
+  download, a link to `https://plantoir.app/support/#what-you-need`, and the
+  approved words as its notes. It was read in Sparkle 2.9.6's source and never
+  seen working. `mac-app/notes/batch-1f.md` says what proves it. Until then
+  such a Mac's daily check finds nothing newer, and says nothing.
 - **A release that publishes a DMG without updating the feed ships an update
   nobody is offered.** Teachers on v1.3.1 or earlier — the last release without an updater — have no updater at all and
   install the first release that carries one by hand.

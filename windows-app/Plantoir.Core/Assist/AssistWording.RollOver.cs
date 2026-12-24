@@ -78,8 +78,8 @@ public static partial class AssistWording
 
     /// <summary><see cref="RolloverCouldNotStartANewWebsite"/> without the first person.</summary>
     public static string RolloverCouldNotStartANewWebsiteFromTheMenu(string stillPinned) =>
-        $"This section could not be moved off {stillPinned}, so deploying it will still replace last year's website there. " +
-        "Try again, or check whether that file is locked or open somewhere else.";
+        "Plantoir could not start a new website for this section, so deploying it will still replace the old website. " +
+        "Try again in a moment.";
 
     /// <summary><see cref="RolloverCouldNotTell"/> without the first person (Russell, 2026-12-12, round 2).</summary>
     public const string RolloverCouldNotTellFromTheMenu =
@@ -193,6 +193,6 @@ public static class RollOverWords
 
     /// <summary>The menu's new-website line, ending as the course deploys.</summary>
     public static string StartedANewWebsite(string keptAs, bool deploysToAFolder) =>
-        AssistWording.RolloverIsOnANewWebsite + $" Last year's details are kept at {keptAs}, so you can go back to it. " +
+        AssistWording.RolloverIsOnANewWebsite + " Plantoir keeps the old website's details, so you can go back to it. " +
         (deploysToAFolder ? AssistWording.MenuRollOverDeploysToAFolder : AssistWording.RolloverANewWebsiteIsMadeAtTheNextDeploy);
 }

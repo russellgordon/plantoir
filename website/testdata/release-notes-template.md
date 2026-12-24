@@ -2,7 +2,7 @@ Plantoir 1.3.2 is for the Mac. **Windows: no changes** — the Windows download 
 
 **New**
 
-- Plantoir finds its own new versions and asks before installing one. (macOS)
+- Plantoir finds its own new versions and asks before installing one. (Mac)
 - Scheduled publishes now tell you how they went. See [the support page](https://plantoir.app/support.html).
 - Course Settings opens faster on large courses. (Windows)
 

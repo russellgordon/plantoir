@@ -128,18 +128,31 @@ def _cmd_example(script_base: str, course, section, host_os: str) -> str:
         return f"./{script_base}.sh {course} {section}"
 # ----------------------------------------------------------------------------
 
-# The factory defaults are school-neutral. Until 2.0.0 a question here
-# offered one school's own folder and file names instead; it was removed
-# (#891), and a course made with it keeps the names already in its settings,
-# since a re-run offers the saved lists, never the factory ones.
+# The factory defaults are deliberately school-neutral. One question
+# (#891, "Grove-specific terminology") offers the names one school uses
+# instead: Grove Time, SIC Drop-In Sessions and the College Board folder for
+# AP courses. These four lists are the whole difference; the setting it
+# writes keeps its older name, `use_lcs_terminology`.
+TERMINOLOGY_QUESTION = "Use Grove-specific terminology?"
+
 DEFAULT_SHARED_FOLDERS = [
     "Concepts", "Discussions", "Examples", "Exercises", "Media",
     "Ontario Curriculum", "Portfolios",
     "Recaps", "Setup", "Style", "Tasks", "Tutorials"
 ]
 
+LCS_SHARED_FOLDERS = [
+    "Concepts", "Discussions", "Examples", "Exercises", "Media",
+    "Ontario Curriculum", "College Board Curriculum", "Portfolios",
+    "Recaps", "Setup", "Style", "Tasks", "Tutorials"
+]
+
 DEFAULT_SHARED_FILES = [
     "Extra Help.md", "Learning Goals.md"
+]
+
+LCS_SHARED_FILES = [
+    "SIC Drop-In Sessions.md", "Grove Time.md", "Learning Goals.md"
 ]
 
 DEFAULT_PER_SECTION_FOLDERS = ["All Classes"]
@@ -3370,6 +3383,9 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         # cosmetic — fonts, colours, emoji, footer — is still the
         # teacher's, above and below.)
         curriculum_folder = example_manifest.get("curriculum_folder")
+        # The example content names its own files, so the terminology
+        # switch has nothing to decide here; the choice is only carried.
+        use_lcs_terminology = bool(saved_config.get("use_lcs_terminology", False))
         shared_folders = [x for x in example_manifest.get("shared_folders", []) if x != "Media"]
         shared_files = list(example_manifest.get("shared_files", []))
         per_section_folders = list(example_manifest.get("per_section_folders", []))
@@ -3386,11 +3402,16 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         print(f"   Per-section folders: {', '.join(per_section_folders) or '—'}")
         print(f"   Per-section files: {', '.join(per_section_files) or '—'}")
     else:
-        # ---------- The factory defaults ------------------------------------
-        # School-neutral. Saved lists always win over them, so a re-run
-        # offers a course its own folders and files.
-        factory_shared_folders = DEFAULT_SHARED_FOLDERS
-        factory_shared_files = DEFAULT_SHARED_FILES
+        # ---------- Terminology for the factory defaults ---------------------
+        # The factory defaults are school-neutral; one question offers
+        # Grove's names instead. Saved lists always win over either factory set —
+        # the switch only decides what a fresh course is offered.
+        use_lcs_terminology = prompt_yes_no_default(
+            TERMINOLOGY_QUESTION,
+            bool(saved_config.get("use_lcs_terminology", False))
+        )
+        factory_shared_folders = LCS_SHARED_FOLDERS if use_lcs_terminology else DEFAULT_SHARED_FOLDERS
+        factory_shared_files = LCS_SHARED_FILES if use_lcs_terminology else DEFAULT_SHARED_FILES
 
         # A skeleton knows which folders its own pages were written for, so
         # it offers those instead of the school-neutral factory list. The
@@ -3401,7 +3422,12 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         factory_per_section_files = DEFAULT_PER_SECTION_FILES
         if skeleton_manifest:
             factory_shared_folders = list(skeleton_manifest.get("shared_folders", factory_shared_folders))
-            factory_shared_files = list(skeleton_manifest.get("shared_files", []))
+            skeleton_files = list(skeleton_manifest.get("shared_files", []))
+            if use_lcs_terminology:
+                for name in LCS_SHARED_FILES:
+                    if name not in skeleton_files:
+                        skeleton_files.append(name)
+            factory_shared_files = skeleton_files
             factory_per_section_folders = list(skeleton_manifest.get("per_section_folders", factory_per_section_folders))
             factory_per_section_files = list(skeleton_manifest.get("per_section_files", factory_per_section_files))
 
@@ -3433,11 +3459,18 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
 
         all_selected = shared_folders + shared_files + per_section_folders + per_section_files
 
-        factory_hidden = [
-            "Media", "Ontario Curriculum",
-            "Extra Help.md", "Learning Goals.md",
-            "Private Notes.md", "Scratch Page.md", "Key Links.md"
-        ]
+        if use_lcs_terminology:
+            factory_hidden = [
+                "Media", "Ontario Curriculum", "College Board Curriculum",
+                "SIC Drop-In Sessions.md", "Grove Time.md", "Learning Goals.md",
+                "Private Notes.md", "Scratch Page.md", "Key Links.md"
+            ]
+        else:
+            factory_hidden = [
+                "Media", "Ontario Curriculum",
+                "Extra Help.md", "Learning Goals.md",
+                "Private Notes.md", "Scratch Page.md", "Key Links.md"
+            ]
         if skeleton_manifest:
             factory_hidden = ["Media"] + list(skeleton_manifest.get("hidden", []))
         default_hidden = factory_hidden if not saved_config else saved_config.get("hidden", [])
@@ -3537,8 +3570,8 @@ def setup_course(no_backup: bool = False, reference_staging_folder=None, staging
         "include_curriculum_coverage": include_curriculum_coverage,
         "include_coverage_notes": include_coverage_notes,
         "include_curriculum_pages": include_curriculum,
-        # `use_lcs_terminology` is no longer written (#891). A course that
-        # has it keeps it, through the saved-keys loop below; nothing reads it.
+        # Whether the starting folder and file names were Grove's (#891)
+        "use_lcs_terminology": use_lcs_terminology,
     }
     # The course's curriculum folders (#128), written as the LIST
     # `curriculum_folders` — see curriculum_folders_to_record.

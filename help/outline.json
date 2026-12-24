@@ -24,7 +24,7 @@
      "question": "How do I get from nothing to a class website, without any account?",
      "about": "From an empty folder to a first class website deployed to a folder on this Mac and opened in the browser, with no account.",
      "steps": [
-      "What you need: a Mac with Apple silicon and macOS 15; no account for the first site; an assistant is optional (link github-education, inside an {{assistant}} run)",
+      "What you need: a Mac with Apple silicon and macOS 15.7.7 or later; no account for the first site; an assistant is optional (link github-education, inside an {{assistant}} run)",
       "Download Plantoir from plantoir.app and drag it into Applications",
       "Open it and choose an empty folder as your working folder (Choose Folder…, then Set Up This Folder)",
       "New Course or Club opens by itself once the folder is set up. The first time, a line at the foot of the sidebar says Plantoir is getting this Mac ready; carry on, nothing needs waiting for",
@@ -105,7 +105,7 @@
      "id": "quick-start",
      "section": "Start here",
      "status": "amended",
-     "amendment": "Revision 3: a short 'What you need' part first (a Mac with Apple silicon and macOS 15; no account for the first site; optional, an assistant, linking github-education). Step 8 becomes: press Open in Browser; the site opens in the browser, served from the folder (#850). Picture 7 is the finished folder deploy with Open in Browser labelled; picture 8 is the browser showing the folder's site. The CONFLICT note is gone (ruled 2026-11-13 14:27). Last line links cloudflare.",
+     "amendment": "Revision 3: a short 'What you need' part first (a Mac with Apple silicon and macOS 15.7.7 or later; no account for the first site; optional, an assistant, linking github-education). Step 8 becomes: press Open in Browser; the site opens in the browser, served from the folder (#850). Picture 7 is the finished folder deploy with Open in Browser labelled; picture 8 is the browser showing the folder's site. The CONFLICT note is gone (ruled 2026-11-13 14:27). Last line links cloudflare.",
      "v4": "Steps 4, 5, 6 and 8 corrected (FS-1 corrections 1, 2, 5; FS-3 corrections 1, 2); picture 2 and 6 re-described; ending unchanged (ruled), still waits on #850.",
      "factSheets": [
       "FS-1-start-here.md",
@@ -1466,7 +1466,7 @@
       "Appearance (applied to every section, changed later per section: link section-look) and Behaviour",
       "Units: What do you call a unit?",
       "Deploying: where the sections deploy (link destinations)",
-      "Structure: the folder and file lists (link course-folders), and Folders whose work counts for marks",
+      "Structure: the folder and file lists (link course-folders), Folders whose work counts for marks, and one school's terminology option, named for what it is",
       "Footer, and Advanced: Language and region",
       "Create Course; it appears in the sidebar"
      ],

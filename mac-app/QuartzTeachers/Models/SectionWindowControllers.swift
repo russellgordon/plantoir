@@ -103,6 +103,11 @@ final class SectionWindowControllers {
         /// refused with, or nil when it went ahead (#1033).
         let pressPreview: () -> PreviewAnswer?
 
+        /// Waits until the start `pressPreview` let go ahead has run its
+        /// launcher or been given up: nil when a run began, otherwise what to
+        /// tell the teacher (#1133).
+        let howTheStartWent: () async -> PreviewAnswer?
+
         /// Asynchronous, and that is the whole point of it.
         ///
         /// Stopping a preview reaches into the container and kills the
@@ -178,6 +183,15 @@ final class SectionWindowControllers {
         @discardableResult
         func startPreview() -> PreviewAnswer? {
             return pressPreview()
+        }
+
+        /// The same press, for a caller that says "rebuilding": answered nil
+        /// only once a run has begun (#1133).
+        func startPreviewAndHearHowItWent() async -> PreviewAnswer? {
+            if let refusal = pressPreview() {
+                return refusal
+            }
+            return await howTheStartWent()
         }
     }
 

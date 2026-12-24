@@ -2726,7 +2726,7 @@ def _count_runner_pages(content_root: Path) -> dict:
             post = frontmatter.loads(page["text"])
         except Exception:
             continue
-        for engine in page_features.runner_engines_on_page(post.get("codeRunner"), post.content):
+        for engine in page_features.runner_engines_on_page(post.get("codeRunner"), page["text"]):
             counts[engine] = counts.get(engine, 0) + 1
     return counts
 
@@ -2757,7 +2757,7 @@ def _prepare_runnable_swift(content_root: Path, output_dir: Path, course_dir: Pa
             except Exception:
                 continue
             pages.append({"place": page["place"], "codeRunner": post.get("codeRunner"),
-                          "body": post.content, "source": page["source"]})
+                          "text": page["text"], "source": page["source"]})
         cache_root = toolchain_paths.merged_output_root(course_dir) / swift_blocks.CACHE_FOLDER
         return swift_blocks.prepare(pages, output_dir, cache_root)
     except Exception as error:
@@ -8089,6 +8089,9 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
     style as well as an attribute because Quartz's `video { width: 100% }`
     beats the attribute, and it never passes the column's own width. A video with no size after
     the bar keeps the full width, exactly as before.
+
+    #1128: `![words|400](Media/clip.mp4)` the same way. Quartz turns that
+    picture into a video in a step of its own, with the words in its `alt`.
     """
     return _replace_in_quartz_file(
         ofm_ts_path, VIDEO_EMBED_SIZE_MARKER,
@@ -8110,8 +8113,48 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
                       type: "html",
                       value: `<video src="${url}"${sized} controls></video>`,
                     }
+'''),
+         ('''                const newNode: Html = {
+                  type: "html",
+                  value: `<video controls src="${node.url}"></video>`,
+                }
+''',
+          r'''                // #1128: ![words|400](clip.mp4), read the same way.
+                const size = /(?:^|\|)\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/.exec(node.alt ?? "")?.groups
+                const height = size?.height ? ` height="${size.height}"` : ""
+                const sized = size?.width
+                  ? ` width="${size.width}"${height} style="width: ${size.width}px; max-width: 100%"`
+                  : ""
+                const newNode: Html = {
+                  type: "html",
+                  value: `<video controls src="${node.url}"${sized}></video>`,
+                }
+''')),
+        "a video of the teacher's own keeps the full width whatever size is typed")
+
+
+YOUTUBE_ADDRESSES_MARKER = "PLANTOIR-YOUTUBE-ADDRESSES"
+
+
+def patch_youtube_addresses(ofm_ts_path: Path) -> bool:
+    """
+    #940: Quartz's own YouTube step takes any picture's address holding "v/"
+    and then eleven characters for a video, so `![[Media/Dev/diagram.png]]`
+    became an empty player. It now looks only at an address of YouTube's own,
+    by the test videoRules.js makes before it. Turning the step off instead
+    would lose the player an `<img>` typed as HTML gets from it.
+    """
+    return _replace_in_quartz_file(
+        ofm_ts_path, YOUTUBE_ADDRESSES_MARKER,
+        (('''              if (node.tagName === "img" && typeof node.properties.src === "string") {
+                const match = node.properties.src.match(ytLinkRegex)
+''',
+          f"              // {YOUTUBE_ADDRESSES_MARKER} (#940): an address of YouTube's own, never a picture's.\n"
+          r'''              if (node.tagName === "img" && typeof node.properties.src === "string"
+                && /^(?:(?:https?:)?\/\/)?(?:[a-z0-9-]+\.)*(?:youtube(?:-nocookie|kids|education)?\.com|youtube\.googleapis\.com|youtu\.be)\//i.test(node.properties.src)) {
+                const match = node.properties.src.match(ytLinkRegex)
 '''),),
-        "a video shown with ![[...]] keeps the full width whatever size is typed")
+        "a picture in a folder whose name ends in v may be shown as an empty video player")
 
 
 WATCHER_PATHS_MARKER = "PLANTOIR-WATCHER-PATHS"
@@ -11754,8 +11797,10 @@ def build_section_site(
     emit_done_wired = patch_quartz_build_done_marker(output_dir / "quartz" / "build.ts")
     # #1058, ALWAYS: a list shown from another page keeps its own indent.
     patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")
-    # #1081, ALWAYS: a video's size after the bar, as a picture's.
+    # #1081 and #1128, ALWAYS: a video's size after the bar, as a picture's.
     patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    # #940, ALWAYS: only an address of YouTube's own is a YouTube video.
+    patch_youtube_addresses(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
     # #703, ALWAYS: the preview server's watcher reads Windows' paths.
     patch_quartz_watcher_paths(output_dir / "quartz" / "build.ts")
 

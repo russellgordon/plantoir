@@ -70,22 +70,36 @@ RUN git clone --depth 1 --branch v4.5.0 https://github.com/jackyzha0/quartz.git 
 
 # Pre-install dependencies inside the image so npm install does not run over slow 9P mounts
 #
-# Two packages are moved past the versions v4.5.0's lockfile names (#1066),
+# Four packages are moved past the versions v4.5.0's lockfile names (#1066,
+# #1119), three
 # because npm audit found high and critical advisories in those versions:
 # ws, Quartz's own dependency (^8.18.1, locked 8.18.1), to exactly 8.23.1
 # (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0), and cross-spawn, under
 # foreground-child (^7.0.0, locked 7.0.6), to exactly 7.1.2 by an override
 # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, fixed in
-# 7.1.1). Both are in range of what asks for them, so nothing else in the tree
-# moves. Each package has its own `npm ls`, which fails the image build if
+# 7.1.1). Those two are in range of what asks for them, so nothing else in the
+# tree moves for them. The third is parse5 (locked 7.1.2), to exactly 8.1.1 by
+# an override (GHSA-wp8c-jm64-5g84, fixed only in 8.1.1; #1119). That one is
+# OUT of the ^7 its three users ask for, and brings entities 9 with it. The
+# fourth, hast-util-raw (locked 9.0.1), to exactly 9.2.2 by an override, has no
+# advisory: it is the package that turns the HTML in a teacher's page into the
+# site's, it drives parse5 from the inside, and 9.0.1 with parse5 8 stops the
+# whole build on a <div> followed by words and a list, or drops words. The two
+# move TOGETHER or not at all; scripts/test_raw_html_pages.py builds such
+# pages in this image. Not 9.2.1, the oldest that asks for parse5 8.1: it
+# drops a "<" that ends a piece of HTML. What changes in a built site:
+# documentation/02-docker-image.md, "Re-run 2026-12-23 for #1119".
+# Each package has its own `npm ls`, which fails the image build if
 # that package resolves another version: one `npm ls` naming both exits 0
 # when EITHER matches (npm's ls fails only when no argument matches), so it
 # would let one of them drift unnoticed (#1066 review).
 RUN cd /opt/quartz \
- && npm pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 \
+ && npm pkg set dependencies.ws=8.23.1 overrides.cross-spawn=7.1.2 overrides.parse5=8.1.1 overrides.hast-util-raw=9.2.2 \
  && npm install --no-audit \
  && npm ls ws@8.23.1 \
  && npm ls cross-spawn@7.1.2 \
+ && npm ls parse5@8.1.1 \
+ && npm ls hast-util-raw@9.2.2 \
  && npm cache clean --force
 
 # KaTeX 0.16.21 is what Quartz's lockfile installs and renders every formula
@@ -177,9 +191,10 @@ RUN curl -fsSL -o /tmp/pyc.tar.bz2 https://github.com/pyodide/pyodide/releases/d
 # files) is byte for byte the one the Obsidian TikZJax plugin carries, so a
 # fence draws the same picture in Obsidian and on the site and students
 # download no engine at all. Installed from the LOCKFILE beside its
-# package.json, which pins every one of the 133 packages under it - load-
+# package.json, which pins every one of the 136 packages under it - load-
 # bearing, because node-tikzjax itself floats jsdom ^23, svgo ^3 and memfs
-# ^4, and svgo shapes the drawing. 39 MB, 5,445 files, 14.4 MB compressed.
+# ^4, and svgo shapes the drawing. About 39 MB, 5,306 files. Its package.json
+# overrides parse5 and domutils past their December 2026 advisories (#1119).
 # Into its own folder, /opt/vendor/tikz-engine, NOT into Quartz's
 # node_modules (hoisting could move Quartz's own versions) and NOT named
 # `tikz`, which is the name of a site's FONTS folder: this one is never copied

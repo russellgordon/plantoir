@@ -63,18 +63,25 @@ public static partial class AssistWording
     public static string EveryPageIsAlreadyOnItsDay(string course, string section) =>
         $"Every page in {course} Section {section} is already on the day it should be.";
 
-    /// <summary>Which of the three a re-date that wrote these counts says.</summary>
-    internal static string ReDatedSummary(string course, string section, int classes, int pages) =>
-        classes > 0 ? ReDated(classes, pages)
+    /// <summary>
+    /// Which of the three a re-date that wrote these counts says. Empty when no
+    /// date was written and a page was DECLINED: that page is not on its day,
+    /// so the sentence naming it is the whole reply (the mac's
+    /// <c>sayingWhatWasReDated</c>, <c>anyDeclined</c>; #1118).
+    /// </summary>
+    internal static string ReDatedSummary(string course, string section, int classes, int pages, bool anyDeclined = false) =>
+        classes == 0 && pages == 0 && anyDeclined ? ""
+        : classes > 0 ? ReDated(classes, pages)
         : pages > 0 ? ReDatedOnlyPagesTheyUse(pages)
         : EveryPageIsAlreadyOnItsDay(course, section);
 
     /// <summary>The same in the course's noun: what a club's teacher reads (#1027 review 3, M1).</summary>
-    internal static string ReDatedSummary(string course, string section, int classes, int pages, ClassNoun noun) =>
-        noun != ClassNoun.Meeting ? ReDatedSummary(course, section, classes, pages)
+    internal static string ReDatedSummary(string course, string section, int classes, int pages, ClassNoun noun,
+                                          bool anyDeclined = false) =>
+        noun != ClassNoun.Meeting || (classes == 0 && pages == 0)
+            ? ReDatedSummary(course, section, classes, pages, anyDeclined)
         : classes > 0 ? ReDatedForAMeeting(classes, pages)
-        : pages > 0 ? ReDatedOnlyPagesTheyUseForAMeeting(pages)
-        : EveryPageIsAlreadyOnItsDay(course, section);
+        : ReDatedOnlyPagesTheyUseForAMeeting(pages);
 
     public static string Deployed(string course, string section) =>
         $"{course} Section {section} is deployed. Students can reach it now.";
@@ -612,20 +619,16 @@ public static partial class AssistWording
     public const string RolloverSayToKeepTheSameWebsite =
         "roll this section over, keeping the same website";
 
-    /// <summary>The half of the new-website sentence with no filename in it.</summary>
+    /// <summary>The sentence every new-website reply begins with.</summary>
     /// <remarks>
-    /// Named so a contract case can assert it. The whole sentence carries the
-    /// kept file's name, which has a timestamp in it, so no fixed string can
-    /// ever match the whole thing — and a test that cannot name the sentence
-    /// ends up matching prose it typed itself, which is the copy that keeps
-    /// passing after the product's words change.
+    /// Named so a contract case can assert it whichever way the reply ends.
     /// </remarks>
     public const string RolloverIsOnANewWebsite =
-        "This section is no longer tied to last year's website.";
+        "This section is no longer tied to the old website.";
 
-    /// <summary>Confirming a new website, when the section had one to be cut loose from.</summary>
+    /// <summary>Confirming a new website, when the section had one to be cut loose from. It names no file (ruling 189), so <paramref name="keptAs"/> is not said.</summary>
     public static string RolloverStartedANewWebsite(string keptAs) =>
-        RolloverIsOnANewWebsite + " Last year's details are kept at " + keptAs +
+        RolloverIsOnANewWebsite + " Plantoir keeps the old website's details" +
         ", so you can go back to it. The next time you deploy this section, Plantoir will ask " +
         "what to call the new website.";
 
@@ -658,12 +661,12 @@ public static partial class AssistWording
     /// as one that was never there, so a teacher was told "this section had
     /// not been deployed anywhere yet" about a section that is still
     /// deploying over last year's site — a lie about the one fact this whole
-    /// feature turns on.
+    /// feature turns on. It names no file (ruling 189), so
+    /// <paramref name="stillPinned"/> is not said.
     /// </remarks>
     public static string RolloverCouldNotStartANewWebsite(string stillPinned) =>
-        "I could not move this section off " + stillPinned + ", so deploying it will still " +
-        "replace last year's website there. Try again, or check whether that file is locked or " +
-        "open somewhere else.";
+        "I could not start a new website for this section, so deploying it will still " +
+        "replace the old website. Ask me to try again in a moment.";
 
     /// <summary>
     /// A website record that exists and could not be READ, so whether the

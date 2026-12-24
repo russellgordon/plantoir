@@ -4019,7 +4019,10 @@ managed section in `AGENTS.md` and `CLAUDE.md`. Where it runs and why:
   `plantoir-test-authoring` (#751, templates for a unit test's marking
   guide and marking kit, and `scripts/check_kit.py`, which an assistant
   runs and the app never does; `assessment.agentGuidance.testAuthoringSkill`,
-  09 → "Tests, marking and report comments"). Two more skills are kept in
+  09 → "Tests, marking and report comments") and `plantoir-app-recordings`
+  (#1080, five Swift files in `tools/`, for a Mac only: on Windows the skill
+  has the assistant say so; `printablePages.agentGuidance.appRecordingsSkill`,
+  09 → "An app running, shown on a page"). Two more skills are kept in
   the repository and HELD from v2.0.0, so no working folder on either
   platform gets them: `plantoir-marking` (#750
   pieces 750a and 750c, five Python scripts in `scripts/` that an assistant
@@ -8095,6 +8098,13 @@ handler itself threw. `UpdatePrompts.QuitForInstallAfterTheCopy` releases
 it too when the installer does not start. Test:
 `ToolchainReadinessTests.AHoldReleasedAfterACloseThatDidNotQuitLetsALaterCopyFinish`.
 
+**A look at a marker never stops its owner deleting it (#1120).** A waiting
+copy reads the other program's marker every half second, and
+`File.ReadAllText` refuses a delete while it has the file open. The other
+program's delete then failed for that moment, and a test that looked every
+20 ms met it now and then in a whole suite. `ToolchainReadiness.ReadMarker`
+opens the file sharing the delete, so it goes through at once.
+
 **A finished copy tries five times to take its marker away** (200 ms apart,
 the batch 4 implementation review's L1): a scanner or indexer holding the
 file for a moment would otherwise leave a LIVE marker for as long as this
@@ -8535,7 +8545,7 @@ when they land.
 | File | Open Working Folder… (Ctrl+O), Open Recent ▸, New Window (Ctrl+N), New Course… (Ctrl+Shift+N) · Import Courses for Reference…, Restore from Archive, Reload Courses (Ctrl+Shift+R) · Settings… (a window of its own since #491 — "The Settings window, Plantoir Help and the Account ID's refusals" below), Check for Updates… (only while the updater has a feed) |
 | Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course |
 | Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To… (Undo Last Change and Undo Getting Ready for the Start of the Year… gone in #949 E10/E10b: Edit ▸ Undo is the only Undo) · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
-| Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over to a New Year… (#954), Get Ready for the Start of the Year… |
+| Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over… (#954), Get Ready for the Start of the Year… |
 | View | Back (Alt+Left), Forward (Alt+Right) · Reload Page (Ctrl+R) |
 | Help | Plantoir Help (F1, since #491) · Publishing and Deploying… · Report a Problem… · About Plantoir |
 
@@ -8790,7 +8800,7 @@ reads "Classes ▸ Re-date Classes… — carried out" now.
 
 **What Windows does not have yet** is left out by its named gap, and its
 neighbours keep their order: GitHub Copilot (#884). Stop Showing Deployed
-Folder (#889), Roll Over to a New Year… (#954) and Add Class… (#927, which
+Folder (#889), Roll Over… (#954) and Add Class… (#927, which
 replaced Add Next Class) were gaps here until each was built on 2026-11-21. `SubjectMenuLayoutContractTests` builds the expected
 menus from the contract less those gaps and compares them with
 `SubjectMenuLayout`; the day a gap closes, the item must be added to the
@@ -8841,7 +8851,7 @@ section row.
 
 Seams left: the copy records nothing on the old undo list (`NamedGapLedger.MenuCopyUndoEntries`). Since #899 W7b2-3 (2026-11-26) the copy is the journal step U3a defines, `duplicateAsTheNextClass`: its one new page is written through the door, no longer by an exclusive create. Edit ▸ Undo offering that step is W11b's.
 
-**Classes ▸ Roll Over to a New Year… (#954, the mac's #897 piece B).** One rule, `RollOverFromTheMenu.WebsiteFor`, over the contract's three facts (`subjectMenus.rollOverSheet`), read when the dialog opens and again by the menu's server at the plan and at the write, so a deploy in between (a "new" that now would reuse a Cloudflare address) is answered as the mac answers it: kept, with the reason. `sectionIsPinned` is `AssistWorkspace.SectionIsPinned`, which asks by the same rule the release does (`MarkersTheReleaseWalks`, the one list it once read, was removed in #949 S7b3 as called by nothing): on this platform the legacy marker lives in the BUILD ROOT (`%LOCALAPPDATA%\Plantoir\builds\<id>\<CODE>\section<N>\`), not `.merged_output`, and a second list would be the place the two drift. The website is settled inside the tool call, before it returns, so always before the window rebuilds the preview (`AssistToolRunner.AlwaysStartsPreview` runs after the call). The no-copy refusal is in `ApplyReDate` (the dates-change path, menu and rollover only) and in `BackUpBeforeARolloverFromTheMenu` (the dates-right path); the window's path keeps its own sentence. REJECTED: a combined undo entry on the old list (the settled night-3 ruling: the journal step is W7's, built once). Measured nothing; the dialog's width is 420 to 560 epx, not measured against the mac's sheet.
+**Classes ▸ Roll Over… (#954, the mac's #897 piece B).** One rule, `RollOverFromTheMenu.WebsiteFor`, over the contract's three facts (`subjectMenus.rollOverSheet`), read when the dialog opens and again by the menu's server at the plan and at the write, so a deploy in between (a "new" that now would reuse a Cloudflare address) is answered as the mac answers it: kept, with the reason. `sectionIsPinned` is `AssistWorkspace.SectionIsPinned`, which asks by the same rule the release does (`MarkersTheReleaseWalks`, the one list it once read, was removed in #949 S7b3 as called by nothing): on this platform the legacy marker lives in the BUILD ROOT (`%LOCALAPPDATA%\Plantoir\builds\<id>\<CODE>\section<N>\`), not `.merged_output`, and a second list would be the place the two drift. The website is settled inside the tool call, before it returns, so always before the window rebuilds the preview (`AssistToolRunner.AlwaysStartsPreview` runs after the call). The no-copy refusal is in `ApplyReDate` (the dates-change path, menu and rollover only) and in `BackUpBeforeARolloverFromTheMenu` (the dates-right path); the window's path keeps its own sentence. REJECTED: a combined undo entry on the old list (the settled night-3 ruling: the journal step is W7's, built once). Measured nothing; the dialog's width is 420 to 560 epx, not measured against the mac's sheet.
 
 **Which records a rollover counts and sets aside (#960), and a record of published pages it cannot update (#958).** Only a website record of a host the course deploys to now counts (`AssistWorkspace.SectionIsPinned`), and one of a host no longer used is set aside on either answer. The website rule is read once, before the step, and travels with the release (`WebsiteRelease.Rule`, `KeepsTheWebsite`): the step changes what is on disk, so asking again after it would answer another question. "Same" plans only the records of hosts not in use (`PlanSiteRelease(onlyHostsNotInUse:)`), leaves a deploy set for later on, and in the window's and an outside assistant's undo is the rollover's second change. One that cannot be read or brought in is left and not mentioned; one another program holds refuses the step, with nothing changed. When what cannot be changed is the old website's record of published pages, the whole reply is `rolloverCouldNotUpdateThePublishedPagesRecord` (`LinksChecklist.TheRecordCouldNotBeUpdated`, asked after an older record brought in is put back). Differs from the mac: a file of that record that cannot be READ stops the rollover here too, where the mac skips it, because on Windows that is usually another program holding it for a moment; where a copy of the course is made first, the copy meets that file first and the reply is the same sentence. Tests: `RollOverRecordsTests`.
 
@@ -9016,6 +9026,10 @@ the close handler returns at once for a window that is not the last one. The
 PC was an RDP session left idle for hours with LogonUI running, which is the
 suspect but not proven. Not chased further: re-run it with the session in
 use before believing it.
+Since #770 (2026-12-23) the test closes the second window only once it shows
+its courses, as `RenameFolderWindowCloseUiTests` does, whose close works;
+before, it asked as soon as UI Automation saw the window. That a Close asked
+that early is lost is the likeliest cause, not a proven one.
 The neighbouring UI tests the change touches (reference courses, Copy a Page,
 import for reference, Course Settings' Save, the sidebar's names) ran 13 of
 14; `ImportForReferenceUiTests.AnOldWorkingFolderIsImportedShelvedByYearAndLocked`
@@ -12419,7 +12433,7 @@ how a renamed folder lost its protection. The callers:
 |---|---|
 | `AssistWorkspace.ProtectedFromHiding` | pages a draft flag must never be set on |
 | `AssistWorkspace.IsCurriculumPage` (planned page) → `ReasonToKeep` and the #617 publish trim | the hide sweep keeps it; the publish plan leaves it out of "already visible" |
-| `AssistWorkspace.ReferenceDates` | rolled-over reference pages dated to the first day |
+| `AssistWorkspace.ReferencePages` | rolled-over reference pages dated to the first day |
 | the Start of Year plan's `StartOfYearPages` (`StartOfYearKind.Curriculum`) | never drafted |
 | `PlanReDate`'s `CurriculumCount` (`ReDatePlan`, the mac's `SectionReDatePlanner`) | the curriculum pages a re-date counts on its card |
 | `AssistWorkspace.CurriculumExpectations` | the curriculum tools' list of expectations |
@@ -12471,7 +12485,7 @@ No real course has been seen with either, so no contract case was added.
 
 **A name that cannot be normalised.** NTFS allows a lone surrogate in a
 folder name, and `string.Normalize()` throws `ArgumentException` on one.
-`ProtectedFromHiding` and the `ReferenceDates` loop do not catch around the
+`ProtectedFromHiding` and the `ReferencePages` loop do not catch around the
 predicate, so a throw there would have failed the whole plan. The rule
 therefore normalises inside a try and falls back to comparing the names as
 they are (`CurriculumPredicateTests.AFolderNameThatCannotBeNormalisedIsComparedAsItIs`).
@@ -13334,6 +13348,25 @@ full fetch, about 600 MB) and build again." Proven 2026-11-11: the 4.80.0
 runtime's own manifest refused with that line, the 4.156.0 one built, and
 the test failed with the project file's value changed to 4.80.0.
 
+**Packages that move while no pin does (#1119).** #1119 moves parse5 and
+hast-util-raw inside Quartz's tree, and parse5 and domutils in the TikZ
+engine's lockfile. Neither changes a version the manifest had (`quartz` stays
+v4.5.0, `nodeTikzjax` 1.0.5), so a runtime fetched before the move read "[OK]
+Runtime already in place" and built an installer with the old packages. The
+manifest now also records `quartzPackages` (the four moved packages and their
+versions, `$QuartzPackages`) and `tikzLockfile` (the SHA-256 of
+`support\figures\package-lock.json` read with LF line endings,
+`$TikzLockfileSha256`). A different or missing `quartzPackages` is a base
+difference: the fetch refuses and asks for a full re-fetch. A different or
+missing `tikzLockfile` re-fetches `runtime\vendor` alone.
+`CheckNativeRuntimeManifest` stops the build for either, and
+`scripts/test_npm_audit.py` (`MovedPackagesTests`) holds the recipe, the
+project file, the Dockerfile and the lockfile together. The fetch also refuses
+at the start when the clone's lockfile is not the one it pins. Exercised on the
+Mac on 2026-12-23, in containers, with five hand-made manifests: the fetch
+script's own decision under PowerShell 7.4 and the target alone under .NET 9's
+MSBuild. Not yet run on Windows, nor under Windows PowerShell 5.1.
+
 A second fix the re-fetch found: the scaffold bake (`setup_course`'s two
 `ensure_…` calls) prints a check mark, and with the script's output sent to a
 log Python wrote it in the ANSI code page and died with `UnicodeEncodeError`.
@@ -13700,9 +13733,16 @@ release carries 1.2.1 yet, so Pillow stays at 12.3.0 and the social sharing
 card opens only the fonts `shared-rules.json` → `socialCardFonts` lists
 (05 → "The social sharing card opens only Plantoir's own fonts (#766)"),
 which matters more here than on the mac: the decoder runs on the teacher's
-PC with no container around it. What the mac could not measure (that the
-runtime's installed Pillow is that wheel, and its LICENSE line) is on the
-`windows` issue from #766. The full record is
+PC with no container around it. **Measured by #809 (2026-12-23, Windows VM A, Windows 11 Pro ARM64 on the Mac):**
+the fetched runtime holds `pillow-12.3.0.dist-info` tagged
+`cp314-cp314-win_amd64`; its `_imagingft.cp314-win_amd64.pyd`, its `RECORD` line
+and the same file in the PyPI wheel all have SHA-256
+`93c3ca5a3e7119897be9825a0a4228d485410fc8f1e42257edf7e89052c79bce`; its
+`licenses/LICENSE` has the `===== brotli-1.2.0 =====` line; and `unicodedata`
+imports. `RuntimePythonTests.TheRuntimesPillowCarriesTheContractsBrotli` checks
+the tag and the line from here on. The settings preview takes a font's file from
+`FontCatalog.BundledFile`, which answers only for the names in
+`socialCardFonts.fonts`. The full record is
 [02 → Pillow's Brotli (#766)](02-docker-image.md#pillows-brotli-766).
 
 ## Python 3.14.10 in the runtime: a supported OpenSSL (#764, Windows 1.9.3)
@@ -18787,7 +18827,7 @@ Notes: `windows-app/notes/949-s4b-*.md`, `949-s5a-*` to `949-s7c-*`.
 
 Notes: `windows-app/notes/1071-d1a-*.md` to `1071-d2c-*`, `1071-win-d3a1-*` to `1071-win-d6b-*`, `1071-eve-batch-3-*`, `1071-eve-batch-7-*`.
 
-- **What a deploy records (D1a, D2a to D2c).** The Deploy button and the assistants' deploys end in one step, made by one function (`UndoDeployRecord.RecordTheDeploysStep`): each website leg that succeeded, then each folder leg, then the published-pages fragments, then the stamp when every leg succeeded, then what the build found (folders and folder notes). If a page or the settings changed during the upload, that last part is dropped and the next build finds it again. No leg succeeded: no step. An outside assistant's folder leg keeps no copies, and its build writes as it did.
+- **What a deploy records (D1a, D2a to D2c).** The Deploy button and the assistants' deploys end in one step, made by one function (`UndoDeployRecord.RecordTheDeploysStep`): each website leg that succeeded, then each folder leg, then the published-pages fragments, then the stamp when every leg succeeded, then what the build found (folders and folder notes). If a page or the settings changed during the upload, that last part is dropped and the next build finds it again. No leg succeeded: no step. A leg that builds the site again for itself (for its website's address, or a site an older Plantoir built) reports in a file of its own and writes nothing in the course (#1097, `DeployReports`): the newest report of the run is the one planned. An outside assistant's folder leg keeps no copies, and its builds write as they did.
 - **The folder leg (D1a, D2b).** `deploy.ps1 --keep-replaced-in <dir>` keeps every file the copy will replace or remove and prints `PLANTOIR_DEPLOY_REPLACED:`. The app keeps them in `courses\_backups\.plantoir-undo-held\deploy-…`. If keeping fails, `kept` is null, the deploy goes ahead and the folder leg is not recorded.
 - **A website put back (D3a1, D3a2).** Undo asks the host (`UndoWebsiteHostOverHttps`) to make the earlier version live again, before any file is touched. The website is read before the list's lock is taken; each request has a 10-second limit; no answer is "cannot tell", never a guess. The tokens come from Credential Manager, read afresh for every move, and go only into the request's header.
 - **A folder put back (D4a1, D4a2).** `UndoFolderDeploy` exchanges the deploy folder's files with the held ones. Each file is copied beside the place it goes to before either is renamed, so nothing is removed before its whole copy stands. A refused file puts back the files moved before it. If that cannot be done, the step stays in flight and the item stays live, so choosing it again finishes it. Recovery judges and puts back file by file, and never moves a file changed by hand.

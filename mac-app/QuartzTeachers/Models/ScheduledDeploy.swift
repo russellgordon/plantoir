@@ -1399,9 +1399,13 @@ enum ScheduledDeploy {
     /// `keepingFolderLegsIn` is given only by the run (#1071 D6b): it names
     /// a new held folder for each folder leg (given the destination's path),
     /// where the leg keeps what it replaces, as an app deploy's leg does.
+    /// So is `buildReportFile`, the run's one report file, which a rebuild a
+    /// leg makes for itself writes in the build's place (#1097): the run's
+    /// newest line is read against the file as it was last written.
     static func deployPlan(
         course: Course, sectionNumber: Int, cloudflareAccountID: String,
-        keepingFolderLegsIn keptPlace: ((_ destinationPath: String) -> URL)? = nil
+        keepingFolderLegsIn keptPlace: ((_ destinationPath: String) -> URL)? = nil,
+        buildReportFile: URL? = nil
     ) -> DeployPlan {
         var argumentsList: [[String]] = []
         var types: [String] = []
@@ -1422,7 +1426,8 @@ enum ScheduledDeploy {
                 // launcher must refuse a question rather than wait for an
                 // answer or pick one.
                 unattended: true,
-                keepReplacedIn: keepReplacedIn
+                keepReplacedIn: keepReplacedIn,
+                reportFile: buildReportFile
             ))
         }
         return DeployPlan(argumentsList: argumentsList, types: types, descriptions: descriptions)
@@ -2417,7 +2422,7 @@ enum ScheduledDeploy {
         let course: Course = Course(code: folderName, directoryURL: courseDirectory, configuration: configuration)
         let deploying: DeployPlan = deployPlan(
             course: course, sectionNumber: section.sectionNumber, cloudflareAccountID: cloudflareAccountID,
-            keepingFolderLegsIn: keptPlace
+            keepingFolderLegsIn: keptPlace, buildReportFile: buildReportFile
         )
         if let refusal = destinationRefusal(
             course: course, sectionNumber: section.sectionNumber, cloudflareAccountID: cloudflareAccountID

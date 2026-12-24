@@ -345,11 +345,11 @@ internal sealed class UndoJournal
         {
             foreach (UndoPruneAction action in UndoPruning.Decide(writer.Reading(), Now, IsAlive))
             {
-                // A step left in flight for a recovery that re-derives (one more
-                // try can settle it: W3's review, LOW 2) is KEPT, so the run stops
+                // A step left in flight for a later recovery (one that re-derives,
+                // W3's review, LOW 2; one that finds its course whole, #1082) is KEPT, so the run stops
                 // there: never a step newer in sequence than one kept is pruned
                 // (limits; the final sweep of W3 and W4).
-                if (action is UndoPruneAction.ClosedUnsettled kept && writer.LeftForARederivingRecovery.Contains(kept.Seq)) break;
+                if (action is UndoPruneAction.ClosedUnsettled kept && writer.LeftForALaterRecovery.Contains(kept.Seq)) break;
                 switch (action)
                 {
                     case UndoPruneAction.Pruned pruned:

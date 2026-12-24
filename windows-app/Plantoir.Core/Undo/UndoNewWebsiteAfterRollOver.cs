@@ -284,7 +284,7 @@ public static class UndoNewWebsiteAfterRollOver
             Answer.NotDeleted => "offered, not deleted",
             _ => "not offered",
         };
-        string line = "Undo Roll Over to a New Year: the new website " + said;
+        string line = "Undo Roll Over: the new website " + said;
         if (why is not null) line += " (" + why + ")";
         return line;
     }

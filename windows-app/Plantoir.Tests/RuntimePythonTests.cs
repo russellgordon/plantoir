@@ -163,6 +163,28 @@ public sealed class RuntimePythonTests : IDisposable
         Assert.True(others.Count == 0, $"{pythonDir} holds another Python's files beside {tag}: {string.Join(", ", others)}.");
     }
 
+    /// <summary>
+    /// The Brotli in the runtime's Pillow is the one the pin says (#809, the
+    /// Windows half of verify.sh's check): the wheel links it into
+    /// <c>_imagingft</c>, so the wheel's own LICENSE is where its version is
+    /// written. Fails the day a Pillow with another Brotli is fetched and
+    /// <c>carriesBrotli</c> was not changed with it.
+    /// </summary>
+    [NativeRuntimeFact]
+    public void TheRuntimesPillowCarriesTheContractsBrotli()
+    {
+        string packages = Path.Combine(NativeRuntime.Folder!, "python");
+        string info = Assert.Single(Directory.GetDirectories(packages, "pillow-*.dist-info", SearchOption.AllDirectories));
+        Assert.Equal($"pillow-{Pin("pillow")}.dist-info", Path.GetFileName(info), ignoreCase: true);
+        string brotli = ContractLoader.LoadJson("toolchain.json")["pins"]!.AsArray()
+            .First(p => p?["pin"]?.ToString() == "pillow")!["carriesBrotli"]!.ToString();
+        string wheel = File.ReadAllText(Path.Combine(info, "WHEEL"));
+        _output.WriteLine(wheel);
+        Assert.Contains("Tag: cp314-cp314-win_amd64", wheel);
+        string[] licence = File.ReadAllLines(Path.Combine(info, "licenses", "LICENSE"));
+        Assert.Contains($"===== brotli-{brotli} =====", licence.Select(line => line.Trim()));
+    }
+
     // MARK: - The OpenSSL floor, as fetch-runtime.ps1 runs it
 
     private static string FloorFunction()

@@ -1247,7 +1247,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description(TimetableHelp)] string timetable = "",
         [Description(BlockHelp)] string block = "",
         CancellationToken cancellation = default,
-        [Description("Class page titles, in the order they are taught. Leave empty for an even spread.")]
+        [Description("Class page titles, in the order they are taught. Leave empty to give the classes the dates in order, the first class the first date.")]
         string[]? pages = null,
         [Description("Meeting numbers, one for each entry in `pages`, in the same order.")]
         int[]? meetings = null,
@@ -1299,7 +1299,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description(TimetableHelp)] string timetable,
         [Description(BlockHelp)] string block,
         CancellationToken cancellation,
-        [Description("Class page titles, in the order they are taught. Leave empty for an even spread.")]
+        [Description("Class page titles, in the order they are taught. Leave empty to give the classes the meetings in order, the first class the first meeting.")]
         string[]? pages = null,
         [Description("Meeting numbers, one for each entry in `pages`, in the same order.")]
         int[]? meetings = null,
@@ -1369,7 +1369,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         [Description(TimetableHelp)] string timetable = "",
         [Description(BlockHelp)] string block = "",
         CancellationToken cancellation = default,
-        [Description("Class page titles, in the order they are taught. Leave empty for an even spread.")]
+        [Description("Class page titles, in the order they are taught. Leave empty to give the classes the dates in order, the first class the first date.")]
         string[]? pages = null,
         [Description("Meeting numbers, one for each entry in `pages`, in the same order.")]
         int[]? meetings = null,
