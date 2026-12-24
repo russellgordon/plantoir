@@ -245,7 +245,7 @@
     "menuMakeRoomButton" : "Make Room",
     "menuMakeRoomLinks" : "2 links to the renamed pages would be updated to match.",
     "menuMakeRoomLinksOneLink" : "1 link to the renamed pages would be updated to match.",
-    "menuMakeRoomNewPage" : "new, and unpublished until you write it",
+    "menuMakeRoomNewPage" : "new, and hidden until you publish it",
     "menuMakeRoomTitle" : "Make room for classes in {course} Section {section}",
     "menuMakeRoomTitleForAMeeting" : "Make room for meetings in {course} Section {section}",
     "menuNeedsClassDatesFirst" : "This section has no class dates on file, so nothing was copied. Add them with Classes ▸ Class Dates…, then try again.",
