@@ -100,6 +100,9 @@ public class ContractTests
         Assert.Equal(wording["rolloverCouldNotStartANewWebsite"]!.ToString(),
                      AssistWording.RolloverCouldNotStartANewWebsite(".netlify_sites/section1.json"));
         Assert.Equal(wording["rolloverCouldNotTell"]!.ToString(), AssistWording.RolloverCouldNotTell);
+        // The assistants' reply when a new address needs a word (#915, ruling 209.5).
+        Assert.Equal(wording["rolloverNeedsAWord"]!.ToString(), AssistWording.RolloverNeedsAWord("{example}"));
+        Assert.Equal(wording["rolloverSayTheWord"]!.ToString(), AssistWording.RolloverSayTheWord("{example}"));
 
         // The class-planning sentences hoisted on 2026-09-30, with the
         // generator's own examples.

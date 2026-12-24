@@ -149,9 +149,15 @@ public sealed class RollOverAddressWordTests : IDisposable
 
     private static string Sentence(string key) => ContractLoader.LoadJson("assist-wording.json")["wording"]![key]!.ToString();
 
-    /// <summary>An assistant's three paragraphs, from the contract's sentences.</summary>
-    private static string Asking(string first, string example = "fall") =>
-        first + "\n\nSay \u201c" + AssistWording.RolloverSayToStartANewWebsite + ", " + example + "\u201d.\n\n" + Sentence("rolloverWebsiteNotDecided");
+    /// <summary>An assistant's three paragraphs with no usable word given, from the contract's sentences (ruling 209.5).</summary>
+    private static string NeedsAWord(string example) =>
+        Sentence("rolloverNeedsAWord").Replace("{example}", example) + "\n\n"
+        + Sentence("rolloverSayTheWord").Replace("{example}", example) + "\n\n"
+        + Sentence("rolloverUntilAWordIsChosen");
+
+    /// <summary>An assistant's three paragraphs for a word that is used, from the contract's sentences.</summary>
+    private static string IsUsed(string example) =>
+        Sentence("menuRollOverWordUsed") + "\n\nSay \u201c" + AssistWording.RolloverSayToStartANewWebsite + ", " + example + "\u201d.\n\n" + Sentence("rolloverWebsiteNotDecided");
 
     // ---- 1. The contract's cases -----------------------------------------------------
 
@@ -197,12 +203,12 @@ public sealed class RollOverAddressWordTests : IDisposable
         }
     }
 
-    /// <summary>MUST FAIL with "please" taken for the word.</summary>
+    /// <summary>MUST FAIL with "please" taken for the word, with a space before it or not.</summary>
     [Fact]
     public void WhatIsSaidAfterTheCommaIsTheContracts()
     {
         JsonArray cases = Rule["saidCases"]!.AsArray();
-        Assert.True(cases.Count >= 6);
+        Assert.True(cases.Count >= 8);
         foreach (JsonNode? row in cases)
         {
             string said = row!["said"]!.ToString();
@@ -474,7 +480,7 @@ public sealed class RollOverAddressWordTests : IDisposable
     [InlineData(AssistSurface.Outside)]
     public void AnAssistantAsksForTheWordAndStartsNothingWithoutIt(AssistSurface surface)
     {
-        string missing = Asking(Sentence("menuRollOverWordLabel") + "."), used = Asking(Sentence("menuRollOverWordUsed"));
+        string missing = NeedsAWord("fall"), used = IsUsed("fall");
         string page = File.ReadAllText(Day2);
         Assert.Contains(missing, RollOver(surface, "new", planning: true));
         Assert.EndsWith(missing, RollOver(surface, "new"));
@@ -496,7 +502,8 @@ public sealed class RollOverAddressWordTests : IDisposable
 
         // The example is never the word that was just refused.
         DeployTheWaitingName();
-        Assert.EndsWith(Asking(Sentence("menuRollOverWordUsed"), "winter"), RollOver(surface, "new", "fall", hour: 8));
+        Assert.EndsWith(IsUsed("winter"), RollOver(surface, "new", "fall", hour: 8));
+        Assert.EndsWith(NeedsAWord("winter"), RollOver(surface, "new", hour: 8));
     }
 
     /// <summary>
@@ -529,7 +536,7 @@ public sealed class RollOverAddressWordTests : IDisposable
         string Said(string word) => new PlantoirTools(AWorkspace(AssistSurface.Outside))
             .RollOverSection("ICS3U", 1, timetable, "F", CancellationToken.None, startYear: 2026, address_word: word).GetAwaiter().GetResult();
 
-        Assert.Contains(Asking(Sentence("menuRollOverWordLabel") + "."), Said(""));
+        Assert.Contains(NeedsAWord("fall"), Said(""));
         Assert.True(File.Exists(Record) && !File.Exists(Waiting));
         Said("fall");
         Assert.True(!File.Exists(Record) && File.Exists(Waiting));

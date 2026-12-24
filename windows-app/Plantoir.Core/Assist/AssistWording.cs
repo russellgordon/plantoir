@@ -658,6 +658,21 @@ public static partial class AssistWording
         "I have not changed which website this section deploys to — deploying it will still " +
         "go to the old website. Ask me to roll it over again if you would like to choose.";
 
+    /// <summary>
+    /// The reply when a new address needs a word and none that can be used was
+    /// given (#915, ruling 209.5): this and the next two, a paragraph each.
+    /// </summary>
+    public static string RolloverNeedsAWord(string example) =>
+        $"The new website needs a short word to tell it from the old one, such as \u201c{example}\u201d.";
+
+    /// <summary>The second paragraph: the sentence the built-in window reads the word from.</summary>
+    public static string RolloverSayTheWord(string example) =>
+        $"To choose it, say \u201c{RolloverSayToStartANewWebsite}, {example}\u201d.";
+
+    /// <summary>The third paragraph.</summary>
+    public const string RolloverUntilAWordIsChosen =
+        "Until then, this section still deploys to the old website.";
+
     /// <summary>A destination that could not be released, so the section is still pinned to it.</summary>
     /// <remarks>
     /// Its own sentence because the alternative said the opposite. A marker

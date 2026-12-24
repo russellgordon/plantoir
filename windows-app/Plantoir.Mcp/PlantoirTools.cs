@@ -1659,7 +1659,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// <summary>
     /// The word this rollover's new website is told apart by (#915, the mac's
     /// <c>wordOfTheRollover</c>): the word when one is needed and the one given
-    /// can be used, or the sentence that asks for one. Neither when none is
+    /// can be used, or the reply that asks for one. Neither when none is
     /// needed. Plantoir never makes one up.
     /// </summary>
     private (RollOverAddressWord.Question? Word, string? AskedWith) TheWordOf(
@@ -1670,9 +1670,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         if (RollOverFromTheMenu.WordQuestion(course, sectionNumber, DateTime.Now.Year) is not { } question) return (null, null);
         string given = addressWord.Trim().ToLowerInvariant();
         string word = RollOverAddressWord.Settled(given);
-        if (word.Length == 0 || word != given) return (null, AssistWording.MenuRollOverWordLabel + ".");
+        if (word.Length == 0 || word != given) return (null, NeedingAWord(question));
         question = question with { Word = word };
-        return question.IsUsed ? (null, AssistWording.MenuRollOverWordUsed) : (question, null);
+        return question.IsUsed ? (null, RefusingAUsedWord(question)) : (question, null);
     }
 
     /// <summary>
@@ -1680,13 +1680,23 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     /// given, or one that is used (<c>addressWord.assistants</c>, three
     /// paragraphs); null when nothing is asked.
     /// </summary>
-    private string? AskingForAWord(Course course, int sectionNumber, string website, string rollover, string addressWord)
+    private string? AskingForAWord(Course course, int sectionNumber, string website, string rollover, string addressWord) =>
+        TheWordOf(course, sectionNumber, website, rollover, addressWord).AskedWith;
+
+    /// <summary>No word that can be used was given (ruling 209.5). The example is never a used word.</summary>
+    private static string NeedingAWord(RollOverAddressWord.Question question)
     {
-        if (TheWordOf(course, sectionNumber, website, rollover, addressWord).AskedWith is not { } asked) return null;
-        // Never a used word as the example.
-        var question = RollOverFromTheMenu.WordQuestion(course, sectionNumber, DateTime.Now.Year);
-        string example = RollOverAddressWord.Example(question?.Records ?? [], question?.Stem ?? "");
-        return asked + "\n\n"
+        string example = RollOverAddressWord.Example(question.Records, question.Stem);
+        return AssistWording.RolloverNeedsAWord(example) + "\n\n"
+               + AssistWording.RolloverSayTheWord(example) + "\n\n"
+               + AssistWording.RolloverUntilAWordIsChosen;
+    }
+
+    /// <summary>The word given is one an earlier website of the section has.</summary>
+    private static string RefusingAUsedWord(RollOverAddressWord.Question question)
+    {
+        string example = RollOverAddressWord.Example(question.Records, question.Stem);
+        return AssistWording.MenuRollOverWordUsed + "\n\n"
                + $"Say \u201c{AssistWording.RolloverSayToStartANewWebsite}, {example}\u201d.\n\n"
                + AssistWording.RolloverWebsiteNotDecided;
     }
