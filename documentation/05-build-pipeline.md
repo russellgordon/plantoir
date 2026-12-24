@@ -529,7 +529,7 @@ needs the plain `[[Thread 2, Day 8]]` form.
 
 Pages listing folder contents in Quartz sort by date, and this toolchain
 [configures dates to mean *created*](06-quartz-customizations.md#c1-applied-on-first-build--full-rebuild)
-(from frontmatter, never from git). Two passes run on EVERY build, in the
+(from frontmatter, never from git). Four passes run on EVERY build, in the
 ALWAYS part of `build_section_site`, after the content has been copied and read
 for this section (`process_frontmatter` has already turned `createdSection<N>`
 into `created` in the build's copy):
@@ -537,11 +537,7 @@ into `created` in the build's copy):
 1. **Pages no class brings** — `_sync_non_class_pages_created`. Sidebar pages,
    Key Links, Curriculum pages and anything no class page links to, directly or
    through other pages, take the first class's date (`class-planning.json` → `datingNonClassPages`), in the
-   build's COPY only. (This section used to describe a "bump every curriculum
-   page up to the newest date". Nothing does that any more: measured
-   2026-09-24, `_is_in_curriculum_folder` is defined and called nowhere, and
-   curriculum pages get the first class's date from this pass like every other
-   page nothing links to.)
+   build's COPY only.
 2. **The front page and the pages a class links to directly** — `_date_pages_from_their_classes`
    (GitHub #275, #276, 2026-09-25). This one REWRITES THE TEACHER'S OWN FILES.
 
@@ -555,7 +551,16 @@ and tag page that sorts by date (62 pages and the sitemap on EXC2O section 1).
 This is not the rejected walk below: it gives the first day of class, never a
 class's date found through a page in between.
 
-3. **Any page still undated** — `_date_the_pages_still_undated`, last. A section
+3. **Curriculum pages no class dates** — `_date_curriculum_pages_no_class_brings`
+   (ruling 190, #1118, 2026-12-23), right after the second pass. The exception
+   to the paragraph above: a page in a curriculum folder (a folder the course
+   declares, or one named for the curriculum) that no visible, dated class links
+   to directly takes the first day of class even over a date of its own, however
+   it is reached. A re-date and a Roll Over leave curriculum pages alone because
+   the build dates them; before this, one reached only through another page went
+   on showing last year's date. The build's COPY only
+   (`datingNonClassPages.curriculumPages`).
+4. **Any page still undated** — `_date_the_pages_still_undated`, last. A section
    with no dated class, or a class page with no date: the build's copy takes the
    day the teacher last changed the page. `process_frontmatter` notes the
    modified time of the teacher's own file (`_vault_sources`);
@@ -644,7 +649,8 @@ Dockerfile over `/opt/quartz` with a `verify.sh` check against the image, and
     touched — the first pass writes the build's copy only.
   - **Reached only THROUGH such a link** (a hub page carrying `[[P#h|a]]`, and
     what it leads to) — likewise now reached, so it keeps its own date on the
-    site instead of the first class's; the file is not touched.
+    site instead of the first class's; the file is not touched. (Since #1118 a
+    curriculum page in either of these two places takes the first class's date.)
 
   The last two are the rule stated above ("a page reached only THROUGH another
   shared page … keeps its own date") applying to links it used to miss. It is
