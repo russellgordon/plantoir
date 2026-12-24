@@ -299,14 +299,17 @@ public sealed class HeldFilesEverywhereTests : IDisposable
 
     // ---- What keeps it so -----------------------------------------------------------
 
-    /// <summary>A rename that replaces and is not asked again here, and why.</summary>
+    /// <summary>
+    /// A rename that replaces and is not asked again here, and why. The scan
+    /// sees only <c>overwrite: true</c>: one onto a free name is refused for a
+    /// held SOURCE too, and is a reviewer's to look at.
+    /// </summary>
     private static readonly Dictionary<string, (int Count, string Why)> NotAskedAgainHere = new(StringComparer.Ordinal)
     {
         ["Plantoir.Core/Assist/LeaseFiles.cs"] = (1, "a lease: the caller never waits, a thread of its own tries again"),
         ["Plantoir.Core/Models/ReferenceStaging.cs"] = (1, "a lease, through LeaseFiles; the folder's exclusive create holds without it"),
         ["Plantoir.Core/Assist/ScheduledPublishOutcome.cs"] = (2, "a record under its old name: the next sweep takes it up"),
         ["Plantoir.Core/Models/ObsidianVaultList.cs"] = (1, "Obsidian's list: the teacher's press answers, and pressing again asks again (#1008)"),
-        ["Plantoir.Core/Models/ToolchainMirror.cs"] = (1, "the tools' own list: its edit is in notes/3n-34.md"),
         ["Plantoir.Core/Undo/UndoOpKinds.cs"] = (1, "Undo's own writer: a refusal is the step's"),
         ["Plantoir.Core/Undo/UndoNewWebsiteAfterRollOver.cs"] = (1, "Undo's own writer: a refusal is the step's"),
     };

@@ -370,7 +370,7 @@ public static class ToolchainMirror
         try
         {
             File.WriteAllLines(temporary, lines);
-            File.Move(temporary, path, overwrite: true);
+            HeldFiles.Replace(temporary, path, () => File.Move(temporary, path, overwrite: true));
         }
         finally
         {
