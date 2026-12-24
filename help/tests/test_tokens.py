@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import unittest  # noqa: E402
 
 from helpers import REPO, Fixture  # noqa: E402
-from helpbook.tokens import parse_menu_golden  # noqa: E402
+from helpbook.tokens import FILLS_OWED, parse_menu_golden  # noqa: E402
 
 
 class RealGoldenTests(unittest.TestCase):
@@ -219,9 +219,161 @@ class TokenTests(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertIn("warning: help/menu-paths.json: spare is used by no page", output)
 
-    def test_a_windows_run_needs_the_windows_column(self) -> None:
+    # Tokens in a {{windows}} run (#1007).
+
+    def test_an_empty_windows_column_is_a_warning_and_stops_the_release(self) -> None:
+        self.fixture.page(
+            "second-look",
+            "{{windows}}\nChoose {{menu:preview}}, press {{control:keep-both}} or {{key:preview}}.\n{{/windows}}\n",
+        )
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.assertIn("warning: help/pages/second-look.md:9: {{menu:preview}} has no Windows path yet", output)
+        self.assertIn("{{control:keep-both}} has no Windows label yet", output)
+        self.assertIn("{{key:preview}} has no Windows shortcut yet", output)
+        self.assertNotIn("Section ▸ Preview", self.page_html("second-look"))
+        code, output = self.fixture.run("--release-web", str(self.fixture.out))
+        self.assertNotEqual(code, 0, output)
+        # The warning above the refusal says the same words: read the refusal alone.
+        refusal: str = self.release_refusal(output)
+        self.assertEqual(refusal.count("help/pages/second-look.md:9: {{menu:preview}} has no Windows path yet"), 1, output)
+
+    def release_refusal(self, output: str) -> str:
+        """What --release-web refused, without the warnings printed before it."""
+        self.assertIn("the web copy is not ready to go live", output)
+        return output.split("the web copy is not ready to go live", 1)[1]
+
+    def test_an_empty_windows_menu_path_is_a_gap(self) -> None:
+        self.fixture.replace("help/menu-paths.json", '"Section ▸ Preview", "windows": null', '"Section ▸ Preview", "windows": ""')
         self.fixture.page("second-look", "{{windows}}\nChoose {{menu:preview}}.\n{{/windows}}\n")
-        self.refused("{{menu:preview}} has no windows path yet")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.assertIn("{{menu:preview}} has no Windows path yet", output)
+
+    def test_a_windows_column_that_names_no_label_is_refused(self) -> None:
+        source: str = '{"say": "shared-rules#fixtureNotice.wording.button"}, "windows": '
+        self.fixture.replace("help/controls.json", source + "null", source + '{"label": ""}')
+        self.refused("open-browser windows names no label")
+
+    def test_a_filled_windows_column_is_what_the_run_shows(self) -> None:
+        self.fixture.replace(
+            "help/menu-paths.json", '"Section ▸ Preview", "windows": null',
+            '"Section ▸ Preview", "windows": "Section ▸ Preview Now", "windowsKey": "Ctrl+Y"',
+        )
+        self.fixture.replace(
+            "help/controls.json", '{"say": "shared-rules#fixtureNotice.wording.button"}, "windows": null',
+            '{"say": "shared-rules#fixtureNotice.wording.button"}, "windows": {"say": "shared-rules#fixtureNotice.wording.button"}',
+        )
+        self.fixture.page(
+            "second-look",
+            "{{windows}}\nChoose {{menu:preview}} ({{key:preview}}), then {{control:open-browser}} on the {{machine}}.\n{{/windows}}\n",
+        )
+        shown: str = self.page_html("second-look")
+        self.assertIn(
+            '<b class="menu">Section ▸ Preview Now</b> (<kbd>Ctrl+Y</kbd>), then <b class="control">Open in Browser</b> on the PC.',
+            shown,
+        )
+
+    def test_an_unknown_id_in_a_windows_run_is_still_refused(self) -> None:
+        self.fixture.page("second-look", "{{windows}}\nChoose {{menu:nope}}.\n{{/windows}}\n")
+        self.refused("{{menu:nope}}: no such id")
+
+    def test_a_windows_label_that_is_not_the_contracts_is_refused(self) -> None:
+        source: str = '{"say": "shared-rules#fixtureNotice.wording.button"}'
+        self.fixture.replace(
+            "help/controls.json", source + ', "windows": null',
+            source + ', "windows": {"label": "Open it", "say": "shared-rules#fixtureNotice.wording.button"}',
+        )
+        self.refused("open-browser windows say 'shared-rules#fixtureNotice.wording.button' reads 'Open in Browser', not 'Open it'")
+
+    # Sentences with a placeholder (#1007).
+
+    SENDING = "shared-rules#fixtureNotice.wording.sending"
+
+    def say_sending(self, rest: str) -> None:
+        self.fixture.page("second-look", "It says {{say:" + self.SENDING + rest + "}}.\n")
+
+    def test_an_unfilled_placeholder_is_refused(self) -> None:
+        self.say_sending("")
+        self.refused(
+            "help/pages/second-look.md:8: {{say:" + self.SENDING + "}} would show a teacher {section}: write what stands "
+            "there, as in {{say:" + self.SENDING + " ; section = <words>}}, or describe the sentence instead"
+        )
+
+    def test_a_fill_stands_in_the_placeholders_place(self) -> None:
+        self.say_sending(" ; section = Section 2")
+        shown: str = self.page_html("second-look")
+        self.assertIn('<span class="say">Deploying Section 2 to the folder now.</span>', shown)
+
+    def test_a_pin_is_the_opening_words_as_shown_and_comes_before_the_fills(self) -> None:
+        self.say_sending(" ~ Deploying Section 2 to ; section = Section 2")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.say_sending(" ~ Sending Section 2 to ; section = Section 2")
+        self.refused("expects a sentence opening 'Sending Section 2 to' but now reads 'Deploying Section 2 to the folder now.'")
+
+    def test_several_fills_and_an_ordinary_semicolon(self) -> None:
+        self.fixture.replace(
+            "contracts/shared-rules.json", "Deploying {section} to the folder now.", "{course}, {section}: ready on this {machine}."
+        )
+        self.say_sending(" ; course = Science; and Art ; section = Section 2")
+        self.assertIn(">Science; and Art, Section 2: ready on this Mac.<", self.page_html("second-look"))
+
+    def test_the_machine_is_filled_by_the_platform_and_never_by_the_page(self) -> None:
+        self.fixture.replace("contracts/shared-rules.json", "Deploying {section} to the folder now.", "It stays on this {machine}.")
+        token: str = "{{say:" + self.SENDING + "}}"
+        self.fixture.page("second-look", token + "\n\n{{windows}}\n" + token + "\n{{/windows}}\n")
+        shown: str = self.page_html("second-look")
+        self.assertIn(">It stays on this Mac.<", shown)
+        self.assertIn(">It stays on this PC.<", shown)
+        self.say_sending(" ; machine = computer")
+        self.refused("fills {machine}, which Help fills itself: take that fill away")
+
+    def test_a_wrong_fill_is_refused(self) -> None:
+        self.say_sending(" ; section = Section 2 ; moment = Monday")
+        self.refused("fills {moment}, which its sentence does not hold: 'Deploying {section} to the folder now.'")
+        self.say_sending(" ; section = Section 2 ; section = Section 3")
+        self.refused("fills {section} twice")
+        self.say_sending(" ; section =")
+        self.refused("fills {section} with nothing: write the words a teacher would see there")
+        self.say_sending(" ; section = Section 2 ~ Deploying Section 2 to")
+        self.refused("fills {section} with words that hold a ~: a pin comes before the fills, never after one")
+
+    def test_a_pins_neighbours_are_filled_too(self) -> None:
+        self.fixture.replace(
+            "contracts/shared-rules.json", '"forbidden": ["docker",',
+            '"forbidden": ["Deploying {section} to the folder.", "Deploying {section} to the web.",',
+        )
+        token: str = "{{say:shared-rules#userFacingLabelWords.forbidden[0] ~ Deploying Section 2 to ; section = Section 2}}"
+        self.fixture.page("second-look", "It says " + token + ".\n")
+        self.refused("that also opens userFacingLabelWords.forbidden[1]")
+
+    def test_a_sentence_owed_its_fill_warns_and_stops_the_release(self) -> None:
+        reference: str = "assist-wording#wording.scheduleReplaces"
+        self.fixture.replace("help/outline.json", '"id": "second-look", "anchor": "second-look"', '"id": "schedule-deploy", "anchor": "schedule-deploy"')
+        self.fixture.replace("contracts/assist-wording.json", '"greeting"', '"scheduleReplaces": "It is set for {moment}.",\n  "greeting"')
+        self.fixture.page("schedule-deploy", "It says {{say:" + reference + "}}.\n")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.assertIn("warning: help/pages/schedule-deploy.md:8: {{say:" + reference + "}} would show a teacher {moment}", output)
+        code, output = self.fixture.run("--release-web", str(self.fixture.out))
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("help/pages/schedule-deploy.md:8: {{say:" + reference + "}} still shows its placeholder", self.release_refusal(output))
+
+    def test_every_sentence_owed_its_fill_is_still_owed_it(self) -> None:
+        """An entry left behind would let its fill be taken out again with only
+        a warning: the commit that fills the sentence deletes the entry."""
+        for file, reference in FILLS_OWED:
+            self.assertIn(
+                "{{say:" + reference + "}}", (REPO / file).read_text(encoding="utf-8"),
+                file + " no longer shows this sentence unfilled: delete its entry from FILLS_OWED in help/helpbook/tokens.py",
+            )
+
+    def test_a_fill_meets_the_pages_word_rules(self) -> None:
+        self.say_sending(" ; section = the docker section")
+        self.refused("names the machinery ('docker')")
+        self.say_sending(" ; section = the Mac section")
+        self.refused('fills {section} with words that say "Mac"')
 
 
 if __name__ == "__main__":

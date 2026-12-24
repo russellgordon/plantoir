@@ -26,7 +26,7 @@ ALLOWED_KEYS = [
     "authority",
 ]
 LIST_KEYS = ["covers", "keywords"]
-OWNED_BY_THE_OUTLINE = ["title", "question", "section", "assistant", "scenes", "sceneIds", "anchor"]
+OWNED_BY_THE_OUTLINE = ["title", "question", "section", "assistant", "scenes", "sceneIds", "anchor", "platforms"]
 
 KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z0-9]*):(.*)$")
 ITEM_LINE = re.compile(r"^\s*-\s+(.*)$")

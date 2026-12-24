@@ -27,12 +27,12 @@ sys.path.insert(0, str(HELP_DIR))
 sys.dont_write_bytecode = True
 
 import argparse  # noqa: E402
-from typing import List, Optional, Set  # noqa: E402
+from typing import List, Optional  # noqa: E402
 
 from helpbook.checks import run_structural_checks  # noqa: E402
 from helpbook.macbook import build_mac  # noqa: E402
 from helpbook.problems import HelpError, Problems  # noqa: E402
-from helpbook.render import HelpSource, PageRenderer  # noqa: E402
+from helpbook.render import HelpSource, PageRenderer, pages_in_form  # noqa: E402
 from helpbook.serve import serve  # noqa: E402
 from helpbook.web import build_web, web_page_ids  # noqa: E402
 
@@ -65,6 +65,31 @@ def print_findings(problems: Problems) -> None:
         print("FAILED: " + failure)
 
 
+def check_windows_pages(source: HelpSource) -> None:
+    """Renders the pages that are for Windows and not for the Mac, and keeps
+    nothing: no Windows form is built yet (#886), and a page no form renders
+    would have its tokens, links and pictures checked by nobody."""
+    renderer = PageRenderer(source, "windows", pages_in_form(source, "windows"))
+    for page in source.pages:
+        if page.words_platform == "windows":
+            renderer.render_page(page)
+
+
+def report_windows_gaps(source: HelpSource) -> None:
+    """A token in a Windows passage whose Windows column is empty is a warning
+    while no reader sees the passage (a run is hidden on the web copy, and the
+    Windows form is not built), and a failure on a page the web copy shows."""
+    shown_files: List[str] = []
+    for page in source.pages:
+        if page.words_platform == "windows" and page.in_form("web"):
+            shown_files.append(source.page_file_label(page))
+    for file, line, message in source.registries.windows_gaps:
+        if file in shown_files:
+            source.problems.fail(file, line, message + ", and the web copy shows this page")
+        else:
+            source.problems.warn(file, line, message + ": Windows fills its column before a Windows form shows it")
+
+
 def main(arguments: Optional[List[str]] = None) -> int:
     options = parse_arguments(sys.argv[1:] if arguments is None else arguments)
     if options.serve is not None:
@@ -86,13 +111,12 @@ def main(arguments: Optional[List[str]] = None) -> int:
             today = datetime.date.fromisoformat(options.today)
         source = HelpSource(repo, help_dir, problems, today)
         run_structural_checks(source)
-        all_ids: Set[str] = set()
-        for page in source.pages:
-            all_ids.add(page.id)
-        mac_renderer = PageRenderer(source, "mac", all_ids)
+        mac_renderer = PageRenderer(source, "mac", pages_in_form(source, "mac"))
         mac_renderer.render_all()
         web_renderer = PageRenderer(source, "web", web_page_ids(source))
         web_renderer.render_all()
+        check_windows_pages(source)
+        report_windows_gaps(source)
         source.registries.report_unused(problems)
         # What only the web copy may not say stops --web and --release-web, and
         # is a warning elsewhere, so the Xcode build is never failed by it.
