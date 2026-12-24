@@ -7452,6 +7452,11 @@ folder's menu F2 closes the menu and renames the folder the menu is for; in a
 file's menu and in a note it does nothing. The tick lists (Marks, the curriculum
 folders, Sidebar Visibility and its rows' menus) have no row to rename: F2 does
 nothing there.
+In the list of success criteria headings (`MyProgressSettingsView`, ruling
+223.17) F2 opens the one selected heading for typing, as Rename in its menu
+does. With none or several selected, on + and −, and in a row being typed in it
+does nothing. In a heading's open menu it opens that heading, once the menu has
+closed and given the keyboard back.
 Everywhere else F2 is as ruling 213.8 left it. Pinned by `ListTablesSourceTests`;
 in the window by `FolderListF2UiTests`.
 
