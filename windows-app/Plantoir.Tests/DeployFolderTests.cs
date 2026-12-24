@@ -313,8 +313,9 @@ public sealed class DeployFolderTests : IDisposable
     public void TheDeployTooltipIsOnTheButtonsFrameAndTheHelpTextOnTheButton()
     {
         string page = App("Views", "SectionDetailView.xaml.cs"), markup = App("Views", "SectionDetailView.xaml");
-        Assert.Contains("ToolTipService.SetToolTip(DeployFrame, deploy.Tip);", page);
+        Assert.Contains("SetTheTip(DeployFrame, deploy.Tip);", page);
         Assert.DoesNotContain("SetToolTip(DeployButton", page);
+        Assert.DoesNotContain("SetTheTip(DeployButton", page);
         Assert.Contains("AutomationProperties.SetHelpText(DeployButton, deploy.HelpText);", page);
         int frame = markup.IndexOf("<Border x:Name=\"DeployFrame\" Grid.Column=\"7\" Background=\"Transparent\"", StringComparison.Ordinal);
         Assert.True(frame >= 0, "Deploy has no frame the pointer can rest on");
@@ -322,6 +323,25 @@ public sealed class DeployFolderTests : IDisposable
         int button = inside.IndexOf("<Button x:Name=\"DeployButton\"", StringComparison.Ordinal);
         Assert.True(button > 0, "Deploy is not in its frame");
         Assert.DoesNotContain("ToolTip", inside[button..]);
+    }
+
+    /// <summary>
+    /// The pointer reaching Deploy has the leases looked at again (#828), and
+    /// each look draws the page again: a tooltip whose words are the same is
+    /// left alone, or the pointer resting there is told nothing (seen twice in
+    /// a VM, 2026-12-24: <c>DeployFolderUiTests</c>).
+    /// </summary>
+    [Fact]
+    public void ATooltipWithTheSameWordsIsNotGivenAgainUnderThePointer()
+    {
+        string page = App("Views", "SectionDetailView.xaml.cs");
+        int start = page.IndexOf("private static void SetTheTip(FrameworkElement element, string? words)", StringComparison.Ordinal);
+        Assert.True(start >= 0, "SetTheTip is gone");
+        string body = page[start..page.IndexOf("\n    }", start, StringComparison.Ordinal)];
+        int same = body.IndexOf("if (Equals(ToolTipService.GetToolTip(element), words)) return;", StringComparison.Ordinal);
+        Assert.True(same >= 0 && same < body.IndexOf("ToolTipService.SetToolTip(element, words);", StringComparison.Ordinal), "the same words are given again");
+        Assert.DoesNotContain("SetToolTip(DeployFrame", page);
+        Assert.DoesNotContain("SetToolTip(PreviewButton", page);
     }
 
     /// <summary>A trail asked to show the folder it shows looks at each crumb again, and is not drawn again.</summary>
