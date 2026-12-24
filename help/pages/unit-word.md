@@ -58,7 +58,13 @@ Students see no change until a section is next deployed. Plantoir reminds you wh
 
 ## Change it back
 
-Rename the word again, back to what it was. The backup Plantoir saved first is a last resort. It is listed with the course's other backups: see [Back up a course and restore it](page:backups).
+Choose {{menu:editUndo}}. The menu item names the rename, and choosing it puts the class pages, the links and the word back as they were. See [Undo and redo](page:undo).
+
+You can also rename the word again, back to what it was.
+
+The backup Plantoir saved first is a last resort. It is listed with the course's other backups: see [Back up a course and restore it](page:backups).
+
+Taking the rename back does not change a website already deployed. If you deployed a section after the rename, deploy it again for its website to match.
 
 ## If it does not work
 
