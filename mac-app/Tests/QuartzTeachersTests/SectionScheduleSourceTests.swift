@@ -467,6 +467,14 @@ final class SectionScheduleSourceTests: XCTestCase {
         XCTAssertTrue(try String(contentsOf: sheet, encoding: .utf8).contains("Text(\"" + caption + "\")"))
     }
 
+    /// `problems.timedOut`: the words macOS gives for a sheet that does not
+    /// answer in time, which Windows says too. Parsed only: on the Mac they
+    /// are the system's own, put in `couldNotFetch` as they come.
+    func testTheWordsForASheetThatDoesNotAnswerInTimeAreInTheContract() throws {
+        let problems: [String: Any] = try ScheduleRulesContractTests.section("problems")
+        XCTAssertEqual(problems["timedOut"] as? String, "The request timed out")
+    }
+
     // MARK: - A Google Sheet
 
     /// The address a teacher pastes is the one in their browser. The address

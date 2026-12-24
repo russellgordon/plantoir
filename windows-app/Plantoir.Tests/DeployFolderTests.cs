@@ -342,6 +342,28 @@ public sealed class DeployFolderTests : IDisposable
         Assert.True(same >= 0 && same < body.IndexOf("ToolTipService.SetToolTip(element, words);", StringComparison.Ordinal), "the same words are given again");
         Assert.DoesNotContain("SetToolTip(DeployFrame", page);
         Assert.DoesNotContain("SetToolTip(PreviewButton", page);
+        Assert.DoesNotContain("SetToolTip(Browser", page);
+    }
+
+    /// <summary>
+    /// Open in Browser says why it is greyed the same way: its tooltip is its
+    /// frame's, given only when its words change, and the pointer reaching the
+    /// frame has the offer read again. By its source: no window is drawn here.
+    /// </summary>
+    [Fact]
+    public void AGreyedOpenInBrowserSaysWhyUnderThePointer()
+    {
+        string page = App("Views", "SectionDetailView.xaml.cs"), markup = App("Views", "SectionDetailView.xaml");
+        Assert.Contains("SetTheTip(BrowserFrame, help);", page);
+        Assert.DoesNotContain("SetTheTip(BrowserButton", page);
+        Assert.Contains("AutomationProperties.SetHelpText(BrowserButton, help);", page);
+        Assert.Contains("BrowserFrame.PointerEntered += (_, _) => ReadTheOfferAgain();", page);
+        int frame = markup.IndexOf("<Border x:Name=\"BrowserFrame\" Grid.Column=\"8\" Background=\"Transparent\"", StringComparison.Ordinal);
+        Assert.True(frame >= 0, "Open in Browser has no frame the pointer can rest on");
+        string inside = markup[frame..markup.IndexOf("</Border>", frame, StringComparison.Ordinal)];
+        int button = inside.IndexOf("x:Name=\"BrowserButton\"", StringComparison.Ordinal);
+        Assert.True(button > 0, "Open in Browser is not in its frame");
+        Assert.DoesNotContain("ToolTip", inside[button..]);
     }
 
     /// <summary>A trail asked to show the folder it shows looks at each crumb again, and is not drawn again.</summary>

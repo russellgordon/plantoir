@@ -1593,12 +1593,6 @@ public sealed partial class CourseSettingsView : UserControl
             Form.Children.Add(FormBuilders.ExampleCaption(CurriculumFoldersOffer.Caption));
         }
 
-        // -------- Sidebar Visibility --------
-        Form.Children.Add(FormBuilders.SectionHeaderWithCaption("Sidebar Visibility", null));
-        Form.Children.Add(FormBuilders.SidebarVisibilityTable(Config.AllSidebarItems,
-            () => Config.HiddenItems, v => Config.HiddenItems = v,
-            () => Config.ExpandableItems, v => Config.ExpandableItems = v, MarkChanged));
-
         // -------- Marks --------
         // Which folders hold work that counts for marks. Before this key
         // existed the rule was hardcoded to any folder whose name CONTAINED
@@ -1641,6 +1635,12 @@ public sealed partial class CourseSettingsView : UserControl
         _myProgress?.LetGo();
         _myProgress = new MyProgressSettingsView(() => Config, _headings, MarkChanged);
         Form.Children.Add(_myProgress.Root);
+
+        // -------- Sidebar Visibility --------
+        Form.Children.Add(FormBuilders.SectionHeaderWithCaption("Sidebar Visibility", null));
+        Form.Children.Add(FormBuilders.SidebarVisibilityTable(Config.AllSidebarItems,
+            () => Config.HiddenItems, v => Config.HiddenItems = v,
+            () => Config.ExpandableItems, v => Config.ExpandableItems = v, MarkChanged));
 
         // -------- Per-section settings --------
         BuildSectionSettings();

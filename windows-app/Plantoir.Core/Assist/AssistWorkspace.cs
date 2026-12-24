@@ -5221,9 +5221,10 @@ public sealed partial class AssistWorkspace
     /// rewritten, each date moved and each new page planned, every page read
     /// through the step, then made together, all or none. A rename whose new
     /// name is taken and a new page whose name is taken are still carried
-    /// past and named, at plan time, and a page read only for its links that
-    /// cannot be read is passed over; a class that cannot be read, or a page
-    /// that cannot be written, changes nothing ("Nothing was changed: …"), where #550 carried a failed
+    /// past and named, at plan time, and so is a class to be renamed that
+    /// cannot be read; one only to be given another day, or a page read only
+    /// for its links, that cannot be read is passed over; a page
+    /// that cannot be written changes nothing ("Nothing was changed: …"), where #550 carried a failed
     /// write past and said the rest part way. A step the door leaves part way
     /// says the part-way sentence, naming each kept file.
     /// </remarks>
@@ -5338,7 +5339,8 @@ public sealed partial class AssistWorkspace
             // Taken (a page of the teacher's own, made after the plan was
             // shown): never written over, and named.
             if (step.Exists(rename.ToPath)) { notFinished.Add(rename.From); notRenamed++; continue; }
-            string text = step.ReadText(rename.FromPath);
+            // Not to be read (another program holds it): it keeps its name, and is named.
+            if (TextIfItCanBeRead(step, rename.FromPath) is not { } text) { notFinished.Add(rename.From); notRenamed++; continue; }
             step.Write(rename.ToPath, PageFrontmatter.SetTitle(text, rename.To));
             step.Remove(rename.FromPath);
             renamed.Add(rename);
@@ -5375,17 +5377,18 @@ public sealed partial class AssistWorkspace
             catch (Exception error) when (error is not (IOException or UnauthorizedAccessException))
             {
                 // A page whose place cannot be named (it leads outside the
-                // working folder): carried past and named, as before. A page
-                // that cannot be READ stops the action, changing nothing.
+                // working folder): carried past and named, as before.
                 notFinished.Add(move.Title);
                 notReDated++;
                 continue;
             }
-            if (!step.Exists(full)) continue;
+            // One that cannot be read keeps its day and is not counted, as on
+            // the mac, which names it only when it was to be renamed.
+            if (!step.Exists(full) || TextIfItCanBeRead(step, full) is not { } text) continue;
 
             bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, full);
             string key = sectionLocal ? "created" : "createdSection" + section;
-            var edit = PageFrontmatter.SetCreated(step.ReadText(full), key, move.To, tail);
+            var edit = PageFrontmatter.SetCreated(text, key, move.To, tail);
             // By the name the page has in the step: renamed if its rename is planned.
             if (edit.Outcome == FrontmatterWriteOutcome.NoRoomForAKey) undated.Add(Path.GetFileNameWithoutExtension(full));
             if (edit.Changed)
@@ -5419,6 +5422,13 @@ public sealed partial class AssistWorkspace
                 course.Code, section);
 
         return new RoomPlanned(created, renamed.Count, moved, linksUpdated, undated, notFinished);
+    }
+
+    /// <summary>A page's text as the step will leave it, or null when it cannot be read (the mac's <c>JournaledStep.readText</c>).</summary>
+    private static string? TextIfItCanBeRead(UndoActionStep step, string full)
+    {
+        try { return step.ReadText(full); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>

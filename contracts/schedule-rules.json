@@ -52,8 +52,9 @@
     "couldNotFetch": "The Google Sheet could not be fetched: {reason}. Nothing was read.",
     "couldNotReadFile": "“{name}” could not be opened: {reason}",
     "noStartDatesInCalendar": "There are no events in “{name}” — Plantoir looked for the DTSTART lines a calendar export writes and found none. Nothing was read.",
-    "note": "What a teacher is told when a file or a Google Sheet cannot be read, the same on both platforms. {name} is the file's own name; {reason} is what the system said.",
+    "note": "What a teacher is told when a file or a Google Sheet cannot be read, the same on both platforms. {name} is the file's own name; {reason} is what the system said, and for a sheet that did not answer in time it is timedOut, which is what macOS says there.",
     "sheetIsNotShared": "Google sent back a sign-in page instead of the sheet: that sheet is not shared, so Plantoir cannot read it. In the sheet, choose Share, and under General access pick “Anyone with the link”. Then try again.",
+    "timedOut": "The request timed out",
     "unsupportedFile": "Plantoir cannot read “{name}”. It reads a .csv file with one column of dates, or a .ics calendar export."
   },
   "refusedForms": {

@@ -665,7 +665,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         }
         catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException)
         {
-            throw new AssistRefusal(SectionScheduleSource.CouldNotFetch(error.Message.TrimEnd('.')));
+            throw new AssistRefusal(SectionScheduleSource.CouldNotFetch(error));
         }
     }
 

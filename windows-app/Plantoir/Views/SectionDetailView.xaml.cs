@@ -373,7 +373,8 @@ public sealed partial class SectionDetailView : UserControl
         // it — so Alt is read again there too (MainWindow.Modifier.cs).
         PreviewButton.PointerEntered += (_, _) => _window.ReadTheModifierAgain();
         // #889 offeredWhen: the pointer reaches the button (lane B review, low 2).
-        BrowserButton.PointerEntered += (_, _) => ReadTheOfferAgain();
+        // The frame's, since a greyed button hears no pointer.
+        BrowserFrame.PointerEntered += (_, _) => ReadTheOfferAgain();
         PreviewButton.GotFocus += (_, _) => _window.ReadTheModifierAgain();
         // Anything last night's scheduled deploy found. It ran with the app
         // closed, so this is the first moment there is anywhere to say it.
@@ -862,8 +863,8 @@ public sealed partial class SectionDetailView : UserControl
     /// Gives <paramref name="element"/> its tooltip, only when its words are
     /// not the ones it has. A tooltip given again is a new one: the pointer
     /// resting there is not told it, and one that shows goes. The pointer
-    /// reaching Deploy has the leases looked at (#828), and every look draws
-    /// this page again.
+    /// reaching Deploy has the leases looked at (#828), and reaching Open in
+    /// Browser has its offer read (#889): each draws this page again.
     /// </summary>
     private static void SetTheTip(FrameworkElement element, string? words)
     {
@@ -3598,7 +3599,7 @@ public sealed partial class SectionDetailView : UserControl
                 help = why;
         }
         BrowserButton.IsEnabled = enabled;
-        ToolTipService.SetToolTip(BrowserButton, help);
+        SetTheTip(BrowserFrame, help);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BrowserButton, DeployedFolderWording.MenuItem);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(BrowserButton, help);
         RefreshDeployedFolderNotice();
