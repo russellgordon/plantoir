@@ -10,6 +10,16 @@ import XCTest
 @MainActor
 final class ChangeLeftPartWayTests: XCTestCase {
 
+    // MARK: - Types
+
+    /// Whether the sheet was closed.
+    private final class Closed {
+
+        // MARK: - Stored properties
+
+        var isPressed: Bool = false
+    }
+
     // MARK: - Stored properties
 
     private var roots: [URL] = []
@@ -252,11 +262,150 @@ final class ChangeLeftPartWayTests: XCTestCase {
         XCTAssertNil(banner(of: made))
     }
 
+    // MARK: - Tests: a later change of the same pages
+
+    /// What the teacher does after Not Now is the newer wish, and is never
+    /// taken back: the contract's own cases.
+    func testALaterChangeIsNeverTakenBack() async throws {
+        let block: [String: Any] = try XCTUnwrap(rules()["aLaterChange"] as? [String: Any])
+        let cases: [[String: Any]] = try XCTUnwrap(block["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            UndoJournalLocation.folderOverride = listFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+            let outcome: AssistToolOutcome = await publishTheUnit(made)
+            let left: ChangeLeftPartWay = try XCTUnwrap(outcome.leftPartWay, "\(name): \(outcome.detail)")
+            ChangesLeftPartWay.shared.keepsTryingEvery = .seconds(30)
+            ChangesLeftPartWay.shared.notNow(left)
+            StartOfYearLeftPartWayTests.Door.open()
+
+            let then: [String: [Int]] = try XCTUnwrap(testCase["then"] as? [String: [Int]])
+            for (what, days) in then {
+                var pages: [String] = []
+                for day in days {
+                    pages.append("Unit 1, Day \(day)")
+                }
+                let tool: String = what == "publish" ? "publish_pages" : "unpublish_pages"
+                let later: AssistToolOutcome = await AssistFixture.run(tool, with: ["pages": pages], on: made.runner)
+                XCTAssertNil(later.leftPartWay, name)
+                XCTAssertNil(later.saveStopped, name)
+            }
+            switch testCase["press"] as? String {
+            case "aTry":
+                ChangesLeftPartWay.shared.keepsTryingEvery = .milliseconds(20)
+                ChangesLeftPartWay.shared.notNow(left)
+            case "putEverythingBack":
+                _ = await ChangesLeftPartWay.shared.putEverythingBack(left)
+            case "finish":
+                _ = await ChangesLeftPartWay.shared.finish(left)
+            default:
+                XCTFail("\(name): nothing pressed")
+            }
+            let isGone: Bool = await until { return banner(of: made) == nil }
+            XCTAssertTrue(isGone, "\(name): the banner stays")
+            XCTAssertEqual(try publishedDays(made), testCase["expectPublished"] as? [Int], name)
+            let fold: UndoFold = try UndoJournalLocation.theOneListOfATest().read()
+            XCTAssertTrue(fold.inFlight.isEmpty, "\(name): a step is still in flight")
+            var done: Int = 0
+            for record in fold.stepsOnTheList where record.phase == .done {
+                done += 1
+            }
+            XCTAssertEqual(done, testCase["steps"] as? Int, name)
+            let folder: URL = ClassPages.folderURL(forSection: 1, in: made.course)
+            for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+                XCTAssertFalse(file.contains(UndoSwap.stagedMarker), "\(name): left hidden: \(file)")
+            }
+            ChangesLeftPartWay.shared.forgetAll()
+        }
+        XCTAssertTrue(
+            ActivityTrail.store.activityText(includingPrompts: false).contains("because a later change took its place; it is not judged again")
+        )
+    }
+
+    /// Published again, and stopped part way again: the later one is settled
+    /// first, and then nothing of either is left.
+    func testTwoChangesLeftPartWayAreSettledTheLaterFirst() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let first: ChangeLeftPartWay = try await partWay(made)
+        ChangesLeftPartWay.shared.notNow(first)
+        StartOfYearLeftPartWayTests.Door.open()
+        StartOfYearLeftPartWayTests.Door(["fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true]).shut()
+        let second: ChangeLeftPartWay = try await partWay(made)
+        ChangesLeftPartWay.shared.notNow(second)
+        XCTAssertEqual(try publishedDays(made), [1, 2])
+        StartOfYearLeftPartWayTests.Door.open()
+
+        let tooSoon: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(first)
+        XCTAssertNotNil(tooSoon)
+        XCTAssertEqual(try publishedDays(made), [1, 2])
+        let laterOne: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(second)
+        XCTAssertNil(laterOne)
+        XCTAssertEqual(try publishedDays(made), [1])
+        XCTAssertNotNil(banner(of: made))
+        let earlierOne: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.putEverythingBack(first)
+        XCTAssertNil(earlierOne)
+        XCTAssertEqual(try publishedDays(made), [])
+        XCTAssertNil(banner(of: made))
+    }
+
+    /// Plantoir is gone before any try: the next launch leaves the later
+    /// change alone too.
+    func testARecoveryAtTheNextLaunchLeavesTheLaterChange() async throws {
+        // Recovery settles only a step whose front page it can keep true.
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer { UndoMaintainers.forget("sectionFrontPage") }
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        _ = await publishTheUnit(made)
+        StartOfYearLeftPartWayTests.Door.open()
+        _ = await AssistFixture.run("publish_pages", with: ["pages": ["Unit 1, Day 2"]], on: made.runner)
+        let list: UndoJournal = UndoJournalLocation.theOneListOfATest()
+        let atLaunch: UndoJournal = UndoJournal(folderURL: list.folderURL, processIsAlive: { (_: UndoProcess) -> Bool in false })
+        let root: URL = made.root
+        await UndoRecovery.recoverAndRederive(atLaunch, resolveRoot: { (_: UndoWorkingFolder) -> URL? in root })
+        XCTAssertEqual(try publishedDays(made), [2])
+    }
+
+    /// Another window opening the folder put everything back: Finish has
+    /// nothing to finish, and says that nothing was made.
+    func testFinishAfterItWasPutBackElsewhereSaysSo() async throws {
+        // Recovery settles only a step whose front page it can keep true.
+        UndoMaintainers.registerTheAppsFrontPage()
+        defer { UndoMaintainers.forget("sectionFrontPage") }
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let left: ChangeLeftPartWay = try XCTUnwrap(outcome.leftPartWay, outcome.detail)
+        StartOfYearLeftPartWayTests.Door.open()
+        await UndoRecovery.recoverAndRederive(
+            UndoJournalLocation.theOneListOfATest(), resolveRoot: { (folder: UndoWorkingFolder) -> URL? in UndoReach.root(for: folder) },
+            settlingStepsLeftHere: true
+        )
+        XCTAssertEqual(try publishedDays(made), [])
+        let answered: ChangeLeftPartWay? = await ChangesLeftPartWay.shared.finish(left)
+        let said: StoppedChange = StoppedChange(try XCTUnwrap(answered, "Finish looks as if it worked"))
+        XCTAssertEqual(said.title, "Unit 1 was not published.")
+        XCTAssertEqual(said.paragraphs, ["Nothing was changed."])
+        XCTAssertEqual(said.tryAgainButton, "Try Again")
+        XCTAssertNil(said.leftPartWay)
+    }
+
+    /// Text edited on a page since does not move it to the other row.
+    func testAPageEditedSinceStaysInItsRow() async throws {
+        let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        let left: ChangeLeftPartWay = try XCTUnwrap(outcome.leftPartWay, outcome.detail)
+        let page: URL = AssistFixture.pageURL(of: "Unit 1, Day 1", in: made.course)
+        let text: String = try String(contentsOf: page, encoding: .utf8)
+        try (text + "\nA line more.\n").write(to: page, atomically: true, encoding: .utf8)
+        XCTAssertEqual(left.asItStandsNow().rows, left.rows)
+    }
+
     // MARK: - Tests: the alert
 
-    /// The three buttons and their keys over Publish Pages…; Return
+    /// The three buttons and their keys over Publish Pages…; Finish
     /// finishes, and the sheet goes.
     func testTheAlertHasItsThreeButtons() async throws {
+        let closed: Closed = Closed()
         let made: AssistFixture.Made = try aUnitHalfDone(surface: .menu)
         let outcome: AssistToolOutcome = await publishTheUnit(made)
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
@@ -268,6 +417,7 @@ final class ChangeLeftPartWayTests: XCTestCase {
             pressDefault: {
             },
             cancel: {
+                closed.isPressed = true
             }
         ))
         hosts.append(host)
@@ -297,6 +447,14 @@ final class ChangeLeftPartWayTests: XCTestCase {
         let words: String = StoppedChangeAlertTests.words(in: alert).joined(separator: "|")
         XCTAssertTrue(words.contains("Only some of Unit 1 was published."), words)
         XCTAssertNotNil(AlertIconShownTests.icon(in: alert), "no icon")
+        // Finish pressed: the rest is published, and the sheet is let go.
+        StartOfYearLeftPartWayTests.Door.open()
+        for button in StoppedChangeAlertTests.buttons(in: alert) where button.title == "Finish" {
+            button.performClick(nil)
+        }
+        let isClosed: Bool = await until { return closed.isPressed }
+        XCTAssertTrue(isClosed, "the sheet stays")
+        XCTAssertEqual(try publishedDays(made), [1, 2, 3])
     }
 
     // MARK: - Helpers
@@ -334,12 +492,21 @@ final class ChangeLeftPartWayTests: XCTestCase {
         }
     }
 
+    private func partWay(_ made: AssistFixture.Made) async throws -> ChangeLeftPartWay {
+        let outcome: AssistToolOutcome = await publishTheUnit(made)
+        return try XCTUnwrap(outcome.leftPartWay, outcome.detail)
+    }
+
     private func publishedCount(_ made: AssistFixture.Made) throws -> Int {
-        var published: Int = 0
+        return try publishedDays(made).count
+    }
+
+    private func publishedDays(_ made: AssistFixture.Made) throws -> [Int] {
+        var published: [Int] = []
         for day in 1...3 {
             let page: URL = AssistFixture.pageURL(of: "Unit 1, Day \(day)", in: made.course)
             if try String(contentsOf: page, encoding: .utf8).contains("publish: true") {
-                published += 1
+                published.append(day)
             }
         }
         return published

@@ -181,7 +181,7 @@ nonisolated enum UndoRestoreSetAside {
                 replacedFiles = swap()
             }
             if replacedFiles {
-                UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false)
+                UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false, reason)
             }
         }
         return setAside
@@ -218,7 +218,7 @@ nonisolated enum UndoRestoreSetAside {
                 )
             }
         } catch {
-            UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false)
+            UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false, reason)
         }
     }
 
@@ -242,7 +242,7 @@ nonisolated enum UndoRestoreSetAside {
                 course: course, writer: writer, except: ownStep
             )
         } catch {
-            UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false)
+            UndoTrailHook.setAsideByARestoreLine?(course, nil, .begin, 0, 0, false, reason)
         }
     }
 
@@ -284,47 +284,66 @@ nonisolated enum UndoRestoreSetAside {
             if let ownStep, record.step.seq == ownStep {
                 continue
             }
-            guard let ended = UndoRecovery.endedPhase(of: record) else {
-                continue
+            if try setAside(record, inside: replaced, because: reason, root: root, course: course, writer: writer) {
+                touched.append(record.step.seq)
             }
-            let split: (inside: [String], outside: [String]) = pathsInside(record.step, replaced: replaced)
-            var newlyInside: [String] = []
-            for path in split.inside where !record.setAsidePaths.contains(path) {
-                newlyInside.append(path)
-            }
-            if newlyInside.isEmpty {
-                continue
-            }
-            var stillJudged: [String] = []
-            for path in split.outside where !record.setAsidePaths.contains(path) {
-                stillJudged.append(path)
-            }
-            let paths: [String] = pathsNamed(by: record.step)
-            if stillJudged.isEmpty {
-                try writer.append(
-                    UndoEventLine(seq: record.step.seq, event: .interrupted, phase: ended, reason: reason, paths: paths)
-                )
-            } else {
-                try writer.append(
-                    UndoEventLine(seq: record.step.seq, event: .filesReplacedByARestore, reason: reason, paths: newlyInside)
-                )
-            }
-            touched.append(record.step.seq)
-            // The ops set aside now: none naming a file still judged
-            // or one an earlier restore set aside.
-            var notNow: [String] = stillJudged
-            for path in record.setAsidePaths where !notNow.contains(path) {
-                notNow.append(path)
-            }
-            let theOpsSetAside: UndoStep = stepWithout(notNow, record.step)
-            _ = UndoRecovery.tidyStagedFiles(of: theOpsSetAside, root: root, keepingOnlyCopies: true)
-            if stillJudged.isEmpty {
-                UndoRefusedSwaps.forget(UndoRefusedSwaps.key(for: record, in: writer.journal))
-            }
-            UndoTrailHook.setAsideByARestoreLine?(
-                record.step.course ?? course, record.step.section, ended, newlyInside.count, stillJudged.count, true
-            )
         }
         return touched
+    }
+
+    /// The same for one step in flight, whatever took its files' place:
+    /// `because` is the reason word on the line. False when it names no file
+    /// newly inside `replaced`.
+    static func setAside(
+        _ record: UndoStepRecord,
+        inside replaced: [String],
+        because: String,
+        root: URL,
+        course: String,
+        writer: UndoJournalWriter
+    ) throws -> Bool {
+        guard let ended = UndoRecovery.endedPhase(of: record) else {
+            return false
+        }
+        let split: (inside: [String], outside: [String]) = pathsInside(record.step, replaced: replaced)
+        var newlyInside: [String] = []
+        for path in split.inside where !record.setAsidePaths.contains(path) {
+            newlyInside.append(path)
+        }
+        if newlyInside.isEmpty {
+            return false
+        }
+        var stillJudged: [String] = []
+        for path in split.outside where !record.setAsidePaths.contains(path) {
+            stillJudged.append(path)
+        }
+        let paths: [String] = pathsNamed(by: record.step)
+        if stillJudged.isEmpty {
+            try writer.append(
+                UndoEventLine(seq: record.step.seq, event: .interrupted, phase: ended, reason: because, paths: paths)
+            )
+        } else {
+            try writer.append(
+                UndoEventLine(seq: record.step.seq, event: .filesReplacedByARestore, reason: because, paths: newlyInside)
+            )
+        }
+        // The ops set aside now: none naming a file still judged
+        // or one set aside earlier.
+        var notNow: [String] = stillJudged
+        for path in record.setAsidePaths where !notNow.contains(path) {
+            notNow.append(path)
+        }
+        let theOpsSetAside: UndoStep = stepWithout(notNow, record.step)
+        if because == UndoLaterChange.reason {
+            UndoLaterChange.tidyWhatOnlyDiffersByALine(of: theOpsSetAside, root: root, journal: writer.journal)
+        }
+        _ = UndoRecovery.tidyStagedFiles(of: theOpsSetAside, root: root, keepingOnlyCopies: true)
+        if stillJudged.isEmpty {
+            UndoRefusedSwaps.forget(UndoRefusedSwaps.key(for: record, in: writer.journal))
+        }
+        UndoTrailHook.setAsideByARestoreLine?(
+            record.step.course ?? course, record.step.section, ended, newlyInside.count, stillJudged.count, true, because
+        )
+        return true
     }
 }

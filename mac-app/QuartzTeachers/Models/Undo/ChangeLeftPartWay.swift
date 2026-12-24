@@ -58,10 +58,20 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     /// start once the teacher has answered.
     var previewWasStopped: Bool = false
 
+    /// Finish found every page put back already, by another window opening the
+    /// working folder say: nothing was made, and nothing is left to finish.
+    var wasPutBackElsewhere: Bool = false
+
     // MARK: - Computed properties
 
     var id: String {
         return left.key
+    }
+
+    /// What is true once `wasPutBackElsewhere`: the ordinary stop, whose Try
+    /// Again makes the change from the start.
+    var notMade: SaveThatStopped {
+        return SaveThatStopped(title: change.title(noun: .class), row: nil)
     }
 
     /// What the alert says under the title, a paragraph each.
@@ -105,13 +115,27 @@ nonisolated struct ChangeLeftPartWay: Equatable, Sendable, Identifiable {
     /// or is one of a change with no words of its own here.
     @MainActor
     static func from(_ error: Error, change: SaveThatStopped.Change, course: Course, section: Int) -> ChangeLeftPartWay? {
-        guard case JournaledStepError.leftPartWay = error,
+        // The step this very error is about: an earlier one of the section may
+        // still stand on its banner.
+        guard case JournaledStepError.leftPartWay(_, _, let keptOriginals) = error,
               let left = UndoLeftPartWay.newest(
                   course: course.code, section: section, inWorkingFolderAt: course.workingFolderURL
-              ) else {
+              ), left.keptOriginals == keptOriginals else {
             return nil
         }
         return ChangeLeftPartWay(change, left: left, standing: left.standingAtTheStop)
+    }
+
+    /// Whether `error` says that some of the change was, or may have been,
+    /// made: "Nothing was changed." is never said for it, even when the step
+    /// cannot be found again to be put right (`from` nil).
+    static func isSomeOfItMade(_ error: Error) -> Bool {
+        switch error {
+        case JournaledStepError.leftPartWay, JournaledStepError.couldNotFinish:
+            return true
+        default:
+            return false
+        }
     }
 
     /// The same change with its rows as the pages are now.
@@ -310,6 +334,14 @@ final class ChangesLeftPartWay {
         change.left.forget()
         forget(change.id)
         await showTheSectionAsItIsNow(change)
+        if wish == .everythingMade {
+            let standing: UndoLeftPartWay.Standing = change.left.standingNow()
+            if standing.done.isEmpty && !standing.stillToDo.isEmpty {
+                var nothingMade: ChangeLeftPartWay = change
+                nothingMade.wasPutBackElsewhere = true
+                return nothingMade
+            }
+        }
         return nil
     }
 

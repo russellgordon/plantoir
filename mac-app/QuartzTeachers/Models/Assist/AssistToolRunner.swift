@@ -3466,7 +3466,7 @@ final class AssistToolRunner {
         }
 
         let previewCanBeRebuilt: Bool = whatBlocksABuild(of: course) == nil
-        _ = await stopThePreviewBeforeWriting(for: course, sectionNumber: sectionNumber)
+        let previewWasStopped: Bool = await stopThePreviewBeforeWriting(for: course, sectionNumber: sectionNumber)
 
         let change: AssistChange
         var leftAlone: [String] = []
@@ -3478,7 +3478,8 @@ final class AssistToolRunner {
             leftAlone = applied.leftAlone
         } catch {
             let asked: SaveThatStopped.Change = .madeReady(course: course.displayCode, section: sectionNumber)
-            if let left = ChangeLeftPartWay.from(error, change: asked, course: course, section: sectionNumber) {
+            if var left = ChangeLeftPartWay.from(error, change: asked, course: course, section: sectionNumber) {
+                left.previewWasStopped = previewWasStopped
                 ActivityTrail.note(
                     .startOfTheYearNotDone, ActivityTrail.startOfYearStoppedPartWayLine(
                         source: source, backupFileName: backupURL.lastPathComponent
@@ -3487,6 +3488,17 @@ final class AssistToolRunner {
                 )
                 _ = saidOnTheBannerFromTheAssistant(left)
                 return (AssistToolOutcome.refused(left.asSentences), false)
+            }
+            if ChangeLeftPartWay.isSomeOfItMade(error) {
+                ActivityTrail.note(
+                    .startOfTheYearNotDone, ActivityTrail.startOfYearStoppedPartWayLine(
+                        source: source, backupFileName: backupURL.lastPathComponent
+                    ),
+                    course: course.code, section: sectionNumber
+                )
+                return (AssistToolOutcome.refused(ChangeLeftPartWay.Wording.onlyPartlyReady(
+                    course: course.displayCode, section: String(sectionNumber)
+                )), false)
             }
             ActivityTrail.note(
                 .startOfTheYearNotDone,

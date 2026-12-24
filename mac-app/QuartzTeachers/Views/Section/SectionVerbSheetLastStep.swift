@@ -111,6 +111,9 @@ extension SectionVerbSheetModel {
             return true
         }
         stoppedChange = StoppedChange(stillLeft)
+        if stillLeft.wasPutBackElsewhere {
+            saveStopped = stillLeft.notMade
+        }
         stage = stageLastRead
         return false
     }

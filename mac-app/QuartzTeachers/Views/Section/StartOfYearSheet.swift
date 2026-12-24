@@ -201,7 +201,7 @@ final class StartOfYearSheetModel {
     }
 
     private func say(_ left: ChangeLeftPartWay, over plan: StartOfYearPlan) {
-        stage = .leftPartWay(left, plan)
+        stage = left.wasPutBackElsewhere ? .saveStopped(left.notMade, plan) : .leftPartWay(left, plan)
         stoppedChange = StoppedChange(left)
     }
 

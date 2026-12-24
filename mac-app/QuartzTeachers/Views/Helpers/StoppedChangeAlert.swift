@@ -38,6 +38,14 @@ struct StoppedChange: Identifiable, Equatable {
 
     /// Only some of the change was made, and it could not be put back.
     init(_ change: ChangeLeftPartWay) {
+        if change.wasPutBackElsewhere {
+            self.init(change.notMade)
+            return
+        }
+        self.init(leftPartWay: change)
+    }
+
+    private init(leftPartWay change: ChangeLeftPartWay) {
         title = change.title
         paragraphs = change.paragraphsUnderTheTitle
         leaveButton = ChangeLeftPartWay.Wording.notNowButton

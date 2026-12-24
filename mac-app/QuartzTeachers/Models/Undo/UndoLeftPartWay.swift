@@ -42,7 +42,7 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
     private let changes: [UndoFileChange]
 
     /// The hidden names of what could not be put back.
-    private let keptOriginals: [String]
+    let keptOriginals: [String]
 
     /// The last one left in each section, for whoever says it to the teacher:
     /// the error a step throws carries no list to put it back from.
@@ -112,8 +112,13 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
     func settle(_ wish: UndoSettleWish) -> Bool {
         do {
             return try journal.withLock(waitingAtMost: UndoSwitch.finishWaitSeconds) { writer -> Bool in
+                UndoLaterChange.setAsideWhatLaterStepsWrote(writer, resolveRoot: UndoReach.root)
                 guard let record = UndoStoppedStep.inFlightRecord(seq, writer) else {
+                    UndoStepsLeftHere.keepOnlyThoseStillInFlight(writer)
                     return true
+                }
+                if UndoLaterChange.isUnderWay(over: record, writer) {
+                    return false
                 }
                 var folder: URL? = UndoCheck.root(of: record.step, resolveRoot: UndoReach.root)
                 if isOnAListOfItsOwn {
@@ -197,18 +202,21 @@ nonisolated struct UndoLeftPartWay: Equatable, Sendable {
 
     // MARK: - Functions: reading the pages
 
-    /// A file that holds what the step wrote is done. One that cannot be read
-    /// just now, its drive gone, is done when it is one of those that could
-    /// not be put back.
+    /// A file that holds what the step wrote is done, judged as recovery
+    /// judges it (`UndoCheck.state`): text edited elsewhere on the page since
+    /// does not count. One that cannot be read just now, its drive gone, is
+    /// done when it is one of those that could not be put back.
     private static func standing(of changes: [UndoFileChange], keptOriginals: [String], root: URL) -> Standing {
         var standing: Standing = Standing()
         for change in changes {
-            let now: Data? = UndoItem.read(at: UndoPlacePath.url(root: root, relative: change.relativePath)).data
-            let isDone: Bool
-            if let now {
-                isDone = now == change.after
-            } else {
+            let now: UndoItem = UndoItem.read(at: UndoPlacePath.url(root: root, relative: change.relativePath))
+            var isDone: Bool = true
+            if now.data == nil {
                 isDone = !hiddenNames(keptOriginals, of: change).isEmpty
+            } else {
+                for op in JournaledWrite.ops(for: change) where UndoCheck.state(of: op, in: now) != .after {
+                    isDone = false
+                }
             }
             if isDone {
                 standing.done.append(change.relativePath)

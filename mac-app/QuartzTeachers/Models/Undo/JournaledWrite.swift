@@ -1656,7 +1656,9 @@ nonisolated enum UndoTrailHook {
     /// restored files against it. The course and section, which work had
     /// stopped, how many files the step names, and whether the list could
     /// be reached at all (`closed` false: nothing was closed).
-    static let setAsideByARestoreLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool) -> Void)?> = UndoSeam(nil)
+    /// `reason` is the line's own: a later change of the same files sets them
+    /// aside too (#1068, `UndoLaterChange`).
+    static let setAsideByARestoreLineSeam: UndoSeam<(@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool, _ reason: String) -> Void)?> = UndoSeam(nil)
 
     /// `course restore kept files` for an Undo or Redo of a restore (#899
     /// u7-5b, the review of u7-5a, L1): what it kept in Backups, a path
@@ -1760,7 +1762,7 @@ nonisolated enum UndoTrailHook {
     }
 
     /// `setAsideByARestoreLineSeam`'s value, read and written under its lock.
-    static var setAsideByARestoreLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool) -> Void)? {
+    static var setAsideByARestoreLine: (@Sendable (_ course: String, _ section: Int?, _ phase: UndoPhase, _ files: Int, _ stillJudged: Int, _ closed: Bool, _ reason: String) -> Void)? {
         get {
             return setAsideByARestoreLineSeam.value
         }

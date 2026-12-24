@@ -76,6 +76,7 @@ nonisolated enum UndoRecovery {
         writer.recoveredInThisHold = true
         var results: [UndoRecoveryResult] = []
         let now: Date = writer.journal.now()
+        UndoLaterChange.setAsideWhatLaterStepsWrote(writer, resolveRoot: resolveRoot)
         // A folder held by a zip (#899 u7-2), unzipped beside its place by an
         // Undo or a Redo killed before its rename: the unzip folder goes,
         // the place is never touched. Never one a live process
@@ -1416,7 +1417,7 @@ nonisolated enum UndoRecovery {
             }
         }
         if !setAside.isEmpty {
-            events = closingWithFilesSetAside(events, phase: phase, setAside: setAside)
+            events = closingWithFilesSetAside(events, phase: phase, setAside: setAside, because: record.setAsideReason)
         }
         if !UndoRecovery.write(events, step: step, writer) {
             return nil
@@ -1497,11 +1498,13 @@ nonisolated enum UndoRecovery {
     /// A step with files a restore set aside never goes back on the list,
     /// and never stays where it began: its other files settled (made,
     /// nothing taken effect, or put back), it is closed `interrupted`,
-    /// reason `setAsideByARestore`, naming the files set aside (partly
+    /// reason `setAsideByARestore` (or a later change's), naming the files set aside (partly
     /// applied or unknown, off the list), with no clearing, as a step
     /// wholly set aside is. Any other closing (changed by hand, could not
     /// put back) is kept as it is, its clearing with it.
-    static func closingWithFilesSetAside(_ events: [UndoEventLine], phase: UndoPhase, setAside: [String]) -> [UndoEventLine] {
+    static func closingWithFilesSetAside(
+        _ events: [UndoEventLine], phase: UndoPhase, setAside: [String], because: String
+    ) -> [UndoEventLine] {
         var result: [UndoEventLine] = []
         for event in events {
             let settles: Bool = event.event == UndoEventKind.applied.rawValue
@@ -1511,7 +1514,7 @@ nonisolated enum UndoRecovery {
                 || event.event == UndoEventKind.rolledBack.rawValue
             if settles {
                 result.append(UndoEventLine(
-                    seq: event.seq, event: .interrupted, phase: phase, reason: UndoRestoreSetAside.reason, paths: setAside
+                    seq: event.seq, event: .interrupted, phase: phase, reason: because, paths: setAside
                 ))
             } else {
                 result.append(event)

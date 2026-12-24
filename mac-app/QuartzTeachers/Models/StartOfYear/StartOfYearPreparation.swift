@@ -202,10 +202,22 @@ enum StartOfYearPreparation {
                 left.previewWasStopped = wasRunning
                 return .leftPartWay(left, copy: backupURL)
             }
-            noteNotDone("writeFailed", course: course, section: sectionNumber)
             if wasRunning, let controller {
                 controller.startPreview()
             }
+            if ChangeLeftPartWay.isSomeOfItMade(error) {
+                // The list could not be read again, so there is nothing to
+                // put it right from here: only the fact.
+                ActivityTrail.note(
+                    .startOfTheYearNotDone,
+                    ActivityTrail.startOfYearStoppedPartWayLine(source: "app", backupFileName: backupURL.lastPathComponent),
+                    course: course.code, section: sectionNumber
+                )
+                return .refused(ChangeLeftPartWay.Wording.onlyPartlyReady(
+                    course: course.displayCode, section: String(sectionNumber)
+                ))
+            }
+            noteNotDone("writeFailed", course: course, section: sectionNumber)
             if let stopped = SaveThatStopped.from(
                 error, change: asked,
                 course: course.displayCode, workingFolder: workspaceURL

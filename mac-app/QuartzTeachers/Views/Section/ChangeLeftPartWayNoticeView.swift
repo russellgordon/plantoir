@@ -33,7 +33,7 @@ struct ChangeLeftPartWayNoticeView: View {
                 Button(ChangeLeftPartWay.Wording.finishButton) {
                     finish()
                 }
-                .disabled(!canPress)
+                .prominentButton(isEnabled: canPress)
                 .accessibilityIdentifier("changeLeftPartWayFinish")
             }
             .padding(.horizontal, 12)
