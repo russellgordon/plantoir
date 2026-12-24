@@ -490,7 +490,7 @@ final class ReferenceReplacerTests: XCTestCase {
             try ReferenceReplacerTests.replacingRules()["sequence"] as? [String: Any]
         )
         let cases: [[String: Any]] = try XCTUnwrap(rules["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 14, "The contract's cases did not load.")
+        XCTAssertGreaterThanOrEqual(cases.count, 17, "The contract's cases did not load.")
         for testCase in cases {
             try await run(sequenceCase: testCase)
         }
@@ -501,6 +501,7 @@ final class ReferenceReplacerTests: XCTestCase {
         let name: String = try XCTUnwrap(testCase["name"] as? String)
         let expect: [String: Any] = try XCTUnwrap(testCase["expect"] as? [String: Any])
         let failAt: String? = testCase["failAt"] as? String
+        let diskIsFull: Bool = testCase["diskIsFull"] as? Bool ?? false
         let openFile: String? = testCase["openFile"] as? String
         let busy: String? = testCase["busy"] as? String
         let obsidian: String? = testCase["obsidian"] as? String
@@ -549,7 +550,7 @@ final class ReferenceReplacerTests: XCTestCase {
             recorder.occasions.append(occasion)
             if failAt == "backUp" {
                 recorder.steps.append("backUp:fails")
-                throw NSError(domain: "test", code: 28, userInfo: [NSLocalizedDescriptionKey: "The disk is full."])
+                throw SharedMediaStore.problem(ofSystemError: diskIsFull ? ENOSPC : EIO)
             }
             recorder.steps.append("backUp")
             let made: URL = try await CourseArchiver.backUpCourse(
@@ -574,9 +575,17 @@ final class ReferenceReplacerTests: XCTestCase {
         world.swap = { step in
             if failAt == "replaceAsOneStep" {
                 recorder.steps.append("replaceAsOneStep:fails")
+                if diskIsFull {
+                    throw JournaledStepError.refused(.couldNotWrite(path: "ICS3U-2025", diskIsFull: true), fileName: "ICS3U-2025")
+                }
                 throw JournaledStepError.refused(.cannotTellNow(path: "ICS3U-2025"), fileName: "ICS3U-2025")
             }
-            if failAt == "takeInNew" {
+            if failAt == "takeInNew" && diskIsFull {
+                let staged: String = staging.lastPathComponent
+                UndoKillPoints.exclusiveRenameFails = { (from: String, _: String) in
+                    return (from as NSString).lastPathComponent == staged ? ENOSPC : nil
+                }
+            } else if failAt == "takeInNew" {
                 // The new course's take-in, the swap's second change.
                 UndoKillPoints.fileInUseAtSwap = { index in
                     return index == 1
@@ -589,6 +598,7 @@ final class ReferenceReplacerTests: XCTestCase {
             }
             defer {
                 UndoKillPoints.fileInUseAtSwap = nil
+                UndoKillPoints.exclusiveRenameFails = nil
             }
             do {
                 try step.make()
@@ -635,6 +645,8 @@ final class ReferenceReplacerTests: XCTestCase {
             )
         } catch let problem as ReferenceReplacer.Problem {
             said = problem.wordingKey
+            // Why, carried beside the sentence (ruling 221.11).
+            XCTAssertEqual(FullDisk.isTheReason(for: problem), diskIsFull, "\(name): whether the disk was full")
             if let openFile {
                 XCTAssertEqual(
                     problem.localizedDescription,

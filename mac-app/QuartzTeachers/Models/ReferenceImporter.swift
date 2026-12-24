@@ -62,6 +62,12 @@ enum ReferenceImporter {
         case importedWithSomethingMissing(ReferenceCopier.Made, sharedPagesMissing: Bool, leftOut: [String])
         case notImported(course: String, reason: String)
 
+        /// The teacher answered Replace and the disk filled, wherever in the
+        /// replace: the course already there is as it was. Its own case
+        /// because it has a message of its own in place of the finished sheet
+        /// (`whenTheDiskFills.withReplace`, ruling 221.11, #595).
+        case notReplacedTheDiskIsFull(course: String)
+
         /// The teacher stopped it. Always last, and everything before it in
         /// the list really is on the shelf.
         case stopped
@@ -235,7 +241,9 @@ enum ReferenceImporter {
             case .couldNotStart(let systemReason, let diskIsFull):
                 let reason: String = ReferenceImporter.reasonNotStarted(systemReason, diskIsFull: diskIsFull)
                 ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: reason)
-                outcomes.append(.notImported(course: displayCode, reason: reason))
+                outcomes.append(ReferenceImporter.outcomeNotImported(
+                    course: displayCode, reason: reason, diskIsFull: diskIsFull, replacing: replacing != nil
+                ))
                 continue
             }
             // Given back however this course ends — imported, failed or
@@ -373,16 +381,29 @@ enum ReferenceImporter {
                     stagingURL, course: displayCode, broughtInFrom: sourceFolderURL
                 )
                 let reason: String = ReferenceImporter.reasonNotImported(error)
+                let diskIsFull: Bool = FullDisk.isTheReason(for: error)
                 var reasonForTheTrail: String = reason
-                if !FullDisk.isTheReason(for: error) {
+                if !diskIsFull {
                     reasonForTheTrail = ReferenceReplacer.sentenceForTheTrail(error)
                 }
                 ReferenceImporter.noteNotImported(displayCode, from: sourceFolderURL, because: reasonForTheTrail)
-                outcomes.append(.notImported(course: displayCode, reason: reason))
+                outcomes.append(ReferenceImporter.outcomeNotImported(
+                    course: displayCode, reason: reason, diskIsFull: diskIsFull, replacing: replacing != nil
+                ))
             }
         }
 
         return outcomes
+    }
+
+    /// What the sheet is told of a course that stopped part of the way: a
+    /// full disk is its own outcome when the teacher answered Replace, and
+    /// only then.
+    static func outcomeNotImported(course: String, reason: String, diskIsFull: Bool, replacing: Bool) -> Outcome {
+        if replacing && diskIsFull {
+            return .notReplacedTheDiskIsFull(course: course)
+        }
+        return .notImported(course: course, reason: reason)
     }
 
     /// Why a course whose import failed part of the way was not imported, as

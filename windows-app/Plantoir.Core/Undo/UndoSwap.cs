@@ -139,6 +139,9 @@ internal sealed class UndoSeams
     /// <summary>Called with the two full paths of every rename the swap makes, before it is tried (a test counts a capitalisation-only rename's renames, #899 W8-5).</summary>
     internal Action<string, string>? EachRename { get; init; }
 
+    /// <summary>Told the two full paths of each rename the swap makes: an error number is that rename's answer and nothing is moved, null lets it go ahead (the mac's exclusiveRenameFails; a full disk, #595).</summary>
+    internal Func<string, string, int?>? RenameAnswers { get; init; }
+
     /// <summary>The POSIX-semantics rename answers "not supported" (87), as on a network share, so every swap takes the fallback (M5).</summary>
     internal bool PosixRenameIsNotSupported { get; init; }
 
@@ -845,6 +848,8 @@ internal static class UndoSwap
                 if (aside is null)
                 {
                     if (everyNameTaken) return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { EveryKeptNameTaken = true };
+                    // A disk with no room for the rename is not a file in use (#595; the mac says so too).
+                    if (Models.ReferenceImport.IsAFullDisk(failure)) return new UndoRefusal(UndoRefusalKind.CouldNotWrite, target.RelativePath) { DiskIsFull = true };
                     return UndoAsMade.IsStillToTakeOut(take, UndoTreeReading.Read(target.FullPath, takenOutBy), target.FullPath, takenOutBy)
                         ? new UndoRefusal(UndoRefusalKind.FileIsInUse, target.RelativePath)
                         : new UndoRefusal(UndoRefusalKind.ChangedSince, target.RelativePath);
@@ -1476,7 +1481,7 @@ internal static class UndoSwap
         seams?.EachRename?.Invoke(from, onto);
         for (int attempt = 0; attempt < RenameTries; attempt++)
         {
-            error = Rename(from, onto, replace, seams);
+            error = seams?.RenameAnswers?.Invoke(from, onto) ?? Rename(from, onto, replace, seams);
             if (error == 0) return 0;
             if (error is not (5 or 32 or 33)) return error;
             if (error == 5 && Classify(5, onto) == UndoRefusalKind.CouldNotWrite) return error;

@@ -169,6 +169,9 @@ public sealed partial class SharedMediaStore
         }
     }
 
+    /// <summary>The error kept as the cause when the disk was full, which a replace that stopped for it has its own message for (#595); null for any other, whose words alone are carried, as before.</summary>
+    private static Exception? OnlyAFullDisk(Exception error) => Models.ReferenceImport.TheDiskIsFull(error) ? error : null;
+
     /// <summary><c>backup could not be saved</c>: the course in front, the real zip name, the system's or a program's words.</summary>
     private static void NoteCouldNotBeSaved(string courseCode, string zipName, string words)
     {
@@ -370,7 +373,7 @@ public sealed partial class SharedMediaStore
             {
                 throw SharedMediaProblem.MediaUnreadable(RestoreWholeCourseWording.PathInsideMedia(pathForWords));
             }
-            throw SharedMediaProblem.CouldNotSave(error.Message);
+            throw SharedMediaProblem.CouldNotSave(error.Message, OnlyAFullDisk(error));
         }
         if (!matched)
         {
@@ -472,7 +475,7 @@ public sealed partial class SharedMediaStore
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             SharedMediaFiles.Remove(temporary);
-            throw SharedMediaProblem.CouldNotSave(error.Message);
+            throw SharedMediaProblem.CouldNotSave(error.Message, OnlyAFullDisk(error));
         }
     }
 }
