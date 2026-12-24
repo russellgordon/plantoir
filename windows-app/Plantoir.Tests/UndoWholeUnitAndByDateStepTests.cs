@@ -228,7 +228,14 @@ public sealed class UndoWholeUnitAndByDateStepTests : IDisposable
 
         Assert.True(File.Exists(IndexPath), "undo deleted the section's front page");
         Assert.Equal(indexBefore, File.ReadAllText(IndexPath));
-        Assert.Equal("Nothing was changed: “index.md” could not be read just now.", refused?.Message);
+        // The contract's sentence, the front page by its own name (#1068, rulings 127, 129 and 132).
+        JsonNode wording = ContractLoader.LoadJson("shared-rules.json")["undo"]!["savesOfSeveralPages"]!["wording"]!;
+        string said = wording["asSentences"]!.ToString()
+            .Replace("{title}", wording["onePublished"]!.ToString().Replace("{what}", "Unit 2, Day 2"))
+            .Replace("{nothingChanged}", wording["nothingChanged"]!.ToString())
+            .Replace("{label}", wording["couldNotBeSaved"]!.ToString())
+            .Replace("{value}", wording["frontPage"]!.ToString());
+        Assert.Equal(said, refused?.Message);
         Assert.Equal(HeldFiles.Pauses, pauses);
         Assert.Contains("publish: false", File.ReadAllText(PagePath("Unit 2, Day 2")));
         Assert.Single(history.Entries);
