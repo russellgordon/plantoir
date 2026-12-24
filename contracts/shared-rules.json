@@ -46121,6 +46121,26 @@
         }
       },
       {
+        "name": "a picture's width in the form with a description (#1140)",
+        "page": "![A plant cell|400](Media/cell-diagram.png)",
+        "expect": {
+          "picture": true,
+          "note": false,
+          "width": "400",
+          "alt": "A plant cell"
+        }
+      },
+      {
+        "name": "the same width in Obsidian's own form",
+        "page": "![[cell-diagram.png|A plant cell|400]]",
+        "expect": {
+          "picture": true,
+          "note": false,
+          "width": "400",
+          "alt": "A plant cell"
+        }
+      },
+      {
         "name": "a link without ! is a link, not a player",
         "page": "[Watch the video](https://vimeo.com/76979871)",
         "expect": {
@@ -46247,7 +46267,7 @@
         }
       }
     ],
-    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whether notAVideo was printed); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
+    "casesRule": "Each page is read by the site's own Markdown reader (remark-parse with GitHub's extensions), turned to HTML as Quartz does (remark-rehype, allowDangerousHtml), then through PlantoirVideo and OFM's html plugins in the order the build wires them, by scripts/check_video_rules_against_the_site.py in the image. `player` is the one iframe the page holds; `picture` an img still there (`note`: whether notAVideo was printed; `width` and `alt`, where a case gives them: the width typed after the bar and the description without it, #1140); `link` an <a> and no iframe; `unchanged` the pasted code found in the HTML byte for byte.",
     "knownLimits": [
       "A school network that allows youtube.com and blocks youtube-nocookie.com stops every YouTube video at school while the teacher's preview at home still plays (Google: network administrators must add youtube-nocookie.com to the allowlist, support.google.com/youtube/answer/171780).",
       "Obsidian shows the Vimeo picture form as a player only with a community add-on (Simple Vimeo); without it the line looks like a picture that does not load. The class site is unaffected.",

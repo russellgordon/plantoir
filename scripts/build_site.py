@@ -8076,6 +8076,39 @@ def patch_video_embed_size(ofm_ts_path: Path) -> bool:
         "a video of the teacher's own keeps the full width whatever size is typed")
 
 
+PICTURE_EMBED_SIZE_MARKER = "PLANTOIR-PICTURE-SIZE"
+
+
+def patch_picture_embed_size(ofm_ts_path: Path) -> bool:
+    """
+    #1140: `![words|400](Media/picture.png)` draws the picture 400 px wide,
+    and `|400x300` sets both, as `![[picture.png|400]]` does. Quartz reads a
+    size in its own form only: here it kept the bar and the number as part of
+    the picture's description. The size is read by the video's expression
+    (`patch_video_embed_size`) and handed on exactly as Quartz hands on the
+    other form's, "auto" for a height nobody typed, so everything after this
+    step treats the two alike. A picture with no size is left untouched, and
+    so is one from Quartz's own form, which has no `alt` of its own here.
+    """
+    return _replace_in_quartz_file(
+        ofm_ts_path, PICTURE_EMBED_SIZE_MARKER,
+        (('            visit(tree, "image", (node, index, parent) => {\n',
+          f'''            visit(tree, "image", (node, index, parent) => {{
+              // {PICTURE_EMBED_SIZE_MARKER} (#1140): ![words|400](picture.png), as ![[picture.png|400]].
+'''
+          r'''              if (!videoExtensionRegex.test(node.url)) {
+                const words = node.alt ?? ""
+                const typed = /(?:^|\|)\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/.exec(words)
+                if (typed?.groups) {
+                  const { width, height = "auto" } = typed.groups
+                  node.alt = words.slice(0, typed.index).trim()
+                  node.data = { ...node.data, hProperties: { width, height, alt: node.alt } }
+                }
+              }
+'''),),
+        "a picture written ![words|400](Media/picture.png) keeps its own width whatever size is typed")
+
+
 YOUTUBE_ADDRESSES_MARKER = "PLANTOIR-YOUTUBE-ADDRESSES"
 
 
@@ -11742,6 +11775,8 @@ def build_section_site(
     patch_embedded_list_indent(output_dir / "quartz" / "styles" / "base.scss")
     # #1081 and #1128, ALWAYS: a video's size after the bar, as a picture's.
     patch_video_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
+    # #1140, ALWAYS: a picture's size too, in the form that carries a description.
+    patch_picture_embed_size(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
     # #940, ALWAYS: only an address of YouTube's own is a YouTube video.
     patch_youtube_addresses(output_dir / "quartz" / "plugins" / "transformers" / "ofm.ts")
     # #703, ALWAYS: the preview server's watcher reads Windows' paths.

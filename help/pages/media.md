@@ -44,7 +44,7 @@ alt: A page in Obsidian showing a picture that is kept in the Media folder, with
 - `![[clip.mp4]]` shows a video file of your own.
 - `![[clip.mp4|400]]` shows the video at a width, here 400 points.
 
-The description is for students who cannot see the picture.
+The description is for students who cannot see the picture. A width works in the form with a description too, for a picture or a video: `![description|300](Media/name.png)`.
 
 ## What to know about the Media folder
 
