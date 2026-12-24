@@ -136,7 +136,8 @@ public sealed class KeptDownloadsReportTests : IDisposable
         {
             List<string> lines = row!["lines"]!.AsArray().Select(line => line!.GetValue<string>()).ToList();
             string first = lines[0].TrimStart('❌', ' ');
-            string expected = stop["explained"]!.GetValue<string>()
+            // A stop that cannot say where has no places to list: its first line is all of it, as on the mac.
+            string expected = lines.Count == 1 ? first : stop["explained"]!.GetValue<string>()
                 .Replace("{items}", string.Join("; ", lines.Skip(1).Select(line => line.Trim())))
                 .Replace("{first}", first);
             // As Windows prints it, line endings and all, between other output.

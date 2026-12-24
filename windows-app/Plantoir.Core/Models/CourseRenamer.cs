@@ -343,6 +343,11 @@ public static class CourseRenamer
                 throw new InvalidOperationException(RefusedForAnotherChange.Said(
                     RefusedForAnotherChange.RenameCourse(previousCode, another.ListIsBusy)), another);
             }
+            catch (UndoStepStoppedByATestException)
+            {
+                // A test's stop is a process that died there: no sentence is made of it.
+                throw;
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
                 throw new InvalidOperationException($"The course's folder could not be renamed: {ex.Message}", ex);
