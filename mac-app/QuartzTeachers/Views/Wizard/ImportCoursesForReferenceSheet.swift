@@ -139,6 +139,12 @@ struct ImportCoursesForReferenceSheet: View {
     @State var nameIsTaken: ReferenceReplacer.NameIsTaken?
     @State var replacedNote: String?
 
+    /// The course whose replace stopped because the disk filled, and whether
+    /// the message that says so is up (ruling 221.11, #595). Two values, so
+    /// the title keeps its words while the message goes away.
+    @State var courseNotReplaced: String = ""
+    @State var saysTheDiskIsFull: Bool = false
+
     /// Why the course already there was not replaced (it is previewing, or
     /// open in Obsidian), said beside the row. Import stays live: pressing it
     /// asks again.
@@ -345,6 +351,15 @@ struct ImportCoursesForReferenceSheet: View {
         .replaceReferenceCourseAlert($nameIsTaken) { (answer: ReferenceReplacer.Answer) in
             startImporting(answer: answer)
         }
+        .alert(
+            ReferenceImportWording.diskIsFullTitle(course: courseNotReplaced), isPresented: $saysTheDiskIsFull
+        ) {
+            Button("OK") {
+            }
+        } message: {
+            Text(ImportCoursesForReferenceSheet.diskIsFullMessage(course: courseNotReplaced))
+        }
+        .alertLook(.replaceStoppedByAFullDisk)
         // Why the course in one year was not replaced is not true of another.
         .onChange(of: schoolYears) {
             replaceRefusal = nil
@@ -765,9 +780,37 @@ struct ImportCoursesForReferenceSheet: View {
             return line
         case .notImported(let course, let reason):
             return ReferenceImportWording.couldNotImport(course: course, reason: reason)
+        case .notReplacedTheDiskIsFull(let course):
+            return ReferenceImportWording.couldNotImport(course: course, reason: ReferenceImportWording.diskIsFull)
         case .stopped:
             return ReferenceImportWording.stopped
         }
+    }
+
+    /// The course whose replace stopped because the disk filled, or nil. A
+    /// replace is always the one course of its import.
+    static func courseNotReplacedForAFullDisk(in outcomes: [ReferenceImporter.Outcome]) -> String? {
+        for outcome in outcomes {
+            if case .notReplacedTheDiskIsFull(let course) = outcome {
+                return course
+            }
+        }
+        return nil
+    }
+
+    /// What the sheet shows once an import ends: the summary, or the choices
+    /// again under the full disk's own message, so Import can be pressed once
+    /// there is room.
+    static func stageAfterImporting(_ outcomes: [ReferenceImporter.Outcome]) -> Stage {
+        if courseNotReplacedForAFullDisk(in: outcomes) != nil {
+            return .choosing
+        }
+        return .done
+    }
+
+    /// The message's two paragraphs.
+    static func diskIsFullMessage(course: String) -> String {
+        return ReferenceImportWording.diskIsFull + "\n\n" + ReferenceImportWording.theOldOneIsAsItWas(course: course)
     }
 
     // MARK: - Initializer
@@ -1035,7 +1078,12 @@ struct ImportCoursesForReferenceSheet: View {
                     break
                 }
             }
-            stage = .done
+            stage = ImportCoursesForReferenceSheet.stageAfterImporting(results)
+            if let course = ImportCoursesForReferenceSheet.courseNotReplacedForAFullDisk(in: results) {
+                progress = nil
+                courseNotReplaced = course
+                saysTheDiskIsFull = true
+            }
 
             var landed: [String] = []
             for outcome in results {

@@ -2276,8 +2276,7 @@ public sealed class AssistAgent
             AssistNextClassUnits.Kind.AnotherUnitOrDay => "named a unit or day other than the next one",
             _ => "asked for more than one page",
         };
-        return $"chose to add the next {ClassPageSchemes.Say(noun, "class", "meeting")} for a request that " + asked +
-               " — nothing was added, and the teacher was shown the sentences that do it";
+        return AssistWording.TrailChoseToAddTheNextClass(asked, noun);
     }
 
     /// <summary>

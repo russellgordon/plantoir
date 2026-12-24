@@ -384,6 +384,29 @@ public class ContractTests
         Assert.Equal(wording["theCopyCouldNotBeMadeHiddenNamingTheBackupForAMeeting"]!.ToString().Replace("{when}", Plantoir.Core.SharedMedia.SharedMediaWording.ShownInBackups("{course}_backup_2026-09-08_190000.zip").When),
                      ClassChangeWording.TheCopyCouldNotBeMadeHiddenNamingTheBackupForAMeeting("{page}", "{copy}", "{course}_backup_2026-09-08_190000.zip"));
 
+        // #1031: the clauses and lines with a club twin, with the generator's examples.
+        Pair("nothingToAddEveryClassExists", AssistWording.NothingToAddEveryClassExists("{where}"), AssistWording.NothingToAddEveryClassExistsForAMeeting("{where}"));
+        Pair("theClassesThisDeployCarries", AssistWording.TheClassesThisDeployCarries(), AssistWording.TheClassesThisDeployCarriesForAMeeting());
+        Pair("couldBeWellAfterTheClass", AssistWording.CouldBeWellAfterTheClass(), AssistWording.CouldBeWellAfterTheClassForAMeeting());
+        Pair("partWayTheClassDates", AssistWording.PartWayTheClassDates(), AssistWording.PartWayTheClassDatesForAMeeting());
+        Pair("partWayTheClasses", AssistWording.PartWayTheClasses(), AssistWording.PartWayTheClassesForAMeeting());
+        Pair("partWayTheClassesAndTheCopy", AssistWording.PartWayTheClassesAndTheCopy(), AssistWording.PartWayTheClassesAndTheCopyForAMeeting());
+        Pair("partWayTheCopyOfTheClass", AssistWording.PartWayTheCopyOfTheClass(), AssistWording.PartWayTheCopyOfTheClassForAMeeting());
+        Pair("partWayTheSectionsClassDates", AssistWording.PartWayTheSectionsClassDates(), AssistWording.PartWayTheSectionsClassDatesForAMeeting());
+        Pair("partWayTheClassesYouMadeRoomAmong", AssistWording.PartWayTheClassesYouMadeRoomAmong(), AssistWording.PartWayTheClassesYouMadeRoomAmongForAMeeting());
+        Pair("partWayTheClassesYouAskedFor", AssistWording.PartWayTheClassesYouAskedFor(), AssistWording.PartWayTheClassesYouAskedForForAMeeting());
+        Pair("undoneReDatedWhatTheClassesUse", AssistWording.UndoneReDatedWhatTheClassesUse(), AssistWording.UndoneReDatedWhatTheClassesUseForAMeeting());
+        Pair("undoneReDatedTheClasses", AssistWording.UndoneReDatedTheClasses(3), AssistWording.UndoneReDatedTheClassesForAMeeting(3));
+        Pair("undoneAddedTheClassPage", AssistWording.UndoneAddedTheClassPage("{page}"), AssistWording.UndoneAddedTheClassPageForAMeeting("{page}"));
+        Pair("undoneAddedTwoClassPages", AssistWording.UndoneAddedTwoClassPages("{first}", "{second}"),
+             AssistWording.UndoneAddedTwoClassPagesForAMeeting("{first}", "{second}"));
+        Pair("undoneAddedClassPages", AssistWording.UndoneAddedClassPages(new[] { "1", "2", "3" }),
+             AssistWording.UndoneAddedClassPagesForAMeeting(new[] { "1", "2", "3" }));
+        Pair("undoneAddedTheClassPage", AssistWording.UndoneAddedClassPages(new[] { "{page}" }), AssistWording.UndoneAddedClassPagesForAMeeting(new[] { "{page}" }));
+        Pair("undoneAddedTwoClassPages", AssistWording.UndoneAddedClassPages(new[] { "{first}", "{second}" }),
+             AssistWording.UndoneAddedClassPagesForAMeeting(new[] { "{first}", "{second}" }));
+        Pair("trailChoseToAddTheNextClass", AssistWording.TrailChoseToAddTheNextClass("{asked}"), AssistWording.TrailChoseToAddTheNextClassForAMeeting("{asked}"));
+
         // #1027: the Class Dates dialog's own sentences, with the generator's examples.
         Pair("classDatesPurpose", AssistWording.ClassDatesPurpose(), AssistWording.ClassDatesPurposeForAMeeting());
         Pair("classDatesCourseMissing", AssistWording.ClassDatesCourseMissing("{course}"),
@@ -407,7 +430,9 @@ public class ContractTests
         Assert.Equal(wording["classDatesCameFrom"]!.ToString(), AssistWording.ClassDatesCameFrom("{source}"));
         Assert.Equal(wording["classDatesReplace"]!.ToString(), AssistWording.ClassDatesReplace(12, "2026-09-01", "{source}"));
         Assert.Equal(wording["classDatesReplaceNamingOne"]!.ToString(), AssistWording.ClassDatesReplace(1, "2026-09-01", "{source}"));
+        Assert.Equal(wording["classDatesReplaceNamingOne"]!.ToString(), AssistWording.ClassDatesReplaceNamingOne("2026-09-01", "{source}"));
         Assert.Equal(wording["classDatesReplaceWithNoDay"]!.ToString(), AssistWording.ClassDatesReplace(12, null, "{source}"));
+        Assert.Equal(wording["classDatesReplaceWithNoDay"]!.ToString(), AssistWording.ClassDatesReplaceWithNoDay(12, "{source}"));
         Pair("classDatesToRemember",
              AssistWording.ClassDatesToRemember(12, "{course}", "{section}", "2026-09-08 (Tuesday)", "2026-12-15 (Tuesday)"),
              AssistWording.ClassDatesToRememberForAMeeting(12, "{course}", "{section}", "2026-09-08 (Tuesday)", "2026-12-15 (Tuesday)"));
@@ -651,6 +676,12 @@ public class ContractTests
             "the mac's planWillBecome(visible:withTheDatesOf:) — the dispatcher over planWillBecomeVisible, " +
             "planWillBecomeHidden and planWillBecomeVisibleWithTheDateOf, which the contract samples under those " +
             "keys; neither app gives the dispatcher a key of its own (#548, mac #524)",
+        ["PartWay"] =
+            "the mac's PartWayWhat.said(noun:): the dispatcher over the partWay… keys, each a member here; " +
+            "neither app gives the dispatcher a key of its own (#1031)",
+        ["NothingNamedForAMeeting"] =
+            "the mac's own sentence (AssistPublishPlan, a publish that names nothing), said there inline and so " +
+            "generated into no contract; here only a club's teacher reads it (#1031; ClubNounTests)",
         // ScheduleADeployNeedsATime left this list with #466: the mac
         // implemented #424's frames (#449) and the key is generated now.
     };

@@ -386,17 +386,15 @@ public static partial class AssistWording
     /// </summary>
     public static string PartWay(PartWayWhat what, ClassNoun noun)
     {
-        string one = ClassPageSchemes.Say(noun, "class", "meeting");
-        string several = ClassPageSchemes.Say(noun, "classes", "meetings");
         return what switch
         {
-            PartWayWhat.TheClassDates => $"the {one} dates",
-            PartWayWhat.TheClasses => $"the {several}",
-            PartWayWhat.TheClassesAndTheCopy => $"the {several} and the copy",
-            PartWayWhat.TheCopyOfTheClass => $"the copy of the {one}",
-            PartWayWhat.TheSectionsClassDates => $"the section's {one} dates",
-            PartWayWhat.TheClassesYouMadeRoomAmong => $"the {several} you made room among",
-            PartWayWhat.TheClassesYouAskedFor => $"the {several} you asked for",
+            PartWayWhat.TheClassDates => PartWayTheClassDates(noun),
+            PartWayWhat.TheClasses => PartWayTheClasses(noun),
+            PartWayWhat.TheClassesAndTheCopy => PartWayTheClassesAndTheCopy(noun),
+            PartWayWhat.TheCopyOfTheClass => PartWayTheCopyOfTheClass(noun),
+            PartWayWhat.TheSectionsClassDates => PartWayTheSectionsClassDates(noun),
+            PartWayWhat.TheClassesYouMadeRoomAmong => PartWayTheClassesYouMadeRoomAmong(noun),
+            PartWayWhat.TheClassesYouAskedFor => PartWayTheClassesYouAskedFor(noun),
             _ => throw new ArgumentOutOfRangeException(nameof(what), what, null),
         };
     }
