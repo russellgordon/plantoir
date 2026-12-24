@@ -951,7 +951,8 @@ public static partial class TaskScheduling
                 // and with the app closed nothing else would read it: those
                 // lines are APPENDED to the section's record, which
                 // ScheduledHealthFindings reads into the trail's 'cloudflare
-                // project made again'. If the capture cannot be set up, the
+                // project made again', with the Cloudflare token's end date
+                // (PLANTOIR_TOKEN_ENDS:, #921). If the capture cannot be set up, the
                 // leg runs plainly and hands over only its exit code.
                 //
                 // Each argument quoted the way powershell.exe -File reads it
@@ -971,7 +972,7 @@ public static partial class TaskScheduling
                 {
                     lines.Add("  try {");
                     lines.Add($"    $remadeRecord = Join-Path $healthDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))}");
-                    lines.Add($"    $remade = @(Select-String -LiteralPath @($deployLog, ($deployLog + '.err')) -SimpleMatch {PsQuote(CloudflareProjectRemade.Marker)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }})");
+                    lines.Add($"    $remade = @(Select-String -LiteralPath @($deployLog, ($deployLog + '.err')) -SimpleMatch {PsQuote(CloudflareProjectRemade.Marker)},{PsQuote(DeployTokenEndReport.MarkerPrefix)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }})");
                     lines.Add("    if ($remade.Count -gt 0) { Add-Content -LiteralPath $remadeRecord -Value $remade -Encoding utf8 }");
                     lines.Add("  } catch { }");
                 }

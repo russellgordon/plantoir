@@ -21,6 +21,7 @@ public static class FailureExplainer
         ?? ConnectionExplanation(output)
         ?? TokenRefusedExplanation(output)
         ?? SavedTokenUnheardExplanation(output)
+        ?? TokenNotSavedExplanation(output)
         ?? FolderAccessExplanation(output)
         ?? UnreadableFrontPageExplanation(output)
         ?? MissingFrontPageExplanation(output)
@@ -361,6 +362,17 @@ public static class FailureExplainer
     /// </summary>
     private static string? SavedTokenUnheardExplanation(string output) =>
         LiftedAndJoinedSentence(SavedTokenUnheardMarker, output);
+
+    /// <summary>
+    /// The end both launchers give the first line of every refusal to save a
+    /// token pasted at a deploy (<c>deployTokens.deployTimeRefusals</c>, #696,
+    /// #921). The mac's <c>FailureExplainer.tokenNotSavedMarker</c>.
+    /// </summary>
+    public const string TokenNotSavedMarker = "saved as your token";
+
+    /// <summary>A pasted token was not saved, and why (cases 23 and 24). Lifted and joined like the two above.</summary>
+    private static string? TokenNotSavedExplanation(string output) =>
+        LiftedAndJoinedSentence(TokenNotSavedMarker, output);
 
     /// <summary>
     /// The first line carrying <paramref name="marker"/>, with everything

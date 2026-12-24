@@ -611,7 +611,7 @@ internal static class NamedGapLedger
     private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
-    private const string Reason921 = "Settings ▸ Deploying, the tokens checked before they are saved and the Cloudflare token's end date (the mac's #696), are #921's piece of v2.0.0; until it lands Windows shows no end date and warns of none, so its older words for the TTL step are the true ones, and it records, says and explains none of the pane's events, problems or refusals";
+    private const string Reason921 = "Settings ▸ Deploying's own token rows (the mac's #696 and #1129) are #921's last piece, 3d-5, of v2.0.0: the launcher's --token mode, its words and the kept end date are here since 3d-4, and nothing shows them yet, so the older words for the TTL step are the true ones and none of the pane's four events is recorded";
     private const string Reason936 = "PhET simulations and the kept-downloads folder (the mac's #674) are #936's piece of v2.0.0; until it lands Windows reads no PLANTOIR_DOWNLOADED: line, explains no stop for a simulation (the raw output is shown) and has no Science simulation row on the Problems tab";
     // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #901 piece 901a and #952.
     private const string Reason901 = "a built site that leaves off the course's files no published page uses, with its trail line and the build that stops at the follow limit (the mac's #901 piece 901a, shared code in build_site.py and site_files.py), is #901's piece of v2.0.0 to check and finish on Windows; until it lands this app records no 'site leaves off files' line and explains no follow-limit stop (the raw output is shown, the contract's honest fallback)";
@@ -752,8 +752,7 @@ internal static class NamedGapLedger
         // a defect (#941), never a gap.
         Owed(ActivityTrailEvents, 921, V200, Reason921,
              "deploy token changed in Settings", "deploy token removed in Settings",
-             "deploy token change refused in Settings", "old deploy token kept in Settings",
-             "Cloudflare token end date learned"),
+             "deploy token change refused in Settings", "old deploy token kept in Settings"),
         Owed(ActivityTrailEvents, 936, V200, Reason936,
              "files for the site downloaded", "files for the site could not be downloaded"),
         Owed(UndoEditJsonCasesRefusedHere, 899, V200, Reason899Measured,
@@ -874,7 +873,6 @@ internal static class NamedGapLedger
              "action-211", "action-212", "action-213", "action-214", "action-215", "action-216",
              "action-217", "action-218", "action-219", "action-220", "action-221", "action-222",
              "action-223", "action-224", "action-225", "action-226", "action-227", "action-228"),
-        Owed(MachineWordUsedIn, 921, V200, Reason921, "shared-rules.json:deployTokens.words.problemCouldNotSave"),
         Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921, "cloudflareToken"),
         Owed(FailureExplanationCases, 936, V200, Reason936,
              "#674 keptDownloads.stop, notReady (phetFences.stop.passFails)",
@@ -882,9 +880,6 @@ internal static class NamedGapLedger
              "#674 keptDownloads.stop, three on three pages, offline (one simulation twice)",
              "#674 keptDownloads.stop, eleven, offline",
              "#674 keptDownloads.stop, one that arrived as something else"),
-        Owed(FailureExplanationCases, 921, V200, Reason921,
-             "GitHub #696, the second ruling and review MUST 1",
-             "GitHub #696, the paste rule (deployTokens.paste), in deploy.ps1's shape"),
         Owed(SectionProblemKinds, 936, V200, Reason936, "phetSimulationsNotReady"),
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
         Owed(DeployHeldElsewhereCases, 868, V200, Reason868Sections,

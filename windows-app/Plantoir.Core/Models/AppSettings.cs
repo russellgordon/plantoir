@@ -61,6 +61,16 @@ public sealed class AppSettings
     public string CloudflareAccountId { get; set; } = "";
 
     /// <summary>
+    /// When the saved Cloudflare token ends, exactly as Cloudflare wrote it at
+    /// the last check that read it; empty for a token with no end date, and
+    /// before any check (<c>deployTokens.endDate.marker</c>, #921). Not a
+    /// choice of the teacher's, so it is never a Settings step
+    /// (<c>undo.settingsSteps.offTheList</c>). Written by
+    /// <see cref="DeployTokenEndReport"/> only.
+    /// </summary>
+    public string CloudflareTokenEndsOn { get; set; } = "";
+
+    /// <summary>
     /// Raised after the Account ID in memory changes (typed in File ▸ Settings ▸
     /// Deploying, or set by an Undo or a Redo), on the thread that changed it,
     /// so every read-only display (a course's Deploying section, the new-course

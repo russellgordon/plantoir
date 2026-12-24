@@ -39,6 +39,15 @@ public class MachineWordContractTests
         ["app-rules.json:previewPorts.whenThePreviewNeverAppears.cases[1].sentence"] = filled =>
             filled == PreviewReachability.Sentence(PreviewReachability.Verdict.TheSiteNeverAnswered)
                 ? null : $"PreviewReachability says \"{PreviewReachability.Sentence(PreviewReachability.Verdict.TheSiteNeverAnswered)}\"",
+        // #921: the words of the token rows, and the line a deploy prints.
+        ["shared-rules.json:deployTokens.words.problemCouldNotSave"] = filled =>
+            filled.Replace("{passwordStore}", DeployTokenWording.PasswordStoreOnWindows) == DeployTokenWording.Filled(DeployTokenWording.ProblemCouldNotSave)
+                ? null : $"DeployTokenWording says \"{DeployTokenWording.ProblemCouldNotSave}\"",
+        ["shared-rules.json:deployTokens.words.problemUnheard"] = filled =>
+            filled == DeployTokenWording.Filled(DeployTokenWording.ProblemUnheard) ? null : $"DeployTokenWording says \"{DeployTokenWording.ProblemUnheard}\"",
+        ["shared-rules.json:deployTokens.deployTimeRefusals.lines.couldNotSave[1]"] = filled =>
+            File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "deploy.ps1")).Contains($"'{filled}'", StringComparison.Ordinal)
+                ? null : "deploy.ps1 does not print it",
         // The launcher prints it; test_launcher_rules.ps1 checks the same line
         // through LauncherRulesContractTests.
         ["app-rules.json:previewPorts.whenNoBlockIsFree.sentence[1]"] = filled =>

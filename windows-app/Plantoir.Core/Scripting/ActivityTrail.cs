@@ -625,6 +625,12 @@ public static class ActivityTrail
         /// </summary>
         CloudflareProjectMadeAgain,
         /// <summary>
+        /// The end date of the teacher's Cloudflare token the app keeps has
+        /// changed (#921, mac #696): the date, or that there is none, and what
+        /// read it (<c>deployTokens.trail</c>). Never the token.
+        /// </summary>
+        CloudflareTokenEndDateLearned,
+        /// <summary>
         /// Keep a Copy for Reference… made a reference course (#241): the
         /// folder it was given, the code and year it shows, how many sections,
         /// which course it came from, and — only when there were any — the
@@ -1160,6 +1166,7 @@ public static class ActivityTrail
         Event.PreviewCouldNotStart => "preview could not start",
         Event.RunCouldNotBeLaunched => "run could not be launched",
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
+        Event.CloudflareTokenEndDateLearned => "Cloudflare token end date learned",
         Event.CourseKeptForReference => "course kept for reference",
         Event.CourseCouldNotBeKeptForReference => "course could not be kept for reference",
         Event.CourseCreatedForReference => "course created for reference",

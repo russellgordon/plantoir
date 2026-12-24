@@ -1116,6 +1116,14 @@ public sealed class ScriptRunner : INotifyPropertyChanged
             _heldStepTrailLines.Add(line);
             return;
         }
+        // The end date of the token a deploy is using (#921). Kept on the
+        // interface's thread, where this app's settings are changed.
+        if (Plantoir.Core.Models.DeployTokenEndReport.SaidIn(line) is { } tokenEnd)
+        {
+            Post(() => Plantoir.Core.Models.DeployTokenEndReport.Keep(
+                tokenEnd, Plantoir.Core.Models.DeployTokenEndSource.Deploy, Plantoir.Core.Models.AppSettings.Current));
+            return;
+        }
         var read = BuildMachineLines.Record(line);
         if (read.Problems is { } problems)
         {

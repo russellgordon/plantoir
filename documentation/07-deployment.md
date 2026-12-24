@@ -1392,8 +1392,7 @@ case is `deploy.ps1`'s shape: no cross, no indent, same words.
 
 **An offline Mac is NOT told apart at the paste check, and that is a known
 limit, not something the order fixes.** `validate_cf_token` sends curl's
-errors to `/dev/null` (and `Test-CloudflareToken` is `catch { return $false
-}`), so a paste made with no connection prints the same two refusal lines and
+errors to `/dev/null`, so a paste made with no connection prints the same two refusal lines and
 none of `connectionExplanation`'s signs: that teacher is told to check the
 permission. The paste check's classifier is deliberately left as it was: a
 refused paste is not saved, so it costs a re-paste on the next deploy and
@@ -1503,10 +1502,20 @@ goes in the Authorization header only. The handler uses the system proxy, as
 which is `unheard` and keeps the token — reasoned, NOT measured, because
 there is no such proxy here. Matching is case-sensitive (`[regex]::IsMatch`,
 not `-match`, which ignores case in PowerShell, where grep does not). The
-paste checks (`Test-CloudflareToken`, `Test-TokenValid`) are unchanged, as on
-the mac, and so is the legacy `tokens.json` migration: like the mac's
-`validate_token` there, it treats no answer as "not valid", which leaves the
-file alone and clears nothing. **The rule is data since 1.9.3:**
+paste checks and the move of the old `tokens.json` ask the same classifier
+since 3d-4 (#921, #923), so no answer is told apart from a refusal there too:
+the deploy stops, and the file keeps its token.
+
+**Windows' `--token` mode (#921, 3d-4).** `deploy.ps1 --token` is the mode
+described above for `deploy.sh`, and stands before the course is parsed. The
+old Netlify marker of a section that has none in `.netlify_sites` is read
+where `deploy.py` reads it on Windows, the builds folder
+(`%LOCALAPPDATA%\Plantoir\builds\<id>\<COURSE>\section<N>\.netlify_site.json`).
+`windows-app/test_deploy_tokens.ps1` runs the contract's cases through it, and
+`DeployTokenLauncherContractTests` runs that. The app keeps the end date a
+deploy printed in `AppSettings.CloudflareTokenEndsOn`.
+
+**The rule is data since 1.9.3:**
 `contracts/app-rules.json` → `savedTokenCheck` — each service's URL, the two
 body patterns, and 25 cases — proposed from Windows so the two launchers stop
 holding it in two tables. The patterns are written so `grep -E` and .NET read
