@@ -32,12 +32,20 @@ This page covers two things: changing a course's code, and removing a course or 
 Pressing Return with the course selected does the same. The course's row becomes a field, with the code selected.
 {{/mac}}
 
+{{windows}}
+Pressing {{key:courseRename}} with the course selected does the same. A dialog opens, titled Rename and the course's code. Its field holds the code, selected.
+{{/windows}}
+
 {{picture:rename-remove-1}}
 alt: A course's row in the sidebar turned into a field, with the course's code selected for typing.
 
 {{mac}}
 3. Type the new code and press Return. To leave the code as it was, press Escape.
 {{/mac}}
+
+{{windows}}
+3. Type the new code and press {{control:sidebarRenameMenuItem}}, or the Enter key. To leave the code as it was, press {{control:cancel}} or the Escape key.
+{{/windows}}
 
 To take a rename back afterwards, choose {{menu:editUndo}}.
 
