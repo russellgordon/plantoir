@@ -63,7 +63,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         // again there, before the deploy check and the publish.
         (LinksFile, LinksPress, One, "CourseActivity.IsBeingDeployed("),
         (LinksFile, LinksPress, One, ".PublishAndRemember("),
-        (GetReadyFile, GetReadysGo, One, "CourseActivity.IsPublishing("),
+        (GetReadyFile, GetReadysGo, One, "CourseActivity.IsBeingDeployed("),
         (GetReadyFile, GetReadysGo, One, "workspace.PrepareForStartOfYear("),
     ];
 
@@ -367,7 +367,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
     [Theory]
     [InlineData(LinksFile, LinksOffer, "CourseActivity.IsBeingDeployed(")]
     [InlineData(LinksFile, LinksPress, "CourseActivity.IsBeingDeployed(")]
-    [InlineData(GetReadyFile, GetReadysGo, "CourseActivity.IsPublishing(")]
+    [InlineData(GetReadyFile, GetReadysGo, "CourseActivity.IsBeingDeployed(")]
     public void EachDeployQuestionHasItsOwnRenameQuestionJustBeforeIt(string file, string method, string aboutADeploy)
     {
         // Every place the act asks whether a deploy is under way, the rename

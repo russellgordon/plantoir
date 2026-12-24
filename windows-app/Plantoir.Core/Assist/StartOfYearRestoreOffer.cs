@@ -72,7 +72,7 @@ public sealed class StartOfYearRestoreOffer
 
     // ---- Initializer -----------------------------------------------------------------
 
-    /// <param name="aDeployOfTheCourseRuns">Asked in the press's own turn (<c>CourseActivity.IsPublishing</c>).</param>
+    /// <param name="aDeployOfTheCourseRuns">Asked in the press's own turn (<c>CourseActivity.IsBeingDeployed</c>).</param>
     /// <param name="workingFolder">The working folder the course is in, for the Rename folder refusal (#899 W8b-19a2).</param>
     public StartOfYearRestoreOffer(StartOfYearStoppedPartWay stop, Func<bool> aDeployOfTheCourseRuns, string workingFolder)
     {

@@ -1315,21 +1315,25 @@ public sealed partial class SidebarPane : UserControl
 
         // Four of the assistant's functions (#489, the mac's #457 batch B),
         // selecting the row first and then meeting the menu bar's own check at
-        // the click (MainWindow.RunSectionVerbFromARow) — this menu does not
-        // consult the rule when it is drawn.
-        menu.Items.Add(MenuItem("Publish Pages…", "",
-            Selecting(row, () => _window.RunSectionVerbFromARow(SubjectMenuRules.Item.PublishPages))));
-        menu.Items.Add(MenuItem("Hide Pages…", "",
-            Selecting(row, () => _window.RunSectionVerbFromARow(SubjectMenuRules.Item.HidePages))));
+        // the click (MainWindow.RunSectionVerbFromARow). Greyed by that same
+        // rule for THIS row, read as the menu opens (#1152): while the course
+        // is being deployed, by any program, among its other reasons.
+        var functions = new List<(SubjectMenuRules.Item Item, MenuFlyoutItem Shown)>();
+        void AddFunction(SubjectMenuRules.Item item, string title, string glyph)
+        {
+            var shown = MenuItem(title, glyph, Selecting(row, () => _window.RunSectionVerbFromARow(item)));
+            menu.Items.Add(shown);
+            functions.Add((item, shown));
+        }
+        AddFunction(SubjectMenuRules.Item.PublishPages, "Publish Pages…", "\uE8A7");
+        AddFunction(SubjectMenuRules.Item.HidePages, "Hide Pages…", "\uED1A");
         // Titled as the menu bar titles them: Publish Meeting for a Date… and
         // Add Meeting… in a club (#1027).
         var noun = course.Configuration.ClassNoun;
-        menu.Items.Add(MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.PublishClassForADate, noun)!, "",
-            Selecting(row, () => _window.RunSectionVerbFromARow(SubjectMenuRules.Item.PublishClassForADate))));
+        AddFunction(SubjectMenuRules.Item.PublishClassForADate, SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.PublishClassForADate, noun)!, "\uE787");
         // #927: Add Class… in the place Add Next Class had (ruled 2026-11-13
         // on #897), opening the menu bar's dialog; its ways are not items here.
-        menu.Items.Add(MenuItem(SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.AddClass, noun)!, "",
-            Selecting(row, () => _window.RunSectionVerbFromARow(SubjectMenuRules.Item.AddClass))));
+        AddFunction(SubjectMenuRules.Item.AddClass, SubjectMenuLayout.TitleHere(SubjectMenuRules.Item.AddClass, noun)!, "");
         menu.Items.Add(new MenuFlyoutSeparator());
 
         // The vault is the COURSE folder even for a section — the section is
@@ -1351,6 +1355,12 @@ public sealed partial class SidebarPane : UserControl
             foreach (var item in startOfYearGroup) item.IsEnabled = waits is null;
             startOfYearNote.Text = waits ?? "";
             startOfYearNote.Visibility = waits is null ? Visibility.Collapsed : Visibility.Visible;
+            try
+            {
+                var live = SubjectMenuRules.Enabled(_window.SituationFor(row));
+                foreach (var (item, shown) in functions) shown.IsEnabled = live.Contains(item);
+            }
+            catch (Exception ex) { App.LogDiagnostic($"The section menu's functions could not read their rule: {ex.Message}"); }
         });
         return menu;
     }

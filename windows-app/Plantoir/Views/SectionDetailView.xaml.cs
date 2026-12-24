@@ -417,6 +417,10 @@ public sealed partial class SectionDetailView : UserControl
         AssistActivity.Changed += OnPublishChanged;
         CourseActivity.AssistChanged -= OnPublishChanged;
         CourseActivity.AssistChanged += OnPublishChanged;
+        // #1152: another program's deploy or build of the course beginning or
+        // ending, with this window still in front. Static, let go on Unloaded.
+        LeaseWatcher.Changed -= OnLeasesChanged;
+        LeaseWatcher.Changed += OnLeasesChanged;
         // #949 E2b: an Undo or Redo of this copy beginning or ending greys or
         // ungreys Preview and Deploy. Static, so let go on Unloaded.
         CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
@@ -470,6 +474,7 @@ public sealed partial class SectionDetailView : UserControl
         CourseActivity.PublishChanged -= OnPublishChanged;
         AssistActivity.Changed -= OnPublishChanged;
         CourseActivity.AssistChanged -= OnPublishChanged;
+        LeaseWatcher.Changed -= OnLeasesChanged;
         CourseActivity.UndoHoldsChanged -= OnUndoHoldsChanged;
         SidebarPane.CopyMarkChanged -= OnCopyMarkChanged;
         DeployFolders.Looks.Changed -= OnDeployFoldersLookedAt;
@@ -564,7 +569,7 @@ public sealed partial class SectionDetailView : UserControl
         TakeAnythingTheScheduledDeployFound();
         // The records are read by the window on activation (MainWindow,
         // throttled); the hidden pages' line here (#991), and whether another
-        // process is deploying the course, which raises no event.
+        // process is deploying the course (LeaseWatcher looks again too).
         ReadTheHiddenPages();
         RefreshReview();
     }
@@ -685,6 +690,21 @@ public sealed partial class SectionDetailView : UserControl
         });
     }
 
+    /// <summary>
+    /// Raised on a pool thread (#1152): what another program holds can have
+    /// changed. Preview, Deploy and Review… are drawn again on this view's own,
+    /// and the menu after the buttons it reads.
+    /// </summary>
+    private void OnLeasesChanged()
+    {
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_isTornDown) return;
+            RefreshChrome();
+            _window.ApplyMenuEnablement();
+        });
+    }
+
     /// <summary>Alt went down or up in this view's window (#514): only the button's title can change.</summary>
     internal void RefreshPreviewTitle()
     {
@@ -708,6 +728,9 @@ public sealed partial class SectionDetailView : UserControl
         // seconds it runs, because two builds clear the same output folder.
         bool building = _window.Workspace.WorkspacePath is { } folder &&
                         CourseActivity.IsBuildingElsewhere(folder, _course.Code);
+        // Another program's deploy greys Preview with its own reason (#1152).
+        bool deployingElsewhere = _window.Workspace.WorkspacePath is { } deployedIn &&
+                                  CourseActivity.IsBeingDeployedElsewhere(deployedIn, _course.Code);
         // Deploying WHILE a preview runs is allowed (parity with the mac,
         // commit "Allow Deploy button to stop active preview before
         // publishing"): Deploy_Click stops the preview itself and waits for
@@ -746,7 +769,7 @@ public sealed partial class SectionDetailView : UserControl
         AutomationProperties.SetName(PreviewButton, PreviewLabel.Text);
         PreviewIcon.Glyph = running ? Glyphs.Stop : Glyphs.Play;
         // Stopping a preview already under way is always allowed.
-        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held);
+        var preview = SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held, deployingElsewhere);
         ToolTipService.SetToolTip(PreviewButton, preview.Tip);
         PreviewButton.IsEnabled = preview.Enabled;
         // The reason, where a screen reader reads it too (a tooltip is not).

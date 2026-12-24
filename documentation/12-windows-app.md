@@ -1121,11 +1121,20 @@ notification).
   Both ask `CourseActivity.IsBeingDeployed`: this app's own deploys, or a `publish`
   lease of the course on disk. The assistant deploys in `plantoir-mcp`, another
   process, and `AssistWorkspace.Deploy` holds that lease beside its build lease; a
-  build alone greys neither. A lease raises no event, so Review… is asked again when
-  the window is activated, when the page is redrawn, and when the assistant's window
-  starts or ends a turn. A deploy an OUTSIDE assistant starts or ends while the
-  window stays in front shows at the next of those; a press meanwhile is answered
-  by `linksChecklist.wording.deployUnderWay`.
+  build alone greys neither. A press that meets a deploy begun since the drawing is
+  answered by `linksChecklist.wording.deployUnderWay`.
+- **Another program's deploy is followed live** (#1152, `LeaseWatcher`, one per
+  working folder shown). A `FileSystemWatcher` on `courses` and what is inside it,
+  for `*.lease` only, plus the end of each process that holds a lease (a program
+  that was ended leaves its file behind). `LeaseWatcher.Changed` means "ask again":
+  the page (Preview, Deploy, Review…), every window's menu bar, an open right-click
+  menu and Copy a Page read the leases afresh. A window coming to the front looks
+  again (`LookAgain`), which also begins a watch that could not be begun before.
+  `courses` rather than `courses\.internal\activity`: that folder may not exist yet,
+  and Plantoir must not make it. No timer.
+- **Preview** is greyed by it with "Available once deploy completed"
+  (`shared-rules.json` → `previewWhileItsSectionDeploys.layers.button`), on every
+  section of the course until a Windows lease names its sections (#868).
 - **Two buttons read Dismiss.** Narrator's name for each is that word and its line
   (`SectionProblemsWording.DismissNamed`).
 - **Dismiss** on that line is one Undo step, `dismissHiddenPagesLine`; its Undo and
