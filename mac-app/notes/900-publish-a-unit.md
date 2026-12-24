@@ -106,3 +106,37 @@ Tests, seen red first:
 
 ## Proof
 
+**Run on the main Mac, 09:17 to 09:22, before the last commit:** 16 classes and one
+throwaway picture test, 281 tests, 8 failed assertions in 3 tests; every other test
+passed, both contract tests and `testBothSheetsOpenOnTheCurrentUnit` included. Seen red
+first with must-fail rows 1 and 4 in (22 failures). `--write-contracts` run twice, no
+difference the second time. The sheet was drawn off screen and looked at, light: Unit 1
+ticked, Unit 2 open and mixed, Unit 3 folded.
+
+The three failing tests, and what was changed after that run (341f41c19):
+- `AccessibilityTreeTests.testThePagePickerSheetIsNamed`: a group's box was named twice.
+  The second name is gone. The class then passed, 10 of 10.
+- `PageTickTreeTests.testTheDrawnBoxIsMixedAndAClickTicksEveryPage` and
+  `testTheDrawnBoxFollowsAPagesTickAndTheSearch`: the test's mouse click on a group's box
+  ticked nothing. These tests had never been run before. Likely cause, NOT proven: the
+  test clicked the middle of a button wider than its title, where a checkbox takes no
+  click. They now use `performClick`, and `testAMouseOverTheBoxMeetsTheBox` (new) asks
+  what lies under the pointer.
+
+**Not proven:** those two tests as changed, and the new one, have been neither compiled
+nor run. So that a real mouse click on a unit's box ticks the unit has not been seen:
+click one in the app before this merges. The must-fail rows were not run one by one.
+Queued on the second Mac at 10:06, no turn by 10:46: label `w900-tree-1`, commit
+341f41c19, `~/plantoir-bench-tools/runs/w900-tree-1/`.
+
+## Set aside
+
+- Two units with a class on the same day: the tree's own order decides.
+- Option-click on a triangle to open everything inside a folder (Apple's guideline for
+  outline views) was not checked.
+
+## Questions for Russell
+
+- A club's meetings are one group, folded at first: should it open unfolded?
+- Words no ruling gives: "Other classes", "All classes" (and "meetings"), "2 of 3
+  ticked", and "2 ticked pages are not shown by the search. They are still ticked."
