@@ -6531,12 +6531,15 @@ in `ToolchainMirror.MirrorPass`:
 
 - **An update is told file by file, from the manifest against the folder's
   index**, never from the count of changed files. On a VM every ordinary run
-  changed 27 files: what a build's Python leaves compiled in
-  `.toolchain\scripts`, removed by the next copy (read from the code and the
-  counts, not listed on disk). With no manifest or no index nothing is claimed.
-- **Only the work past the comparing is timed.** The copy took about 9 seconds
-  there with nothing to do, so its whole time would have said "23 seconds" of
-  an update that added 13.
+  changed 27 files. They are thought to be what a build's Python leaves
+  compiled in `.toolchain\scripts`, removed by the next copy: a deduction from
+  the code, not a list from the disk, and the test does not rest on it. With no manifest or no index nothing is claimed.
+- **Only what a copy with nothing to do never does is timed.** Every copy
+  lists both folders and looks once at each file, about 9 seconds there, so
+  its whole time would have said "23 seconds" of an update that added 13. A
+  file that look does not find identical is timed from its second look on
+  (hashed, stamped or copied; an update gives nearly every tool a new time),
+  and so are an update's removals and the writing of the index.
 
 The line joins the record a moment after the wrapper wrote it, so a teacher
 looking at the section just then sees the sentence arrive.
