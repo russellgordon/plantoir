@@ -94,12 +94,74 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
         application.terminate()
     }
 
+    /// #1068, ruling 213.6: a front page that cannot be saved (its folder
+    /// takes no new files here) says so BEFORE the preview starts, with
+    /// Return on Try Again and Escape on Done. Try Again asks once more: still
+    /// refused, the alert comes back; saved, the preview starts. Done starts
+    /// the preview with the page as it was.
+    func testAPageThatCouldNotBeSavedOffersTryAgainBeforeThePreview() throws {
+        let made: Morning = try makeMorning()
+        let fileManager: FileManager = FileManager.default
+        try fileManager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: made.sectionURL.path)
+        defer {
+            try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: made.sectionURL.path)
+        }
+        let application: XCUIApplication = try launchOnTheSection(of: made, extraArguments: [])
+        let title: XCUIElement = application.staticTexts["The front page was not changed."].firstMatch
+        let tryAgain: XCUIElement = application.windows.buttons["Try Again"].firstMatch
+        let done: XCUIElement = application.windows.buttons["Done"].firstMatch
+        let previewStarted: URL = try XCTUnwrap(stubPreviewPIDFileURL)
+
+        // 1. Refused: the alert, and no preview behind it.
+        pressPreviewAndShow(in: application)
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "nothing said the front page was not changed")
+        XCTAssertTrue(tryAgain.exists)
+        XCTAssertTrue(done.exists)
+        XCTAssertGreaterThan(tryAgain.frame.minX, done.frame.minX, "Try Again is not on the trailing side")
+        let message: String = "Page: Front page, EXC2O Section 1"
+            + "\nStill shows: Unit 9, Day 1"
+            + "\nLikely cause: Another program, such as Obsidian or one that syncs your files, was using the page"
+        let saidText: XCUIElement = application.staticTexts.matching(
+            NSPredicate(format: "label == %@ OR value == %@", message, message)
+        ).firstMatch
+        XCTAssertTrue(saidText.exists, "the alert does not say: \(message)")
+
+        // 2. Try Again, still refused: the alert goes and comes back.
+        tryAgain.click()
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "the alert did not come back")
+        XCTAssertTrue(tryAgain.waitForExistence(timeout: 5))
+        XCTAssertFalse(fileManager.fileExists(atPath: previewStarted.path), "the preview started behind the alert")
+        XCTAssertEqual(try String(contentsOf: made.indexURL, encoding: .utf8), made.showingYesterday)
+
+        // 3. Return is Try Again, saved now: the preview starts.
+        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: made.sectionURL.path)
+        application.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(application.webViews.firstMatch.waitForExistence(timeout: 90), "The preview did not start after Try Again")
+        XCTAssertFalse(title.exists)
+        let afterTryAgain: String = try String(contentsOf: made.indexURL, encoding: .utf8)
+        XCTAssertTrue(afterTryAgain.contains("![[Unit 9, Day 2]]"), afterTryAgain)
+        application.buttons["stopPreviewButton"].firstMatch.click()
+        XCTAssertTrue(application.buttons["previewButton"].waitForExistence(timeout: 15))
+
+        // 4. Escape is Done: the page stays as it was and the preview starts.
+        try made.showingYesterday.write(to: made.indexURL, atomically: true, encoding: .utf8)
+        try fileManager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: made.sectionURL.path)
+        pressPreviewAndShow(in: application)
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "nothing said the front page was not changed")
+        application.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(application.webViews.firstMatch.waitForExistence(timeout: 90), "The preview did not start after Done")
+        XCTAssertFalse(title.exists)
+        XCTAssertEqual(try String(contentsOf: made.indexURL, encoding: .utf8), made.showingYesterday)
+        application.buttons["stopPreviewButton"].firstMatch.click()
+        application.terminate()
+    }
+
     /// #899 U3c, Russell's rulings of 2026-11-20, night: Show on Front Page
     /// goes in while another program edits the page at the same instant (the
     /// app's debug-only `--ui-test-edit-races-the-swap`), so the other
     /// version is kept beside it as "index (kept by Undo)" (#1068). ONE alert
-    /// names that page, with OK and Show in Finder; never "The Front Page Was
-    /// Not Changed". OK is the default, on the trailing side of a row (or on
+    /// names that page, with OK and Show in Finder; never "The front page was
+    /// not changed." OK is the default, on the trailing side of a row (or on
     /// top of a stack): Return closes the alert without showing anything,
     /// and the preview starts.
     func testShowGoingInPartWayNamesTheKeptFileInOneAlert() throws {
@@ -182,8 +244,19 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
         let showInFinderRecord: URL
     }
 
-    /// Up to the one alert naming the kept file, checked against the disk.
-    private func showGoingInPartWay() throws -> KeptAlert {
+    /// A working folder on the morning today's class is published and the
+    /// front page still shows yesterday's.
+    struct Morning {
+
+        // MARK: - Stored properties
+
+        let fixtureURL: URL
+        let sectionURL: URL
+        let indexURL: URL
+        let showingYesterday: String
+    }
+
+    private func makeMorning() throws -> Morning {
         let fixtureURL: URL = try UITestFolders.makeFixture()
         let sectionURL: URL = fixtureURL.appendingPathComponent("courses/EXC2O/section1")
         let classesURL: URL = sectionURL.appendingPathComponent("All Classes")
@@ -206,15 +279,15 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
 
         let publicURL: URL = fixtureURL.appendingPathComponent("courses/EXC2O/.merged_output/section1/public")
         stubPreviewPIDFileURL = try StubLaunchers.writeStubPreviewScript(in: fixtureURL, buildingInto: publicURL)
+        return Morning(
+            fixtureURL: fixtureURL, sectionURL: sectionURL, indexURL: indexURL, showingYesterday: showingYesterday
+        )
+    }
 
-        // Outside the working folder, in the fixture's own temporary folder.
-        let showInFinderRecord: URL = fixtureURL.appendingPathComponent("show-in-finder.txt")
+    /// The app on `made`'s folder, with its section selected.
+    private func launchOnTheSection(of made: Morning, extraArguments: [String]) throws -> XCUIApplication {
         let application: XCUIApplication = try IsolatedLaunch.launch(
-            workspace: fixtureURL,
-            extraArguments: [
-                "--ui-test-edit-races-the-swap", "index.md",
-                "--ui-test-record-show-in-finder", showInFinderRecord.path,
-            ]
+            workspace: made.fixtureURL, extraArguments: extraArguments
         ).application
         let courseRow: XCUIElement = application.outlines.staticTexts["EXC2O"]
         XCTAssertTrue(courseRow.waitForExistence(timeout: 10))
@@ -224,10 +297,28 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
         XCTAssertTrue(sectionRow.waitForExistence(timeout: 10))
         sectionRow.click()
 
+        return application
+    }
+
+    private func pressPreviewAndShow(in application: XCUIApplication) {
         application.buttons["previewButton"].firstMatch.click()
         let show: XCUIElement = application.windows.buttons["Show on Front Page"].firstMatch
         XCTAssertTrue(show.waitForExistence(timeout: 15), "Preview did not ask about today's class")
         show.click()
+    }
+
+    /// Up to the one alert naming the kept file, checked against the disk.
+    private func showGoingInPartWay() throws -> KeptAlert {
+        let made: Morning = try makeMorning()
+        let sectionURL: URL = made.sectionURL
+        let indexURL: URL = made.indexURL
+        // Outside the working folder, in the fixture's own temporary folder.
+        let showInFinderRecord: URL = made.fixtureURL.appendingPathComponent("show-in-finder.txt")
+        let application: XCUIApplication = try launchOnTheSection(of: made, extraArguments: [
+            "--ui-test-edit-races-the-swap", "index.md",
+            "--ui-test-record-show-in-finder", showInFinderRecord.path,
+        ])
+        pressPreviewAndShow(in: application)
 
         // The one alert, naming the kept page that is really on the disk
         // (`class-planning.json` → `whenAnotherChangeArrives`, #1068).
@@ -252,7 +343,7 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
             NSPredicate(format: "label == %@ OR value == %@", message, message)
         ).firstMatch
         XCTAssertTrue(saidText.exists, "the alert does not say: \(message)")
-        XCTAssertFalse(application.staticTexts["The Front Page Was Not Changed"].firstMatch.exists)
+        XCTAssertFalse(application.staticTexts["The front page was not changed."].firstMatch.exists)
         let afterYes: String = try String(contentsOf: indexURL, encoding: .utf8)
         XCTAssertTrue(afterYes.contains("![[Unit 9, Day 2]]"), afterYes)
         return KeptAlert(

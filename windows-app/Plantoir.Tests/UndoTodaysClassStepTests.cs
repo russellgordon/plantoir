@@ -226,7 +226,12 @@ public sealed class UndoTodaysClassStepTests : IDisposable
         int tried = 0;
         var outcome = await TodaysClassOnTheFrontPage.ShowWithTryAgainAsync(
             new TodaysClassOnTheFrontPage.Offering("Unit 2, Day 5", "Unit 2, Day 4", FrontPage), ClassNoun.Class, Course, 1,
-            () => { tried++; return new TodaysClassOnTheFrontPage.Outcome.CouldNotSave(); },
+            () =>
+            {
+                tried++;
+                if (tried == 1) return new TodaysClassOnTheFrontPage.Outcome.CouldNotSave();
+                return new TodaysClassOnTheFrontPage.Outcome.Written();   // a second try ends it, so the test cannot run on
+            },
             _ => Task.FromResult<TodaysClassOnTheFrontPage.AlertButton?>(null));
         Assert.IsType<TodaysClassOnTheFrontPage.Outcome.CouldNotSave>(outcome);
         Assert.Equal(1, tried);

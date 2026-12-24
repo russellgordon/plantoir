@@ -105,7 +105,10 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
             "notToday": FrontPageWording.notToday,
             "notChangedTitle": FrontPageWording.notChangedTitle,
             "noLongerOffered": FrontPageWording.noLongerOffered(noun: "{noun}"),
-            "couldNotSave": FrontPageWording.couldNotSave(shown: "{shown}"),
+            "stillShowsLabel": FrontPageWording.stillShowsLabel,
+            "couldNotSaveCause": FrontPageWording.couldNotSaveCause,
+            "done": FrontPageWording.done,
+            "tryAgain": FrontPageWording.tryAgain,
             "anotherChangeTitle": FrontPageWording.anotherChangeTitle(noun: "{noun}"),
             "anotherChange": FrontPageWording.anotherChange(class: "{class}"),
             "pageLabel": FrontPageWording.pageLabel,
@@ -134,7 +137,9 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
             FrontPageWording.notToday,
             FrontPageWording.notChangedTitle,
             FrontPageWording.noLongerOffered(noun: "class"),
-            FrontPageWording.couldNotSave(shown: "Unit 2, Day 4"),
+            FrontPageWording.couldNotSaveMessage(shown: "Unit 2, Day 4", course: "ICS3U", section: 1),
+            FrontPageWording.done,
+            FrontPageWording.tryAgain,
             FrontPageWording.anotherChangeTitle(noun: "class"),
             FrontPageWording.anotherChangeMessage(
                 class: "Unit 2, Day 5", course: "ICS3U", section: 1, namesKept: ["KEPT"]
@@ -156,6 +161,24 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
         let plain: String = try XCTUnwrap(try TodaysClassOnTheFrontPageTests.contractSection()["plainWordsCheck"] as? String)
         XCTAssertTrue(plain.contains("transclude"))
         XCTAssertTrue(plain.contains("embed"))
+    }
+
+    /// The alert when the page could not be saved is put together as
+    /// `whenItCouldNotBeSaved` says (#1068, ruling 213.6).
+    func testTheCouldNotSaveAlertIsTheContractsLines() throws {
+        let wording: [String: String] = try TodaysClassOnTheFrontPageTests.contractWording()
+        let page: String = try XCTUnwrap(wording["pageValue"])
+            .replacingOccurrences(of: "{course}", with: "ICS3U")
+            .replacingOccurrences(of: "{section}", with: "1")
+        let lines: [String] = [
+            try XCTUnwrap(wording["pageLabel"]) + ": " + page,
+            try XCTUnwrap(wording["stillShowsLabel"]) + ": Unit 2, Day 4",
+            try XCTUnwrap(wording["likelyCauseLabel"]) + ": " + (try XCTUnwrap(wording["couldNotSaveCause"]))
+        ]
+        XCTAssertEqual(
+            FrontPageWording.couldNotSaveMessage(shown: "Unit 2, Day 4", course: "ICS3U", section: 1),
+            lines.joined(separator: "\n")
+        )
     }
 
     /// The alert is put together as `whenAnotherChangeArrives` says, and says
@@ -568,6 +591,78 @@ final class TodaysClassOnTheFrontPageTests: XCTestCase {
         print("#397 timing: one press over 454 pages took \(elapsed); the whole graph would take \(graphElapsed)")
         XCTAssertNotNil(offer)
         XCTAssertLessThan(elapsed, .seconds(2))
+    }
+
+    // MARK: - Try Again
+
+    /// `tryAgainCases` (#1068, ruling 213.6): each press asks for the same
+    /// offer once more, for real, and comes to the alert and the trail line
+    /// the contract names.
+    func testTryAgainAsksForTheSameClassOnceMore() throws {
+        let section: [String: Any] = try TodaysClassOnTheFrontPageTests.contractSection()
+        let rows: [[String: Any]] = try XCTUnwrap(section["tryAgainCases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(rows.count, 4)
+        defer {
+            UndoKillPoints.stagingWriteFailsAt = nil
+        }
+        for row in rows {
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            let tries: [String] = try XCTUnwrap(row["tries"] as? [String], name)
+            let expectedAlerts: [Any] = try XCTUnwrap(row["expectAlerts"] as? [Any], name)
+            let expectedTrail: [String] = try XCTUnwrap(row["expectTrail"] as? [String], name)
+            XCTAssertEqual(tries.count, expectedAlerts.count, name)
+            XCTAssertEqual(tries.count, expectedTrail.count, name)
+
+            let course: Course = try makeCourse(from: TodaysClassOnTheFrontPageTests.ordinaryMorning())
+            let today: CalendarDay = try XCTUnwrap(CalendarDay(text: "2026-09-30"))
+            let offer: TodaysClassOnTheFrontPage.Offer = try XCTUnwrap(
+                TodaysClassOnTheFrontPage.offer(forSection: 1, in: course, today: today)
+            )
+            for index in 0..<tries.count {
+                UndoKillPoints.stagingWriteFailsAt = nil
+                if tries[index] == "refused" {
+                    UndoKillPoints.stagingWriteFailsAt = { fileIndex in fileIndex == 0 }
+                } else if tries[index] == "changedMeanwhile" {
+                    let classURL: URL = course.sectionDirectoryURL(forSection: 1)
+                        .appendingPathComponent("All Classes/\(offer.classTitle).md")
+                    let page: String = try String(contentsOf: classURL, encoding: .utf8)
+                    let hidden: String = page.replacingOccurrences(of: "publish: true", with: "publish: false")
+                    XCTAssertNotEqual(page, hidden, name)
+                    try hidden.write(to: classURL, atomically: true, encoding: .utf8)
+                }
+                let outcome: TodaysClassOnTheFrontPage.Outcome = TodaysClassOnTheFrontPage.show(offer, in: course)
+                var alert: String? = nil
+                if outcome == .couldNotSave {
+                    alert = "whenItCouldNotBeSaved"
+                } else if outcome == .noLongerOffered {
+                    alert = "noLongerOffered"
+                }
+                XCTAssertEqual(alert, expectedAlerts[index] as? String, "\(name), press \(index + 1): \(outcome)")
+                let line: String = TodaysClassOnTheFrontPage.trailLine(for: outcome, offer: offer).what
+                XCTAssertTrue(line.hasPrefix(expectedTrail[index]), "\(name), press \(index + 1): \(line)")
+            }
+            let after: String = try String(
+                contentsOf: SectionIndexPointer.indexURL(forSection: 1, in: course), encoding: .utf8
+            )
+            let shows: String = try XCTUnwrap(row["expectShows"] as? String, name)
+            XCTAssertTrue(after.contains("![[\(shows)]]"), "\(name): \(after)")
+        }
+    }
+
+    /// The window says it BEFORE it starts the preview, and a refusal that
+    /// arrives meanwhile waits behind it. What each button does is pressed
+    /// for real in `TodaysClassOnTheFrontPageUITests`.
+    func testTryAgainComesBeforeThePreview() throws {
+        let view: String = TodaysClassOnTheFrontPageTests.codeOnly(try TodaysClassOnTheFrontPageTests.sectionView())
+        let after: String = try TodaysClassOnTheFrontPageTests.body(of: "func afterThePreviewAlert()", in: view)
+        let said: Range<String.Index> = try XCTUnwrap(after.range(of: "previewAlert = .frontPageCouldNotBeSaved(offer)"))
+        let started: Range<String.Index> = try XCTUnwrap(after.range(of: "startPreview(at: pendingPreviewRequest)"))
+        XCTAssertLessThan(said.lowerBound, started.lowerBound)
+        let refusal: String = try TodaysClassOnTheFrontPageTests.body(of: "func showPreviewRefusal(", in: view)
+        XCTAssertTrue(refusal.contains("if previewAlertAsksAboutTheFrontPage {"))
+        let pressed: String = "Button(FrontPageWording.tryAgain) {\n"
+            + "                        answerTodaysClass(offer, show: true)\n"
+        XCTAssertTrue(view.contains(pressed), "Try Again does not ask again")
     }
 
     // MARK: - The trail

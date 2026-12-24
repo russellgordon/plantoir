@@ -158,10 +158,15 @@ struct SectionDetailView: View {
         /// in as another program saved the front page, whose version is kept
         /// beside it in `keptFiles`, or in none when both were the same.
         case notice(title: String, sentence: String, keptFiles: [URL])
+        /// Yes to today's class could not be saved (#1068, ruling 213.6):
+        /// Try Again, the default, asks for the same class once more; Done
+        /// goes on to the preview.
+        case frontPageCouldNotBeSaved(TodaysClassOnTheFrontPage.Offer)
     }
 
-    /// A refusal that arrived while the question about today's class was up
-    /// — the assistant can start a preview then — shown once it has gone.
+    /// A refusal that arrived while the question about today's class, or
+    /// its Try Again, was up — the assistant can start a preview then —
+    /// shown once it has gone.
     @State var heldPreviewRefusal: PreviewAlert?
 
     /// A late "preview did not appear" that arrived while the Coverage tab
@@ -186,7 +191,13 @@ struct SectionDetailView: View {
     /// the dismissal (#397 plan review, 1).
     @State var startPreviewWhenTheQuestionHasGone: Bool = false
 
-    /// Why the front page was not changed after Show on Front Page, said once
+    /// The class that could not be put on the front page, said once the
+    /// question has gone and BEFORE the preview starts (#1068, ruling 213.6):
+    /// a try made after that would change the page behind a preview already
+    /// being built.
+    @State var frontPageToTryAgain: TodaysClassOnTheFrontPage.Offer?
+
+    /// Why the answer no longer fitted after Show on Front Page, said once
     /// the question has gone — unless starting the preview had something to
     /// say first (the trail has both).
     @State var frontPageNotChanged: String?
@@ -1122,6 +1133,15 @@ struct SectionDetailView: View {
                         answerTodaysClass(offer, show: false)
                     }
                     .keyboardShortcut(.cancelAction)
+                case .frontPageCouldNotBeSaved(let offer):
+                    Button(FrontPageWording.tryAgain) {
+                        answerTodaysClass(offer, show: true)
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    // Changes nothing: the preview starts once this alert
+                    // has gone, as after every answer.
+                    Button(FrontPageWording.done, role: .cancel) { }
+                        .keyboardShortcut(.cancelAction)
                 case .refusal:
                     Button("OK") { }
                 case .notice(_, _, let keptFiles):
@@ -1487,6 +1507,8 @@ struct SectionDetailView: View {
             return title
         case .todaysClass(let offer):
             return FrontPageWording.question(class: offer.classTitle)
+        case .frontPageCouldNotBeSaved:
+            return FrontPageWording.notChangedTitle
         }
     }
 
@@ -1496,6 +1518,10 @@ struct SectionDetailView: View {
             return sentence
         case .todaysClass(let offer):
             return FrontPageWording.because(noun: offer.noun.singular, shown: offer.shownTitle)
+        case .frontPageCouldNotBeSaved(let offer):
+            return FrontPageWording.couldNotSaveMessage(
+                shown: offer.shownTitle, course: course.displayCode, section: sectionNumber
+            )
         }
     }
 
@@ -1517,9 +1543,23 @@ struct SectionDetailView: View {
         )
     }
 
+    /// Whether the preview alert is asking the teacher something about the
+    /// front page: the question itself, or Try Again.
+    var previewAlertAsksAboutTheFrontPage: Bool {
+        if !previewAlertIsUp {
+            return false
+        }
+        switch previewAlert {
+        case .todaysClass, .frontPageCouldNotBeSaved:
+            return true
+        case .refusal, .notice:
+            return false
+        }
+    }
+
     /// Puts a refusal in the preview alert — or holds it while the question
-    /// about today's class is up, so the question is not replaced under the
-    /// teacher's pointer.
+    /// about today's class, or its Try Again, is up, so it is not replaced
+    /// under the teacher's pointer.
     ///
     /// Answers with the sentence marked as shown, so a start that ends here
     /// is never said a second time by the menu (#1033).
@@ -1533,7 +1573,7 @@ struct SectionDetailView: View {
         if takeARefusalOnCoverage(title: title, sentence: sentence) {
             return shown
         }
-        if previewAlertIsUp, case .todaysClass = previewAlert {
+        if previewAlertAsksAboutTheFrontPage {
             heldPreviewRefusal = .refusal(title: title, sentence: sentence)
             return shown
         }
@@ -1558,10 +1598,19 @@ struct SectionDetailView: View {
     /// Runs once the preview alert has gone: the preview the question's
     /// answer asked for, then whatever waited behind the alert.
     ///
-    /// The preview starts FIRST, and whatever it has to say wins: a refusal
+    /// A front page that could not be saved comes before all of it (#1068,
+    /// ruling 213.6): the preview waits for Done, or for a try that ends
+    /// otherwise, and this runs again then. After that the preview starts
+    /// FIRST, and whatever it has to say wins: a refusal
     /// from `startPreview()` is shown and the front-page sentence is left to
     /// the trail. The links checklist waits for both (#379, #397).
     func afterThePreviewAlert() {
+        if let offer = frontPageToTryAgain {
+            frontPageToTryAgain = nil
+            previewAlert = .frontPageCouldNotBeSaved(offer)
+            previewAlertIsUp = true
+            return
+        }
         if startPreviewWhenTheQuestionHasGone {
             startPreviewWhenTheQuestionHasGone = false
             if !previewRunner.isRunning {
@@ -1738,8 +1787,10 @@ struct SectionDetailView: View {
         return true
     }
 
-    /// The teacher's answer. Records it — the page written, or Not Today —
-    /// with its trail line, and asks for the preview once the alert has gone.
+    /// The teacher's answer, or Try Again, which is Show on Front Page for
+    /// the same offer once more. Records it — the page written, or Not Today
+    /// — with its trail line, and asks for the preview once the alert has
+    /// gone.
     func answerTodaysClass(_ offer: TodaysClassOnTheFrontPage.Offer, show: Bool) {
         startPreviewWhenTheQuestionHasGone = true
         if !show {
@@ -1785,7 +1836,7 @@ struct SectionDetailView: View {
         case .noLongerOffered:
             frontPageNotChanged = FrontPageWording.noLongerOffered(noun: offer.noun.singular)
         case .couldNotSave:
-            frontPageNotChanged = FrontPageWording.couldNotSave(shown: offer.shownTitle)
+            frontPageToTryAgain = offer
         }
     }
 
