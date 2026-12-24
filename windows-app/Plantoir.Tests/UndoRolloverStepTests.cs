@@ -1066,6 +1066,32 @@ public sealed class UndoRolloverStepTests : IDisposable
         return externals;
     }
 
+    /// <summary>
+    /// The last step's Scheduled deploy row (#957) is there when the rollover
+    /// turns the deploy off, and only then: with no website's record to leave
+    /// nothing does. MUST FAIL with the row left out, or read from the
+    /// schedule alone.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheLastStepSaysADeployIsTurnedOffWhenItIs(bool hasAWebsitesRecord)
+    {
+        if (hasAWebsitesRecord) LastYearsRecords();
+        string name = ScheduledDeploy(DateTimeOffset.Now.AddDays(7));
+        CallToolResult planned = new PlantoirTools(Workspace(AssistSurface.Menu, places: TaskSchedulerPlaces))
+            .PlanReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default, pages: null, meetings: null,
+                               firstDay: "", startYear: 0, website: "new", rollover: "yes").GetAwaiter().GetResult();
+        var rows = AssistToolAnswer.FromResult("", planned.Meta).OtherChanges;
+        Assert.Equal(hasAWebsitesRecord, rows.Contains(
+            new RollOverLastStep.Row(AssistWording.MenuRollOverScheduledDeployLabel, AssistWording.MenuRollOverTurnedOff)));
+        Assert.True(Scheduler.Tasks.ContainsKey(name), "a plan changes nothing");
+
+        string said = RollOver(Workspace(AssistSurface.Menu, places: TaskSchedulerPlaces), website: "new");
+        Assert.Equal(hasAWebsitesRecord, said.Contains(AssistWording.RolloverTurnedOffTheScheduledPublish));
+        Assert.Equal(!hasAWebsitesRecord, Scheduler.Tasks.ContainsKey(name));
+    }
+
     /// <summary>The mac's testUndoSetsTheDeployForLaterAgainWhileItsMomentIsAhead; MUST FAIL with the task cancelled outside the step.</summary>
     [Fact]
     public void TheScheduleIsTurnedOffInTheStepAndUndoSetsItAgainWhileItsMomentIsAhead()

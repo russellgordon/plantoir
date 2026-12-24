@@ -265,16 +265,16 @@ public sealed class RollOverCustomDomainTests : IDisposable
     }
 
     [Fact]
-    public void ThePlanSaysEachDomainInTheStepsOwnWords()
+    public void ThePlanHasARowForEachDomain()
     {
         WriteSettings([Netlify, Cloudflare], new JsonObject { ["section1"] = new JsonObject { [Netlify] = "a.example-school.ca", [Cloudflare] = "b.example-school.ca" } });
         var before = EveryFile();
         JsonObject chosen = Chosen(Choice.Remove, was: "a.example-school.ca");
-        chosen[Cloudflare] = new Question(Cloudflare, "b.example-school.ca") { Choice = Choice.Change, Typed = "new.example-school.ca" }.Sent();
-        string plan = RollOver(AssistSurface.Menu, "new", chosen, planning: true);
-        Assert.Contains("a.example-school.ca: Remove it. Links to the new website use its Netlify address.\n\n"
-                        + "b.example-school.ca: Change it. Links to the new website use another domain, which you set up in Cloudflare. Custom domain: new.example-school.ca\n\n"
-                        + Sentence("menuRollOverPlanSetsTheRecordAside"), plan);
+        chosen[Cloudflare] = new Question(Cloudflare, "b.example-school.ca") { Choice = Choice.Change, Typed = "https://new.example-school.ca/" }.Sent();
+        CallToolResult plan = Tools(AssistSurface.Menu, chosen).PlanReDateClasses("ICS3U", 1, website: "new", rollover: "yes").GetAwaiter().GetResult();
+        var domains = AssistToolAnswer.FromResult(Body(plan), plan.Meta).OtherChanges.Where(row => row.Label == Sentence("rollOverDomainLabel"));
+        Assert.Equal(new[] { "Removed. Links to the new website use its Netlify address", "new.example-school.ca, which you set up in Cloudflare" },
+                     domains.Select(row => row.Value));
         Assert.Equal(before, EveryFile());
         Assert.Equal("; the Netlify custom domain: remove", ForTheTrail([new Question(Netlify, OldDomain)]));
     }

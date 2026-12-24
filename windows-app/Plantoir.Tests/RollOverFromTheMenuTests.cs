@@ -128,34 +128,35 @@ public sealed class RollOverFromTheMenuTests : IDisposable
     // ---- The menu's server ---------------------------------------------------------------
 
     /// <summary>
-    /// The plan from the menu says what happens to the website on "same" and
-    /// what is set aside (<c>rollOverSheet.sheet.planLines</c>); the window's
-    /// card is the plain re-date's, unchanged. MUST FAIL with the menu's
-    /// lines left out, or added to the window's card.
+    /// The plan from the menu carries the re-date table and a row for each
+    /// other change (<c>rollOverSheet.lastStep</c>, #957); the window's card
+    /// is the plain re-date's, and carries neither. MUST FAIL with the rows
+    /// left out, or sent to the assistant's window.
     /// </summary>
     [Fact]
-    public async Task ThePlanFromTheMenuSaysTheWebsiteAndTheRecord_TheWindowsIsUnchanged()
+    public async Task ThePlanFromTheMenuHoldsEveryChange_TheWindowsIsUnchanged()
     {
         Marker(".netlify_sites", "ics3u-s1-2025-gordon");
 
-        string menu = Summary(await Plan(Menu(), "same"));
-        Assert.Contains(AssistWording.MenuRollOverPlanKeepsTheWebsite, menu);
-        Assert.EndsWith(AssistWording.MenuRollOverPlanSetsTheRecordAside, menu);
+        AssistToolAnswer menu = Read(await Plan(Menu(), "same"));
+        Assert.True(menu.IsPlan);
+        Assert.NotNull(menu.ReDateTable);
+        Assert.Equal(new RollOverLastStep.Row("Website", AssistWording.MenuRollOverSameAddressValue), menu.OtherChanges[0]);
 
-        string window = Summary(await Plan(Window(), "same"));
-        Assert.DoesNotContain(AssistWording.MenuRollOverPlanKeepsTheWebsite, window);
-        Assert.DoesNotContain(AssistWording.MenuRollOverPlanSetsTheRecordAside, window);
+        CallToolResult window = await Plan(Window(), "same");
+        Assert.Null(Read(window).ReDateTable);
+        Assert.Empty(Read(window).OtherChanges);
+        Assert.Equal(menu.Summary, Summary(window));
     }
 
-    /// <summary>A course deploying only to a folder is told the folder's line in the plan, on "new" too.</summary>
+    /// <summary>A course deploying only to a folder is told so in the plan's row, and when finished.</summary>
     [Fact]
     public async Task AFolderCourseIsToldTheFoldersLine_InThePlanAndWhenFinished()
     {
         Configure("local_folder");
 
-        string plan = Summary(await Plan(Menu(), "same"));
-        Assert.Contains(AssistWording.MenuRollOverDeploysToAFolder, plan);
-        Assert.DoesNotContain(AssistWording.MenuRollOverPlanKeepsTheWebsite, plan);
+        Assert.Equal(new RollOverLastStep.Row("Website", AssistWording.MenuRollOverFolderValue),
+                     Read(await Plan(Menu(), "same")).OtherChanges[0]);
 
         string said = Summary(await Apply(Menu(), "same"));
         Assert.Contains(AssistWording.RolloverDeploysToAFolderFromTheMenu, said);
@@ -261,6 +262,9 @@ public sealed class RollOverFromTheMenuTests : IDisposable
         new PlantoirTools(workspace).ReDateClasses("ICS3U", 1, timetable: "", block: "", cancellation: default,
                                                    pages: null, meetings: null, firstDay: "", startYear: 0,
                                                    website: website, rollover: "yes");
+
+    /// <summary>The answer as the window reads it.</summary>
+    private static AssistToolAnswer Read(CallToolResult result) => AssistToolAnswer.FromResult(Body(result), result.Meta);
 
     private static string Summary(CallToolResult result) =>
         result.Meta?[AssistToolAnswer.TeacherSummaryKey]?.ToString() ?? Body(result);

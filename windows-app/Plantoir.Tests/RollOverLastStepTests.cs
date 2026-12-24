@@ -1,0 +1,461 @@
+using System.Text.Json.Nodes;
+using ModelContextProtocol.Protocol;
+using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
+using Plantoir.Core.SharedMedia;
+using Plantoir.Core.Undo;
+using Plantoir.Mcp;
+using Xunit;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// The last step of Classes ▸ Roll Over… (#957, #958; the mac's
+/// <c>RollOverLastStepTests</c>): every change is a row before any is made,
+/// and a rollover that cannot finish has changed nothing and says which
+/// record. The cases are <c>shared-rules.json</c> →
+/// <c>subjectMenus.rollOverSheet</c>: <c>lastStep</c> and
+/// <c>whenItCannotFinish</c>.
+/// <para>In the <c>ProcessEnvironment</c> collection: it sets <c>PLANTOIR_BUILD_ROOT</c>.</para>
+/// </summary>
+[Collection(ProcessEnvironment.Name)]
+public sealed class RollOverLastStepTests : IDisposable
+{
+    // ---- Stored properties ---------------------------------------------------------
+
+    private const string LastYear = """{"site_id": "last-year", "name": "last-year"}""";
+
+    private readonly UndoScribe _scribe = new();
+    private readonly string _buildRoot = Directory.CreateTempSubdirectory("plantoir-builds").FullName;
+    private readonly string? _before = Environment.GetEnvironmentVariable("PLANTOIR_BUILD_ROOT");
+
+    // ---- Computed properties -------------------------------------------------------
+
+    private static JsonNode Sheet => SubjectMenusContractTests.Rule["rollOverSheet"]!;
+    private string Folder => _scribe.FullPath("A", "");
+    private string Course => Path.Combine(Folder, "courses", "ICS3U");
+    private string Record => Path.Combine(Course, ".publish_state", "section1.published-pages");
+    private string Fragment => Path.Combine(Record, "20260601T120000Z-netlify.json");
+    private string Netlify => Path.Combine(Course, ".netlify_sites", "section1.json");
+    private string Older => Path.Combine(Course, ".merged_output", "section1", ".netlify_site.json");
+    private string Day2 => Path.Combine(Course, "section1", "All Classes", "Unit 1, Day 2.md");
+
+    // ---- Initializer ---------------------------------------------------------------
+
+    public RollOverLastStepTests()
+    {
+        Environment.SetEnvironmentVariable("PLANTOIR_BUILD_ROOT", _buildRoot);
+        Lay(Path.Combine(Folder, Plantoir.Core.Models.Workspace.MarkerLauncher), "# marker");
+        Lay(Path.Combine(Folder, "deploy.ps1"), "# marker");
+        Lay(Path.Combine(Course, "course_config.json"), """
+            { "course_code": "ICS3U", "course_name": "A course", "deploy_target": "netlify", "num_sections": 1,
+              "per_section_folders": ["All Classes"], "per_section_files": [], "section_numbers": [1] }
+            """);
+        foreach (string title in new[] { "Unit 1, Day 1", "Unit 1, Day 2" })
+            Lay(Path.Combine(Course, "section1", "All Classes", title + ".md"),
+                "---\ndraft: false\ncreated: 2026-09-08T07:00:00.000-0400\n---\nBody.\n");
+        TimetableMemory.Write(Folder, "ICS3U", 1, new[] { new DateOnly(2026, 9, 8), new DateOnly(2026, 9, 10) },
+                              "typed in by hand", new DateOnly(2026, 9, 8));
+        Lay(Fragment, """{"places": ["Concepts/Worksheet"]}""");
+        Lay(LinksChecklist.AnsweredPathFor(Course, 1), """{"offered": [], "leftUnticked": []}""");
+        Lay(LaterClassesKept.PathFor(Course, 1), """{"answeredAt": "2026-06-01T12:00:00Z", "kept": []}""");
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("PLANTOIR_BUILD_ROOT", _before);
+        _scribe.Dispose();
+        try { Directory.Delete(_buildRoot, recursive: true); } catch { }
+    }
+
+    // ---- Functions -------------------------------------------------------------------
+
+    private static void Lay(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    private static string Sentence(string key) => ContractLoader.LoadJson("assist-wording.json")["wording"]![key]!.ToString();
+
+    private AssistToolAnswer RollOver(string website, bool planning, AssistSurface surface = AssistSurface.Menu)
+    {
+        var tools = new PlantoirTools(new AssistWorkspace(Folder, new FakeLauncher(), undo: new UndoHistory())
+        {
+            Surface = surface,
+            UndoList = new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock),
+            UndoDoorOfATest = _scribe.Door(),
+            MomentOfTheRollover = new DateTime(2026, 9, 8, 7, 0, 0),
+        });
+        CallToolResult result = (planning
+            ? tools.PlanReDateClasses("ICS3U", 1, website: website, rollover: "yes")
+            : tools.ReDateClasses("ICS3U", 1, website: website, rollover: "yes")).GetAwaiter().GetResult();
+        return AssistToolAnswer.FromResult(result.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text ?? "", result.Meta);
+    }
+
+    private void PutTheDatesRight() =>
+        new PlantoirTools(new AssistWorkspace(Folder, new FakeLauncher(), undo: new UndoHistory())
+        {
+            UndoList = new UndoForThisProcess(_scribe.JournalFolder, null, _scribe.Clock), UndoDoorOfATest = _scribe.Door(),
+        }).ReDateClasses("ICS3U", 1).GetAwaiter().GetResult();
+
+    /// <summary>Every file and folder of the course, with each file's bytes: a folder left behind is seen too.</summary>
+    private SortedDictionary<string, string> Everything()
+    {
+        var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in Directory.EnumerateDirectories(Course, "*", SearchOption.AllDirectories)) found[path] = "a folder";
+        foreach (string path in Directory.EnumerateFiles(Course, "*", SearchOption.AllDirectories))
+            found[path] = Convert.ToHexString(File.ReadAllBytes(path));
+        return found;
+    }
+
+    // ---- 1. The rows -----------------------------------------------------------------
+
+    /// <summary>Every case of <c>lastStep.cases</c>, row for row. MUST FAIL with any row left out or out of order.</summary>
+    [Fact]
+    public void TheRowsAreTheContracts()
+    {
+        JsonArray cases = Sheet["lastStep"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 10, $"only {cases.Count} cases read");
+        foreach (JsonNode? row in cases)
+        {
+            var domains = row!["domains"]!.AsArray().Select(domain =>
+                new RollOverCustomDomain.Question(domain!["destination"]!.ToString(), domain["domain"]!.ToString())
+                {
+                    Choice = Enum.Parse<RollOverCustomDomain.Choice>(domain["choice"]!.ToString(), ignoreCase: true),
+                    Typed = domain["typed"]!.ToString(),
+                }).ToList();
+            var facts = new RollOverLastStep.Facts
+            {
+                Website = Enum.Parse<RollOverFromTheMenu.Website>(row["website"]!.ToString(), ignoreCase: true),
+                StartsANewWebsite = (bool)row["startsANewWebsite"]!, Domains = domains,
+                ADeployIsScheduled = (bool)row["aDeployIsScheduled"]!,
+                HasARecordOfPublishedPages = (bool)row["hasARecordOfPublishedPages"]!,
+            };
+            var expected = new List<RollOverLastStep.Row>();
+            int domainsSeen = 0;
+            foreach (JsonNode? pair in row["rows"]!.AsArray())
+            {
+                string value = Sentence(pair![1]!.ToString());
+                if (pair[0]!.ToString() == "rollOverDomainLabel")
+                {
+                    var asked = domains[domainsSeen++];
+                    value = value.Replace("{domain}", asked.Typed.Length > 0 ? asked.Typed : asked.Domain)
+                                 .Replace("{service}", asked.Service).Replace("{address}", asked.Address);
+                }
+                expected.Add(new RollOverLastStep.Row(Sentence(pair[0]!.ToString()), value));
+            }
+            var noun = (bool)row["club"]! ? ClassNoun.Meeting : ClassNoun.Class;
+            var rows = RollOverLastStep.Rows(facts, noun);
+            Assert.True(expected.SequenceEqual(rows), row["why"] + ": " + string.Join(" | ", rows));
+            Assert.Equal(rows, RollOverLastStep.RowsFromJson(JsonNode.Parse(RollOverLastStep.ToJson(rows).ToJsonString())));
+        }
+        Assert.Empty(RollOverLastStep.RowsFromJson(null));
+        Assert.Empty(RollOverLastStep.RowsFromJson(JsonNode.Parse("""[{"label": "Website"}]""")));
+    }
+
+    // ---- 2. The table ------------------------------------------------------------------
+
+    private static ReDatePlan APlan(int overflowing = 0, int spare = 0)
+    {
+        DateOnly eighth = new(2026, 9, 8), ninth = new(2026, 9, 9), old = new(2025, 9, 3);
+        return new ReDatePlan
+        {
+            CourseCode = "ICS3U", SectionNumber = 1, Block = "F", Dates = [], Materials = [], Problems = [], NonTeachingDays = [],
+            UnusedMeetings = 0, FirstDay = eighth, LastDay = ninth, ClassCount = 3, SpareDates = spare, Overflowing = overflowing,
+            Moves =
+            [
+                new ReDateMove("Unit 1, Day 1", "a.md", old, eighth, ReDateReason.AClass),
+                new ReDateMove("Unit 1, Day 10", "b.md", old, ninth, ReDateReason.AClass),
+                new ReDateMove("Unit 1, Day 3", "c.md", old, ninth, ReDateReason.AClass, Unpublishes: true),
+                new ReDateMove("Variables", "d.md", null, ninth, ReDateReason.BroughtBy, "Unit 1, Day 10"),
+                new ReDateMove("Loops", "e.md", old, eighth, ReDateReason.BroughtBy, "Unit 1, Day 1"),
+                new ReDateMove("Key Links", "f.md", old, eighth, ReDateReason.YearRound),
+                new ReDateMove("Glossary", "g.md", old, eighth, ReDateReason.YearRound),
+            ],
+        };
+    }
+
+    /// <summary>A row for every page, in the order the contract says it opens in, each with its reason. MUST FAIL with the plan's own order.</summary>
+    [Fact]
+    public void TheTableHasEveryPageAndItsReason()
+    {
+        JsonNode why = Sheet["lastStep"]!["reDateTable"]!["why"]!;
+        string With(string page) => Sentence(why["whatAClassBrings"]!.ToString()).Replace("{page}", page);
+        ReDateTable table = APlan(overflowing: 1, spare: 2).Tabulate(ClassNoun.Class)!;
+        Assert.Equal(new[]
+        {
+            ("Unit 1, Day 1", "2025-09-03", "2026-09-08", ""),
+            ("Key Links", "2025-09-03", "2026-09-08", Sentence(why["keyLinks"]!.ToString())),
+            ("Glossary", "2025-09-03", "2026-09-08", Sentence(why["aPageKeyLinksPointsAt"]!.ToString())),
+            ("Loops", "2025-09-03", "2026-09-08", With("Unit 1, Day 1")),
+            ("Unit 1, Day 10", "2025-09-03", "2026-09-09", ""),
+            ("Unit 1, Day 3", "2025-09-03", "2026-09-09", Sentence(why["aClassWithNoDate"]!.ToString())),
+            ("Variables", Sentence("menuNoDateNow"), "2026-09-09", With("Unit 1, Day 10")),
+        }, table.Rows.Select(row => (row.Title, row.DateNow, row.NewDate, row.Why)));
+        Assert.Equal(new[]
+        {
+            "3 classes run from 2026-09-08 (Tuesday) to 2026-09-09 (Wednesday).", "2 recorded dates are left over at the end.",
+            AssistWording.PagesWithNoDayOfTheirOwn(1, "2026-09-09"), "7 pages would move.",
+        }, table.Sentences);
+        Assert.EndsWith(table.Note, APlan().Describe());
+        Assert.Equal(table, ReDateTable.FromJson(JsonNode.Parse(table.ToJson().ToJsonString())));
+        Assert.Null(ReDateTable.FromJson(JsonNode.Parse("""{"sentences": [], "rows": [{}], "note": ""}""")));
+
+        ReDateTable club = APlan().Tabulate(ClassNoun.Meeting)!;
+        Assert.StartsWith("3 meetings run from ", club.Sentences[0]);
+        Assert.Equal(Sentence(why["keyLinks"] + "ForAMeeting"), club.Rows[1].Why);
+        Assert.Equal(Sentence(why["aClassWithNoDate"] + "ForAMeeting"), club.Rows[5].Why);
+    }
+
+    [Fact]
+    public void EveryColumnSorts()
+    {
+        Assert.Equal(new[] { "menuPlanPageColumn", "menuDateNowColumn", "menuNewDateColumn", "menuWhyColumn" },
+                     Sheet["lastStep"]!["reDateTable"]!["columns"]!.AsArray().Select(name => name!.ToString()));
+        var rows = APlan().Tabulate(ClassNoun.Class)!.Rows;
+        var opening = ReDateTableOrder.Opening;
+        Assert.Equal(rows, ReDateTableOrder.Sorted(rows, opening.Column, opening.Ascending));
+        Assert.Equal(new[] { "Glossary", "Key Links", "Loops", "Unit 1, Day 1", "Unit 1, Day 3", "Unit 1, Day 10", "Variables" },
+                     ReDateTableOrder.Sorted(rows, ReDateTableOrder.Column.Page, ascending: true).Select(row => row.Title));
+        Assert.Equal("Variables", ReDateTableOrder.Sorted(rows, ReDateTableOrder.Column.DateNow, ascending: false)[0].Title);
+        Assert.Equal("Unit 1, Day 10", ReDateTableOrder.Sorted(rows, ReDateTableOrder.Column.NewDate, ascending: false)[0].Title);
+        Assert.NotEqual("", ReDateTableOrder.Sorted(rows, ReDateTableOrder.Column.Why, ascending: false)[0].Why);
+        Assert.Equal((ReDateTableOrder.Column.NewDate, false), ReDateTableOrder.AfterPressing(ReDateTableOrder.Column.NewDate, opening));
+        Assert.Equal("New date ▲", ReDateTableOrder.Header("New date", ReDateTableOrder.Column.NewDate, opening));
+        Assert.Equal("Page", ReDateTableOrder.Header("Page", ReDateTableOrder.Column.Page, opening));
+    }
+
+    /// <summary>The columns fill the table at every width, and the table gives way to what is around it, never below two rows.</summary>
+    [Fact]
+    public void TheTableIsFittedToTheWindow()
+    {
+        foreach (double width in new[] { 680.0, 800, 980 })
+        {
+            var (page, date, why) = PageTableLayout.ReDateColumns(width);
+            Assert.Equal(PageTableLayout.CellsWidth(width), page + 2 * date + why + 3 * PageTableLayout.ColumnSpacing, 3);
+        }
+        Assert.Equal(12, PlanTableLayout.RowsAmong(756, 0, 40));
+        Assert.Equal(3, PlanTableLayout.RowsAmong(756, 0, 3));
+        Assert.True(PlanTableLayout.RowsAmong(756, 200, 40) < 12);
+        Assert.Equal(PlanTableLayout.FewestRows, PlanTableLayout.RowsAmong(500, 400, 40));
+        Assert.True(PlanTableLayout.RowsAmong(1000, 0, 40) > 12);
+    }
+
+    // ---- 3. The plan from the menu -------------------------------------------------------
+
+    /// <summary>With pages to move: the table, then the rows; the plan writes nothing. An assistant's carries neither.</summary>
+    [Fact]
+    public void ThePlanFromTheMenuHoldsEveryChange()
+    {
+        Lay(Netlify, LastYear);
+        var before = Everything();
+        AssistToolAnswer plan = RollOver("new", planning: true);
+        Assert.True(plan.IsPlan);
+        Assert.Equal("Unit 1, Day 2", Assert.Single(plan.ReDateTable!.Rows).Title);
+        Assert.Equal(Sentence("menuPagesWouldMoveOnePage"), plan.ReDateTable.Sentences[^1]);
+        Assert.Equal(new[]
+        {
+            new RollOverLastStep.Row(Sentence("menuRollOverWebsiteLabel"), Sentence("menuRollOverNewAddressValue")),
+            new RollOverLastStep.Row(Sentence("menuRollOverPublishedPagesLabel"), Sentence("menuRollOverRecordSetAside")),
+        }, plan.OtherChanges);
+        Assert.Equal(before, Everything());
+        foreach (AssistSurface surface in new[] { AssistSurface.LocalWindow, AssistSurface.Outside })
+        {
+            AssistToolAnswer assistants = RollOver("same", planning: true, surface);
+            Assert.Null(assistants.ReDateTable);
+            Assert.Empty(assistants.OtherChanges);
+        }
+    }
+
+    /// <summary>Where no page would move: that sentence alone, no table, then the rows.</summary>
+    [Fact]
+    public void WhereNoPageWouldMoveThereAreOnlyRows()
+    {
+        Lay(Netlify, LastYear);
+        PutTheDatesRight();
+        AssistToolAnswer plan = RollOver("same", planning: true);
+        Assert.True(plan.IsPlan);
+        Assert.Null(plan.ReDateTable);
+        Assert.Equal(AssistWording.EveryPageIsAlreadyOnItsDay("ICS3U", "1"), plan.Summary);
+        Assert.Equal(Sentence("menuRollOverSameAddressValue"), plan.OtherChanges[0].Value);
+    }
+
+    // ---- 4. When it cannot finish -----------------------------------------------------------
+
+    private IDisposable Holding(string held) => held switch
+    {
+        "theWebsiteRecord" => RollOverRecordsTests.HeldOpen(Netlify, FileShare.Read),
+        "aFileOfPublishedPages" => RollOverRecordsTests.HeldOpen(Fragment, FileShare.Read),
+        "theFolderOfPublishedPages" => RollOverRecordsTests.NothingCanLeave(Record),
+        "theAnswers" => RollOverRecordsTests.HeldOpen(LinksChecklist.AnsweredPathFor(Course, 1), FileShare.Read),
+        "theClassesKept" => RollOverRecordsTests.HeldOpen(LaterClassesKept.PathFor(Course, 1), FileShare.Read),
+        "aClassPage" => RollOverRecordsTests.HeldOpen(Day2, FileShare.Read),
+        _ => throw new ArgumentException(held),
+    };
+
+    public static TheoryData<int, bool> WhatIsHeld()
+    {
+        var rows = new TheoryData<int, bool>();
+        JsonArray cases = Sheet["whenItCannotFinish"]!["cases"]!.AsArray();
+        for (int index = 0; index < cases.Count; index++)
+        {
+            rows.Add(index, false);
+            // With the dates right no class page is written, so one that is held stops nothing.
+            if (cases[index]!["held"]!.ToString() != "aClassPage") rows.Add(index, true);
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// Every case of <c>whenItCannotFinish</c>: not one file is changed, the
+    /// answer names the record, and once it is let go the same plan is made
+    /// again and carried out. MUST FAIL with the record not named, or a file moved.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(WhatIsHeld))]
+    public void AHeldFileStopsItWithNothingChanged(int index, bool datesAlreadyRight)
+    {
+        JsonNode contractCase = Sheet["whenItCannotFinish"]!["cases"]![index]!;
+        Lay(Netlify, LastYear);
+        if (datesAlreadyRight) PutTheDatesRight();
+        AssistToolAnswer read = RollOver("new", planning: true);
+        var before = Everything();
+
+        AssistToolAnswer said;
+        using (Holding(contractCase["held"]!.ToString())) said = RollOver("new", planning: false);
+
+        Assert.Equal(contractCase["record"]?.ToString(), said.RollOverStoppedAt is { } record ? RollOverLastStep.Spelled(record) : null);
+        Assert.StartsWith("Nothing was changed", said.Summary);
+        Assert.Equal(before, Everything());
+
+        Assert.True(RollOverLastStep.IsThePlanThatWasRead(read, RollOver("new", planning: true)));
+        AssistToolAnswer done = RollOver("new", planning: false);
+        Assert.Null(done.RollOverStoppedAt);
+        Assert.False(File.Exists(Netlify) || File.Exists(Fragment), done.Summary);
+    }
+
+    /// <summary>
+    /// A record no other program may even read is met by the copy of the
+    /// course, saved before anything is written: the same sheet.
+    /// </summary>
+    [Theory]
+    [InlineData("publishedPages")]
+    [InlineData("answersAboutPublishing")]
+    [InlineData("classesKeptPublished")]
+    public void AFileNobodyMayReadStopsItAtTheCopy(string expected)
+    {
+        Lay(Netlify, LastYear);
+        string held = expected switch
+        {
+            "publishedPages" => Fragment,
+            "answersAboutPublishing" => LinksChecklist.AnsweredPathFor(Course, 1),
+            _ => LaterClassesKept.PathFor(Course, 1),
+        };
+        var before = Everything();
+        AssistToolAnswer said;
+        using (RollOverRecordsTests.HeldOpen(held, FileShare.None)) said = RollOver("new", planning: false);
+        Assert.Equal(expected, said.RollOverStoppedAt is { } record ? RollOverLastStep.Spelled(record) : null);
+        Assert.Equal(before, Everything());
+    }
+
+    /// <summary>
+    /// An older website record that cannot leave the built website: from the
+    /// menu the whole rollover stops, as on the Mac, for the last step said a
+    /// new address. MUST FAIL with the dates moved and the old website kept.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnOlderWebsiteRecordThatIsHeldStopsItWhole(bool datesAlreadyRight)
+    {
+        Lay(Older, LastYear);
+        if (datesAlreadyRight) PutTheDatesRight();
+        var before = Everything();
+        AssistToolAnswer said;
+        using (RollOverRecordsTests.HeldOpen(Older, FileShare.Read)) said = RollOver("new", planning: false);
+        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, said.RollOverStoppedAt);
+        Assert.Equal(before, Everything());
+    }
+
+    /// <summary>An assistant's refusal carries no record: it has no sheet.</summary>
+    [Fact]
+    public void AnAssistantIsToldNoRecord()
+    {
+        Lay(Netlify, LastYear);
+        using (RollOverRecordsTests.HeldOpen(Netlify, FileShare.Read))
+            Assert.Null(RollOver("new", planning: false, AssistSurface.LocalWindow).RollOverStoppedAt);
+    }
+
+    [Fact]
+    public void TheSentencesAreTheContracts()
+    {
+        JsonObject sentences = Sheet["whenItCannotFinish"]!["sentences"]!.AsObject();
+        Assert.Equal(sentences.Select(pair => pair.Key), Enum.GetValues<RollOverLastStep.Record>().Select(RollOverLastStep.Spelled));
+        foreach (var record in Enum.GetValues<RollOverLastStep.Record>())
+        {
+            JsonNode keys = sentences[RollOverLastStep.Spelled(record)]!;
+            Assert.Equal(Sentence(keys[0]!.ToString()), RollOverLastStep.Sentence(record, ClassNoun.Class));
+            Assert.Equal(Sentence(keys[1]!.ToString()), RollOverLastStep.LikelyCause(record));
+            Assert.Equal(record, RollOverLastStep.RecordSpelled(JsonValue.Create(RollOverLastStep.Spelled(record))));
+        }
+        Assert.Equal(Sentence("rollOverStoppedAtClassesKeptForAMeeting"),
+                     RollOverLastStep.Sentence(RollOverLastStep.Record.ClassesKeptPublished, ClassNoun.Meeting));
+    }
+
+    /// <summary>Only this section's records, and never a step left part way, a full disk, or a record not put back.</summary>
+    [Fact]
+    public void WhichFailuresNameARecord()
+    {
+        static RollOverLastStep.Record? Of(Exception error) => RollOverLastStep.RecordThatStopped(error, 1);
+        const string site = "courses/ICS3U/.netlify_sites/section1.json";
+        var refusal = new UndoRefusal(UndoRefusalKind.FileIsInUse, site);
+        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, Of(new UndoStepRefusedException(refusal, "in use")));
+        Assert.Null(Of(new UndoStepRefusedException(new UndoRefusal(UndoRefusalKind.CouldNotWrite, site) { DiskIsFull = true }, "full")));
+        Assert.Null(Of(new UndoStepLeftPartWayException(refusal, [], "part way")));
+        Assert.Null(Of(new AssistWorkspace.RolloverStoppedAfterARecordMovedException("moved", new IOException("in use"))));
+        Assert.Null(Of(new IOException("in use")));
+        var held = new FileHeldOpenException(@"C:\courses\ICS3U\.cloudflare_sites\section1.json", new IOException("in use"));
+        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, Of(held));
+        Assert.Equal(RollOverLastStep.Record.TheOldWebsite, Of(SharedMediaProblem.CouldNotSave("in use", held)));
+        foreach (string other in new[] { "a/.netlify_sites/section2.json", "a/.netlify_sites/section11.json",
+                                         "a/.publish_state/section11.published-pages/a.json", "a/section1/All Classes/Unit 1, Day 1.md" })
+            Assert.Null(RollOverLastStep.RecordAt(other, 1));
+    }
+
+    // ---- 5. Back and Try Again ------------------------------------------------------------------
+
+    /// <summary>Back from the last step is the step last shown, its choice kept: the plan moves no step on.</summary>
+    [Fact]
+    public void TheStepBeforeTheLastOneIsStillShowing()
+    {
+        var steps = new RollOverSteps(RollOverFromTheMenu.Website.Asked, [new RollOverCustomDomain.Question("netlify", "old.example-school.ca")])
+        {
+            Answer = RollOverFromTheMenu.StartANewWebsite,
+        };
+        steps.ShowTheNextDomain();
+        steps.Take(steps.QuestionShowing! with { Choice = RollOverCustomDomain.Choice.Keep });
+        Assert.False(steps.AnotherDomainFollows);   // Continue shows the last step now
+        Assert.NotNull(steps.DomainsSent());
+        Assert.Equal(RollOverCustomDomain.Choice.Keep, steps.QuestionShowing!.Choice);
+        steps.GoBack();
+        Assert.Null(steps.QuestionShowing);
+        Assert.Equal(RollOverFromTheMenu.StartANewWebsite, steps.Answer);
+    }
+
+    /// <summary>A plan is carried out unseen only when it is the one that was read, in every part of it.</summary>
+    [Fact]
+    public void OnlyThePlanThatWasReadIsCarriedOutUnseen()
+    {
+        var table = APlan().Tabulate(ClassNoun.Class)!;
+        AssistToolAnswer Made(ReDateTable? pages, string website, string summary = "the card") =>
+            new(summary, summary, IsPlan: true) { ReDateTable = pages, OtherChanges = [new RollOverLastStep.Row("Website", website)] };
+        var read = Made(table, "one");
+        Assert.True(RollOverLastStep.IsThePlanThatWasRead(read, Made(APlan().Tabulate(ClassNoun.Class), "one")));
+        Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(APlan(spare: 1).Tabulate(ClassNoun.Class), "one")));
+        Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(null, "one")));
+        Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "another")));
+        Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "one", "another card")));
+        Assert.False(RollOverLastStep.IsThePlanThatWasRead(read, Made(table, "one") with { IsPlan = false }));
+    }
+}

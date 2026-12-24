@@ -252,8 +252,16 @@ public class SectionVerbsUiTests
         keep.AsRadioButton().IsChecked = true;
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         var plan = WaitFor(app, "sectionVerbPlan", "the rollover's plan");
-        Assert.Contains(Plantoir.Core.Assist.AssistWording.MenuRollOverPlanKeepsTheWebsite, plan.Name);
-        Assert.Contains(Plantoir.Core.Assist.AssistWording.MenuRollOverPlanSetsTheRecordAside, plan.Name);
+        Assert.Contains(" run from ", plan.Name);
+        WaitFor(app, "sectionVerbReDateRow0", "the first page that would move");
+        Assert.Equal("Website: " + Plantoir.Core.Assist.AssistWording.MenuRollOverSameAddressValue,
+                     WaitFor(app, "sectionVerbPlanChange0", "what happens to the website").Name);
+        WaitFor(app, "sectionVerbReDateSortPage", "the Page header").AsButton().Invoke();
+        Assert.Equal("Sort by Page, sorted ascending", WaitFor(app, "sectionVerbReDateSortPage", "the Page header").Name);
+        Press(app, "SecondaryButton", "Roll Over… (Back from the last step)");
+        Assert.True(WaitFor(app, "sectionVerbRollOverWebsite-same", "the first step again").AsRadioButton().IsChecked, "Back lost the answer");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan again");
         Assert.Equal(Plantoir.Core.Assist.AssistWording.MenuRollOverButton,
                      MenuBar.Dialog(app, "Roll Over (plan)").FindFirstDescendant(cf => cf.ByAutomationId("PrimaryButton"))?.Name);
         CaptureIfAsked("windows-roll-over-plan.png");
@@ -312,13 +320,46 @@ public class SectionVerbsUiTests
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
         Assert.Equal(another, WaitFor(app, "rollOverDomainField", "the box again").AsTextBox().Text);
         Press(app, "PrimaryButton", "Roll Over… (Continue)");
-        Assert.Contains($"{old}: Change it. ", WaitFor(app, "sectionVerbPlan", "the rollover's plan").Name);
+        Assert.Equal("Custom domain: " + Plantoir.Core.Assist.AssistWording.MenuRollOverDomainChangedValue(another, "Netlify"),
+                     WaitFor(app, "sectionVerbPlanChange1", "the custom domain's row").Name);
+        CaptureTheWindowIfAsked(app, "windows-roll-over-last-step.png");
         Assert.Equal(old, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
         Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
         WaitFor(app, "sectionVerbResult", "what the rollover did");
         MenuBar.CloseDialog(app);
         Assert.Equal(another, Plantoir.Core.Models.CourseConfiguration.Load(settings).CustomDomain(1));
         Assert.Contains("the Netlify custom domain: change", MenuBar.Trail(app));
+    }
+
+    /// <summary>
+    /// #958, end to end: the website's record held by another program stops
+    /// the rollover with nothing changed; the sheet says which record, Try
+    /// Again is the default button, and with the record let go it rolls over
+    /// at once, the plan being the one read. MUST FAIL with the ordinary result.
+    /// </summary>
+    [UiFact]
+    public void RollOverStoppedByAHeldRecordOffersTryAgain()
+    {
+        using var app = ACourseWithTwoClasses();
+        string marker = Path.Combine(app.WorkspacePath, "courses", Code, ".netlify_sites", "section1.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+        File.WriteAllText(marker, """{"id": "uiverb-s1-site", "name": "uiverb-s1-2025-gordon"}""");
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        WaitFor(app, "sectionVerbRollOverWebsite-new", "the new address").AsRadioButton().IsChecked = true;
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan");
+        using (new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+            Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1"), WaitFor(app, "sectionVerbStopped", "that it stopped").Name);
+            Assert.StartsWith(Plantoir.Core.Assist.AssistWording.RollOverStoppedAtTheOldWebsite, WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
+            Assert.True(File.Exists(marker));
+            CaptureTheWindowIfAsked(app, "windows-roll-over-stopped.png");
+        }
+        Press(app, "PrimaryButton", "Roll Over… (Try Again)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+        Assert.False(File.Exists(marker), "the old record was not set aside");
     }
 
     [UiFact]

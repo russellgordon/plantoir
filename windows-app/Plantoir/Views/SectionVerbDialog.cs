@@ -20,7 +20,8 @@ namespace Plantoir.Views;
 /// a single <see cref="ContentDialog"/> that moves through its stages —
 /// Choose (the pages, the day, the class and how many) → Plan (the plan
 /// twin's own card, with the verb's button; for the three page items a TABLE
-/// since #548) → Working → Result — rather than
+/// since #548, and for Re-date and Roll Over since #957) → Working → Result,
+/// or Stopped for a rollover that changed nothing — rather than
 /// a dialog per stage, because WinUI shows one ContentDialog at a time and a
 /// second asked for while the first is closing is refused.
 /// </summary>
@@ -36,7 +37,7 @@ namespace Plantoir.Views;
 /// </remarks>
 internal sealed class SectionVerbDialog
 {
-    private enum Stage { Choose, Plan, Working, Result }
+    private enum Stage { Choose, Plan, Working, Stopped, Result }
 
     private readonly ContentDialog _dialog;
     private readonly SectionVerbs _verbs;
@@ -47,6 +48,8 @@ internal sealed class SectionVerbDialog
     private Stage _stage = Stage.Choose;
     private Func<JsonObject>? _planCall;
     private JsonObject? _pendingCall;
+    /// <summary>The plan showing, or last shown: what Try Again compares with.</summary>
+    private AssistToolAnswer? _planRead;
     private string _verbButton = AssistWording.MenuContinueButton;
     private TextBlock? _workingWords;
 
@@ -92,7 +95,7 @@ internal sealed class SectionVerbDialog
             };
         }
         _dialog.Content = _host;
-        if (ShowsAPlanTable(item))
+        if (IsWide(item))
         {
             // Wide enough for the plan table's three columns, and the SAME
             // width at every stage: a dialog that widened at the plan would
@@ -501,7 +504,7 @@ internal sealed class SectionVerbDialog
     }
 
     /// <summary>
-    /// Roll Over…: the intro, the dates on file (and a line when
+    /// Roll Over…: the class dates on file (and a line when
     /// they have all passed), then the website: the window's own question over
     /// two choices with NOTHING chosen where the section has a website, or one
     /// line saying why there is no question (<c>subjectMenus.rollOverSheet</c>).
@@ -521,15 +524,13 @@ internal sealed class SectionVerbDialog
         view._afterACustomDomainChanged = afterACustomDomainChanged;
 
         var panel = new StackPanel { Spacing = 12, MinWidth = 420, MaxWidth = 560 };
-        panel.Children.Add(Words(RollOverWords.Intro(noun)));
         var remembered = TimetableMemory.Read(verbs.Folder, course.Code, section, today, recording: false);
         var dates = remembered?.Dates.OrderBy(day => day).ToList() ?? new List<DateOnly>();
         if (dates.Count > 0)
         {
-            var datesLine = Words(RollOverWords.Dates(RollOverFromTheMenu.DayAsWritten(dates[0]),
-                                                      RollOverFromTheMenu.DayAsWritten(dates[^1]), noun));
-            AutomationProperties.SetAutomationId(datesLine, "sectionVerbRollOverDates");
-            panel.Children.Add(datesLine);
+            string value = AssistWording.MenuClassDatesValue(RollOverFromTheMenu.DayAsWritten(dates[0]),
+                                                             RollOverFromTheMenu.DayAsWritten(dates[^1]));
+            panel.Children.Add(LabelledRows([new(RollOverWords.ClassDatesLabel(noun), value)], _ => "sectionVerbRollOverDates"));
             if (RollOverFromTheMenu.DatesAreOld(dates[^1], today))
             {
                 var old = Secondary(Words(RollOverWords.DatesAreOld(noun)));
@@ -586,6 +587,38 @@ internal sealed class SectionVerbDialog
         view._rollOverFirstStep = panel;
         view.ShowTheRollOverStep();
         return view.Show();
+    }
+
+    /// <summary>
+    /// A label beside each value, the labels as wide as the longest: the
+    /// first step's dates and the last step's other changes (#957). Narrator
+    /// reads a label with its value, once, from the value.
+    /// </summary>
+    private static Grid LabelledRows(IReadOnlyList<RollOverLastStep.Row> rows, Func<int, string> idOf)
+    {
+        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 6 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (int index = 0; index < rows.Count; index++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = new TextBlock
+            {
+                Text = rows[index].Label + ":",
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextAlignment = TextAlignment.Right,
+            };
+            AutomationProperties.SetAccessibilityView(label, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            Grid.SetRow(label, index);
+            grid.Children.Add(label);
+            var value = new TextBlock { Text = rows[index].Value, TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetName(value, $"{rows[index].Label}: {rows[index].Value}");
+            AutomationProperties.SetAutomationId(value, idOf(index));
+            Grid.SetRow(value, index);
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(value);
+        }
+        return grid;
     }
 
     /// <summary>A radio button with a grey line under its words; Narrator reads the line after them.</summary>
@@ -703,12 +736,21 @@ internal sealed class SectionVerbDialog
         ShowTheRollOverStep();
     }
 
-    /// <summary>Back: the step before, every choice kept.</summary>
+    /// <summary>
+    /// Back: the step before, every choice kept. From the last step that is
+    /// the step last shown, and the plan is let go (#957).
+    /// </summary>
     private void BackPressed(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         args.Cancel = true;
-        if (_stage != Stage.Choose || _rollOver is not { } rollOver) return;
-        rollOver.GoBack();
+        if (_rollOver is not { } rollOver) return;
+        if (_stage == Stage.Plan)
+        {
+            _pendingCall = null;
+            _planRead = null;
+        }
+        else if (_stage == Stage.Choose) rollOver.GoBack();
+        else return;
         ShowTheRollOverStep();
     }
 
@@ -828,20 +870,20 @@ internal sealed class SectionVerbDialog
     /// Working clears both buttons, ContentDialog's "NoneVisible" state
     /// collapses the button row (<c>CommandSpace</c>), and the dialog would
     /// still shrink by that row — so the row's height is added to the host's.
-    /// The three page items only, as <see cref="SizeTheHost"/>: Re-date and
-    /// Make Room are untouched. 0 is no hold.
+    /// The items with a table only, as <see cref="SizeTheHost"/>: Make Room is
+    /// untouched. 0 is no hold.
     /// </summary>
     private double HeightToHoldWhileWorking()
     {
-        if (!ShowsAPlanTable(_item) || _host.ActualHeight <= 0) return 0;
+        if (!IsWide(_item) || _host.ActualHeight <= 0) return 0;
         double commands = 0;
         if (Named(_dialog, "CommandSpace") is FrameworkElement row && row.Visibility == Visibility.Visible)
             commands = row.ActualHeight + row.Margin.Top + row.Margin.Bottom;
         return _host.ActualHeight + commands;
     }
 
-    /// <summary>Whether the dialog's box is logged (#655): a --state-dir run, the UI tests', and the three page items.</summary>
-    private bool LogsTheBox => AppDataRoot.IsRedirected && ShowsAPlanTable(_item);
+    /// <summary>Whether the dialog's box is logged (#655): a --state-dir run, the UI tests', and the items with a table.</summary>
+    private bool LogsTheBox => AppDataRoot.IsRedirected && IsWide(_item);
 
     private void LogTheBox()
     {
@@ -887,9 +929,210 @@ internal sealed class SectionVerbDialog
         words.IsTextSelectionEnabled = true;
         AutomationProperties.SetAutomationId(words, "sectionVerbPlan");
         SetContent(new ScrollViewer { Content = words, MaxHeight = 420, MinWidth = 420 });
+        ShowThePlansButtons();
+    }
+
+    /// <summary>The verb's button and Cancel, with Back between them on the last step of Roll Over (#957).</summary>
+    private void ShowThePlansButtons()
+    {
         _dialog.PrimaryButtonText = _verbButton;
         DialogButtons.EnablePrimary(_dialog, true);
+        _dialog.SecondaryButtonText = _rollOver is null ? "" : AssistWording.RollOverDomainBack;
         _dialog.CloseButtonText = AssistWording.MenuCancelButton;
+    }
+
+    // ---- The re-date table, and the last step of Roll Over (#957, #1118) ----------------
+
+    /// <summary>
+    /// Every change, before any is made (the mac's <c>ReDatePlanView</c>): the
+    /// sentences about the dates, a row for each page that would move, the
+    /// grey sentence about curriculum pages, then for Roll Over a row for each
+    /// other change. With no page to move there is no table: the sentence
+    /// saying so, then the rows. The table is the page plan's: read only, each
+    /// header sorts, Return is the verb's button.
+    /// </summary>
+    private void ShowEveryChange(AssistToolAnswer plan)
+    {
+        _stage = Stage.Plan;
+        var panel = new StackPanel { Spacing = 8 };
+        var around = new List<FrameworkElement>();   // everything but the table, measured to share the height
+        void Add(FrameworkElement part) { panel.Children.Add(part); around.Add(part); }
+
+        IReadOnlyList<string> sentences = plan.ReDateTable?.Sentences ?? [plan.Summary];
+        for (int index = 0; index < sentences.Count; index++)
+        {
+            var sentence = Words(sentences[index]);
+            sentence.MaxWidth = double.PositiveInfinity;
+            sentence.IsTextSelectionEnabled = true;
+            AutomationProperties.SetAutomationId(sentence, index == 0 ? "sectionVerbPlan" : $"sectionVerbPlanSentence{index}");
+            Add(sentence);
+        }
+
+        ListView? list = null;
+        Action sizeTheColumns = () => { };
+        if (plan.ReDateTable is { } table)
+        {
+            (list, var header, sizeTheColumns) = ReDateTableView(table);
+            panel.Children.Add(header);
+            panel.Children.Add(list);
+            var note = Secondary(Words(table.Note));
+            note.MaxWidth = double.PositiveInfinity;
+            note.IsTextSelectionEnabled = true;
+            AutomationProperties.SetAutomationId(note, "sectionVerbPlanNote0");
+            Add(note);
+        }
+        if (plan.OtherChanges.Count > 0)
+        {
+            var others = LabelledRows(plan.OtherChanges, index => $"sectionVerbPlanChange{index}");
+            others.Margin = new Thickness(0, 8, 0, 0);
+            Add(others);
+        }
+
+        // A window too short for all of it scrolls the step whole: a row out
+        // of reach would be a change the teacher never saw.
+        var scroller = new ScrollViewer { Content = panel };
+        void Fit()
+        {
+            sizeTheColumns();
+            scroller.MaxHeight = PlanTableLayout.MostTall(WindowHeight);
+            if (list is null || plan.ReDateTable is not { } shown) return;
+            double taken = 0;
+            foreach (var part in around)
+            {
+                part.Measure(new Windows.Foundation.Size(_planWidth - 2 * DialogPadding, double.PositiveInfinity));
+                taken += part.DesiredSize.Height + panel.Spacing;
+            }
+            // Chrome counts one sentence and its spacing already.
+            double oneLine = around[0].DesiredSize.Height + panel.Spacing;
+            int rows = PlanTableLayout.RowsAmong(WindowHeight, taken - Math.Min(oneLine, 28), shown.Rows.Count);
+            list.Height = rows * PlanTableLayout.RowPitch + 2 * PageTableLayout.TableBorder;
+        }
+        Fit();
+        SetContent(scroller, Fit);
+        ShowThePlansButtons();
+    }
+
+    /// <summary>The re-date table's list, its header and what sizes its columns to the dialog.</summary>
+    private (ListView List, Grid Header, Action SizeTheColumns) ReDateTableView(ReDateTable table)
+    {
+        var grids = new List<Grid>();
+        Grid Columns()
+        {
+            var grid = new Grid { ColumnSpacing = PageTableLayout.ColumnSpacing };
+            for (int i = 0; i < 4; i++) grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grids.Add(grid);
+            return grid;
+        }
+        void SizeTheColumns()
+        {
+            var (page, date, why) = PageTableLayout.ReDateColumns(_planWidth);
+            foreach (var grid in grids)
+            {
+                grid.ColumnDefinitions[0].Width = new GridLength(page);
+                grid.ColumnDefinitions[1].Width = new GridLength(date);
+                grid.ColumnDefinitions[2].Width = new GridLength(date);
+                grid.ColumnDefinitions[3].Width = new GridLength(why);
+            }
+        }
+
+        var list = new ListView
+        {
+            SelectionMode = ListViewSelectionMode.None,
+            IsItemClickEnabled = false,
+            BorderThickness = new Thickness(PageTableLayout.TableBorder),
+            CornerRadius = new CornerRadius(4),
+            TabIndex = 1,
+        };
+        if (Application.Current.Resources.TryGetValue("CardStrokeColorDefaultBrush", out var stroke) && stroke is Brush brush)
+            list.BorderBrush = brush;
+        AutomationProperties.SetAutomationId(list, "sectionVerbReDateTable");
+        AutomationProperties.SetName(list, table.Sentences[^1]);
+
+        var rowItems = new Dictionary<int, ListViewItem>();
+        foreach (var row in table.Rows)
+        {
+            var grid = Columns();
+            string[] cells = { row.Title, row.DateNow, row.NewDate, row.Why };
+            for (int i = 0; i < cells.Length; i++)
+            {
+                var cell = new TextBlock
+                {
+                    Text = cells[i],
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    TextWrapping = TextWrapping.NoWrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                if (cells[i].Length > 0) ToolTipService.SetToolTip(cell, cells[i]);
+                Grid.SetColumn(cell, i);
+                grid.Children.Add(cell);
+            }
+            var item = new ListViewItem
+            {
+                Content = grid,
+                MinHeight = PlanTableLayout.RowPitch,
+                Padding = new Thickness(PageTableLayout.RowPadding, 0, PageTableLayout.RowPadding, 0),
+            };
+            AutomationProperties.SetAutomationId(item, $"sectionVerbReDateRow{row.Position}");
+            AutomationProperties.SetName(item, string.Join(", ", cells.Where(cell => cell.Length > 0)));
+            rowItems[row.Position] = item;
+        }
+
+        var order = ReDateTableOrder.Opening;
+        var sortButtons = new List<(Button Button, string Title, ReDateTableOrder.Column Column)>();
+        void Fill()
+        {
+            list.Items.Clear();
+            foreach (var row in ReDateTableOrder.Sorted(table.Rows, order.Column, order.Ascending)) list.Items.Add(rowItems[row.Position]);
+            TickTable.Band(list);
+            foreach (var (button, title, column) in sortButtons)
+            {
+                button.Content = ReDateTableOrder.Header(title, column, order);
+                // The arrow is drawn, so Narrator is TOLD it too.
+                AutomationProperties.SetName(button, column != order.Column ? $"Sort by {title}"
+                    : $"Sort by {title}, sorted {(order.Ascending ? "ascending" : "descending")}");
+            }
+        }
+        var header = Columns();
+        header.Margin = new Thickness(PageTableLayout.TableBorder + PageTableLayout.RowPadding, 0,
+                                      PageTableLayout.TableBorder + PageTableLayout.RowPadding, 0);
+        foreach (var (title, column) in new[]
+                 {
+                     (AssistWording.MenuPlanPageColumn, ReDateTableOrder.Column.Page),
+                     (AssistWording.MenuDateNowColumn, ReDateTableOrder.Column.DateNow),
+                     (AssistWording.MenuNewDateColumn, ReDateTableOrder.Column.NewDate),
+                     (AssistWording.MenuWhyColumn, ReDateTableOrder.Column.Why),
+                 })
+        {
+            var button = new Button
+            {
+                Padding = new Thickness(0),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                TabIndex = 2,
+            };
+            AutomationProperties.SetAutomationId(button, "sectionVerbReDateSort" + column);
+            button.Click += (_, _) =>
+            {
+                order = ReDateTableOrder.AfterPressing(column, order);
+                Fill();
+            };
+            Grid.SetColumn(button, (int)column);
+            header.Children.Add(button);
+            sortButtons.Add((button, title, column));
+        }
+        Fill();
+
+        // Return is the verb's button, and the focus is the table's, as in ShowPlanTable.
+        list.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter || _stage != Stage.Plan) return;
+            args.Handled = true;
+            _ = Advance();
+        };
+        list.Loaded += (_, _) => list.Focus(FocusState.Programmatic);
+        return (list, header, SizeTheColumns);
     }
 
     // ---- The plan as a table (#548, the mac's #524) -----------------------------------
@@ -898,17 +1141,21 @@ internal sealed class SectionVerbDialog
     private static bool ShowsAPlanTable(Item item) =>
         item is Item.PublishPages or Item.HidePages or Item.PublishClassForADate;
 
+    /// <summary>The items with a table at the plan, the re-dating's two included (#957): one width at every stage.</summary>
+    private static bool IsWide(Item item) =>
+        ShowsAPlanTable(item) || item is Item.ReDateClasses or Item.RollOverToANewYear;
+
     /// <summary>The ContentDialog's own padding at each side of its content.</summary>
     private const double DialogPadding = PageTableLayout.DialogPadding;
 
     /// <summary>
-    /// What every stage is drawn in (#634): for the three page items it
+    /// What every stage is drawn in (#634): for the items with a table it
     /// carries the dialog's width, so the dialog is one width at every stage
     /// and follows the window.
     /// </summary>
     private readonly Grid _host = new();
 
-    /// <summary>The dialog's width (the three page items): <see cref="PageTableLayout.DialogWidth"/> at the window's width.</summary>
+    /// <summary>The dialog's width (the items with a table): <see cref="PageTableLayout.DialogWidth"/> at the window's width.</summary>
     private double _planWidth = PageTableLayout.PageSheetWidth;
 
     /// <summary>What the stage showing does when the window changes size: the table's rows, the plan's notes and columns.</summary>
@@ -920,7 +1167,7 @@ internal sealed class SectionVerbDialog
 
     private void SizeTheHost(XamlRoot? root)
     {
-        if (!ShowsAPlanTable(_item)) return;
+        if (!IsWide(_item)) return;
         if (root is { Size.Width: > 0 })
             _planWidth = PageTableLayout.DialogWidth(PageTableLayout.PageSheetWidth, root.Size.Width);
         _host.Width = _planWidth - 2 * DialogPadding;
@@ -1205,9 +1452,7 @@ internal sealed class SectionVerbDialog
         list.Loaded += (_, _) => list.Focus(FocusState.Programmatic);
 
         SetContent(panel, Fit);
-        _dialog.PrimaryButtonText = _verbButton;
-        DialogButtons.EnablePrimary(_dialog, true);
-        _dialog.CloseButtonText = AssistWording.MenuCancelButton;
+        ShowThePlansButtons();
     }
 
     /// <summary>
@@ -1228,6 +1473,51 @@ internal sealed class SectionVerbDialog
         box.Checked += (_, _) => toggled(true);
         box.Unchecked += (_, _) => toggled(false);
         return box;
+    }
+
+    /// <summary>
+    /// A rollover that could not finish, with nothing changed (#958, the
+    /// mac's <c>rollOverStopped</c>): that in bold, led by the red mark of a
+    /// problem; what could not be updated and the likely cause; what to do.
+    /// Try Again is the default button, and Done closes.
+    /// </summary>
+    private void ShowThatItStopped(RollOverLastStep.Record record)
+    {
+        _stage = Stage.Stopped;
+        var title = new Grid { ColumnSpacing = 8 };
+        title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var mark = new FontIcon
+        {
+            Glyph = Glyphs.Problem,
+            FontSize = 16,
+            Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2, 0, 0),
+        };
+        AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        title.Children.Add(mark);
+        var said = Words(AssistWording.RollOverStoppedTitle(_course.Code, _section.ToString()));
+        said.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        AutomationProperties.SetAutomationId(said, "sectionVerbStopped");
+        Grid.SetColumn(said, 1);
+        title.Children.Add(said);
+
+        var why = Words(RollOverLastStep.Sentence(record, _course.Configuration.ClassNoun) + " " + RollOverLastStep.LikelyCause(record));
+        AutomationProperties.SetAutomationId(why, "sectionVerbStoppedWhy");
+        var next = Words(AssistWording.RollOverWaitAndTryAgain);
+        AutomationProperties.SetAutomationId(next, "sectionVerbStoppedNext");
+
+        var panel = new StackPanel { Spacing = 12, MinWidth = 420 };
+        panel.Children.Add(title);
+        panel.Children.Add(why);
+        panel.Children.Add(next);
+        SetContent(panel);
+        _dialog.PrimaryButtonText = AssistWording.RollOverTryAgainButton;
+        DialogButtons.EnablePrimary(_dialog, true);
+        _dialog.SecondaryButtonText = "";
+        _dialog.CloseButtonText = AssistWording.RollOverDoneButton;
+        _dialog.DefaultButton = ContentDialogButton.Primary;
     }
 
     private void ShowResult(string said)
@@ -1264,18 +1554,39 @@ internal sealed class SectionVerbDialog
         else if (_stage == Stage.Plan && _rollOver is { } planned && planned.MustLookAgain(atThePlan: true, DomainsNow(_course, _section))) ShowTheRollOverStep();
         else if (_stage == Stage.Choose && _planCall is not null) await RunPlan(_planCall());
         else if (_stage == Stage.Plan && _pendingCall is not null) await RunChange(_pendingCall);
+        else if (_stage == Stage.Stopped && _planCall is not null) await TryAgain(_planCall);
     }
 
-    private async Task RunPlan(JsonObject planCall)
+    /// <summary>
+    /// Try Again (#958): planned again with the same answers. The plan the
+    /// teacher read is carried out; another is shown first, and a custom
+    /// domain changed in Course Settings meanwhile shows its step.
+    /// </summary>
+    private async Task TryAgain(Func<JsonObject> planCall)
+    {
+        if (_rollOver is { } answers && answers.MustLookAgain(atThePlan: true, DomainsNow(_course, _section))) ShowTheRollOverStep();
+        else await RunPlan(planCall(), alreadyRead: _planRead);
+    }
+
+    /// <param name="planCall">The plan twin's call.</param>
+    /// <param name="alreadyRead">Try Again's: the plan that is carried out at once when it is made again.</param>
+    private async Task RunPlan(JsonObject planCall, AssistToolAnswer? alreadyRead = null)
     {
         ShowWorking(AssistWording.MenuWorking);
         var answer = await _verbs.Perform(planCall, MenuPath(_item, _course.Configuration.ClassNoun), _course.Code, _section,
                                           SubjectMenuLayout.MenuContaining(_item), Counts());
         if (answer.IsPlan)
         {
-            // The table when the menu's server sent one (#548); the text card
-            // for any plan without — Re-date, Make Room, and a whole unit.
+            if (alreadyRead is not null && _pendingCall is { } pending && RollOverLastStep.IsThePlanThatWasRead(alreadyRead, answer))
+            {
+                await RunChange(pending);
+                return;
+            }
+            _planRead = answer;
+            // The table when the menu's server sent one (#548, #957); the text
+            // card for any plan without — Make Room, and a whole unit.
             if (answer.PlanTable is { } table && ShowsAPlanTable(_item)) ShowPlanTable(table);
+            else if (answer.ReDateTable is not null || answer.OtherChanges.Count > 0) ShowEveryChange(answer);
             else ShowPlan(answer.Summary);
             return;
         }
@@ -1302,7 +1613,8 @@ internal sealed class SectionVerbDialog
                     _workingWords.Text = note == savingACopy ? savingACopy : AssistWording.MenuWorking;
             }));
         if (_rollOver?.DomainsSent() is not null) _afterACustomDomainChanged?.Invoke();
-        ShowResult(answer.Summary);
+        if (_rollOver is not null && answer.RollOverStoppedAt is { } record) ShowThatItStopped(record);
+        else ShowResult(answer.Summary);
     }
 
     // ---- Publish Pages… / Hide Pages…: the checklist ----------------------------------

@@ -102,6 +102,31 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
     /// <summary>What <see cref="PlanTableKey"/> carried, or null — the dialog then shows the text card.</summary>
     public PlanTable? PlanTable { get; init; }
 
+    /// <summary>
+    /// The <c>_meta</c> key carrying a re-dating as the menu's table (#957):
+    /// <see cref="Assist.ReDateTable.ToJson"/>. From the menu's server only,
+    /// beside the card, as <see cref="PlanTableKey"/>.
+    /// </summary>
+    public const string ReDateTableKey = "plantoir.app/reDateTable";
+
+    /// <summary>What <see cref="ReDateTableKey"/> carried, or null.</summary>
+    public ReDateTable? ReDateTable { get; init; }
+
+    /// <summary>The <c>_meta</c> key carrying a rollover's other changes, a row each (<see cref="RollOverLastStep.Rows"/>). From the menu's server only.</summary>
+    public const string OtherChangesKey = "plantoir.app/otherChanges";
+
+    /// <summary>What <see cref="OtherChangesKey"/> carried, or none.</summary>
+    public IReadOnlyList<RollOverLastStep.Row> OtherChanges { get; init; } = [];
+
+    /// <summary>
+    /// The <c>_meta</c> key naming the record a rollover from the menu stopped
+    /// at with nothing changed (#958, <c>rollOverSheet.whenItCannotFinish</c>).
+    /// </summary>
+    public const string RollOverStoppedAtKey = "plantoir.app/rollOverStoppedAt";
+
+    /// <summary>What <see cref="RollOverStoppedAtKey"/> carried, or null.</summary>
+    public RollOverLastStep.Record? RollOverStoppedAt { get; init; }
+
     /// <summary>How many changes the server's undo list holds after the call (<see cref="AssistWorkspace.ChangesToUndoKey"/>); null when not told.</summary>
     public int? ChangesToUndo { get; init; }
 
@@ -135,13 +160,15 @@ public sealed record AssistToolAnswer(string Summary, string Detail, bool IsPlan
         var planTable = Assist.PlanTable.FromJson(meta?[PlanTableKey]);
         int? changesToUndo = meta?[AssistWorkspace.ChangesToUndoKey]?.GetValue<int>();
         bool? changed = meta?[AssistWorkspace.ChangedKey]?.GetValue<bool>();
-        return string.IsNullOrWhiteSpace(summary)
-            ? Same(detail) with { IsPlan = isPlan, ConversationBackupPath = backup, NoPageFound = noPage, NextClass = nextClass,
-                                  PlanTable = planTable,
-                                  ChangesToUndo = changesToUndo,
-                                  Changed = changed }
-            : new AssistToolAnswer(summary, detail, isPlan, backup, noPage)
-              { NextClass = nextClass, PlanTable = planTable, ChangesToUndo = changesToUndo,
-                Changed = changed };
+        var answer = string.IsNullOrWhiteSpace(summary)
+            ? Same(detail) with { IsPlan = isPlan, ConversationBackupPath = backup, NoPageFound = noPage }
+            : new AssistToolAnswer(summary, detail, isPlan, backup, noPage);
+        return answer with
+        {
+            NextClass = nextClass, PlanTable = planTable, ChangesToUndo = changesToUndo, Changed = changed,
+            ReDateTable = Assist.ReDateTable.FromJson(meta?[ReDateTableKey]),
+            OtherChanges = RollOverLastStep.RowsFromJson(meta?[OtherChangesKey]),
+            RollOverStoppedAt = RollOverLastStep.RecordSpelled(meta?[RollOverStoppedAtKey]),
+        };
     }
 }

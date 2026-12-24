@@ -30,6 +30,7 @@ public static class Glyphs
     public const string CheckMark = "\uE73E";   // Done
     public const string Cancel = "\uE711";   // cancelled / failed
     public const string Search = "\uE721";
+    public const string Problem = "\uEB90";   // a problem that stops: the filled circle with a cross
 
     /// <summary>
     /// The ⓘ that REPLACES the minus on a row that cannot be removed.
