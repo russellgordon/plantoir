@@ -154,6 +154,77 @@ public static partial class AssistWording
         $"There is no {One(noun)} date left for another {One(noun)}.";
     public static string NoClassDateLeftForTheCopyForAMeeting() => NoClassDateLeftForTheCopy(ClassNoun.Meeting);
 
+    // #1031: the clauses and lines a contract key and its club twin name. The
+    // model always reads the class form.
+
+    /// <summary>The card for class pages that are all there already.</summary>
+    /// <param name="where">"Unit 4 of ICS3U Section 1".</param>
+    public static string NothingToAddEveryClassExists(string where, ClassNoun noun = ClassNoun.Class) =>
+        $"Nothing to add — every {One(noun)} asked for in {where} already exists.";
+    public static string NothingToAddEveryClassExistsForAMeeting(string where) => NothingToAddEveryClassExists(where, ClassNoun.Meeting);
+
+    /// <summary>Above the classes a caller named for a deploy set for later.</summary>
+    public static string TheClassesThisDeployCarries(ClassNoun noun = ClassNoun.Class) => $"The {Many(noun)} this deploy is meant to carry:";
+    public static string TheClassesThisDeployCarriesForAMeeting() => TheClassesThisDeployCarries(ClassNoun.Meeting);
+
+    /// <summary>The end of the sentence about a computer asleep at a deploy's time.</summary>
+    public static string CouldBeWellAfterTheClass(ClassNoun noun = ClassNoun.Class) => $"which could be well after the {One(noun)} it was meant for.";
+    public static string CouldBeWellAfterTheClassForAMeeting() => CouldBeWellAfterTheClass(ClassNoun.Meeting);
+
+    // What a change stopped part way was changing; PartWay picks among them.
+
+    public static string PartWayTheClassDates(ClassNoun noun = ClassNoun.Class) => $"the {One(noun)} dates";
+    public static string PartWayTheClassDatesForAMeeting() => PartWayTheClassDates(ClassNoun.Meeting);
+
+    public static string PartWayTheClasses(ClassNoun noun = ClassNoun.Class) => $"the {Many(noun)}";
+    public static string PartWayTheClassesForAMeeting() => PartWayTheClasses(ClassNoun.Meeting);
+
+    public static string PartWayTheClassesAndTheCopy(ClassNoun noun = ClassNoun.Class) => $"the {Many(noun)} and the copy";
+    public static string PartWayTheClassesAndTheCopyForAMeeting() => PartWayTheClassesAndTheCopy(ClassNoun.Meeting);
+
+    public static string PartWayTheCopyOfTheClass(ClassNoun noun = ClassNoun.Class) => $"the copy of the {One(noun)}";
+    public static string PartWayTheCopyOfTheClassForAMeeting() => PartWayTheCopyOfTheClass(ClassNoun.Meeting);
+
+    public static string PartWayTheSectionsClassDates(ClassNoun noun = ClassNoun.Class) => $"the section's {One(noun)} dates";
+    public static string PartWayTheSectionsClassDatesForAMeeting() => PartWayTheSectionsClassDates(ClassNoun.Meeting);
+
+    public static string PartWayTheClassesYouMadeRoomAmong(ClassNoun noun = ClassNoun.Class) => $"the {Many(noun)} you made room among";
+    public static string PartWayTheClassesYouMadeRoomAmongForAMeeting() => PartWayTheClassesYouMadeRoomAmong(ClassNoun.Meeting);
+
+    public static string PartWayTheClassesYouAskedFor(ClassNoun noun = ClassNoun.Class) => $"the {Many(noun)} you asked for";
+    public static string PartWayTheClassesYouAskedForForAMeeting() => PartWayTheClassesYouAskedFor(ClassNoun.Meeting);
+
+    /// <summary>A re-date's clause for "Earlier, you …" (<c>undid</c>) when only what the classes use was written.</summary>
+    public static string UndoneReDatedWhatTheClassesUse(ClassNoun noun = ClassNoun.Class) => $"re-dated what the {Many(noun)} use";
+    public static string UndoneReDatedWhatTheClassesUseForAMeeting() => UndoneReDatedWhatTheClassesUse(ClassNoun.Meeting);
+
+    /// <summary>The same clause when <paramref name="count"/> classes' own dates were written.</summary>
+    public static string UndoneReDatedTheClasses(int count, ClassNoun noun = ClassNoun.Class) =>
+        $"re-dated {count} {(count == 1 ? One(noun) : Many(noun))} and what they use";
+    public static string UndoneReDatedTheClassesForAMeeting(int count) => UndoneReDatedTheClasses(count, ClassNoun.Meeting);
+
+    /// <summary>The clause for class pages added, named while there are few.</summary>
+    public static string UndoneAddedClassPages(IReadOnlyList<string> names, ClassNoun noun = ClassNoun.Class) => names.Count switch
+    {
+        1 => UndoneAddedTheClassPage(names[0], noun),
+        2 => UndoneAddedTwoClassPages(names[0], names[1], noun),
+        _ => $"added {names.Count} {One(noun)} pages",
+    };
+    public static string UndoneAddedClassPagesForAMeeting(IReadOnlyList<string> names) => UndoneAddedClassPages(names, ClassNoun.Meeting);
+
+    public static string UndoneAddedTheClassPage(string page, ClassNoun noun = ClassNoun.Class) => $"added the {One(noun)} page {page}";
+    public static string UndoneAddedTheClassPageForAMeeting(string page) => UndoneAddedTheClassPage(page, ClassNoun.Meeting);
+
+    public static string UndoneAddedTwoClassPages(string first, string second, ClassNoun noun = ClassNoun.Class) =>
+        $"added the {One(noun)} pages {first} and {second}";
+    public static string UndoneAddedTwoClassPagesForAMeeting(string first, string second) =>
+        UndoneAddedTwoClassPages(first, second, ClassNoun.Meeting);
+
+    /// <summary>The activity line for settler S3 (<c>AssistAgent.NextClassPointedLine</c>).</summary>
+    public static string TrailChoseToAddTheNextClass(string asked, ClassNoun noun = ClassNoun.Class) =>
+        $"chose to add the next {One(noun)} for a request that {asked} — nothing was added, and the teacher was shown the sentences that do it";
+    public static string TrailChoseToAddTheNextClassForAMeeting(string asked) => TrailChoseToAddTheNextClass(asked, ClassNoun.Meeting);
+
     public static string WhichDayShouldTheNewClassTake(ClassNoun noun = ClassNoun.Class) => $"Which day should the new {One(noun)} take?";
     public static string WhichDayShouldTheNewClassTakeForAMeeting() => WhichDayShouldTheNewClassTake(ClassNoun.Meeting);
 }

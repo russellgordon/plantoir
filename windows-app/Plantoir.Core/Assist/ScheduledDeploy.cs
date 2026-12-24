@@ -352,7 +352,7 @@ public sealed class ScheduledDeploy
     /// <param name="noun">The course's own in the dialog; what the model reads keeps the class form.</param>
     public static string WhenAsleepAtThatTime(int mayRunLateDays, Models.ClassNoun noun = Models.ClassNoun.Class) =>
         "If it is off or asleep at that time, Windows runs the deploy " +
-        $"when the computer next wakes instead — which could be well after the {Models.ClassPageSchemes.Say(noun, "class", "meeting")} it was meant for. " +
+        $"when the computer next wakes instead — {AssistWording.CouldBeWellAfterTheClass(noun)} " +
         $"If that is more than {WindowInWords(mayRunLateDays)} after the time you chose, Plantoir cancels " +
         "the deploy and the site stays as it is.";
 
@@ -397,7 +397,7 @@ public sealed class ScheduledDeploy
         if (ClassesNamed.Count > 0)
         {
             lines.Add("");
-            lines.Add($"The {ClassPageSchemes.Say(noun, "classes", "meetings")} this deploy is meant to carry:");
+            lines.Add(AssistWording.TheClassesThisDeployCarries(noun));
             foreach (var (title, published) in ClassesNamed)
             {
                 lines.Add(published switch

@@ -63,6 +63,8 @@ public static class ReferenceImport
         ["alreadyBeingImported"] = "It is already being imported in another window, or in another copy of Plantoir.",
         ["leftoverInTheWay"] = "Something left behind by an earlier attempt that did not finish could not be cleared away.",
         ["diskIsFull"] = "The disk is full. Make some room and import the course again.",
+        ["diskIsFullTitle"] = "{course} was not imported.",
+        ["theOldOneIsAsItWas"] = "The {course} you already have is as it was.",
         ["alsoTickedForThatYear"] = "{folder} is also ticked for that school year, and one {course} is kept for each year. Choose Other or a different school year for one of them.",
         ["addOnsAreLeftBehind"] = "Obsidian add-ons and their settings are not brought across, so nothing in them can put these pages online.",
     };
@@ -126,6 +128,10 @@ public static class ReferenceImport
     public static string AlreadyBeingImported => Wording["alreadyBeingImported"];
     public static string LeftoverInTheWay => Wording["leftoverInTheWay"];
     public static string DiskIsFull => Wording["diskIsFull"];
+    /// <summary>The title of the message a Replace has of its own when the disk filled (ruling 221.11).</summary>
+    public static string DiskIsFullTitle(string course) => Say("diskIsFullTitle", ("course", course));
+    /// <summary>The two paragraphs under it.</summary>
+    public static string DiskIsFullMessage(string course) => DiskIsFull + "\n\n" + Say("theOldOneIsAsItWas", ("course", course));
     public static string AlsoTickedForThatYear(string folder, string course) => Say("alsoTickedForThatYear", ("folder", folder), ("course", course));
     public static string AddOnsAreLeftBehind => Wording["addOnsAreLeftBehind"];
 
@@ -302,8 +308,9 @@ public static class ReferenceImport
     /// <summary>One ticked course and the year it goes under. <paramref name="Answer"/> is what the teacher answered when a one-course import found its name taken (#1002), or null when nothing was asked.</summary>
     public sealed record Request(FoundCourse Course, int? SchoolYear, ReferenceReplacer.Answer? Answer = null);
 
-    /// <summary>What became of one course. Exactly one of the first three; <paramref name="Replaced"/> besides, when it took another's place.</summary>
-    public sealed record Outcome(string Course, ReferenceCopier.Made? Made, string? NotImportedBecause, bool WasStopped, ReferenceReplacer.Replaced? Replaced = null);
+    /// <summary>What became of one course. Exactly one of the first three; <paramref name="Replaced"/> besides, when it took another's place.
+    /// <paramref name="TheDiskFilledForAReplace"/>: the teacher answered Replace and the disk filled, wherever in the replace; the course already there is as it was, and this has a message of its own in place of the finished one (<c>whenTheDiskFills.withReplace</c>, ruling 221.11, #595).</summary>
+    public sealed record Outcome(string Course, ReferenceCopier.Made? Made, string? NotImportedBecause, bool WasStopped, ReferenceReplacer.Replaced? Replaced = null, bool TheDiskFilledForAReplace = false);
 
     /// <summary>How far a run has got: the course in hand, which of how many, and BYTES.</summary>
     public readonly record struct Progress(string Course, int CourseNumber, int CourseCount, long Copied, long Total);
@@ -373,7 +380,11 @@ public static class ReferenceImport
                 continue;
             }
             var claim = ReferenceStaging.TryClaim(coursesDirectory, folderName, AlreadyBeingImported);
-            if (claim.Outcome != ReferenceStaging.Outcome.Claimed) { outcomes.Add(NotImported(claim.DiskIsFull ? DiskIsFull : claim.Reason ?? "")); continue; }
+            if (claim.Outcome != ReferenceStaging.Outcome.Claimed)
+            {
+                outcomes.Add(NotImported(claim.DiskIsFull ? DiskIsFull : claim.Reason ?? "") with { TheDiskFilledForAReplace = claim.DiskIsFull && replacing is not null });
+                continue;
+            }
 
             string staging = Path.Combine(coursesDirectory, ReferenceStaging.StagingName(folderName));
             try
@@ -399,7 +410,9 @@ public static class ReferenceImport
             catch (Exception failure)
             {
                 ReferenceStaging.Remove(staging);
-                outcomes.Add(NotImported(WhyNotImported(failure), (failure as ReferenceReplacer.NotReplaced)?.ForTheTrail));
+                bool diskIsFull = TheDiskIsFull(failure);
+                outcomes.Add(NotImported(WhyNotImported(failure), diskIsFull ? null : (failure as ReferenceReplacer.NotReplaced)?.ForTheTrail)
+                    with { TheDiskFilledForAReplace = diskIsFull && replacing is not null });
             }
             finally
             {
@@ -415,12 +428,12 @@ public static class ReferenceImport
     /// Why a course whose import failed part of the way was not imported, as
     /// the summary says it: a full disk in the ruled words, which say what to
     /// do and stand on their own, and every other failure in its own. What the
-    /// replacer refused, once the new course was made, has its own sentence.
+    /// replacer refused for any other reason has its own sentence.
     /// </summary>
     internal static string WhyNotImported(Exception failure)
     {
-        if (failure is ReferenceReplacer.NotReplaced) return failure.Message;
         if (TheDiskIsFull(failure)) return DiskIsFull;
+        if (failure is ReferenceReplacer.NotReplaced) return failure.Message;
         return failure is ReferenceCopier.NotMade ? failure.Message : ReferenceCourse.CopyCouldNotBeMade(failure.Message);
     }
 
@@ -428,11 +441,13 @@ public static class ReferenceImport
     /// Whether a full disk is why, asked of the error and every inner one by
     /// its code, never its words, and of the step that takes the course in: a
     /// refusal for want of room, or a list with no room for the files it keeps.
+    /// A replace that was given up on carries its answer, since its sentence does not say.
     /// </summary>
     internal static bool TheDiskIsFull(Exception failure)
     {
         for (Exception? each = failure; each is not null; each = each.InnerException)
         {
+            if (each is ReferenceReplacer.NotReplaced { DiskIsFull: true }) return true;
             if (each is UndoStepRefusedException refused && (refused.TheListHadNoRoom || refused.Refusal.DiskIsFull)) return true;
             if ((each.HResult & 0xFFFF0000) == 0x80070000 && IsAFullDisk(each.HResult & 0xFFFF)) return true;
         }

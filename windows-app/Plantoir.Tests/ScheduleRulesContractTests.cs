@@ -132,6 +132,23 @@ public class ScheduleRulesContractTests
             Assert.Throws<AssistRefusal>(() => SectionScheduleSource.ReadTypedText(form!.ToString()));
     }
 
+    /// <summary>
+    /// A sheet that does not answer in time is told in the Mac's words, never
+    /// .NET's own ("... HttpClient.Timeout of 20 seconds elapsing").
+    /// </summary>
+    [Fact]
+    public void ASheetThatDoesNotAnswerInTimeSaysTheRequestTimedOut()
+    {
+        JsonNode problems = ContractLoader.LoadJson("schedule-rules.json")["problems"]!;
+        // As HttpClient throws it.
+        var late = new TaskCanceledException(
+            "The request was canceled due to the configured HttpClient.Timeout of 20 seconds elapsing.", new TimeoutException());
+        Assert.Equal(problems["couldNotFetch"]!.ToString().Replace("{reason}", problems["timedOut"]!.ToString()),
+                     SectionScheduleSource.CouldNotFetch(late));
+        Assert.Equal(problems["couldNotFetch"]!.ToString().Replace("{reason}", "No such host is known"),
+                     SectionScheduleSource.CouldNotFetch(new HttpRequestException("No such host is known.")));
+    }
+
     /// <summary>The dialog's half, by its source, since no picker or fetch can be run here.</summary>
     [Fact]
     public void TheClassDatesDialogOffersAndFetchesByTheSameRules()
@@ -142,7 +159,7 @@ public class ScheduleRulesContractTests
         Assert.Equal(2, dialog.Split("FileTypeFilter").Length);   // named once: nothing else is offered
         Assert.Contains("Text = SectionScheduleSource.FileCaption,", dialog);
         Assert.DoesNotContain("GetStringAsync", dialog);   // it throws away a refusal's page
-        Assert.Contains("throw new AssistRefusal(SectionScheduleSource.CouldNotFetch(", dialog);
+        Assert.Contains("throw new AssistRefusal(SectionScheduleSource.CouldNotFetch(error));", dialog);
     }
 
     private static void WithAFile(string name, string holding, Action<string> check)

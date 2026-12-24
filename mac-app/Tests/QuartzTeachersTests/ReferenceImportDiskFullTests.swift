@@ -51,6 +51,7 @@ final class ReferenceImportDiskFullTests: XCTestCase {
 
     override func tearDown() async throws {
         UndoKillPoints.asALineIsWritten = nil
+        UndoKillPoints.exclusiveRenameFails = nil
         UndoJournalLocation.folderOverride = nil
         ActivityTrail.store = previousTrail
         UndoOnAnExFATDriveTests.unmount()
@@ -68,7 +69,7 @@ final class ReferenceImportDiskFullTests: XCTestCase {
     func testEveryCaseGivesItsReason() throws {
         let rules: [String: Any] = try ReferenceImportDiskFullTests.rules()
         let cases: [[String: Any]] = try XCTUnwrap(rules["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 11)
+        XCTAssertGreaterThanOrEqual(cases.count, 15)
         for oneCase in cases {
             let name: String = try XCTUnwrap(oneCase["name"] as? String)
             let given: [String: Any] = try XCTUnwrap(oneCase["mac"] as? [String: Any], name)
@@ -282,10 +283,237 @@ final class ReferenceImportDiskFullTests: XCTestCase {
             progress: { _ in }
         )
 
-        XCTAssertEqual(outcomes, [.notImported(course: "ICS3U", reason: ReferenceImportWording.diskIsFull)])
+        XCTAssertEqual(outcomes, [.notReplacedTheDiskIsFull(course: "ICS3U")])
         XCTAssertEqual(try namesInCourses(), [old.folderName])
         XCTAssertEqual(try contents(of: oldURL), before)
         XCTAssertEqual(undo(), .undone(seq: 1), "The newest step is not the first import.")
+    }
+
+    // MARK: - A replace, and the message of its own (ruling 221.11)
+
+    /// The message's words, its button and which outcome has it.
+    func testTheMessageOfAReplaceIsTheContracts() throws {
+        let importing: [String: Any] = try ReferenceImportDiskFullTests.importing()
+        let wording: [String: Any] = try XCTUnwrap(importing["wording"] as? [String: Any])
+        XCTAssertEqual(ReferenceImportWording.diskIsFullTitle(course: "{course}"), wording["diskIsFullTitle"] as? String)
+        XCTAssertEqual(ReferenceImportWording.theOldOneIsAsItWas(course: "{course}"), wording["theOldOneIsAsItWas"] as? String)
+        XCTAssertEqual(
+            ImportCoursesForReferenceSheet.diskIsFullMessage(course: "ICS3U"),
+            "The disk is full. Make some room and import the course again.\n\nThe ICS3U you already have is as it was."
+        )
+
+        let stopped: [ReferenceImporter.Outcome] = [.notReplacedTheDiskIsFull(course: "ICS3U")]
+        XCTAssertEqual(ImportCoursesForReferenceSheet.courseNotReplacedForAFullDisk(in: stopped), "ICS3U")
+        XCTAssertEqual(ImportCoursesForReferenceSheet.stageAfterImporting(stopped), .choosing)
+        let plain: [ReferenceImporter.Outcome] = [.notImported(course: "ICS3U", reason: ReferenceImportWording.diskIsFull)]
+        XCTAssertNil(ImportCoursesForReferenceSheet.courseNotReplacedForAFullDisk(in: plain))
+        XCTAssertEqual(ImportCoursesForReferenceSheet.stageAfterImporting(plain), .done)
+    }
+
+    /// Only a full disk, and only when the teacher answered Replace.
+    func testOnlyAReplaceStoppedByAFullDiskHasItsOwnOutcome() {
+        for replacing in [true, false] {
+            for diskIsFull in [true, false] {
+                let outcome: ReferenceImporter.Outcome = ReferenceImporter.outcomeNotImported(
+                    course: "ICS3U", reason: "why", diskIsFull: diskIsFull, replacing: replacing
+                )
+                if replacing && diskIsFull {
+                    XCTAssertEqual(outcome, .notReplacedTheDiskIsFull(course: "ICS3U"))
+                } else {
+                    XCTAssertEqual(outcome, .notImported(course: "ICS3U", reason: "why"))
+                }
+            }
+        }
+    }
+
+    /// The backup of the old course fills the disk, at each point its writer
+    /// has. The full disk is the store's own seam, no disk is filled.
+    func testABackupThatFillsTheDiskLeavesTheOldCourseAsItWas() async throws {
+        for stopAt in [SharedMediaStore.WritePoint.pendingWritten, .mediaStored, .zipWritten, .listCopied] {
+            var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+            world.backUp = { course, coursesDirectoryURL, _ in
+                let store: SharedMediaStore = SharedMediaStore(
+                    coursesDirectoryURL: coursesDirectoryURL,
+                    hooks: SharedMediaStore.Hooks(
+                        reached: { (point: SharedMediaStore.WritePoint) throws in
+                            if point == stopAt {
+                                throw NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+                            }
+                        },
+                        copiedIntoTheStore: { (_: URL) in
+                        },
+                        tidiesUpAfterAFailure: true
+                    )
+                )
+                return try store.writeSmallBackup(
+                    courseFolderURL: course.directoryURL, courseCode: course.code,
+                    zipName: "ICS3U-2025_backup_2026-11-13_183800_shared-media.zip",
+                    rules: CourseArchiver.archiveRules(forFolderAt: course.directoryURL)
+                ).zipURL
+            }
+            try await replaceStoppedByAFullDisk("the backup, at \(stopAt)", world: world)
+            let backups: URL = coursesDirectoryURL.appendingPathComponent("_backups/ICS3U-2025")
+            XCTAssertEqual(try filesKept(in: backups), [], "\(stopAt): something of the backup is left")
+        }
+    }
+
+    /// The swap: the old course taken out, and the new one taken in, each
+    /// refused by a full disk through the rename's own seam.
+    func testASwapThatFillsTheDiskLeavesTheOldCourseAsItWas() async throws {
+        for place in ["taking the old one out", "taking the new one in"] {
+            // By name: the swap spells the temporary folder's own path its own way.
+            let refused: String = place == "taking the old one out"
+                ? "ICS3U-2025" : ReferenceStaging.stagingName(for: "ICS3U-2025")
+            var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+            world.swap = { step in
+                UndoKillPoints.exclusiveRenameFails = { (from: String, _: String) in
+                    return (from as NSString).lastPathComponent == refused ? ENOSPC : nil
+                }
+                defer {
+                    UndoKillPoints.exclusiveRenameFails = nil
+                }
+                try step.make()
+            }
+            try await replaceStoppedByAFullDisk(place, world: world)
+        }
+    }
+
+    /// The same with nothing pretended: the real `zip` meets a disk with no
+    /// room left. MUST FAIL with what `zip` printed not read.
+    func testARealZipThatMeetsAFullDiskSaysSo() async throws {
+        try mountASmallDisk()
+        let fillerURL: URL = diskURL.appendingPathComponent("holiday.mov")
+        var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+        world.backUp = { course, coursesDirectoryURL, _ in
+            let store: SharedMediaStore = SharedMediaStore(
+                coursesDirectoryURL: coursesDirectoryURL,
+                hooks: SharedMediaStore.Hooks(
+                    reached: { (point: SharedMediaStore.WritePoint) throws in
+                        // The next thing written is the zip.
+                        if point == .mediaStored {
+                            ReferenceImportDiskFullTests.fillTheDisk(with: fillerURL)
+                        }
+                    },
+                    copiedIntoTheStore: { (_: URL) in
+                    },
+                    tidiesUpAfterAFailure: true
+                )
+            )
+            return try store.writeSmallBackup(
+                courseFolderURL: course.directoryURL, courseCode: course.code,
+                zipName: "ICS3U-2025_backup_2026-11-13_183800_shared-media.zip",
+                rules: CourseArchiver.archiveRules(forFolderAt: course.directoryURL)
+            ).zipURL
+        }
+        try await replaceStoppedByAFullDisk("the backup, by the real zip", world: world)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fillerURL.path), "The disk was never filled.")
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(trail.contains("zip I/O error: No space left on device"), "It was not zip that met the full disk: \(trail)")
+    }
+
+    /// What the backup leaves out is held in a zip of its own, made after the
+    /// backup: that `zip`, on a disk with no room left, is told the same way.
+    func testARealZipOfWhatTheBackupLeavesOutSaysTheDiskIsFull() throws {
+        try mountASmallDisk()
+        let workingFolderURL: URL = coursesDirectoryURL.deletingLastPathComponent()
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent("ICS3U")
+        try write(1_000, to: courseURL.appendingPathComponent("node_modules/a.txt"))
+        let heldPlace: URL = workingFolderURL.appendingPathComponent(UndoHeldByZip.heldPlace, isDirectory: true)
+        try FileManager.default.createDirectory(at: heldPlace, withIntermediateDirectories: true)
+        ReferenceImportDiskFullTests.fillTheDisk(with: diskURL.appendingPathComponent("holiday.mov"))
+
+        XCTAssertThrowsError(try CourseArchiver.holdLeftOut(
+            ["node_modules/a.txt"], ofFolderAt: courseURL, workingFolderURL: workingFolderURL
+        )) { (error: Error) in
+            XCTAssertTrue(FullDisk.isTheReason(for: error), "\(error)")
+        }
+        XCTAssertEqual(try filesKept(in: heldPlace), [])
+
+        // Another failure of the same program is not a full disk.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: heldPlace.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: heldPlace.path)
+        }
+        XCTAssertThrowsError(try CourseArchiver.holdLeftOut(
+            ["node_modules/a.txt"], ofFolderAt: courseURL, workingFolderURL: workingFolderURL
+        )) { (error: Error) in
+            XCTAssertFalse(FullDisk.isTheReason(for: error), "\(error)")
+        }
+    }
+
+    /// The Undo list itself has no room for the step of a Replace: the list
+    /// answers only that it could not record it, and the step says why.
+    func testAnUndoListWithNoRoomLeavesTheOldCourseAsItWas() async throws {
+        try mountASmallDisk()
+        UndoJournalLocation.folderOverride = diskURL.appendingPathComponent("list", isDirectory: true)
+        let fillerURL: URL = diskURL.appendingPathComponent("holiday.mov")
+        var world: ReferenceReplacer.World = ReferenceReplacerTests.quietWorld()
+        world.swap = { step in
+            ReferenceImportDiskFullTests.fillTheDisk(with: fillerURL)
+            defer {
+                try? FileManager.default.removeItem(at: fillerURL)
+            }
+            do {
+                try step.make()
+            } catch {
+                XCTAssertTrue(step.theListHadNoRoom, "It was not the list that had no room: \(error)")
+                throw error
+            }
+        }
+        try await replaceStoppedByAFullDisk("the Undo list", world: world)
+    }
+
+    /// Imports ICS3U, replaces it in a world whose disk fills, and checks all
+    /// that ruling 221.11 says of it. The folder is put away again for the
+    /// next turn.
+    func replaceStoppedByAFullDisk(_ place: String, world: ReferenceReplacer.World) async throws {
+        try FileManager.default.createDirectory(at: coursesDirectoryURL, withIntermediateDirectories: true)
+        try makeOldCourse("ICS3U", filmOf: 1_000)
+        let first: [ReferenceImporter.Outcome] = await importCourses(try foundCourses())
+        guard case .imported(let old) = first.first else {
+            return XCTFail("\(place): the first import failed: \(first)")
+        }
+        XCTAssertEqual(old.folderName, "ICS3U-2025")
+        let oldURL: URL = coursesDirectoryURL.appendingPathComponent(old.folderName)
+        let before: [String: Data] = try contents(of: oldURL)
+        XCTAssertGreaterThan(before.count, 2)
+        let film: URL = oldURL.appendingPathComponent("Media/film.mov")
+        XCTAssertTrue(ReferenceLock.isLocked(film), place)
+        // Another course than the one already there: two the same change nothing.
+        try write(2_000, to: oldFolderURL.appendingPathComponent("courses/ICS3U/Media/film.mov"), of: 0x42)
+
+        let outcomes: [ReferenceImporter.Outcome] = await ReferenceImporter.importCourses(
+            [ReferenceImporter.Request(
+                course: try XCTUnwrap(try foundCourses().first), schoolYear: 2025, answer: .replace(folderName: old.folderName)
+            )],
+            into: coursesDirectoryURL,
+            existingFolderNames: [old.folderName],
+            alreadyShelved: [ReferenceCourseRule.Shelved(displayCode: "ICS3U", schoolYear: 2025, folderName: old.folderName)],
+            from: oldFolderURL,
+            replaceWorld: world,
+            progress: { _ in }
+        )
+
+        XCTAssertEqual(outcomes, [.notReplacedTheDiskIsFull(course: "ICS3U")], place)
+        XCTAssertEqual(try contents(of: oldURL), before, place)
+        XCTAssertTrue(ReferenceLock.isLocked(film), "\(place): the old course is not locked as it was")
+        for name in try namesInCourses() where name != "_backups" {
+            XCTAssertEqual(name, old.folderName, "\(place): something of the new course is left")
+        }
+        XCTAssertTrue(ActivityTrail.store.activityText(includingPrompts: true).contains(
+            "could not import ICS3U for reference from \(oldFolderURL.lastPathComponent) — \(ReferenceImportWording.diskIsFull)"
+        ), place)
+        // The newest step is still the first import: undone, the course is gone.
+        guard case .undone = undo() else {
+            return XCTFail("\(place): the first import could not be undone")
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldURL.path), "\(place): a step was made for the replace")
+
+        ReferenceLock.clearLock(at: parentURL)
+        let listURL: URL = UndoJournalLocation.folderOverride ?? parentURL.appendingPathComponent("list")
+        for folder in [coursesDirectoryURL, oldFolderURL, listURL] {
+            try FileManager.default.removeItem(at: folder)
+        }
     }
 
     // MARK: - Helpers
@@ -467,8 +695,16 @@ final class ReferenceImportDiskFullTests: XCTestCase {
         default:
             break
         }
-        if given["replacing"] as? String == "couldNotReplace" {
-            return ReferenceReplacer.Problem.couldNotReplace(course: "ICS3U")
+        let diskIsFull: Bool = given["diskIsFull"] as? Bool ?? false
+        switch given["replacing"] as? String {
+        case "couldNotReplace":
+            return ReferenceReplacer.Problem.couldNotReplace(course: "ICS3U", diskIsFull: diskIsFull)
+        case "couldNotBackUp":
+            return ReferenceReplacer.Problem.couldNotBackUp(course: "ICS3U", diskIsFull: diskIsFull)
+        case "aFileIsOpen":
+            return ReferenceReplacer.Problem.fileIsOpen(course: "ICS3U", file: nil)
+        default:
+            break
         }
         XCTFail("Unknown error in: \(name)")
         return CocoaError(.fileWriteUnknown)

@@ -2149,7 +2149,7 @@ choice." Decided one by one:
 | D2 | "That token cannot reach … class websites" | Keep My Old Token | nothing | the new token moves students' links; Use the New Token was drawn red until #1129, because the teacher chose to change the token, not to break links (Alerts: the destructive style is for "a destructive action people didn't deliberately choose") |
 | D3 | "Set up {tool}?" | Cancel | Download and Set Up | nothing is lost; the teacher chose Set Up |
 | D4 | Plan Share's two tables | Cancel | nothing | a share cannot be taken back once students can open it, as Get Ready counts (Q-B) |
-| D39 | Get Ready's Put These into Draft | the action | nothing | Russell's ruling Q-B |
+| D39 | Get Ready's Hide These Pages | the action | nothing | Russell's ruling Q-B |
 | D7 | the quit question (`NSAlert`) | Keep Working | nothing | Cancel may not be the default, and Quit Anyway can leave a deploy part way |
 | D32 | New Course or Club's Create Course | nothing (it only looked like the default) | Create Course, once the form is complete | Q7; Buttons ▸ Role, "the button people are most likely to choose" |
 
@@ -9090,7 +9090,7 @@ widening the sheet mid-flow (it stayed 560 until v1.8.6; since #621 the
 TEACHER may widen it, and the sheet never widens itself); twenty rows before scrolling
 (above); the table on the assistant window's Go/Cancel card (a narrow chat
 bubble; it stays text, Russell's ruling 3); "will be hidden" for the column
-(the card's shipped "will become hidden" is kept, ruling 6).
+(the card's "will become hidden" was kept then, ruling 6; ruling 132 made it "will be hidden", and "visible" "published").
 
 Windows: the layout is visual, so it went as a `windows` issue, not a
 contract case; the 16 keys reach Windows through `assist-wording.json`.
@@ -12420,6 +12420,24 @@ stayed until the next step was made, holding the room the teacher had just been
 told to make.
 Rejected: saying a refused begin as `refused(couldNotWrite, diskIsFull)`, which
 would have changed what every other action says.
+
+**When the teacher answered Replace, a full disk has a message of its own**
+(#595, ruling 221.11; `whenTheDiskFills.withReplace`): "ICS3U was not imported.",
+what to do, and "The ICS3U you already have is as it was.", over the sheet, which
+then shows the choices again. The finished sheet, headed "Imported", is not
+shown. `ReferenceImporter.Outcome.notReplacedTheDiskIsFull` says so wherever the
+disk filled. The backup and the swap used to lose the reason, because the
+replacer's sentence does not give it: `ReferenceReplacer.Problem` now carries
+`diskIsFull` on `couldNotBackUp` and `couldNotReplace`, and
+`SharedMediaStore.Problem.couldNotSave` carries it from the system's number or
+from what `zip` printed, read once where `zip` ended (`FullDisk.isWhatZipPrinted`).
+`zip` prints what stopped it on its ordinary output, and only warnings on its
+error output, so both are read through pipes while it runs (`ProgramPipes`): a
+file in the temporary folder is on the same full disk, and the line was lost
+there. Free space cannot be asked instead: `zip` has removed its part-made file
+before it ends, and the room is back. `FullDisk` asks all of them. Keep a Copy and the wizard say what they said. On Windows the same:
+`NotReplaced.DiskIsFull`, `Outcome.TheDiskFilledForAReplace`, and the cause kept
+on `SharedMediaProblem.CouldNotSave` when it is a full disk.
 
 **Keep a Copy for Reference… has its own failure line**, "course could not be
 kept for reference": which course it was copied from, the folder it was to be

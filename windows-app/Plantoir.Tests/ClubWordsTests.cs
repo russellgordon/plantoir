@@ -20,7 +20,7 @@ public sealed class ClubWordsTests
     private static readonly Regex TheOrdinaryWord = new(@"\b[Cc]lass(es)?\b");
 
     private static JsonNode Rules => ContractLoader.LoadJson("shared-rules.json");
-    private static JsonNode Assist => ContractLoader.LoadJson("assist-wording.json");
+    private static JsonNode Assist => ContractLoader.LoadJson("assist-wording.json")["wording"]!;
 
     /// <summary>Both nouns of one sentence: the contract's class form, its twin, and no "class" left in the twin.</summary>
     private static void Pair(JsonNode holder, string key, Func<ClassNoun, string> said)

@@ -24,9 +24,10 @@ public class ListTablesSourceTests
     [Fact]
     public void MinusAndDeleteShareOneRemovalPath()
     {
-        string source = FormBuilders();
+        string source = FormBuilders().Replace("\r\n", "\n");
         Assert.Contains("removeButton.Click += (_, _) => RemoveSelected();", source);
-        Assert.Contains("if (removeButton.IsEnabled) RemoveSelected();", source);
+        // With − greyed, Delete stops before the removal; the keyboard then stays in the table.
+        Assert.Contains("            if (!removeButton.IsEnabled) return;\n            RemoveSelected();\n            KeepTheKeyboardHere();\n", source);
         Assert.Contains("list.SelectionChanged += (_, _) => GreyRemove();", source);
     }
 

@@ -7,8 +7,10 @@ import Foundation
 /// Asked by Import Courses for Reference
 /// (`shared-rules.json` → `referenceCourses.importing.whenTheDiskFills`,
 /// ruling 217.4, #595). `RestoreSwap.saysTheDiskIsFull` is another question:
-/// it reads what the unpacker printed, because a program's exit is all there
-/// is to ask there.
+/// it reads what a program printed, because its exit is all there is to ask
+/// there. A backup's `zip` is asked it once, where it ended
+/// (`isWhatZipPrinted`), and the answer is
+/// carried from there as data (`couldNotSave(_:diskIsFull:)`).
 nonisolated enum FullDisk {
 
     // MARK: - Functions
@@ -34,6 +36,18 @@ nonisolated enum FullDisk {
             return diskIsFull
         }
 
+        if case SharedMediaStore.Problem.couldNotSave(_, let diskIsFull) = error {
+            return diskIsFull
+        }
+        if let problem = error as? ReferenceReplacer.Problem {
+            switch problem {
+            case .couldNotBackUp(_, let diskIsFull), .couldNotReplace(_, let diskIsFull):
+                return diskIsFull
+            default:
+                return false
+            }
+        }
+
         let systemError: NSError = error as NSError
         if systemError.domain == NSCocoaErrorDomain && systemError.code == NSFileWriteOutOfSpaceError {
             return true
@@ -53,6 +67,32 @@ nonisolated enum FullDisk {
     /// in this account's share of it.
     static func isWhat(_ systemError: Int32) -> Bool {
         return systemError == ENOSPC || systemError == EDQUOT
+    }
+
+    /// Whether the reason `zip` gave for stopping is a full disk. Its exit
+    /// status (14) says only that a write failed, and the free space cannot
+    /// be asked afterwards: `zip` has by then removed its part-made file, and
+    /// the room is back (measured, #595).
+    static func isWhatZipPrinted(_ output: Data) -> Bool {
+        guard let reason = systemReason(zipPrinted: output) else {
+            return false
+        }
+        return RestoreSwap.saysTheDiskIsFull(reason)
+    }
+
+    /// The one line in which `zip` gives the system's error: its own prefix,
+    /// then the system's text for the number, in English on every Mac because
+    /// `zip` takes up no language. On its ordinary OUTPUT, where it prints
+    /// what stopped it; only its warnings, which can name a file, go to its
+    /// error output. Nil when it gave none.
+    static func systemReason(zipPrinted output: Data) -> String? {
+        let printed: String = String(decoding: output, as: UTF8.self)
+        for line in printed.components(separatedBy: "\n") {
+            if line.hasPrefix("zip I/O error: ") {
+                return line
+            }
+        }
+        return nil
     }
 }
 

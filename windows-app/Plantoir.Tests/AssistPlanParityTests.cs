@@ -67,9 +67,9 @@ public sealed class AssistPlanParityTests : IDisposable
         string expected =
             "ICD2O Section 1: unpublishing.\n\n" +
             "1 page would change:\n" +
-            "“Unit 4, Day 20” will become hidden.\n\n" +
-            "1 linked page stays visible:\n" +
-            "“Tech Headlines” stays visible, because “Unit 1, Day 15” still links to it.";
+            "“Unit 4, Day 20” will be hidden.\n\n" +
+            "1 linked page stays published:\n" +
+            "“Tech Headlines” stays published, because “Unit 1, Day 15” still links to it.";
 
         Assert.Equal(expected, plan.Describe());
     }
@@ -86,8 +86,8 @@ public sealed class AssistPlanParityTests : IDisposable
         string expected =
             "ICD2O Section 1: unpublishing.\n\n" +
             "2 pages would change:\n" +
-            "“Unit 4, Day 20” will become hidden.\n" +
-            "“Exclusive Material” will become hidden.";
+            "“Unit 4, Day 20” will be hidden.\n" +
+            "“Exclusive Material” will be hidden.";
 
         Assert.Equal(expected, plan.Describe());
     }
@@ -104,8 +104,8 @@ public sealed class AssistPlanParityTests : IDisposable
         string expected =
             "ICD2O Section 1: publishing.\n\n" +
             "2 pages would change:\n" +
-            "“Unit 4, Day 20” will become visible.\n" +
-            "“Tech Headlines” will become visible, with the same date as “Unit 4, Day 20”.";
+            "“Unit 4, Day 20” will be published.\n" +
+            "“Tech Headlines” will be published, with the same date as “Unit 4, Day 20”.";
 
         Assert.Equal(expected, plan.Describe());
     }

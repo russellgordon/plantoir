@@ -195,7 +195,7 @@ public sealed class ClubNounTests : IDisposable
             Directory.CreateDirectory(Path.Combine(course, "Concepts"));
             File.WriteAllText(Path.Combine(course, "Concepts", "Poster.md"), "---\ntitle: Poster\npublishForSection1: true\n---\n\nPoster\n");
             string card = TeacherCopy(tools.PlanUnpublishPages("ICS3U", 1, new[] { "Week 2" }));
-            Assert.Contains("“Poster” stays visible, because “Week 1” still links to it.", card);
+            Assert.Contains("“Poster” stays published, because “Week 1” still links to it.", card);
             var plan = _workspace!.PlanPublish("ICS3U", 1, new[] { "Week 2" }, draft: true);
             Assert.DoesNotContain(plan.Problems, problem => SaysClass.IsMatch(problem));
         }

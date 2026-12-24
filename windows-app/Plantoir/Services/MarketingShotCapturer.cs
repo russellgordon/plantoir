@@ -285,7 +285,7 @@ public static class MarketingShotCapturer
     }
 
     /// <summary>
-    /// The assistant window with the promise card's "Unpublish Unit 2, Day 3"
+    /// The assistant window with the promise card's "Hide Unit 2, Day 3"
     /// sent: the plan and its buttons are the app's own, from Plantoir's real
     /// tools (<see cref="AssistWindow.StageForCapture"/> says why no model is
     /// needed for it).
@@ -296,7 +296,7 @@ public static class MarketingShotCapturer
             .FirstOrDefault(c => c.Code.Equals("ENG2D", StringComparison.OrdinalIgnoreCase));
         if (course is null) return "refused: no ENG2D in the folder";
         var window = new AssistWindow(request.Folder, course, 1);
-        window.StageForCapture(new AnswersNothing(), "Unpublish Unit 2, Day 3");
+        window.StageForCapture(new AnswersNothing(), "Hide Unit 2, Day 3");
         Dress(window, Theme(request), AssistWidth, AssistHeight);
         window.Activate();
         if (!await Until(() => window.IsWaitingForApproval, TimeSpan.FromSeconds(90)))

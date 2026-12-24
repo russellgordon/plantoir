@@ -2214,7 +2214,7 @@ nonisolated enum ActivityTrail {
         let classWord: String = "\(classes) \(noun.counted(classes))"
         let otherWord: String = other == 1 ? "1 other page" : "\(other) other pages"
         return "made ready for the start of the year \(startOfYearSource(source)) — \(classWord) and "
-             + "\(otherWord) put into draft (\(firstUsedLater) first used later, \(unseen) that nothing "
+             + "\(otherWord) hidden (\(firstUsedLater) first used later, \(unseen) that nothing "
              + "students can see links to), \(leftAsTheyWere) left as they were; backup \(backupFileName); "
              + (previewRebuilt ? "preview rebuilt" : "preview not rebuilt")
     }

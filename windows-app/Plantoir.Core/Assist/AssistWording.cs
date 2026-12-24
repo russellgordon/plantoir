@@ -379,17 +379,15 @@ public static partial class AssistWording
     /// </summary>
     public static string PartWay(PartWayWhat what, ClassNoun noun)
     {
-        string one = ClassPageSchemes.Say(noun, "class", "meeting");
-        string several = ClassPageSchemes.Say(noun, "classes", "meetings");
         return what switch
         {
-            PartWayWhat.TheClassDates => $"the {one} dates",
-            PartWayWhat.TheClasses => $"the {several}",
-            PartWayWhat.TheClassesAndTheCopy => $"the {several} and the copy",
-            PartWayWhat.TheCopyOfTheClass => $"the copy of the {one}",
-            PartWayWhat.TheSectionsClassDates => $"the section's {one} dates",
-            PartWayWhat.TheClassesYouMadeRoomAmong => $"the {several} you made room among",
-            PartWayWhat.TheClassesYouAskedFor => $"the {several} you asked for",
+            PartWayWhat.TheClassDates => PartWayTheClassDates(noun),
+            PartWayWhat.TheClasses => PartWayTheClasses(noun),
+            PartWayWhat.TheClassesAndTheCopy => PartWayTheClassesAndTheCopy(noun),
+            PartWayWhat.TheCopyOfTheClass => PartWayTheCopyOfTheClass(noun),
+            PartWayWhat.TheSectionsClassDates => PartWayTheSectionsClassDates(noun),
+            PartWayWhat.TheClassesYouMadeRoomAmong => PartWayTheClassesYouMadeRoomAmong(noun),
+            PartWayWhat.TheClassesYouAskedFor => PartWayTheClassesYouAskedFor(noun),
             _ => throw new ArgumentOutOfRangeException(nameof(what), what, null),
         };
     }
@@ -767,7 +765,7 @@ public static partial class AssistWording
     public static string MovedToLaterDays(int moved) => $"Moved to later class days — {moved}:";
 
     public static string MovesAndBecomesADraft(string page, string day) =>
-        $"“{page}” moves to {day} and becomes a draft because it has no class date.";
+        $"“{page}” moves to {day} and is hidden from students because it has no class date.";
 
     public static string PublishedTheClassOn(string day) => $"Published the class on {day}.";
 
@@ -797,7 +795,7 @@ public static partial class AssistWording
     /// not mentioned.
     /// </summary>
     public static string LinkedClassStaysVisible(string page) =>
-        $"\u201c{page}\u201d stays visible, because it is a class of its own.";
+        $"\u201c{page}\u201d stays published, because it is a class of its own.";
 
     // MARK: - What a page links to (#305 / mac #167)
 
@@ -808,7 +806,7 @@ public static partial class AssistWording
     public static string PageLinksToNothing(string page) => $"\u201c{page}\u201d doesn\u2019t link to any other page.";
 
     /// <summary>After a linked page students cannot see.</summary>
-    public const string LinkedPageIsADraft = "a draft, so students can\u2019t open it yet";
+    public const string LinkedPageIsADraft = "hidden, so students can\u2019t open it yet";
 
     /// <summary>After a link that leads nowhere, shown as the teacher wrote it.</summary>
     public const string LinkedPageIsMissing = "no page is called this, so the link leads nowhere";

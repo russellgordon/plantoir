@@ -61,6 +61,7 @@ These stop only {{control:replaceReferenceCourseQuestionReplaceButton}}. You can
 - **The reference course is open in Obsidian.** Close the course in Obsidian, then try again.
 - **A file in the reference course is open in another program.** Plantoir names the file when it can. Close the file, then try again.
 - **The reference course has been moved or changed.** Nothing is replaced. Choose again.
+- **The disk filled while you were importing a course.** Plantoir says: {{say:shared-rules#referenceCourses.importing.wording.diskIsFull}} It also says: {{say:shared-rules#referenceCourses.importing.wording.theOldOneIsAsItWas ; course = ICS3U}}
 - **For any other reason, the course could not be replaced.** Nothing in it is changed.
 
 {{windows}}

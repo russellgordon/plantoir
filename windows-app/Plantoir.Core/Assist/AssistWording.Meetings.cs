@@ -65,7 +65,7 @@ public static partial class AssistWording
         "Every recorded date is spoken for, so another meeting cannot be dated until more dates are recorded.";
 
     public static string LinkedClassStaysVisibleForAMeeting(string page) =>
-        $"“{page}” stays visible, because it is a meeting of its own.";
+        $"“{page}” stays published, because it is a meeting of its own.";
 
     public static string LinkedClassWasLeftAloneForAMeeting(IReadOnlyList<string> classes) =>
         $"{PublishPlan.Listing(classes)} is a meeting of its own, so it stays as it is — publish it when you get to that meeting.";
@@ -84,7 +84,7 @@ public static partial class AssistWording
     public static string MovedToLaterDaysForAMeeting(int moved) => $"Moved to later meeting days — {moved}:";
 
     public static string MovesAndBecomesADraftForAMeeting(string page, string day) =>
-        $"“{page}” moves to {day} and becomes a draft because it has no meeting date.";
+        $"“{page}” moves to {day} and is hidden from students because it has no meeting date.";
 
     public static string MovesToTheFirstDay(string page, string day) =>
         $"“{page}” moves to {day}, the first day of class, because Key Links points at it.";
@@ -102,9 +102,9 @@ public static partial class AssistWording
         $"{count} {S(count, "meeting runs", "meetings run")} from {from} ({fromDay}) to {to} ({toDay}).";
 
     public static string PagesWithNoDayOfTheirOwn(int count, string day) =>
-        $"{count} {S(count, "class has", "classes have")} no day of {S(count, "its", "their")} own this year, so {S(count, "it goes", "they all go")} on {day} with the last one as {S(count, "a draft", "drafts")}. Move, publish or delete {S(count, "it", "them")} when you have decided what to do.";
+        $"{count} {S(count, "class has", "classes have")} no day of {S(count, "its", "their")} own this year, so {S(count, "it goes", "they all go")} on {day} with the last one, hidden from students. Move, publish or delete {S(count, "it", "them")} when you have decided what to do.";
     public static string PagesWithNoDayOfTheirOwnForAMeeting(int count, string day) =>
-        $"{count} {S(count, "meeting has", "meetings have")} no day of {S(count, "its", "their")} own this year, so {S(count, "it goes", "they all go")} on {day} with the last one as {S(count, "a draft", "drafts")}. Move, publish or delete {S(count, "it", "them")} when you have decided what to do.";
+        $"{count} {S(count, "meeting has", "meetings have")} no day of {S(count, "its", "their")} own this year, so {S(count, "it goes", "they all go")} on {day} with the last one, hidden from students. Move, publish or delete {S(count, "it", "them")} when you have decided what to do.";
 
     public static string PublishedTheClassOnForAMeeting(string day) => $"Published the meeting on {day}.";
 

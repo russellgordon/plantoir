@@ -216,6 +216,17 @@ nonisolated enum ReferenceImportWording {
     /// way through (ruling 217.4, #595): what went wrong, and what to do.
     static let diskIsFull: String = "The disk is full. Make some room and import the course again."
 
+    /// The bold line of the message a Replace has of its own when the disk
+    /// filled (ruling 221.11): `diskIsFull`, then `theOldOneIsAsItWas`, are
+    /// its two paragraphs.
+    static func diskIsFullTitle(course: String) -> String {
+        return "\(course) was not imported."
+    }
+
+    static func theOldOneIsAsItWas(course: String) -> String {
+        return "The \(course) you already have is as it was."
+    }
+
     /// What "no year" is called in a summary line.
     static let noSchoolYear: String = "no school year"
 

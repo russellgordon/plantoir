@@ -797,12 +797,12 @@
    }
   },
   "putTheseIntoDraft": {
-   "label": "Put These into Draft",
+   "label": "Hide These Pages",
    "mac": {
     "say": "shared-rules#startOfYear.wording.goButton"
    },
    "windows": {
-    "label": "Put These into Draft",
+    "label": "Hide These Pages",
     "say": "shared-rules#startOfYear.wording.goButton",
     "file": "windows-app/Plantoir.Core/Assist/StartOfYear.cs"
    }

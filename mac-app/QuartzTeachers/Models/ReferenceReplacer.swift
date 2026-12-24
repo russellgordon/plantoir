@@ -92,12 +92,16 @@ enum ReferenceReplacer {
         /// Windows has no off-thread rename yet (W8) and no replace (#826).
         case folderBeingRenamed(course: String)
         case openInObsidian(course: String)
-        case couldNotBackUp(course: String)
+        /// `diskIsFull` on this and on `couldNotReplace` is why, as data: the
+        /// sentence is the same and does not say, and an import has a message
+        /// of its own for it (`whenTheDiskFills.withReplace`, ruling 221.11,
+        /// #595), asked through `FullDisk`.
+        case couldNotBackUp(course: String, diskIsFull: Bool = false)
         /// A backup was made and did not hold the whole course (plan review
         /// M3; implementation review M1). The backup is KEPT and said, by the
         /// name its row has in Backups.
         case backupIsIncomplete(course: String, folder: String)
-        case couldNotReplace(course: String)
+        case couldNotReplace(course: String, diskIsFull: Bool = false)
         /// The swap was refused because a file is open in another program
         /// (`openFile`): the file's own name, or nil when it cannot be told
         /// which or it is a hidden one.
@@ -120,11 +124,11 @@ enum ReferenceReplacer {
                 return CourseActivity.folderRenameIsUnderWay(course: course)
             case .openInObsidian(let course):
                 return ReferenceReplaceWording.openInObsidian(course: course)
-            case .couldNotBackUp(let course):
+            case .couldNotBackUp(let course, _):
                 return ReferenceReplaceWording.couldNotBackUp(course: course)
             case .backupIsIncomplete(let course, let folder):
                 return ReferenceReplaceWording.backupIsIncomplete(course: course, folder: folder)
-            case .couldNotReplace(let course):
+            case .couldNotReplace(let course, _):
                 return ReferenceReplaceWording.couldNotReplace(course: course)
             case .fileIsOpen(let course, let file):
                 guard let file else {
@@ -723,7 +727,7 @@ enum ReferenceReplacer {
             // line only points there; the error's code is a case number of
             // `SharedMediaStore.Problem`, which says nothing to support.
             throw ReferenceReplacer.givingUp(
-                .couldNotBackUp(course: course), asked: asked, group: group, stagingURL: stagingURL,
+                .couldNotBackUp(course: course, diskIsFull: FullDisk.isTheReason(for: error)), asked: asked, group: group, stagingURL: stagingURL,
                 world: world, detail: "the backup could not be written (the backup could not be saved line says why)"
             )
         }
@@ -819,7 +823,8 @@ enum ReferenceReplacer {
                 )
             }
             let detail: String = error.localizedDescription
-            var problem: Problem = .couldNotReplace(course: course)
+            let diskIsFull: Bool = ReferenceReplacer.theDiskFilled(error, making: step)
+            var problem: Problem = .couldNotReplace(course: course, diskIsFull: diskIsFull)
             if case JournaledStepError.refused(.fileIsInUse, _) = error {
                 problem = ReferenceReplacer.whyWhenInUse(course: course, open: await world.openFiles(oldURL))
             }
@@ -1334,6 +1339,16 @@ enum ReferenceReplacer {
 
     // MARK: - Private helpers
 
+    /// Whether the swap stopped because the disk filled: at the act itself,
+    /// or at the list, which answers only that it could not record the step
+    /// and tells the step why.
+    private static func theDiskFilled(_ error: Error, making step: JournaledStep) -> Bool {
+        if case JournaledStepError.couldNotRecordTheStep = error {
+            return step.theListHadNoRoom
+        }
+        return FullDisk.isTheReason(for: error)
+    }
+
     /// Removes the staged course, writes the failure line, and hands back
     /// the problem to throw.
     private static func givingUp(
@@ -1348,7 +1363,7 @@ enum ReferenceReplacer {
         var course: String = asked.folderName
         switch problem {
         case .notOnTheShelf(let named), .busy(let named), .folderBeingRenamed(let named), .openInObsidian(let named),
-             .couldNotBackUp(let named), .couldNotReplace(let named), .couldNotPutBackYet(let named):
+             .couldNotBackUp(let named, _), .couldNotReplace(let named, _), .couldNotPutBackYet(let named):
             course = named
         case .anotherChangeIsUnderWay(let named, _):
             course = named

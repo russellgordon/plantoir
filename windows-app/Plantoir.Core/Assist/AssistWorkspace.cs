@@ -4063,17 +4063,11 @@ public sealed partial class AssistWorkspace
 
     /// <summary>
     /// A re-date's own entry of today's undo, by how many classes' dates it
-    /// wrote: the mac's literals (<c>SectionReDatePlanner.apply</c>, 355-361);
-    /// no contract key holds them. An outside assistant's "undo that" says
-    /// it back.
+    /// wrote (the mac's <c>AssistWording.undoneReDated</c>). An outside
+    /// assistant's "undo that" says it back.
     /// </summary>
-    internal static string WhatAReDateDid(int classes, ClassNoun noun)
-    {
-        string one = ClassPageSchemes.Say(noun, "class", "meeting");
-        string several = ClassPageSchemes.Say(noun, "classes", "meetings");
-        return classes == 0 ? $"re-dated what the {several} use"
-                            : $"re-dated {classes} {(classes == 1 ? one : several)} and what they use";
-    }
+    internal static string WhatAReDateDid(int classes, ClassNoun noun) =>
+        classes == 0 ? AssistWording.UndoneReDatedWhatTheClassesUse(noun) : AssistWording.UndoneReDatedTheClasses(classes, noun);
 
     /// <summary>Carry out a re-date the teacher has agreed to, after backing the course up.</summary>
     public AssistResult ApplyReDate(ReDatePlan plan, IProgress<string>? progress = null,
@@ -5224,9 +5218,10 @@ public sealed partial class AssistWorkspace
     /// rewritten, each date moved and each new page planned, every page read
     /// through the step, then made together, all or none. A rename whose new
     /// name is taken and a new page whose name is taken are still carried
-    /// past and named, at plan time, and a page read only for its links that
-    /// cannot be read is passed over; a class that cannot be read, or a page
-    /// that cannot be written, changes nothing ("Nothing was changed: …"), where #550 carried a failed
+    /// past and named, at plan time, and so is a class to be renamed that
+    /// cannot be read; one only to be given another day, or a page read only
+    /// for its links, that cannot be read is passed over; a page
+    /// that cannot be written changes nothing ("Nothing was changed: …"), where #550 carried a failed
     /// write past and said the rest part way. A step the door leaves part way
     /// says the part-way sentence, naming each kept file.
     /// </remarks>
@@ -5341,7 +5336,8 @@ public sealed partial class AssistWorkspace
             // Taken (a page of the teacher's own, made after the plan was
             // shown): never written over, and named.
             if (step.Exists(rename.ToPath)) { notFinished.Add(rename.From); notRenamed++; continue; }
-            string text = step.ReadText(rename.FromPath);
+            // Not to be read (another program holds it): it keeps its name, and is named.
+            if (TextIfItCanBeRead(step, rename.FromPath) is not { } text) { notFinished.Add(rename.From); notRenamed++; continue; }
             step.Write(rename.ToPath, PageFrontmatter.SetTitle(text, rename.To));
             step.Remove(rename.FromPath);
             renamed.Add(rename);
@@ -5378,17 +5374,18 @@ public sealed partial class AssistWorkspace
             catch (Exception error) when (error is not (IOException or UnauthorizedAccessException))
             {
                 // A page whose place cannot be named (it leads outside the
-                // working folder): carried past and named, as before. A page
-                // that cannot be READ stops the action, changing nothing.
+                // working folder): carried past and named, as before.
                 notFinished.Add(move.Title);
                 notReDated++;
                 continue;
             }
-            if (!step.Exists(full)) continue;
+            // One that cannot be read keeps its day and is not counted, as on
+            // the mac, which names it only when it was to be renamed.
+            if (!step.Exists(full) || TextIfItCanBeRead(step, full) is not { } text) continue;
 
             bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, full);
             string key = sectionLocal ? "created" : "createdSection" + section;
-            var edit = PageFrontmatter.SetCreated(step.ReadText(full), key, move.To, tail);
+            var edit = PageFrontmatter.SetCreated(text, key, move.To, tail);
             // By the name the page has in the step: renamed if its rename is planned.
             if (edit.Outcome == FrontmatterWriteOutcome.NoRoomForAKey) undated.Add(Path.GetFileNameWithoutExtension(full));
             if (edit.Changed)
@@ -5422,6 +5419,13 @@ public sealed partial class AssistWorkspace
                 course.Code, section);
 
         return new RoomPlanned(created, renamed.Count, moved, linksUpdated, undated, notFinished);
+    }
+
+    /// <summary>A page's text as the step will leave it, or null when it cannot be read (the mac's <c>JournaledStep.readText</c>).</summary>
+    private static string? TextIfItCanBeRead(UndoActionStep step, string full)
+    {
+        try { return step.ReadText(full); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>
@@ -5953,12 +5957,14 @@ public sealed partial class AssistWorkspace
         // entry was opened and never closed. Nothing here renames or re-dates
         // anything else, so there is no partial-undo question to ask: the mac
         // records this one too (AssistToolRunner, the placeholder-class path).
-        string WhatWasAdded(ClassNoun noun) =>
-            $"added {plan.Classes.Count} {ClassPageSchemes.Say(noun, "class", "meeting")} pages to " +
-            (plan.Naming.UnitName(plan.Unit) is { } unitName ? unitName + " of " : "") +
-            $"{course.Code} Section {section}";
-        using var recording = UndoHistory.Record(_undo, WhatWasAdded(ClassNoun.Class));
-        recording.Describe(WhatWasAdded(ClassNoun.Class), WhatWasAdded(course.Configuration.ClassNoun));
+        // Named by the pages, as the mac names it; the list of recent changes adds the section.
+        var planned = new List<string>();
+        foreach (var created in plan.Classes) planned.Add(created.Title);
+        using var recording = UndoHistory.Record(_undo, AssistWording.UndoneAddedClassPages(planned));
+        void NameThePages(IReadOnlyList<string> names) =>
+            recording.Describe(AssistWording.UndoneAddedClassPages(names), AssistWording.UndoneAddedClassPages(names, course.Configuration.ClassNoun));
+        NameThePages(planned);
+        recording.NameTheSection(course.Code, section);
 
         // Match the time of day and UTC offset the section's existing classes
         // use, so a new page sorts beside them rather than at midnight.
@@ -5971,6 +5977,7 @@ public sealed partial class AssistWorkspace
         // the swap with them, never beforehand, and a refused swap removes
         // the empty folders it made, so none is left behind.
         var step = NewUndoStep(actionKey, course.Code, section);
+        var added = new List<string>();
         try
         {
             foreach (var created in plan.Classes)
@@ -5978,8 +5985,11 @@ public sealed partial class AssistWorkspace
                 string path = Path.Combine(folder, created.Title + ".md");
                 if (step.Exists(path)) continue;       // checked again: the plan may be minutes old
                 step.Write(path, ClassSkeleton(created, plan.Naming.IsNumbered ? null : plan.Unit, plan.Classes.Count, tail));
+                added.Add(created.Title);
             }
             MakeTheUndoStep(step, tryingAgain: true);
+            // A page that was there by now was not added, so it is not named.
+            if (added.Count > 0) NameThePages(added);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

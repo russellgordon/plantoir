@@ -121,7 +121,7 @@ struct AssistPromptShelfView: View {
             // The group titles are UI only — never sent to the model — so this
             // costs no routing accuracy. The phrasings inside it are the
             // measured ones and are untouched.
-            ("Making pages visible", [
+            ("Publishing pages", [
                 // No "and everything it links to" any more: publishing a page
                 // publishes what it links to by rule, so the short phrasing is
                 // the true one. Still true since #173 — the reach now stops at
@@ -148,8 +148,8 @@ struct AssistPromptShelfView: View {
                 "Publish Unit 5",
             ]),
             ("Taking it back", [
-                "Unpublish Unit 2, Day 3",
-                "Unpublish Unit 4",
+                "Hide Unit 2, Day 3",
+                "Hide Unit 4",
                 "Undo that",
             ]),
             ("Checking", [
@@ -307,7 +307,7 @@ struct AssistPromptShelfView: View {
         let second: String = naming.title(unit: 1, day: 2)
         let third: String = naming.title(unit: 1, day: 3)
         return [
-            ("Making pages visible", [
+            ("Publishing pages", [
                 "Publish tomorrow's \(one)",
                 "Publish Monday's \(one)",
             ]),

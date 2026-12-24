@@ -5,7 +5,7 @@ import XCTest
 /// Get Ready for the Start of the Year, only some of it done (#1068, page
 /// four, drawing 26b): the sheet says so with Not Now, Put Everything Back
 /// and Finish, and each does exactly that. The cases are `shared-rules.json`
-/// → `startOfYear.stoppedPartWayCases`, run from the JSON.
+/// → `startOfYear.leftPartWayCases`, run from the JSON.
 @MainActor
 final class StartOfYearLeftPartWayTests: XCTestCase {
 
@@ -157,7 +157,7 @@ final class StartOfYearLeftPartWayTests: XCTestCase {
 
     func testStoppedPartWayCasesAsTheContractSays() async throws {
         let rules: [String: Any] = try StartOfYearTests.rules("startOfYear")
-        let cases: [[String: Any]] = try XCTUnwrap(rules["stoppedPartWayCases"] as? [[String: Any]])
+        let cases: [[String: Any]] = try XCTUnwrap(rules["leftPartWayCases"] as? [[String: Any]])
         XCTAssertGreaterThanOrEqual(cases.count, 5)
         for testCase in cases {
             let name: String = try XCTUnwrap(testCase["name"] as? String)
@@ -237,6 +237,30 @@ final class StartOfYearLeftPartWayTests: XCTestCase {
         await stopped.model.settle(try stopped.left(), .everythingMade)
         try assertSettled(stopped, "Finish, the page let go")
         XCTAssertEqual(try stopped.hiddenCount(), 3)
+    }
+
+    /// The list cannot be read again once the step has stopped part way:
+    /// there is nothing to put it right from, and "Nothing was changed." is
+    /// still never said.
+    func testAListThatCannotBeReadIsNeverNothingWasChanged() async throws {
+        let stopped: Stopped = try makeAtItsPlan()
+        defer { try? FileManager.default.removeItem(at: stopped.root) }
+        Door(["fileInUseAtSwap": 1, "putBackFailsAt": 0, "everythingStaysInUse": true]).shut()
+        UndoKillPoints.putBackFailsAt = { (index: Int) -> Bool in
+            UndoKillPoints.readOfTheListFails = { () -> Bool in return true }
+            return index == 0
+        }
+        defer { UndoKillPoints.readOfTheListFails = nil }
+        await JournaledStep.$patience.withValue(StartOfYearLeftPartWayTests.brief) {
+            await stopped.model.goAhead()
+        }
+        XCTAssertEqual(try stopped.hiddenCount(), 1)
+        guard case .problem(let sentence) = stopped.model.stage else {
+            XCTFail("\(stopped.model.stage)")
+            return
+        }
+        XCTAssertEqual(sentence, "ICS3U Section 1 is only partly ready for the start of the year.")
+        XCTAssertFalse(StartOfYearTests.trail().contains("nothing was changed"), StartOfYearTests.trail())
     }
 
     /// The preview Go stopped waits for the answer, and Not Now starts it
