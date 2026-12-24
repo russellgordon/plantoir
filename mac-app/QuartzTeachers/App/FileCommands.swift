@@ -40,10 +40,22 @@ struct FileCommands: Commands {
 
     // MARK: - Computed properties
 
+    private var archivedRow: Bool {
+        return workspace?.selectedArchivedItem != nil
+    }
+
+    /// Whether the selected archive's Restore is grey, as on its page.
+    private var archivedRowWaits: Bool {
+        guard let workspace, let item = workspace.selectedArchivedItem else {
+            return false
+        }
+        return workspace.restoreFromArchivedWaits(item)
+    }
+
     var enabled: Set<SubjectMenuRules.Item> {
         return SubjectMenuRules.enabledItems(MenuSituation.assemble(
             workspace: workspace, sidebar: nil, site: nil, previewController: nil
-        ).withArchivedRow(workspace?.selectedArchivedItem != nil))
+        ).withArchivedRow(archivedRow, waits: archivedRowWaits))
     }
 
     // MARK: - Body
@@ -193,11 +205,12 @@ extension SubjectMenuRules.Situation {
     // MARK: - Functions
 
     /// The File menu reads the window directly rather than the sidebar's
-    /// value; this is the one sidebar fact it needs.
-    func withArchivedRow(_ isArchived: Bool) -> SubjectMenuRules.Situation {
+    /// value; these are the two sidebar facts it needs.
+    func withArchivedRow(_ isArchived: Bool, waits: Bool = false) -> SubjectMenuRules.Situation {
         var copy: SubjectMenuRules.Situation = self
         if isArchived {
             copy.row = .archived
+            copy.structuralHold = waits
         }
         return copy
     }

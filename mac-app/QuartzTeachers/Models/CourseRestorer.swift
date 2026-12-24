@@ -14,7 +14,6 @@ enum CourseRestorer {
     enum Problem: LocalizedError {
         case courseAlreadyPresent(String)
         case courseMissing(String)
-        case sectionAlreadyPresent(String, Int)
         case sectionMissingFromBackup(String, Int)
         /// The backup holds no copy of the course (#785 night-1): the backup
         /// alert says `backupCouldNotBeOpenedTitle` and this message.
@@ -90,9 +89,7 @@ enum CourseRestorer {
             case .courseAlreadyPresent(let code):
                 return "\(code) is already in Courses & Clubs. Remove it first if you want the archived copy back."
             case .courseMissing(let code):
-                return "\(code) is not in Courses & Clubs. Restore the course first, then restore this section into it."
-            case .sectionAlreadyPresent(let code, let number):
-                return "Section \(number) of \(code) already exists. Remove it first if you want the archived copy back."
+                return RestoreWholeCourseWording.sectionNeedsItsCourse(course: code)
             case .sectionMissingFromBackup(let code, let number):
                 return "That copy of \(code) has no Section \(number) in it, so there is nothing to put back."
             case .backupHoldsNoCopy(let code):
@@ -247,7 +244,7 @@ enum CourseRestorer {
     }
 
     /// The action key of Restore from Archived's step (`undoJournal.stepKeys`).
-    static let restoreArchivedAction: String = "restoreFromArchive"
+    nonisolated static let restoreArchivedAction: String = "restoreFromArchive"
 
     /// Tests only: called with the staging folder once Restore from
     /// Archived has unpacked into it and before its step, the moment a
@@ -280,9 +277,40 @@ enum CourseRestorer {
     /// (one already there is refused), so the whole-course swap
     /// (`WholeCourseRestore`), which replaces a course in place, is not
     /// needed: a killed step is settled by the list's recovery alone.
-    static func restore(_ item: ArchivedItem, coursesDirectoryURL: URL, courses: [Course]) throws {
+    ///
+    /// A course or a section that is already there is not this function's:
+    /// `restoreOverTheCourseThere` and `restoreOverTheSectionThere` move it to
+    /// Archived first (#1162). A course kept for reference comes back beside
+    /// the one that has its name (ruling 213.2). Returns the course's folder.
+    @discardableResult
+    static func restore(_ item: ArchivedItem, coursesDirectoryURL: URL, courses: [Course]) throws -> String {
+        if !isKeptForReference(item) {
+            try restore(item, landingAs: item.courseCode, coursesDirectoryURL: coursesDirectoryURL, courses: courses)
+            return item.courseCode
+        }
+        let folderName: String
+        switch ReferenceStaging.claimTheNextFreeName(
+            item.courseCode, inCoursesDirectory: coursesDirectoryURL, passingOverAFolderThere: true
+        ) {
+        case .claimed(let claimedName):
+            folderName = claimedName
+        case .couldNotStart(let reason):
+            throw Problem.refused(reason)
+        }
+        defer {
+            ReferenceStaging.remove(at: coursesDirectoryURL.appendingPathComponent(ReferenceStaging.stagingName(for: folderName)))
+            ReferenceStaging.giveBack(folderName, inCoursesDirectory: coursesDirectoryURL)
+        }
+        try restore(item, landingAs: folderName, coursesDirectoryURL: coursesDirectoryURL, courses: courses)
+        return folderName
+    }
+
+    /// `restore`, a whole course landing in the folder `folderName`.
+    private static func restore(
+        _ item: ArchivedItem, landingAs folderName: String, coursesDirectoryURL: URL, courses: [Course]
+    ) throws {
         let fileManager: FileManager = FileManager.default
-        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(item.courseCode)
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(folderName)
         unlockIfKeptForReference(courseAt: courseURL)
         defer { lockIfKeptForReference(courseAt: courseURL) }
 
@@ -302,9 +330,6 @@ enum CourseRestorer {
                 throw Problem.courseMissing(item.courseCode)
             }
             let sectionURL: URL = course.sectionDirectoryURL(forSection: sectionNumber)
-            if fileManager.fileExists(atPath: sectionURL.path) {
-                throw Problem.sectionAlreadyPresent(item.courseCode, sectionNumber)
-            }
             let staging: URL = try stagingWhereItIsSwept(
                 coursesDirectoryURL, courseCode: item.courseCode, archiveName: item.fileURL.lastPathComponent
             )
@@ -362,7 +387,7 @@ enum CourseRestorer {
         // instant, as the whole-course swap held it before u7-4
         // (`RestoreSwap.holdTheCourse`), with the same refusal and line.
         let hold: RestoreSwap.CourseHold = RestoreSwap.holdTheCourse(
-            item.courseCode, coursesDirectoryURL: coursesDirectoryURL
+            folderName, coursesDirectoryURL: coursesDirectoryURL
         )
         if hold == .heldByAnotherRestore {
             WholeCourseRestore.noteDidNotGoAhead(
@@ -375,6 +400,9 @@ enum CourseRestorer {
         // was` (#909 I4), in the words `WholeCourseRestore.noteLeftAsItWas`
         // wrote them before u7-4, the unpacker's own words included.
         var unpackerSaid: String? = nil
+        // A reference course's held copy under its new number, deleted again
+        // when the step is not made.
+        var renumberedZip: URL? = nil
         do {
             let staging: URL = try stagingWhereItIsSwept(
                 coursesDirectoryURL, courseCode: item.courseCode, archiveName: archiveName
@@ -399,10 +427,12 @@ enum CourseRestorer {
             whileStaged?(staging)
 
             let step: JournaledStep = JournaledStep(
-                courseCode: item.courseCode, courseDirectory: courseURL, section: nil, maker: maker, holds: "course"
+                courseCode: folderName, courseDirectory: courseURL, section: nil, maker: maker, holds: "course"
             )
+            renumberedZip = try holdItUnderItsNewNumber(payload, coursesDirectoryURL: coursesDirectoryURL)
             try step.takeInTree(
-                from: payload, at: courseURL, heldBy: item.fileURL, heldAt: heldZipURL, inZip: payload.lastPathComponent
+                from: payload, at: courseURL, heldBy: renumberedZip ?? item.fileURL, heldAt: renumberedZip ?? heldZipURL,
+                inZip: payload.lastPathComponent
             )
             try planTheArchivesMove(item.fileURL, to: heldZipURL, into: step)
             // A removed course comes back by its school year, like every other
@@ -412,12 +442,12 @@ enum CourseRestorer {
                 on: coursesDirectoryURL.appendingPathComponent(".internal")
             )
             let shelfWillChange: Bool = ReferenceShelfStore.planArrival(
-                of: item.courseCode, restoredFrom: archiveName, coursesDirectoryURL: coursesDirectoryURL, into: step
+                of: folderName, restoredFrom: archiveName, coursesDirectoryURL: coursesDirectoryURL, into: step
             )
             // Before the step, as the swap threw them away just before its
             // first move (the #909 plan review, M9): no built site is left
             // of a course an Undo takes out, nor published over it.
-            BuildOutputLocation.discardBuiltSites(forWorkingFolder: workingFolderURL, courseCode: item.courseCode)
+            BuildOutputLocation.discardBuiltSites(forWorkingFolder: workingFolderURL, courseCode: folderName)
             do {
                 try step.make()
             } catch {
@@ -446,11 +476,237 @@ enum CourseRestorer {
                 ReferenceShelfStore.announceChange(inCoursesDirectory: coursesDirectoryURL)
             }
         } catch {
+            CourseArchiver.letGoOfLeftOut(renumberedZip, after: error)
             noteArchivedCourseLeftAsItWas(
                 error, unpackerSaid: unpackerSaid, courseCode: item.courseCode, archiveName: archiveName
             )
             throw error
         }
+    }
+
+    // MARK: - Putting an archive back over what is there (#1162)
+
+    /// The course that moves to Archived first when `item` comes back
+    /// (`restoreWholeCourse.fromArchivedCases`): the one in the sidebar with
+    /// its folder, neither kept for reference. Nil when the copy is added.
+    static func courseToMoveToArchived(_ item: ArchivedItem, courses: [Course]) -> Course? {
+        if item.sectionNumber != nil || isKeptForReference(item) {
+            return nil
+        }
+        for course in courses where course.code.caseInsensitiveCompare(item.courseCode) == .orderedSame {
+            return course.isKeptForReference ? nil : course
+        }
+        return nil
+    }
+
+    /// The course whose section moves to Archived first when `item`, an
+    /// archived section, comes back (`fromArchivedSectionCases`): the section
+    /// is still there. Nil when the copy is added.
+    static func sectionToMoveToArchived(_ item: ArchivedItem, courses: [Course]) -> (course: Course, section: Int)? {
+        guard let sectionNumber = item.sectionNumber else {
+            return nil
+        }
+        for course in courses where course.code == item.courseCode {
+            let sectionURL: URL = course.sectionDirectoryURL(forSection: sectionNumber)
+            if FileManager.default.fileExists(atPath: sectionURL.path) {
+                return (course: course, section: sectionNumber)
+            }
+        }
+        return nil
+    }
+
+    /// Whether an archive holds a whole course kept for reference, read from
+    /// the settings inside the zip. False when they cannot be read: the
+    /// restore then says so itself.
+    static func isKeptForReference(_ item: ArchivedItem) -> Bool {
+        if item.sectionNumber != nil {
+            return false
+        }
+        let process: Process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        process.arguments = ["-p", item.fileURL.path, item.courseCode + "/course_config.json"]
+        let output: Pipe = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return false
+        }
+        let data: Data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard let values = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return false
+        }
+        return CourseConfiguration(values: values, lastSavedData: data).keptForReference
+    }
+
+    /// Puts an archived course back in the place of the one that is there
+    /// (ruling 211.14), whose copy the caller has just made in Archived
+    /// (`archivedFirst`, begun at `archiveBegan`): the whole-course restore's
+    /// one staged swap, as ONE Undo step whose archive goes to the held place.
+    @discardableResult
+    static func restoreOverTheCourseThere(
+        _ item: ArchivedItem,
+        coursesDirectoryURL: URL,
+        archivedFirst: URL,
+        archiveBegan: Date,
+        beforeTheSwap: @escaping (URL) throws -> Void = { (_: URL) throws in },
+        hooks: RestoreSwap.Hooks = RestoreSwap.Hooks.real
+    ) throws -> RestoreSwap.Restored {
+        let step: UndoRestoreBackupStep = UndoRestoreBackupStep(
+            courseCode: item.courseCode,
+            coursesDirectoryURL: coursesDirectoryURL,
+            backupURL: item.fileURL,
+            archiveURL: archivedFirst,
+            fromArchived: true
+        )
+        return try WholeCourseRestore.restore(
+            fromZipAt: item.fileURL,
+            courseCode: item.courseCode,
+            from: RestoreSwap.Source.archived,
+            coursesDirectoryURL: coursesDirectoryURL,
+            archiveURL: archivedFirst,
+            archiveBegan: archiveBegan,
+            beforeTheSwap: beforeTheSwap,
+            hooks: hooks,
+            undoStep: step
+        )
+    }
+
+    /// Puts an archived section back in the place of the one that is there
+    /// (ruling 213.1), whose copy the caller has just made in Archived: the
+    /// one-section restore's one staged swap, as ONE Undo step. The course's
+    /// settings already list the section, so nothing else changes.
+    static func restoreOverTheSectionThere(
+        _ sectionNumber: Int,
+        from item: ArchivedItem,
+        coursesDirectoryURL: URL,
+        hooks: SectionSwapHooks = SectionSwapHooks.real
+    ) throws {
+        let fileManager: FileManager = FileManager.default
+        let courseURL: URL = coursesDirectoryURL.appendingPathComponent(item.courseCode)
+        if let displayCode = keptForReferenceOnDisk(courseAt: courseURL) {
+            throw ReferenceCourseIsFrozen(displayCode: displayCode)
+        }
+        let staging: URL = stagingFolderBesideTheCourses(coursesDirectoryURL)
+        // Laid out as a course is, which the swap reads the section from.
+        let unpacked: URL = staging.appendingPathComponent(RestoreSwap.unpackName)
+        let payload: URL = unpacked.appendingPathComponent(item.courseCode)
+        try fileManager.createDirectory(at: payload, withIntermediateDirectories: true)
+        var keepStaging: Bool = false
+        defer {
+            if !keepStaging {
+                removeStaging(staging)
+            }
+        }
+        let folderName: String = "section\(sectionNumber)"
+        let archivedSection: URL = try unpack(item.fileURL, named: folderName, into: staging.appendingPathComponent("section"))
+        try fileManager.moveItem(at: archivedSection, to: payload.appendingPathComponent(folderName))
+        try hooks.reached(.staged)
+
+        let noSharedPages: SectionKeysPlan = SectionKeysPlan(pages: [], pagesNotPutBack: 0)
+        let undoStep: UndoRestoreSectionStep = UndoRestoreSectionStep(
+            fromArchived: item.courseCode,
+            sectionNumber: sectionNumber,
+            coursesDirectoryURL: coursesDirectoryURL,
+            archiveURL: item.fileURL
+        )
+        do {
+            try undoStep.begin(payload: payload, unpacked: unpacked, plan: noSharedPages)
+        } catch {
+            if RefusedForAnotherChange.isAnotherChangeUnderWay(error) {
+                throw refusedForAnotherChange(
+                    sectionNumber, courseCode: item.courseCode, listIsBusy: RefusedForAnotherChange.listIsBusy(error)
+                )
+            }
+            throw error
+        }
+        try? hooks.reached(.stepBegun)
+
+        let aside: URL = staging.appendingPathComponent(RestoreSwap.asideName)
+        var record: SectionRecord = SectionRecord(
+            staging: staging, backupName: item.fileURL.lastPathComponent, route: RestoreSwap.sectionRouteAssistant
+        )
+        record.from = RestoreSwap.Source.archived
+        record.journalStep = undoStep.stepID
+        let leftOutKept: LeftOutFoldersKept
+        do {
+            leftOutKept = try swapSectionInPlace(
+                sectionNumber,
+                inCourseAt: courseURL,
+                from: payload,
+                outsideFiles: [],
+                asideURL: aside,
+                record: record,
+                hooks: hooks,
+                keepingStep: undoStep.seq,
+                keepingWhatWasReplaced: nil,
+                thenInsideTheLock: { () in }
+            )
+        } catch is WayBackDidNotFinish {
+            undoStep.finish(restored: false, stoppedPartWay: true)
+            let kept: SetAsideFiles = keepTheSetAsideFiles(
+                aside, sectionNumber: sectionNumber, courseCode: item.courseCode,
+                coursesDirectoryURL: coursesDirectoryURL
+            )
+            keepStaging = kept.isStillInStaging
+            throw Problem.sectionRestoreStoppedPartWay(sectionNumber, keptAt: kept.pathToSay, archived: true)
+        } catch {
+            undoStep.finish(restored: false, stoppedPartWay: false)
+            throw error
+        }
+        undoStep.finish(restored: true, stoppedPartWay: false)
+        if !leftOutKept.everythingMoved {
+            keepStaging = true
+        }
+        discardBuiltSite(
+            forSection: sectionNumber, courseCode: item.courseCode, coursesDirectoryURL: coursesDirectoryURL
+        )
+    }
+
+    /// The number a reference course gets when it comes back from Archived
+    /// (`fromArchivedReferenceCases`): its own while no course of its group
+    /// is shown under that name, else the next free one, the Finder's way.
+    static func copyNumberComingBack(
+        code: String, copyNumber: Int?, in place: ReferenceShelf.Place, among shelved: [ReferenceCourseRule.Shelved]
+    ) -> Int? {
+        let ownName: String = ReferenceCourseRule.shownName(ofCode: code, copyNumber: copyNumber)
+        if ReferenceCourseRule.courseInTheWay(placing: ownName, in: place, among: shelved) == nil {
+            return copyNumber
+        }
+        return ReferenceCourseRule.copyNumberForAnArrival(ofCode: code, in: place, among: shelved)
+    }
+
+    /// Writes the next free number into the unpacked settings of a reference
+    /// course whose name another has, and gives back a zip of it in the held
+    /// place, since the archive no longer holds the course as it lands. Nil,
+    /// with nothing written, when it keeps its own name.
+    private static func holdItUnderItsNewNumber(_ payload: URL, coursesDirectoryURL: URL) throws -> URL? {
+        let settingsURL: URL = payload.appendingPathComponent("course_config.json")
+        let configuration: CourseConfiguration = try CourseConfiguration(contentsOf: settingsURL)
+        if !configuration.keptForReference {
+            return nil
+        }
+        var code: String = configuration.courseCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        if code.isEmpty {
+            code = payload.lastPathComponent
+        }
+        let course: Course = Course(code: payload.lastPathComponent, directoryURL: payload, configuration: configuration)
+        let copyNumber: Int? = copyNumberComingBack(
+            code: code, copyNumber: configuration.referenceCopyNumber,
+            in: ReferenceShelf.Place.forYear(course.schoolYear(on: CalendarDay.today())),
+            among: ReferenceShelfStore.shelvedOnDisk(inCoursesDirectory: coursesDirectoryURL)
+        )
+        if copyNumber == configuration.referenceCopyNumber {
+            return nil
+        }
+        configuration.referenceCopyNumber = copyNumber
+        _ = try configuration.write(to: settingsURL)
+        let names: [String] = try FileManager.default.contentsOfDirectory(atPath: payload.path).sorted()
+        return try CourseArchiver.holdLeftOut(
+            names, ofFolderAt: payload, workingFolderURL: coursesDirectoryURL.deletingLastPathComponent()
+        )
     }
 
     /// The trail's line for a whole course from Archived that did not go
@@ -1488,7 +1744,7 @@ enum CourseRestorer {
                 kind: RestoreSwap.sectionKind,
                 course: courseURL.lastPathComponent,
                 backup: recordInto.backupName,
-                from: RestoreSwap.Source.backups,
+                from: recordInto.from,
                 phase: RestoreSwap.Phase.swapping,
                 moves: moves,
                 computer: SharedMediaStore.thisComputer,
@@ -1636,6 +1892,9 @@ enum CourseRestorer {
         /// The Undo step whose door made this swap (#899 u7-6b-1), written
         /// as the record's `journalStep`; nil for a restore.
         var journalStep: String? = nil
+
+        /// Which list the zip came from, for what a settle says.
+        var from: RestoreSwap.Source = RestoreSwap.Source.backups
     }
 
     /// URLs in name order, so the plan is the same on every run.

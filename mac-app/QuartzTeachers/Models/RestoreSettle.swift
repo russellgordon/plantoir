@@ -196,6 +196,14 @@ nonisolated enum RestoreSettle {
         /// process, so that ask waited out `finishWaitSeconds` and gave up).
         /// Nil for the window's reading, which takes the lock itself.
         var heldList: UndoJournalWriter? = nil
+
+        /// At a Restore's press (#1163): a record THIS program wrote counts
+        /// as one whose writer is gone, since nothing here is restoring the
+        /// course (`WholeCourseRestore.tidyAnEarlierRestore` asks that
+        /// first). A one-section restore does not hold the course, so its
+        /// record is taken only once it says it stopped. False for the
+        /// reading of a folder, which may run beside a restore.
+        var takesItsOwnAsLeft: Bool = false
     }
 
     /// What was done with one staging folder.
@@ -552,6 +560,10 @@ nonisolated enum RestoreSettle {
         facts.writtenHere = record.computer == context.computer
         if facts.writtenHere {
             facts.ownerIsAlive = context.ownerIsAlive(record.owner)
+            let mayBeTaken: Bool = record.section == nil || record.phase == .stopped
+            if context.takesItsOwnAsLeft && record.owner == context.owner && mayBeTaken {
+                facts.ownerIsAlive = false
+            }
         }
         if let written = parsedMoment(record.writtenAt) {
             facts.ageSeconds = context.now.timeIntervalSince(written)

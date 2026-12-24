@@ -2971,12 +2971,14 @@ nonisolated extension UndoJournal {
         }
         for op in record.step.ops where op.knownKind == .replaceContents {
             do {
-                try UndoReplaceContents.perform(op, direction: direction, root: root, journalStep: stepID)
+                try UndoReplaceContents.perform(op, direction: direction, root: root, journalStep: stepID, in: record.step)
                 contentsMoved.append(op)
             } catch RestoreSwap.Failure.stoppedPartWay {
                 return .refused(.cannotTellNow(path: op.path ?? ""), clearedTheList: false)
             } catch {
-                if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {
+                if !UndoReplaceContents.putBack(
+                    contentsMoved, movedGoing: direction, root: root, journalStep: stepID, in: record.step
+                ) {
                     return .refused(.cannotTellNow(path: op.path ?? ""), clearedTheList: false)
                 }
                 JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self)
@@ -3022,7 +3024,9 @@ nonisolated extension UndoJournal {
             // contents already moved are put back by the restore the other
             // way before the attempt closes failed. Not put back: left in
             // flight for recovery (the review of u7-5a, HIGH).
-            if !UndoReplaceContents.putBack(contentsMoved, movedGoing: direction, root: root, journalStep: stepID) {
+            if !UndoReplaceContents.putBack(
+                    contentsMoved, movedGoing: direction, root: root, journalStep: stepID, in: record.step
+                ) {
                 return .refused(refusal, clearedTheList: false)
             }
             JournaledWrite.finish(seq: seq, with: .failed, phase: phase, reason: "refused", in: self)

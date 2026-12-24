@@ -400,6 +400,12 @@ nonisolated enum UndoHeldByZip {
                 for zip in UndoReplaceContents.zipsNamed(by: op) {
                     named.insert(UndoPlacePath.url(root: root, relative: zip).standardizedFileURL.path)
                 }
+                // An archive the step moves into the held place (#1162),
+                // wherever it is now.
+                if let moved = archiveMoved(by: op) {
+                    named.insert(UndoPlacePath.url(root: root, relative: moved.from).standardizedFileURL.path)
+                    named.insert(UndoPlacePath.url(root: root, relative: moved.to).standardizedFileURL.path)
+                }
                 if let heldBy = op.heldBy {
                     named.insert(UndoPlacePath.url(root: root, relative: heldBy.zip).standardizedFileURL.path)
                     // Where the step's own move takes it from (#899 u7-4):
@@ -443,6 +449,9 @@ nonisolated enum UndoHeldByZip {
     static func releaseZipsInTheHeldPlace(
         of step: UndoStep, root: URL, neverWhollyMade: Bool = false, namedOnTheList: Set<String> = []
     ) {
+        for op in step.ops {
+            releaseAnArchive(movedBy: op, root: root, neverWhollyMade: neverWhollyMade, namedOnTheList: namedOnTheList)
+        }
         for op in step.ops {
             var held: [(zip: String, identity: UndoFileIdentity)] = []
             // The leftOut zip of a `replaceContents` (#899 u7-5a), by the same
@@ -488,6 +497,39 @@ nonisolated enum UndoHeldByZip {
                 try? FileManager.default.removeItem(atPath: keptPath)
             }
         }
+    }
+
+    /// The archive an op moves into the held place, or nil: a restore from
+    /// Archived takes its archive there (#899 u7-4, #1162).
+    static func archiveMoved(by op: UndoOp) -> (from: String, to: String, sha: String)? {
+        guard op.knownKind == .move, let from = op.from, let to = op.to, let sha = op.sha, isInTheHeldPlace(to) else {
+            return nil
+        }
+        return (from: from, to: to, sha: sha)
+    }
+
+    /// Lets go of the archive a step moved into the held place (#1162): put
+    /// back in Archived when the step was never wholly made, deleted for
+    /// good otherwise; only that very archive, and never one a step on the
+    /// list names.
+    private static func releaseAnArchive(
+        movedBy op: UndoOp, root: URL, neverWhollyMade: Bool, namedOnTheList: Set<String>
+    ) {
+        guard let moved = archiveMoved(by: op), !isNamed(moved.to, in: namedOnTheList, root: root) else {
+            return
+        }
+        let heldURL: URL = UndoPlacePath.url(root: root, relative: moved.to)
+        if !FileManager.default.fileExists(atPath: heldURL.path) || UndoHash.sha256(ofFileAt: heldURL) != moved.sha {
+            return
+        }
+        if neverWhollyMade {
+            let archiveURL: URL = UndoPlacePath.url(root: root, relative: moved.from)
+            if !FileManager.default.fileExists(atPath: archiveURL.path) {
+                try? FileManager.default.moveItem(at: heldURL, to: archiveURL)
+            }
+            return
+        }
+        try? FileManager.default.removeItem(at: heldURL)
     }
 
     /// Whether a zip's path inside the working folder is one of `named`,

@@ -46,6 +46,26 @@ enum WholeCourseRestore {
         var buildingElsewhere: Bool = false
     }
 
+    /// What makes Restore for an archive wait
+    /// (`restoreWholeCourse.fromArchivedWaitsCases`).
+    struct FromArchivedFacts: Equatable {
+
+        // MARK: - Stored properties
+
+        /// A preview or a deploy of the course is under way here.
+        var busyHere: Bool = false
+
+        /// A copy of the course is being made, or it is being restored or
+        /// renamed.
+        var longChange: Bool = false
+
+        /// An Undo or a Redo is moving the course.
+        var undoing: Bool = false
+
+        /// An outside session holds the course.
+        var heldByASession: Bool = false
+    }
+
     /// Which refusal applies, by its wording key.
     enum Refusal: String, Equatable {
         case folderRenameUnderWay
@@ -151,6 +171,12 @@ enum WholeCourseRestore {
 
     // MARK: - Functions: the refusals
 
+    /// Whether Restore for an archive waits, grey (#1162): it can replace
+    /// what is there, so it waits for all that a restore of a backup refuses.
+    static func fromArchivedWaits(_ facts: FromArchivedFacts) -> Bool {
+        return facts.busyHere || facts.longChange || facts.undoing || facts.heldByASession
+    }
+
     /// The refusal that applies, in order: a Rename folder of the course
     /// under way in any window, this app's own work on the
     /// course, an outside session's hold, an unsettled restore, another
@@ -198,7 +224,7 @@ enum WholeCourseRestore {
         case .anotherRestoreUnderWay:
             return RestoreWholeCourseWording.anotherRestoreUnderWay(course: courseCode)
         case .anEarlierRestoreDidNotFinish:
-            return RestoreWholeCourseWording.anEarlierRestoreDidNotFinish(course: courseCode)
+            return RestoreWholeCourseWording.earlierRestoreNotTidied(course: courseCode)
         case .courseIsBeingBuiltElsewhere:
             return AssistWording.courseIsBeingBuiltElsewhere(course: courseCode)
         }
@@ -713,9 +739,10 @@ enum WholeCourseRestore {
     /// shows, carried out beside the sentences.
     static func settleUnfinishedRestoresTelling(
         in coursesDirectoryURL: URL,
-        onlyCourse: String? = nil
+        onlyCourse: String? = nil,
+        takingItsOwnAsLeft: Bool = false
     ) -> (said: [String], setAsideFolders: [URL]) {
-        let context: RestoreSettle.Context = RestoreSettle.Context(
+        var context: RestoreSettle.Context = RestoreSettle.Context(
             computer: SharedMediaStore.thisComputer,
             owner: ProcessLiveness.leaseBody(),
             processID: getpid(),
@@ -739,6 +766,7 @@ enum WholeCourseRestore {
                 )
             }
         )
+        context.takesItsOwnAsLeft = takingItsOwnAsLeft
         let settled: [RestoreSettle.Settled] = RestoreSettle.settle(
             coursesDirectoryURL: coursesDirectoryURL, onlyCourse: onlyCourse, context: context
         )
@@ -787,6 +815,22 @@ enum WholeCourseRestore {
             return (said: [], setAsideFolders: [])
         }
         return (said: said, setAsideFolders: setAsideFolders)
+    }
+
+    /// Tidies up what an earlier restore of the course left on this computer
+    /// (#1163, `restoreWholeCourse.tidyCases`), so a Restore goes ahead with
+    /// nothing said and without Plantoir being quit. Only when nothing is
+    /// restoring the course: `RestoreSwap.holdTheCourse` is taken for it.
+    /// What is done with each record is the settle's own decision.
+    static func tidyAnEarlierRestore(of courseCode: String, in coursesDirectoryURL: URL) {
+        let hold: RestoreSwap.CourseHold = RestoreSwap.holdTheCourse(courseCode, coursesDirectoryURL: coursesDirectoryURL)
+        if hold == .heldByAnotherRestore {
+            return
+        }
+        defer {
+            RestoreSwap.letGo(hold)
+        }
+        _ = settleUnfinishedRestoresTelling(in: coursesDirectoryURL, onlyCourse: courseCode, takingItsOwnAsLeft: true)
     }
 
     /// The kept folder a set-aside sentence names, or nil when the outcome

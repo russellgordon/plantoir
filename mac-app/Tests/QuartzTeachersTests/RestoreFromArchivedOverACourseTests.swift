@@ -1,0 +1,535 @@
+import XCTest
+@testable import QuartzTeachers
+
+/// Restore for an archive whose course, section or name is there (#1162,
+/// ruling 211.14 and ruling 213 numbers 1 and 2), and what an earlier restore
+/// left, tidied up at the press (#1163, ruling 211.22), row by row from
+/// `contracts/course-management.json` -> `backups.restoreWholeCourse`
+/// (`fromArchivedCases`, `fromArchivedSectionCases`,
+/// `fromArchivedReferenceCases`, `fromArchivedWaitsCases`, `tidyCases`) and
+/// `shared-rules.json` -> `undo.replaceContentsZipPlaceCases`. Windows reads
+/// the same rows in its class of this name.
+@MainActor
+final class RestoreFromArchivedOverACourseTests: XCTestCase {
+
+    // MARK: - Stored properties
+
+    var root: URL = FileManager.default.temporaryDirectory
+
+    var listFolder: URL = FileManager.default.temporaryDirectory
+
+    var previousTrail: ProblemReportStore = ActivityTrail.store
+
+    // MARK: - Computed properties
+
+    var coursesURL: URL {
+        return root.appendingPathComponent("courses", isDirectory: true)
+    }
+
+    var courseURL: URL {
+        return coursesURL.appendingPathComponent("ICS3U", isDirectory: true)
+    }
+
+    var dayOne: URL {
+        return courseURL.appendingPathComponent("section1/index.md")
+    }
+
+    // MARK: - Setting up
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("restore-over-\(UUID().uuidString)", isDirectory: true)
+        listFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("restore-over-list-\(UUID().uuidString)", isDirectory: true)
+        for name in ["courses", "LaunchAgents", "scheduled"] {
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent(name), withIntermediateDirectories: true
+            )
+        }
+        try Data("#!/bin/bash\n".utf8).write(to: root.appendingPathComponent("preview.sh"))
+        UndoJournalLocation.folderOverride = listFolder
+        previousTrail = ActivityTrail.store
+        ActivityTrail.store = ProblemReportStore(folderURL: root.appendingPathComponent("trail"))
+        BuildOutputLocation.buildsRootOverride = root.appendingPathComponent("builds")
+        ScheduledDeploy.launchAgentsDirectoryOverride = root.appendingPathComponent("LaunchAgents")
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = root.appendingPathComponent("scheduled")
+    }
+
+    override func tearDown() async throws {
+        CourseActivity.reset()
+        ActivityTrail.store = previousTrail
+        UndoJournalLocation.folderOverride = nil
+        BuildOutputLocation.buildsRootOverride = nil
+        ScheduledDeploy.launchAgentsDirectoryOverride = nil
+        ScheduledDeploy.scheduledScriptsDirectoryOverride = nil
+        try? FileManager.default.removeItem(at: listFolder)
+        ReferenceLock.clearLock(at: coursesURL)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    // MARK: - The fixture
+
+    static func contract(_ file: String) throws -> [String: Any] {
+        let url: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("contracts/" + file)
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: Any])
+    }
+
+    /// The rows under one key of the whole-course restore's block.
+    static func rows(_ key: String) throws -> [[String: Any]] {
+        let rows: [[String: Any]] = try XCTUnwrap(
+            try RestoreWholeCourseContractTests.block()[key] as? [[String: Any]], key
+        )
+        XCTAssertFalse(rows.isEmpty, key)
+        return rows
+    }
+
+    /// A course whose every page says `text`.
+    func makeCourse(
+        _ folder: String = "ICS3U", saying text: String, sections: [Int] = [1, 2], referenceYear: Int? = nil,
+        copyNumber: Int? = nil
+    ) throws {
+        let url: URL = coursesURL.appendingPathComponent(folder, isDirectory: true)
+        for section in sections {
+            let page: URL = url.appendingPathComponent("section\(section)/index.md")
+            try FileManager.default.createDirectory(at: page.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("\(text) \(section)\n".utf8).write(to: page)
+        }
+        var values: [String: Any] = [
+            "course_name": "A Course", "course_code": "ICS3U", "section_numbers": sections, "num_sections": sections.count,
+        ]
+        if let referenceYear {
+            values["kept_for_reference"] = true
+            values["reference_school_year"] = referenceYear
+        }
+        if let copyNumber {
+            values["reference_copy_number"] = copyNumber
+        }
+        try JSONSerialization.data(withJSONObject: values).write(to: url.appendingPathComponent("course_config.json"))
+    }
+
+    func openWindow() -> WorkspaceModel {
+        let workspace: WorkspaceModel = WorkspaceModel(defaults: TestDefaults.make())
+        workspace.workspaceURL = root
+        workspace.reloadCourses()
+        return workspace
+    }
+
+    func remove(_ selection: SidebarSelection, in workspace: WorkspaceModel) async throws {
+        workspace.selection = selection
+        let removal: CourseRemoval = try XCTUnwrap(workspace.removalOfTheSelection())
+        _ = await workspace.remove(removal, openVaultPaths: [], runner: FakeLaunchControl())
+    }
+
+    /// The course archived as it was "then", and there again as it is "now".
+    func archivedThenMadeAgain() async throws -> (workspace: WorkspaceModel, item: ArchivedItem) {
+        try makeCourse(saying: "then")
+        let workspace: WorkspaceModel = openWindow()
+        try await remove(.course("ICS3U"), in: workspace)
+        try makeCourse(saying: "now")
+        workspace.reloadCourses()
+        return (workspace: workspace, item: try XCTUnwrap(workspace.archivedItems.first))
+    }
+
+    /// Section 1 archived as it was "then", and there again as it is "now".
+    func sectionArchivedThenMadeAgain() async throws -> (workspace: WorkspaceModel, item: ArchivedItem) {
+        try makeCourse(saying: "then")
+        let workspace: WorkspaceModel = openWindow()
+        try await remove(.section("ICS3U", 1), in: workspace)
+        try makeCourse(saying: "now")
+        workspace.reloadCourses()
+        return (workspace: workspace, item: try XCTUnwrap(workspace.archivedItems.first))
+    }
+
+    /// Restore pressed, and waited for: a swap runs in a task of its own.
+    func pressRestore(_ item: ArchivedItem, in workspace: WorkspaceModel) async {
+        if CourseRestorer.courseToMoveToArchived(item, courses: workspace.courses) != nil
+            || CourseRestorer.sectionToMoveToArchived(item, courses: workspace.courses) != nil {
+            await workspace.restoreOverWhatIsThere(item)
+        } else {
+            workspace.restore(item)
+        }
+    }
+
+    func text(_ url: URL) -> String {
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    func undo() -> UndoOutcome {
+        let workingRoot: URL = root
+        return UndoJournal(folderURL: listFolder).undoNewest(resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces())
+    }
+
+    func redo() -> UndoOutcome {
+        let workingRoot: URL = root
+        return UndoJournal(folderURL: listFolder).redoNewest(resolveRoot: { _ in workingRoot }, places: UndoMemoryPlaces())
+    }
+
+    func archivedFileNames() -> Set<String> {
+        var names: Set<String> = []
+        for item in WorkspaceModel.findArchivedItems(in: coursesURL) {
+            names.insert(item.fileURL.lastPathComponent)
+        }
+        return names
+    }
+
+    func isUndone(_ outcome: UndoOutcome) -> Bool {
+        if case .undone = outcome {
+            return true
+        }
+        return false
+    }
+
+    func isRedone(_ outcome: UndoOutcome) -> Bool {
+        if case .redone = outcome {
+            return true
+        }
+        return false
+    }
+
+    // MARK: - Tests: a course (ruling 211.14)
+
+    func testEveryFromArchivedCase() async throws {
+        for row in try RestoreFromArchivedOverACourseTests.rows("fromArchivedCases") {
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            let isThere: Bool = try XCTUnwrap(row["listed"] as? Bool, name)
+            try await tearDown()
+            try await setUp()
+            try makeCourse(saying: "then")
+            let workspace: WorkspaceModel = openWindow()
+            try await remove(.course("ICS3U"), in: workspace)
+            let item: ArchivedItem = try XCTUnwrap(workspace.archivedItems.first, name)
+            if isThere {
+                try makeCourse(saying: "now")
+                workspace.reloadCourses()
+            }
+            let moves: Bool = CourseRestorer.courseToMoveToArchived(item, courses: workspace.courses) != nil
+            XCTAssertEqual(moves ? "movesTheCourseToArchivedFirst" : "addsTheCourse", row["does"] as? String, name)
+
+            await pressRestore(item, in: workspace)
+
+            XCTAssertNil(workspace.restoreProblem, name)
+            XCTAssertEqual(text(dayOne), "then 1\n", name)
+            XCTAssertEqual(workspace.selection, .course("ICS3U"), name)
+            XCTAssertEqual(archivedFileNames().count, isThere ? 1 : 0, "what was there is in Archived: \(name)")
+            XCTAssertFalse(archivedFileNames().contains(item.fileURL.lastPathComponent), name)
+        }
+    }
+
+    /// One step: Undo brings back the course that was there and lists the
+    /// archive again; Redo restores it again.
+    func testACourseRestoredOverIsOneStep() async throws {
+        let (workspace, item) = try await archivedThenMadeAgain()
+        await pressRestore(item, in: workspace)
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertEqual(text(dayOne), "then 1\n")
+
+        let outcome: UndoOutcome = undo()
+        XCTAssertTrue(isUndone(outcome), "\(outcome)")
+        XCTAssertEqual(text(dayOne), "now 1\n", "the course that was there is back")
+        XCTAssertTrue(archivedFileNames().contains(item.fileURL.lastPathComponent), "its archive is listed again")
+
+        let again: UndoOutcome = redo()
+        XCTAssertTrue(isRedone(again), "\(again)")
+        XCTAssertEqual(text(dayOne), "then 1\n")
+        XCTAssertFalse(archivedFileNames().contains(item.fileURL.lastPathComponent))
+    }
+
+    /// The trail names the copy made of the course that was there.
+    func testTheTrailSaysWhereTheCourseThatWasThereWent() async throws {
+        let (workspace, item) = try await archivedThenMadeAgain()
+        await pressRestore(item, in: workspace)
+        let copy: String = try XCTUnwrap(archivedFileNames().first)
+        let line: String = WorkspaceModel.restoredFromArchivedTrailLine(
+            item: item, landedIn: "ICS3U", archivedFirst: copy, coursesDirectoryURL: coursesURL
+        )
+        XCTAssertTrue(line.hasSuffix("; the course as it was is in Archived as \(copy)"), line)
+        XCTAssertTrue(ActivityTrail.store.activityText(includingPrompts: true).contains(line), ActivityTrail.store.activityText(includingPrompts: true))
+    }
+
+    // MARK: - Tests: a section (ruling 213.1)
+
+    func testEveryFromArchivedSectionCase() async throws {
+        for row in try RestoreFromArchivedOverACourseTests.rows("fromArchivedSectionCases") {
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            let courseListed: Bool = try XCTUnwrap(row["courseListed"] as? Bool, name)
+            let sectionThere: Bool = try XCTUnwrap(row["sectionThere"] as? Bool, name)
+            let canBePressed: Bool = try XCTUnwrap(row["canBePressed"] as? Bool, name)
+            try await tearDown()
+            try await setUp()
+            try makeCourse(saying: "then")
+            let workspace: WorkspaceModel = openWindow()
+            try await remove(.section("ICS3U", 1), in: workspace)
+            let item: ArchivedItem = try XCTUnwrap(workspace.archivedItems.first, name)
+            if sectionThere {
+                try makeCourse(saying: "now")
+            }
+            if !courseListed {
+                try FileManager.default.removeItem(at: courseURL)
+            }
+            workspace.reloadCourses()
+
+            XCTAssertEqual(!workspace.restoreFromArchivedWaits(item), canBePressed, name)
+            XCTAssertEqual(workspace.isASectionWithoutItsCourse(item), row["says"] != nil, name)
+            if !canBePressed {
+                XCTAssertEqual(row["says"] as? String, "sectionNeedsItsCourse", name)
+                workspace.restore(item)
+                XCTAssertEqual(workspace.restoreProblem, RestoreWholeCourseWording.sectionNeedsItsCourse(course: "ICS3U"), name)
+                XCTAssertTrue(archivedFileNames().contains(item.fileURL.lastPathComponent), name)
+                continue
+            }
+            let moves: Bool = CourseRestorer.sectionToMoveToArchived(item, courses: workspace.courses) != nil
+            XCTAssertEqual(moves ? "movesTheSectionToArchivedFirst" : "addsTheSection", row["does"] as? String, name)
+
+            await pressRestore(item, in: workspace)
+
+            XCTAssertNil(workspace.restoreProblem, name)
+            XCTAssertEqual(text(dayOne), "then 1\n", name)
+            XCTAssertEqual(workspace.selection, .section("ICS3U", 1), name)
+            XCTAssertEqual(workspace.courses.first?.sectionNumbers, [1, 2], name)
+            XCTAssertEqual(archivedFileNames().count, sectionThere ? 1 : 0, name)
+            XCTAssertFalse(archivedFileNames().contains(item.fileURL.lastPathComponent), name)
+        }
+    }
+
+    /// One step, and the other section is never touched.
+    func testASectionRestoredOverIsOneStep() async throws {
+        let (workspace, item) = try await sectionArchivedThenMadeAgain()
+        let settings: String = text(courseURL.appendingPathComponent("course_config.json"))
+        await pressRestore(item, in: workspace)
+        XCTAssertNil(workspace.restoreProblem)
+        XCTAssertEqual(text(dayOne), "then 1\n")
+        XCTAssertEqual(text(courseURL.appendingPathComponent("section2/index.md")), "now 2\n")
+        XCTAssertEqual(text(courseURL.appendingPathComponent("course_config.json")), settings, "the section list is as it was")
+
+        let outcome: UndoOutcome = undo()
+        XCTAssertTrue(isUndone(outcome), "\(outcome)")
+        XCTAssertEqual(text(dayOne), "now 1\n")
+        XCTAssertTrue(archivedFileNames().contains(item.fileURL.lastPathComponent), "its archive is listed again")
+
+        let again: UndoOutcome = redo()
+        XCTAssertTrue(isRedone(again), "\(again)")
+        XCTAssertEqual(text(dayOne), "then 1\n")
+        XCTAssertFalse(archivedFileNames().contains(item.fileURL.lastPathComponent))
+    }
+
+    // MARK: - Tests: a course kept for reference (ruling 213.2)
+
+    func testEveryFromArchivedReferenceCase() async throws {
+        for row in try RestoreFromArchivedOverACourseTests.rows("fromArchivedReferenceCases") {
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            let folder: String = try XCTUnwrap(row["folder"] as? String, name)
+            let year: Int = try XCTUnwrap(row["schoolYear"] as? Int, name)
+            let landsIn: String = try XCTUnwrap(row["inTheFolder"] as? String, name)
+            try await tearDown()
+            try await setUp()
+            try makeCourse(folder, saying: "then", referenceYear: year)
+            let workspace: WorkspaceModel = openWindow()
+            try await remove(.course(folder), in: workspace)
+            let item: ArchivedItem = try XCTUnwrap(workspace.archivedItems.first, name)
+            let shelf: [[String: Any]] = try XCTUnwrap(row["onTheShelf"] as? [[String: Any]], name)
+            for other in shelf {
+                try makeCourse(
+                    try XCTUnwrap(other["folder"] as? String, name), saying: "now", referenceYear: year,
+                    copyNumber: other["copyNumber"] as? Int
+                )
+            }
+            workspace.reloadCourses()
+
+            await pressRestore(item, in: workspace)
+
+            XCTAssertNil(workspace.restoreProblem, name)
+            XCTAssertEqual(workspace.courses.count, shelf.count + 1, "both are kept: \(name)")
+            var shownAs: String? = nil
+            for course in workspace.courses where course.code == landsIn {
+                shownAs = course.displayCode
+                XCTAssertEqual(course.configuration.courseCode, "ICS3U", "the code itself never changes: \(name)")
+            }
+            XCTAssertEqual(shownAs, row["comesBackAs"] as? String, name)
+            XCTAssertEqual(workspace.selection, .course(landsIn), name)
+            XCTAssertEqual(text(coursesURL.appendingPathComponent(landsIn + "/section1/index.md")), "then 1\n", name)
+            for other in shelf {
+                let otherFolder: String = try XCTUnwrap(other["folder"] as? String)
+                XCTAssertEqual(text(coursesURL.appendingPathComponent(otherFolder + "/section1/index.md")), "now 1\n", name)
+            }
+            XCTAssertEqual(archivedFileNames(), [], name)
+
+            let outcome: UndoOutcome = undo()
+            XCTAssertTrue(isUndone(outcome), "\(name): \(outcome)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: coursesURL.appendingPathComponent(landsIn).path), name)
+            XCTAssertEqual(archivedFileNames(), [item.fileURL.lastPathComponent], name)
+            let again: UndoOutcome = redo()
+            XCTAssertTrue(isRedone(again), "\(name): \(again)")
+            let back: CourseConfiguration = try CourseConfiguration(
+                contentsOf: coursesURL.appendingPathComponent(landsIn + "/course_config.json")
+            )
+            XCTAssertEqual(
+                ReferenceCourseRule.shownName(ofCode: back.courseCode, copyNumber: back.referenceCopyNumber),
+                row["comesBackAs"] as? String, name
+            )
+            XCTAssertEqual(archivedFileNames(), [], name)
+        }
+    }
+
+    // MARK: - Tests: when Restore waits
+
+    func testEveryFromArchivedWaitsCase() throws {
+        for row in try RestoreFromArchivedOverACourseTests.rows("fromArchivedWaitsCases") {
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            let given: [String: Any] = try XCTUnwrap(row["facts"] as? [String: Any], name)
+            var facts: WholeCourseRestore.FromArchivedFacts = WholeCourseRestore.FromArchivedFacts()
+            facts.busyHere = given["busyHere"] as? Bool ?? false
+            facts.longChange = given["longChange"] as? Bool ?? false
+            facts.undoing = given["undoing"] as? Bool ?? false
+            facts.heldByASession = given["heldByASession"] as? Bool ?? false
+            XCTAssertEqual(WholeCourseRestore.fromArchivedWaits(facts), row["waits"] as? Bool, name)
+        }
+    }
+
+    /// The facts are read: a copy and a preview of the course grey Restore at
+    /// the page and in the File menu, and it is live again afterwards.
+    func testRestoreIsGreyWhileTheCourseIsAtWork() async throws {
+        let (workspace, item) = try await archivedThenMadeAgain()
+        XCTAssertFalse(workspace.restoreFromArchivedWaits(item))
+
+        CourseActivity.beginCopy(folderPath: root.path, courseCode: "ICS3U", displayCode: "ICS3U")
+        XCTAssertTrue(workspace.restoreFromArchivedWaits(item), "a copy")
+        let asked: SubjectMenuRules.Situation = SubjectMenuRules.Situation().withArchivedRow(
+            true, waits: workspace.restoreFromArchivedWaits(item)
+        )
+        XCTAssertFalse(SubjectMenuRules.enabledItems(asked).contains(.restoreFromArchive), "File > Restore from Archive")
+        CourseActivity.endCopy(folderPath: root.path, courseCode: "ICS3U")
+        XCTAssertFalse(workspace.restoreFromArchivedWaits(item))
+
+        CourseActivity.beginPublish(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 1)
+        XCTAssertTrue(workspace.restoreFromArchivedWaits(item), "a deploy")
+        CourseActivity.endPublish(folderPath: root.path, courseCode: "ICS3U", sectionNumber: 1)
+        XCTAssertFalse(workspace.restoreFromArchivedWaits(item))
+    }
+
+    // MARK: - Tests: an earlier restore's leftovers (ruling 211.22)
+
+    func testEveryTidyCase() async throws {
+        for row in try RestoreFromArchivedOverACourseTests.rows("tidyCases") {
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            let fixture: WholeCourseFixture = try WholeCourseFixture()
+            defer { fixture.tearDown() }
+            let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+            let leftBy: String = try XCTUnwrap(row["leftBy"] as? String, name)
+            var owner: String = ProcessLiveness.leaseBody()
+            var running: Process? = nil
+            if leftBy == "aProgramThatIsGone" {
+                owner = try StagedRestore.goneOwner()
+            }
+            if leftBy == "anotherRunningProgram" {
+                let other: Process = Process()
+                other.executableURL = URL(fileURLWithPath: "/bin/sleep")
+                other.arguments = ["600"]
+                try other.run()
+                running = other
+                owner = "\(other.processIdentifier)\nsleep\n\(ProcessLiveness.leaseMomentText(Date()))\n\n"
+            }
+            defer { running?.terminate() }
+            _ = try StagedRestore.make(fixture, phase: .stopped, movesMade: 1, owner: owner)
+            let shelf: URL = fixture.coursesDirectoryURL.appendingPathComponent("_backups/ICS3U")
+            try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
+            let filesCanBeMoved: Bool = try XCTUnwrap(row["filesCanBeMoved"] as? Bool, name)
+            if !filesCanBeMoved {
+                try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: shelf.path)
+            }
+            defer {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shelf.path)
+            }
+            let goesAhead: Bool = try XCTUnwrap(row["restoreGoesAhead"] as? Bool, name)
+            let page: URL = fixture.courseURL.appendingPathComponent("section1/All Classes/Unit 1, Day 1.md")
+
+            await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+
+            XCTAssertEqual(text(page), goesAhead ? "BACKUP class\n" : "LIVE class\n", name)
+            if goesAhead {
+                XCTAssertNil(workspace.restoreNotTidied, name)
+                XCTAssertNil(workspace.backupProblem, "nothing is said: \(name)")
+                continue
+            }
+            if leftBy == "anotherRunningProgram" {
+                XCTAssertNil(workspace.restoreNotTidied, name)
+                XCTAssertEqual(workspace.backupProblem, RestoreWholeCourseWording.anotherRestoreUnderWay(course: "ICS3U"), name)
+                continue
+            }
+            XCTAssertEqual(workspace.restoreNotTidied, .backup(try WholeCourseRestoreDoorTests.backup(fixture)), name)
+            XCTAssertNil(workspace.backupProblem, "the sheet, and nothing else: \(name)")
+
+            // Try Again, once the files can be moved: the same Restore.
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shelf.path)
+            workspace.tryTheRestoreAgain()
+            XCTAssertNil(workspace.restoreNotTidied, "the sheet is closed")
+            let end: Date = Date(timeIntervalSinceNow: 20)
+            while text(page) != "BACKUP class\n" && Date() < end {
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            XCTAssertEqual(text(page), "BACKUP class\n", "Try Again restored it")
+            while workspace.isBeingRestored("ICS3U") && Date() < end {
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
+    // MARK: - Tests: what a restore kept (ruling 211.21)
+
+    /// The restored alert carries the kept folder, so Show in Finder stands
+    /// beside OK.
+    func testTheRestoredAlertShowsTheKeptFolder() async throws {
+        let fixture: WholeCourseFixture = try WholeCourseFixture()
+        defer { fixture.tearDown() }
+        try FileManager.default.removeItem(at: fixture.courseURL.appendingPathComponent("course_config.json"))
+        let workspace: WorkspaceModel = try WholeCourseRestoreDoorTests.openWorkspace(on: fixture)
+
+        await workspace.restoreBackup(try WholeCourseRestoreDoorTests.backup(fixture))
+
+        XCTAssertEqual(workspace.backupProblemTitle, "ICS3U is restored.")
+        XCTAssertTrue(workspace.showsSetAsideFolderButton)
+        XCTAssertEqual(workspace.setAsideFoldersShown.count, 1)
+        let folder: URL = try XCTUnwrap(workspace.setAsideFoldersShown.first)
+        XCTAssertTrue(RestoreSwap.itemExists(at: folder), folder.path)
+        XCTAssertTrue(folder.lastPathComponent.hasPrefix("ICS3U as it was before restoring again "), folder.path)
+    }
+
+    // MARK: - Tests: where a moved zip is
+
+    func testEveryZipPlaceCase() throws {
+        let undo: [String: Any] = try XCTUnwrap(
+            try RestoreFromArchivedOverACourseTests.contract("shared-rules.json")["undo"] as? [String: Any]
+        )
+        let places: [String: String] = [
+            "from": "courses/_backups/ICS3U/ICS3U_2026-12-24_080000.zip",
+            "to": UndoHeldByZip.heldPlace + "/ICS3U_2026-12-24_080000.zip",
+        ]
+        let from: String = try XCTUnwrap(places["from"])
+        let to: String = try XCTUnwrap(places["to"])
+        for row in try XCTUnwrap(undo["replaceContentsZipPlaceCases"] as? [[String: Any]]) {
+            let name: String = try XCTUnwrap(row["name"] as? String)
+            for place in places.values {
+                let url: URL = root.appendingPathComponent(place)
+                try? FileManager.default.removeItem(at: url)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
+            for key in try XCTUnwrap(row["zipIsAt"] as? [String], name) {
+                try Data("zip".utf8).write(to: root.appendingPathComponent(try XCTUnwrap(places[key], name)))
+            }
+            let sha: String = UndoHash.sha256(of: Data("zip".utf8))
+            let step: UndoStep = UndoStep(
+                seq: 1, madeAt: "2026-12-24T13:00:00Z", action: nil, madeBy: "menu", workingFolder: nil, course: "ICS3U",
+                section: nil, actionClass: "A", holds: "course", ops: [UndoOp.moveFile(from: from, to: to, sha: sha)]
+            )
+            let place: String = UndoReplaceContents.zipPlaceNow(to, root: root, in: step)
+            let isThere: Bool = FileManager.default.fileExists(atPath: root.appendingPathComponent(place).path)
+            var expected: String? = nil
+            if let key = row["place"] as? String {
+                expected = places[key]
+            }
+            XCTAssertEqual(isThere ? place : nil, expected, name)
+        }
+    }
+}

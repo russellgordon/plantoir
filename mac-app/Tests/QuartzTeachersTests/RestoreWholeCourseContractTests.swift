@@ -377,7 +377,7 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         )
         XCTAssertEqual(
             WholeCourseRestore.sentence(for: .anEarlierRestoreDidNotFinish, courseCode: "ICS3U", assistant: nil),
-            RestoreWholeCourseWording.anEarlierRestoreDidNotFinish(course: "ICS3U")
+            RestoreWholeCourseWording.earlierRestoreNotTidied(course: "ICS3U")
         )
     }
 
@@ -523,7 +523,10 @@ final class RestoreWholeCourseContractTests: XCTestCase {
         XCTAssertEqual(RestoreWholeCourseWording.leftAsItWasFolderLocked(course: "ICS3U"), try filled("leftAsItWasFolderLocked"))
         XCTAssertEqual(RestoreWholeCourseWording.restoreAgainToPutItRight(course: "ICS3U"), try filled("restoreAgainToPutItRight"))
         XCTAssertEqual(RestoreWholeCourseWording.didNotFinishFromArchived(course: "ICS3U"), try filled("didNotFinishFromArchived"))
-        XCTAssertEqual(RestoreWholeCourseWording.anEarlierRestoreDidNotFinish(course: "ICS3U"), try filled("anEarlierRestoreDidNotFinish"))
+        XCTAssertEqual(RestoreWholeCourseWording.earlierRestoreNotTidiedTitle(course: "ICS3U"), try filled("earlierRestoreNotTidiedTitle"))
+        XCTAssertEqual(RestoreWholeCourseWording.earlierRestoreNotTidied(course: "ICS3U"), try filled("earlierRestoreNotTidied"))
+        XCTAssertEqual(RestoreWholeCourseWording.doneButton, try filled("doneButton"))
+        XCTAssertEqual(RestoreWholeCourseWording.sectionNeedsItsCourse(course: "ICS3U"), try filled("sectionNeedsItsCourse"))
         XCTAssertEqual(RestoreWholeCourseWording.unfinishedOnAnotherComputer(course: "ICS3U"), try filled("unfinishedOnAnotherComputer"))
         XCTAssertEqual(RestoreWholeCourseWording.leftAsItWasInUse(course: "ICS3U", name: "index.md"), try filled("leftAsItWasInUse", name: "index.md"))
         // #873 R5m, Russell's ruling 5 of 2026-12-07 and his answer to the
