@@ -162,7 +162,7 @@ public class WholeCourseRestoreUiTests
 
         string title = Template("restoredTitle");
         string sentenceUpToThePlace = Template("keptWhatWasInTheFolder").Split("{KEPT}")[0];
-        var alert = Retry.WhileNull(() => app.OpenDialog() is { } dialog && dialog.Name == title ? dialog : null,
+        var alert = Retry.WhileNull(() => DrivenApp.Once("the restored alert", () => app.OpenDialog() is { } dialog && dialog.Name == title ? dialog : null),
                                     TimeSpan.FromSeconds(60)).Result;
         Assert.True(alert is not null, "no alert titled " + title + "; the dialog on screen: " + (app.OpenDialog()?.Name ?? "none"));
         var said = DrivenApp.TextsUnder(alert!);
