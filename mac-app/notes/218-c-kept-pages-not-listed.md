@@ -43,3 +43,9 @@ Started 14:05 on 2026-12-24, from `int/74` a435151fc; merged with 37cd42fbc.
 - Renaming a course's word for a unit still renames, and counts, "Unit 1, Day 3" inside a kept folder.
 - A page that links to a kept page by its whole name: the link is said to lead nowhere, which is so on the website.
 - Copying a page to another course: a kept shared folder there is still offered as the place to put it, and a page inside a kept folder there still counts as "a page of that name is already here".
+
+## Checked on the Mac
+
+- Red first, contract and tests only: all 8 `KeptPagesNotListedTests`, the today's class cases, and the copy cases.
+- With `int/74` 37cd42fbc merged in: 520 tests green (1 skipped) over the classes that read these lists, `UndoWriterScanTests` among them.
+- Must-fail rows 1 to 5 run here, each red; 6 to 18 (Windows) only matched.
