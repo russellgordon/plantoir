@@ -4615,5 +4615,39 @@
     "anotherServiceOnlineOnlyQuestion": "This archive is stored online only. Deleting it may not put it in the Recycle Bin, and Undo can’t bring it back.",
     "onlineOnlyWhy": "Windows only (Russell, Round 28 numbers 1 and 3, 2026-12-16, letter for letter): an archive kept online only, by OneDrive or another service, is asked about first, with no title, Delete plain and the focus on Cancel; Delete removes it for good with no Undo step, Cancel leaves it. The mac has no such file.",
     "titleWhy": "HIG, Menus: an ellipsis only when the command needs more information before it acts; this one asks for none."
+  },
+  "afterCreateCourse": {
+    "note": "#1165, ruling 211.13 (2026-12-24): what the sidebar shows once New Course has made something. Both platforms.",
+    "rule": "The new course is opened in the sidebar, with every group it sits in, and its Section 1 is selected; a course with no Section 1 has the first of its sections selected. It is the same for a club and for the example course, and however the finished New Course window is put away. A course kept for reference opens the groups it sits in and is itself selected. When nothing was made, the selection and what is open stay as they were.",
+    "cases": [
+      {"name": "one section", "sections": [1], "keptForReference": false, "selectsSection": 1, "opensTheCourse": true},
+      {"name": "several sections", "sections": [1, 2, 3], "keptForReference": false, "selectsSection": 1, "opensTheCourse": true},
+      {"name": "sections written out of order", "sections": [4, 1], "keptForReference": false, "selectsSection": 1, "opensTheCourse": true},
+      {"name": "no Section 1", "sections": [2, 3], "keptForReference": false, "selectsSection": 2, "opensTheCourse": true},
+      {"name": "kept for reference", "sections": [1], "keptForReference": true, "selectsSection": null, "opensTheCourse": false}
+    ]
+  },
+  "renamingWhileOpenInObsidian": {
+    "note": "#1166, ruling 211.16 (2026-12-24): when Rename Course asks to close Obsidian first, and its words. The Mac has asked only then from the start; Windows since #1166.",
+    "rule": "Rename Course asks only when Obsidian is running and a vault open in it is the course's own folder or is inside it. Otherwise it asks nothing and renames, leaving Obsidian and its list alone while it runs. On the go-ahead Obsidian is closed, the course renamed, and every vault that was open is opened again, the course's own at its new place and last. A rename that fails opens them again where they were.",
+    "wording": {
+      "title": "{course} is open in Obsidian.",
+      "message": "Renaming moves this course’s folder, and Obsidian would keep showing files that are no longer there.\n\nPlantoir can close Obsidian, rename the course, and open it again.",
+      "messageForSeveralVaults": "Renaming moves this course’s folder, and Obsidian would keep showing files that are no longer there.\n\nPlantoir can close Obsidian, rename the course, and open your vaults again.",
+      "goAhead": "Close Obsidian and Rename",
+      "cancel": "Cancel",
+      "defaultButton": "goAhead"
+    },
+    "casesNote": "`course` is the folder being renamed and `openVaults` the vaults marked open in Obsidian's list.",
+    "cases": [
+      {"name": "Obsidian is not running", "obsidianRunning": false, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/ICS3U"], "asks": false},
+      {"name": "Obsidian is running with nothing open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": [], "asks": false},
+      {"name": "another course is open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/SNC2D"], "asks": false},
+      {"name": "a course whose name starts the same is open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/ICS3U 2"], "asks": false},
+      {"name": "the folder of all the courses is open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses"], "asks": false},
+      {"name": "the course is open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/ICS3U"], "asks": true},
+      {"name": "a section of the course is open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/ICS3U/section1"], "asks": true},
+      {"name": "the course and another are open", "obsidianRunning": true, "course": "/w/courses/ICS3U", "openVaults": ["/w/courses/SNC2D", "/w/courses/ICS3U"], "asks": true}
+    ]
   }
 }
