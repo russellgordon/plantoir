@@ -1976,7 +1976,7 @@ applies (Add Section: a number that cannot be added marks the box, a remark
 about one that can is orange).
 
 **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
-207, `shared-rules.json` → `refusedEntry`): a red outline, a red
+207, `shared-rules.json` → `savingSettings.refusedEntry`): a red outline, a red
 `exclamationmark.circle.fill` at its trailing end, and the sentence under it
 in red with no symbol. It is drawn in one place, `RefusedEntry`
 (`Views/Helpers/RefusedEntry.swift`): `.refusedEntry(sentence)` on the box,
