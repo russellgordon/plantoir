@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 using System.Text.RegularExpressions;
 using Plantoir.Core.Models;
 
@@ -248,14 +247,19 @@ public static class WorkLease
                     System.IO.Directory.CreateDirectory(Directory(workspacePath));
                     LeaseFiles.Write(path, () =>
                     {
-                        // The moment is read with the file already there and shut to readers: whoever
-                        // takes a later one meets a lease, readable or not, and gives way.
-                        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+                        // Whole and naming its section from the first instant it can be seen, so work
+                        // on another section is never turned away by it.
+                        taken = first.Add(held, Now());
+                        if (!LeaseFiles.PutInPlace(path, first.Body())) return;
+                        LeaseFiles.OfATest.Value?.LeaseIsInPlace?.Invoke(path);
+                        // Then taken again from a moment read with the file already there. A moment
+                        // read before it could be earlier than that of a program which looked while the
+                        // file was not there yet, and both would go. Until the second text is in place
+                        // others read the earlier moment, and give way.
+                        first.Remove(held);
                         taken = first.Add(held, Now());
                         string body = first.Body();
-                        stream.Write(Encoding.UTF8.GetBytes(body));
-                        stream.Flush();
-                        first.OnDisk = body;
+                        if (LeaseFiles.PutInPlace(path, body)) first.OnDisk = body;
                     });
                 }
                 catch { /* an unwritable folder must not stop the work itself */ }
@@ -570,8 +574,8 @@ public static class WorkLease
             catch (Exception gone) when (gone is FileNotFoundException or DirectoryNotFoundException) { continue; }
             catch
             {
-                // There, and being written or shut by another program: a hold that cannot be read
-                // holds the whole course, taken nobody knows when, for as long as its owner lives.
+                // There, and shut however often it was read again (LeaseFiles.Read): a hold that cannot
+                // be read holds the whole course, taken nobody knows when, for as long as its owner lives.
                 if (pid != Environment.ProcessId && IsAliveOnThisMachine(pid, null, null)
                     && !HolderIsOwn(Environment.ProcessId, pid, table.Facts))
                     found.Add(new Other(course, kind, pid, Moment: null, Alive: true));
@@ -748,12 +752,23 @@ public static class WorkLease
     /// </summary>
     internal static string FirstFourLines(string moment)
     {
+        (string name, string start) = ThisProcess.Value;
+        return $"{Environment.ProcessId}\n{name}\n{moment}\n{start}\n";
+    }
+
+    /// <summary>
+    /// This process's name and start, asked of Windows once: neither changes,
+    /// and asking takes longer than writing the lease, between its moment being
+    /// read and other programs being able to see it. A failure is not kept.
+    /// </summary>
+    private static readonly Lazy<(string Name, string Start)> ThisProcess = new(() =>
+    {
         using var me = Process.GetCurrentProcess();
         string start = "";
         try { start = StartMoment(me.StartTime); }
         catch { /* none to record: the name check still applies */ }
-        return $"{Environment.ProcessId}\n{me.ProcessName}\n{moment}\n{start}\n";
-    }
+        return (me.ProcessName, start);
+    }, LazyThreadSafetyMode.PublicationOnly);
 
     /// <summary>
     /// The body of a lease this process writes: id, name, the moment (UTC,

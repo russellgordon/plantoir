@@ -427,6 +427,89 @@ public class WorkLeaseContractTests
         }
     }
 
+    /// <summary>
+    /// A lease met shut is read again until it opens, so a build of Section 1
+    /// being written at that instant does not turn Section 2 away; one that
+    /// stays shut is given up on after a fixed number of reads and holds the
+    /// whole course.
+    /// </summary>
+    [Fact]
+    public void ALeaseShutForAnInstantIsReadAgainAndNotTakenForTheWholeCourse()
+    {
+        string folder = NewLeaseFolder();
+        using var other = StrangerProcess.Start();
+        FileStream? shut = null;
+        try
+        {
+            string activity = Path.Combine(folder, "courses", ".internal", "activity");
+            Directory.CreateDirectory(activity);
+            string lease = Path.Combine(activity, $"ICS3U.{WorkLease.Building}.{other.Id}.lease");
+            const string moment = "2026-12-24T00:00:00.0000000Z";
+            File.WriteAllText(lease, $"{other.Id}\n{other.ProcessName}\n{moment}\n{WorkLease.StartMoment(other.StartTime)}\n\nsections 1={moment}\n");
+
+            int metShut = 0;
+            int opensAfter = 3;
+            LeaseFiles.OfATest.Value = new LeaseFiles.Seams { LeaseWasShut = _ =>
+            {
+                metShut++;
+                if (metShut == opensAfter) shut?.Dispose();
+            } };
+            shut = new FileStream(lease, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.Null(WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, "ICS3U", claim: null, section: 2));
+            Assert.Equal(3, metShut);
+
+            metShut = 0;
+            opensAfter = 0;
+            shut = new FileStream(lease, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.NotNull(WorkLease.InTheWay(WorkLease.Asker.ABuild, folder, "ICS3U", claim: null, section: 2));
+            Assert.Equal(LeaseFiles.MoreReads, metShut);
+        }
+        finally
+        {
+            LeaseFiles.OfATest.Value = null;
+            shut?.Dispose();
+            try { other.Kill(entireProcessTree: true); } catch { }
+            try { Directory.Delete(folder, true); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// A new lease can be read, whole and with its section, from the instant it
+    /// is there; and the moment it is claimed from is read after that instant,
+    /// so of two programs taking one section, one that did not see the other's
+    /// lease is seen by it.
+    /// </summary>
+    [Fact]
+    public void ANewLeaseIsWholeAtOnceAndClaimedFromAMomentReadWithItInPlace()
+    {
+        string folder = NewLeaseFolder();
+        try
+        {
+            string? firstSeen = null;
+            string inPlaceAt = "";
+            LeaseFiles.OfATest.Value = new LeaseFiles.Seams { LeaseIsInPlace = path =>
+            {
+                firstSeen = LeaseFiles.Read(path);
+                inPlaceAt = DateTime.UtcNow.ToString("O");
+                WaitForALaterMoment(inPlaceAt);
+            } };
+            using var held = WorkLease.Take(folder, "ics3u", WorkLease.Building, 1);
+
+            Assert.NotNull(firstSeen);
+            WorkLease.SectionEntry seen = Assert.Single(WorkLease.ReadSections(firstSeen!)!);
+            Assert.Equal(1, seen.Section);
+            Assert.True(string.CompareOrdinal(seen.Moment, inPlaceAt) <= 0, "the first text carries a moment later than its own writing");
+            Assert.True(string.CompareOrdinal(held.Claim.Moment, inPlaceAt) > 0, "claimed from a moment read before the lease was there");
+            Assert.Equal(new[] { new WorkLease.SectionEntry(1, held.Claim.Moment) }, SectionsOnDisk(folder)!);
+            Assert.Equal(held.Claim.Moment, File.ReadAllText(BuildLeaseFile(folder)).Split('\n')[2]);
+        }
+        finally
+        {
+            LeaseFiles.OfATest.Value = null;
+            try { Directory.Delete(folder, true); } catch { }
+        }
+    }
+
     [Fact]
     public void AHolderDisposedTwiceDoesNotRemoveTheFileAnotherHolderHolds()
     {

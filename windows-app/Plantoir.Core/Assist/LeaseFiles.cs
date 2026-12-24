@@ -18,6 +18,12 @@ internal static class LeaseFiles
         /// <summary>Called with the lease open for reading.</summary>
         internal Action<string>? LeaseIsOpen { get; init; }
 
+        /// <summary>Called with the lease met shut, before it is read again.</summary>
+        internal Action<string>? LeaseWasShut { get; init; }
+
+        /// <summary>Called with a new lease in place, before the moment it is claimed from is read (<see cref="WorkLease.Take"/>).</summary>
+        internal Action<string>? LeaseIsInPlace { get; init; }
+
         /// <summary>Called as <see cref="LeaseWatcher"/> begins a look, on the look's own thread.</summary>
         internal Action? ALookBegins { get; init; }
 
@@ -32,6 +38,16 @@ internal static class LeaseFiles
     private static readonly TimeSpan PauseBeforeEach = TimeSpan.FromMilliseconds(200);
 
     /// <summary>
+    /// How many more times a lease met shut is read, at once and with no pause.
+    /// Every lease is moved into place whole, so what a look meets shut is one
+    /// being moved, which takes about as long as a read does. There is a bound
+    /// because another program may keep the file shut (a virus scanner) and the
+    /// look may be on the window's thread; it is fifty, far more reads than a
+    /// move lasts and still too few for a teacher to notice.
+    /// </summary>
+    internal const int MoreReads = 50;
+
+    /// <summary>
     /// The leases given back whose file could not be removed yet, by path. A
     /// lease taken again leaves this list as it is written, both under
     /// <see cref="Gate"/>, so a late try never removes one that is held.
@@ -44,10 +60,28 @@ internal static class LeaseFiles
 
     /// <summary>
     /// A lease's text. The file is shared for DELETE, so a look never stops
-    /// its holder giving it back; not for writing, since a lease is written in
-    /// place and a look must not meet half of one.
+    /// its holder giving it back; not for writing, so a look never meets half of
+    /// one written in place. One that is shut is read again, up to
+    /// <see cref="MoreReads"/> times; still shut, the refusal is the caller's.
     /// </summary>
     internal static string Read(string path)
+    {
+        for (int reads = 0; ; reads++)
+        {
+            try { return ReadOnce(path); }
+            catch (IOException error) when (reads < MoreReads && IsShut(error))
+            {
+                OfATest.Value?.LeaseWasShut?.Invoke(path);
+                // Not a pause: whoever has the lease shut may need this processor to finish.
+                Thread.Yield();
+            }
+        }
+    }
+
+    /// <summary>Whether another program has the file open and shares none of it (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION).</summary>
+    private static bool IsShut(IOException error) => (error.HResult & 0xFFFF) is 32 or 33;
+
+    private static string ReadOnce(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         OfATest.Value?.LeaseIsOpen?.Invoke(path);
@@ -93,6 +127,18 @@ internal static class LeaseFiles
     /// </summary>
     internal static bool Replace(string path, string body)
     {
+        if (!PutInPlace(path, body)) return false;
+        LeaseNotice.Say();
+        return true;
+    }
+
+    /// <summary>
+    /// Writes a lease's text beside its place and moves it there, so a look
+    /// meets all of it or none, never an empty or half-written file. False when
+    /// it is refused. Says nothing to the other programs: the caller does.
+    /// </summary>
+    internal static bool PutInPlace(string path, string body)
+    {
         string beside = path + ".writing";
         lock (Gate)
         {
@@ -108,7 +154,6 @@ internal static class LeaseFiles
                 return false;
             }
         }
-        LeaseNotice.Say();
         return true;
     }
 

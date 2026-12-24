@@ -28,6 +28,9 @@ is none (Windows, which builds natively and owes its own, #835's windows
 issue). Listed in verify.sh's step 0. Run with:
 
     python3 scripts/test_shared_writes_two_at_once.py
+
+`--measure-dates` runs only F3's trial, lock or no lock, and prints one line,
+`DATES-LOST <n> of <m>`.
 """
 
 import json
@@ -54,6 +57,8 @@ except ImportError:
 CONFIG_TRIALS = 5
 CONFIG_WRITES = 200
 DATING_TRIALS = 300
+# Seconds any one wait of the dating trials may last before it is an error.
+LONGEST_WAIT = 60
 PAGE = "---\ntitle: Shared\n---\nbody\n"
 
 
@@ -198,15 +203,73 @@ class TheConfigSurvivesTwoWriters(unittest.TestCase):
 
 # --- F3 ----------------------------------------------------------------------
 
-def date_the_page(page: str, key: str, trials: int, barrier, answers):
+def date_the_page(page: str, key: str, trials: int, barrier, both_have_read, answers):
     for trial in range(trials):
-        barrier.wait()      # the page has been reset
+        barrier.wait(LONGEST_WAIT)      # the page has been reset
         path = Path(page)
-        text = path.read_text(encoding="utf-8")
+        # As the date pass reads it: the page's own line endings, untouched.
+        with open(path, "r", encoding="utf-8", newline="") as handle:
+            text = handle.read()
         lines = text.splitlines(keepends=True)
         rewritten = "".join(lines[:1] + [f"{key}: 2026-11-13\n"] + lines[1:])
+        both_have_read.wait(LONGEST_WAIT)      # both date the page they both read
         answers.put((trial, key, build_site._replace_the_page_safely(path, text, rewritten)))
-        barrier.wait()      # both have answered
+        barrier.wait(LONGEST_WAIT)      # both have answered
+
+
+def dates_said_and_lost(page: Path, trials: int) -> tuple:
+    """Two processes date one page at once, `trials` times: how many dates
+    were said to be written, and how many of those were not on the page.
+
+    The page is written and read as bytes. Written as text it has Windows line
+    endings there, which are not the text the daters hand over, so every date
+    would be declined and nothing measured. Every wait has an end, so a dater
+    that fails ends the run with an error instead of leaving it waiting."""
+    context = multiprocessing.get_context("spawn")
+    barrier = context.Barrier(3)
+    both_have_read = context.Barrier(2)
+    answers = context.Queue()
+    daters = [context.Process(target=date_the_page, daemon=True,
+                              args=(str(page), key, trials, barrier, both_have_read, answers))
+              for key in ("createdSection1", "createdSection2")]
+    for dater in daters:
+        dater.start()
+    said: int = 0
+    lost: int = 0
+    try:
+        for trial in range(trials):
+            page.write_bytes(PAGE.encode("utf-8"))
+            barrier.wait(LONGEST_WAIT)
+            barrier.wait(LONGEST_WAIT)
+            on_the_page = page.read_bytes()
+            for _ in range(2):
+                number, key, written = answers.get(timeout=LONGEST_WAIT)
+                if number != trial:
+                    raise RuntimeError(f"an answer to trial {number} came in trial {trial}")
+                if written:
+                    said += 1
+                    if f"{key}:".encode("utf-8") not in on_the_page:
+                        lost += 1
+        for dater in daters:
+            dater.join(timeout=LONGEST_WAIT)
+    finally:
+        for dater in daters:
+            if dater.is_alive():
+                dater.terminate()
+    return said, lost
+
+
+def measure_the_dates() -> None:
+    """Prints one line, `DATES-LOST <n> of <m>`: of the m dates said to be
+    written in DATING_TRIALS trials, the n that were not on the page. It is
+    how a platform without the lock is measured (#868 on Windows)."""
+    root = Path(tempfile.mkdtemp(prefix="plantoir-two-daters-"))
+    try:
+        page = a_course(root) / "Shared Page.md"
+        said, lost = dates_said_and_lost(page, DATING_TRIALS)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    print(f"DATES-LOST {lost} of {said}", flush=True)
 
 
 @unittest.skipUnless(HAS_FCNTL, "the course's dating lock needs fcntl (Windows owes its own)")
@@ -217,41 +280,15 @@ class TwoSectionsDatingOnePageLoseNothing(unittest.TestCase):
         self.course = a_course(self.root)
         (self.course / "Unit 1").mkdir()
         self.page = self.course / "Unit 1" / "Shared Page.md"
-        self.page.write_text(PAGE, encoding="utf-8")
+        self.page.write_bytes(PAGE.encode("utf-8"))
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
 
     def test_a_date_said_to_be_written_is_on_the_page(self):
-        context = multiprocessing.get_context("spawn")
-        barrier = context.Barrier(3)
-        answers = context.Queue()
-        daters = [context.Process(target=date_the_page,
-                                  args=(str(self.page), key, DATING_TRIALS, barrier, answers))
-                  for key in ("createdSection1", "createdSection2")]
-        for dater in daters:
-            dater.start()
-        lost: int = 0
-        both_written: int = 0
-        for trial in range(DATING_TRIALS):
-            self.page.write_text(PAGE, encoding="utf-8")
-            barrier.wait()
-            barrier.wait()
-            said: dict = {}
-            for _ in range(2):
-                number, key, written = answers.get(timeout=30)
-                self.assertEqual(number, trial)
-                said[key] = written
-            on_the_page = self.page.read_text(encoding="utf-8")
-            if said["createdSection1"] and said["createdSection2"]:
-                both_written += 1
-            for key, written in said.items():
-                if written and f"{key}:" not in on_the_page:
-                    lost += 1
-        for dater in daters:
-            dater.join(timeout=30)
-        self.assertEqual(lost, 0, f"in {DATING_TRIALS} trials {lost} dates were said to be written and were not "
-                                  f"there ({both_written} trials said both were written)")
+        said, lost = dates_said_and_lost(self.page, DATING_TRIALS)
+        self.assertGreater(said, DATING_TRIALS // 2, "too few dates were written for this to show anything")
+        self.assertEqual(lost, 0, f"in {DATING_TRIALS} trials {lost} of {said} dates said to be written were not there")
         self.assertFalse(any(entry.name.endswith(".plantoir-dating") for entry in self.page.parent.iterdir()))
 
     def test_the_lock_is_kept_with_the_built_website_never_among_the_teachers_files(self):
@@ -273,10 +310,13 @@ class TwoSectionsDatingOnePageLoseNothing(unittest.TestCase):
 
     def test_a_page_outside_any_course_is_dated_unlocked_as_before(self):
         loose = self.root / "loose.md"
-        loose.write_text(PAGE, encoding="utf-8")
+        loose.write_bytes(PAGE.encode("utf-8"))
         self.assertIsNone(build_site._the_course_dating_lock(loose))
         self.assertTrue(build_site._replace_the_page_safely(loose, PAGE, PAGE + "more\n"))
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:] == ["--measure-dates"]:
+        measure_the_dates()
+    else:
+        unittest.main()
