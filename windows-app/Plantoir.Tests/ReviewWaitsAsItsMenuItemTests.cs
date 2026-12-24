@@ -144,6 +144,5 @@ public sealed class ReviewWaitsAsItsMenuItemTests : IDisposable
         Assert.Equal("https://plantoir.app/help/publish-and-deploy.html", PlantoirHelp.PublishingAndDeployingPage);
         string menus = File.ReadAllText(Path.Combine(root, "windows-app", "Plantoir", "MainWindow.Menus.cs"));
         Assert.Contains("Add(help, AssistWording.PublishingAndDeployingTitle, \"helpPublishingAndDeploying\"", menus);
-        Assert.DoesNotContain("PublishingAndDeployingExplained", menus);
     }
 }

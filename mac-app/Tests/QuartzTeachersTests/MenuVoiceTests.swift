@@ -34,7 +34,6 @@ final class MenuVoiceTests: XCTestCase {
         ("noPagesCalled", "noPagesCalledFromTheMenu"),
         ("courseIsBeingCopied", "courseIsBeingCopiedFromTheMenu"),
         ("restoreSectionPutsItBack", "restoreFromBackupPutsItBack"),
-        ("whatPublishingMeans", "publishingAndDeployingExplained"),
         ("pagesAChangeCouldNotFinish", "pagesAChangeCouldNotFinishFromTheMenu"),
         ("pagesAChangeCouldNotFinishNamingSeveral", "pagesAChangeCouldNotFinishFromTheMenuNamingSeveral"),
         // #897: Section ▸ Duplicate as Next Class…'s copy that cannot be made hidden.
@@ -62,15 +61,9 @@ final class MenuVoiceTests: XCTestCase {
         for pair in MenuVoiceTests.twins {
             let original: String = try XCTUnwrap(wording[pair.conversation], pair.conversation)
             let twin: String = try XCTUnwrap(wording[pair.menu], pair.menu)
-            if pair.conversation != "whatPublishingMeans" {
-                XCTAssertTrue(MenuVoiceTests.speaksAsAConversation(original), "\(pair.conversation) did not need a twin")
-            }
+            XCTAssertTrue(MenuVoiceTests.speaksAsAConversation(original), "\(pair.conversation) did not need a twin")
             XCTAssertFalse(MenuVoiceTests.speaksAsAConversation(twin), "\(pair.menu): “\(twin)”")
         }
-        // `whatPublishingMeans` was twinned for "the teacher", in an alert
-        // the teacher reads (#457's plan review, note 14).
-        XCTAssertTrue(try XCTUnwrap(wording["whatPublishingMeans"]).contains("the teacher"))
-        XCTAssertFalse(try XCTUnwrap(wording["publishingAndDeployingExplained"]).contains("the teacher"))
     }
 
     /// Every sentence the menu's sheets show is in the menu's voice — the

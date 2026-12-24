@@ -285,12 +285,11 @@ gives a view its `XamlRoot` through `Loaded`.
 **Still owed** (each waits out something an event announces; inventoried for
 #1016 with a verdict for every timed wait in `Plantoir` and `Plantoir.Core`):
 
-- **WinUI's one ContentDialog slot**, nine places: the guidance question's 2 s
+- **WinUI's one ContentDialog slot**, six places: the guidance question's 2 s
   timer and the quit question's 50 ms looks (`MainWindow.Guidance.cs`,
   `MainWindow.xaml.cs`), a script's question (`TaskProgressView`, 200 ms and
-  500 ms), the Section menu's dialog and the folder-problem dialog (150 ms
-  retries), the problems alert's 2 s re-ask and the checklist's 300 ms wait
-  (`SectionDetailView`), and the assistant's Open in Obsidian (300 ms). One
+  500 ms), and the Section menu's dialog and the folder-problem dialog (150 ms
+  retries). One
   "the slot is free" signal raised from every dialog's `Closed` would replace
   them all; it needs the UI suites that stack dialogs.
 - **The automation hooks' 1.5 s** (`MainWindow.RunAutomationHooks`): the
@@ -937,7 +936,8 @@ and a build the window did not watch (a scheduled deploy, the MCP server, a
 terminal) left only the overnight record. The record the build now writes
 (`<builds root>\<COURSE>\section<N>\.problems.json`, doc 05 → "A section's record
 of its problems") is the one list on Windows too: a tab, one warning on the
-sidebar row, and one alert only when a build found something NEW. The rulings
+sidebar row, and a line in the band while there are problems nobody has answered
+(one alert until #991). The rulings
 and the mac's half are doc 09 → "A section's Problems tab, its marker and its
 alert (#717)"; this is what Windows built, and where it differs.
 
@@ -1007,9 +1007,7 @@ the courses loading (`WorkspaceViewModel.Courses`), the scheduled-run watcher,
 and window activation. **`Activated` fires on deactivation too, and on every
 return of focus** (a dialog of the window's own closing raises it): the
 deactivated state is ignored, as before, and the read is throttled to once in
-three seconds (`MainWindow.ReadTheProblems(throttled: true)`). The view asks
-for the alert on activation whether or not anything moved, so one that could
-not get on screen is asked again.
+three seconds (`MainWindow.ReadTheProblems(throttled: true)`).
 
 **The sidebar.** ONE warning `FontIcon` per row, as on the mac: shown for a
 stopped scheduled deploy OR `SectionProblems.HasMarker` (memory, read on every
@@ -7009,8 +7007,8 @@ from one course into another", and its "On Windows" subsection has the numbers.
   PC — every file open pays for Defender — and 30 s across the pool. Set
   `PLANTOIR_FUZZ_N` to go bigger; **One 80-minute run (PLANTOIR_FUZZ_N=1000000, seed 20260930, sources 0-999,999) reported 856 pages certified hidden that the build would publish; two later half-range runs (0-399,999 and 400,000-999,999, same seed) reported 0.** **Re-run 2026-10-01 (bundle 9, #414) over the ORIGINAL range in ONE process, seed 20260930, on dev `b3f05c7f`: 399,417 certified, 600,583 refused, 0 certified-and-not-hidden, 1 h 8 m** (this PC, i5-8365U, 16 GB, Windows 11 26200; failing-page dump empty). **What differed is the binary, not the luck:** the generator is seeded and the guard deterministic, so the certified count is a fingerprint of the code — and the 856 run certified 401,096. Every committed state gives 399,417 (measured compose-only at `0fa8ed8e`, the very commit that recorded the 856, and at dev; the 400,000-999,999 tail at dev gives 239,722, exactly the clean tail run's count), and nothing the guard reads changed between them. So the 856 came from a binary no commit contains. WHICH part of it differed is NOT known: the guard, the generator, or both on the C# side (the count proves one of them did), and possibly an oracle from before `ff557bb9` (23:22, "the build oracle's workers share one temp folder"), which falls inside the window the run started in. If the difference was a wider generator, the committed guard may never have been tested on the inputs that failed. Not reproducible, so not explained; the issue stays open on that ruling. The read-back guard - a page not certainly hidden after it is written is deleted - is the safety net either way. Set PLANTOIR_FUZZ_DUMP to a path to write failing pages out, and PLANTOIR_FUZZ_SKIP to run part of the seeded sequence.
 - **The dialog** is a `ContentDialog` whose primary button cancels its own
-  close (`args.Cancel = true` under a deferral) so one dialog walks the three
-  stages; the picker is an `AutoSuggestBox` fed only on
+  close (`args.Cancel = true` at once, holding no deferral: #1064, below) so one
+  dialog walks the three stages; the picker is an `AutoSuggestBox` fed only on
   `AutoSuggestionBoxTextChangeReason.UserInput`, so nothing opens on focus.
 
 ## Clubs, Course Settings and today's class on Windows (parity bundle 7: #274, #390, #387, #269, #406)
@@ -9303,8 +9301,13 @@ would move those guards out of the window for both callers.
 through Choose → Plan → Working → Result (Working says "Working…", and "Saving a
 copy of ICS3U first…" only while the server's progress line says so — Undo
 never saves a copy, and a refusal comes before one; review M2): a stage changes by cancelling the
-button's own close and doing the work under its deferral, because WinUI shows
+button's own close at once and then doing the work, because WinUI shows
 one dialog at a time and refuses a second asked for while the first closes.
+**No dialog holds the button-click deferral (#1064).** WinUI marks a pending one
+completed when another dialog on the same thread is answered meanwhile (in a second
+window, say), and the handler's own `Complete` then throws and ends the app. A press
+with work to wait for sets `args.Cancel` first and hides the dialog itself when the
+work is done. `DialogDeferralRuleTests` refuses the old pattern.
 The Plan stage is the plan twin's card as text, except for Publish Pages…,
 Hide Pages… and Publish Class for a Date…, whose plan is a table since #548
 ("The plan as a table", below).

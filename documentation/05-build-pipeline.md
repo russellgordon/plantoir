@@ -1701,7 +1701,7 @@ by their CONTENT, not their place among the page's blocks: the fence's key
 (`figures._located` and `geogebra._located` carry `key`), the program's key
 (`swift_blocks.prepare`'s problems carry it) and the code hashed
 (`site_said.facts_from_site`). Inserting a block above a broken one therefore
-does not read as one new problem and one gone, which would raise the alert for
+does not read as one new problem and one gone, which would put up the band's line for
 nothing (plan review, MED 5; implementation review L7). **A self-check
 question keeps its place (`n`)**: its content is not in hand where either the
 folder check or the site's safety net reports it, and a nested one has no
@@ -1782,8 +1782,8 @@ tries a refused `os.replace` again, ten times 50 ms apart (#734;
 **What Windows inherits free:** all of the above — the file, the rows, their
 words, `firstSeen`, `changed`, `alertKey`, the marker, the site's merge and the
 deploy's refusal — because it is the shared Python. **Since #734 (v1.9.3) it
-reads them**: the tab, the table, the marker on the row, the alert and its
-answers file are doc 12's "A section's Problems tab, its marker and its alert
+reads them**: the tab, the table, the marker on the row, the band's line (an alert until
+#991) and its answers file are doc 12's "A section's Problems tab, its marker and its alert
 (#734)". One thing to know when reading a Windows record by hand: the app reads
 it where the LAUNCHERS wrote it, `%LOCALAPPDATA%\Plantoir\builds\<folder id>`
 (`BuildOutputLocation.WhereTheLaunchersBuild`), which `--state-dir` does not
@@ -4912,10 +4912,10 @@ matters more than the sentence: a publish runs `preview.sh --build-only` and
 then `deploy`, so failing the build stops the run at the step that KNOWS the
 reason. The mac says so in the band at the top of the section's page on a
 failed build too (#991, from the section's record, which the build wrote before
-it stopped); **Show** opens the Problems tab, whose row has the repair button. Windows does the same since #734: the alert is raised from
-the record when the build prints `PLANTOIR_PROBLEMS:` (before Quartz, so
-before the build can stop), not when the preview ends, and a deploy whose
-build failed raises it from its ending (`TakeWhatTheDeployLeft`). Check that
+it stopped); **Show** opens the Problems tab, whose row has the repair button. Windows does the same since #734, with the band's line since #991: the line
+comes from the record when the build prints `PLANTOIR_PROBLEMS:` (before Quartz,
+so before the build can stop), not when the preview ends, and after a deploy
+whose build failed it comes from its ending (`TakeWhatTheDeployLeft`). Check that
 each app's failed-build path still does this rather than swallowing the
 findings.
 

@@ -15,6 +15,7 @@ public static class FailureExplainer
         ?? FolderCopyExplanation(output)
         ?? SetupExplanation(output)
         ?? VaultLinkExplanation(output)
+        ?? CloudflareAccountFullExplanation(output)
         ?? RateLimitExplanation(output)
         ?? AccountExplanation(output)
         ?? ConnectionExplanation(output)
@@ -225,6 +226,44 @@ public static class FailureExplainer
         FolderAccessSigns.Any(output.Contains)
             ? "Plantoir couldn't read every file in this working folder. It may not have permission, or a file is open in another program. Try a folder you own — for example, one on your Desktop."
             : null;
+
+    /// <summary>
+    /// The words <c>scripts/deploy.py</c> prints when Cloudflare's own code
+    /// says the account can hold no more websites (#723). The mac's
+    /// <c>FailureExplainer.cloudflareAccountFullMarker</c>.
+    /// </summary>
+    public const string CloudflareAccountFullMarker =
+        "was not deployed. Your Cloudflare account has no room for another website.";
+
+    /// <summary>
+    /// Cloudflare had no room for the section's website (<c>app-rules.json</c>
+    /// → <c>failureExplanations</c>, the #723 case). LIFTED, never reworded:
+    /// the marker's line from its course code on, then the next two lines that
+    /// have words on them, each a paragraph of its own. Asked before the
+    /// broader matchers below, because Cloudflare's own words are printed on
+    /// the line above and could carry a phrase one of them reads. The mac's
+    /// <c>cloudflareAccountFullExplanation(in:)</c>.
+    /// </summary>
+    private static string? CloudflareAccountFullExplanation(string output)
+    {
+        const int paragraphsLifted = 3;
+        var paragraphs = new List<string>();
+        foreach (string line in output.Replace("\r", "").Split('\n'))
+        {
+            if (paragraphs.Count == 0)
+            {
+                if (!line.Contains(CloudflareAccountFullMarker, StringComparison.Ordinal)) continue;
+                int start = 0;
+                while (start < line.Length && !char.IsAsciiLetterOrDigit(line[start])) start++;
+                paragraphs.Add(line[start..].Trim());
+                continue;
+            }
+            string advice = line.Trim();
+            if (advice.Length > 0) paragraphs.Add(advice);
+            if (paragraphs.Count == paragraphsLifted) break;
+        }
+        return paragraphs.Count == 0 ? null : string.Join("\n\n", paragraphs);
+    }
 
     /// <remarks>
     /// Matches "Netlify API error 429" (what deploy.py prints for Netlify's

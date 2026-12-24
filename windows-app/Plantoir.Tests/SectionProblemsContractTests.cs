@@ -78,7 +78,7 @@ public class SectionProblemsContractTests
     }
 
     /// <summary>
-    /// <c>alert.cases</c>, through the answers FILE: "answered" is read back
+    /// <c>band.cases</c>, through the answers FILE: "answered" is read back
     /// from disk, as a relaunch (or a second marker of the same build) reads it.
     /// </summary>
     [Fact]
