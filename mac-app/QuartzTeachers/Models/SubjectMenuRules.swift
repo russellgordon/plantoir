@@ -496,9 +496,11 @@ nonisolated enum SubjectMenuRules {
             }
             // It waits for a deploy of this section only, as Preview does
             // (#1152, ruling 209.19): the running preview's own button stays
-            // live, since it is Stop Preview.
+            // live, since it is Stop Preview. It waits for a copy being
+            // zipped and for a long change too, as its press does
+            // (`SectionDetailView.verbMayRunNow`).
             if situation.previewIsRunning && situation.previewButtonEnabled && !situation.verbIsRunning
-                && !situation.sectionDeploying {
+                && !situation.sectionDeploying && !situation.copying && !situation.folderRenameUnderWay {
                 enabled.insert(.rebuildPreview)
             }
             if situation.obsidianInstalled {

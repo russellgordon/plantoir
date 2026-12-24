@@ -63,7 +63,7 @@ final class SubjectMenuRulesTests: XCTestCase {
         let section: [String: Any] = try SubjectMenuRulesTests.section()
         let defaults: [String: Any] = try XCTUnwrap(section["situationDefaults"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 36)
+        XCTAssertGreaterThanOrEqual(cases.count, 38)
         for testCase in cases {
             let why: String = try XCTUnwrap(testCase["why"] as? String)
             let values: [String: Any] = try XCTUnwrap(testCase["situation"] as? [String: Any])
