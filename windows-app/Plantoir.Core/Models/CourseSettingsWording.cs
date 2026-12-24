@@ -126,11 +126,4 @@ public static class CourseSettingsWording
         "date" => PrintingBlankDate,
         _ => ClassPageSchemes.Say(noun, PrintingBlankClassNumber, PrintingBlankClassNumberForAMeeting),
     };
-
-    /// <summary>
-    /// The class form, for the one caller that does not pass the noun yet:
-    /// the switches in <c>CourseSettingsView.xaml.cs</c>. This overload goes
-    /// with that line (#1031; mac-app/notes/221-f-last-club-words.md).
-    /// </summary>
-    public static string PrintingBlank(string blank) => PrintingBlank(blank, ClassNoun.Class);
 }

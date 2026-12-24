@@ -43,7 +43,8 @@ public class ClubSettingsUiTests
 
     /// <summary>
     /// #1031, ruling 221.15: the third blank in a club is Meeting #, in the
-    /// sketch of the corners and in the trail's line, as on its paper.
+    /// switch's label, the sketch of the corners and the trail's line, as on
+    /// its paper.
     /// </summary>
     [UiFact]
     public void AClubsPrintedBlankIsMeeting()
@@ -51,6 +52,7 @@ public class ClubSettingsUiTests
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
         app.SelectCourse(CourseFixtures.Club);
         app.Find("printBlank_class_number", "the third blank's switch").AsToggleButton().Toggle();
+        Assert.Contains("Meeting #", DrivenApp.TextsUnder(app.Window));
         string Corner() => app.Find("printCornersSketch_topRight", "the corner sketch's top right").Properties.Name.ValueOrDefault ?? "";
         Assert.True(Retry.WhileFalse(() => Corner().Contains("Meeting #"), TimeSpan.FromSeconds(10)).Result,
                     "the corner sketch never showed Meeting #: " + Corner());
