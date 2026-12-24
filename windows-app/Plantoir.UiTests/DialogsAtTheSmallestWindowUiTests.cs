@@ -57,8 +57,9 @@ public sealed class DialogsAtTheSmallestWindowUiTests
         var reason = Part(dialog, "scheduleDeployWarning");
         Assert.True(Comes(() => IsInReach(app, dialog, time)), $"the time ({time.BoundingRectangle}) is cut off");
         Assert.True(Comes(() => IsInReach(app, dialog, reason)), $"the reason ({reason.BoundingRectangle}) is cut off");
-        Assert.Contains("has never been deployed to Netlify", reason.Name);
-        Assert.False(Part(dialog, "PrimaryButton").IsEnabled, "Schedule is live for a section never deployed");
+        // Never deployed there, or, on a computer with no Netlify token, that one is needed.
+        Assert.Contains("Netlify", reason.Name);
+        Assert.False(Part(dialog, "PrimaryButton").IsEnabled, "Schedule is live though a reason is shown");
 
         // The time takes a real press: its choices open, and Escape puts them away.
         app.ClickMiddleOf(time);
