@@ -10,6 +10,7 @@ public static class FailureExplainer
     public static string? Explanation(string output) =>
         PlansPutBackExplanation(output)
         ?? ReferenceCourseExplanation(output)
+        ?? FollowLimitStopExplanation(output)
         ?? SectionIsBeingDeployedExplanation(output)
         ?? AddressIsAnotherPreviewsExplanation(output)
         ?? SectionDeployRefusalOf(output)?.Sentence
@@ -72,6 +73,33 @@ public static class FailureExplainer
             {
                 return line.TrimEnd('-', '—', ' ') + " — " + lines[index + 1].Trim();
             }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The words both forms of the build's stop at the follow limit carry
+    /// (#901, Windows #1157): <c>shared-rules.json</c> → <c>siteFiles.words</c>
+    /// <c>followLimitStopped</c> and <c>followLimitStoppedPreview</c>. Quartz's
+    /// own error line above them (<c>siteFiles.followed.limitReached</c>) does
+    /// not. The mac's <c>FailureExplainer.followLimitStopMarker</c>.
+    /// </summary>
+    public const string FollowLimitStopMarker =
+        "of the course's own web pages and stylesheets, which is more than the website builder reads";
+
+    /// <summary>
+    /// A build stopped at the follow limit: the build's own sentence, LIFTED,
+    /// so the teacher reads it without the website builder's error above it and
+    /// the deploy's exit status below it.
+    /// </summary>
+    private static string? FollowLimitStopExplanation(string output)
+    {
+        foreach (string line in output.Split('\n'))
+        {
+            if (!line.Contains(FollowLimitStopMarker, StringComparison.Ordinal)) continue;
+            int start = 0;
+            while (start < line.Length && !char.IsAsciiLetterOrDigit(line[start])) start++;
+            return line[start..].Trim();
         }
         return null;
     }

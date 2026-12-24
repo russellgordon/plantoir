@@ -14,8 +14,9 @@ namespace Plantoir.Tests;
 /// <c>course_code</c> as one <c>editJSON</c> named at the new place, then each
 /// scheduled publish of the course in this working folder one
 /// <c>external</c> op <c>scheduledDeploy:&lt;task name&gt;</c> to nothing.
-/// Whole or not at all; the built site and the trail lines only after it
-/// lands. Through the fake scheduler: nothing is ever scheduled for real.
+/// Whole or not at all; the built site goes with the course's folder, there
+/// and back (#1156), and the trail lines come only after it lands.
+/// Through the fake scheduler: nothing is ever scheduled for real.
 /// </summary>
 [Collection(SharedActivityState.Name)]
 public sealed class UndoRenameCourseStepTests : IDisposable
@@ -258,6 +259,99 @@ public sealed class UndoRenameCourseStepTests : IDisposable
         Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
         Assert.True(Directory.Exists(Path.Combine(Courses, "ICS3X")));
         Assert.False(_scheduler.Tasks.ContainsKey(one));
+    }
+
+    // ---- The built site goes with the course (#1156, the mac's #1074) ----------------
+
+    private void AssertTheBuiltSiteIsUnder(string buildsRoot, string code, string notUnder)
+    {
+        Assert.True(File.Exists(Path.Combine(BuildOutputLocation.ForCourse(buildsRoot, code), "section1", "index.html")),
+                    $"the built site is not under {code}");
+        Assert.False(Directory.Exists(BuildOutputLocation.ForCourse(buildsRoot, notUnder)), $"a built site is left under {notUnder}");
+    }
+
+    /// <summary>The list as the next opening finds it, every process that wrote in it gone; recovery run once.</summary>
+    private void RecoverAsTheNextOpeningDoes()
+    {
+        var gone = new UndoJournal(ListFolder, TimeProvider.System, _ => false,
+                                   step => UndoJournalChecks.FolderIsReachable(step, TimeProvider.System),
+                                   memory: new UndoProcessMemory(), readRetry: TimeSpan.Zero);
+        gone.WithLock(writer => { UndoRecovery.Run(writer, gone, true, false, null, null, null); });
+    }
+
+    private static UndoDoor DoorStoppingAt(UndoForThisProcess list, string point) =>
+        new(list.Journal, list.Maintainers, seams: new UndoSeams { StopsHere = (at, _) => at == point }, trail: list.Trail);
+
+    /// <summary>7. Undo carries the built site back to the old code, Redo forward again (the mac's <c>testUndoAndRedoCarryTheBuiltSiteWithTheCourse</c>).</summary>
+    [Fact]
+    public void UndoAndRedoCarryTheBuiltSiteWithTheCourse()
+    {
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+        Rename(list);
+        AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3X", notUnder: "ICS3U");
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3U", notUnder: "ICS3X");
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3X", notUnder: "ICS3U");
+    }
+
+    /// <summary>8. With no built site, Undo and Redo land and make none (the mac's guard).</summary>
+    [Fact]
+    public void WithNoBuiltSiteUndoAndRedoLandAndMakeNoSite()
+    {
+        string buildsRoot = CourseArchiver.BuildsRootOf(Courses)!;
+        UndoForThisProcess list = List();
+        Rename(list);
+
+        Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+        Assert.False(Directory.Exists(BuildOutputLocation.ForCourse(buildsRoot, "ICS3U")));
+        Assert.False(Directory.Exists(BuildOutputLocation.ForCourse(buildsRoot, "ICS3X")));
+
+        Assert.Equal(UndoOutcomeKind.Redone, list.Door().Redo().Kind);
+        Assert.False(Directory.Exists(BuildOutputLocation.ForCourse(buildsRoot, "ICS3U")));
+        Assert.False(Directory.Exists(BuildOutputLocation.ForCourse(buildsRoot, "ICS3X")));
+    }
+
+    /// <summary>9. An Undo, or a Redo, cut off once the course has moved is finished at the next opening, the built site with it.</summary>
+    [Theory]
+    [InlineData("beforeUndone")]
+    [InlineData("beforeRedone")]
+    public void AStopAfterTheCourseMovedStillCarriesTheBuiltSite(string stop)
+    {
+        bool isUndo = stop == "beforeUndone";
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+        Rename(list);
+        if (!isUndo) Assert.Equal(UndoOutcomeKind.Undone, list.Door().Undo().Kind);
+
+        UndoDoor stopping = DoorStoppingAt(list, stop);
+        UndoOutcome stopped = isUndo ? stopping.Undo() : stopping.Redo();
+        Assert.Equal(UndoOutcomeKind.StoppedByATest, stopped.Kind);
+        string current = isUndo ? "ICS3U" : "ICS3X";
+        string left = isUndo ? "ICS3X" : "ICS3U";
+        Assert.True(Directory.Exists(Path.Combine(Courses, current)));
+
+        RecoverAsTheNextOpeningDoes();
+
+        AssertTheBuiltSiteIsUnder(buildsRoot, current, notUnder: left);
+    }
+
+    /// <summary>10. The rename itself, cut off once the course has moved: the same.</summary>
+    [Fact]
+    public void ARenameStoppedAfterTheCourseMovedStillCarriesTheBuiltSite()
+    {
+        string buildsRoot = LayABuiltSite();
+        UndoForThisProcess list = List();
+        Assert.Throws<UndoStepStoppedByATestException>(() =>
+            CourseRenamer.Rename(TheCourse(), "ICS3X", Courses, new[] { "ICS3U" }, list, DoorStoppingAt(list, "beforeApplied")));
+        Assert.True(Directory.Exists(Path.Combine(Courses, "ICS3X")));
+
+        RecoverAsTheNextOpeningDoes();
+
+        AssertTheBuiltSiteIsUnder(buildsRoot, "ICS3X", notUnder: "ICS3U");
     }
 
     /// <summary>The course as the app reads it from the working folder.</summary>

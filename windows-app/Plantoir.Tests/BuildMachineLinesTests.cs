@@ -50,6 +50,11 @@ public class BuildMachineLinesTests : IDisposable
             yield return new object[] { "REPAIRED", line, BuildRepairReport.Parse(line)!.TrailSentence! };
         foreach (string line in Examples(shared["codeRunnerBlocks"]!["swift"]!["windows"]!["marker"]!))
             yield return new object[] { "SWIFT", line, "" };
+        foreach (var siteFiles in shared["siteFiles"]!["marker"]!["trailCases"]!.AsArray())
+        {
+            if (!siteFiles!["written"]!.GetValue<bool>()) continue;
+            yield return new object[] { "SITE_FILES", siteFiles["line"]!.GetValue<string>(), siteFiles["sentence"]!.GetValue<string>() };
+        }
         foreach (var entry in shared["activityTrail"]!["mustRecord"]!.AsArray())
         {
             if (entry!["marker"] is not JsonObject marker || marker["examples"] is not JsonArray examples) continue;
@@ -163,7 +168,7 @@ public class BuildMachineLinesTests : IDisposable
         {
             Assert.True(source.Contains("BuildMachineLines.Record(", StringComparison.Ordinal), $"{name} does not read through BuildMachineLines.Record");
             foreach (string reader in new[] { "CoverageMapsBuilt", "MyProgressBuilt", "SwiftGotReady", "PagesDatedByTheBuild",
-                                              "HowITeachKeptOffReport", "BuildRepairReport", "CloudflareProjectRemade", "SiteHealthFinding", "LinksChecklistMarker" })
+                                              "HowITeachKeptOffReport", "BuildRepairReport", "CloudflareProjectRemade", "SiteFilesReport", "SiteHealthFinding", "LinksChecklistMarker" })
             {
                 Assert.False(source.Contains(reader + ".Parse(line)", StringComparison.Ordinal), $"{name} reads {reader} by hand");
             }

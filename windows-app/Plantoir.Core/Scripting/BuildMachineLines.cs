@@ -43,7 +43,7 @@ public static class BuildMachineLines
     {
         CoverageMapsBuilt.Marker, MyProgressBuilt.Marker, SwiftGotReady.Marker,
         PagesDatedByTheBuild.Marker, HowITeachKeptOffReport.Marker,
-        BuildRepairReport.Marker, CloudflareProjectRemade.Marker,
+        BuildRepairReport.Marker, CloudflareProjectRemade.Marker, SiteFilesReport.Marker,
     };
 
     /// <summary>
@@ -127,6 +127,15 @@ public static class BuildMachineLines
         if (CloudflareProjectRemade.Parse(line) is { } remade)
         {
             ActivityTrail.Note(ActivityTrail.Event.CloudflareProjectMadeAgain, remade.TrailSentence, remade.Course, remade.Section, moment);
+            return new Read(null, null, true);
+        }
+
+        // PLANTOIR_SITE_FILES: (#901, Windows #1157): how many course files the
+        // site leaves off, or a build stopped at the follow limit; written
+        // only when it is worth writing (siteFiles.marker.writtenWhen).
+        if (SiteFilesReport.Parse(line) is { } siteFiles)
+        {
+            siteFiles.Record(moment);
             return new Read(null, null, true);
         }
 

@@ -350,14 +350,10 @@ public static class CourseRenamer
         }
         course.Configuration.FinishRecord(plannedCode, changeTheCode, newConfigPath);
 
-        // The builds folder follows the course (#805, the mac's moveBuild):
-        // its built sites and its kept copies of geogebra.org sketches, which
-        // were otherwise orphaned under the old code while the new code began
-        // with none, so the first build offline made every sketch a folder
-        // problem. Best-effort and silent, ONLY after the step has landed, as
-        // the mac's is; it is not a step.
-        if (CourseArchiver.BuildsRootOf(coursesDirectory) is { } buildsRoot)
-            BuildOutputLocation.MoveBuild(buildsRoot, previousCode, newCode);
+        // The builds folder (its built sites and kept copies of geogebra.org
+        // sketches, #805) has followed the course already: the step itself
+        // carries it, as its Undo, its Redo and recovery do (#1156,
+        // BuildOutputLocation.FollowRenamedCourse).
 
         var stopped = new List<int>();
         foreach ((string target, var task) in planned)

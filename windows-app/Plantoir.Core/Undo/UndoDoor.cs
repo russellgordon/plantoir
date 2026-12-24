@@ -840,6 +840,8 @@ internal sealed partial class UndoDoor
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
         moving?.WriteAtTheUpload(null);
+        // The built site of a renamed course goes with its folder, before the step is closed (#1156).
+        Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(record.Step.Ops, backward, root);
         Finish(seq, backward ? "undone" : "redone", null, null,
                stoodIn: backward && moving is not null ? StoodInObject(moving.EveryStoodIn()) : null);
         // One kept copy per content per page, never a pile (the mac's U3c
@@ -1144,6 +1146,8 @@ internal sealed partial class UndoDoor
                 return new UndoOutcome(UndoOutcomeKind.Refused, seq, refused.Refusal);
         }
         if (Stops("beforeApplied")) return new UndoOutcome(UndoOutcomeKind.StoppedByATest);
+        // The built site of a renamed course goes with its folder, before the step is closed (#1156).
+        Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(ops, backward: false, root);
         Finish(seq, "applied", null, null, scheduledDeployThatRan);
         Rederive(ops, root);
         return new UndoOutcome(UndoOutcomeKind.Applied, seq);

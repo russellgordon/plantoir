@@ -1618,6 +1618,9 @@ internal static class UndoRecovery
             }
         }
         if (seams?.Stops("recoveryBeforeWriting") == true) return SettleAnswer.Halted;
+        // Finished, not put back: a renamed course's built site goes with its folder, as the door carries it (#1156).
+        if (outcome == UndoRecoveryOutcome.Completed)
+            Plantoir.Core.Models.BuildOutputLocation.FollowRenamedCourse(step.Ops, backward: phase == UndoPhase.Undoing, root);
         if (setAside.Count > 0) events = UndoRestoreSetAside.ClosingWithFilesSetAside(events, phaseWord, setAside);
         if (outcome == UndoRecoveryOutcome.Completed && phase == UndoPhase.Begin && setAside.Count == 0)
         {

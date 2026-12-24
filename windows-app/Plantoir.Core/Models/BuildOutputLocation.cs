@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using Plantoir.Core.Undo;
 
 namespace Plantoir.Core.Models;
 
@@ -261,6 +262,52 @@ public static class BuildOutputLocation
             Directory.Move(source, target);
         }
         catch { /* best-effort: see the summary */ }
+    }
+
+    /// <summary>
+    /// The builds folder goes with the course when a Rename Course step is
+    /// made, undone or redone (#1156, the mac's <c>followRenamedCourse</c>,
+    /// #1074): to the new code's place, or back to the old's. Called once
+    /// every file of the step is in and BEFORE the step is closed, by the door
+    /// and by recovery when it closes a cut-off step as finished, so a stop
+    /// between the course's move and this one leaves a step recovery still
+    /// finishes. Called twice, the second moves nothing.
+    ///
+    /// <para>The codes are the folder names of the step's own move,
+    /// <c>courses/&lt;OLD&gt;</c> to <c>courses/&lt;NEW&gt;</c>; no other step
+    /// moves a course's own folder. (Not read from its <c>course_code</c>
+    /// edit, as the mac does: here a settings file the member rule cannot move
+    /// is written whole, and its rename carries the site too.) Never throws: a
+    /// builds folder held open stays where it is, as <see cref="MoveBuild"/>
+    /// says, and costs one build from scratch.</para>
+    /// </summary>
+    internal static void FollowRenamedCourse(IReadOnlyList<UndoOp> ops, bool backward, string workingFolderPath)
+    {
+        if (workingFolderPath.Length == 0) return;
+        string? oldCode = null;
+        string? newCode = null;
+        foreach (UndoOp op in ops)
+        {
+            if (op.Kind == UndoOp.Move && op.ListingSha is not null
+                && CourseFolderName(op.From) is { } from && CourseFolderName(op.To) is { } to)
+            {
+                oldCode = from;
+                newCode = to;
+            }
+        }
+        if (oldCode is null || newCode is null) return;
+        string leaving = backward ? newCode : oldCode;
+        string current = backward ? oldCode : newCode;
+        // Only to where the course really is.
+        if (!Directory.Exists(Path.Combine(workingFolderPath, "courses", current))) return;
+        MoveBuild(BuildsRootFor(workingFolderPath), leaving, current);
+    }
+
+    /// <summary><c>&lt;name&gt;</c> for a step's path <c>courses/&lt;name&gt;</c>, null for any other.</summary>
+    private static string? CourseFolderName(string? path)
+    {
+        string[] parts = (path ?? "").Split('/');
+        return parts.Length == 2 && parts[0] == "courses" && parts[1].Length > 0 ? parts[1] : null;
     }
 
     /// <summary>

@@ -3314,6 +3314,9 @@ what `dev` brought:
   of the stop: until #901 lands, a stopped build shows its raw output, which
   is the contract's honest fallback. #901 is open on v2.0.0, and this brief
   left it alone.
+  Built since, by #1157 (2026-12-24): `SiteFilesReport`, read through
+  `BuildMachineLines.Record`, and `FailureExplainer.FollowLimitStopExplanation`;
+  the three entries are gone.
 - **#921 (1).** `netlifyToken` (`CredentialRequestsSaidDifferently`). #952
   corrected the Netlify token's TTL step on the mac, which now says that the
   next deploy names a token that no longer works and that Settings shows

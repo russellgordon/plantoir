@@ -629,6 +629,14 @@ public static class ActivityTrail
         /// address the site answers at now — the address can change.
         /// </summary>
         CloudflareProjectMadeAgain,
+
+        /// <summary>
+        /// A build left course files off its site because no page students can
+        /// see uses them, or was stopped at the follow limit (#901, Windows
+        /// #1157): the counts of the build's PLANTOIR_SITE_FILES: line, read by
+        /// <see cref="Plantoir.Core.Models.SiteFilesReport"/>. Never a file's name.
+        /// </summary>
+        SiteLeavesOffFilesNoPublishedPageUses,
         /// <summary>
         /// Keep a Copy for Reference… made a reference course (#241): the
         /// folder it was given, the code and year it shows, how many sections,
@@ -1198,6 +1206,7 @@ public static class ActivityTrail
         Event.PreviewCouldNotStart => "preview could not start",
         Event.RunCouldNotBeLaunched => "run could not be launched",
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
+        Event.SiteLeavesOffFilesNoPublishedPageUses => "site leaves off files no published page uses",
         Event.CourseKeptForReference => "course kept for reference",
         Event.CourseCouldNotBeKeptForReference => "course could not be kept for reference",
         Event.CourseCreatedForReference => "course created for reference",
