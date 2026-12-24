@@ -234,4 +234,57 @@ final class StateDirectoryTests: XCTestCase {
         store.removeObject(forKey: key)
         store.synchronize()
     }
+
+    /// A second launch on one state folder (#1121): the preferences file is
+    /// there already, holding what the first launch left. A setting changed
+    /// now must read back as changed, in the app's store and in the one
+    /// another thread opens, and a removed one as removed. Before #1121 the
+    /// value the file held at launch was read for the whole run, though each
+    /// write reached the disk.
+    func testASecondLaunchReadsBackWhatItChanges() throws {
+        let folder: URL = try stateFolderAnEarlierLaunchLeft(holding: ["pane": "general", "kept": "as it was"])
+        let store: UserDefaults = PlantoirDefaults.makeStore(stateDirectory: folder)
+        XCTAssertEqual(store.string(forKey: "pane"), "general", "The earlier launch's setting was lost.")
+        XCTAssertEqual(store.string(forKey: "kept"), "as it was", "The earlier launch's setting was lost.")
+
+        store.set("deploying", forKey: "pane")
+        XCTAssertEqual(store.string(forKey: "pane"), "deploying", "The store still reads the value from launch.")
+        let offTheMainActor: UserDefaults = PlantoirDefaults.defaultsOffTheMainActor(.theApps, stateDirectory: folder)
+        XCTAssertEqual(offTheMainActor.string(forKey: "pane"), "deploying")
+
+        store.removeObject(forKey: "pane")
+        XCTAssertNil(store.string(forKey: "pane"), "A removed setting still reads as it was at launch.")
+        XCTAssertEqual(store.string(forKey: "kept"), "as it was")
+    }
+
+    /// The same when another thread's code opens the store first (#1121):
+    /// the first open in the process decides what every later one reads.
+    func testASecondLaunchReadsBackWhatItChangesWhenAnotherThreadOpensFirst() throws {
+        let folder: URL = try stateFolderAnEarlierLaunchLeft(holding: ["pane": "general"])
+        let offTheMainActor: UserDefaults = PlantoirDefaults.defaultsOffTheMainActor(.theApps, stateDirectory: folder)
+        XCTAssertEqual(offTheMainActor.string(forKey: "pane"), "general")
+        let store: UserDefaults = PlantoirDefaults.makeStore(stateDirectory: folder)
+        store.set("deploying", forKey: "pane")
+        XCTAssertEqual(store.string(forKey: "pane"), "deploying", "The store still reads the value from launch.")
+        XCTAssertEqual(offTheMainActor.string(forKey: "pane"), "deploying")
+    }
+
+    // MARK: - Functions
+
+    /// A new state folder whose preferences file is already on the disk and
+    /// has not been opened by this process. Both go when the test ends.
+    func stateFolderAnEarlierLaunchLeft(holding settings: [String: String]) throws -> URL {
+        let folder: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("plantoir-state-\(UUID().uuidString)", isDirectory: true)
+        let file: URL = URL(fileURLWithPath: PlantoirDefaults.preferencesPath(inStateDirectory: folder) + ".plist")
+        let preferencesFolder: URL = file.deletingLastPathComponent()
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: preferencesFolder)
+        }
+        try FileManager.default.createDirectory(at: preferencesFolder, withIntermediateDirectories: true)
+        let data: Data = try PropertyListSerialization.data(fromPropertyList: settings, format: .binary, options: 0)
+        try data.write(to: file)
+        return folder
+    }
 }

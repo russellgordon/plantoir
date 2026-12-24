@@ -256,7 +256,7 @@ class PrepareTests(unittest.TestCase):
 
     @staticmethod
     def page(body, place="Units/Strings", code_runner=True, source=None):
-        return {"place": place, "codeRunner": code_runner, "body": body, "source": source}
+        return {"place": place, "codeRunner": code_runner, "text": body, "source": source}
 
     def test_a_compiled_block_is_copied_in_and_listed(self):
         key = self.space.compiled(BLOCK_ONE, sdk="full")
@@ -1000,7 +1000,7 @@ class FailedBuildStateTests(unittest.TestCase):
                     block_reason = written.get("state") or "notCompiled"
                     space.said.clear()
                     outcome = space.prepare([{"place": "Units/Strings", "codeRunner": True,
-                                              "body": f"```swift run\n{BLOCK_ONE}\n```\n",
+                                              "text": f"```swift run\n{BLOCK_ONE}\n```\n",
                                               "source": OPTED + f"```swift run\n{BLOCK_ONE}\n```\n"}])
                     self.assertEqual(outcome["problems"][0]["reason"], block_reason)
                     errors = [line for line in space.said if line.startswith("plantoir: error:")]

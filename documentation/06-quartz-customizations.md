@@ -349,8 +349,9 @@ build means a re-run of the setup wizard (or a hand edit of
 | C2-33 | **YouTube and Vimeo players from the picture form (#692)** | `quartz.config.ts`, `quartz/plugins/transformers/index.ts`, `quartz/plugins/transformers/plantoirVideo.ts` and `videoRules.js`, `quartz/components/styles/videos.scss` (installed with Plantoir's additions, carried into `index.css` by `PlantoirMetaLine.tsx`) | `_wire_video_transformer` puts `Plugin.PlantoirVideo()` straight BEFORE `Plugin.ObsidianFlavoredMarkdown(`, anchored and idempotent, so a section built before #692 gets it on its next build. Before OFM because OFM's own YouTube step replaces a picture's properties and the words in its brackets (the player's title) are lost. See S below. |
 | C2-34 | **The site carries only the files its published pages use (#901)** | `quartz.config.ts`, `quartz/plugins/emitters/index.ts`, `quartz/plugins/emitters/plantoirAssets.ts` and `siteFilesRules.ts` (installed with Plantoir's additions), `quartz/build.ts`, `quartz/plantoir_site_files.json` | `_wire_site_files_emitter` swaps `Plugin.Assets(),` for `Plugin.PlantoirAssets(), // PLANTOIR-SITE-FILES` in place (a config of another shape is left alone and the build reports `assetsEmitter: "quartz"`, which every gate fails on). The emitter walks `content/` as Assets did and copies a file, at Assets' own address, only when a published page's tree names it in a place that holds an address (`siteFiles.addresses`, handed to the emitter in `quartz/plantoir_site_files.json`; never alt text, a title or a description), or its Print button's PDF, a declared GeoGebra sketch, the footer or the always-carried list names it, or a file it carries in turn names it: a carried HTML, SVG or CSS file is read at the same places, transitively (`siteFiles.followed`, parsed by `hast-util-from-html`; JavaScript is never read), both readers reading an address by `siteFiles.resolve`. Past `followed.limits.files` the emitter writes `.plantoir-follow-limit` beside `public/` and stops the build, which `build_site.py` says in words; it never carries every file. `patch_quartz_build_done_marker` (marker `PLANTOIR-EMIT-DONE`) makes `build.ts` write `.plantoir-emit-done` after the first emit, for the preview's check. All ALWAYS and idempotent. Documentation 05, "A site carries only the files its published pages use (#901)". |
 | C2-35 | **A list shown from another page keeps its own indent (#1058)** | `quartz/styles/base.scss` | Quartz gives every bulleted list and checklist inside an embed `padding-left: 1rem` instead of the browser's 40 px. In stock Quartz that goes unnoticed, because an embed has a border and padding of its own; C1-9 takes those away, so the list alone sat 24 px too far left, once for each level, and its tick boxes hung outside the text. `patch_embedded_list_indent` turns that one value into `revert`, in place, on every build, so a section made before the change gets it without a full rebuild. Changed in place rather than appended to C1-9's block, which is written once and never read again. Measured on the task-box fixture in Chrome: the host's own box at 342.6 px and the embedded ones at 318.6 px before, all at 342.6 px after (`browser-checks/task_boxes.mjs`; `scripts/test_embeds_and_watcher.py`). |
-| C2-36 | **A teacher's own video at the size typed (#1081)** | `quartz/plugins/transformers/ofm.ts` | Quartz reads the size in `![[picture.png\|400]]` and ignores it in `![[clip.mp4\|400]]`, so a recording of a small window filled the page. `patch_video_embed_size` makes the video's branch read a size, on every build: `\|400` sets the width and the height follows from the video's shape; `\|400x300` sets both; no number, or words, leaves the full width, even words that end in a number (`\|Lesson 3`): a size counts only when it is all that follows a bar, where Quartz's expression for a picture takes any number at the end. The width is written as a style as well as an attribute, because Quartz's own `video { width: 100% }` beats the attribute, with `max-width: 100%` so it never passes the column. Only the `![[...]]` form: `![words](Media/clip.mp4)` is unchanged. Checked in the image by `scripts/check_video_rules_against_the_site.py` (`OWN_VIDEOS`) over the file as a build leaves it, and by `scripts/test_embeds_and_watcher.py`. |
+| C2-36 | **A teacher's own video at the size typed (#1081)** | `quartz/plugins/transformers/ofm.ts` | Quartz reads the size in `![[picture.png\|400]]` and ignores it in `![[clip.mp4\|400]]`, so a recording of a small window filled the page. `patch_video_embed_size` makes the video's branch read a size, on every build: `\|400` sets the width and the height follows from the video's shape; `\|400x300` sets both; no number, or words, leaves the full width, even words that end in a number (`\|Lesson 3`): a size counts only when it is all that follows a bar, where Quartz's expression for a picture takes any number at the end. The width is written as a style as well as an attribute, because Quartz's own `video { width: 100% }` beats the attribute, with `max-width: 100%` so it never passes the column. `![words\|400](Media/clip.mp4)` is read the same way (#1128): Quartz makes that picture a video in a step of its own, patched beside it. Measured on a built site (2026-12-23, Chrome for Testing 155 and WebKit 2359): both forms 400 px wide in a 1300 px window, and no wider than the column at 390 px. On a Retina display (device pixel ratio 2; Chromium 159 and WebKit 26.0, a real build) both are 400 points wide as well, and so is `![[picture.png\|400]]`; Media files are copied into the site byte for byte, so an 800-pixel picture at `\|400` is drawn with one screen pixel for each of its own. Checked in the image by `scripts/check_video_rules_against_the_site.py` (`OWN_VIDEOS`) over the file as a build leaves it, and by `scripts/test_embeds_and_watcher.py`. |
 | C2-37 | **The preview server's watcher reads Windows' paths (#703)** | `quartz/build.ts` | The watcher's three handlers read the path through `toPosixPath`, and a rebuild passes over a file that is gone again, whose reading ended the server. `patches/build.ts` carries it; `patch_quartz_watcher_paths` gives it to a section made before it did. No teacher reaches either today: see [A running preview does not follow edits](05-build-pipeline.md#a-running-preview-does-not-follow-edits-671). |
+| C2-38 | **A picture is never taken for a YouTube video (#940)** | `quartz/plugins/transformers/ofm.ts` | Quartz's YouTube step takes any picture whose address holds `v/` and then eleven characters for a video, so `![[Media/Dev/diagram.png]]` became an empty player. `patch_youtube_addresses` holds the step to YouTube's own addresses, on every build, by the test `videoRules.js` makes before it (`scripts/test_embeds_and_watcher.py` pins that the two are one expression). Checked in the image by `scripts/check_video_rules_against_the_site.py`. |
 
 #### Settings written inside a TypeScript string (#871)
 
@@ -1931,7 +1932,7 @@ never shows "isn't on this site yet" for ever because of it. So:
   opening line opens a list item followed by another container on that
   line), so it stays plain highlighted code and the fences after it are read
   alike;
-- the lazy line gives one runner on both sides (the site's body runs);
+- the lazy line gives one runner on both sides, and since #937 the same body;
 - and the SAFETY NET: the transformer leaves any runnable block whose
   engine the site does not carry as plain code and prints
   `plantoir: error: <page>.md: python block <n>: ` +
@@ -1956,15 +1957,16 @@ never shows "isn't on this site yet" for ever because of it. So:
 **Fuzzed** (review N2's generator, 2026-10-17): 856 random pages over 28
 placements (428 with Unicode separators, 428 ASCII), each read by
 `findRunners` over Quartz's parser and by `runner_fences`. 38 disagree, all
-in known groups: the build alone counts a fence indented four spaces at the
-top of a page or inside an HTML block (the site carries the engine for
-nothing); the site alone decodes a character reference in the info string
+in known groups: the build alone counted a fence indented four spaces at the
+top of a page or inside an HTML block (until #937, documentation/05 →
+"Finding fences"); the site alone decodes a character reference in the info string
 (`&#114;un`), keeps a fence inside `$$` as maths, rejects a backtick in a
 backtick fence's info string differently, and reads a few deeper
 quote-and-list nestings differently — each of those shows as plain code
 with the line above; and a lazy line that leaves a list fence open makes the
 build's reader carry on and count a block the site shows as code text (the
-fixes review's second fuzz, 1,284 pages, met it 3 times; bytes only)
+fixes review's second fuzz, 1,284 pages, met it 3 times; bytes only; until
+#937)
 (`knownLimits`). `blockAfterUnclosedFence` tells a teacher to close the open
 block with a line like the one that opened it, indented the same: a closer at
 column 0 under a list item or callout closes nothing on the site (measured
@@ -5573,13 +5575,20 @@ player from it, as before #692.
 
 ### T3. Addresses and players
 
-- **YouTube**: every address OFM's `ytLinkRegex` and `ytPlaylistLinkRegex`
-  read (copied into `videoRules.js` unchanged, so an address that played
-  before still plays), plus `youtube.com/shorts/<id>`. The player is
+- **YouTube**: every address at YouTube that OFM's `ytLinkRegex` and
+  `ytPlaylistLinkRegex` read (copied into `videoRules.js` unchanged, so an
+  address that played before still plays), plus `youtube.com/shorts/<id>` and
+  `youtube.com/live/<id>`. The expressions alone are not limited to YouTube:
+  they took `Media/Dev/diagram.png` (a `v/`, then eleven characters) for a
+  video, and the picture became an empty player. Since #940 the address must
+  be one of YouTube's own first (`YOUTUBE_ADDRESS`), with or without
+  `https://`, here and in OFM's own step (C2-38). The player is
   `https://www.youtube-nocookie.com/embed/<id>`, with `list=` and with
-  `start=<seconds>` from `t=90`, `t=1m30s` or `start=90`.
+  `start=<seconds>` from `t=90`, `t=1m30s` or `start=90`, and `end=`.
 - **Vimeo**: `vimeo.com/<id>`, `vimeo.com/<id>/<hash>` (unlisted),
-  `vimeo.com/channels/<name>/<id>`, `vimeo.com/groups/<name>/videos/<id>`
+  `vimeo.com/channels/<name>/<id>`, `vimeo.com/groups/<name>/videos/<id>`,
+  `vimeo.com/showcase/<sid>/video/<id>`, `vimeo.com/manage/videos/<id>` with
+  or without `/<hash>` (the owner's own browser after an upload; both #940),
   and `player.vimeo.com/video/<id>?h=<hash>`. The player is
   `https://player.vimeo.com/video/<id>?h=<hash>&dnt=1`: the hash FIRST,
   because Vimeo's help says every other parameter goes after it
@@ -5698,11 +5707,12 @@ YouTube player that was 650 px wide on a laptop is now 600 px.
 - A tap before a player loads (a card with the title and a Play button,
   about one agent-hour more): offered on #692 and not chosen.
 - Running after OFM and patching its player: the title is already gone.
-- Turning OFM's `enableYouTubeEmbed` off: an edit to every section's
-  settings that buys nothing over leaving it to find no picture.
+- Turning OFM's `enableYouTubeEmbed` off: an `<img>` typed as HTML with a
+  YouTube address gets its player from that step. It is held to YouTube's
+  own addresses instead (C2-38).
 - A per-video width: the size is ruled; `|400` is dropped from the title.
 - Vimeo's `title=0&byline=0&portrait=0`: the video's owner sets them.
-- A Vimeo showcase player: its embed address could not be verified.
+- A player for a whole Vimeo showcase: its embed address could not be verified.
 - Google Drive, Loom and Stream: each has its own sharing pitfalls; later,
   if asked.
 - A Python scan for `notAVideo` feeding the Problems tab: no Python reads
@@ -5720,18 +5730,7 @@ YouTube player that was 650 px wide on a laptop is now 600 px.
   add-on Simple Vimeo.
 - A video its owner limited to specific domains plays only on the domains
   listed.
-- The YouTube rule is Quartz's own `ytLinkRegex`, copied unchanged, and it
-  is not limited to YouTube's addresses. A picture whose path has a folder
-  ending in `v` and an 11-character file name (`Media/Dev/diagram.png`, as
-  `![](...)` or `![[...]]`) becomes a player for a video that does not
-  exist (measured 2026-11-13). OFM did the same before #692, to
-  youtube.com, and would still do it after PlantoirVideo; a follow-up.
-- Three addresses still show a broken picture, as before #692:
-  `youtube.com/live/<id>` (what Share gives for a live stream or premiere;
-  no player and no note), `vimeo.com/showcase/<sid>/video/<id>` (one video
-  in a showcase; the note), and `vimeo.com/manage/videos/<id>` (the address
-  in the owner's browser after an upload; the note). A YouTube player
-  address's `end=` and a playlist's `index=` are dropped. A follow-up.
+- A playlist's `index=` is dropped.
 - Not measured here: whether nocookie playlists play, and whether YouTube
   refuses a player sent no referrer. Vimeo answers 404 for a video that
   does not exist (above). The deployed `embeds` row reads each frame's own

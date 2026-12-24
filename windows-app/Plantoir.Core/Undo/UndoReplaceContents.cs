@@ -371,6 +371,28 @@ internal static class UndoReplaceContents
     // ---- Recovery ---------------------------------------------------------------------
 
     /// <summary>
+    /// The first place a step names in a course that a settle of this program
+    /// is working on at this moment (#1082), or null: that course may be half
+    /// moved, so the step must not be judged by it yet. Every op's places are
+    /// asked, not only a restore's: a page the step made is as easily in the
+    /// half that is out.
+    /// </summary>
+    internal static string? PlaceBeingSettledHere(UndoStep step, string root)
+    {
+        string courses = Path.Combine(root, "courses");
+        foreach (UndoOp op in step.Ops)
+        {
+            foreach (string place in op.PathsNamed)
+            {
+                string[] parts = place.Split('/');
+                if (parts.Length < 2 || !string.Equals(parts[0], "courses", StringComparison.OrdinalIgnoreCase)) continue;
+                if (RestoreSettle.IsBeingSettledHere(courses, parts[1])) return place;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Settles every unfinished restore of each course a replaceContents of
     /// <paramref name="step"/> names, by <see cref="RestoreSettle"/> alone,
     /// before the step is judged (the mac's <c>settleTheCourses</c>). Run

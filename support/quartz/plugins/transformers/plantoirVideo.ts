@@ -27,9 +27,9 @@
 // in a preview).
 //
 // Rejected (#692 plan 3.2): running after OFM and patching its player (the
-// title is already gone); turning OFM's enableYouTubeEmbed off (an edit to
-// every section's settings that buys nothing over leaving it to find
-// nothing); a per-video width (the size is ruled); Vimeo's title, byline and
+// title is already gone); turning OFM's enableYouTubeEmbed off (an <img>
+// typed as HTML gets its player from it; it is held to YouTube's own
+// addresses instead, build_site.patch_youtube_addresses, #940); a per-video width (the size is ruled); Vimeo's title, byline and
 // portrait switches (the video's owner sets them); a tap before the player
 // loads (offered on #692 and not chosen).
 

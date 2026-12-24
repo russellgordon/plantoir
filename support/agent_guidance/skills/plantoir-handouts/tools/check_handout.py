@@ -936,7 +936,8 @@ def check_files(source, text, problems):
     if shutil.which("pdfinfo"):
         for suffix, pdf in pdfs.items():
             try:
-                output = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, timeout=30).stdout
+                output = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True,
+                                        encoding="utf-8", errors="replace", timeout=30).stdout
             except (OSError, subprocess.SubprocessError):
                 continue
             size = re.search(r"Page size:\s+([\d.]+) x ([\d.]+)", output)
@@ -1433,6 +1434,10 @@ def self_test():
 
 
 def main(arguments):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
     if "--self-test" in arguments:
         return self_test()
     config = None

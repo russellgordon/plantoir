@@ -576,6 +576,79 @@ public sealed class RestoreSettleTests : IDisposable
     }
 
     /// <summary>
+    /// #1082: a claim this very program left behind (giving it back failed),
+    /// with nothing here working on it now, is taken over at the next
+    /// reading, not only once Plantoir has been closed.
+    /// </summary>
+    [Fact]
+    public void AClaimThisProgramLeftBehindIsTakenOver()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.Swapping(movesMade: 2);
+        Fixture.ClaimAs(staging, Environment.ProcessId, WorkLease.LeaseBody(withStart: true));
+        Assert.Equal(RestoreSettle.Unsettled.LeftOver, RestoreSettle.UnsettledRecord(fixture.Courses, Code, ownStaging: null));
+
+        var settled = RestoreSettle.Settle(fixture.Courses);
+
+        Assert.Single(settled);
+        Assert.Equal(asItWas, fixture.CourseNow());
+        Assert.False(Directory.Exists(staging));
+    }
+
+    /// <summary>#1082: the same for a folder with no record, claimed by renaming it to this program's own <c>.settling-&lt;pid&gt;-</c> name.</summary>
+    [Fact]
+    public void AFolderClaimThisProgramLeftBehindIsTakenOver()
+    {
+        var fixture = new Fixture(_root);
+        string staging = fixture.Unrecorded(TimeSpan.FromDays(2));
+        string claimed = Path.Combine(Path.GetDirectoryName(staging)!,
+            RestoreSettle.SettlingFolderPrefix + Environment.ProcessId + "-" + Path.GetFileName(staging));
+        Directory.Move(staging, claimed);
+
+        var settled = RestoreSettle.Settle(fixture.Courses);
+
+        Assert.Single(settled);
+        Assert.False(Directory.Exists(claimed));
+        Assert.True(File.Exists(Path.Combine(fixture.WorkingFolder, settled[0].KeptAt!, RestoreSwap.AsideName, "section2", "page.md")));
+    }
+
+    /// <summary>
+    /// #1082: while one settle of this program is working on a course, another
+    /// reading leaves its record alone, and the course's restore reads as
+    /// under way. The first settle waits, on an event, inside its claim.
+    /// </summary>
+    [Fact]
+    public void ASecondSettleInTheSameProgramLeavesTheRecordAlone()
+    {
+        var fixture = new Fixture(_root);
+        var asItWas = fixture.CourseNow();
+        string staging = fixture.Swapping(movesMade: 2);
+        var halfMoved = fixture.CourseNow();
+        using var inside = new ManualResetEventSlim(false);
+        using var goOn = new ManualResetEventSlim(false);
+        List<RestoreSettle.Settled>? first = null;
+        var seams = new RestoreSettle.Seams { JustAfterTheClaim = _ => { inside.Set(); goOn.Wait(TimeSpan.FromSeconds(60)); } };
+        var settling = new Thread(() => first = RestoreSettle.Settle(fixture.Courses, DateTime.UtcNow, seams));
+        settling.Start();
+        try
+        {
+            Assert.True(inside.Wait(TimeSpan.FromSeconds(60)));
+            Assert.Equal(RestoreSettle.Unsettled.UnderWay, RestoreSettle.UnsettledRecord(fixture.Courses, Code, ownStaging: null));
+            Assert.Empty(RestoreSettle.Settle(fixture.Courses, Code));
+            Assert.Equal(halfMoved, fixture.CourseNow());
+        }
+        finally
+        {
+            goOn.Set();
+            settling.Join();
+        }
+        Assert.Single(first!);
+        Assert.Equal(asItWas, fixture.CourseNow());
+        Assert.False(Directory.Exists(staging));
+    }
+
+    /// <summary>
     /// Two passes over the same folder, started together on two threads by a
     /// barrier, as one process: exactly one takes the claim and acts. The
     /// first to hold a claim waits there, on an event, until the other pass

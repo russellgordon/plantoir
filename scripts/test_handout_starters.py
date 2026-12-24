@@ -27,6 +27,7 @@ Stdlib only. The compile cases skip, saying so, without tectonic or
 Poppler; Windows' PythonToolchainTests discovers this file.
 """
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -59,9 +60,14 @@ def starter_preamble():
     return text[text.index("\\documentclass"):text.index("\n\\begin{document}") + 1]
 
 
+def run_text(command, **options):
+    """A tool's output as text. Every tool here writes UTF-8, whatever this
+    computer's own encoding is (cp1252 on Windows, #910)."""
+    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", **options)
+
+
 def run_checker(*arguments):
-    return subprocess.run([sys.executable, "-B", str(CHECKER)] + [str(argument) for argument in arguments],
-                          capture_output=True, text=True, timeout=120)
+    return run_text([sys.executable, "-B", str(CHECKER)] + [str(argument) for argument in arguments], timeout=120)
 
 
 def fill_in(text):
@@ -72,13 +78,17 @@ def fill_in(text):
 
 
 def compile_tex(folder, name):
-    result = subprocess.run(["tectonic", name], cwd=folder, capture_output=True, text=True, timeout=600)
+    result = run_text(["tectonic", name], cwd=folder, timeout=600)
     return result.returncode, result.stdout + result.stderr
 
 
 def pdf_text(path):
-    return subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True,
-                          timeout=60).stdout
+    """The words on a PDF. Raises when they could not be read, so two copies
+    that both failed are never found equal (#910)."""
+    result = run_text(["pdftotext", "-layout", str(path), "-"], timeout=60)
+    if result.returncode != 0 or not result.stdout:
+        raise AssertionError("pdftotext read nothing from " + str(path) + ": " + str(result.stderr))
+    return result.stdout
 
 
 class TheContractNamesWhatShips(unittest.TestCase):
@@ -128,7 +138,81 @@ class TheContractNamesWhatShips(unittest.TestCase):
             self.assertNotIn("School Name", text, path.name)
 
 
+    def test_no_shipped_working_runs_along_one_line(self):
+        """#859 (the owner's ruling of 2026-12-18): one step per line. A piece of maths with two equals
+        signs on one line of the source is a working run along the line; an assistant imitates it."""
+        for path in list((SKILL / "starters").glob("*.tex")) + list((SKILL / "patterns").glob("*.tex")):
+            text = path.read_text(encoding="utf-8")
+            if "\n\\begin{document}" not in text:
+                continue   # a two-line wrapper
+            body = text[text.index("\n\\begin{document}"):]
+            for number, line in enumerate(body.splitlines(), start=1):
+                if line.lstrip().startswith("%"):
+                    continue
+                for formula in re.findall(r"(?<!\\)\$([^$]*)\$|\\\[(.*?)\\\]", line):
+                    written = formula[0] or formula[1]
+                    self.assertLess(written.count("="), 2, path.name + " line " + str(number) + ": " + line)
+        quiz = (SKILL / "starters" / "Quiz.tex").read_text(encoding="utf-8")
+        for line in quiz.splitlines():
+            if "\\work{" in line and not line.startswith(("%", "\\newcommand")):
+                self.assertNotIn("\\qquad", line, "Quiz.tex sets two steps side by side: " + line)
+
+    def test_no_skill_shows_working_along_one_line(self):
+        """The same ruling, in what the skills' own text shows. Anywhere: one formula with two equals signs.
+        In an example (a fenced block): also two equations on one line joined by "so", "then" and the like."""
+        for path in sorted(SKILLS.rglob("*.md")):
+            fenced = False
+            display = False
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                where = path.parent.name + " line " + str(number) + ": " + line
+                bare = line.strip().lstrip("> ").strip()
+                if bare.startswith("```"):
+                    fenced = not fenced
+                    continue
+                if bare == "$$":
+                    display = not display
+                    continue
+                if display:
+                    self.assertLess(line.count("="), 2, where)
+                formulas = re.findall(r"(?<!\\)\$([^$]*)\$", line)
+                equations = 0
+                for formula in formulas:
+                    self.assertLess(formula.count("="), 2, where)
+                    if "=" in formula:
+                        equations += 1
+                if fenced and equations > 1:
+                    self.assertNotRegex(line, r"\b(so|then|gives|therefore|thus|hence)\b", where)
+
+    def test_the_three_tints_are_the_same_everywhere(self):
+        """The skill's hex values, the page example's and every file that defines the tints."""
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        page = (SKILLS / "plantoir-page-authoring" / "SKILL.md").read_text(encoding="utf-8")
+        values = {}
+        for name in ("squaredtint", "firsttint", "constanttint"):
+            stated = re.findall(r"`" + name + r"`,\s+`(#[0-9A-F]{6})`", skill)
+            self.assertEqual(len(stated), 1, name + " is given one value in the skill")
+            values[name] = stated[0]
+            for file in ("starters/Handout.tex", "starters/Quiz.tex", "patterns/worked_examples.tex",
+                         "patterns/graphs.tex"):
+                source = (SKILL / file).read_text(encoding="utf-8")
+                defined = re.search(r"\\definecolor\{" + name + r"\}\{RGB\}\{(\d+),(\d+),(\d+)\}", source)
+                self.assertIsNotNone(defined, file + " must define " + name)
+                self.assertEqual("#%02X%02X%02X" % tuple(int(part) for part in defined.groups()), values[name],
+                                 file + " " + name)
+        for used in re.findall(r"\\colorbox\{(#[0-9A-Fa-f]{6})\}", page):
+            self.assertIn(used, values.values(), "plantoir-page-authoring")
+
+
 class TheCheckerChecksItself(unittest.TestCase):
+
+    def test_the_checker_names_a_file_in_any_language(self):
+        """On Windows a pipe is cp1252 unless the checker says otherwise: a name
+        outside it stopped the checker with an error (#910)."""
+        environment = dict(os.environ, PYTHONUTF8="0", PYTHONIOENCODING="cp1252")
+        result = subprocess.run([sys.executable, "-B", str(CHECKER), "Équations 数学.tex"],
+                                capture_output=True, env=environment, timeout=120)
+        self.assertIn("check_handout: no file Équations 数学.tex", result.stdout.decode("utf-8"),
+                      result.stderr.decode("utf-8", "replace"))
 
     def test_self_test(self):
         result = run_checker("--self-test")
@@ -166,11 +250,22 @@ class EveryStarterAndPatternCompilesAndPasses(unittest.TestCase):
         for name in self.outputs:
             self.assertTrue((self.folder / (name[:-4] + ".pdf")).exists(), name)
 
+    def test_words_that_could_not_be_read_are_a_failure(self):
+        with self.assertRaises(AssertionError):
+            pdf_text(self.folder / "Not There.pdf")
+
+    def test_the_checker_never_reads_a_tool_in_the_computers_own_encoding(self):
+        """`-X warn_default_encoding` warns on any computer where Windows would
+        read a tool's UTF-8 as cp1252 (#910); here the warning is an error."""
+        result = run_text([sys.executable, "-B", "-X", "warn_default_encoding", "-W", "error::EncodingWarning",
+                           str(CHECKER), str(self.folder / "Handout.tex")], timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_letter_paper_in_latin_modern(self):
         for pdf in sorted(self.folder.glob("*.pdf")):
-            info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout
+            info = run_text(["pdfinfo", str(pdf)]).stdout
             self.assertRegex(info, r"Page size:\s+612 x 792", pdf.name)
-            fonts = subprocess.run(["pdffonts", str(pdf)], capture_output=True, text=True).stdout
+            fonts = run_text(["pdffonts", str(pdf)]).stdout
             self.assertIn("LMRoman", fonts, pdf.name)
 
     def test_the_student_copy_holds_no_answer_and_the_key_holds_them(self):

@@ -18,8 +18,8 @@ import XCTest
 /// **Order, never a delay.** The app under test is a separate process that
 /// writes into both folders (the trail, the website builder it mirrors into
 /// the working folder) until it ends. So when a test finishes, every copy of
-/// the app it launched is quit first, and only when XCTest reports it
-/// `.notRunning` are that test's folders removed. If the app will not
+/// the app it launched is quit first, and only when its process has
+/// exited are that test's folders removed. If the app will not
 /// quit, its folders are left where they are, and the run says so on the
 /// console, rather than being removed out from under a running app.
 ///
@@ -62,7 +62,7 @@ final class UITestFolders: NSObject, XCTestObservation, Sendable {
     static let preferencesPrefix: String = "plantoir-state-preferences-"
 
     /// How long a launched app is given to end once asked. A ceiling on a
-    /// wait for a state XCTest reports, not a pause: the wait ends the
+    /// wait for its process to exit, not a pause: the wait ends the
     /// moment the app has gone.
     static let quitTimeout: TimeInterval = 30
 
@@ -254,32 +254,44 @@ final class UITestFolders: NSObject, XCTestObservation, Sendable {
         let applications: [XCUIApplication] = taken.applications
         let folders: [URL] = taken.folders
 
-        var everyAppHasGone: Bool = true
-        for application in applications {
-            if application.state != .notRunning {
-                application.terminate()
-            }
-            if application.wait(for: .notRunning, timeout: UITestFolders.quitTimeout) == false {
-                everyAppHasGone = false
-            }
-        }
-        if everyAppHasGone == false {
-            var paths: [String] = []
-            for folderURL in folders {
-                paths.append(folderURL.path)
-            }
-            print("UITestFolders left \(folders.count) folder(s) because the app under test did not quit: \(paths)")
-            return
-        }
-        // Then what the app started and a terminate() left running (a model
-        // server, a stub launcher), found by this test's own folders in its
-        // arguments, never by name (`LaunchProcesses`).
         var launchFolderPaths: [String] = []
         for folderURL in folders {
             if UITestFolders.isPreferencesFolderName(folderURL) == false {
                 launchFolderPaths.append(folderURL.path)
             }
         }
+        // Quit only while a copy that names this test's own folders is
+        // running. If it has already gone, XCTest's proxy may be reporting a
+        // copy somebody else opened from the same build, and `terminate()`
+        // would end that one (#985).
+        // Asked again before each proxy, because the one before it may have
+        // been this test's last copy.
+        let ownCopies: [Int32] = LaunchProcesses.copiesOfPlantoir(naming: launchFolderPaths)
+        for application in applications {
+            if LaunchProcesses.copiesOfPlantoir(naming: launchFolderPaths).isEmpty {
+                break
+            }
+            if application.state != .notRunning {
+                application.terminate()
+            }
+        }
+        // The process's own exit, not the proxy's state, for the same reason.
+        let deadline: Date = Date().addingTimeInterval(UITestFolders.quitTimeout)
+        let ownCopiesHaveExited: Bool = LaunchProcesses.waitForExit(of: ownCopies, until: deadline).isEmpty
+        // Processes that could not be read are not an app that has gone: the
+        // folders are left. A test that launched nothing has no app to wait for.
+        let everyAppHasGone: Bool = ownCopiesHaveExited && (applications.isEmpty || LaunchProcesses.canBeRead())
+        if everyAppHasGone == false {
+            var paths: [String] = []
+            for folderURL in folders {
+                paths.append(folderURL.path)
+            }
+            print("UITestFolders left \(folders.count) folder(s) because the app under test did not quit, or whether it had could not be read: \(paths)")
+            return
+        }
+        // Then what the app started and a terminate() left running (a model
+        // server, a stub launcher), found by this test's own folders in its
+        // arguments, never by name (`LaunchProcesses`).
         let endedCount: Int = LaunchProcesses.end(processesNaming: launchFolderPaths)
         if endedCount > 0 {
             print("UITestFolders ended \(endedCount) process(es) the app under test had started.")

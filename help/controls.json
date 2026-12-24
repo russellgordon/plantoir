@@ -984,6 +984,13 @@
    },
    "windows": null
   },
+  "newCourseSheetUseGroveSpecificTerminology": {
+   "label": "Use Grove-specific terminology",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Models/WizardWording.swift"
+   },
+   "windows": null
+  },
   "newCourseSheetFoldersAndFiles": {
    "label": "Folders and files",
    "mac": {

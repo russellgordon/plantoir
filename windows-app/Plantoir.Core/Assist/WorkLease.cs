@@ -113,7 +113,7 @@ public static class WorkLease
                     return;
                 }
                 HoldersOfEachFile.Remove(_path);
-                try { File.Delete(_path); } catch { }
+                LeaseFiles.Remove(_path);
             }
         }
     }
@@ -139,8 +139,8 @@ public static class WorkLease
                 try
                 {
                     System.IO.Directory.CreateDirectory(Directory(workspacePath));
-                    File.WriteAllText(path,
-                        $"{Environment.ProcessId}\n{Process.GetCurrentProcess().ProcessName}\n{moment}\n");
+                    LeaseFiles.Write(path, () => File.WriteAllText(path,
+                        $"{Environment.ProcessId}\n{Process.GetCurrentProcess().ProcessName}\n{moment}\n"));
                 }
                 catch { /* an unwritable folder must not stop the work itself */ }
             }
@@ -361,7 +361,7 @@ public static class WorkLease
             string kind = parts[^3];
 
             string body;
-            try { body = File.ReadAllText(file); }
+            try { body = LeaseFiles.Read(file); }
             catch { continue; }
             var (name, start) = ReadBody(body);
             string[] lines = body.Replace("\r", "").Split('\n');

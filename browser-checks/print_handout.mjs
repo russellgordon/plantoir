@@ -49,6 +49,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnBrowser } from "./lib/own_processes.mjs"
+import { realPointer } from "./lib/real_press.mjs"
 
 const [chromePath, pageUrl, plainUrl, tooTallUrl] = process.argv.slice(2)
 if (!chromePath || !pageUrl) {
@@ -341,7 +342,7 @@ async function connect(chunk) {
     writeFileSync(file, Buffer.from(pdf.data, "base64"))
   }
 
-  socket.onopen = async () => {
+  const everyStep = async () => {
     await send("Emulation.setEmulatedMedia", light)
     await send("Page.enable")
     await send("Page.addScriptToEvaluateOnNewDocument", { source: PROBE })
@@ -412,29 +413,24 @@ async function connect(chunk) {
       if (await evaluate("document.readyState === 'complete' && !!document.querySelector('.plantoir-print-button')")) break
     }
     await pause(500)
+    // Print, a paper and a way of printing, each by a real pointer (#761).
+    const pointer = realPointer({ send, evaluate })
     const menu = JSON.parse(await evaluate(`(() => {
       const box = document.querySelector(".plantoir-print")
       const order = Array.from(box.querySelectorAll(".plantoir-print-menu input, .plantoir-print-menu button")).map((element) => element.value || element.dataset.mode)
-      const shownBefore = box.querySelector("details").open
-      box.querySelector("summary").click()
-      return JSON.stringify({ order, shownBefore, shownAfter: box.querySelector("details").open })
+      return JSON.stringify({ order, shownBefore: box.querySelector("details").open })
     })()`))
+    await pointer.press("document.querySelector('.plantoir-print summary')", "Print")
+    menu.shownAfter = await evaluate("document.querySelector('.plantoir-print details').open")
     await pause(1500)
     const printedOnOpen = await evaluate("!!window.__plantoirPrinted")
     // The sentence for Safari's print window shows under the papers only
     // while Landscape is chosen, before that window opens (fix review S2).
     const noteShown = async () => evaluate("(() => { const n = document.querySelector('.plantoir-print-paper-note'); return !!n && n.getBoundingClientRect().height > 0 })()")
     const noteWithPortrait = await noteShown()
-    await evaluate("(() => { const l = document.querySelector('.plantoir-print input[value=\"landscape\"]'); l.checked = true; l.dispatchEvent(new Event('change', { bubbles: true })); return true })()")
+    await pointer.press("document.querySelector('.plantoir-print input[value=\"landscape\"]')", "Landscape")
     const noteWithLandscape = await noteShown()
-    await evaluate(`(() => {
-      const box = document.querySelector(".plantoir-print")
-      const landscape = box.querySelector('input[value="landscape"]')
-      landscape.checked = true
-      landscape.dispatchEvent(new Event("change", { bubbles: true }))
-      box.querySelector('button[data-mode="questionsOnly"]').click()
-      return true
-    })()`)
+    await pointer.press("document.querySelector('.plantoir-print button[data-mode=\"questionsOnly\"]')", "Questions only")
     const chosen = await waitForPrint()
     await open(pageUrl)
     await pause(2500)
@@ -524,4 +520,6 @@ async function connect(chunk) {
     const good = problems.length === 0
     finish(good ? 0 : 1, (good ? "OK: " : "FAIL: " + problems.slice(0, 40).join("\n  ") + "\n") + JSON.stringify(report))
   }
+  // A press no pointer could make, or any other error, ends in a FAIL line.
+  socket.onopen = () => everyStep().catch((error) => finish(1, "FAIL: " + (error?.stack ?? error)))
 }
