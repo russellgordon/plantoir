@@ -2982,13 +2982,7 @@ public sealed partial class SidebarPane : UserControl
         AutomationProperties.SetAutomationId(codeBox, "renameField");
         codeBox.SelectAll();
 
-        var warning = new TextBlock
-        {
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 12,
-            Visibility = Visibility.Collapsed,
-        };
+        var entry = new RefusedEntry(codeBox, "renameCourseProblem");
 
         var content = new StackPanel
         {
@@ -3000,8 +2994,7 @@ public sealed partial class SidebarPane : UserControl
                     Text = $"Choose a new course code for {course.Code}. Letters, numbers, spaces and dashes up to 12 characters are allowed.",
                     TextWrapping = TextWrapping.Wrap,
                 },
-                codeBox,
-                warning,
+                entry,
             },
         };
 
@@ -3018,8 +3011,7 @@ public sealed partial class SidebarPane : UserControl
         {
             string typed = codeBox.Text;
             var (problem, _) = CourseCodeValidator.Validate(typed, Workspace.Courses.Select(c => c.Code), course.Code);
-            warning.Text = problem ?? "";
-            warning.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+            entry.Show(problem);
             DialogButtons.EnablePrimary(dialog, problem is null && CourseCodeValidator.Normalize(typed).Length > 0);
         }
 

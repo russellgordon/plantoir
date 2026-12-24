@@ -143,6 +143,16 @@ class Course: Identifiable {
 
     // MARK: - Functions
 
+    /// Whether both are read from one settings file: the same course, read
+    /// again, and not another working folder's course with the same code.
+    func hasTheSameSettingsFile(as other: Course) -> Bool {
+        if self === other {
+            return true
+        }
+        return FolderIdentity.canonicalPath(configFileURL.standardizedFileURL.path)
+            == FolderIdentity.canonicalPath(other.configFileURL.standardizedFileURL.path)
+    }
+
     /// This course as its settings file says it is RIGHT NOW (#335) — a new
     /// `Course` with the same code and folder, read from `course_config.json`.
     ///

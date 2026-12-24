@@ -130,6 +130,11 @@ public sealed class CourseSettingsShapesTests : IDisposable
         Assert.Equal(wording["localeLabel"]!.ToString(), CourseSettingsWording.LocaleLabel);
         Assert.Equal(wording["localeCaption"]!.ToString(), CourseSettingsWording.LocaleCaption);
         Assert.Equal(wording["colourSchemeNoneChosen"]!.ToString(), CourseSettingsWording.ColourSchemeNoneChosen);
+        // #595
+        Assert.Equal(wording["myProgressHeader"]!.ToString(), CourseSettingsWording.MyProgressHeader);
+        Assert.Equal(wording["myProgressInclude"]!.ToString(), CourseSettingsWording.MyProgressInclude);
+        Assert.Equal(wording["myProgressHeadingsLabel"]!.ToString(), CourseSettingsWording.MyProgressHeadingsLabel);
+        Assert.Equal(wording["myProgressHeadingRepeated"]!.ToString(), CourseSettingsWording.MyProgressHeadingRepeatedTemplate);
     }
 
     /// <summary>

@@ -235,9 +235,17 @@ public class CourseSettingsAutosaveUiTests
         Assert.Equal(deploys, app.Find("deployButton", "Deploy").IsEnabled);
     }
 
-    /// <summary>#986 d: a domain that cannot be an address is anything while it is typed, and goes back when the field is left, the file untouched.</summary>
+    /// <summary>The sentence under a refused domain's box, which is there exactly while the box is marked (#1154).</summary>
+    private static void IsMarked(DrivenApp app, string field, bool marked, string when)
+    {
+        Assert.True(Retry.WhileFalse(() => (app.FindOrNull(field + "-problem", TimeSpan.Zero)?.Name ?? "") == (marked ? CourseSettingsWording.CustomDomainNotPossible : ""), Patience).Result,
+                    $"{when}, the sentence under {field} is \"{app.FindOrNull(field + "-problem", TimeSpan.Zero)?.Name}\"");
+        Assert.Equal(marked ? CourseSettingsWording.CustomDomainNotPossible : "", app.Find(field, field).Properties.HelpText.ValueOrDefault ?? "");
+    }
+
+    /// <summary>#986 d, #1154: a domain that cannot be an address is anything while it is typed; when the field is left it stays there, marked, the file untouched.</summary>
     [UiFact]
-    public void ADomainThatCannotBeAnAddressGoesBackWhenTheFieldIsLeft()
+    public void ADomainThatCannotBeAnAddressStaysMarkedWhenTheFieldIsLeft()
     {
         const string field = "customDomainField-section1-netlify";
         using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
@@ -248,18 +256,22 @@ public class CourseSettingsAutosaveUiTests
 
         TypeIn(app, field, "nowhere");
         Keyboard.Type(VirtualKeyShort.TAB);
-        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "", Patience).Result, "the first domain typed did not go away");
+        IsMarked(app, field, true, "once it is left");
+        Assert.Equal("nowhere", Shown(app, field));
         Assert.Equal(opened, Bytes(path));
 
         TypeIn(app, field, "HTTPS://cs.school.ca/");
         Keyboard.Type(VirtualKeyShort.RETURN);   // the field keeps the keyboard, and shows what was kept
         Assert.True(Retry.WhileFalse(() => Bytes(path).Contains("\"cs.school.ca\""), Patience).Result, "the good domain was not written");
         Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, $"after Return the box still reads \"{Shown(app, field)}\"");
+        IsMarked(app, field, false, "with a good one");
         string good = Bytes(path);
 
+        // A space marks at once; the setting goes back, the box does not.
         TypeIn(app, field, "cs school.ca");
+        IsMarked(app, field, true, "with a space typed");
         Keyboard.Type(VirtualKeyShort.RETURN);
-        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, "the last good domain did not come back");
+        Assert.Equal("cs school.ca", Shown(app, field));
         Assert.Equal(good, Bytes(path));
         Assert.Null(app.OpenDialog());
     }
@@ -284,11 +296,13 @@ public class CourseSettingsAutosaveUiTests
         app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
         app.BringToFront();
         Assert.Equal("nowhere", Shown(app, field));   // nothing typed is taken away (#986 c)
+        IsMarked(app, field, false, "back in front");
         Assert.Equal(good, Bytes(path));
         DateTime writtenLast = File.GetLastWriteTimeUtc(path);
         Assert.True(Retry.WhileFalse(() => app.Find(field, field).Properties.HasKeyboardFocus.ValueOrDefault, Patience).Result, "the field lost the keyboard");
         Keyboard.Type(VirtualKeyShort.RETURN);
-        Assert.True(Retry.WhileFalse(() => Shown(app, field) == "cs.school.ca", Patience).Result, "Enter did not put the good domain back");
+        IsMarked(app, field, true, "after Enter");
+        Assert.Equal("nowhere", Shown(app, field));
         Assert.Equal(writtenLast, File.GetLastWriteTimeUtc(path));
 
         // The page goes.

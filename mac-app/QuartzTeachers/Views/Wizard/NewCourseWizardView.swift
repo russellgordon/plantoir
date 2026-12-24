@@ -1191,17 +1191,17 @@ struct NewCourseWizardView: View {
                                     highlightedCourseCode = nil
                                 }
                             },
+                            problem: courseCodeProblem,
                             onMoveHighlight: moveCourseCodeHighlight,
                             onCommitHighlight: commitCourseCodeHighlight
                         )
                     }
                     if let problem = courseCodeProblem {
-                        // The stopping red every problem that holds the
-                        // form back wears (#994) — a duplicate code is the usual reason a
+                        // Under the marked box (#1154) — a duplicate code is the usual reason a
                         // filled-in form still won't submit, so it must
                         // never be a mystery.
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            StatusColour.blocking.sentence(problem)
+                            RefusedEntry.sentence(problem)
                                 .font(.caption)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("courseCodeWarning")
@@ -1324,10 +1324,10 @@ struct NewCourseWizardView: View {
                                 .accessibilityLabel(Text("Timetable section numbers"))
                                 .accessibilityIdentifier("wizardSectionNumbersField")
                                 .borderedTextField()
+                                .refusedEntry(sectionNumbersProblem)
                         }
                         if let problem = sectionNumbersProblem {
-                            // It holds the form back, so the stopping red (#994).
-                            StatusColour.blocking.sentence(problem)
+                            RefusedEntry.sentence(problem)
                                 .font(.caption)
                                 .accessibilityIdentifier("sectionNumbersWarning")
                         } else {
@@ -1531,13 +1531,16 @@ struct NewCourseWizardView: View {
                             }
                         ))
                         .borderedTextField()
+                        .refusedEntry(NewCourseWizardView.clubClassFolderProblem(
+                            classFolderName, perSectionFolders: perSectionFolders
+                        ))
                         .accessibilityLabel(Text(WizardWording.clubClassFolderLabel))
                         .accessibilityIdentifier("clubClassFolderField")
                     }
                     if let problem = NewCourseWizardView.clubClassFolderProblem(
                         classFolderName, perSectionFolders: perSectionFolders
                     ) {
-                        StatusColour.blocking.sentence(problem)
+                        RefusedEntry.sentence(problem)
                             .font(.caption)
                             .accessibilityIdentifier("clubClassFolderProblem")
                     }
@@ -1550,11 +1553,12 @@ struct NewCourseWizardView: View {
                     LabeledContent(WizardWording.clubPageWordLabel) {
                         TextField("", text: $unitWord)
                             .borderedTextField()
+                            .refusedEntry(ClassPageTerm.problem(with: unitWord))
                             .accessibilityLabel(Text(WizardWording.clubPageWordLabel))
                             .accessibilityIdentifier("unitWordField")
                     }
                     if let problem = ClassPageTerm.problem(with: unitWord) {
-                        StatusColour.blocking.sentence(problem)
+                        RefusedEntry.sentence(problem)
                             .font(.caption)
                             .accessibilityIdentifier("unitWordProblem")
                     } else {
@@ -1573,11 +1577,12 @@ struct NewCourseWizardView: View {
                 LabeledContent(UnitWordRenameWording.fieldLabel) {
                     TextField("", text: $unitWord, prompt: Text(ClassPageTerm.standard))
                         .borderedTextField()
+                        .refusedEntry(ClassPageTerm.problem(with: unitWord))
                         .accessibilityLabel(Text(UnitWordRenameWording.fieldLabel))
                         .accessibilityIdentifier("unitWordField")
                 }
                 if let problem = ClassPageTerm.problem(with: unitWord) {
-                    StatusColour.blocking.sentence(problem)
+                    RefusedEntry.sentence(problem)
                         .font(.caption)
                         .accessibilityIdentifier("unitWordProblem")
                 } else {

@@ -1061,11 +1061,12 @@ class CourseConfiguration {
     /// Whether this course gets the My Progress page (#545), read for the
     /// first section the way the build reads it for each one: a boolean, or
     /// a per-section map (`sections`, then `section<N>`, then `default`);
-    /// absent, or a map that says nothing, is on. Read-only until #595 gives
-    /// it a switch in Course Settings — the build honours it when present.
+    /// absent, or a map that says nothing, is on. Course Settings' switch
+    /// (#595) writes one boolean, which replaces a map.
     /// `contracts/shared-rules.json` → `myProgress.config`.
     var includesMyProgress: Bool {
-        return includesMyProgress(inSection: 1)
+        get { return includesMyProgress(inSection: 1) }
+        set { values["include_my_progress"] = newValue }
     }
 
     /// The same, for one section (`build_site.resolve_include_my_progress`,
@@ -1118,21 +1119,24 @@ class CourseConfiguration {
     /// blank — it replaces the defaults — and an empty list otherwise, which
     /// means the build's three defaults
     /// (`contracts/shared-rules.json` → `myProgress.headings.defaults`).
-    /// Read-only until #595's list in Course Settings.
+    /// Course Settings' list writes the teacher's own rows (#595).
     var successCriteriaHeadings: [String] {
-        guard let stored = storedValue(forKey: "success_criteria_headings") as? [Any] else {
-            return []
-        }
-        var headings: [String] = []
-        for entry in stored {
-            guard let heading = entry as? String else {
-                continue
+        get {
+            guard let stored = storedValue(forKey: "success_criteria_headings") as? [Any] else {
+                return []
             }
-            if !heading.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                headings.append(heading)
+            var headings: [String] = []
+            for entry in stored {
+                guard let heading = entry as? String else {
+                    continue
+                }
+                if !heading.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    headings.append(heading)
+                }
             }
+            return headings
         }
-        return headings
+        set { values["success_criteria_headings"] = newValue }
     }
 
     /// Whether the coverage page carries its two explanatory sections.
@@ -1426,6 +1430,17 @@ class CourseConfiguration {
             return true
         }
         return !domain.contains(" ") && domain.contains(".")
+    }
+
+    /// Whether the custom domain box is marked with this in it: once the edit
+    /// has ended, whatever cannot be an address; while typing, only a space,
+    /// which no address has (`customDomainAtTheEndOfAnEdit.markedCases`).
+    static func customDomainIsMarked(typed: String, editHasEnded: Bool) -> Bool {
+        let domain: String = normalizedCustomDomain(typed)
+        if canBeAnAddress(domain) {
+            return false
+        }
+        return editHasEnded || domain.contains(" ")
     }
 
     /// What the file holds once an edit of the course name has ended with

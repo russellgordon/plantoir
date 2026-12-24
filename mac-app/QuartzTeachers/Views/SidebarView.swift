@@ -2632,6 +2632,7 @@ struct CourseCodeField: View {
             VStack(alignment: .leading, spacing: 2) {
                 TextField("Course code", text: $text)
                     .borderedTextField()
+                    .refusedEntry(problem)
                     .foregroundStyle(Color(nsColor: .textColor))
                     .focused($isFocused)
                     // Its placeholder's words (#1012), as the Filter field
@@ -2651,7 +2652,7 @@ struct CourseCodeField: View {
                     }
 
                 if let problem {
-                    StatusColour.blocking.sentence(problem)
+                    RefusedEntry.sentence(problem)
                         .font(.caption)
                         // Short enough to fit, and allowed to wrap rather
                         // than truncate if a longer one ever arrives: half a

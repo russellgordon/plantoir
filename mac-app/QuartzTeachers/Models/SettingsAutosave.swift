@@ -250,7 +250,7 @@ final class SettingsAutosave {
         self.fileLastSeen = course.configuration.lastSavedData
         SettingsAutosave.everyAutosave.add(self)
         if let earlier {
-            if earlier.writesToTheSameFile(as: course) {
+            if earlier.course.hasTheSameSettingsFile(as: course) {
                 self.typedBeforeTheCourseWasReadAgain = earlier.whatIsHalfTyped()
                 self.fieldsBeingEdited = earlier.fieldsBeingEdited
                 earlier.fieldsBeingEdited = [:]
@@ -396,11 +396,6 @@ final class SettingsAutosave {
     }
 
     // MARK: - Private helpers
-
-    private func writesToTheSameFile(as other: Course) -> Bool {
-        return FolderIdentity.canonicalPath(course.configFileURL.standardizedFileURL.path)
-            == FolderIdentity.canonicalPath(other.configFileURL.standardizedFileURL.path)
-    }
 
     /// What the fields being typed into hold that no write has taken yet.
     private func whatIsHalfTyped() -> [String: HalfTyped] {

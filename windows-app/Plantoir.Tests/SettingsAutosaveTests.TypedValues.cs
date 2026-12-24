@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 using Plantoir.Core.Models;
 using Plantoir.Core.Undo;
@@ -7,7 +8,7 @@ namespace Plantoir.Tests;
 
 /// <summary>
 /// #986 d: a typed value that cannot be kept puts itself right when its edit
-/// ends, and nothing is said (<c>course-management.json</c> →
+/// ends, a refused domain staying in its box, marked (<c>course-management.json</c> →
 /// <c>defaultCourseName.whenEmptied</c>; <c>shared-rules.json</c> →
 /// <c>savingSettings.customDomainAtTheEndOfAnEdit</c>).
 /// </summary>
@@ -137,6 +138,57 @@ public sealed partial class SettingsAutosaveTests
             if (CourseConfiguration.CanBeAnAddress(one!["value"]!.ToString()) != (bool)one["expect"]!) wrong.Add(one.ToJsonString());
         }
         Assert.True(wrong.Count == 0, string.Join(" | ", wrong));
+    }
+
+    /// <summary>#1154: when the box is marked is the contract's, typed into a box that held a good address.</summary>
+    [Fact]
+    public void WhenTheDomainBoxIsMarkedIsTheContracts()
+    {
+        JsonArray cases = DomainRule["markedCases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        var wrong = new List<string>();
+        foreach (JsonNode? one in cases)
+        {
+            string typed = one!["typed"]!.ToString();
+            var box = new CustomDomainEntry();
+            box.Take(typed, "old.school.ca");
+            if ((bool)one["editHasEnded"]!) box.EditEnded();
+            bool marked = (bool)one["marked"]!;
+            if (box.IsMarked != marked || (marked && box.Shown("old.school.ca") != typed)) wrong.Add(one.ToJsonString());
+        }
+        Assert.True(wrong.Count == 0, string.Join(" | ", wrong));
+        Assert.Equal(ContractLoader.LoadJson("shared-rules.json")["courseSettingsWording"]!["customDomainNotPossible"]!.ToString(),
+                     CourseSettingsWording.CustomDomainNotPossible);
+    }
+
+    [Fact]
+    public void ARefusedDomainStaysInItsBoxUntilItCanBeOneAndAFoundOneIsNeverMarked()
+    {
+        const string good = "old.school.ca";
+        var box = new CustomDomainEntry();
+        box.Take("nowhere", good);
+        box.EditEnded();
+        Assert.Equal("nowhere", box.Shown(good));   // the setting has gone back; the box has not
+        Assert.Equal(CourseSettingsWording.CustomDomainNotPossible, box.Problem);
+        box.Take("nowhere2", good);
+        Assert.True(box.IsMarked);                  // once marked, until it can be one
+        box.Take("nowhere.ca", "nowhere2");
+        Assert.False(box.IsMarked);
+        box.EditEnded();
+        Assert.Equal("kept.ca", box.Shown("kept.ca"));
+
+        // The setting typed back exactly takes the mark away too.
+        box.Take("no where", good);
+        Assert.True(box.IsMarked);
+        box.Take(good, good);
+        Assert.Null(box.Problem);
+
+        // What a released version stored, changed and put back as it was found.
+        var found = new CustomDomainEntry();
+        found.Take("ics3", "ics3u");
+        found.Take("ics3u", "ics3");
+        found.EditEnded();
+        Assert.False(found.IsMarked);
     }
 
     [Fact]
@@ -282,10 +334,14 @@ public sealed partial class SettingsAutosaveTests
         Assert.Equal(removed, File.ReadAllBytes(ConfigPath));
     }
 
-    /// <summary>The page draws what was put right, shows an empty name's placeholder, and says nothing about a domain.</summary>
+    /// <summary>The page draws what was put right, shows an empty name's placeholder, and marks a refused domain's box.</summary>
     [Fact]
-    public void ThePageShowsWhatWasPutRightAndSaysNothing()
+    public void ThePageShowsWhatWasPutRightAndMarksARefusedDomain()
     {
+        Assert.Contains("new DomainBox(holds, new RefusedEntry(domainBox, fieldId + \"-problem\"))", View);
+        Assert.Equal(3, Regex.Matches(View, @"EndTheDomainsEdit\(domain\);|EndTheDomainsEdit\(drawn\?\.Domain\);").Count);
+        // The section's box goes, and what was refused in it.
+        Assert.Contains("EndTheSectionsEdits();\n        _domainEntries.Clear();", View);
         Assert.Contains("putRight: PutRight", View);
         // The box as it is made: ShowTheName sets the placeholder too, but the page first runs it before there is a box.
         Assert.Contains("var nameBox = new TextBox { Text = NameInItsBox(), PlaceholderText = NameWhileThereIsNone() };", View);

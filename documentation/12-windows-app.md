@@ -130,10 +130,11 @@ i5-8365U, 16 GB, Samsung 980 SSD, Windows 11 Pro 25H2 build 26200.
     change an earlier page could not write is tried again.
   - Nothing on the page asks the disk on the window's thread for this: the
     deploys set for later and the Account ID are read beside the write.
-  - A typed value that cannot be kept puts itself right as its edit ends, with
-    nothing said (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): a course
+  - A typed value that cannot be kept puts itself right as its edit ends
+    (`CourseConfiguration.PutRightAtTheEndOfAnEdit`): a course
     name of only spaces becomes no name; a custom domain that cannot be an
-    address goes back to the last good one.
+    address goes back to the last good one, while its box keeps what was typed,
+    marked (`CustomDomainEntry`, #1154).
   - **Leaving ends the edit as Enter does** (`leaving`): `WriteWhatIsBeingTyped`
     from the window's Closing, from its Deactivated, and from
     `App.FinishWhatIsTypedInEveryWindow` before an update's installer starts
@@ -11918,9 +11919,23 @@ What Windows owed:
   scans for it from its next run, since `ScheduledRun` writes the wrapper
   afresh each time; only a task set before bundle 3 misses it, once. The sentences are
   `myProgressBuilt.trailLine.shapes`, "N page(s)" spelled 1 page / N pages.
-- **`include_my_progress` and `success_criteria_headings`**, read-only
-  (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`;
-  the switch and the list are #595), run against `myProgress.config.cases`.
+- **A box that refuses what was typed wears one mark** (#1154, rulings 206 and
+  207, `savingSettings.refusedEntry`): `RefusedEntry` (`Views/RefusedEntry.cs`)
+  holds the box, a red outline, a red exclamation mark in a circle before
+  whatever the box already has at its end, and the sentence under it, with no
+  sign. `Show(sentence)` marks it, `Show(null)` takes it away; the text is kept
+  clear of the mark by the box's own padding. `RefusedEntryTests` names every
+  box. Trouble that no change to the box would put right is not shown this way.
+- **`include_my_progress` and `success_criteria_headings`**
+  (`CourseConfiguration.IncludesMyProgress(section)`, `SuccessCriteriaHeadings`),
+  run against `myProgress.config.cases`. Course Settings writes them (#595,
+  `myProgress.settings`): `MyProgressSettingsView` draws the switch and the
+  list, `SuccessCriteriaHeadingsList` (Core) holds the rows open and selected
+  and tells `SettingsAutosave` when an edit begins and ends. A row that repeats
+  another stays open, marked, while other rows are acted on. The list is drawn
+  by taking away and putting in only the rows that changed, and a box left by a
+  press on the list ends its edit only when the press has ended: otherwise the
+  row under the pointer moves and the click selects nothing.
   `include_my_progress` is read as the BUILD reads it
   (`build_site._resolve_section_switch`): a map's `sections` entry, then its
   `sectionN`, then its `default`, else on; any other value by Python's truth,

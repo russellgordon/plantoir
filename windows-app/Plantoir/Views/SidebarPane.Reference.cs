@@ -349,6 +349,7 @@ public sealed partial class SidebarPane
         string shown = ReferenceCourse.ShownCode(course);
         var picker = YearPicker(SchoolYear.StartingYear(Today));
         var nameBox = new TextBox { Header = "Folder name" };
+        var nameEntry = new RefusedEntry(nameBox, "keepACopyNameProblem");
         var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         var addOns = ObsidianAddOns.FoundIn(course.DirectoryPath);
         var notes = new StackPanel { Spacing = 8 };
@@ -365,7 +366,7 @@ public sealed partial class SidebarPane
             Content = new StackPanel
             {
                 Spacing = 10,
-                Children = { FormBuilders.DialogExplanation(ReferenceCourse.CopyIsASnapshot(shown)), picker, nameBox, warning, notes },
+                Children = { FormBuilders.DialogExplanation(ReferenceCourse.CopyIsASnapshot(shown)), picker, nameEntry, warning, notes },
             },
             PrimaryButtonText = "Keep a Copy",
             CloseButtonText = "Cancel",
@@ -383,12 +384,14 @@ public sealed partial class SidebarPane
             // The sheet's own refusals grey the button with a sentence; a
             // disabled button is not a press, so it writes nothing (#287).
             string name = CourseCodeValidator.Normalize(nameBox.Text);
-            string? trouble = name.Length == 0 ? null
-                : CourseCodeValidator.Problem(name, Workspace.Courses.Select(c => c.Code))
-                  ?? ReferenceCourse.ShelfTrouble(shown, ChosenYear(picker), ReferenceCourse.Shelf(Workspace.Courses, Today));
+            string? refused = name.Length == 0 ? null : CourseCodeValidator.Problem(name, Workspace.Courses.Select(c => c.Code));
+            nameEntry.Show(refused);
+            // The school year's, which no other name would put right, marks no box.
+            string? trouble = name.Length == 0 || refused is not null ? null
+                : ReferenceCourse.ShelfTrouble(shown, ChosenYear(picker), ReferenceCourse.Shelf(Workspace.Courses, Today));
             warning.Text = trouble ?? "";
             warning.Visibility = trouble is null ? Visibility.Collapsed : Visibility.Visible;
-            DialogButtons.EnablePrimary(dialog, trouble is null && name.Length > 0);
+            DialogButtons.EnablePrimary(dialog, refused is null && trouble is null && name.Length > 0);
         }
         picker.SelectionChanged += (_, _) => { Propose(); Validate(); };
         nameBox.TextChanged += (_, _) => { if (!settingName) nameEdited = true; Validate(); };

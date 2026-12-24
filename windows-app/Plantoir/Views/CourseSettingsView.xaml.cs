@@ -39,6 +39,8 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     internal void ShowTheSettingsReadAgain()
     {
+        _myProgress?.TakeWhatIsTyped();
+        _headings.SettingsWereReadAgain();
         BuildFormKeepingTheField();
         ShowTheName();
         Show(_strip.KeepingDeploysTo(SettingsStrip.DestinationsOf(Config.AsLastSaved())));
@@ -53,7 +55,13 @@ public sealed partial class CourseSettingsView : UserControl
     {
         Show(earlier._strip.KeepingDeploysTo(SettingsStrip.DestinationsOf(Config.AsLastSaved())));
         _showsAdvanced = earlier._showsAdvanced;
+        _headings.TakeTheMarkedRowsOf(earlier._headings);
+        _myProgress?.Draw();
         if (earlier._chosenSection.Among(Config.SectionNumbers) is { } section) _chosenSection.Choose(section);
+        if (earlier._chosenSection.Among(earlier._sectionsListed) == _chosenSection.Among(Config.SectionNumbers))
+        {
+            foreach (var (field, holds) in earlier._domainEntries) _domainEntries[field] = holds;
+        }
         ShowTheChosenSection();
     }
 
@@ -75,6 +83,7 @@ public sealed partial class CourseSettingsView : UserControl
             stillWaits: SayAChangeStillWaits,
             everythingIsWritten: NothingToTryAgain,
             putRight: PutRight);
+        _headings = new SuccessCriteriaHeadingsList(() => Config, _autosave);
         PreviewAgainButton.Content = SavedSettings.PreviewButton;
         TryAgainButton.Content = RestoreWholeCourseWording.TryAgainButton;
         BuildForm();
@@ -238,7 +247,19 @@ public sealed partial class CourseSettingsView : UserControl
     private readonly SettingsAutosave _autosave;
 
     /// <summary>One typed setting's field: the setting it is kept in, and how the form reads and sets it.</summary>
-    private sealed record TypedField(TextBox Box, string Key, Func<string> Get, Action Take, TypedText Shown);
+    private sealed record TypedField(TextBox Box, string Key, Func<string> Get, Action Take, TypedText Shown, DomainBox? Domain = null);
+
+    /// <summary>A custom domain's box: what it holds while that is refused, and what it is drawn in (#1154).</summary>
+    private sealed record DomainBox(CustomDomainEntry Holds, RefusedEntry Drawn)
+    {
+        internal void Show() => Drawn.Show(Holds.Problem);
+    }
+
+    /// <summary>
+    /// What each custom domain box of the chosen section holds, by field: kept
+    /// while the form is drawn again, dropped with the section or the page.
+    /// </summary>
+    private readonly Dictionary<string, CustomDomainEntry> _domainEntries = new(StringComparer.Ordinal);
 
     /// <summary>The emoji fields now on the form, each with what settles it on the emoji typed.</summary>
     private readonly List<(TextBox Box, Action Settle)> _emojiFields = new();
@@ -254,13 +275,18 @@ public sealed partial class CourseSettingsView : UserControl
     /// already the setting's changes nothing.
     /// </summary>
     private void FollowTypedField(TextBox box, string field, string key, Func<string> get, Action<string> set,
-                                  Action? afterwards = null, bool orAfterAPause = false)
+                                  Action? afterwards = null, bool orAfterAPause = false, DomainBox? domain = null)
     {
         var shown = new TypedText(box.Text);
         // Only what was typed in THIS window: another window may have moved
         // the setting under text nobody typed here.
         bool Take()
         {
+            if (domain is not null && !shown.IsAsItWasPut(box.Text))
+            {
+                domain.Holds.Take(box.Text, get());
+                domain.Show();
+            }
             if (!shown.IsNewlyTyped(box.Text, get())) return false;
             set(box.Text);
             afterwards?.Invoke();
@@ -272,19 +298,20 @@ public sealed partial class CourseSettingsView : UserControl
             if (!IsTheFieldNow(field, box)) return;
             if (Take() && orAfterAPause) _autosave.TypedInto(field);
         };
-        FollowTheEdit(box, field, key, get, () => Take(), shown, returnEndsIt: !box.AcceptsReturn);
+        FollowTheEdit(box, field, key, get, () => Take(), shown, returnEndsIt: !box.AcceptsReturn, domain);
     }
 
     /// <summary>The edit in one field, from the keyboard's arrival to its leaving.</summary>
-    private void FollowTheEdit(TextBox box, string field, string key, Func<string> get, Action take, TypedText shown, bool returnEndsIt)
+    private void FollowTheEdit(TextBox box, string field, string key, Func<string> get, Action take, TypedText shown, bool returnEndsIt, DomainBox? domain = null)
     {
-        _typedFields[field] = new TypedField(box, key, get, take, shown);
+        _typedFields[field] = new TypedField(box, key, () => domain?.Holds.Shown(get()) ?? get(), take, shown, domain);
         box.GotFocus += (_, _) => { if (IsTheFieldNow(field, box)) _autosave.EditBegan(field, key); };
         box.LostFocus += (_, _) =>
         {
             // A field the form drew again took over: its edit goes on there.
             if (!IsTheFieldNow(field, box)) return;
             take();
+            EndTheDomainsEdit(domain);
             _autosave.FieldWasLeft(field);
             ShowWhatTheFieldsHold();
         };
@@ -294,10 +321,18 @@ public sealed partial class CourseSettingsView : UserControl
         {
             if (args.Key != Windows.System.VirtualKey.Enter) return;
             take();
+            EndTheDomainsEdit(domain);
             _autosave.EditEnded(field);
             // A pasted https:// address is kept without it, and the box says so at once.
             if (_typedFields.TryGetValue(field, out TypedField? now)) ShowWhatIsKept(now);
         };
+    }
+
+    /// <summary>Enter, or the box left: what cannot be an address stays in it, marked; the setting goes back (<see cref="PutRight"/>).</summary>
+    private static void EndTheDomainsEdit(DomainBox? domain)
+    {
+        domain?.Holds.EditEnded();
+        domain?.Show();
     }
 
     /// <summary>
@@ -352,11 +387,13 @@ public sealed partial class CourseSettingsView : UserControl
     private void TheFieldsAreGone()
     {
         TakeWhatTheEditedFieldHolds();
+        _headings.CloseEveryRow();
         _autosave.EveryFieldWasLeft();
     }
 
     private void TakeWhatTheEditedFieldHolds()
     {
+        _myProgress?.TakeWhatIsTyped();
         foreach (var (box, settle) in _emojiFields.ToList())
         {
             if (box.FocusState != FocusState.Unfocused) settle();
@@ -370,36 +407,22 @@ public sealed partial class CourseSettingsView : UserControl
     private void WindowActivated(object sender, WindowActivatedEventArgs args)
     {
         if (args.WindowActivationState != WindowActivationState.Deactivated) return;
-        _isLeavingTheFront = true;
-        try { WriteWhatIsBeingTyped(); }
-        finally { _isLeavingTheFront = false; }
+        WriteWhatIsBeingTyped();
     }
-
-    /// <summary>True only while the window leaving the front ends the edit under way.</summary>
-    private bool _isLeavingTheFront;
-
-    /// <summary>
-    /// A web address that could not be kept as the window left the front, and
-    /// its field: nothing of it is written, and it stays there half typed for
-    /// the teacher to come back to (#986 c, the mac's). Enter or leaving the
-    /// field shows the good one.
-    /// </summary>
-    private (string Field, string Text)? _staysHalfTyped;
 
     /// <summary>
     /// An edit has ended: a course name of only spaces becomes no name, and a
-    /// custom domain that cannot be an address goes back, nothing said (#986, Round 42
-    /// items 29, 38 and 42). The field shows it even with the keyboard still in it.
+    /// custom domain that cannot be an address goes back (#986, Round 42
+    /// items 29, 38 and 42). The name's field shows it even with the keyboard
+    /// still in it; a domain's box keeps what was typed (#1154,
+    /// <see cref="CustomDomainEntry"/>), unmarked while Plantoir only left the front.
     /// </summary>
     private void PutRight(string key, JObject lastGood)
     {
         if (!Config.PutRightAtTheEndOfAnEdit(key, lastGood)) return;
-        foreach (var (name, field) in _typedFields.ToList())
+        foreach (TypedField field in _typedFields.Values.ToList())
         {
-            if (field.Key != key) continue;
-            if (_isLeavingTheFront && key == "custom_domains" && field.Box.FocusState != FocusState.Unfocused)
-                _staysHalfTyped = (name, field.Box.Text);
-            else ShowWhatIsKept(field);
+            if (field.Key == key) ShowWhatIsKept(field);
         }
         ShowTheName();
         ShowThePreviews();
@@ -429,27 +452,27 @@ public sealed partial class CourseSettingsView : UserControl
     {
         TakeWhatTheEditedFieldHolds();
         string? edited = null;
-        string? halfTyped = null;
         int caret = 0;
+        var heading = _myProgress?.RowWithTheKeyboard();
         foreach (var (name, field) in _typedFields)
         {
             if (field.Box.FocusState == FocusState.Unfocused) continue;
             edited = name;
-            if (_staysHalfTyped == (name, field.Box.Text)) halfTyped = field.Box.Text;
             caret = field.Box.SelectionStart;
             break;
         }
         BuildForm();
-        if (edited is null) return;
+        if (edited is null && heading is null) return;
         FormScroll.UpdateLayout();
-        if (_typedFields.TryGetValue(edited, out TypedField? drawn) && halfTyped is not null)
+        if (heading is { } row) _myProgress?.GiveTheKeyboardBack(row);
+        if (edited is null) return;
+        if (_typedFields.TryGetValue(edited, out TypedField? drawn) && drawn.Box.Focus(FocusState.Programmatic))
         {
-            drawn.Shown.Put(halfTyped);
-            drawn.Box.Text = halfTyped;
-        }
-        if (drawn is not null && drawn.Box.Focus(FocusState.Programmatic))
             drawn.Box.SelectionStart = Math.Min(caret, drawn.Box.Text.Length);
-        else _autosave.FieldWasLeft(edited);
+            return;
+        }
+        EndTheDomainsEdit(drawn?.Domain);
+        _autosave.FieldWasLeft(edited);
     }
 
     /// <summary>
@@ -781,18 +804,20 @@ public sealed partial class CourseSettingsView : UserControl
         var field = new TextBox { Text = interruptedTarget ?? oldWord, Header = UnitWordRenameWording.FieldLabel };
         AutomationProperties.SetAutomationId(field, "renameUnitWordField");
         var planText = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
+        var entry = new RefusedEntry(field, "renameUnitWordProblem");
+        // What no other word would put right marks no box (#1154).
         var problem = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
             Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
         };
-        AutomationProperties.SetAutomationId(problem, "renameUnitWordProblem");
+        AutomationProperties.SetAutomationId(problem, "renameUnitWordFailure");
 
         var body = new StackPanel { Spacing = 10 };
         if (interruptedTarget is not null)
             body.Children.Add(new TextBlock { Text = UnitWordRenameWording.InterruptedRename(oldWord, interruptedTarget), TextWrapping = TextWrapping.Wrap });
-        body.Children.Add(field);
+        body.Children.Add(entry);
         body.Children.Add(new TextBlock { Text = UnitWordRenameWording.Explanation, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
         body.Children.Add(new TextBlock { Text = UnitWordRenameWording.ProseIsLeftAlone, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
         body.Children.Add(planText);
@@ -819,8 +844,8 @@ public sealed partial class CourseSettingsView : UserControl
                 : UnitWordRenameWording.Pages(survey.Pages, survey.Sections, _course.Code, oldWord, typed.Length == 0 ? oldWord : typed)
                   + " " + UnitWordRenameWording.Links(survey.Links);
             string? why = UnitWordRenamer.Problem(oldWord, field.Text, interruptedTarget);
-            problem.Text = why ?? "";
-            problem.Visibility = why is null ? Visibility.Collapsed : Visibility.Visible;
+            entry.Show(why);
+            problem.Visibility = Visibility.Collapsed;
             DialogButtons.EnablePrimary(dialog, why is null);
         }
         field.TextChanged += (_, _) => Recheck();
@@ -854,6 +879,7 @@ public sealed partial class CourseSettingsView : UserControl
                     return;
                 }
                 running = true;
+                field.IsEnabled = false;
                 DialogButtons.EnablePrimary(dialog, false);
                 DialogButtons.EnableClose(dialog, false);   // as on the mac; Closing above holds it against Escape
                 problem.Text = UnitWordRenameWording.LookingOver;
@@ -882,8 +908,11 @@ public sealed partial class CourseSettingsView : UserControl
             finally
             {
                 running = false;
+                field.IsEnabled = true;
                 DialogButtons.EnablePrimary(dialog, true);
                 DialogButtons.EnableClose(dialog, true);
+                // The sheet stays open: the field, greyed while it had the keyboard, takes it back.
+                if (!renamed) field.Focus(FocusState.Programmatic);
             }
             if (renamed) dialog.Hide();
         };
@@ -918,13 +947,15 @@ public sealed partial class CourseSettingsView : UserControl
         // The mac's name for the list editor's rename field (#1012, #1020).
         AutomationProperties.SetName(field, "New name");
         var explanation = new TextBlock { Text = SpecialNames.RenameExplanation, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
+        var entry = new RefusedEntry(field, "renameProblem");
+        // What no other name would put right marks no box (#1154).
         var problem = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
             Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
         };
-        AutomationProperties.SetAutomationId(problem, "renameProblem");
+        AutomationProperties.SetAutomationId(problem, "renameFailure");
 
         var body = new StackPanel { Spacing = 10 };
         if (interruptedTarget is not null)
@@ -935,7 +966,7 @@ public sealed partial class CourseSettingsView : UserControl
                 TextWrapping = TextWrapping.Wrap,
             });
         }
-        body.Children.Add(field);
+        body.Children.Add(entry);
         body.Children.Add(explanation);
         body.Children.Add(problem);
         // While the rename runs (#899 W8b-19b3, the mac's ring between Cancel
@@ -982,9 +1013,8 @@ public sealed partial class CourseSettingsView : UserControl
                 && SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()) is null);
         void Recheck()
         {
-            string? why = SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing());
-            problem.Text = why ?? "";
-            problem.Visibility = why is null ? Visibility.Collapsed : Visibility.Visible;
+            entry.Show(SpecialFolderRenamer.Problem(field.Text, oldName, NamesInScope(scope), Finishing()));
+            problem.Visibility = Visibility.Collapsed;
             ShowRename();
         }
         field.TextChanged += (_, _) => Recheck();
@@ -1561,9 +1591,21 @@ public sealed partial class CourseSettingsView : UserControl
         // the mac's, directly under this section's caption.
         Form.Children.Add(FoldersHelpButton());
 
+        // -------- My progress (#595) --------
+        Form.Children.Add(FormBuilders.SectionHeaderWithCaption(CourseSettingsWording.MyProgressHeader, null));
+        _myProgress?.LetGo();
+        _myProgress = new MyProgressSettingsView(() => Config, _headings, MarkChanged);
+        Form.Children.Add(_myProgress.Root);
+
         // -------- Per-section settings --------
         BuildSectionSettings();
     }
+
+    /// <summary>The success criteria headings, their rows open and selected, for this page's life (#595).</summary>
+    private readonly SuccessCriteriaHeadingsList _headings;
+
+    /// <summary>The group as the form last drew it.</summary>
+    private MyProgressSettingsView? _myProgress;
 
     // ---- Section Settings (#986; courseSettingsWording, sectionPreviewLook) ----
 
@@ -1646,6 +1688,7 @@ public sealed partial class CourseSettingsView : UserControl
     {
         if (_chosenSection.Among(_sectionsListed) == section) return;
         EndTheSectionsEdits();
+        _domainEntries.Clear();   // a refused address goes with its box
         _chosenSection.Choose(section);
         ShowTheChosenSection();
     }
@@ -1765,20 +1808,24 @@ public sealed partial class CourseSettingsView : UserControl
                 : "Custom domain";
             string serviceName = DeployCommand.DestinationDescription(destination);
 
+            string field = $"custom_domains-{section}-{destinationType}";
+            if (!_domainEntries.TryGetValue(field, out CustomDomainEntry? holds)) _domainEntries[field] = holds = new CustomDomainEntry();
             var domainBox = new TextBox
             {
-                Text = Config.CustomDomain(section, destinationType),
+                Text = holds.Shown(Config.CustomDomain(section, destinationType)),
                 IsSpellCheckEnabled = false,
             };
-            var domainPanel = FormBuilders.LabeledRow(label, domainBox);
+            string fieldId = $"customDomainField-section{section}-{destinationType}";
+            var domain = new DomainBox(holds, new RefusedEntry(domainBox, fieldId + "-problem"));
+            domain.Show();
+            var domainPanel = FormBuilders.LabeledRow(label, domain.Drawn);
             var domainCaption = FormBuilders.ExampleCaption(
                 $"e.g. ics3u.yourschool.ca — links to your live site will use this domain instead of the {serviceName} address. Your site must already answer there (set the domain up in {serviceName} first). Leave empty to use the {serviceName} address.");
             domainPanel.Children.Add(domainCaption);
-            AutomationProperties.SetAutomationId(domainBox, $"customDomainField-section{section}-{destinationType}");
-            string field = $"custom_domains-{section}-{destinationType}";
+            AutomationProperties.SetAutomationId(domainBox, fieldId);
             _sectionFields.Add(field);
             FollowTypedField(domainBox, field, "custom_domains",
-                () => Config.CustomDomain(section, destinationType), v => Config.SetCustomDomain(section, destinationType, v));
+                () => Config.CustomDomain(section, destinationType), v => Config.SetCustomDomain(section, destinationType, v), domain: domain);
             domainArea.Children.Add(domainPanel);
         }
         advanced.Content = domainArea;

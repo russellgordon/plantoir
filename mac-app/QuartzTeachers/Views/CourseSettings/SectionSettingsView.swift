@@ -14,6 +14,9 @@ struct SectionSettingsView: View {
 
     let sectionNumber: Int
 
+    /// The course's settings file: another one is another course.
+    var settingsFile: URL? = nil
+
     /// Whether the Advanced part is open, kept for the whole group.
     @Binding var showsAdvanced: Bool
 
@@ -120,17 +123,15 @@ struct SectionSettingsView: View {
                 // destination) see exactly the field they always have.
                 ForEach(customDomainDestinations, id: \.type) { destination in
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField(
-                            SectionSettingsView.customDomainFieldLabel(
+                        CustomDomainField(
+                            label: SectionSettingsView.customDomainFieldLabel(
                                 destination: destination,
                                 destinationCount: customDomainDestinations.count
                             ),
-                            text: customDomainBinding(forDestinationType: destination.type)
+                            domain: customDomainBinding(forDestinationType: destination.type),
+                            settingsFile: settingsFile,
+                            identifier: "customDomainField-section\(sectionNumber)-\(destination.type)"
                         )
-                        .borderedTextField()
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("customDomainField-section\(sectionNumber)-\(destination.type)")
-                        .writtenWhenTheEditEnds("custom_domains")
                         ExampleCaption(SectionSettingsView.customDomainCaption(forDestinationType: destination.type))
                     }
                 }

@@ -55,6 +55,16 @@ struct KeepACopyForReferenceSheet: View {
 
     /// What is wrong with the choices as they stand, or nil.
     var entryProblem: String? {
+        if let whyNotWhateverItsName {
+            return whyNotWhateverItsName
+        }
+        return CourseCodeRule.problem(folderName, existingCodes: existingFolderNames)
+    }
+
+    /// Why the copy cannot be made that is not about the folder's name: one
+    /// that failed, or another copy already in the year. The box is not
+    /// marked for it.
+    var whyNotWhateverItsName: String? {
         if let problem {
             return problem
         }
@@ -65,7 +75,7 @@ struct KeepACopyForReferenceSheet: View {
         ) {
             return trouble.sentence
         }
-        return CourseCodeRule.problem(folderName, existingCodes: existingFolderNames)
+        return nil
     }
 
     /// The course on the shelf the copy would clash with in the chosen
@@ -112,13 +122,15 @@ struct KeepACopyForReferenceSheet: View {
             LabeledContent("Folder name") {
                 TextField("", text: $folderName, prompt: Text("Folder name"))
                     .borderedTextField()
+                    .refusedEntry(whyNotWhateverItsName == nil ? entryProblem : nil)
                     .accessibilityLabel(Text("Folder name"))
                     .accessibilityIdentifier("keepACopyFolderName")
             }
 
             if let entryProblem {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    StatusColour.blocking.sentence(entryProblem)
+                    (whyNotWhateverItsName == nil
+                        ? RefusedEntry.sentence(entryProblem) : StatusColour.blocking.sentence(entryProblem))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("keepACopyProblem")
                     // Beside the shelf rule's refusal, and only there

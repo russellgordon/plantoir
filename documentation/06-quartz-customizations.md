@@ -3221,9 +3221,10 @@ task boxes under each page's success-criteria heading they have ticked (#519
 keeps each tick in their own browser), page by page, grouped by the class that
 first linked the page directly. Nothing is sent anywhere. The rules are
 `contracts/shared-rules.json` → `myProgress` (and `myProgressBuilt` for the
-trail line); this section says how it is built and why. Left for #595
-(v1.9.0): the Course Settings switch and heading list in both apps, the date
-and unit filter, the print check, the skill notes.
+trail line); this section says how it is built and why. The Course
+Settings switch and list of headings are `myProgress.settings` (#595;
+[`08`](08-course-config-reference.md)). Left for #595: the date and unit
+filter, the print check, the skill notes.
 
 ### L1. The files
 
