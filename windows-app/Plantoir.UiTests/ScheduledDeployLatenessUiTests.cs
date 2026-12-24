@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using Plantoir.Core.Models;
 
@@ -40,6 +41,9 @@ public class ScheduledDeployLatenessUiTests
 
         Box(app).Select(twoWeeks);
         Eventually(() => (int?)Stored(path) == 14, "the choice never reached the file");
+        // The list closed first: one still open takes the press meant for Edit.
+        Box(app).Collapse();
+        Eventually(() => Box(app).ExpandCollapseState == ExpandCollapseState.Collapsed, "the list stayed open");
 
         EndToEnd.PressMenuBarItem(app, "Edit", "editUndo");
         Eventually(() => Stored(path) is null, "Undo never reached the file");

@@ -54,9 +54,15 @@ All four in ONE commit, or the Help build fails:
 - **Files:** `CourseConfiguration.cs`, `CourseSettingsWording.cs`, `CourseSettingsView.xaml.cs`.
 - **HIG, Pop-up buttons** (read 2026-12-24): "Use a pop-up button to present a flat list of mutually exclusive options or states", "Provide a useful default selection", and "use an introductory label". WinUI's control for that is the combo box.
 
+## A report that cannot be saved (the review's M1)
+
+- `ProblemReportBuilder.SaveAt` answers Saved, NothingToReport or CouldNotBeSaved and throws neither an `IOException` nor an `UnauthorizedAccessException`; the window saves through it alone, off its own thread. Before, a failed save threw out of Help > Report a Problem.
+- The zip is written beside the place chosen and moved in whole. On a failure that file goes, and so does the empty file the save panel made; an earlier report stays as it was.
+- Nothing to put in it says "Nothing to report yet"; the last alerts take their turn through `DialogGate.ShowInTurnAsync`.
+
 ## For a clerk
 
 1. Build the app project.
-2. `SameWordsAsTheMacTests`, `ScheduledDeployLatenessSettingTests`, `ScheduledRunTests`, `ScheduledDeployTests`, `CourseSettingsShapesTests`, `SettingsAutosaveTests`, `ClubShortLabelTests`, `FileFormatContractTests`, `HelpMenuWordsTests`, and the class that runs Help's own tests.
-3. Must-fail rows: `vm-tools/guest/1172-win-mustfail.json`, 16.
+2. `SameWordsAsTheMacTests`, `ProblemReportSaveTests`, `ProblemReportTests`, `ReportOfferTests`, `InstallerLogForReportTests`, `ScheduledDeployLatenessSettingTests`, `ScheduledRunTests`, `ScheduledDeployTests`, `CourseSettingsShapesTests`, `SettingsAutosaveTests`, `ClubShortLabelTests`, `FileFormatContractTests`, `HelpMenuWordsTests`, and the class that runs Help's own tests.
+3. Must-fail rows: `vm-tools/guest/1172-win-mustfail.json`, 20.
 4. Window tests: `ScheduledDeployLatenessUiTests` (never run), `SidebarNamesUiTests`, `CourseSettingsAutosaveUiTests`.

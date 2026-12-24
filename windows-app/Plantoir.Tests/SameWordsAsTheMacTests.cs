@@ -51,6 +51,17 @@ public class SameWordsAsTheMacTests
         Assert.Matches(@"Title = ""The report could not be saved"",\s+Content = """ + Regex.Escape(sentence) + @""",", windows);
     }
 
+    /// <summary>The caption under a club's Short label, held to the Mac's own source too.</summary>
+    [Fact]
+    public void TheShortLabelsCaptionIsTheMacs()
+    {
+        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "Views", "Wizard", "NewCourseWizardView.swift"));
+        Match said = Regex.Match(mac, @"\.accessibilityIdentifier\(""wizardCustomShortNameField""\)\s+\}\s+ExampleCaption\(""([^""]+)""\)");
+        Assert.True(said.Success, "the Mac's caption is not where it was");
+        string windows = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "NewCourseDialog.cs"));
+        Assert.Contains("_shortRow.Children.Add(FormBuilders.ExampleCaption(\"" + said.Groups[1].Value + "\"));", windows);
+    }
+
     /// <summary>All Backups with one backup chosen: the contract's words, on both.</summary>
     [Fact]
     public void AllBackupsWithOneChosenSaysTheContractsWords()
