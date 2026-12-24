@@ -217,6 +217,9 @@ internal static class NamedGapLedger
     /// <summary><c>shared-rules.json</c> → <c>specialNames.platformWording.machine.usedIn</c>, by entry (<c>MachineWordContractTests.EverySentenceTheContractWritesWithTheMachineIsSaidFilled</c>).</summary>
     internal const string MachineWordUsedIn = "shared-rules.json → specialNames.platformWording.machine.usedIn";
 
+    /// <summary>Every list of a question's facts in <c>contracts/</c> (a key ending in <c>uestionRows</c>), by file and path (<c>QuestionRowsContractTests.EveryListOfFactsIsAskedHereOrHeldByName</c>).</summary>
+    internal const string QuestionRowLists = "contracts/*.json → every questionRows";
+
     /// <summary><c>app-rules.json</c> → <c>outsideAgents.planAUnit.buttons</c>, by <c>assistant</c> (<c>PlanAUnitTests.TheWordsAreTheContracts</c>).</summary>
     internal const string PlanAUnitButtons = "app-rules.json → outsideAgents.planAUnit.buttons";
 
@@ -722,7 +725,11 @@ internal static class NamedGapLedger
         // mac (#863, dev 5df8602dc); the request itself is held for #824 above,
         // and is said filled when that piece adds it.
         Owed(MachineWordUsedIn, 824, V200, Reason824,
-             "app-rules.json:credentialRequests.requests[7].explanation"),
+             "app-rules.json:credentialRequests.requests[7].explanation",
+             "shared-rules.json:unitPlanning.share.stopSharing.questionRows[2].value"),
+        // #1002 f: the facts of two questions this app has no screen for yet.
+        Owed(QuestionRowLists, 824, V200, Reason824, "shared-rules.json:unitPlanning.share.stopSharing.questionRows"),
+        Owed(QuestionRowLists, 903, V200, Reason903, "app-rules.json:outsideAgents.setUp.removeQuestionRows"),
 
         // ---- #884's first part (2026-11-13): what the mac's #783 (GitHub
         // Copilot, and the busy sentences naming the assistant) and #850

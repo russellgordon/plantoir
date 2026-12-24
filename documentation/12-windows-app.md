@@ -7424,10 +7424,11 @@ on `courses\_backups\<CODE>\` taken before the first record is written.
 The mac's is `flock`, which the system releases when the process ends;
 Windows needs the same property (a file opened with `FileShare.None` and
 `DeleteOnClose` beside the folder is the likely shape, released by the
-system on exit), measured there before it is trusted. The whole-course
-confirmation's paragraph on what happens to the course as it is now is in
-the contract, one of three by what truly happens (`confirmArchived`,
-`confirmKeptWithItsBackups`, `confirmNoCourseFolder`).
+system on exit), measured there before it is trusted. What the whole-course
+question says of the course as it is now is a fact in the contract, picked by
+what truly happens (`backups.restoreWholeCourse.questionRows`: `listed`,
+`folderNotListed`, and no row with no folder; "The questions with facts",
+below).
 
 Round four (2026-11-14) adds, as data: whether a file is in the archive is
 read from the archive's own central directory (path, size, recorded time;
@@ -10614,8 +10615,8 @@ deploy, Remove a downloaded assistant, the synced folder) opened on its
 go-ahead. The same run: Escape while a course was being made closed the
 wizard and stopped the making; Enter on a complete form made nothing.
 
-**The rule** (`DialogButtons.AskWithNoDefault`): a question where a teacher
-could lose work has no default button, and when it opens the focus moves to
+**The rule** (`DialogButtons.AskWithNoDefault`, shown by `DialogButtons.ShowAsync`): a question where a teacher
+could lose work has no default button, and it opens with the focus on
 its Close button, the cancelling one, which Escape already presses
 (`ContentDialog::ExecuteCloseAction` is a click of that button, so
 `CloseButtonClick` runs for Escape too). Enter and Space then press the
@@ -10633,9 +10634,28 @@ while it would put a page back, as the mac's sheet does
 (`.defaultButton(isEnabled: !putBack.isEmpty)`), and asks with no default
 when nothing would go back. The questions where going ahead loses nothing
 keep the go-ahead as the default (Add on the guidance question, Show on
-today's class, Add Them and Reopen for Obsidian, Download, Restore, Close
+today's class, Add Them and Reopen for Obsidian, Download, Close
 Obsidian and Rename, Open in Obsidian, Rename, Save Report…), as the mac's
 do.
+
+**The questions with facts** (#1000, #1002 f, R43-83 and R43-86). A question
+that has facts is a `FactsQuestion` (`Plantoir.Core/Models`): a title, one
+sentence, rows of label and value, and the buttons, every word and the rows'
+order the contract's (`QuestionRowsContractTests`).
+`Views/FactsQuestionDialog.cs` is the one place it is drawn: the title in the
+dialog's own title style, Plantoir's icon beside the sentence, and the rows in
+a tinted block with the labels right-aligned. The colon after a label is drawn
+there and nowhere else; Narrator reads a row once, "label, value". It is asked
+with `AskWithNoDefault`. Asked this way: Restore from Backup, whose form for a
+backup made for one section has three buttons, Restore Section N, Restore
+Whole Course and Cancel (Primary, Secondary, Close); Remove a downloaded
+assistant; and the quit question when two or more kinds of work are under way
+(#992, ruling 207), a row for each kind. Restore was the default in both restore questions until then, and is
+no longer: Enter is Cancel. Stop Sharing (#824) and removing an assistant
+Plantoir set up (#903) join when Windows has those screens; their rows are held
+in `NamedGapLedger.cs`. The helper keeps the first
+focus from both go-ahead buttons ("The go-ahead never holds the first focus",
+below), or an Enter already queued would have restored the whole course.
 
 **Closing without an answer is Cancel.** A ContentDialog closes by its
 buttons, by Escape (the Close button's click) or by `Hide()` from code, and
@@ -10674,16 +10694,26 @@ closes the wizard again. Rejected: disabling Cancel (a click must still stop
 the work, and Escape would still close the dialog, leaving the course being
 made with no window).
 
-**The go-ahead never holds the first focus** (the #979 review's LOW on
-`AskWithNoDefault`): the helper first moved the focus to Cancel in `Opened`,
-which WinUI raises after it has already focused the go-ahead, so an Enter
-queued in between could have pressed it. Now, until the dialog is open, the
-Primary button's style is one based on its own with `IsTabStop` false, so
-WinUI's own first focus (the first focusable button in the row) is Close
-itself; `Opened` puts the button's own style back, so Tab reaches it as
-before, and focuses Close again. No timed wait. The helper is called after
-anything that sets the Primary style (`EnablePrimary`), since it keeps the
-style it finds.
+**The go-ahead never holds the first focus** (#979's review, put right in
+#1002 f). WinUI gives the first focus to the first focusable button in the
+row, a go-ahead. `DialogButtons.ShowAsync` shows every question marked by
+`AskWithNoDefault` and, on `FocusManager.GettingFocus`, sends each focus that
+comes into the dialog from outside to Close before it lands; one that cannot be
+sent there is cancelled. **What ends it:** the focus having landed in the
+dialog, which it does on Close (`FocusManager.GotFocus`, or a move that already
+starts inside), the person's own click in it, or the dialog's end. The order of `Opened`, `Loaded` and WinUI's first focus does
+not matter, and nothing is focused on `Opened`: such a call could itself be
+taken for the first focus. The event is the app's, so it is joined only while
+the dialog is shown and left in a `finally` (a question that could not be
+shown, because another dialog was up, would otherwise have opened the next
+Rename on Cancel), and only a focus inside that very dialog is moved, as in
+Class Dates. No timed wait, no key caught. **Measured
+in the Windows VM, 2026-12-23:** moving the focus in `Opened` alone was not
+enough. In some openings `Opened` came before the dialog had loaded, and WinUI's
+own first focus stayed on Remove or Restore: four runs of five. The earlier answer, a Primary style with
+`IsTabStop` false until `Opened`, did not hold WinUI off either (the button was
+a tab stop when `Opened` came, and had the focus), and putting a null style
+back lost the button's rounded corners; it is gone.
 
 **The important update offer** (#453: Install and Reopen alone, no Close
 button) **lost its Escape catcher** in the same review: a `PreviewKeyDown`
@@ -10698,7 +10728,8 @@ nothing and only ended the undo.
 **Tests.** `QuestionDialogScanTests` (unit): no Cancel is the default; no
 `ContentDialogButton.None` outside the helper, except the two dialogs that
 open with the cursor in a field of their own (the wizard, Class Dates'
-typed route); the questions asked with no default counted per file; the
+typed route); the questions asked with no default counted per file, each
+shown through the helper, which listens only while it shows one; the
 wizard's two rules; since the review, that the wizard holds Escape back by
 refusing the close and catches no key, that the update offer catches no
 key, that Undo is greyed when nothing would go back, and that the scan sees

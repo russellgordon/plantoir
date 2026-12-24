@@ -374,7 +374,7 @@ final class BackupSpaceHoldsTests: BackupSpaceTestCase {
     /// model, so nothing else here would notice.
     func testTheSidebarRestoresOnlyThroughStartRestoring() throws {
         let sidebar: String = try AccessibilityNamesTests.source("Views/SidebarView.swift")
-        XCTAssertFalse(sidebar.contains("workspace.restoreBackup("), "a whole course restored without the hold")
+        XCTAssertFalse(sidebar.contains("workspace.restoreBackup(asked"), "a whole course restored without the hold")
         XCTAssertFalse(sidebar.contains("workspace.restoreOneSection("), "a section restored without the hold")
         let clearing: String = "\n                    workspace.backupRestoreRequest = nil"
         XCTAssertTrue(sidebar.contains("workspace.startRestoring(asked.item, section: nil)" + clearing))

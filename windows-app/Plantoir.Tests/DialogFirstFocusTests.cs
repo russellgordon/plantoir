@@ -60,6 +60,19 @@ public class DialogFirstFocusTests
         Assert.False(DialogFirstFocus.IsTheFirstMoveIntoTheDialog(false, false, false));
     }
 
+    /// <summary>
+    /// A question with no default (#1002 f): every move in from outside goes
+    /// to Cancel, whichever comes first and however many there are; only a
+    /// move that starts inside, or the person's click, is let be.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void AMoveIntoAQuestionWithNoDefaultGoesToCancelUntilTheFocusHasBeenInside(bool fromInside, bool pointer, bool toCancel) =>
+        Assert.Equal(toCancel, DialogFirstFocus.GoesToTheCancellingButton(fromInside, pointer));
+
     private static string Dialog() => File.ReadAllText(Path.Combine(
         ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionScheduleDialog.cs")).Replace("\r\n", "\n");
 
