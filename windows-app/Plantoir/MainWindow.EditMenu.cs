@@ -358,7 +358,7 @@ public sealed partial class MainWindow
             if (choice.MovedTheStep)
             {
                 UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
-                                              null, WorkspaceViewModel.WindowModels, choice.RemovalBanner);
+                                              null, WorkspaceViewModel.WindowModels, choice.RemovalBanners);
             }
             return;
         }
@@ -400,9 +400,9 @@ public sealed partial class MainWindow
         if (choice.MovedTheStep)
         {
             if (IsClosed)
-                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, null, WorkspaceViewModel.WindowModels, choice.RemovalBanner);
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, null, WorkspaceViewModel.WindowModels, choice.RemovalBanners);
             else
-                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, Workspace, WorkspaceViewModel.WindowModels, choice.RemovalBanner);
+                UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, Workspace, WorkspaceViewModel.WindowModels, choice.RemovalBanners);
             if (!IsClosed) ApplyTheEditMenu(UndoOf(TheBoxToActOn()));
             // Sweep 37, MUST FIX: the reply comes at once, as the mac's
             // offerToDeploy only sets its alert and returns; the offer is not waited for.
@@ -633,7 +633,7 @@ public sealed partial class MainWindow
     /// </summary>
     internal void ShowTheResult(EditMenuChoice choice) =>
         UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section,
-                                      Workspace, WorkspaceViewModel.WindowModels, choice.RemovalBanner);
+                                      Workspace, WorkspaceViewModel.WindowModels, choice.RemovalBanners);
 
     /// <summary>
     /// This window's model was told an Undo's result was shown (the mac's

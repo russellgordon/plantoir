@@ -73,25 +73,55 @@ public sealed record RemovalBannerMove(CourseRemoval Removal, bool IsShown)
     // ---- Functions -----------------------------------------------------------
 
     /// <summary>
-    /// The move for a step just undone or redone; null when it is no removal,
-    /// or left no deploy turned off. The course is the step's own, never read
-    /// from the deploy's name, where a space has become a dash.
+    /// The moves for a step just undone or redone; none when it is no removal,
+    /// or left no deploy turned off. Remove Group's step (#827) moves one band
+    /// for each of its courses that had a deploy set for later. A course is
+    /// the step's own, never read from the deploy's name, where a space has
+    /// become a dash.
     /// </summary>
-    internal static RemovalBannerMove? After(UndoStep? step, UndoOutcome outcome)
+    internal static IReadOnlyList<RemovalBannerMove> After(UndoStep? step, UndoOutcome outcome)
     {
-        if (step?.Course is not { Length: > 0 } course) return null;
-        if (outcome.Kind is not (UndoOutcomeKind.Undone or UndoOutcomeKind.Redone)) return null;
-        bool isASection = step.ActionKey == "removeSection";
-        if (!isASection && step.ActionKey != "removeCourse") return null;
+        if (step is null || outcome.Kind is not (UndoOutcomeKind.Undone or UndoOutcomeKind.Redone)) return [];
         bool isShown = outcome.Kind == UndoOutcomeKind.Redone;
+        List<string> turnedOff = DeploysTurnedOff(step, isShown ? outcome.LeftApart : []);
+        if (turnedOff.Count == 0) return [];
+        if (step.ActionKey == ReferenceShelfStore.RemoveGroupAction)
+        {
+            return UndoStepLease.CoursesRemoved(step)
+                .Where(course => turnedOff.Any(target => IsADeployOf(course, target)))
+                .Select(course => new RemovalBannerMove(new CourseRemoval(course, null), isShown)).ToList();
+        }
+        bool isASection = step.ActionKey == "removeSection";
+        if (step.Course is not { Length: > 0 } removed || (!isASection && step.ActionKey != "removeCourse")) return [];
+        return [new RemovalBannerMove(new CourseRemoval(removed, isASection ? (int?)step.Section : null), isShown)];
+    }
+
+    /// <summary>The deploys set for later that the step turned off. One the Redo left as it was (<paramref name="leftApart"/>) is not turned off.</summary>
+    private static List<string> DeploysTurnedOff(UndoStep step, IEnumerable<string> leftApart)
+    {
+        var targets = new List<string>();
         foreach (UndoOp op in step.Ops)
         {
             if (op.Target is not { } target || !target.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal)) continue;
             if (op.ValueBefore is null or UndoJson.Null || op.ValueAfter is not (null or UndoJson.Null)) continue;
-            // A deploy the Redo left as it was is not turned off.
-            if (isShown && outcome.LeftApart.Contains(target)) continue;
-            return new RemovalBannerMove(new CourseRemoval(course, isASection ? (int?)step.Section : null), isShown);
+            if (!leftApart.Contains(target)) targets.Add(target);
         }
-        return null;
+        return targets;
+    }
+
+    /// <summary>
+    /// Whether a deploy's target names <paramref name="course"/>: a task is
+    /// called "Plantoir deploy {CODE} section {N}", with the folder's id after
+    /// it, upper-cased, and a space in the code may be a dash.
+    /// </summary>
+    internal static bool IsADeployOf(string course, string target)
+    {
+        string start = UndoScheduledDeployPlaces.Family + Assist.TaskScheduling.NamePrefix;
+        if (!target.StartsWith(start, StringComparison.Ordinal)) return false;
+        string named = target[start.Length..];
+        int end = named.LastIndexOf(" section ", StringComparison.Ordinal);
+        return end > 0 && Dashed(named[..end]) == Dashed(course);
+
+        static string Dashed(string code) => code.ToUpperInvariant().Replace(' ', '-');
     }
 }

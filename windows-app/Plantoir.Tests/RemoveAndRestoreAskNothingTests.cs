@@ -219,7 +219,7 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         (EditMenuItemShown undo, EditMenuItemShown redo) = menu.Shown(Folder, null, null);
         EditMenuChoice choice = await menu.Choose(backward, backward ? undo : redo, null);
         Assert.True(choice.MovedTheStep, $"{(backward ? "Undo" : "Redo")} moved nothing: {choice.Said?.Message}");
-        UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, windows[0], windows, choice.RemovalBanner);
+        UndoResultShown.ShowTheResult(choice.WorkingFolder, choice.Course, (int?)choice.Section, windows[0], windows, choice.RemovalBanners);
     }
 
     /// <summary>
@@ -312,7 +312,7 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         {
             string arguments = call[..call.IndexOf(';')];
             Assert.StartsWith("choice.WorkingFolder, ", arguments);
-            Assert.EndsWith("WorkspaceViewModel.WindowModels, choice.RemovalBanner)", arguments);
+            Assert.EndsWith("WorkspaceViewModel.WindowModels, choice.RemovalBanners)", arguments);
         });
     }
 

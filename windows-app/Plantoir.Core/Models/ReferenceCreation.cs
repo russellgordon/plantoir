@@ -47,6 +47,9 @@ public static class ReferenceCreation
     {
         public string StagingName => ReferenceStaging.StagingName(FolderName);
         public string Staging => Path.Combine(CoursesDirectory, StagingName);
+
+        /// <summary>The group the Group picker chose, still there when the course was begun (#827); null: its school year.</summary>
+        public ReferenceShelf.MadeGroup? MadeGroup { get; init; }
     }
 
     /// <summary>A course that was not made, with the sentence the teacher reads.</summary>
@@ -99,12 +102,18 @@ public static class ReferenceCreation
     /// point, and then the shelf rule for the chosen year.
     /// </summary>
     public static string? CourseCodeProblem(string typed, IEnumerable<string> existingFolderNames,
-        bool keepsForReference, int? schoolYear, IEnumerable<ReferenceCourse.Shelved> shelved)
+        bool keepsForReference, int? schoolYear, IEnumerable<ReferenceCourse.Shelved> shelved, ReferenceShelf.MadeGroup? madeGroup = null)
     {
         if (!keepsForReference) return CourseCodeValidator.Problem(typed, existingFolderNames);
         return CourseCodeValidator.Problem(typed, Array.Empty<string>())
-            ?? ReferenceCourse.ShelfTrouble(typed, schoolYear, shelved);
+            ?? ShelfTrouble(typed, schoolYear, shelved, madeGroup);
     }
+
+    /// <summary>The shelf rule for the group the Group picker chose (#827), or for the school year when it chose none.</summary>
+    private static string? ShelfTrouble(string code, int? schoolYear, IEnumerable<ReferenceCourse.Shelved> shelved, ReferenceShelf.MadeGroup? madeGroup) =>
+        madeGroup is null
+            ? ReferenceCourse.ShelfTrouble(code, schoolYear, shelved)
+            : ReferenceCourse.ShelfTrouble(code, new ReferenceShelf.Place.Made(madeGroup.Id), madeGroup.Name, shelved);
 
     /// <summary>Whether a course folder here has this code: the refusal the offer sits under.</summary>
     public static bool IsTakenByACourseHere(string typed, IEnumerable<string> existingFolderNames)
@@ -138,13 +147,19 @@ public static class ReferenceCreation
     /// behind.
     /// </summary>
     public static Prepared Prepare(JObject configuration, int? schoolYear, string coursesDirectory,
-        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved)
+        IReadOnlyCollection<string> existingFolderNames, IReadOnlyCollection<ReferenceCourse.Shelved> shelved, string? madeGroupId = null)
     {
         string code = CourseCodeValidator.Normalize(configuration["course_code"]?.ToString() ?? "");
         if (code.Length == 0) throw new NotMade(Wording["noCode"]);
 
+        // The group the picker chose, as the shelf says it NOW (#827): one
+        // removed in another window since is no longer a choice, and the course
+        // goes where its school year puts it.
+        ReferenceShelf.MadeGroup? madeGroup = madeGroupId is null
+            ? null : ReferenceShelfStore.Read(coursesDirectory).Arrangement.GroupWithId(madeGroupId);
+
         // The shelf rule again, at the act, so the caption and the act agree.
-        if (ReferenceCourse.ShelfTrouble(code, schoolYear, shelved) is { } trouble)
+        if (ShelfTrouble(code, schoolYear, shelved, madeGroup) is { } trouble)
             throw Refused(code, null, trouble);
 
         string folderName = ReferenceCourse.ProposedFolderName(code, schoolYear, existingFolderNames);
@@ -158,7 +173,7 @@ public static class ReferenceCreation
         if (claim.Outcome != ReferenceStaging.Outcome.Claimed)
             throw Refused(code, folderName, Say("couldNotBeMade", code));
 
-        var prepared = new Prepared(claimedName, code, schoolYear, coursesDirectory);
+        var prepared = new Prepared(claimedName, code, schoolYear, coursesDirectory) { MadeGroup = madeGroup };
         try
         {
             var withTheCode = (JObject)configuration.DeepClone();
@@ -199,7 +214,11 @@ public static class ReferenceCreation
                 var staged = ReferenceCopier.MakeIntoAReferenceCourse(prepared.Staging, prepared.SchoolYear);
                 stoppedBeforeItLanded = stopWasAsked?.Invoke() == true;
                 if (!stoppedBeforeItLanded)
-                    NewCourseCreator.Land(prepared.Staging, prepared.FolderName, prepared.CoursesDirectory, "newCourse", undo, door);
+                {
+                    // With its place on the shelf, in the one step (#827).
+                    ReferenceShelfStore.LandAsOneStep(prepared.Staging, prepared.FolderName, prepared.MadeGroup?.Id, prepared.CoursesDirectory,
+                        new UndoStepMaker("wizard", "newCourse"), undo, door);
+                }
                 made = staged with { FolderName = prepared.FolderName };
             }
             catch (Exception)
@@ -207,7 +226,7 @@ public static class ReferenceCreation
                 throw Refused(prepared.ShownCode, prepared.FolderName, Say("couldNotBeMade", prepared.ShownCode));
             }
             if (stoppedBeforeItLanded) throw Refused(prepared.ShownCode, prepared.FolderName, Wording["stopped"]);
-            ActivityTrail.Note(ActivityTrail.Event.CourseCreatedForReference, TrailLine(made));
+            ActivityTrail.Note(ActivityTrail.Event.CourseCreatedForReference, TrailLine(made, prepared.MadeGroup?.Name));
             return made;
         }
         finally
@@ -251,9 +270,10 @@ public static class ReferenceCreation
     // ---- The trail --------------------------------------------------------------------
 
     /// <summary>The mac's <c>ReferenceCreation.trailLine</c>, word for word.</summary>
-    public static string TrailLine(ReferenceCopier.Made made) =>
+    public static string TrailLine(ReferenceCopier.Made made, string? inGroup = null) =>
         $"created {made.ShownCode} for reference as {made.FolderName} — {SchoolYear.Name(made.SchoolYear, ReferenceCourse.NoSchoolYear)}, " +
-        $"{(made.SectionCount == 1 ? "1 section" : $"{made.SectionCount} sections")}, from the ready-made pages written for it";
+        $"{(made.SectionCount == 1 ? "1 section" : $"{made.SectionCount} sections")}, from the ready-made pages written for it" +
+        (inGroup is null ? "" : $", in the group \"{inGroup}\"");
 
     /// <summary>The mac's <c>ReferenceCreation.failureTrailLine</c>, word for word: the reason is the sentence the teacher read.</summary>
     public static string FailureTrailLine(string code, string? folderName, string reason) =>

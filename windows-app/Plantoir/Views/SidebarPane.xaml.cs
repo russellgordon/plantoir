@@ -120,6 +120,11 @@ public sealed class SidebarRow : System.ComponentModel.INotifyPropertyChanged
     public SidebarSelection? Selection { get; init; }
     public ArchivedItem? Archived { get; init; }
 
+    /// <summary>A heading whose menu has a button of its own beside its title (#827): the button's name and id; null for every other row.</summary>
+    public string? ActionsName { get; init; }
+    public string ActionsId { get; init; } = "";
+    public Visibility ActionsVisibility => ActionsName is null ? Visibility.Collapsed : Visibility.Visible;
+
     /// <summary>The key a group row's fold is remembered under, for rows that are not a course (#241's reference groups).</summary>
     public string? FoldKey { get; init; }
 

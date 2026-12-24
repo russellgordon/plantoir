@@ -318,6 +318,21 @@ public sealed partial class MainWindow : Window
         SidebarPane.CopyMarkChanged += ActivityChanged;
         SidebarPane.CopyMarkChanged += RestorePaneChanged;
         SidebarPane.CopyMarkChanged += RowWorkChanged;
+        // #827: the groups on the reference shelf changed, here or in another
+        // window: the shelf, the Course menu and a reference course's summary
+        // are drawn again in every window on the folder.
+        void ShelfChanged(string coursesDirectory)
+        {
+            if (IsClosed) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (IsClosed || Workspace.WorkspacePath is null || !WorkingFolder.Comparer.Equals(Workspace.CoursesDirectory(), coursesDirectory)) return;
+                Sidebar.Refresh();
+                if (DetailHost.Content is ReferenceSummaryView summary && Workspace.Courses.FirstOrDefault(c => c.Code == summary.CourseCode) is { } shown)
+                    DetailHost.Content = new ReferenceSummaryView(this, shown);
+            });
+        }
+        ReferenceShelfStore.Changed += ShelfChanged;
 
         Closed += (_, _) =>
         {
@@ -363,6 +378,7 @@ public sealed partial class MainWindow : Window
             SidebarPane.CopyMarkChanged -= ActivityChanged;
             SidebarPane.CopyMarkChanged -= RestorePaneChanged;
             SidebarPane.CopyMarkChanged -= RowWorkChanged;
+            ReferenceShelfStore.Changed -= ShelfChanged;
             DropVerbs();   // this window's menu server stops; its undo list goes with it (#489)
             ToolchainReadiness.Changed -= ReadinessChanged;
             Views.SectionDetailView.SectionOutcomeDismissed -= OutcomeDismissed;
