@@ -90,16 +90,31 @@ So Plantoir asks before it saves such a token. The question's title says how man
 {{picture:deploy-tokens-2}}
 alt: The question asked when a new token cannot reach some class websites, with the websites listed and a button for each choice.
 
+{{mac}}
 - **{{control:deployTokensKeepMyOldToken}}** changes nothing, and your old token stays. Pressing Escape chooses it too. Pressing Return chooses neither button.
 - **{{control:deployTokensUseTheNewToken}}** saves the new token anyway. Choose it only when you mean those sections to go to new websites, for example because the old ones were deleted on purpose.
+{{/mac}}
+
+{{windows}}
+- **{{control:deployTokensKeepMyOldToken}}** changes nothing, and your old token stays. Pressing Escape chooses it too. The question opens with this button ready, so pressing Enter or the Space bar chooses it as well.
+- **{{control:deployTokensUseTheNewToken}}** saves the new token anyway. Choose it only when you mean those sections to go to new websites, for example because the old ones were deleted on purpose.
+{{/windows}}
 
 ## A website that could not be checked
 
 Sometimes the service accepts the new token, but does not answer when Plantoir asks about one of your class websites. Plantoir then cannot tell whether the token reaches that website, and it asks what to do. The question's title says how many websites could not be checked, and the question lists them. It says that the service accepted the token. It also says that a token from a different account would make a new website at a new address at the next deploy.
 
+{{mac}}
 - {{control:deployTokensTryAgain}} checks the same token again. Pressing Return chooses it.
 - **{{control:deployTokensUseTheNewToken}}** saves the token without the check. Choose it when you know the token is from the same account as before.
 - **{{control:deployTokensKeepMyOldToken}}** changes nothing.
+{{/mac}}
+
+{{windows}}
+- {{control:deployTokensTryAgain}} checks the same token again. Pressing Enter chooses it.
+- **{{control:deployTokensUseTheNewToken}}** saves the token without the check. Choose it when you know the token is from the same account as before.
+- **{{control:deployTokensKeepMyOldToken}}** changes nothing.
+{{/windows}}
 
 ## Remove a token
 

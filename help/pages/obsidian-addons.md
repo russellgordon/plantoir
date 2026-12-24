@@ -52,7 +52,14 @@ Plantoir never adds them to a course while that course is open in Obsidian, and 
 
 The first time each course opens with the add-ons, Obsidian asks whether you trust the author of the course. The author is you.
 
+{{mac}}
 1. Click "Trust author and enable plugins". Use the mouse. Pressing Return chooses the other button, "Browse vault in Restricted Mode".
+{{/mac}}
+
+{{windows}}
+1. Click "Trust author and enable plugins". Use the mouse. Pressing Enter chooses the other button, "Browse vault in Restricted Mode".
+{{/windows}}
+
 2. Close the settings window that Obsidian then opens. Obsidian shows the add-ons switched on there.
 
 These are Obsidian's own words for its buttons.
@@ -66,4 +73,10 @@ These are Obsidian's own words for its buttons.
 
 The pane itself carries these directions:
 
+{{mac}}
 {{say:shared-rules#obsidianAddOnsForFigures.wording.settingFooter}}
+{{/mac}}
+
+{{windows}}
+{{say:shared-rules#obsidianAddOnsForFigures.windowsWording.settingFooter}}
+{{/windows}}

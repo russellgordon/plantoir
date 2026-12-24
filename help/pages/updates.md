@@ -48,6 +48,7 @@ Once the new version has begun to install, the notice says this instead:
 
 Press {{control:updateNoticeOk}} and carry on.
 
+{{mac}}
 ## If an administrator is needed
 
 Installing a new version can need the name and password of an administrator of this {{machine}}. If none is given, a notice says:
@@ -55,6 +56,17 @@ Installing a new version can need the name and password of an administrator of t
 {{say:shared-rules#appUpdates.wording.needsAdministratorTitle}}
 
 {{say:shared-rules#appUpdates.wording.needsAdministratorExplanation}}
+{{/mac}}
+
+{{windows}}
+## If Plantoir was installed for everyone
+
+Plantoir cannot update a copy of itself that was installed for everyone who uses this {{machine}}. Only an earlier installer made such a copy. A notice then says:
+
+{{say:shared-rules#appUpdates.wording.needsAdministratorTitle}}
+
+{{say:shared-rules#appUpdates.windowsWording.needsAdministratorExplanationOnWindows}}
+{{/windows}}
 
 {{mac}}
 ## A Mac with an earlier macOS

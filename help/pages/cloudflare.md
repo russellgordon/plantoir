@@ -53,7 +53,13 @@ The ID is also the long run of letters and digits in your browser's address bar,
 {{picture:cloudflare-1}}
 alt: The Deploying pane of Plantoir's settings, with the Account ID field, the Where do I find this? button and the Token row.
 
+{{mac}}
 The {{control:plantoirSettingsWhereDoIFindThis}} button opens a sheet titled {{control:accountIDHelpSheetTitle}}. It repeats the steps above, and has a field of its own and a {{control:accountIDHelpSheetUseThisID}} button.
+{{/mac}}
+
+{{windows}}
+{{control:plantoirSettingsWhereDoIFindThis}}, under the field, folds down to show how to find the ID.
+{{/windows}}
 
 ## Add your token
 

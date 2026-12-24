@@ -75,7 +75,13 @@ In Plantoir's own preview, the page first says:
 
 The page then opens in your web browser, and prints from there.
 
+{{mac}}
 Students find the same button and the same menu on the class website. They see it once the page is published for their section and the section is deployed. Pressing Command-P on the page prints the questions only.
+{{/mac}}
+
+{{windows}}
+Students find the same button and the same menu on the class website. They see it once the page is published for their section and the section is deployed. Pressing Ctrl+P on the page prints the questions only.
+{{/windows}}
 
 {{picture:printing-3}}
 alt: A printed handout, with the questions on one sheet and the answer key on a fresh page.
