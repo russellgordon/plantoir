@@ -130,11 +130,7 @@ struct DeployingSettingsView: View {
         // Each token is checked when the pane opens: two small requests, and
         // the pane is opened on purpose. Never cleared from here.
         .task {
-            await cloudflareToken.check()
-        }
-        // Beside the other, not after it: offline, one may take many seconds.
-        .task {
-            await netlifyToken.check()
+            await DeployingSettingsView.checkAtOnce([cloudflareToken, netlifyToken])
         }
         .onDisappear {
             commitTheAccountID()
@@ -214,6 +210,18 @@ struct DeployingSettingsView: View {
             // The token's check asks about the account, so it is asked again.
             Task { @MainActor in
                 await cloudflareToken.check()
+            }
+        }
+    }
+
+    /// Checks every token beside the others, not one after another: offline,
+    /// one may take many seconds.
+    static func checkAtOnce(_ panels: [DeployTokenPanel]) async {
+        await withTaskGroup(of: Void.self) { (checks: inout TaskGroup<Void>) in
+            for panel in panels {
+                checks.addTask {
+                    await panel.check()
+                }
             }
         }
     }

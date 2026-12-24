@@ -21158,7 +21158,8 @@ checked before it is saved (#696)"; the words are
   new token was not saved rather than writing `keptOld` (review M7). Before
   the pane's first check has answered nothing is known, and the trail says
   the token was not saved, which is true either way (the fix review's M-c). The pasted token is held in memory
-  only while that alert is open.
+  only while the sheet is open, so that the box can come back with it after a
+  question.
 - **Remove Token** asks first and says a deploy set for later will not run.
 - **The end date travels to the Deploy screen** through
   `AppSettings.cloudflareTokenEndsOn`, written by every Settings check and by

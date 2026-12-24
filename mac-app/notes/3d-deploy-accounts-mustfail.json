@@ -28,7 +28,7 @@
  {
   "row": 3,
   "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
-  "find": "        return knowsATokenIsSaved == false\n",
+  "find": "        return knownToBeSaved == false\n",
   "replace": "        return false\n",
   "classes": [
    "DeployTokenTests"
@@ -193,5 +193,71 @@
    "testTheQuestionTakesTheBoxsPlaceAndGivesItBack"
   ],
   "breaks": "the box comes back empty after a question"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistSiteWork.swift",
+  "find": "        let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations\n        if let need",
+  "replace": "        await DeployTokenStates.shared.read(in: workspaceURL)\n        let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations\n        if let need",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": [
+   "testNeitherDeployAsksTheTokenStoreInTheGap",
+   "testTheDeployAwaitsNothingBetweenTheUndoAndItsClaim"
+  ],
+  "breaks": "an outside deploy waits between its checks and its claim"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift",
+  "find": "        // Everything from here reads the settings as SAVED in the file at\n",
+  "replace": "        await DeployTokenStates.shared.read(in: workspaceURL)\n        // Everything from here reads the settings as SAVED in the file at\n",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": [
+   "testNeitherDeployAsksTheTokenStoreInTheGap"
+  ],
+  "breaks": "the Deploy button waits between its checks and its claim"
+ },
+ {
+  "row": 18,
+  "file": "mac-app/QuartzTeachers/Models/CourseConfiguration.swift",
+  "find": "        decodedCopy = (data: data, copy: copy)\n",
+  "replace": "",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheSavedSettingsAreDecodedOncePerChange"
+  ],
+  "breaks": "the settings file is decoded at every redraw"
+ },
+ {
+  "row": 19,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
+  "find": "                checks.addTask {\n                    await panel.check()\n                }\n",
+  "replace": "                await panel.check()\n",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testThePaneAsksBothServicesAtOnce"
+  ],
+  "breaks": "one service waits for the other"
+ },
+ {
+  "row": 20,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployTokenRows.swift",
+  "find": "            if panel.isAskingAboutWebsites {\n                panel.keepTheOldToken()\n            }\n",
+  "replace": "",
+  "classes": [
+   "QuestionKeysTests"
+  ],
+  "mustFail": [
+   "testClosingTheClassWebsitesQuestionIsCancel"
+  ],
+  "breaks": "the question closed by no button is left unanswered"
  }
 ]

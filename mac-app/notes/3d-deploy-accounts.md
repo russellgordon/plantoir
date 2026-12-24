@@ -25,7 +25,7 @@ Started 02:43 on 2026-12-24, hard stop 06:43. Branch `batch/mac-3d-1-2` from `or
 - The row, with an ID and a token not yet known: no value, because neither accepted value would be true.
 - HIG, Popovers, read live: "a popover generally closes when people click or tap outside its bounds"; "If you need to warn people, use an alert instead": the ⓘ only explains.
 
-**Set aside.** (1) A custom address that cannot be one, written by hand or by an older Plantoir: the banner says so, but `build_site.py` still bakes it into the pages as R43-65 says it should not. (2) Settings refuses the old tokens file's token ("None yet") and the store question then says it is there: Deploy is not greyed and the deploy stops with its sentence. (3) A refusal learned in Settings is forgotten at a quit. (4) The Save notice about a deploy set for later names a missing Account ID, not a missing token: no clause was accepted for it.
+**Set aside.** (1) A custom address that cannot be one, written by hand or by an older Plantoir: the banner says so, but `build_site.py` still bakes it into the pages as R43-65 says it should not. (2) Settings refuses the old tokens file's token ("None yet") and the store question then says it is there: Deploy is not greyed and the deploy stops with its sentence. (3) A refusal learned in Settings is forgotten at a quit, so after a restart the Account row reads "Cloudflare, connected" again for a token already refused, until Settings is opened or a deploy fails (for the owner). (4) The Save notice about a deploy set for later names a missing Account ID, not a missing token: no clause was accepted for it.
 
 ## Words Help still has to change (#839; not changed here)
 `help/pages/deploy-tokens.md` lines 31, 47 and 80, `deploy-failed.md` line 69, `cloudflare.md` lines 30 and 85 (an alert for a missing Account ID), `deploy.md` line 80 (the same), `destinations.md` line 41 (the ID in Course Settings): each says a deploy asks for a token, or "Not connected".
@@ -61,6 +61,8 @@ Contract: `shared-rules.json` > `deployTokens` unless named.
 | `placeholders.apps`: Use the New Token is plain, not red; `problemSitesNotChecked` is gone | `CredentialRequestPanel.cs` | the question's buttons |
 
 **The one sentence that is parked** (review H1) is `deployTokens.words.sitesNotCheckedMessage` and nowhere else in the contract; on the Mac, `DeployTokenWording.sitesNotCheckedMessage`. Change those two together.
+
+**For Windows, from the second review:** the token store is asked before the last wait for an Undo, never between the "is it free?" checks and claiming the course; the kept settings are decoded once per change, not at a redraw.
 
 Ledger: the two new `machine.usedIn` rows (`deployTimeRefusals.lines.couldNotSave[1]`, `words.problemUnheard`) belong under `Reason921` with `problemCouldNotSave`.
 

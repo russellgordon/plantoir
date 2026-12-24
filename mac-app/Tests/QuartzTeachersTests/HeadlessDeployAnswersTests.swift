@@ -157,6 +157,31 @@ final class HeadlessDeployAnswersTests: XCTestCase {
         XCTAssertFalse(result.message.contains(AssistWording.whereTheOutputIs), result.message)
     }
 
+    /// A copy of the course begun while the token store is being asked is
+    /// still met by the deploy, which starts nothing (#1129, review M2).
+    func testACopyBegunWhileTheTokenStoreIsAskedHoldsTheDeployBack() async throws {
+        let states: DeployTokenStates = DeployTokenStates.shared
+        let launcherBefore: (URL, [String]) async -> DeployTokenAnswer? = states.runLauncher
+        defer {
+            states.runLauncher = launcherBefore
+        }
+        let folderPath: String = root.path
+        var hasBegun: Bool = false
+        states.runLauncher = { _, _ in
+            if !hasBegun {
+                hasBegun = true
+                CourseActivity.beginCopy(folderPath: folderPath, courseCode: "ICS3U")
+            }
+            return nil
+        }
+        let work: AssistToolchainWork = AssistToolchainWork(workspace: workspace)
+        let result: AssistSiteWorkResult = await work.deploy(course: course, sectionNumber: 1, maker: UndoStepMaker.sheet(UndoDeployOffer.deployActionKey))
+        XCTAssertTrue(hasBegun)
+        XCTAssertEqual(result.message, AssistWording.courseIsBeingCopied(course: "ICS3U"))
+        XCTAssertEqual(wordsGiven(to: "preview"), "")
+        XCTAssertEqual(wordsGiven(to: "deploy"), "")
+    }
+
     /// The build leg asking is told apart from the destination asking.
     func testAHeadlessDeployWhoseBuildMeetsAQuestionSaysSo() async throws {
         try stubLaunchers(buildExits: 3, deployExits: 0)

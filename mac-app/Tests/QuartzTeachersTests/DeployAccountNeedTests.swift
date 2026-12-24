@@ -208,6 +208,25 @@ final class DeployAccountNeedTests: XCTestCase {
         }
     }
 
+    /// A redraw asks for the saved settings several times; they are decoded
+    /// once, and again only when the file's content changes.
+    func testTheSavedSettingsAreDecodedOncePerChange() throws {
+        let file: URL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("saved-copy-\(UUID().uuidString).json")
+        defer {
+            try? FileManager.default.removeItem(at: file)
+        }
+        try Data(#"{"course_code": "ICS3U", "deploy_target": "netlify"}"#.utf8).write(to: file)
+        let configuration: CourseConfiguration = try CourseConfiguration(contentsOf: file)
+        let first: CourseConfiguration = try XCTUnwrap(configuration.savedCopy)
+        XCTAssertTrue(configuration.savedCopy === first)
+        XCTAssertEqual(configuration.savedDeployDestinations?.first?.type, "netlify")
+        try Data(#"{"course_code": "ICS3U", "deploy_target": "cloudflare"}"#.utf8).write(to: file)
+        try configuration.reloadFromDisk(url: file)
+        XCTAssertFalse(configuration.savedCopy === first)
+        XCTAssertEqual(configuration.savedDeployDestinations?.first?.type, "cloudflare")
+    }
+
     func testTheCustomAddressBanner() throws {
         let banner: [String: Any] = try part("customAddressNotValid")
         XCTAssertEqual(banner["title"] as? String, DeployAccountWording.customAddressTitlePattern)

@@ -51,13 +51,10 @@ extension SectionDetailView {
     /// Whether the settings file holds a custom address for this section that
     /// cannot be an address, for a place the course deploys to.
     var savedCustomAddressCannotBeOne: Bool {
-        guard let saved = CourseConfiguration.decodedDictionary(course.configuration.lastSavedData) else {
+        guard let saved = course.configuration.savedCopy else {
             return false
         }
-        return SectionDetailView.customAddressCannotBeOne(
-            in: CourseConfiguration(values: saved, lastSavedData: course.configuration.lastSavedData),
-            section: sectionNumber
-        )
+        return SectionDetailView.customAddressCannotBeOne(in: saved, section: sectionNumber)
     }
 
     // MARK: - Functions

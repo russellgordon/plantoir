@@ -297,7 +297,9 @@ final class AssistToolchainWork: AssistSiteWork {
         // tools is waited for, not refused. Before the wait for an Undo, so
         // that nothing is awaited between that wait and `beginPublish`: an
         // Undo could begin in the gap, and the deploy would build beside it.
+        // The token store is asked here for the same reason (#1129).
         await ToolchainReadiness.shared.waitUntilReady(workspaceURL)
+        await DeployTokenStates.shared.read(in: workspaceURL)
         // Not while an Undo or Redo of this copy is moving the section
         // (#899 u7-12b): it waits the moment that lasts, then goes on.
         // A recovery moving it holds the same lease (u7-10c), so this waits
@@ -330,8 +332,7 @@ final class AssistToolchainWork: AssistSiteWork {
         }
 
         // The one rule for a missing account or token (#1129), asked before
-        // anything is built.
-        await DeployTokenStates.shared.read(in: workspaceURL)
+        // anything is built, of the answer read above.
         let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations
         if let need = DeployAccountNeed.first(
             destinations: destinations, accountID: AppSettings.shared.cloudflareAccountID,

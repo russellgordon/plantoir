@@ -2538,6 +2538,11 @@ struct SectionDetailView: View {
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
             )
         }
+        // The token store's own answer, for the rule asked below (#1129). Read
+        // before the wait for an Undo, so that nothing is awaited between that
+        // wait and `claimAPublish`: an Undo, a rename or a copy could begin in
+        // the gap, and the deploy would build beside it.
+        await DeployTokenStates.shared.read(in: workspaceURL)
         // Not while an Undo or Redo of this copy is moving the section
         // (#899 u7-12b): it waits the moment that lasts, then goes on.
         await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
@@ -2580,9 +2585,6 @@ struct SectionDetailView: View {
                 succeeded: false, message: CourseActivity.folderRenameIsUnderWay(course: course.code)
             )
         }
-
-        // The token store's own answer, just before the rule is asked (#1129).
-        await DeployTokenStates.shared.read(in: workspaceURL)
 
         // Everything from here reads the settings as SAVED in the file at
         // this moment (#335), never this window's copy, which may hold a change

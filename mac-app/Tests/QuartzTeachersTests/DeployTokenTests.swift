@@ -521,6 +521,45 @@ final class DeployTokenTests: XCTestCase {
         XCTAssertTrue(panel.hasSavedToken, "no answer changes nothing that was known")
     }
 
+    /// The pane asks both services at once: offline, one may take many
+    /// seconds, and the other must not wait for it.
+    func testThePaneAsksBothServicesAtOnce() async throws {
+        let bothAsked: XCTestExpectation = expectation(description: "both services asked before either answered")
+        bothAsked.expectedFulfillmentCount = 2
+        var waiting: [CheckedContinuation<Void, Never>] = []
+        var isReleased: Bool = false
+        var panels: [DeployTokenPanel] = []
+        for destination in DeployTokenDestination.allCases {
+            let panel: DeployTokenPanel = DeployTokenPanel(destination: destination)
+            panel.states = DeployTokenStates()
+            panel.settings = AppSettings(store: TestDefaults.makeStore())
+            panel.findWorkingFolder = {
+                return URL(fileURLWithPath: "/nonexistent-working-folder")
+            }
+            panel.runLauncher = { _, _, _ in
+                bothAsked.fulfill()
+                if !isReleased {
+                    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                        waiting.append(continuation)
+                    }
+                }
+                return DeployTokenAnswer.notAnswered
+            }
+            panels.append(panel)
+        }
+        let checking: Task<Void, Never> = Task { @MainActor in
+            await DeployingSettingsView.checkAtOnce(panels)
+        }
+        await fulfillment(of: [bothAsked], timeout: 5)
+        isReleased = true
+        for continuation in waiting {
+            continuation.resume()
+        }
+        await checking.value
+        let pane: String = try AccessibilityNamesTests.source("Views/Settings/DeployingSettingsView.swift")
+        XCTAssertTrue(pane.contains("await DeployingSettingsView.checkAtOnce([cloudflareToken, netlifyToken])"))
+    }
+
     /// Remove Token cannot be pressed with no working folder, though the
     /// token is still known to be saved; Change Token… waits until somebody
     /// knows whether there is one.

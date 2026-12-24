@@ -133,6 +133,23 @@ final class UndoNothingStartsWhileUndoingTests: XCTestCase {
         XCTAssertTrue(text[..<waited.lowerBound].contains("waitUntilReady("), "the folder's tools are waited for first")
     }
 
+    /// The same for the Deploy button, whose claim is `claimAPublish`; and
+    /// both ask the token store before the wait (#1129).
+    func testNeitherDeployAsksTheTokenStoreInTheGap() throws {
+        let ways: [(function: String, file: String, claim: String)] = [
+            ("deployAndWait", "Views/Section/SectionDetailView.swift", "WorkLeaseRegistry.claimAPublish("),
+            ("deploy", "Models/Assist/AssistSiteWork.swift", "CourseActivity.beginPublish("),
+        ]
+        for way in ways {
+            let text: String = try body(of: way.function, in: way.file)
+            let waited: Range<String.Index> = try XCTUnwrap(text.range(of: "await CourseActivity.untilNoUndoMoveMeets("))
+            let claimed: Range<String.Index> = try XCTUnwrap(text.range(of: way.claim))
+            XCTAssertLessThan(waited.lowerBound, claimed.lowerBound, way.function)
+            XCTAssertFalse(text[waited.upperBound..<claimed.lowerBound].contains("await "), way.function)
+            XCTAssertTrue(text[..<waited.lowerBound].contains("await DeployTokenStates.shared.read("), way.function)
+        }
+    }
+
     /// A finished change in Course Settings waits while the course, or a
     /// section of it, is being undone (#986: `SettingsAutosave` waits on
     /// `settingsWaitForAnotherAction`), and goes on once the Undo has ended.
