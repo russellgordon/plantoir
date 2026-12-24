@@ -44,6 +44,7 @@ enum SectionRowFacts {
         var facts: SectionRowMark.Facts = activity(
             folder: folder, courseCode: course.code, sectionNumber: sectionNumber
         )
+        facts.keptForReference = course.isKeptForReference
         facts.deployedAt = SectionPublishState.stamp(
             courseDirectory: course.directoryURL, sectionNumber: sectionNumber
         )?.publishedAt

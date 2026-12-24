@@ -47,6 +47,10 @@ nonisolated enum SectionRowMark: Equatable, Sendable {
         /// When the section last deployed everywhere it goes, from its stamp.
         var deployedAt: Date?
 
+        /// Whether the course is kept for reference. It is never deployed: a
+        /// stamp in its folder is the original's, copied with it.
+        var keptForReference: Bool = false
+
         /// The latest deploy a teacher has seen the section after.
         var seenDeployAt: Date?
 
@@ -62,7 +66,7 @@ nonisolated enum SectionRowMark: Equatable, Sendable {
 
         /// The finished deploy nobody has seen yet, or nil.
         var unseenDeployAt: Date? {
-            guard let deployedAt else {
+            guard let deployedAt, !keptForReference else {
                 return nil
             }
             if let seenDeployAt, deployedAt <= seenDeployAt {

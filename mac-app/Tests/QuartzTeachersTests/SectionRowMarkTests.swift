@@ -104,6 +104,7 @@ final class SectionRowMarkTests: XCTestCase {
             facts.buildingThePreview = given["buildingThePreview"] as? Bool ?? false
             facts.previewOpen = given["previewOpen"] as? Bool ?? false
             facts.problems = given["problems"] as? Bool ?? false
+            facts.keptForReference = given["keptForReference"] as? Bool ?? false
             facts.deployedAt = try date(given["deployedAt"])
             facts.seenDeployAt = try date(given["seenDeployAt"])
             facts.deployStoppedAt = try date(given["deployStoppedAt"])
@@ -198,6 +199,38 @@ final class SectionRowMarkTests: XCTestCase {
         let course: Course = try course()
         try stampADeploy(of: course, at: Date(timeIntervalSinceNow: -3600))
         XCTAssertNil(mark(of: course, visits: SectionVisits(defaults: nil)))
+    }
+
+    /// A copy made for reference carries the original's stamp on disk, and
+    /// its sections were never deployed. Its previews still show.
+    func testACourseKeptForReferenceWearsNoCheckmarkButItsPreviewShows() throws {
+        let original: Course = try course()
+        try stampADeploy(of: original, at: Date())
+        let visits: SectionVisits = SectionVisits(defaults: nil, now: Date(timeIntervalSinceNow: -3600))
+        XCTAssertEqual(mark(of: original, visits: visits)?.name, "deployed")
+
+        original.configuration.keptForReference = true
+        XCTAssertNil(mark(of: original, visits: visits))
+        let claim: CourseActivity.PreviewBuildClaim = CourseActivity.beginPreviewBuildClaim(
+            folderPath: folder.path, courseCode: "ICS3U", sectionNumber: 1
+        )
+        XCTAssertEqual(mark(of: original, visits: visits), .buildingThePreview)
+        CourseActivity.endPreviewBuild(claim)
+    }
+
+    /// The ten-minute wait running out leaves the run going: the lease goes
+    /// when that run ends, so no glasses are left behind.
+    func testAPreviewGivenUpOnHandsItsLeaseBackWhenItsRunEnds() throws {
+        let view: String = try source("mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift")
+        let phaseThree: Range<String.Index> = try XCTUnwrap(view.range(of: "// Phase 3:"))
+        let end: Range<String.Index> = try XCTUnwrap(view.range(of: "func stopBecauseNoAddressWasAnnounced()"))
+        let waiting: String = String(view[phaseThree.upperBound..<end.lowerBound])
+        let givenUp: Range<String.Index> = try XCTUnwrap(
+            waiting.range(of: "previewBuildWait.end()", options: .backwards)
+        )
+        let after: String = String(waiting[givenUp.upperBound...])
+        XCTAssertTrue(after.contains("await previewRunner.waitUntilFinished()"))
+        XCTAssertTrue(after.contains("if previewLease == leaseGivenUpOn {\n                releasePreviewLease()"))
     }
 
     func testARenamedCourseKeepsWhatWasSeen() throws {
