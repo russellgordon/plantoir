@@ -42,6 +42,7 @@ struct BackupSpaceAlert: ViewModifier {
                 }
                 .keyboardShortcut(.defaultAction)
                 Button(BackupSpaceWording.notNowButton, role: .cancel) {}
+                    .keyboardShortcut(.cancelAction)
             } message: { notice in
                 Text(BackupSpaceWording.alertMessage(inUse: notice.inUse, limit: notice.limit))
             }
