@@ -30194,7 +30194,7 @@
         "expect": "closeTheAssistantFirst"
       },
       {
-        "name": "the in-app assistant is open on this course: the GitHub Copilot door names that window (#783)", "appliesOn": ["mac"], "onWindows": "As the Codex case above: on Windows the window's own lease greys the GitHub Copilot door, saying WindowHoldWording.AvailableOnceTheAssistantCloses.",
+        "name": "the in-app assistant is open on this course: the GitHub Copilot door names that window (#783)", "appliesOn": ["mac"], "onWindows": "As the Codex case above: on Windows the window's own lease greys the GitHub Copilot door, saying WindowHoldWording.AvailableOnceTheAssistantCloses ('Available once you close the assistant for {course} Section {section}').",
         "item": "copilot",
         "revisedElsewhere": false,
         "active": {
