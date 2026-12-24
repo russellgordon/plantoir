@@ -248,8 +248,10 @@ final class TodaysClassOnTheFrontPageUITests: XCTestCase {
             + "\nAlso kept: “index (kept by Undo)”, the page as the other program saved it"
         // By predicate: a name longer than 128 characters cannot be asked for
         // by subscript.
-        let saysIt: NSPredicate = NSPredicate(format: "label == %@ OR value == %@", message, message)
-        XCTAssertTrue(application.staticTexts.matching(saysIt).firstMatch.exists, "the alert does not say: \(message)")
+        let saidText: XCUIElement = application.staticTexts.matching(
+            NSPredicate(format: "label == %@ OR value == %@", message, message)
+        ).firstMatch
+        XCTAssertTrue(saidText.exists, "the alert does not say: \(message)")
         XCTAssertFalse(application.staticTexts["The Front Page Was Not Changed"].firstMatch.exists)
         let afterYes: String = try String(contentsOf: indexURL, encoding: .utf8)
         XCTAssertTrue(afterYes.contains("![[Unit 9, Day 2]]"), afterYes)
