@@ -3,6 +3,7 @@ id: deploy-tokens
 checked: 2.0.0
 covers:
 - mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift
+- mac-app/QuartzTeachers/Views/Settings/DeployTokenRows.swift
 - mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift
 - mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenWording.swift
 - contracts/shared-rules.json
@@ -13,6 +14,7 @@ keywords:
 - deploy token
 - access token
 - API token
+- add token
 - change token
 - new token
 - remove token
@@ -24,11 +26,11 @@ keywords:
 - Cloudflare
 - Cloudfare
 - connected
-- not connected
+- not set up
 - check again
-description: See whether the Netlify and Cloudflare tokens saved on this {{machine}} still work, change one, or remove one, in the Deploying pane of Plantoir's settings.
+description: Add the token that lets Plantoir deploy to your Netlify or Cloudflare account, see whether it still works, change it, or remove it.
 ---
-A token is what lets Plantoir deploy to your Netlify or Cloudflare account. Plantoir asks for one at the first deploy and saves it on this {{machine}}. This page says where to see whether a saved token still works, how to change it, and how to remove it.
+A token is what lets Plantoir deploy to your Netlify or Cloudflare account. You add it once, in Plantoir's settings, and it is saved on this {{machine}}. This page says how to add a token, how to see whether it still works, and how to change or remove it.
 
 ## See your tokens
 
@@ -36,62 +38,89 @@ A token is what lets Plantoir deploy to your Netlify or Cloudflare account. Plan
 2. Choose {{menu:settings}} and open the {{control:plantoirSettingsDeployingPane}} pane.
 
 {{picture:deploy-tokens-1}}
-alt: The Deploying pane of Plantoir's settings, with a Netlify part and a Cloudflare Pages part, each with a status line and its buttons.
+alt: The Deploying pane of Plantoir's settings, where the Cloudflare Pages part and the Netlify part each have a Token row and a status line.
 
-The pane has a {{control:deployTokensNetlifySection}} part and a {{control:deployToCloudflarePages}} part. Plantoir checks both tokens when the pane opens. Each part then has a status line and three buttons: {{control:deployTokensChangeToken}}, {{control:deployTokensRemoveToken}} and {{control:deployTokensCheckAgain}}.
+The pane has a {{control:deployToCloudflarePages}} part and a {{control:deployTokensNetlifySection}} part. Each has a row named **Token**.
 
-The status line says one of these things:
+- **With no token saved**, the row says none is there yet, and the part has one button, **Add Token…**.
+- **With a token saved**, the row shows dots in place of the token. The part has two buttons, {{control:deployTokensRemoveToken}} and {{control:deployTokensChangeToken}}. A status line under them says whether the token works.
+
+Plantoir never shows a saved token.
+
+## Add a token
+
+1. Make a token on the service's website. [Put your site online with Cloudflare Pages](page:cloudflare) and [Set up Netlify](page:netlify) say how.
+2. In the {{control:plantoirSettingsDeployingPane}} pane, press **Add Token…** in that service's part. A sheet opens with the steps for making a token, and a field.
+3. Paste the token into the field, and press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service. The sheet's Cancel button is greyed while it checks.
+4. When the token is accepted, it is saved and the sheet closes. The status line says the service is connected.
+
+When the token is not saved, the reason shows under the field. Correct what the reason names, and press {{control:deployTokensCheckAndSave}} again.
+
+For Cloudflare Pages, paste your Account ID into the field above the token first. Plantoir checks a Cloudflare token against that account.
+
+## Read the status line
+
+Plantoir checks both tokens when the pane opens. To check one again, press {{control:deployTokensCheckAgain}} at the end of its status line. The line says one of these things:
 
 - **Connected.** The token is saved and the service accepts it.
-- **Connected, with an end date.** Cloudflare tells Plantoir when a token ends, so the line gives the date. When that date is less than 30 days away the line turns orange and asks you to make a new token. Netlify gives no end date, so nothing can warn ahead for a Netlify token.
-- **Not connected.** No token is saved. The next deploy to that service asks for one.
-- **The token is no longer accepted.** It was refused, has expired, or was turned off at the service. Change the token before you next deploy.
+- **Connected, with an end date.** Cloudflare tells Plantoir when a token ends, so the line gives the date. When that date is less than 30 days away, the line is marked as a warning and asks you to make a new token. Netlify gives no end date, so nothing can warn ahead for a Netlify token.
+- **The token is no longer accepted.** It was refused, has expired, or was turned off at the service. Change the token.
 - **The token cannot deploy to the Cloudflare account above.** The token belongs to another account, or lacks the permission it needs.
 - **The token could not be checked.** Plantoir could not reach the service. The token is still saved. Press {{control:deployTokensCheckAgain}} when this {{machine}} is online.
 
 A check never changes or removes a token.
 
+Plantoir remembers that a token was refused until you change it, or until the service accepts it again. Quitting Plantoir does not clear that.
+
 ## Change a token
 
-1. Make a new token on the service's website. [Set up Netlify](page:netlify) and [Put your site online with Cloudflare Pages](page:cloudflare) say how.
-2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensChangeToken}} in that service's part. A sheet opens with the same steps the first deploy showed.
-3. Paste the new token into the field. Press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service, and then against every class website this working folder has deployed. The sheet's Cancel button is greyed while it checks.
-4. When the token is accepted, it is saved and the sheet closes. The status line says the service is connected.
+1. Make a new token on the service's website.
+2. In the {{control:plantoirSettingsDeployingPane}} pane, press {{control:deployTokensChangeToken}} in that service's part. The same sheet opens.
+3. Paste the new token into the field, and press {{control:deployTokensCheckAndSave}}. Plantoir checks the token with the service. It then checks it against every class website this working folder has deployed.
+4. When the token is accepted, it is saved and the sheet closes.
 
-When the token is not saved, the reason shows under the field, and your old token stays as it was. Correct what the reason names, and press {{control:deployTokensCheckAndSave}} again.
+When the new token is not saved, your old token stays as it was.
 
 ## A token that cannot reach your class websites
 
 A token belongs to one account. A token from a different account is a good token, but it cannot reach the websites your sections were deployed to with the old one. A deploy with it would make a new website at a new address, and the links your students have would stop working.
 
-So Plantoir asks before it saves such a token. The question names the sections that were deployed with your old token.
+So Plantoir asks before it saves such a token. The question's title says how many of your class websites the token cannot reach. Under it, the question lists those websites, says that students' links would stop working, and gives the likely cause.
 
 {{picture:deploy-tokens-2}}
-alt: The question asked when a new token cannot reach some class websites, with the sections named and a button for each choice.
+alt: The question asked when a new token cannot reach some class websites, with the websites listed and a button for each choice.
 
-- **{{control:deployTokensKeepMyOldToken}}** changes nothing. Pressing Escape chooses it too. Pressing Return chooses neither button.
+- **{{control:deployTokensKeepMyOldToken}}** changes nothing, and your old token stays. Pressing Escape chooses it too. Pressing Return chooses neither button.
 - **{{control:deployTokensUseTheNewToken}}** saves the new token anyway. Choose it only when you mean those sections to go to new websites, for example because the old ones were deleted on purpose.
+
+## A website that could not be checked
+
+Sometimes the service accepts the new token, but does not answer when Plantoir asks about one of your class websites. Plantoir then cannot tell whether the token reaches that website, and it asks what to do. The question's title says how many websites could not be checked, and the question lists them. It says that the service accepted the token. It also says that a token from a different account would make a new website at a new address at the next deploy.
+
+- **Try Again** checks the same token again. Pressing Return chooses it.
+- **{{control:deployTokensUseTheNewToken}}** saves the token without the check. Choose it when you know the token is from the same account as before.
+- **{{control:deployTokensKeepMyOldToken}}** changes nothing.
 
 ## Remove a token
 
-1. Press {{control:deployTokensRemoveToken}} in that service's part. A question opens.
+1. Press {{control:deployTokensRemoveToken}} in that service's part. A question opens. It says that deploys to that service stop until you add a new token, and that deploys set for later will not run.
 2. Press {{control:deployTokensRemoveConfirm}}.
 
-Deploys to that service then stop until a new token is saved. A deploy set for later will not run. The next deploy you start yourself asks for a token.
+{{control:deployButton}} is then greyed for every section that deploys to that service, until you add a token. See [Deploy a section](page:deploy).
 
 Removing a token here does not delete it at the service. To stop a token working everywhere, delete it on the service's website too.
 
 ## The warning before a Cloudflare token ends
 
-A warning shows when a Cloudflare token's end date is less than 30 days away, and after that date. It is above the website of every section that deploys to Cloudflare Pages. The same sentence shows in the Cloudflare part of the course's settings. The warning has an {{control:deployTokenEndOpenSettings}} button, which opens the {{control:plantoirSettingsDeployingPane}} pane.
+A warning shows when a Cloudflare token's end date is less than 30 days away, and after that date. It is above the website of every section that deploys to Cloudflare Pages. The warning has an {{control:deployTokenEndOpenSettings}} button, which opens the {{control:plantoirSettingsDeployingPane}} pane.
 
 Make a new token at Cloudflare, with an end date after the end of your school year or with none, and change it here. The warning goes once the new token is saved.
 
 ## If it does not work
 
-- **The status line says to open a working folder.** No window with a working folder is open. Open one, then press {{control:deployTokensCheckAgain}}.
+- **Add Token… is greyed, and the status line says to open a working folder.** No window with a working folder is open. Open one, then press {{control:deployTokensCheckAgain}}.
 - **The reason under the field says what was pasted has a space, a line break, or a character no token has.** More than the token was copied, or it was copied from a document that changed it. Copy the token again from the service's own page.
 - **Cloudflare did not accept the token.** Check that the token has the permission the sheet's steps name, and that the {{control:plantoirSettingsCloudflareAccountID}} above is your own.
 - **The reason says the Account ID is not a whole ID.** Correct the {{control:plantoirSettingsCloudflareAccountID}} first. See [Put your site online with Cloudflare Pages](page:cloudflare).
-- **Plantoir could not check the token against your class websites.** Nothing was changed. Try again when this {{machine}} is online.
-- **A deploy stopped and said a token was not saved.** A token pasted during a deploy is checked in the same way. See [A deploy did not work](page:deploy-failed).
+- **The reason says the token could not be saved on this {{machine}}.** The service accepted the token, but the place where this {{machine}} keeps passwords may be locked. Restart the {{machine}}, then add the token again.
+- **{{control:deployButton}} is greyed after a token was refused.** A banner above the section's website says why. See [A deploy did not work](page:deploy-failed).
