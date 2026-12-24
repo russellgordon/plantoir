@@ -77,13 +77,23 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     public const string CancelButton = "Cancel";
     public const string TryAgainButton = "Try Again";
 
+    // ---- Stored properties -----------------------------------------------------------
+
+    /// <summary>The page itself has the Read-only attribute (ruling 216).</summary>
+    public bool PageIsReadOnly { get; init; }
+
     // ---- Computed properties ---------------------------------------------------------
+
+    /// <summary>For a read-only page, that it is and how to put it right: the sheet says it in place of the row. Null otherwise.</summary>
+    public string? HowToPutItRight => PageIsReadOnly && Row is not null ? AssistWording.RollOverPageReadOnlyOnWindows(Row.Value) : null;
 
     /// <summary>The same facts for an assistant, which has no sheet.</summary>
     public string AsSentences => Row is null ? $"{Title} {NothingChanged}" : $"{Title} {NothingChanged} {Row.Label}: {Row.Value}.";
 
     /// <summary>The same as the standard sheet.</summary>
-    public FactsQuestion AsQuestion => new(Title, NothingChanged, Row is null ? [] : [Row], TryAgainButton, CancelButton);
+    public FactsQuestion AsQuestion => HowToPutItRight is { } howToPutItRight
+        ? new(Title, NothingChanged + "\n\n" + howToPutItRight, [], TryAgainButton, CancelButton)
+        : new(Title, NothingChanged, Row is null ? [] : [Row], TryAgainButton, CancelButton);
 
     // ---- Functions -------------------------------------------------------------------
 
@@ -99,15 +109,18 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         if (error is UndoStepAnotherChangeException) return new SaveThatStopped(change.TitleFor(noun), null);
         if (error is not UndoStepRefusedException refused) return null;
         string path = refused.Refusal.Path ?? "";
+        string full = SavePatience.FullPath(folder, path);
         string? program = null;
         // Asked only about a page that will be named, and only when a program
         // can be what stopped it.
         if (PageName(path) is not null && refused.Refusal.Kind is UndoRefusalKind.FileIsInUse or UndoRefusalKind.CannotTellNow)
         {
-            string full = Path.IsPathRooted(path) ? path : UndoDoor.FullPath(folder, path);
             program = (programs ?? ProgramUsingAFileByRestartManager.ForTheApp).WhoHolds(full).Name;
         }
-        return new SaveThatStopped(change.TitleFor(noun), RowFor(path, program));
+        return new SaveThatStopped(change.TitleFor(noun), RowFor(path, program))
+        {
+            PageIsReadOnly = PageName(path) is not null && UndoSwap.IsRefusedForBeingReadOnly(refused.Refusal, full),
+        };
     }
 
     /// <summary>The row for the page at a step's path; null for anything a teacher does not see as a page.</summary>
@@ -185,6 +198,7 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
         {
             sent["label"] = Row.Label;
             sent["value"] = Row.Value;
+            if (PageIsReadOnly) sent["cause"] = ReadOnlyCause;
         }
         return sent;
     }
@@ -194,8 +208,11 @@ public sealed record SaveThatStopped(string Title, FactsQuestionRow? Row)
     {
         if (node is not JsonObject sent || TextOf(sent["title"]) is not { } title) return null;
         FactsQuestionRow? row = TextOf(sent["label"]) is { } label && TextOf(sent["value"]) is { } value ? new FactsQuestionRow(label, value) : null;
-        return new SaveThatStopped(title, row);
+        return new SaveThatStopped(title, row) { PageIsReadOnly = row is not null && TextOf(sent["cause"]) == ReadOnlyCause };
     }
+
+    /// <summary><see cref="PageIsReadOnly"/> as <c>_meta</c> and the contract spell it.</summary>
+    private const string ReadOnlyCause = "readOnly";
 
     private static string? TextOf(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 }
@@ -243,15 +260,10 @@ internal sealed record SavePatience(TimeSpan TryFor, TimeSpan Between)
         // for later is no page, and its caller goes on without it.
         UndoRefusalKind.CouldNotWrite => !refusal.DiskIsFull && !refusal.EveryKeptNameTaken && refusal.Path is { } path
                                          && !path.StartsWith(UndoScheduledDeployPlaces.Family, StringComparison.Ordinal)
-                                         && !IsReadOnly(path, folder),
+                                         && !UndoSwap.IsRefusedForBeingReadOnly(refusal, FullPath(folder, path)),
         _ => false,
     };
 
-    /// <summary>A page marked read-only stays so until the teacher changes it.</summary>
-    private static bool IsReadOnly(string path, string folder)
-    {
-        string full = Path.IsPathRooted(path) ? path : UndoDoor.FullPath(folder, path);
-        try { return File.Exists(full) && File.GetAttributes(full).HasFlag(FileAttributes.ReadOnly); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
-    }
+    /// <summary>A step's path, whole.</summary>
+    internal static string FullPath(string folder, string path) => Path.IsPathRooted(path) ? path : UndoDoor.FullPath(folder, path);
 }

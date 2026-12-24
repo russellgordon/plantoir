@@ -363,6 +363,73 @@ public sealed class SaveThatStoppedTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A page that is itself read-only (ruling 216), in every place: the sheet
+    /// says so and how to put it right in place of the row, an assistant's
+    /// words stay, and with the checkbox cleared Try Again goes in. MUST FAIL
+    /// with the cause not told.
+    /// </summary>
+    [Theory]
+    [InlineData("publishUnit")]
+    [InlineData("publishTwo")]
+    [InlineData("hideTwo")]
+    [InlineData("wholeUnit")]
+    [InlineData("reDate")]
+    public async Task AReadOnlyPageSaysSoAndHowToPutItRight(string change)
+    {
+        Assert.NotNull(Rule["aPageLockedOrReadOnly"]);
+        if (change == "hideTwo")
+        {
+            foreach (int day in new[] { 1, 2, 3 })
+                File.WriteAllText(Class($"Unit 1, Day {day}"), File.ReadAllText(Class($"Unit 1, Day {day}")).Replace("publish: false", "publish: true"));
+        }
+        var workspace = new AssistWorkspace(_folder, new FakeLauncher())
+        {
+            Surface = AssistSurface.Menu, Patience = Brief, ProgramsOfATest = new Says("Microsoft OneDrive"),
+        };
+        Func<Task> make = Change(workspace, change);
+        var before = SectionSwapFixture.Snapshot(SectionFolder);
+
+        AssistRefusal refusal;
+        string page = Class("Unit 1, Day 2");
+        File.SetAttributes(page, File.GetAttributes(page) | FileAttributes.ReadOnly);
+        try { refusal = await Assert.ThrowsAsync<AssistRefusal>(make); }
+        finally { File.SetAttributes(page, File.GetAttributes(page) & ~FileAttributes.ReadOnly); }
+
+        SaveThatStopped said = Assert.IsType<SaveThatStopped>(refusal.SaveStopped);
+        JsonNode sheet = ContractLoader.LoadJson("shared-rules.json")["subjectMenus"]!["rollOverSheet"]!["whenItCannotFinish"]!["aPageLockedOrReadOnly"]!;
+        string key = sheet["sentences"]!["readOnly"]!["windows"]!.ToString();
+        string sentence = ContractLoader.LoadJson("assist-wording.json")["wording"]![key]!.ToString().Replace("{page}", "Unit 1, Day 2");
+        Assert.Equal(sentence, said.HowToPutItRight);
+        Assert.Equal("Nothing was changed.\n\n" + sentence, said.AsQuestion.Message);
+        Assert.Empty(said.AsQuestion.Rows);
+        Assert.Equal(said.Title + " Nothing was changed. Could not be saved: Unit 1, Day 2.", refusal.Message);
+        Assert.Equal(said, SaveThatStopped.FromJson(JsonNode.Parse(said.ToJson().ToJsonString())));
+        Assert.Equal(before, SectionSwapFixture.Snapshot(SectionFolder));
+
+        await Change(workspace, change)();
+        Assert.NotEqual(before, SectionSwapFixture.Snapshot(SectionFolder));
+    }
+
+    /// <summary>A file in use and a full disk keep the row, though the page is read-only too; so does access denied to one that is not.</summary>
+    [Fact]
+    public void AnyOtherCauseKeepsTheRow()
+    {
+        string path = "courses/ICS3U/section1/All Classes/Unit 1, Day 2.md";
+        SaveThatStopped Said(UndoRefusal refusal) => SaveThatStopped.For(new UndoStepRefusedException(refusal, "refused"),
+            new SaveThatStopped.Change.Duplicated(), ClassNoun.Class, _folder, new Says(null))!;
+        string page = Class("Unit 1, Day 2");
+        Assert.Null(Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path)).HowToPutItRight);
+        File.SetAttributes(page, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.NotNull(Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path)).HowToPutItRight);
+            Assert.Null(Said(new UndoRefusal(UndoRefusalKind.FileIsInUse, path)).HowToPutItRight);
+            Assert.Null(Said(new UndoRefusal(UndoRefusalKind.CouldNotWrite, path) { DiskIsFull = true }).HowToPutItRight);
+        }
+        finally { File.SetAttributes(page, FileAttributes.Normal); }
+    }
+
     /// <summary>The model reads the class form, the teacher the course's own word.</summary>
     [Fact]
     public void AClubSaysItsOwnWord()

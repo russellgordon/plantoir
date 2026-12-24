@@ -95,6 +95,23 @@ public partial class StartOfYearTests
         }
     }
 
+    /// <summary>Get Ready stopped by a page that is itself read-only says so and how to put it right (ruling 216).</summary>
+    [Fact]
+    public void AReadOnlyPageSaysHowToPutItRight()
+    {
+        LayOut(ThePlainYear);
+        string page = PlannedPagesVisibleNow().First();
+        if (!Path.IsPathRooted(page)) page = Path.Combine(_folder, page);
+        File.SetAttributes(page, File.GetAttributes(page) | FileAttributes.ReadOnly);
+        StartOfYearOutcome outcome;
+        try { outcome = GoWithTheDoor(null, null, new BackupOccasion.BeforeAnAction()); }
+        finally { File.SetAttributes(page, File.GetAttributes(page) & ~FileAttributes.ReadOnly); }
+
+        SaveThatStopped notSaved = Assert.IsType<SaveThatStopped>(outcome.SaveStopped);
+        Assert.Equal(AssistWording.RollOverPageReadOnlyOnWindows(Path.GetFileNameWithoutExtension(page)), notSaved.HowToPutItRight);
+        Assert.True(GoWithTheDoor(null, null, new BackupOccasion.BeforeAnAction(), outcome.CopyForTryAgain).Changed);
+    }
+
     private static JsonNode ThePlainYear =>
         StartOfYearRule["cases"]!.AsArray().First(x => x!["name"]!.ToString() == "the plain year")!;
 
