@@ -78,6 +78,7 @@ struct ClassDatesTextBox: NSViewRepresentable {
         // string back while the teacher types would move the insertion
         // point to the end.
         if textView.string != text {
+            UndoListener.forgetTheTyping(in: textView)
             textView.string = text
         }
     }

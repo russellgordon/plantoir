@@ -5,6 +5,7 @@ covers:
 - mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift
 - mac-app/QuartzTeachers/Views/CourseSettings/CourseDetailView.swift
 - mac-app/QuartzTeachers/Views/CourseSettings/SidebarVisibilityTableView.swift
+- mac-app/QuartzTeachers/Views/CourseSettings/MyProgressSettingsView.swift
 - mac-app/QuartzTeachers/Models/CourseSettingsWording.swift
 - mac-app/QuartzTeachers/Models/SpecialNames.swift
 - contracts/shared-rules.json
@@ -19,6 +20,10 @@ keywords:
 - license
 - language
 - sidebar
+- My progress
+- success criteria headings
+- curriculum connection
+- curriculum connections
 - hide folder
 - save
 - revert
@@ -48,8 +53,9 @@ The parts come in this order.
 | {{control:deployingPart}} | Where the sections deploy, and {{control:howLateSetting}}. |
 | {{control:courseSettingsFooterPart}} | The footer of the website's pages. |
 | {{control:courseSettingsPrintingPart}} | What is printed in the corners of a handout: the school's name, the blanks to fill in, and the course's code. |
-| {{control:courseSettingsContentStructurePart}} | The lists of folders and files that every section shares, and that each section has for itself. |
+| {{control:courseSettingsContentStructurePart}} | The lists of folders and files that every section shares, and that each section has for itself. It also holds the choice of how a page's curriculum connection looks. |
 | {{control:courseSettingsMarksPart}} | {{control:foldersWhoseWorkCountsForMarks}}, with a link under it to the list of folders Plantoir uses. |
+| {{control:courseSettingsMyProgressPart}} | The switch {{control:myProgressInclude}}, and the list {{control:myProgressHeadings}}. |
 | {{control:courseSettingsSidebarVisibilityPart}} | A table with three columns: {{control:sidebarVisibilityHideColumn}}, {{control:sidebarVisibilityExpandableColumn}} and {{control:sidebarVisibilityFolderOrFileColumn}}. Each folder or file has a row, with a tick box in the first two columns. |
 | {{control:courseSettingsSectionSettingsPart}} | How each section's website looks. The {{control:sectionSettingsFor}} button chooses the section. This part also has the {{control:sectionSettingsAdvanced}} fold-down. |
 
@@ -68,6 +74,7 @@ These pages cover the parts in detail:
 - [Shared folders and section folders in Course Settings](page:course-folders)
 - [The folders Plantoir treats specially](page:special-folders)
 - [Change what units are called](page:unit-word)
+- [Let students track their progress](page:my-progress)
 - [Change how a section's site looks](page:section-look)
 
 {{assistant}}
@@ -78,8 +85,40 @@ These pages cover the parts in detail:
 
 The two tick boxes in the {{control:courseSettingsSidebarVisibilityPart}} table change the sidebar of the class website, and nothing else.
 
-- **{{control:sidebarVisibilityHideColumn}}** keeps the folder or file out of the website's sidebar. Its pages are still on the website. Students can follow a link to them and can find them by searching, and a published page stays published. A tick here does not keep a page from students. To do that, hide the page: see [Show or hide pages for a section](page:publish-pages).
+- **{{control:sidebarVisibilityHideColumn}}** keeps the folder or file out of the website's sidebar. Its pages are still on the website. Students can follow a link to them and can find them by searching, and a published page stays published. A tick here does not keep a page from students. To do that, hide the page: see [Publish or hide pages for a section](page:publish-pages).
 - **{{control:sidebarVisibilityExpandableColumn}}** makes a folder open in the sidebar, with its pages listed under it. A folder without the tick shows as its name alone, and clicking the name opens the folder's own page.
+
+## The My progress page and its headings
+
+The {{control:courseSettingsMyProgressPart}} part decides whether each section's website has a page that counts the boxes a student has ticked.
+
+- **{{control:myProgressInclude}}** is the switch for the page.
+- **{{control:myProgressHeadings}}** lists the headings whose tick boxes are counted. The list is greyed while the switch is off, and its headings are kept.
+
+Until you add a heading of your own, the list shows Plantoir's usual headings in grey.
+
+1. To add a heading, press + under the list, type the heading, and press Return.
+2. To change a heading, double-click it, type the new words, and press Return. Pressing Escape leaves the heading as it was.
+3. To remove a heading, select it and press − under the list.
+
+The usual headings, shown in grey, cannot be removed. When you remove the last heading of your own, they come back.
+
+Each of these can be taken back with {{menu:editUndo}}.
+
+[Let students track their progress](page:my-progress) says what to write on a page.
+
+## How a page's curriculum connection looks
+
+A page can end with a part named Curriculum connection, which lists the expectations the page addresses. The setting named Curriculum connections, in {{control:courseSettingsContentStructurePart}}, has two choices:
+
+- **Listed in full** shows the words of every expectation on the page.
+- **Folded into a box** shows one line, which a reader opens to see the expectations.
+
+A drawing beside the choices shows the difference. When you choose one, Plantoir changes the course's pages to match, and new pages follow the choice.
+
+This change is not one that {{menu:editUndo}} takes back. To go back, choose the other one.
+
+The setting changes only how this part of a page looks. The course's curriculum map counts the same expectations either way.
 
 ## Change the course's name
 
@@ -100,5 +139,6 @@ Renaming a folder and renaming the unit word each happen when you press the butt
 - **A deploy went out without a change you made.** A deploy uses the settings as they are when it starts. Deploy the section again.
 - **You changed a setting while the course was being deployed.** That deploy uses the settings from before the change:
   {{say:shared-rules#specialNames.settingsSavedWhilePublishing.message}}
-- **An alert says a setting could not be changed.** A change, or a rename of a folder no section has yet, stopped part way and Plantoir could not finish it. Choose Put It Back to return to what the alert names. Not Now leaves it, and Plantoir settles it the next time it opens.
+- **An alert says a setting could not be changed.** A change, or a rename of a folder no section has yet, stopped part way and Plantoir could not finish it. Choose {{control:settingNotChangedPutItBack}} to return to what the alert names. {{control:settingNotChangedNotNow}} leaves it, and Plantoir settles it the next time it opens.
+- **A heading in the {{control:myProgressHeadings}} list is marked.** The heading is already in the list, and a sentence under the list says so. The list is saved as it was before you typed. Type a different heading, or press Escape.
 - **A folder you removed here, and made again in Obsidian, is not on the site.** Anything removed in these settings stays off the site until you add it back here. Other new folders and files made in Obsidian are added to the site at the next preview.

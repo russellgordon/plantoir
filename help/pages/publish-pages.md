@@ -36,7 +36,7 @@ Publishing and hiding change your course, not the website students read. Student
 {{picture:publish-pages-1}}
 alt: The Publish Pages sheet with its list of hidden pages, two of them ticked, and the Continue button.
 
-4. Press {{control:continueButton}}. The sheet now shows the plan: a count of the pages that would change, and a table of them. The {{control:whatChangesColumn}} column says what happens to each page. Pages that are already as they should be are folded away behind a checkbox.
+4. Press {{control:continueButton}}. The sheet now shows the plan: a count of the pages that would change, and a table of them. The {{control:whatChangesColumn}} column says what happens to each page. The plan can hold more pages than you ticked, because the pages a class links to are published with it. Pages that are already as they should be are folded away behind a checkbox.
 
 {{picture:publish-pages-2}}
 alt: The plan in the Publish Pages sheet, listing each page that would change and what changes, with the Publish button.
@@ -65,14 +65,14 @@ Pages that only the ticked pages link to are hidden with them, and the plan list
 
 Each command works on the section that is selected. To let one section see a page and keep it from another, publish it in the first and leave it hidden in the second. [Two sections on different days](page:two-sections) works through an example.
 
-## Take the last change back
+## Take a change back
 
-Choose {{menu:editUndo}}. It takes back the newest change in this working folder.
+Choose {{menu:editUndo}} while the item names the change. The pages go back to how they were.
 
-- A page you have edited since the change is not put back, and Plantoir says why.
-- It does not change a website that is already deployed. Deploy the section again when you want its website to match.
+- **A page edited since the change.** The item is greyed, so your later work on that page is kept.
+- **A website that is already deployed.** Undo changes your course, not that website. Take back the deploy first, or deploy the section again. See [Undo and redo](page:undo).
 
-Anything older is in Plantoir's list of backups, because a copy is saved before each change. See [Back up a course and restore it](page:backups).
+A copy of the course is also saved before each change, in Plantoir's list of backups. See [Back up a course and restore it](page:backups).
 
 ## Related commands
 

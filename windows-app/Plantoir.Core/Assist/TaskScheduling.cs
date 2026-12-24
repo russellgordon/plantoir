@@ -622,20 +622,25 @@ public static partial class TaskScheduling
                 "# anything but letters and digits would come back as a course that does not",
                 "# exist, and it is the trail line that would say so.",
                 "#",
+                "# A fifth line only when the build stopped at a folder of the course it",
+                "# could not open (#870): the build's own line, copied whole and read in C#.",
+                "#",
                 "# NEVER the question's own text or the launcher's error: those come from a",
                 "# console nobody is watching, and a line naming a credential prompt would",
                 "# put a teacher's own words where the app can repeat them.",
                 $"$destinationNames = @({destinationNamesArray})",
                 $"$outcomeDir = {PsQuote(outcomeDir)}",
                 $"$outcomeFile = (Join-Path $outcomeDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))})",
-                "function Write-Outcome([string]$kind, [string]$where) {",
+                "function Write-Outcome([string]$kind, [string]$where, [string]$also = '') {",
                 "  try {",
                 "    New-Item -ItemType Directory -Force -Path $outcomeDir | Out-Null",
                 // Assembled OUTSIDE the watched folder and moved in (#218): the
                 // app's watcher fires on the create, and a record written in
                 // place can be read empty at that instant (the mac: 0 of 40).
                 "    $assembling = Join-Path (Split-Path -Parent $outcomeDir) ('outcome-' + [Guid]::NewGuid().ToString('N') + '.partial')",
-                $"    Set-Content -LiteralPath $assembling -Value @($kind, $where, {PsQuote(courseCode)}, {PsQuote(section.ToString())}) -Encoding utf8",
+                $"    $record = @($kind, $where, {PsQuote(courseCode)}, {PsQuote(section.ToString())})",
+                "    if ($also) { $record += $also }",
+                "    Set-Content -LiteralPath $assembling -Value $record -Encoding utf8",
                 "    Move-Item -LiteralPath $assembling -Destination $outcomeFile -Force",
                 // The mark saying this record's trail line has been written
                 // belongs to the PREVIOUS run. Left behind, a record written
@@ -832,6 +837,7 @@ public static partial class TaskScheduling
                 "#",
                 "# The lines are copied VERBATIM and parsed in C# with the same parser a live",
                 "# build uses. No JSON is interpreted in shell.",
+                "$folderNotOpened = ''",
                 "if ($buildLog -and (Test-Path -LiteralPath $buildLog)) {",
                 "  try {",
                 $"    $healthFile = Join-Path $healthDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))}",
@@ -852,6 +858,13 @@ public static partial class TaskScheduling
                 "      # problem the teacher has since put right stops being reported.",
                 "      Remove-Item -LiteralPath $healthFile -Force -ErrorAction SilentlyContinue",
                 "    }",
+                "  } catch { }",
+                // #870: the folder the build could not open, for the record's fifth line.
+                "  try {",
+                "    $folderScanned = @($buildLog)",
+                "    if ($buildErrLog -and (Test-Path -LiteralPath $buildErrLog)) { $folderScanned += $buildErrLog }",
+                $"    $folderLines = @(Select-String -LiteralPath $folderScanned -SimpleMatch {PsQuote(CourseFolderNotOpened.Marker)} -Encoding UTF8 | ForEach-Object {{ $_.Line }})",
+                "    if ($folderLines.Count -gt 0) { $folderNotOpened = [string]$folderLines[-1] }",
                 "  } catch { }",
                 // #1071 D6b: the build's report line, handed to the run with
                 // the legs; the run checks the file against it and plans the
@@ -882,7 +895,7 @@ public static partial class TaskScheduling
                 "  Write-Host 'Building this section needed an answer, so nothing was deployed.'",
                 "  exit 1",
                 "} elseif ($buildExit -ne 0) {",
-                $"  Write-Outcome {PsQuote(ScheduledPublishOutcome.Word(ScheduledPublishOutcome.Kind.BuildDidNotFinish))} ''",
+                $"  Write-Outcome {PsQuote(ScheduledPublishOutcome.Word(ScheduledPublishOutcome.Kind.BuildDidNotFinish))} '' $folderNotOpened",
                 "  Write-Host 'Could not build this section, so nothing was deployed.'",
                 "  exit 1",
                 "}",

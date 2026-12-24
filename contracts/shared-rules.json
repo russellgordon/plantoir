@@ -751,6 +751,12 @@
         "why": "#1063. Plantoir removes these on its own, so 'my backup is gone' has to be answered. Nothing is written when nothing had to go. 'Could not tell' is written only by a pass that would otherwise have moved one (page eight, decision 5; spaceLimit.whenItCannotKnow). Windows says Recycle Bin."
       },
       {
+        "event": "older backups kept",
+        "carries": "that every older backup was kept because Plantoir could not tell which are still needed - never a name or a size",
+        "line": "removed no older backups: Plantoir could not tell which are still needed",
+        "why": "#1145, ruling 209.24N (Russell, 2026-12-24). The keep-five rules (course-management.json backups.pruneHolds.whenItCannotKnow) delete nothing then, and the backups of a course grow past five with nothing to explain it. Not the space limit's line, which is about the Trash and is written by its own pass."
+      },
+      {
         "event": "backup space limit chosen in Settings",
         "carries": "that the teacher changed how much space backups may use, never a size",
         "line": "Settings ▸ Backups — changed how much space backups may use",
@@ -1337,6 +1343,13 @@
         "why": "#674. The one case that stops a build because of the network (keptDownloads.stop), which otherwise reads as 'Preview is broken' or as a scheduled deploy that did not happen."
       },
       {
+        "event": "folder could not be opened for a build",
+        "carries": "the course and section, whose build, for a deploy or a preview, therefore STOPPED, never the folder's name, which is the teacher's",
+        "marker": "PLANTOIR_FOLDER_NOT_OPENED: (folderNotOpened.marker)",
+        "line": "{course}/{section} · could not open one of the course's folders, so the website was not built",
+        "why": "#870. A deploy or a preview that stops for a folder's permission otherwise reads as a build that failed."
+      },
+      {
         "event": "site leaves off files no published page uses",
         "carries": "the course and section, how many of the course's files the built site leaves off because no page students can see uses them, and the check's safety counts: how many a page needed that were put back, how many no page named that were taken out after the build, and, only when they are not zero, how many a page needed that could not be put back and how many no page names that were KEPT because the site's text mentions them (the marker's unreferenced less takenOut; 901a fix review, M2: 'found on the website that no page names' counted the files already taken out, so it read as if they were still there). Counts only: never a file's or a page's name, which are the teacher's and can be what is written on a page.",
         "marker": "PLANTOIR_SITE_FILES: (siteFiles.marker), printed by scripts/site_files.py through build_site.py",
@@ -1549,7 +1562,7 @@
         "why": "#899 u7-25, #1083 (Round 30). The teacher saw Edit > Undo say it did not go ahead; a report that says 'Undo didn't work' needs the refusal and its reason after the action's own line. Never page text."
       },
       {
-        "carries": "the course and the section when the error is about one step of a course (as 'undid or redid a change'), the action (launch recovery for recovery and for removing a list long unused; recording a change for a change refused because a page it writes cannot be named inside the working folder, #899 M6, and on Windows for an outside assistant's change whose own list cannot be removed afterwards, and for a hand-over of the changes made with no folder open that failed, #949 W5), the step's fixed words (among them locking the undo list, reading the undo list, reading a change that stopped, finding the working folder, removing an unused list, naming a page in the working folder, removing an outside change's own list, handing over changes made with no folder open, settling a change that stopped, and for a deploy, #1071, uploading the one page, reading what the deploy replaced or removing a deploy's kept folder), the action's key in brackets when it is known, the kind of error when there was one (on the mac: the error's domain and code, 'NSCocoaErrorDomain 513', or the undo list's own error by name, 'UndoJournalError lockBusy'; on Windows: the exception's type and HResult, 'IOException 0x80070020') and what Plantoir does next (It tries again at the next opening. / The change is left as it was. / The list is left as it was.). Written once per step per launch, never once per retry. Never page text, a person's name, a token or the system's own sentence",
+        "carries": "the course and the section when the error is about one step of a course (as 'undid or redid a change'), the action (launch recovery for recovery and for removing a list long unused; recording a change for a change refused because a page it writes cannot be named inside the working folder, #899 M6, and on Windows for an outside assistant's change whose own list cannot be removed afterwards, and for a hand-over of the changes made with no folder open that failed, #949 W5), the step's fixed words (among them locking the undo list, reading the undo list, reading a change that stopped, finding the working folder, removing an unused list, naming a page in the working folder, removing an outside change's own list, handing over changes made with no folder open, settling a change that stopped, and for a deploy, #1071, uploading the one page, reading what the deploy replaced or removing a deploy's kept folder, and for Roll Over, putting the old website's record back, with where each record is now: subjectMenus.rollOverSheet.activityRecord.aRecordStillMoved), the action's key in brackets when it is known, the kind of error when there was one (on the mac: the error's domain and code, 'NSCocoaErrorDomain 513', or the undo list's own error by name, 'UndoJournalError lockBusy'; on Windows: the exception's type and HResult, 'IOException 0x80070020') and what Plantoir does next (It tries again at the next opening. / The change is left as it was. / The list is left as it was.). Written once per step per launch, never once per retry. Never page text, a person's name, a token or the system's own sentence",
         "event": "action met an error",
         "line": "ICS3U/1 · launch recovery met an error finding the working folder (publishPages). The change is left as it was. (or, with no course: launch recovery met an error locking the undo list: UndoJournalError lockBusy. It tries again at the next opening.)",
         "why": "#1083 (Round 30: 'make sure there's enough logging in Plantoir so we can track down, by what users actually do and report, when edge cases come up that we haven't handled yet in code'). An error caught on the Undo, Redo, launch recovery or small-backup paths used to be dropped with nothing written, so a report of 'Undo put nothing back after Plantoir quit' showed nothing; one general line for every such catch, not one event each. The error's kind is its domain and code alone: its sentence can carry the home folder."
@@ -4223,7 +4236,7 @@
     "kinds": {
       "neededAnAnswer": "The launcher exited 3: a question was put to nobody. deploy.py's NEEDS_AN_ANSWER, distinct from 1 precisely so a caller can tell the two apart and say something useful.",
       "buildNeededAnAnswer": "The BUILD stopped for a question, before any destination was reached. PROPOSED FROM WINDOWS 2026-09-09 (GitHub issue #132) and adopted on the mac the same day; the mac's suite was red on this key until it was, which is the mechanism working rather than damage. A scheduled publish builds before it publishes, and the build launcher asks questions of its own \u2014 the 'Open' course-code guard on both platforms, plus a section-not-listed warning that only preview.ps1 has \u2014 so under --non-interactive it refuses with the same exit 3 having contacted nothing. It is a SEPARATE kind rather than neededAnAnswer with an empty destination because the sentence differs: there is no destination to name, and telling a teacher that publishing to Netlify needed an answer when Netlify was never reached sends them to look in the wrong place. REJECTED: filling the destination slot with the section's first configured destination, which reads correctly and is false.",
-      "buildDidNotFinish": "The BUILD failed for any reason but a question \u2014 any non-zero exit other than 3 \u2014 before any destination was reached, so nothing was published anywhere. Decided by Russell 2026-09-23 (GitHub issue #137) and adopted on the mac 2026-09-25; WINDOWS IS RED on `kinds` and `sentences` until it adopts it, which is the mechanism working rather than damage. It is SEPARATE from didNotFinish for buildNeededAnAnswer's reason: didNotFinish's sentence names a DESTINATION that stopped, and none was contacted. Until #137 the mac filled that slot with a phrase that is not a destination at all, and Windows with every configured destination joined \u2014 so a teacher read that publishing to Netlify stopped when Netlify was never reached, which is the shape recorded as REJECTED under buildNeededAnAnswer. And the sentence sends the teacher to PREVIEW rather than Publish, because previewing is what rebuilds the pages and shows why they would not build. Which LEG and which exit code give which kind is whichKind, below. REJECTED: merging the two build kinds into one (it loses buildNeededAnAnswer's promise that answering the question once lets the section publish on its own after that); rewording didNotFinish to cover both (a sentence that fits both a revoked token and a page that would not build names neither the place nor the fix); and telling the two apart by what the record's destination line says (meaning inferred from a display string, which could then never be reworded).",
+      "buildDidNotFinish": "The BUILD failed for any reason but a question \u2014 any non-zero exit other than 3 \u2014 before any destination was reached, so nothing was published anywhere. Decided by Russell 2026-09-23 (GitHub issue #137) and adopted on the mac 2026-09-25; WINDOWS IS RED on `kinds` and `sentences` until it adopts it, which is the mechanism working rather than damage. It is SEPARATE from didNotFinish for buildNeededAnAnswer's reason: didNotFinish's sentence names a DESTINATION that stopped, and none was contacted. Until #137 the mac filled that slot with a phrase that is not a destination at all, and Windows with every configured destination joined \u2014 so a teacher read that publishing to Netlify stopped when Netlify was never reached, which is the shape recorded as REJECTED under buildNeededAnAnswer. And the sentence sends the teacher to PREVIEW rather than Publish, because previewing is what rebuilds the pages and shows why they would not build. Which LEG and which exit code give which kind is whichKind, below. A build that stopped at a folder Plantoir could not open is this kind too, and says so in words of its own: folderNotOpened.scheduled (#870). REJECTED: merging the two build kinds into one (it loses buildNeededAnAnswer's promise that answering the question once lets the section publish on its own after that); rewording didNotFinish to cover both (a sentence that fits both a revoked token and a page that would not build names neither the place nor the fix); and telling the two apart by what the record's destination line says (meaning inferred from a display string, which could then never be reworded).",
       "didNotFinish": "Any other non-zero exit from a DESTINATION \u2014 a revoked token, a network that was down. Until 2026-09-25 this also covered a build that failed, which is buildDidNotFinish now (#137). One build failure can still land here: a build that fails INSIDE a destination's own rebuild reaches the wrapper as that destination's exit 1, because the exit code is all a wrapper has. deploy.py rebuilds for production whenever the built site's baseUrl is not the destination's address (a first publish to an address, or after it changes), and deploy.py and deploy.sh both rebuild a site still carrying the preview's live-reload client \u2014 the second reachable in a scheduled run only while the wrapper's own is-the-site-stale check is narrower than the launchers' (GitHub issue #136).",
       "succeeded": "It worked. Recorded for the same reason the failures are: a scheduled publish that leaves no trace cannot be told from one that never happened, so without it the trail can answer \u201cwhy did my site not update?\u201d and cannot answer \u201cdid it?\u201d",
       "tooLateToRun": "The day it was set for had gone by, by more than the course allows (scheduledDeployCancellation.howLateIsTooLate), so the run STOOD DOWN: it deployed nothing, cleared the job away, and said so. Added on the mac 2026-09-20 with the fix for a scheduled deploy outliving its course. It is a SEPARATE kind for the reason buildNeededAnAnswer is one, and the reason is already recorded there: didNotFinish's sentence names a DESTINATION that stopped, and here there was none, so filling that slot in would read correctly and be false. It is not a failure either - nothing was attempted and nothing went wrong - and the sentence has to say that, or a teacher goes looking for a fault there was not. WINDOWS MAY NOT NEED IT: their task is created with /SC ONCE, which has no annual recurrence to close, so this kind is owed there only if their task is set to run after a MISSED start. Say which, rather than adopting or declining it silently.",
@@ -13938,7 +13951,7 @@
       "why": "Explains why index.md cannot be removed from per-section files."
     },
     "neededItemsAreGreyed": {
-      "rule": "Course Settings and the New Course wizard: what may go goes at once and asks nothing (the list, `excluded_items` and the marks pool change together, as one change that Edit > Undo takes back). What the course needs is GREYED, not refused: the − button, the row's own Remove, and the tick of a folder that must stay ticked, all from the protection the table was drawn with. Where a list lets several rows be selected, − and Remove are greyed if any one of them is needed. The Delete key does what − does, so it does nothing while − is greyed; Space does what a click on the tick does. The reason is one of the `...Blocked` sentences of this section, shown when the teacher presses the row's ⓘ, and pressing it leaves the `removal blocked` trail line. The act asks the protection again, from the disk as it is then: if a row has become needed since the table was drawn, nothing is removed or unticked, nothing is said, and the table is drawn again, now greyed.",
+      "rule": "Course Settings and the New Course wizard: what may go goes at once and asks nothing (the list, `excluded_items` and the marks pool change together, as one change that Edit > Undo takes back). What the course needs is GREYED, not refused: the − button and the tick of a folder that must stay ticked, all from the protection the table was drawn with. The row's right-click menu LEAVES Remove OUT for what the course needs, with the divider above it (HIG, Context menus: 'Hide unavailable menu items, don't dim them'; Russell, ruling 209.24K, 2026-12-24: 'Remove is left out when it cannot be used. The − button under the list still shows grey.'). Where a list lets several rows be selected, − is greyed and Remove left out if any one of them is needed. The Delete key does what − does, so it does nothing while − is greyed; Space does what a click on the tick does. The reason is one of the `...Blocked` sentences of this section, shown when the teacher presses the row's ⓘ, and pressing it leaves the `removal blocked` trail line. The act asks the protection again, from the disk as it is then: if a row has become needed since the table was drawn, nothing is removed or unticked, nothing is said, and the table is drawn again, now greyed.",
       "why": "#986 f. Russell, Round 42 number 5 of 2026-12-12-RULINGS-pm (2026-12-22): 'Anything that can be undone does not need a confirmation.' Replaces removeGradedFolderConfirmation, removeCurriculumFolderConfirmation and removeCurriculumFolderWithItsMapConfirmation, deleted rather than kept unused. In the wizard nothing exists yet, so there is nothing to ask about there either."
     },
     "curriculumFoldersResolution": {
@@ -15826,7 +15839,7 @@
     "rule": "Quitting asks the teacher to confirm when THIS app is in the middle of publishing, of building a preview, (since #351) of saving a copy of a course, (since #863) of sharing a course's unit plans, or (since #855) of setting up an outside assistant, and never asks when the Mac itself is logging out, restarting or shutting down.",
     "why": "Quitting used to be free, because it could not reach anything: the path that stops a working folder's website builder looked for programs it had never told itself where to find, so on an ordinary teacher's Mac it did nothing at all and there was nothing to interrupt (issue #220, 2026-09-19). Making it work means a quit can now genuinely land on work in flight, and the one case where that hurts is the one the teacher cannot see happening.",
     "whatCountsAsUnderWay": "A publish this app started - in any of its windows, or by its own assistant. Counted from the app's own record of active publishes, which lasts exactly as long as the publish does. And, since issue #232 (2026-09-23), a preview being BUILT - from the moment it is asked for until its page first answers, or the run ends - whether a section window started it or the app's own assistant rebuilt it with no window open. Counted from a second record of the same kind, of preview builds. A publish's own build is NOT counted as a preview build: it is part of the publish, which is already counted. When both are under way each has its own row, the publish first (ruling 207; until then the question named the publish alone). And, since #351 (2026-09-27), a copy of a course being ZIPPED - a backup, or the archive made before a restore or a removal - counted from a third record of the same kind, while the zip runs. A copy that Get Ready for the Start of the Year saves (the sheet's Go or the assistant's run) is NOT asked about: the quit waits for the whole run, the copy included, asking nothing (Russell, 2026-12-12, round 7 Q8). And, since #855 (Russell, 2026-11-13: quitting part way through a set-up asks first), an outside assistant being SET UP (Settings > Other Assistants), counted from the app's own record of set-ups under way and named last, after everything above. A download of the local assistant's model still does not ask.",
-    "whatDoesNotCount": "A preview that is merely OPEN. A preview is known by the port it holds, and that is held for as long as the preview is OPEN - it cannot tell a section still building from one that finished twenty minutes ago and is being read. Asking on every open preview would mean asking almost every quit, which teaches a teacher to dismiss the question unread, and the question exists for work that can still be lost. Previews are not abandoned either: quitting stops this app's own previews deliberately, the way the Stop button does, before anything else is asked to rest. The record of a preview BUILD is a different fact from the port, and it is the one that counts: it ends when the page first answers, so a preview being read is never asked about. It is NOT the preview's address either - the launcher prints the address before it starts building, so the address is known for almost the whole build.",
+    "whatDoesNotCount": "A preview that is merely OPEN. A preview is known by the port it holds, and that is held for as long as the preview is OPEN - it cannot tell a section still building from one that finished twenty minutes ago and is being read. Asking on every open preview would mean asking almost every quit, which teaches a teacher to dismiss the question unread, and the question exists for work that can still be lost. Previews are not abandoned either: quitting stops this app's own previews deliberately, the way the Stop button does, before anything else is asked to rest. The record of a preview BUILD is a different fact from the port, and it is the one that counts: it ends when the page first answers, so a preview being read is never asked about. It is NOT the preview's address either - the launcher prints the address before it starts building, so the address is known for almost the whole build. Nor does a stopped share of unit plans that Plantoir is putting back by itself (whileUnitPlansAreShared.laterTriesRule, ruling 209.11): the teacher did not start it, and the next opening finishes it.",
     "whatIsNeverAskedAbout": "Work belonging to another process - a publish set to happen on its own, an assistant driving the app over a connection, or a teacher's own command line. None of them is visible from here, so none of them is asked about; they are protected instead by the quit path refusing to stop anything while a launcher for that folder is running on the machine.",
     "neverAskWhen": "The quit came from the system rather than from the teacher: log out, restart, shut down, and the 'are you sure?' forms of each. A question raised there blocks the log out until the Mac gives up on the app and names it as the one that would not quit. Everything is left running instead, which is the same answer the quit path reaches on its own when it finds work in flight.",
     "buttons": {
@@ -16192,20 +16205,19 @@
         "stoppingSeveral": "stopping the sharing of the unit plans of {n} courses",
         "listSeparator": ", ",
         "lastSeparator": " and ",
-        "messageOne": "Quitting now could leave it unfinished, with {clauses}.",
-        "messageSeveral": "Quitting now could leave them unfinished, with {clauses}.",
+        "messageOne": "Quitting now could leave it unfinished, with {clause}.",
         "deployClause": "the class website part way updated",
-        "shareClause": "the plans part way shared",
         "passwordClause": "the new password not saved yet",
         "stopClause": "the plans' address still working",
         "deployMessage": "Quitting now could leave it unfinished, with the class website part way updated.",
         "trailLine": "asked whether to quit while still {underWay}, and the teacher {answer}",
         "shareMessage": "If you quit now, the unit plans stay as they were before this share began.",
+        "shareMessagePastTakingBack": "If you quit now, Plantoir finishes sharing them the next time it opens.",
         "severalThingsTitle": "Plantoir is still working.",
         "severalThingsMessage": "If you quit now:",
         "rows": {
           "deploys": {"one": "Deploying {course} Section {section}", "several": "Deploying {n} sections", "ifYouQuit": "The class website could be part way updated"},
-          "shares": {"one": "Sharing the {course} unit plans", "several": "Sharing the unit plans of {n} courses", "ifYouQuit": "They stay as they were before this share began"},
+          "shares": {"one": "Sharing the {course} unit plans", "several": "Sharing the unit plans of {n} courses", "ifYouQuit": "They stay as they were before this share began", "ifYouQuitPastTakingBack": "Plantoir finishes it the next time it opens"},
           "passwordChanges": {"one": "Changing the {course} password", "several": "Changing the password for the unit plans of {n} courses", "ifYouQuit": "The new password may not be saved yet"},
           "stops": {"one": "Stopping the sharing of the {course} unit plans", "several": "Stopping the sharing of the unit plans of {n} courses", "ifYouQuit": "The address may still work"},
           "previews": {"one": "Building the preview of {course} Section {section}", "several": "Building {n} previews", "ifYouQuit": "The preview could be left unfinished"},
@@ -16218,9 +16230,10 @@
         "quitAnyway": "chose to quit anyway"
       },
       "trailEvent": "quit asked about work under way",
-      "howItIsAssembled": "{underWay} is a list of parts, one for each KIND of work under way, in this order: the deploys, the shares, the password changes, the stops, the previews being built, the copies being saved, the set-ups (each kind's One for one thing, its Several for more). One part alone; two joined by lastSeparator; three or more with listSeparator between all but the last two. ONE kind under way: question names it, and the message is messageOne with its clause (deployClause, passwordClause, stopClause; deployMessage is messageOne with deployClause), or shareMessage for shares, or, for the previews, copies and set-ups, the message each has had. TWO OR MORE kinds (Russell, 2026-12-23, ruling 207): severalThingsTitle, severalThingsMessage, and a row for each kind in the same order, whose label is the kind's rows label and whose value is what quitting does to it; several of one kind share a row. A share past its point of no return (unitPlanning.share.stopPutsBack.beforeFile.phases.closing, a few seconds up to about a minute and a half) is not put back by a quit, so while one is under way neither shareMessage nor its row is said: the question names every kind and the message joins a clause per plans run or deploy, shareClause among them, in messageOne when one kind is under way and messageSeveral when there are more. It is past it when the launcher has printed the step tooLateToCancel, or when the year's before file says closing while the run is a putting back or has begun to send: a later try that finishes a share prints its step only seconds after it starts. The trail names every kind under way, whichever form was shown. {course} is a course's code, {section} a section's number, {n} how many, {tool} an assistant's name, {answer} one of answers. The buttons are the question's usual two, in buttons' order, and neither is the default.",
-      "whatEachLeaves": "Measured from the contract's own records of each run stopping early. A SHARE (unitPlanning.share.stopPutsBack, #992, ruling 191): Quit Anyway ends it and puts everything back before the app goes, about ten seconds, without waiting out the minute the address may take (--put-back --cancelled --do-not-wait); what could not be put back then is put back at the next opening. So it stays as it was: shareMessage. Past its point of no return it is left for the next opening to finish: shareClause, for those seconds only. A CHANGE PASSWORD (changePasswordCases): it sends nothing, so the shared plans do not change, and the new password may not have been saved yet: passwordClause. A STOP SHARING (stopSharing): until its delete is confirmed the address still answers, and the marker stays at stopping, so the bar offers Stop Sharing again: stopClause. Each runs deploy.sh on the app's terminal and can stop when the app goes, as a deploy can; hence 'could'.",
-      "casesHow": "given.sharesUnderWay, given.passwordChangesUnderWay and given.stopsUnderWay list the course codes with a plans run of that kind, one run each. given.sectionPublishesUnderWay is how many SECTIONS are being deployed, as sections 1, 2, ... of ADA1O (cases' publishesUnderWay with the plans runs left out, since each is also a publish). given.sharesPastTakingBack lists the shares under way that are past their point of no return, and given.assistantsBeingSetUp names the assistants being set up; each is absent for none. The previews are sections 1, 2, ... of ENG2D and each copy is of SCH3U. previewsBeingBuilt, copiesBeingSaved and quitReason mean what they mean in cases; previewsOpen is left out because an open preview never counts. expectAsk is the decision; when it is true, expectQuestion and expectMessage are the alert's two lines, expectRows its rows ([label, value]; absent for none), and expectTrailKept and expectTrailQuit the trail line for each answer, exactly.",
+      "howItIsAssembled": "{underWay} is a list of parts, one for each KIND of work under way, in this order: the deploys, the shares, the password changes, the stops, the previews being built, the copies being saved, the set-ups (each kind's One for one thing, its Several for more). One part alone; two joined by lastSeparator; three or more with listSeparator between all but the last two. ONE kind under way: question names it, and the message is messageOne with its clause (deployClause, passwordClause, stopClause; deployMessage is messageOne with deployClause), or shareMessage for shares, or, for the previews, copies and set-ups, the message each has had. TWO OR MORE kinds (Russell, 2026-12-23, ruling 207): severalThingsTitle, severalThingsMessage, and a row for each kind in the same order, whose label is the kind's rows label and whose value is what quitting does to it; several of one kind share a row. It is the same question at every moment. A share past its point of no return (unitPlanning.share.stopPutsBack.beforeFile.phases.closing, a few seconds up to about a minute and a half) is not put back by a quit: the next opening finishes it, and shareMessagePastTakingBack takes shareMessage's place (Russell, 2026-12-24, ruling 209.12) and rows.shares.ifYouQuitPastTakingBack takes ifYouQuit's (ruling 211.2). It is past it when the launcher has printed the step tooLateToCancel, or when the year's before file says closing while the run is a putting back or has begun to send. A LATER TRY (stopPutsBack.laterTries), which Plantoir started by itself, is in none of this: laterTriesRule. The trail names every kind under way, whichever form was shown. {course} is a course's code, {section} a section's number, {n} how many, {tool} an assistant's name, {answer} one of answers. The buttons are the question's usual two, in buttons' order, and neither is the default.",
+      "laterTriesRule": "Russell, 2026-12-24, ruling 209.11: \"Do not ask. Plantoir quits, and finishes putting the plans back the next time it opens.\" A later try (unitPlanning.share.stopPutsBack.laterTries) is started by Plantoir and by nobody else, so a quit never asks about it, lists it, waits for it or records it. The year's before file still says sending or closing, so the next opening does it. A putting back that follows the teacher's own Cancel, and one started with Try Again, are the teacher's, and are asked about as the share is.",
+      "whatEachLeaves": "Measured from the contract's own records of each run stopping early. A SHARE (unitPlanning.share.stopPutsBack, #992, ruling 191): Quit Anyway ends it and puts everything back before the app goes, about ten seconds, without waiting out the minute the address may take (--put-back --cancelled --do-not-wait); what could not be put back then is put back at the next opening. So it stays as it was: shareMessage. Past its point of no return it is left for the next opening to finish: shareMessagePastTakingBack. A CHANGE PASSWORD (changePasswordCases): it sends nothing, so the shared plans do not change, and the new password may not have been saved yet: passwordClause. A STOP SHARING (stopSharing): until its delete is confirmed the address still answers, and the marker stays at stopping, so the bar offers Stop Sharing again: stopClause. Each runs deploy.sh on the app's terminal and can stop when the app goes, as a deploy can; hence 'could'.",
+      "casesHow": "given.sharesUnderWay, given.passwordChangesUnderWay and given.stopsUnderWay list the course codes with a plans run of that kind, one run each. given.sectionPublishesUnderWay is how many SECTIONS are being deployed, as sections 1, 2, ... of ADA1O (cases' publishesUnderWay with the plans runs left out, since each is also a publish). given.sharesPastTakingBack lists the shares under way that are past their point of no return, given.laterTriesUnderWay the courses whose stopped share Plantoir is putting back by itself, which are not in sharesUnderWay, and given.assistantsBeingSetUp names the assistants being set up; each is absent for none. The previews are sections 1, 2, ... of ENG2D and each copy is of SCH3U. previewsBeingBuilt, copiesBeingSaved and quitReason mean what they mean in cases; previewsOpen is left out because an open preview never counts. expectAsk is the decision; when it is true, expectQuestion and expectMessage are the alert's two lines, expectRows its rows ([label, value]; absent for none), and expectTrailKept and expectTrailQuit the trail line for each answer, exactly.",
       "rejected": [
         "The deploy's message for a share (the first commit's recording of the mac's old words): it told a teacher the class website was part way updated, which a share never touches.",
         "'anyone with the address could still open the plans' (the first fix round): untrue for protected plans re-shared with their password, for a first share stopped before anything was sent, for a Change Password and for a Stop Sharing (the fix review's MEDIUM).",
@@ -16228,6 +16241,7 @@
         "A remedy inside each clause ('until you share them again or stop sharing them', the second fix round): a message of two or three clauses then misparsed, and the share bar already offers Share Again and Stop Sharing (the second fix review).",
         "'stopping sharing the unit plans of', which reads as two verbs in a row beside 'sharing the unit plans of'.",
         "A fixed sentence for every combination: 14 cases would need 10 sentences, and a fourth kind of run would double them. The parts and clauses are fixed text, and only their joining is a rule.",
+        "Going back to one long title and one long sentence while a share is past its point of no return, and calling the plans 'part way shared' then (until rulings 209.12 and 211.2): it is finished at the next opening, so nothing is left part way.",
         "Joining several things into one long title and one long sentence (until ruling 207): with three things the title ran far over the two lines Alerts advises, and a deploy hid the preview or copy beside it."
       ],
       "cases": [
@@ -16427,7 +16441,7 @@
           "expectMessage": "Quitting now could leave it unfinished, with the new password not saved yet.",
           "expectTrailKept": "asked whether to quit while still changing the password for the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still changing the password for the unit plans of SNC2D, and the teacher chose to quit anyway",
-          "why": "Change Password holds the same lease and sends nothing (changePasswordCases): it is not a share, and the plans are not part way shared."
+          "why": "Change Password holds the same lease and sends nothing (changePasswordCases): it is not a share."
         },
         {
           "name": "a Change Password beside one section's deploy",
@@ -16701,10 +16715,10 @@
           },
           "expectAsk": true,
           "expectQuestion": "Plantoir is still sharing the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave it unfinished, with the plans part way shared.",
+          "expectMessage": "If you quit now, Plantoir finishes sharing them the next time it opens.",
           "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
-          "why": "The next opening finishes it, so 'stay as they were' would not be true in these seconds."
+          "why": "The next opening finishes it, so 'stay as they were' would not be true in these seconds (ruling 209.12)."
         },
         {
           "name": "a share past its point of no return beside a deploy",
@@ -16723,11 +16737,82 @@
             ]
           },
           "expectAsk": true,
-          "expectQuestion": "Plantoir is still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D.",
-          "expectMessage": "Quitting now could leave them unfinished, with the class website part way updated and the plans part way shared.",
+          "expectQuestion": "Plantoir is still working.",
+          "expectMessage": "If you quit now:",
+          "expectRows": [
+            [
+              "Deploying ADA1O Section 1",
+              "The class website could be part way updated"
+            ],
+            [
+              "Sharing the SNC2D unit plans",
+              "Plantoir finishes it the next time it opens"
+            ]
+          ],
           "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D, and the teacher chose to keep working",
           "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O and sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
-          "why": "No row can say what happens to it, so the joined form is kept for these seconds."
+          "why": "The same question at every moment, with the row true of these seconds (ruling 211.2)."
+        },
+        {
+          "name": "Plantoir is putting a stopped share back by itself",
+          "given": {
+            "sharesUnderWay": [],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 0,
+            "previewsBeingBuilt": 0,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit",
+            "laterTriesUnderWay": [
+              "SNC2D"
+            ]
+          },
+          "expectAsk": false,
+          "why": "The teacher did not start it (ruling 209.11): Plantoir quits at once, and the next opening finishes it."
+        },
+        {
+          "name": "Plantoir is putting a stopped share back by itself beside a deploy",
+          "given": {
+            "sharesUnderWay": [],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 1,
+            "previewsBeingBuilt": 0,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit",
+            "laterTriesUnderWay": [
+              "SNC2D"
+            ]
+          },
+          "expectAsk": true,
+          "expectQuestion": "Plantoir is still deploying Section 1 of ADA1O.",
+          "expectMessage": "Quitting now could leave it unfinished, with the class website part way updated.",
+          "expectTrailKept": "asked whether to quit while still deploying Section 1 of ADA1O, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still deploying Section 1 of ADA1O, and the teacher chose to quit anyway",
+          "why": "Only the deploy is the teacher's, so it is asked about as if it were alone."
+        },
+        {
+          "name": "Plantoir is putting a stopped share back by itself beside a share of another course",
+          "given": {
+            "sharesUnderWay": [
+              "SNC2D"
+            ],
+            "passwordChangesUnderWay": [],
+            "stopsUnderWay": [],
+            "sectionPublishesUnderWay": 0,
+            "previewsBeingBuilt": 0,
+            "copiesBeingSaved": 0,
+            "quitReason": "theTeacherAskedToQuit",
+            "laterTriesUnderWay": [
+              "ICS3U"
+            ]
+          },
+          "expectAsk": true,
+          "expectQuestion": "Plantoir is still sharing the unit plans of SNC2D.",
+          "expectMessage": "If you quit now, the unit plans stay as they were before this share began.",
+          "expectTrailKept": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to keep working",
+          "expectTrailQuit": "asked whether to quit while still sharing the unit plans of SNC2D, and the teacher chose to quit anyway",
+          "why": "One share, not two: the other was not started by the teacher."
         }
       ]
     },
@@ -20760,7 +20845,7 @@
       },
       "zips": {
         "appliesOn": ["mac", "windows"],
-        "rule": "Import Courses for Reference... also accepts a backup or archive zip, a colleague's included (#572). The zip is opened into a NEW folder of its own OUTSIDE the working folder (the system's temporary folder), is never written to, and is read as the ONE course folder at its root, offered on its own exactly as a lone course folder is (foldersAccepted). Before it is opened, the listing's closing line is read for its size (sizeCases): more than mostFiles entries, more than mostBytes unpacked, or (above growthAskedAbove) growing more than mostGrowth times refuses it with wording.zipIsFarLargerThanACourse, and too little free room, unpacked once where it is opened and once more where it is copied (twice on one disk), plus roomToSpare, refuses it with wording.zipNeedsMoreRoom. Then its names are read: an empty listing refuses it with wording.zipHoldsNoCourse, and a name that is absolute, begins with ~, holds a backslash or a .. part, or an entry the listing shows as a link, refuses the whole zip with wording.zipIsNotSafeToOpen. The listing shows a link only when the zip says it came from Unix or macOS: a link stored by an MS-DOS host lists as an ordinary file. So after it is opened every folder is given its read, write and search bits for this account (a zip can leave a folder with none, and a walk cannot see inside it), and anything unpacked that is a link, or a folder the walk still cannot look inside, refuses it again; what was unpacked is removed, whatever modes the zip left. A zip whose top level holds more than one course folder is refused with wording.zipHoldsSeveralCourses. The Obsidian add-ons a colleague's zip carries (.obsidian/plugins and community-plugins.json) are left behind exactly as for a folder (referenceCourses.obsidianAddOns), so opening the course in Obsidian runs no stranger's plugin; themes, snippets and settings come. A zip the system cannot read is refused with wording.zipCouldNotBeOpened; one whose top level (hidden entries and Finder's __MACOSX not counted) is not exactly one folder holding course_config.json is refused with wording.zipHoldsNoCourse. Every refusal writes 'zip could not be read for reference' with the sentence shown, which names the zip by its FILE NAME, and a course that came across is named on the trail by the zip's file name. What was unpacked is removed when the sheet closes. Live codes are never consulted, as for every import (codesInUse): a zip of a course whose code is live lands beside it. Nothing in courses/ is overwritten, renamed or removed: the shelf rule, the proposed folder name, the staging claim and the one rename are the import's own.",
+        "rule": "Import Courses for Reference... also accepts a backup or archive zip, a colleague's included (#572). The zip is opened into a NEW folder of its own OUTSIDE the working folder (the system's temporary folder), is never written to, and is read as the ONE course folder at its root, offered on its own exactly as a lone course folder is (foldersAccepted). Before it is opened, the listing's closing line is read for its size (sizeCases): more than mostFiles entries, more than mostBytes unpacked, or (above growthAskedAbove) growing more than mostGrowth times refuses it with wording.zipIsFarLargerThanACourse, and too little free room, unpacked once where it is opened and once more where it is copied (twice on one disk), plus roomToSpare, refuses it with wording.zipNeedsMoreRoom. A disk that will not say how much room it has, as a network drive may not, refuses nothing for room (ruling 209.24O); the size limits still hold, and so does the room asked of the other disk. Then its names are read: an empty listing refuses it with wording.zipHoldsNoCourse, and a name that is absolute, begins with ~, holds a backslash or a .. part, or an entry the listing shows as a link, refuses the whole zip with wording.zipIsNotSafeToOpen. The listing shows a link only when the zip says it came from Unix or macOS: a link stored by an MS-DOS host lists as an ordinary file. So after it is opened every folder is given its read, write and search bits for this account (a zip can leave a folder with none, and a walk cannot see inside it), and anything unpacked that is a link, or a folder the walk still cannot look inside, refuses it again; what was unpacked is removed, whatever modes the zip left. A zip whose top level holds more than one course folder is refused with wording.zipHoldsSeveralCourses. The Obsidian add-ons a colleague's zip carries (.obsidian/plugins and community-plugins.json) are left behind exactly as for a folder (referenceCourses.obsidianAddOns), so opening the course in Obsidian runs no stranger's plugin; themes, snippets and settings come. A zip the system cannot read is refused with wording.zipCouldNotBeOpened; one whose top level (hidden entries and Finder's __MACOSX not counted) is not exactly one folder holding course_config.json is refused with wording.zipHoldsNoCourse. Every refusal writes 'zip could not be read for reference' with the sentence shown, which names the zip by its FILE NAME, and a course that came across is named on the trail by the zip's file name. What was unpacked is removed when the sheet closes. Live codes are never consulted, as for every import (codesInUse): a zip of a course whose code is live lands beside it. Nothing in courses/ is overwritten, renamed or removed: the shelf rule, the proposed folder name, the staging claim and the one rename are the import's own.",
         "why": "Russell, 2026-11-01 and 2026-11-12 (#572): the import path offers a course for reference whether it is a folder, a backup or an archive, and there is no separate restore-as-reference door. A backup and an archive hold exactly the lone-course shape the import already reads (CourseRestorer.unpack relies on the same shape), so the importer is reused whole (plan review H1). Measured on macOS 26 with /usr/bin/ditto -x -k into a fresh folder: entries named ../escaped.txt and ICS3U/../../escaped2.txt were both written INSIDE that folder and /tmp/x was written as tmp/x inside it, so the unzipper does not let a name escape; but a link entry was made as a real link (ICS3U/link -> /etc). The name check is kept anyway, because a refusal says why where a quietly rewritten path does not, and because the unzipper is not the only thing a later change could put there.",
         "pointers": "A backup row and a whole-course archive row carry wording.importForReferenceMenuItem, which opens the SAME Import sheet with that zip already chosen (the director's ruling on the #572 implementation review, M2): a pointer to the one door, not a door of its own. A section's archive carries none, because it holds no course. The chooser says what can be chosen (wording.chooserMessage), and so does the File menu item's help.",
         "rejected": "A separate Restore as Reference Course... door on backup and archive rows, with its own sheet, situation key and trail events (the first plan): a second importer, ruled out by Russell on 2026-11-12. Opening the zip inside the working folder: the import refuses a source inside the folder that is open, and a half-opened zip under courses/ would be one more thing the sweep had to know about. A size limit standing in for a free-space check: no single number separates a large course from a hostile zip. The ceilings kept (mostFiles, mostBytes, mostGrowth) are far above anything measured, and the free-space check does the rest.",
@@ -20813,7 +20898,11 @@
           { "name": "a small course of plain pages that grows a lot", "files": 300, "uncompressed": 104857600, "compressed": 524288, "freeWhereOpened": 100000000000, "freeWhereCopied": 100000000000, "sameDisk": true, "expect": null, "why": "Growth is asked only above growthAskedAbove." },
           { "name": "a real course on a nearly full disk", "files": 943, "uncompressed": 512753664, "compressed": 430000000, "freeWhereOpened": 1500000000, "freeWhereCopied": 1500000000, "sameDisk": true, "expect": "needsMoreRoom", "why": "Twice the course plus roomToSpare is 2.1 GB on one disk." },
           { "name": "room on each of two disks", "files": 943, "uncompressed": 512753664, "compressed": 430000000, "freeWhereOpened": 1700000000, "freeWhereCopied": 1700000000, "sameDisk": false, "expect": null },
-          { "name": "no room where it is copied", "files": 943, "uncompressed": 512753664, "compressed": 430000000, "freeWhereOpened": 100000000000, "freeWhereCopied": 1000000000, "sameDisk": false, "expect": "needsMoreRoom" }
+          { "name": "no room where it is copied", "files": 943, "uncompressed": 512753664, "compressed": 430000000, "freeWhereOpened": 100000000000, "freeWhereCopied": 1000000000, "sameDisk": false, "expect": "needsMoreRoom" },
+          { "name": "a network drive that will not say how much room it has", "files": 943, "uncompressed": 512753664, "compressed": 430000000, "freeWhereOpened": 100000000000, "freeWhereCopied": null, "sameDisk": false, "expect": null, "why": "null: the disk will not say. Plantoir goes ahead (ruling 209.24O)." },
+          { "name": "one disk for both that will not say", "files": 943, "uncompressed": 512753664, "compressed": 430000000, "freeWhereOpened": null, "freeWhereCopied": null, "sameDisk": true, "expect": null },
+          { "name": "no room where it is opened, and no word from where it is copied", "files": 943, "uncompressed": 512753664, "compressed": 430000000, "freeWhereOpened": 1000000000, "freeWhereCopied": null, "sameDisk": false, "expect": "needsMoreRoom" },
+          { "name": "far larger than a course, on a drive that will not say", "files": 3, "uncompressed": 1073741827, "compressed": 1043643, "freeWhereOpened": 100000000000, "freeWhereCopied": null, "sameDisk": false, "expect": "farLargerThanACourse" }
         ]
       }
     },
@@ -20891,10 +20980,11 @@
       "setSchoolYear": "Set School Year... keeps its meaning for a course in its year group (it moves to the new year, and the shelf rule is asked of the new year, as before). For a course in a made group it changes the year its summary shows and leaves it where it is, so no year group is asked.",
       "theSummary": "The read-only summary of a course in a made group shows that group by name, under wording.summaryGroupLabel. A course in its year group or the no-year group shows nothing more: its school year already says where it is.",
       "foldState": "Remembered per window with the folder, beside the years: the year and no-year groups keep the remembered starting years (the no-year group as 0) exactly as before, and made groups are remembered by id under a key of their own, so an entry written before groups restores as it did.",
+      "theRow": "A group's row is SELECTED like any other row of the sidebar, of every kind of group, an empty made group included (Russell, ruling 210, 2026-12-24: 'we should make a group selectable if it makes sense to do so. Having a right click menu that operates on the group that is activated by clicking on a child item does not make sense.'): by a click, the arrow keys or a screen reader. Its disclosure triangle still opens and closes it and does not select it. A right-click acts on the row under the pointer, selected or not, and choosing an item selects that row first, as every row's menu does. The selection is remembered and forgotten exactly as a course's is; its stored form is the word referenceGroup and the group's id (made-<id>, year-<year> or other). A group that is not drawn (removed, emptied of its last course, narrowed away by the filter, or under the folded Reference Courses heading) is not selected: the menus then read row none. While a group is selected the rest of the window shows what it shows with nothing selected, and the window has the title it has then. Removing the selected group leaves nothing selected.",
       "whereItIsOffered": [
         "New Group...: on the Reference Courses heading's menu, beside New Reference Course..., and inside every Move to Group submenu (it makes the group and moves that course into it).",
-        "Rename Group...: on a made group's row and on the no-year group's row. A year group offers neither Rename nor Remove: its name is its year.",
-        "Remove Group: on a made group's row only. As the Finder does with a folder, the group and every course in it go, to Archived, at once and with nothing asked, as ONE step on the Undo list; Undo brings all of it back (#1002, Round 42 of 2026-12-12-RULINGS-pm). An empty group just goes. Greyed while any of its courses is previewing, deploying or being copied, and while any of them is open in Obsidian; Redo Remove Group is greyed for that last reason too.",
+        "Rename Group...: on a made group's row and on the no-year group's row, and in the menu bar's Course menu (subjectMenus item renameGroup), where it acts on the SELECTED GROUP and is greyed for every other selection, a course inside the group included. A year group offers neither Rename nor Remove: its name is its year.",
+        "Remove Group: on a made group's row, and in the menu bar's Course menu (subjectMenus item removeGroup), where it acts on the selected group. As the Finder does with a folder, the group and every course in it go, to Archived, at once and with nothing asked, as ONE step on the Undo list; Undo brings all of it back (#1002, Round 42 of 2026-12-12-RULINGS-pm). An empty group just goes. It cannot be used while any of its courses is previewing, deploying or being copied, or while any of them is open in Obsidian: the menu bar's item is then greyed and the right-click menu leaves it out (Russell, ruling 209.17). Redo Remove Group is greyed for that last reason too.",
         "Start the Groups Again: on the Reference Courses heading's menu ONLY while the arrangement cannot be read (file-formats.json -> referenceShelf.startingAgain), under the sentence couldNotReadGroups, and nothing is asked: Edit > Undo takes it back (#1002). It moves the unreadable arrangement aside under a dated name, never deleting it, and the shelf is the year layout with every control working again. While a NEWER Plantoir's arrangement is there, the heading's menu says arrangedByANewerPlantoir instead and offers nothing: an older app never moves a newer one's file.",
         "Move to Group: a submenu on a reference course's row and in the menu bar's Course menu after Set School Year... (live where Set School Year is: subjectMenus item moveToGroup), so a teacher can reach it from the keyboard through menu search. It lists where the course's school year puts it first, named by what it is (the year label or the no-year group's name), then every made group A to Z, then a divider and New Group.... The group the course is in now carries a checkmark and does nothing.",
         "The Group picker: in the New Course wizard's reference mode ONLY (plan review M8), drawn only when the teacher has made at least one group, defaulting to wording.groupPickerDefault. Every other door (Import, Keep a Copy, Restore from Archived, a backup restored where its course is gone) lands the course by its school year, and Move to Group does the rest."
@@ -22167,7 +22257,7 @@
         ]
       },
       "openFile": {
-        "rule": "When the swap is refused as in use, the app looks for a file of the old course that another program has open, and names it: fileIsOpen, by the file's own name. A hidden file (a name, or a folder on the way to it, that begins with a full stop, and the hidden '~$' file Word keeps beside an open document; on Windows also a file, or a folder on the way to it, with the Hidden or System attribute, such as Thumbs.db) is never named: another open file is named in its place, and with none aFileIsOpen is said. A file of the new course, still under its staged name, is never looked for: a teacher would find nothing open in the old one, so couldNotReplace is said. Of several, the first by path. When no open file is found the cause is not known to be one, and couldNotReplace is said, as for every other cause. The trail's lines say aFileIsOpen whichever was shown, since a file's name can be its title.",
+        "rule": "When the swap is refused as in use, the app looks for a file of the old course that another program has open, and names it: fileIsOpen, by the file's own name. A hidden file (a name, or a folder on the way to it, that begins with a full stop, and the hidden '~$' file Word keeps beside an open document; on Windows also a file, or a folder on the way to it, with the Hidden or System attribute, such as Thumbs.db) is never named: another open file is named in its place, and with none aFileIsOpen is said. A file of the new course, still under its staged name, is never looked for: a teacher would find nothing open in the old one, so couldNotReplace is said. Of several, the first by path. When no open file is found the cause is not known to be one: Windows then looks for an open folder (openFolder), and otherwise couldNotReplace is said, as for every other cause. The trail's lines say aFileIsOpen whichever was shown, since a file's name can be its title.",
         "why": "Russell, 2026-12-24, ruling 209.14 (#826): name the file and say what to do, and 'a file in it' when Plantoir cannot tell which.",
         "casesRule": "open: the files another program has open, by their paths inside the old course. hiddenOnWindows: those of them that have the Hidden attribute; a case with it is for Windows alone. said: the key of wording. file: the name shown, absent when none is.",
         "cases": [
@@ -22177,6 +22267,21 @@
           { "name": "only a hidden file is open", "open": [".obsidian/workspace.json"], "said": "aFileIsOpen" },
           { "name": "only a file Windows hides is open", "open": ["Media/Thumbs.db"], "hiddenOnWindows": ["Media/Thumbs.db"], "said": "aFileIsOpen" },
           { "name": "no open file is found", "open": [], "said": "couldNotReplace" }
+        ]
+      },
+      "openFolder": {
+        "appliesOn": ["windows"],
+        "rule": "WINDOWS ONLY. When the swap is refused as in use and no file of the old course is open (openFile), the app looks for a folder that another window or program has open: the old course's own folder, or any folder in it. If one is, folderIsOpen is said, and the folder is not named. If none is, couldNotReplace is said: Windows refuses in the same way for want of permission, and a folder that is only protected must never be called open. For a refusal of any other kind nothing is looked for. The trail's lines say the same sentence.",
+        "why": "Russell, 2026-12-24, ruling 213.4 (#826): said 'only when Windows says the folder is in use'. A File Explorer window showing a folder inside the course, or a terminal standing in one, refuses the rename with no file open at all.",
+        "whyNotOnTheMac": "macOS renames a folder that a Finder window shows or a Terminal stands in.",
+        "casesRule": "openFolder: the folder that is open, by its path inside the old course, '' for the course's own; absent when none is. openFile: a file that is open as well. refused: what the swap was refused for, inUse or anotherCause. said: the key of wording.",
+        "cases": [
+          { "name": "File Explorer shows a folder in the course", "refused": "inUse", "openFolder": "Media", "said": "folderIsOpen" },
+          { "name": "the open folder is further down", "refused": "inUse", "openFolder": "section1/Handouts", "said": "folderIsOpen" },
+          { "name": "the course's own folder is open", "refused": "inUse", "openFolder": "", "said": "folderIsOpen" },
+          { "name": "a file is open as well: the file is said", "refused": "inUse", "openFolder": "section1", "openFile": "section1/Unit 2 Handout.docx", "said": "fileIsOpen" },
+          { "name": "nothing is found open", "refused": "inUse", "said": "couldNotReplace" },
+          { "name": "a folder is open, and the cause is another one", "refused": "anotherCause", "openFolder": "Media", "said": "couldNotReplace" }
         ]
       },
       "twoAtOnce": {
@@ -22217,9 +22322,10 @@
         "couldNotReplace": "{course} could not be replaced. It is as it was.",
         "fileIsOpen": "{course} was left as it was, because “{file}” in it is open in another program. Close it there, then try again.",
         "aFileIsOpen": "{course} was left as it was, because a file in it is open in another program. Close it there, then try again.",
+        "folderIsOpen": "{course} was left as it was, because its folder is open in another window or program. Close it there, then try again.",
         "couldNotPutBackYet": "{course} could not be replaced, and it could not be put back straight away. Plantoir puts it back the next time this working folder is opened, and its backup is in Backups in the sidebar.",
         "replacedNote": "The {course} in {group} was replaced. Its backup is in Backups in the sidebar as {folder}.",
-        "rule": "{course} is the code a teacher reads (ICS3U); {group} the shelf group as the sidebar names it (a school year label such as 2025–26, a group the teacher made, or Other or the name the teacher gave it); titleInNoYear is the title for a course in the group with no school year, whatever that group is called, and title for every other (Russell, 2026-12-24, ruling 209.24J); {file} the open file's own name, never a path (openFile); {folder} the course's folder, which is the name its row carries in Backups; {sections} and {pages} are '1 section' / '3 sections' and '1 page' / '40 pages'; no size is said (Russell, 2026-12-07: 'Remove it too.'); {date} the day the folder was made, long style. The question is a sheet (question; words by Russell, 2026-12-22 item 25 and 2026-12-23 ruling 92): title, message, then the rows in this order, alreadyThereLabel with alreadyThereValue, keptOnLabel with {date} (the row is ABSENT when that day cannot be read, never blank), backedUpLabel with backedUpValue, keepBothAddsLabel with the name Keep Both gives (question.cases keepBothAdds); then the three buttons. {folder} is the folder of the course ALREADY THERE, which its backup is listed under. Until #1002 it asked only Replace or Cancel, from a Replace It... button; those words are retired. replacedNote is said in the import sheet's summary; the wizard and Keep a Copy select the course on the shelf instead.",
+        "rule": "{course} is the code a teacher reads (ICS3U); {group} the shelf group as the sidebar names it (a school year label such as 2025–26, a group the teacher made, or Other or the name the teacher gave it); titleInNoYear is the title for a course in the group with no school year, whatever that group is called, and title for every other (Russell, 2026-12-24, ruling 209.24J); {file} the open file's own name, never a path (openFile); folderIsOpen is said on Windows alone (openFolder; Russell, 2026-12-24, ruling 213.4); {folder} the course's folder, which is the name its row carries in Backups; {sections} and {pages} are '1 section' / '3 sections' and '1 page' / '40 pages'; no size is said (Russell, 2026-12-07: 'Remove it too.'); {date} the day the folder was made, long style. The question is a sheet (question; words by Russell, 2026-12-22 item 25 and 2026-12-23 ruling 92): title, message, then the rows in this order, alreadyThereLabel with alreadyThereValue, keptOnLabel with {date} (the row is ABSENT when that day cannot be read, never blank), backedUpLabel with backedUpValue, keepBothAddsLabel with the name Keep Both gives (question.cases keepBothAdds); then the three buttons. {folder} is the folder of the course ALREADY THERE, which its backup is listed under. Until #1002 it asked only Replace or Cancel, from a Replace It... button; those words are retired. replacedNote is said in the import sheet's summary; the wizard and Keep a Copy select the course on the shelf instead.",
         "machineryCheck": "No 'staging', 'aside', 'zip', 'folder name', 'script' or 'container' in any sentence here."
       },
       "rejected": "A Restore from Backup submenu on the shelf row (plan review M7): Backups already has Restore from Backup..., and it now leaves a trail line. A per-row tick and one alert for several courses at Import (M6): nobody asked for it, and a refused row in a run of several keeps its sentence. A new backup suffix such as _replaced: a Windows machine sharing the folder would not list a name it cannot parse, so the backup would be invisible in the one place it must be found; a teacher kind is accurate (the teacher pressed Replace) and never pruned. The replacement keeping its own new folder name: Restore would land the old course beside the new one in one group. Removing the old course first and then renaming the new one in: a moment with neither. Emptying the old folder and moving the new one's contents in, the way a backup restore keeps Obsidian's vault: it would make the swap many moves instead of one rename, with a half-old, half-new course on disk if any of them failed; refusing while Obsidian holds the course is the plan review's first answer (M2). Completing an unfinished replace with the staged new course on the next launch: it was not checked again, and putting the old course back is the direction that cannot lose anything. Checking the backup by unpacking it again: it doubles the time of a backup measured at 9.7 s for a 467 MB course, and the listing answers the question asked, which is whether every file is in it."
@@ -24936,7 +25042,7 @@
       "notMarked": "Trouble that no change to the box would put right keeps the sign for a problem that stops, before its sentence, and marks no box: a rename, a copy, a group or a new section that failed when it was tried, a course that is busy, another copy already in the chosen school year, a service that did not answer, a token that could not be saved. A caution about something that CAN be used keeps the caution's sign."
     },
     "customDomainAtTheEndOfAnEdit": {
-      "rule": "When an edit of a section's custom domain ends (Return, or the field is left) with something that cannot be an address, the field keeps what was typed and is marked (savingSettings.refusedEntry), with courseSettingsWording.customDomainNotPossible under it, and the SETTING goes back to its last good value: what it held when the last edit of it ended, or empty when that cannot be an address either (released versions saved one with only a warning). Until it is corrected everything else uses that value. A stored value that cannot be an address is shown as it is, and nothing is written, until the teacher changes that field; a field left as it was found has not been changed. A value can be an address when it has no space in it and at least one dot, judged after a pasted scheme (in capitals or not), anything from the first slash on, and the spaces around it are dropped (app-rules.json configurationRules.customDomain). Empty is good: it means the host's own address. While typing, only a space marks the box, at once (markedCases); once marked, the mark stays until the value can be an address and goes at that keystroke. What was typed is dropped, with nothing said, when the field goes away: Course Settings closes or shows another section or course. Going back to a good value writes nothing and is no Undo step, and leaves custom_domains exactly as it was stored: absent if it was absent, the older bare string if it was that. The same rule for each section's field and each destination's. While the field is still being edited it may hold anything.",
+      "rule": "When an edit of a section's custom domain ends (Return, or the field is left) with something that cannot be an address, the field keeps what was typed and is marked (savingSettings.refusedEntry), with courseSettingsWording.customDomainNotPossible under it, and the SETTING goes back to its last good value: what it held when the last edit of it ended, or empty when that cannot be an address either (released versions saved one with only a warning). Until it is corrected everything else uses that value. A stored value that cannot be an address is shown as it is and is marked from the start, with the same sentence, before anything is typed; left as it was found it stays marked, and nothing is written until the teacher changes that field (ruling 209.4; advancedOpens). A value can be an address when it has no space in it and at least one dot, judged after a pasted scheme (in capitals or not), anything from the first slash on, and the spaces around it are dropped (app-rules.json configurationRules.customDomain). Empty is good: it means the host's own address. While typing, only a space marks the box, at once (markedCases); once marked, the mark stays until the value can be an address and goes at that keystroke. What was typed is dropped, with nothing said, when the field goes away: Course Settings closes or shows another section or course, or Advanced, which holds the field, is closed (ruling 209.24D). Opened again, the field shows the setting. Going back to a good value writes nothing and is no Undo step, and leaves custom_domains exactly as it was stored: absent if it was absent, the older bare string if it was that. The same rule for each section's field and each destination's. While the field is still being edited it may hold anything.",
       "why": "#986, ruled by Russell 2026-12-22 (Round 42 items 29 and 42); the box itself by ruling 154 (3, 2026-12-23) and #1154: what was typed stays, marked.",
       "markedCases": [
         {"typed": "ics3u", "editHasEnded": false, "marked": false},
@@ -24944,8 +25050,23 @@
         {"typed": "ics3u school", "editHasEnded": false, "marked": true},
         {"typed": " ics3u.school.ca ", "editHasEnded": false, "marked": false, "why": "The spaces around it are dropped."},
         {"typed": "ics3u.school.ca", "editHasEnded": true, "marked": false},
-        {"typed": "", "editHasEnded": true, "marked": false}
+        {"typed": "", "editHasEnded": true, "marked": false},
+        {"found": "ics3u", "typed": null, "editHasEnded": false, "marked": true, "why": "found is what the setting held as the field came (absent: a good one); typed null, nothing was typed. A released version saved it."},
+        {"found": "ics3u", "typed": "ics3u", "editHasEnded": true, "marked": true, "why": "Changed and put back as it was found: still marked, and nothing is written."},
+        {"found": "ics3u", "typed": "ics3", "editHasEnded": false, "marked": true, "why": "Once marked, until it can be an address."},
+        {"found": "ics3u", "typed": "ics3u.school.ca", "editHasEnded": false, "marked": false},
+        {"found": "ics3u.school.ca", "typed": null, "editHasEnded": false, "marked": false}
       ],
+      "advancedOpens": {
+        "rule": "So that the mark is seen as Course Settings opens (ruling 209.4), the section settings' Advanced, which holds these fields, opens by itself when the section shown has a stored domain that cannot be an address, for a website the course deploys to. Otherwise it is as the teacher left it, and closed at first. It opens by itself once for each time a section is chosen: closed by the teacher, it stays closed until another section is chosen, also across a look at Planning. The banner's button (deployTokens.customAddressNotValid) chooses the section the banner is about, and the first marked field is then brought into view, once, as the page appears. Opened any other way, Course Settings starts at its top.",
+        "casesShape": "The course deploys to Netlify. domains is each section's stored domain. The steps are taken in order on one Course Settings page: shows is the section now shown (the same number again: the form was drawn again), closes is the teacher closing Advanced; open is whether Advanced is open after the step.",
+        "cases": [
+          {"name": "wrong in the section first shown", "domains": {"1": "ics3u", "2": ""}, "steps": [{"shows": 1, "open": true}]},
+          {"name": "right, or none", "domains": {"1": "ics3u.school.ca", "2": ""}, "steps": [{"shows": 1, "open": false}, {"shows": 2, "open": false}]},
+          {"name": "wrong in another section", "domains": {"1": "", "2": "my site"}, "steps": [{"shows": 1, "open": false}, {"shows": 2, "open": true}, {"shows": 1, "open": true}]},
+          {"name": "closed by the teacher", "domains": {"1": "", "2": "ics3u"}, "steps": [{"shows": 2, "open": true}, {"closes": true, "open": false}, {"shows": 2, "open": false}, {"shows": 1, "open": false}, {"shows": 2, "open": true}]}
+        ]
+      },
       "canBeAnAddress": [
         {
           "value": "ics3u.school.ca",
@@ -28907,7 +29028,7 @@
        "lines": ["Plantoir needs your {need} to deploy.", "Add it in Settings."]
      },
      "customAddressNotValid": {
-       "rule": "R43-65 and ruling 154: a deploy goes ahead at the ordinary address while the SAVED custom domain of the section cannot be an address (savingSettings.customDomainAtTheEndOfAnEdit.canBeAnAddress). From then on a banner on the section says so, until the domain is corrected or removed: another deploy, or quitting, does not take it away. So it is worked out, not remembered: a website the course deploys to has such a domain AND the section has been deployed there (its .cloudflare_sites or .netlify_sites record exists). Never for a course kept for reference. A value only typed is never saved, so this is one written some other way, or by an older Plantoir.",
+       "rule": "R43-65 and ruling 154: a deploy goes ahead at the ordinary address while the SAVED custom domain of the section cannot be an address (savingSettings.customDomainAtTheEndOfAnEdit.canBeAnAddress). From then on a banner on the section says so, until the domain is corrected or removed: another deploy, or quitting, does not take it away. So it is worked out, not remembered: a website the course deploys to has such a domain AND the section has been deployed there (its .cloudflare_sites or .netlify_sites record exists). Never for a course kept for reference. A value only typed is never saved, so this is one written some other way, or by an older Plantoir. The button opens Course Settings with this section chosen, so the marked field is there (savingSettings.customDomainAtTheEndOfAnEdit.advancedOpens, ruling 209.4).",
        "wordsFrom": "Ruling 154 (page five, D3). {place} is the course and section, as 'ICS3U Section 1'.",
        "title": "{place}’s custom domain isn’t valid.",
        "message": "Students cannot reach the website at that address. Correct it in Course Settings.",
@@ -29955,13 +30076,13 @@
     },
     "holds": {
       "backups": "Each backup the session's conversation made is recorded beside its lease (file-formats.json -> heldBackupRecord); a delete keeps it while that process holds a live assist lease on any course in the folder. Said with assist-wording.json -> backupKeptForAClaudeSession / backupsKeptForAClaudeSession before a delete-several, and finishTheClaudeSessionToDeleteItsBackup(s) after one, or at once for the single Delete Backup. A backup the in-app assistant window holds keeps its own sentences - the two are told apart, never merged.",
-      "reviseItems": "Every Revise item on the course - Revise with Claude, Revise with Codex, Revise with GitHub Copilot (#783), Revise with Local AI Assistant - is greyed, with assist-wording.json -> availableOnceYouFinishRevisingWithClaude once under them; and a click that gets past the menu is refused with courseIsAlreadyBeingRevised and finishTheClaudeSessionFirst. See reviseCases.",
+      "reviseItems": "Every Revise item on the course - Revise with Claude, Revise with Codex, Revise with GitHub Copilot (#783), Revise with Local AI Assistant - is greyed in the menu bar and left out of a row's own menu, with no line in either saying why (#1014); and a click that gets past the menu is refused with courseIsAlreadyBeingRevised and finishTheClaudeSessionFirst. See reviseCases.",
       "structuralWork": [
         "Rename",
         "Add Section",
         "restoring a backup of the course"
       ],
-      "structuralWorkSays": "availableOnceYouFinishRevisingWithClaude under the greyed menu items; at the click, claudeIsRevisingTheCourseRename, claudeIsRevisingTheCourseRestore or claudeIsRevisingTheCourseAddSection.",
+      "structuralWorkSays": "In the menus, nothing: the item is greyed in the menu bar and left out of a row's own menu (#1014), and assist-wording.json -> availableOnceYouFinishRevisingWithClaude is only the reason the hold's rule answers with (reviseCases); at the click, claudeIsRevisingTheCourseRename, claudeIsRevisingTheCourseRestore or claudeIsRevisingTheCourseAddSection.",
       "notHeld": [
         "removing the course",
         "removing a section",
@@ -30151,7 +30272,7 @@
   },
   "subjectMenus": {
     "note": "GitHub #457 (Russell, 2026-10-07/08). Every action a teacher can take on a course or a section is in the menu bar, in two subject menus — Course and Section, between View and Window (since #990, 2026-11-20, three: Course, Section and Classes, and `layout` says which of Section and Classes each section item is in) — as well as in the sidebar's context menus and the windows' own buttons, which stay as second routes and call the SAME code. This section is the rule for which items can be USED; it is written in neutral item names so either platform can run it, and the mac runs it in SubjectMenuRulesTests. The mac's titles, order and key equivalents are pinned separately, by a golden of the real menu bar (mac-app/Tests/Goldens/menu-bar.txt), because a menu's shape is platform mechanics and WinUI's menu bar is a different animal (documentation/09-mac-app.md → 'Mac conventions').",
-    "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses and classDates - are live on a live SECTION row when the course is neither deploying nor being copied and none of them is running on it (verbIsRunning). ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live wherever the section's preview is running and the Preview button is enabled, a reference course included (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule. A RENAME FOLDER (#1067, Russell 2026-12-07: grey them too) greys Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… while it holds the selected course, or the selected section's course (folderRenameUnderWay), and each is live again the moment the rename ends; structuralHold cannot carry it, because a preview and an open outside assistant set it too, and those leave the four live. The refusal at the click stays as the backstop.",
+    "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses and classDates - are live on a live SECTION row when the course is neither deploying nor being copied, no long change holds it (folderRenameUnderWay) and none of them is running on it (verbIsRunning). ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live, on a reference course too, where the section's preview is running and the Preview button is enabled, unless one of these holds: this section is being deployed (sectionDeploying), the course is being copied (copying), a long change holds it (folderRenameUnderWay), or one of the functions is running on the section (verbIsRunning) (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule. A RENAME FOLDER (#1067, Russell 2026-12-07: grey them too) greys Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… while it holds the selected course, or the selected section's course (folderRenameUnderWay), and each is live again the moment the rename ends; structuralHold cannot carry it, because a preview and an open outside assistant set it too, and those leave the three live. The refusal at the click stays as the backstop. THE ASSISTANT'S EIGHT FUNCTIONS wait for it too (Russell, ruling 209.18, 2026-12-24: 'Make all eight grey until the rename has finished, on both the Mac and Windows'): until then they looked ready and only beeped. A DEPLOY BY ANY PROGRAM (#1152, ruling 209.19): Rename and Add Section… wait while any section of the course is being deployed, by this app or another program; Rebuild Preview waits for a deploy of ITS section only, as Preview does. THE GROUPS OF THE SHELF (#1014, rulings 209.17 and 210): renameGroup and removeGroup act on the group whose own row is selected, never on the group of a selected course; every item that acts on a course, a section, a backup or an archive is greyed on a group's row, moveToGroup and setSchoolYear included. Rename Group… is live on a made group and the no-year group, Remove Group on a made group that nothing holds. In the Course menu the two are a group of their own, after Move to Group and Keep a Copy for Reference….",
     "situationDefaults": {
       "hasFolder": false,
       "folderGettingReady": false,
@@ -30162,6 +30283,7 @@
       "busy": false,
       "copying": false,
       "deploying": false,
+      "sectionDeploying": false,
       "folderRenameUnderWay": false,
       "hasSchedule": false,
       "hasLinksOffer": false,
@@ -30175,19 +30297,23 @@
       "canGoBack": false,
       "canGoForward": false,
       "deployedFolderReady": false,
-      "deployedFolderShown": false
+      "deployedFolderShown": false,
+      "groupKind": "none",
+      "groupsCannotChange": false,
+      "groupHeld": false
     },
     "situationKeys": {
       "hasFolder": "A Plantoir window is in front with a working folder open. False with no window, or with the assistant, Settings or About in front.",
       "folderGettingReady": "The folder's tools are still being copied after an update, or the copy failed (#476).",
       "sheetIsUp": "A sheet or alert is attached to the window in front, or the app is in a modal session. Greys EVERY item here, Open Working Folder… and Open Recent included: with a sheet up they would open a second window behind it.",
-      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups.",
+      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups, referenceGroup (a group's own row on the Reference Courses shelf).",
       "keptForReference": "The selected course, or the selected section's course, is kept for reference.",
       "structuralHold": "Rename and Add Section must wait: the course is previewing or deploying, or a session from an outside door is open on it in another program (#458).",
       "busy": "The course is previewing or deploying.",
       "copying": "A copy of the course is being zipped — a backup, or the archive before a restore or removal (#351).",
-      "deploying": "A deploy of the course is running.",
-      "folderRenameUnderWay": "A Rename Folder holds the selected course, or the selected section's course (#1067): Get Ready for the Start of the Year…, its Undo, Publish Pages That Links Lead To… and Copy a Page… wait for it.",
+      "deploying": "A deploy of the course is running, any section of it, by this app or by another program (#1152).",
+      "sectionDeploying": "A deploy of the SELECTED SECTION is running, by this app or by another program, or another program's deploy that names no section. A deploy of a sibling section leaves it false (#835): the section's Preview button is greyed by the same question.",
+      "folderRenameUnderWay": "One of the long changes holds the selected course, or the selected section's course, in any window (#1067): a Rename Folder, a Rename Course, a rename of the Unit word, a restore of the whole course, or an Undo or Redo moving part of it (the mac greys for any part of the course; Windows only for the selected section or the whole course, SubjectMenuRules.WhileUndoing, and both are right). Get Ready for the Start of the Year…, Publish Pages That Links Lead To…, Copy a Page…, the assistant's eight functions and Rebuild Preview wait for it.",
       "hasSchedule": "The selected section has a deploy scheduled.",
       "hasLinksOffer": "The selected section's last build left a links checklist (#379).",
       "reviseBlocked": "Which Revise targets are greyed for a reason (#458): claude, codex, copilot (#783), localAssistant.",
@@ -30200,7 +30326,10 @@
       "canGoBack": "The preview can go back a page.",
       "canGoForward": "The preview can go forward a page.",
       "deployedFolderReady": "The selected section's deployed folder can be opened in the browser: deployedFolderInBrowser.offeredCases decides 'offered' (#850).",
-      "deployedFolderShown": "The selected section's deployed folder is being shown in the browser by this app (#850)."
+      "deployedFolderShown": "The selected section's deployed folder is being shown in the browser by this app (#850).",
+      "groupKind": "Which kind of group the selected group is (row referenceGroup): year, noYear or made; none for every other row, a course inside a group included.",
+      "groupsCannotChange": "Row referenceGroup only: the arrangement of the groups is there and cannot be read, or was written by a newer Plantoir (referenceCourses.groups), so no group can be changed.",
+      "groupHeld": "Row referenceGroup only: a course of the selected made group is previewing, deploying, being copied, held by a long change or open in Obsidian, or the group is already being removed. Always false for an empty group."
     },
     "items": [
       "openWorkingFolder",
@@ -30215,6 +30344,8 @@
       "setSchoolYear",
       "moveToGroup",
       "keepACopyForReference",
+      "renameGroup",
+      "removeGroup",
       "backUpNow",
       "restoreFromBackup",
       "courseReviseWithClaude",
@@ -30610,7 +30741,7 @@
         ]
       },
       {
-        "why": "A course kept for reference: only what reads it, its school year, and the folder actions. Nothing that changes it.",
+        "why": "A course kept for reference: only what reads it, its school year, and the folder actions. Nothing that changes it. Rename Group… and Remove Group are greyed even when it is in a group the teacher made: they act on a selected group, never on the group of a selected course (ruling 210).",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -31054,7 +31185,7 @@
         ]
       },
       {
-        "why": "#1067: a live section row while a Rename Folder holds its course, with a start-of-the-year undo held and a links checklist waiting: Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… wait for the rename (folderRenameUnderWay), and are live again the moment it ends; Add Section and Rename wait as they already did (structuralHold).",
+        "why": "#1067: a live section row while a Rename Folder holds its course, with a start-of-the-year undo held and a links checklist waiting: Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… wait for the rename (folderRenameUnderWay), and are live again the moment it ends; Add Section and Rename wait as they already did (structuralHold). The assistant's eight functions wait too (ruling 209.18, 2026-12-24): each would only have beeped.",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -31064,22 +31195,299 @@
           "hasLinksOffer": true
         },
         "enabled": [
-          "addClass",
           "backUpNow",
-          "classDates",
-          "hidePages",
           "importCoursesForReference",
           "keepACopyForReference",
-          "makeRoomForClasses",
           "newCourse",
           "openRecent",
           "openWorkingFolder",
-          "publishClassForADate",
-          "publishPages",
-          "reDateClasses",
           "reloadCourses",
           "removeSection",
-          "rollOverToANewYear",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "Ruling 210: a YEAR group selected on the Reference Courses shelf. Its name is its year, so neither group command applies, and nothing that acts on a course does.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "year"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "Ruling 210: the NO-YEAR group selected. Rename Group… is live, Remove Group is not.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "noYear"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "Ruling 210: a group the teacher MADE selected, with courses in it or EMPTY (groupHeld is false for an empty one): both group commands, and nothing else of the Course menu, Move to Group and Remove Course included.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "removeGroup",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "Ruling 209.17: a made group while one of its courses is previewing, deploying, being copied or open in Obsidian: Remove Group waits, Rename Group… does not, since it touches no course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "groupHeld": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "The no-year group while the groups cannot be changed (the arrangement cannot be read, or a newer Plantoir wrote it).",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "noYear",
+          "groupsCannotChange": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A made group while the groups cannot be changed.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "groupsCannotChange": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A made group behind a sheet or alert: everything greys.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "sheetIsUp": true
+        },
+        "enabled": []
+      },
+      {
+        "why": "Ruling 209.19 (#1152): a live course row while ANOTHER PROGRAM deploys one of its sections, so this app is not busy: Rename and Add Section… wait. Back Up Now, Copy a Page… and Keep a Copy for Reference… only read the course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "course",
+          "deploying": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "courseNewTerminalAtFolder",
+          "courseOpenInObsidian",
+          "courseReviseWithClaude",
+          "courseReviseWithCodex",
+          "courseReviseWithCopilot",
+          "courseShowInFinder",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "removeCourse"
+        ]
+      },
+      {
+        "why": "Ruling 209.19 (#1152): a section previewing while another program deploys a SIBLING section of its course: Rebuild Preview stays live, as Preview does (#835). The assistant's functions wait for any deploy of the course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "deploying": true,
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": true,
+          "previewIsShowing": true,
+          "previewIsRunning": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "deploy",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "rebuildPreview",
+          "reloadCourses",
+          "reloadPage",
+          "removeSection",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "Ruling 209.19 (#1152): the same section while its OWN deploy runs: Rebuild Preview waits. The running preview can still be stopped (preview is Stop Preview).",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "deploying": true,
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": false,
+          "previewIsShowing": true,
+          "previewIsRunning": true,
+          "sectionDeploying": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "reloadCourses",
+          "reloadPage",
+          "removeSection",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "A section previewing while a copy of its course is being zipped, as Back Up Now does (#351): Rebuild Preview waits. Until 2026-12-24 it looked ready and only beeped. Preview stays live: it is Stop Preview.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": false,
+          "previewIsShowing": true,
+          "previewIsRunning": true,
+          "copying": true
+        },
+        "enabled": [
+          "copyAPage",
+          "getReadyForTheStartOfTheYear",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "reloadCourses",
+          "reloadPage",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "A section previewing while a long change holds its course, as an Undo or Redo moving part of it does: Rebuild Preview waits here too.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": false,
+          "previewIsShowing": true,
+          "previewIsRunning": true,
+          "folderRenameUnderWay": true
+        },
+        "enabled": [
+          "backUpNow",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "reloadCourses",
+          "reloadPage",
+          "removeSection",
           "scheduleDeploy",
           "sectionNewTerminalAtFolder",
           "sectionOpenInObsidian",
@@ -31694,7 +32102,7 @@
         ]
       },
       "lastStep": {
-        "note": "Ruling 200, choices 1a, 2a and 4a. The last step shows every change before any is made: the re-date table (reDateTable), then one row for each other change that applies, label and value named by their keys in wording. The published pages row is there only when the section has such a record, the scheduled deploy row only when a new website turns one off: a new address, or a section not on a website now whose deploy was set for an earlier web host. aDeployIsScheduled is that fact: a deploy is set, and the section has a record of some web host to set aside; with none, nothing turns the deploy off. Where no page would move there is no table: wording.everyPageIsAlreadyOnItsDay, then the rows. Back is on it, returns to the step shown before with every choice kept, and lets the plan go. An assistant's card keeps its sentences.",
+        "note": "Ruling 200, choices 1a, 2a and 4a. The last step shows every change before any is made: the re-date table (reDateTable), then one row for each other change that applies, label and value named by their keys in wording. The published pages row is there only when the section has such a record, the scheduled deploy row only when a new website turns one off: a new address, or a section not on a website now whose deploy was set for an earlier web host. aDeployIsScheduled is that fact: a deploy is set, and the section has a record of some web host to set aside; with none, nothing turns the deploy off. Where no page would move there is no table: wording.everyPageIsAlreadyOnItsDay, then the rows. Back is on it, returns to the step shown before with every choice kept, and lets the plan go. An assistant's card keeps its sentences. With one custom domain its label is wording.rollOverDomainLabel; with two each says its service, wording.rollOverDomainLabelOnAService (ruling 209.8). The box under Change it, in the domain's own step, keeps the short label.",
         "reDateTable": {
           "note": "Re-date Classes… shows the same table. Above it, in this order: wording.pagesRunFrom, the dates left over, wording.pagesWithNoDayOfTheirOwn, wording.menuPagesWouldMove. Under it, grey, the card's sentence about curriculum pages. The card's first line is not in the sheet. Built from the plan, never read back out of the card's text; every page has a row.",
           "columns": ["menuPlanPageColumn", "menuDateNowColumn", "menuNewDateColumn", "menuWhyColumn"],
@@ -31705,7 +32113,7 @@
           {"why": "A new address: the domain removed, a scheduled deploy, a record.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "remove", "typed": ""}], "aDeployIsScheduled": true, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainRemovedValue"], ["menuRollOverScheduledDeployLabel", "menuRollOverTurnedOff"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "A new address: the domain kept, nothing scheduled.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "keep", "typed": ""}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainKeptValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "A new address: another domain, no record.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "netlify", "domain": "ics3u.example.ca", "choice": "change", "typed": "new.example.ca"}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": false, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainChangedValue"]]},
-          {"why": "A domain on each of two hosts: a row for each.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "remove", "typed": ""}, {"destination": "netlify", "domain": "ics3u.example.ca", "choice": "keep", "typed": ""}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainRemovedValue"], ["rollOverDomainLabel", "menuRollOverDomainKeptValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
+          {"why": "A domain on each of two hosts: a row for each, its label naming its service.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "remove", "typed": ""}, {"destination": "netlify", "domain": "ics3u.example.ca", "choice": "keep", "typed": ""}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabelOnAService", "menuRollOverDomainRemovedValue"], ["rollOverDomainLabelOnAService", "menuRollOverDomainKeptValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "A new address with a short word in it (#915): the rows say no more.", "website": "asked", "startsANewWebsite": true, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "The same address: a deploy set for later stays set, so it has no row.", "website": "asked", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": true, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverSameAddressValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "The same address, in a club.", "website": "asked", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": true, "rows": [["menuRollOverWebsiteLabel", "menuRollOverSameAddressValueForAMeeting"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
@@ -31715,16 +32123,29 @@
         ]
       },
       "whenItCannotFinish": {
-        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle in bold, led by the red stop sign of a problem that stops (#969), the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. record null: any other file. held: what is locked. In a club the last record's sentence is its ...ForAMeeting form.",
-        "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"]},
+        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle in bold, led by the red stop sign of a problem that stops (#969), the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
+        "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"], "aPage": ["rollOverStoppedAtAPage", "rollOverMayBeUsingIt"]},
         "cases": [
           {"why": "The record of the website the section deploys to.", "held": "theWebsiteRecord", "record": "theOldWebsite"},
           {"why": "One file of the record of published pages.", "held": "aFileOfPublishedPages", "record": "publishedPages"},
           {"why": "The folder of that record.", "held": "theFolderOfPublishedPages", "record": "publishedPages"},
           {"why": "The answers to the links checklist.", "held": "theAnswers", "record": "answersAboutPublishing"},
           {"why": "The classes kept published at Deploy.", "held": "theClassesKept", "record": "classesKeptPublished"},
-          {"why": "A class page: it can stop a rollover too, and has no sentence of its own, so the sheet says what an assistant says, with OK.", "held": "aClassPage", "record": null}
+          {"why": "A class page the rollover gives a new date: the sheet says its title.", "held": "aClassPage", "record": "aPage"}
         ]
+      },
+      "activityRecord": {
+        "note": "Ruling 209.24F: the activity record's lines about a rollover's website say old, never last year's. keptTheWebsite is the whole line, from the menu and from an assistant. startedANewWebsite is the line's start when the section's records were set aside, their places filled in; what follows it is each app's. puttingTheRecordBack is the step named when Delete Website could not put the old record back.",
+        "keptTheWebsite": "kept the old website when rolling the section over",
+        "startedANewWebsite": "rolled the section over onto a new website — the old website's details kept at {places}",
+        "puttingTheRecordBack": "putting the old website's record back",
+        "aRecordStillMoved": {
+          "note": "Ruling 211.26I: when a rollover is refused after an older website record was brought in, and a record cannot be put back, the reply is undo.wording.rolloverNothingElseWasChanged with what stopped it, and never names one of Plantoir's own files. The activity record keeps where each one is: one 'action met an error' line, which is line with {moved} the sentences below that apply, a space between them.",
+          "line": "Roll Over met an error putting the old website's record back. {moved}",
+          "record": "The website record “{legacy}” is now at “{place}”, where a deploy reads it; it names the same website.",
+          "leftover": "The old website record “{legacy}” is now at “{place}”, where no deploy reads it.",
+          "unreadable": "The website record “{current}”, which no deploy could read, is now at “{aside}”, where no deploy reads it either."
+        }
       },
       "whenTheRecordCannotBeUpdated": {
         "note": "#958 (Russell, 2026-12-23, rulings 147, 176 and 196): the old website's record of published pages (file-formats.json -> publishedPagesRecord) is there and cannot be changed. The rollover stops with NOTHING changed and says the sentence whole, with nothing before or after it and no file's name (the menu's sheet shows whenItCannotFinish in its place). From the menu, the assistant's window and an outside assistant, whether or not a date changes. locked: what cannot be changed, in the section's .publish_state.",
@@ -31740,7 +32161,7 @@
         "layout": "Under A new address, before The same address, while A new address is chosen and a word is needed: wording.menuRollOverWordLabel over the box (wording.menuRollOverWordExample grey in it while empty), then wording.menuRollOverStudentsWillOpen in grey, or, for a word that is used, wording.menuRollOverWordUsed at once as the one mark (savingSettings.refusedEntry). The box takes only letters and digits, makes capitals small and is full at longest: a letter typed into a full box is refused where it is typed, and no letter already there goes (fullCases). The sheet cannot go on until there is a word that is not used.",
         "file": "courses/<CODE>/.cloudflare_sites/section<N>.address.json, {\"name\", \"word\"} (file-formats.json -> firstDeployMarkers.theNameForANewWebsite), written in the rollover's ONE step, so Undo takes it back with the rest.",
         "goesAway": "A rollover to a new address that needs no word removes a name left by an earlier one. One that is not on a website and whose waiting name is still needed leaves it. The same address leaves it while the course deploys to Cloudflare, and removes it when it does not: the record is set aside then (recordsThatCount), and a deploy to Cloudflare added back in a later year would otherwise go on with the old website by this name.",
-        "assistants": "The built-in assistant and an outside assistant never start a new website without a usable word. With no usable word given, the reply is wording.rolloverNeedsAWord, wording.rolloverSayTheWord and wording.rolloverUntilAWordIsChosen, as three paragraphs (Russell, ruling 209.5). With a used word it is wording.menuRollOverWordUsed, then Say “<wording.rolloverSayToStartANewWebsite>, <example>”., then wording.rolloverWebsiteNotDecided, as three paragraphs. In both, {example} is the first of exampleWords that is not used (exampleCases). The dates move as they do when the website question is unanswered, and nothing about the website changes. The built-in assistant reads the word after the comma (saidCases); an outside one sends address_word, small letters or capitals. Once a word is taken, the finished reply is the menu's, since the website has its name and nothing will ask for one: wording.rolloverStartedANewWebsiteFromTheMenu, or wording.menuRollOverNotDeployedYet for a section on no website. A call from the menu without a usable word is refused with wording.menuRollOverWordUsed and changes nothing.",
+        "assistants": "The built-in assistant and an outside assistant never start a new website without a usable word. With no usable word given, the reply is wording.rolloverNeedsAWord, wording.rolloverSayTheWord and wording.rolloverUntilAWordIsChosen, as three paragraphs (Russell, ruling 209.5). With a used word it is wording.menuRollOverWordUsed, wording.rolloverSayTheWord and wording.rolloverUntilAWordIsChosen, as three paragraphs (Russell, ruling 211.6). In both, {example} is the first of exampleWords that is not used (exampleCases). The dates move as they do when the website question is unanswered, and nothing about the website changes. The built-in assistant reads the word after the comma (saidCases); an outside one sends address_word, small letters or capitals. Once a word is taken, the finished reply is the menu's, since the website has its name and nothing will ask for one: wording.rolloverStartedANewWebsiteFromTheMenu, or wording.menuRollOverNotDeployedYet for a section on no website. A call from the menu without a usable word is refused with wording.menuRollOverWordUsed and changes nothing.",
         "domains": "Where the question is asked of a section on no website (only a record set aside this year, no name waiting), what was chosen for its custom domains is carried out in the same step, as for a section on one.",
         "trail": "The line for 'section started a new website' ends with '; a short word in its address' when a word was chosen, before what was chosen for a custom domain; never the word.",
         "knownLimit": "Only this computer's records are read: a website of the same name made on another computer, or for a course that was removed and made again, is not seen, and the deploy goes on with it.",
@@ -31983,6 +32404,7 @@
       { "row": "section", "item": "removeSection" },
       { "row": "backup", "item": "deleteBackup" },
       { "row": "archived", "item": "deleteArchive" },
+      { "row": "referenceGroup", "item": "removeGroup" },
       { "row": "allBackups", "item": null },
       { "row": "none", "item": null }
     ],
@@ -42346,6 +42768,298 @@
       {"name": "a list of another version", "address": "Unit-1/Lesson-3", "list": {"version": 2, "pages": {}}, "expect": {"fallback": "noList"}}
     ]
   },
+  "folderNotOpened": {
+    "appliesOn": [
+      "mac",
+      "windows"
+    ],
+    "note": "A course that holds a folder Plantoir cannot open (#870, rulings 209.23, 211.3 and 211.4 of 2026-12-24). AUTHORED. Until this the shared folders were copied by a walk that passed over such a folder without a word, so the next deploy took its pages off the website, and a preview opened without them.",
+    "rule": "No deploy and no preview goes on without a folder Plantoir could not open, and it says which one. Before a build (build_site.py, serving a preview or --build-only) reads or changes anything in the course, it looks into every folder the website is made from; at the first one it cannot open it prints the reason, the advice for this computer when there is one, and the marker, and exits 1. Nothing is built, shown, mirrored or sent. A serving run says words.preview, a --build-only one the deploy's words.",
+    "whichFolders": {
+      "rule": "Every folder of the course at any depth: the shared folders, Media, and the folders of the section being built, listed in the settings or not. Not looked into: a name that starts with a dot, and at the top of the course node_modules, merged_output, another section's folder and a folder the teacher excluded (excluded_items.shared at the top of the course, excluded_items.per_section at the top of the section). The folders are looked into by name, in order, a folder before what is in it, so one folder is named even when several cannot be opened.",
+      "cannotBeOpened": "The folder's names cannot be read, whatever error the computer gives, while the folder it is in still lists it. The error alone does not say: inside the mac's website builder a folder the teacher's account may not open answers \"No such file or directory\" as often as \"Permission denied\" (measured 2026-12-24). A folder that has gone by the time it is looked into is not one.",
+      "caseShape": "folders are made in the course ICS3U, section 1; those in closed are then closed to this account; excluded is excluded_items. expect is the marker's folder, or null when the build goes on.",
+      "cases": [
+        {
+          "name": "a shared folder",
+          "folders": [
+            "Handouts",
+            "Concepts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts"
+          ],
+          "expect": "Handouts"
+        },
+        {
+          "name": "a folder inside a shared folder",
+          "folders": [
+            "Handouts/Unit 2/Labs",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts/Unit 2/Labs"
+          ],
+          "expect": "Handouts/Unit 2/Labs"
+        },
+        {
+          "name": "a folder just copied in, which the settings do not list yet",
+          "folders": [
+            "Handouts",
+            "Copied In",
+            "section1/All Classes"
+          ],
+          "unlisted": [
+            "Copied In"
+          ],
+          "closed": [
+            "Copied In"
+          ],
+          "expect": "Copied In"
+        },
+        {
+          "name": "a folder of the section's own",
+          "folders": [
+            "Handouts",
+            "section1/All Classes/Old"
+          ],
+          "closed": [
+            "section1/All Classes/Old"
+          ],
+          "expect": "section1/All Classes/Old"
+        },
+        {
+          "name": "the section's folder itself",
+          "folders": [
+            "Handouts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "section1"
+          ],
+          "expect": "section1"
+        },
+        {
+          "name": "a folder in Media",
+          "folders": [
+            "Media/Photos",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Media/Photos"
+          ],
+          "expect": "Media/Photos"
+        },
+        {
+          "name": "two folders: the first by name",
+          "folders": [
+            "Handouts",
+            "Concepts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts",
+            "Concepts"
+          ],
+          "expect": "Concepts"
+        },
+        {
+          "name": "another section's folder is not on this website",
+          "folders": [
+            "Handouts",
+            "section1/All Classes",
+            "section2/All Classes"
+          ],
+          "closed": [
+            "section2/All Classes"
+          ],
+          "expect": null
+        },
+        {
+          "name": "a shared folder the teacher excluded",
+          "folders": [
+            "Handouts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts"
+          ],
+          "excluded": {
+            "shared": [
+              "Handouts"
+            ]
+          },
+          "expect": null
+        },
+        {
+          "name": "a folder of the section the teacher excluded",
+          "folders": [
+            "Handouts",
+            "section1/Drafts",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "section1/Drafts"
+          ],
+          "excluded": {
+            "per_section": [
+              "Drafts"
+            ]
+          },
+          "expect": null
+        },
+        {
+          "name": "a hidden folder is never on the website",
+          "folders": [
+            "Handouts/.trash",
+            "section1/All Classes"
+          ],
+          "closed": [
+            "Handouts/.trash"
+          ],
+          "expect": null
+        },
+        {
+          "name": "every folder opens",
+          "folders": [
+            "Handouts/Unit 2",
+            "Media",
+            "section1/All Classes"
+          ],
+          "closed": [],
+          "expect": null
+        }
+      ]
+    },
+    "words": {
+      "title": "{course} Section {section} was not deployed.",
+      "reason": "Plantoir could not open the folder “{folder}”, so the website was left as it was.",
+      "advice": {
+        "mac": "In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+        "windows": "In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+      },
+      "preview": {
+        "title": "{course} Section {section} could not be previewed.",
+        "reason": "Plantoir could not open the folder “{folder}”.",
+        "advice": {
+          "mac": "In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
+          "windows": "In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then preview again."
+        }
+      },
+      "showInFileManager": {
+        "mac": "Show in Finder",
+        "windows": "Show in File Explorer"
+      },
+      "done": "Done",
+      "note": "Word for word from rulings 209.23, 211.3 (Windows), 211.4 (preview) and 213.7 (the titles' full stops). title, reason and advice are a deploy's; preview holds a preview's, and the buttons are the same. folder is the folder's own name, never its path."
+    },
+    "sheet": "When a deploy or a preview a teacher can see ends this way: title in bold, then reason and advice, a paragraph each; showInFileManager, which selects the folder in its parent and leaves the sheet open, then done, the default. Shown once, by the first view of the section that can show it. The panel says reason and advice too, joined with a space (readingCases.explained). An assistant is answered title, reason, advice, a space between them: a deploy's words for a deploy it asked for, a preview's words for a preview it rebuilds, whatever the marker's for says, because its rebuild is a --build-only run.",
+    "marker": {
+      "prefix": "PLANTOIR_FOLDER_NOT_OPENED:",
+      "keys": "for (\"deploy\" for a --build-only run, \"preview\" for a serving one), course (its folder's name), section, and folder: the folder's place in the course, with / between names on both platforms. Read by the apps for the sheet; never shown.",
+      "trailLine": "could not open one of the course's folders, so the website was not built"
+    },
+    "readingCases": {
+      "caseShape": "output is what the run printed. for is the marker's, folder the place read from it and nameShown the folder's own name; explained is what FailureExplainer answers, by platform: read from the reason's own line, because a console leaves machine lines out. folder null: no whole marker is there; no explained: the output is not this trouble.",
+      "cases": [
+        {
+          "name": "a shared folder",
+          "output": "❌ Plantoir could not open the folder “Handouts”, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.\nPLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"deploy\", \"course\": \"ICS3U\", \"section\": 1, \"folder\": \"Handouts\"}",
+          "folder": "Handouts",
+          "nameShown": "Handouts",
+          "explained": {
+            "mac": "Plantoir could not open the folder “Handouts”, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+            "windows": "Plantoir could not open the folder “Handouts”, so the website was left as it was. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+          },
+          "for": "deploy"
+        },
+        {
+          "name": "a folder inside another, among a deploy's other lines",
+          "output": "📋 Timetable sections for this course: [1, 2]\n❌ Plantoir could not open the folder “Labs”, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.\nPLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"deploy\", \"course\": \"ICS3U\", \"section\": 2, \"folder\": \"Handouts/Unit 2/Labs\"}\n❌ Could not rebuild this site before deploying it.",
+          "folder": "Handouts/Unit 2/Labs",
+          "nameShown": "Labs",
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+            "windows": "Plantoir could not open the folder “Labs”, so the website was left as it was. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+          },
+          "for": "deploy"
+        },
+        {
+          "name": "a name with quotation marks and an accent",
+          "output": "❌ Plantoir could not open the folder “Médias “B””, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.\nPLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"deploy\", \"course\": \"ICS3U\", \"section\": 1, \"folder\": \"Médias “B”\"}",
+          "folder": "Médias “B”",
+          "nameShown": "Médias “B”",
+          "explained": {
+            "mac": "Plantoir could not open the folder “Médias “B””, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+            "windows": "Plantoir could not open the folder “Médias “B””, so the website was left as it was. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+          },
+          "for": "deploy"
+        },
+        {
+          "name": "the console's text, with the machine line left out",
+          "output": "❌ Plantoir could not open the folder “Labs”, so the website was left as it was.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+          "folder": null,
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”, so the website was left as it was. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
+            "windows": "Plantoir could not open the folder “Labs”, so the website was left as it was. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
+          }
+        },
+        {
+          "name": "a preview",
+          "output": "❌ Plantoir could not open the folder “Labs”.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.\nPLANTOIR_FOLDER_NOT_OPENED: {\"for\": \"preview\", \"course\": \"ICS3U\", \"section\": 1, \"folder\": \"Handouts/Labs\"}",
+          "for": "preview",
+          "folder": "Handouts/Labs",
+          "nameShown": "Labs",
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
+            "windows": "Plantoir could not open the folder “Labs”. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then preview again."
+          }
+        },
+        {
+          "name": "a preview's console, with the machine line left out",
+          "output": "❌ Plantoir could not open the folder “Labs”.\n   In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
+          "folder": null,
+          "explained": {
+            "mac": "Plantoir could not open the folder “Labs”. In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
+            "windows": "Plantoir could not open the folder “Labs”. In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then preview again."
+          }
+        },
+        {
+          "name": "another failure",
+          "output": "❌ Could not rebuild this site before deploying it.",
+          "folder": null
+        },
+        {
+          "name": "a marker cut short",
+          "output": "PLANTOIR_FOLDER_NOT_OPENED: {\"course\":\"ICS3U\",\"sec",
+          "folder": null
+        }
+      ]
+    },
+    "rejected": [
+      {
+        "option": "Stop only when the build carries --for-deploy.",
+        "why": "A deploy set for later, deploy.sh's own rebuild and deploy.py's build without it, so three ways to deploy would still lose the folder."
+      },
+      {
+        "option": "Trust the error: treat \"No such file or directory\" as a folder that has gone.",
+        "why": "Measured inside the mac's website builder: it is what a closed folder inside another answers."
+      },
+      {
+        "option": "A launcher flag by which an assistant's rebuild says it is a preview.",
+        "why": "The app that starts the rebuild knows which it asked for, and nobody reads that run's console. A flag would be parsed by two launchers and the build for a word the caller already has."
+      },
+      {
+        "option": "A kind of its own in scheduledPublishStopped.",
+        "why": "It is the build that did not finish, treated the same everywhere but in its sentence."
+      }
+    ],
+    "scheduled": {
+      "sentence": "{title} {reason} {advice}",
+      "rule": "A deploy set for later that stops at such a folder is said in these words, a deploy's, wherever scheduledPublishStopped shows how a run went (the section's window and the notification), in place of sentences.buildDidNotFinish. It is still the kind buildDidNotFinish and needs attention as that does; the run itself reads the marker in its own log and keeps the folder in its record. Any other build that did not finish keeps today's sentence."
+    }
+  },
   "machineLineLength": {
     "appliesOn": [
       "mac",
@@ -42371,7 +43085,8 @@
       "PLANTOIR_CLOUDFLARE_REMADE:",
       "PLANTOIR_DOWNLOADED:",
       "PLANTOIR_PREFLIGHT_CHANGES:",
-      "PLANTOIR_SITE_LANDED:"
+      "PLANTOIR_SITE_LANDED:",
+      "PLANTOIR_FOLDER_NOT_OPENED:"
     ],
     "boundedNote": "PLANTOIR_CLOUDFLARE_REMADE: is space-separated rather than JSON (deploy.py) and names one project and one address. The others carry counts, one page or one reason; PLANTOIR_PREFLIGHT_CHANGES: carries only the SHA-256 of the file a preview's build writes its whole report to (#899 U4d-P1, file-formats.json → sidebarHiding.buildKeepsHidden), so it is never shortened. scripts/test_machine_line_length.py holds each under the cap at its worst plausible size, so a list added to one of them later is caught there.",
     "why": "The mac's kernel pseudo terminal never splits a line, but Windows' pseudo console has a width: a line longer than the console that wraps on the bottom row while Quartz's spinner redraws comes back as two lines (CR LF, a cursor move, then the rest), and its reader gets a cut-off JSON head and records nothing (#662, measured 2026-10-23 on a Lenovo 20QES70500, i5-8365U, Windows 11 Pro 26200: a 611-character finding split at 400 columns). #662 widened the app's console to 8,192 columns, the widest Windows PowerShell 5.1 can afford (documentation/12 -> How wide the console is, and why), but nothing bounded the lines: PLANTOIR_DATED: names every re-dated page, about 40 characters each, so roughly 200 pages pass 8,192; PLANTOIR_MAPS: every map; a ten-block health finding is about 2,300. 4,000 is half the narrowest of the limits a line meets on the way, because 'characters' are counted three ways: Python counts code points, the app's carry guard (ScriptRunner, 8,000) counts UTF-16 units, and the console counts cells, and a CJK character or an emoji is two of either; so 2 x maxCharacters must fit both 8,000 and ConPtyProcess.LauncherColumns, which the Windows suite pins. A cap protects any future reader with a width, not only Windows'.",
@@ -45448,13 +46163,14 @@
           "newVersionWasLive": "words.puttingBackMinute as well, from here only"
         },
         "outcomes": {
-          "marker": "PLANTOIR_PLAN_PUT_BACK: <CODE> <year> <outcome> [mayOpen:anyone|password]",
+          "marker": "PLANTOIR_PLAN_PUT_BACK: <CODE> <year> <outcome> [mayOpen:anyone|password] [cause:stillInUse]",
+          "causeStillInUse": "said with notPutBack, and only then, when the program of the stopped share would not end within patience, or what still runs could not be read: nothing was asked of Cloudflare, so notPutBackAdvice is neither printed nor shown",
           "putBack": "exit 0: as before, and seen to be",
           "nothingToPutBack": "exit 0: nothing had been sent, or nothing was left to do",
-          "notPutBack": "exit 1: words.notPutBackTitle, then notPutBackPassword for a share that asked for a password (mayOpen:password) or notPutBackOpen (mayOpen:anyone), then notPutBackAdvice, then notPutBackKeepsTrying in the sheet or notPutBackKeepsTryingInTheTab in the Planning tab. When the website builder could not be used, Cloudflare is not the cause: the sheet leaves notPutBackAdvice out and app-rules.json builderTrouble's own words follow"
+          "notPutBack": "exit 1: words.notPutBackTitle, then notPutBackPassword for a share that asked for a password (mayOpen:password) or notPutBackOpen (mayOpen:anyone), then notPutBackAdvice, then notPutBackKeepsTrying in the sheet or notPutBackKeepsTryingInTheTab in the Planning tab. When the website builder could not be used, Cloudflare is not the cause: the sheet leaves notPutBackAdvice out and app-rules.json builderTrouble's own words follow. With cause:stillInUse the sheet leaves notPutBackAdvice out too, and on Windows windowsWording.stillInUse is said instead, as it is when the app itself saw a program of the run that would not end"
         },
         "otherPlanWork": {
-          "rule": "A cancelled Stop Sharing or Change Password leaves the address, the password protection and every file of Plantoir's exactly as before it began (#1153, Russell, 2026-12-23, ruling 205), by the same route: Cancel ends the run, then --put-back --cancelled ends what is left of it in the website builder (a later try, without --cancelled, never ends one) and puts back what there is to put back. The question is stopQuestions.questions.share's, its sentence included; the sheet says words.puttingBack with Cancel grey, and closes by itself.",
+          "rule": "A cancelled Stop Sharing or Change Password leaves the address, the password protection and every file of Plantoir's exactly as before it began (#1153, Russell, 2026-12-23, ruling 205), by the same route: Cancel ends the run, then --put-back --cancelled ends what is left of it in the website builder (a later try, without --cancelled, never ends one) and puts back what there is to put back. Nothing is asked first (stopQuestions.planWork, ruling 209.13): the sheet says words.puttingBack with Cancel grey, and closes by itself.",
           "stopSharing": "Nothing is written until every copy's address is known and Cloudflare is about to be told to delete the project. Then the before file says `stopping` with the marker's exact text, steps.tooLateToCancel is printed, the marker says stopping and the delete goes. What Cloudflare has deleted cannot be put back, so from that step Cancel is grey and the stop is finished; one that a Cancel met just then is finished by --put-back, which deletes the saved password as a Stop Sharing does. A delete Cloudflare refuses puts the marker back.",
           "changePassword": "The launcher asks for the new username and password and keeps them in memory. share_plan.py --new-password-waiting writes the before file (`asking`, with the marker's exact text) and the marker; then the launcher saves the password; then it removes the before file and passes on markers.passwordSaved. Before the password is saved, a Cancel puts the marker back; after it, the change is made, and the dialog follows. When the password cannot be saved, share_plan.py --new-password-not-saved puts the marker back.",
           "keptRecord": "A record an earlier share left waits as plans-<year>.before-kept, byte for byte, while a Stop Sharing or a Change Password has one of its own in its place, and is put back with it. A Stop Sharing that deletes the project removes it: there is no share left to put back.",
@@ -45515,9 +46231,13 @@
           "duringTheProof"
         ],
         "pointsRule": "A share stopped at each point, after nothing, an open share and a protected share, whatever it was going to, ends as before: the same live copy, no other copy, the same answer from the address and the same marker bytes.",
+        "windowsWording": {
+          "note": "Windows only (Russell, 2026-12-24, ruling 209.24I). When the run was stopped and a program of its own would not end, or Windows would not say that it had, nothing is put back beside it, and Cloudflare is not the cause. A putting back that finds the same says outcomes.causeStillInUse, so Try Again never turns this into Cloudflare's advice. In the dialog stillInUse then takes the place of both words.notPutBackAdvice and words.notPutBackKeepsTrying, which it says itself. The share bar is as it was. The mac runs a share in its own website builder and never meets this.",
+          "stillInUse": "Something on this PC is still using them. Restart the PC, then open Plantoir. It tries again by itself."
+        },
         "laterTries": {
           "everyMinutes": 3,
-          "rule": "While Plantoir is open it goes through every course and school year of a working folder as the folder opens, and again everyMinutes minutes after each round ends (rulings 191 and 197: the same rounds as lookAgain, which each follows), and runs --put-back, with --cancelled when the file says so, for each that is due. No sheet opens and nothing is announced: the Planning tab reads its files again. The course is held while one runs, and the tab's buttons are grey. None starts while a share or deploy of the course runs, in this Plantoir or another program, nor once a quit is going ahead; never two rounds at once; and lookAgain does not look at a year still due. A sheet still open on a share that could not be put back reads the file again when a try ends, and closes by itself once nothing is left to put back; its Try Again is grey while a try has the course. A try whose last one for the same year failed is on the activity trail, and has a run record, only if it succeeds.",
+          "rule": "While Plantoir is open it goes through every course and school year of a working folder as the folder opens, and again everyMinutes minutes after each round ends (rulings 191 and 197: the same rounds as lookAgain, which each follows), and runs --put-back, with --cancelled when the file says so, for each that is due. No sheet opens and nothing is announced: the Planning tab reads its files again. The course is held while one runs, and the tab's buttons are grey. None starts while a share or deploy of the course runs, in this Plantoir or another program, nor once a quit is going ahead, and a quit neither asks about one nor waits for it (quittingWhileWorkIsUnderWay.whileUnitPlansAreShared.laterTriesRule); never two rounds at once; and lookAgain does not look at a year still due. A sheet still open on a share that could not be put back reads the file again when a try ends, and closes by itself once nothing is left to put back; its Try Again is grey while a try has the course. A try whose last one for the same year failed is on the activity trail, and has a run record, only if it succeeds.",
           "cases": [
             {"phase": "asking", "lookOnceMore": false, "atTheOpening": false, "later": false},
             {"phase": "sending", "lookOnceMore": false, "atTheOpening": true, "later": true},
@@ -59315,9 +60035,6 @@
       "classDatesKeptLead": "Another program may have changed their file as they were saved.",
       "classDatesKeptBesideIt": "What {place} held just before is kept beside it as the hidden file “{kept}”.",
       "rolloverNothingElseWasChanged": "Nothing else was changed: {said}",
-      "rolloverRecordStillMoved": "The website record “{legacy}” is now at “{place}”, where a deploy reads it; it names the same website.",
-      "rolloverLeftoverStillMoved": "The old website record “{legacy}” is now at “{place}”, where no deploy reads it.",
-      "rolloverUnreadableStillMoved": "The website record “{current}”, which no deploy could read, is now at “{aside}”, where no deploy reads it either.",
       "renameFolderNothingWasChanged": "“{old}” was not renamed, and nothing was changed: {said}",
       "renameFolderStoppedPartWay": "“{old}” was not renamed, and Plantoir could not put everything back as it was: {said}",
       "renameFolderRenamedOnlyInPart": "“{old}” was renamed only in part, and Plantoir could not put everything back as it was. Still called “{new}”: {places}. {said}",
@@ -59722,7 +60439,7 @@
   },
   "stopQuestions": {
     "note": "#988 (mac, landed in dev at 2125f5f5e) and #1009 (Windows): the two questions asked before a running task is stopped, their Don't ask again boxes, the two settings that turn them back on, and what each answer remembers. Every sentence is copied from the mac's DeployStopWording, ShareStopWording and StopQuestionSettingsWording (Russell's rulings on #988, 2026-11-19); this block was added from Windows with #1009 so both apps read one copy. Both apps run it: each pins its own words to `questions`, `wording` and `trail` and plays every one of `cases` and of `aStoppedDeploy.cases` (Windows: `Plantoir.Tests/StopQuestionsContractTests.cs`; the mac: `QuartzTeachersTests/StopQuestionsContractTests.swift`).",
-    "rule": "A running preview stops at once, with no question. Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing.",
+    "rule": "A running preview stops at once, with no question, and so do a Stop Sharing and a Change Password (planWork). Stopping a running deploy asks questions.deploy first, and stopping a running share of unit plans asks questions.share first, whether Cancel was clicked, pressed through the accessibility interface, or its key pressed. Each question's stopButton is plain (not destructive) and the default; its cancelButton backs out and lets the task run on. Each question carries a Don't ask again box (wording.dontAskAgain), unticked each time the question opens; it counts only when the teacher goes on to choose stopButton, and then turns off that question alone. Cancel remembers nothing, the box included. While a question is off, Cancel and its key stop that task at once, as a preview's do. Each question is turned back on by its own row in Settings ▸ Deploying ▸ Stopping (wording.sectionHeader, the question's settingLabel), on by default; the row and the box are the same setting. A question still open when its task ends goes away and changes nothing.",
     "questions": {
       "deploy": {
         "title": "Stop the deploy?",
@@ -59734,7 +60451,7 @@
       "share": {
         "title": "Stop this share?",
         "message": "The unit plans stay as they were before this share began.",
-        "messageWhy": "True of a share, and of a Stop Sharing or a Change Password, because each is put back as it was (unitPlanning.share.stopPutsBack, #992 and #1153, rulings 191 and 205). The question closes, and Cancel is grey, once the work can no longer be stopped (steps.tooLateToCancel).",
+        "messageWhy": "A cancelled share is put back as it was (unitPlanning.share.stopPutsBack, #992, ruling 191). The question closes, and Cancel is grey, once the share can no longer be stopped (steps.tooLateToCancel).",
         "stopButton": "Stop Share",
         "cancelButton": "Cancel",
         "settingLabel": "Ask before stopping a share of unit plans"
@@ -60133,6 +60850,39 @@
         "trail": []
       }
     ],
+    "planWork": {
+      "rule": "Which question Cancel asks first in the sheet of the unit plans' launcher, by the choice that started it (unitPlanning.share). Only a share asks (questions.share). A Stop Sharing and a Change Password ask nothing (Russell, 2026-12-24, ruling 209.13: \"No question for these two. Cancel puts everything back at once.\"), whatever the share's setting says: the sheet says unitPlanning.share.words.puttingBack with Cancel grey, and closes by itself (unitPlanning.share.stopPutsBack.otherPlanWork). The question follows the work the sheet shows now: Share Again, chosen after a Change Password in the same sheet, is a share and asks.",
+      "cases": [
+        {
+          "choice": "shareOpen",
+          "question": "share"
+        },
+        {
+          "choice": "shareProtected",
+          "question": "share"
+        },
+        {
+          "choice": "shareAgain",
+          "question": "share"
+        },
+        {
+          "choice": "addPassword",
+          "question": "share"
+        },
+        {
+          "choice": "removePassword",
+          "question": "share"
+        },
+        {
+          "choice": "stop",
+          "question": null
+        },
+        {
+          "choice": "changePassword",
+          "question": null
+        }
+      ]
+    },
     "howToRunACase": "Start with the two settings as settingsBefore and a model of the question being asked for `question` (null: a preview). Play each step in order: pressCancel (the task's Cancel, by click, by the accessibility interface or by its key; taskRunning says whether the task can still be stopped), tickDontAskAgain (tick the open question's box), chooseStop (the question's stopButton), chooseCancel (its cancelButton), taskEnded (the task ends while the question is open), settingsTurnOn / settingsTurnOff (the question's row in Settings ▸ Deploying ▸ Stopping). After each step, stopsAfterStep says whether that step stops the task now, and asksAfterStep whether the question is open. At the end the two settings are settingsAfter, and the trail lines written are exactly `trail`, in order.",
     "aStoppedDeploy": {
       "rule": "What a deploy that was stopped ends as, once Stop Deploy (or Cancel and its key with the question off) has stopped it (#1009's third review). A destination the stop kept the run from reaching did not get the site, so it is counted as not deployed, exactly as the destination the stop landed in is: a stopped run is never every destination deployed, writes no published stamp (the section keeps its “— Edited”), and the assistant is told the sentence for the destinations that did not get the site. A stop that lands once the last destination has finished stops nothing: there is no destination left to keep from the site, and the run ends as every destination deployed. The sentence is the one each app already says when a stop lands inside a destination: on the mac a stop between two destinations cannot land (its Cancel is not shown there), so the case that decided it is the stop during the second of two, where the mac says deployPartiallySucceeded naming the second. One sentence the mac says did change with this rule: stopped during the second of three, its deployPartiallySucceeded named only the second as not deployed, and now names the second and the third, since the third never got the site either (#1009's fourth review).",
@@ -60205,8 +60955,7 @@
       ]
     },
     "knownLimits": [
-      "The keys are not carried here: which key presses Cancel, and when a focused text box keeps the key, are each app's mechanics (the mac: Escape and Command-Period through TaskCancelButton; Windows: Escape through a KeyboardAccelerator on the visible Cancel). Both apps rule that while an editable text box has the focus, the key belongs to the box, and a click or an accessibility press on Cancel still stops the task.",
-      "Windows has no share of unit plans yet (#824), so no panel there asks questions.share. Its setting is kept, and File ▸ Settings ▸ Deploying ▸ Stopping shows its row beside the deploy's, as the mac's Settings does, so the answer is in place when the share comes."
+      "The keys are not carried here: which key presses Cancel, and when a focused text box keeps the key, are each app's mechanics (the mac: Escape and Command-Period through TaskCancelButton; Windows: Escape through a KeyboardAccelerator on the visible Cancel). Both apps rule that while an editable text box has the focus, the key belongs to the box, and a click or an accessibility press on Cancel still stops the task."
     ]
   }
 }

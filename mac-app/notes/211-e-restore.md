@@ -18,84 +18,30 @@ sheets). The packet held two drafts, so two were made, not one.
 |---|---|---|
 | 211.14 course | `WorkspaceModel.restoreOverWhatIsThere`, `CourseRestorer.restoreOverTheCourseThere`, `UndoRestoreBackupStep` | `CourseRestorer.RestoreFromArchived` |
 | 211.15 question | `RestoreWholeCourseWording.confirmMessage(course:courseNow:)` | the same name |
-| 211.21 kept folder | `WorkspaceModel.sayWhatWasKept` | `SidebarPane` half owed, below |
-| 211.22 tidy | `WholeCourseRestore.tidyAnEarlierRestore`, `RestoreNotTidiedSheet` | `RestoreSettle.TidyAnEarlierRestore`; the sheet owed, below |
+| 211.21 kept folder | `WorkspaceModel.sayWhatWasKept` | `SidebarPane.SayWhatARestoreKept` |
+| 211.22 tidy | `WholeCourseRestore.tidyAnEarlierRestore`, `RestoreNotTidiedSheet` | `RestoreSettle.TidyAnEarlierRestore`, `SidebarPane.AskToTryAgainAfterAnEarlierRestore` |
 | 213.1 section | `CourseRestorer.restoreOverTheSectionThere`, `UndoRestoreSectionStep` | `RestoreFromArchived`, `ASectionWithoutItsCourse` |
 | 213.2 reference | `ReferenceStaging`, `CourseRestorer.copyNumberComingBack` | the same names |
 
 Pinned on both by `RestoreFromArchivedOverACourseTests`, every row.
 
-## Owed: files other writers are in
+## The sidebar's part (after int/73 was merged in)
 
-**Mac, `SidebarView.swift`.** Both calls pass the item, not its course's code,
-so a section with no course has no Restore on right-click:
-
-- `if !workspace.restoreFromArchivedWaits(item.courseCode)` becomes
-  `if !workspace.restoreFromArchivedWaits(item)`
-- `situation.structuralHold = workspace.restoreFromArchivedWaits(item.courseCode)`
-  becomes `situation.structuralHold = workspace.restoreFromArchivedWaits(item)`
-
-Until then that right-click's Restore says the "Restore the course first"
-sentence in an alert.
-
-**Windows, `SidebarPane.xaml.cs`.** `RestoreArchived` still calls
-`CourseRestorer.Restore`, which already does all three restores, but on the
-window's own thread. Until this is in: the window waits while the course is
-archived, a reference course that came back as another folder is not the one
-selected, what was kept is not said, and the trail line does not name the
-archive made first.
-
-1. `ArchivedMenu`: the enabling line becomes
-   `restoreItem.IsEnabled = !RenameHolds(SubjectMenuRules.Row.Archived, item.CourseCode) && !RestoreWaits(item.CourseCode) && !CourseActivity.ASectionWithoutItsCourse(item, Workspace.Courses)`
-2. `RestoreArchived`: after the rename refusal,
-
-```csharp
-string? askedIn = Workspace.WorkspacePath;
-if (askedIn is null || RestoreWaits(item.CourseCode)) return;
-string zipKey = ZipKey(askedIn, item.CourseCode);
-CourseRestorer.FromArchived back;
-try
-{
-    try
-    {
-        lock (_zipping) _zipping.Add(zipKey);
-        CopyMarkChanged?.Invoke();
-        _window.ApplyMenuEnablement();
-        RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
-        back = await CourseRestorer.RestoreFromArchived(item, Workspace.CoursesDirectory(), Workspace.Courses);
-    }
-    finally
-    {
-        lock (_zipping) _zipping.Remove(zipKey);
-        CopyMarkChanged?.Invoke();
-        _window.ApplyMenuEnablement();
-        RestoreAvailabilityChanged?.Invoke(this, EventArgs.Empty);
-    }
-}
-```
-
-   then the same three catches as `RestoreWholeCourse` (Try Again there calls
-   `RestoreArchived(item)`). Its own trail note GOES: `RestoreFromArchived`
-   writes it. When the folder has not moved, reload and select
-   `back.CourseCode` (`SectionItem(back.CourseCode, number)` for a section),
-   then `RevealTheSelection()`. When `back.Restored` is not null, say what was
-   kept and the missing pictures exactly as `RestoreWholeCourse` does.
-3. 211.21: both `ShowError(RestoredTitle(...), kept, ...)` calls also pass
-   `setAsideFolders:` with the non-null ones of
-   `Restored.KeptWhatWasReplacedAt` and `KeptWhatTheArchiveMayNotHoldAt`, which
-   puts Show in File Explorer beside OK.
-4. 211.22: a `catch (CourseRestorer.EarlierRestoreNotTidiedException)` before
-   the general one, in both, shows a dialog with `EarlierRestoreNotTidiedTitle`
-   and `EarlierRestoreNotTidied`, `CloseButtonText` Done, `PrimaryButtonText`
-   Try Again and `DefaultButton` Primary; Try Again runs the same restore again.
+- Mac `SidebarView.swift`: the row's menu asks about the archive itself, so a
+  section with no course has no Restore on right-click.
+- Windows `SidebarPane.xaml.cs`, **written, not built**: `RestoreFromTheArchive`
+  (the copy made off the window's thread, the course marked as being copied),
+  `SayWhatARestoreKept` (Show in File Explorer beside OK, both restores),
+  `AskToTryAgainAfterAnEarlierRestore` (Try Again, the default, and Done), and
+  the archived row's grey Restore. No selection or key handling changed.
 
 ## To know
 
-- The ruled sentence names the folder "ICS3U before a restore". The contract's
-  `{KEPT}` has always been the folder's real path
-  (`courses/_backups/ICS3U/ICS3U as it was before restoring again <stamp>`) and
-  still is, on both platforms, so that the sentence names a folder that exists.
-  **For the director: the words shown therefore differ from the ruled example.**
+- The kept-folder sentence names the folder by its real name ("ICS3U as it was
+  before restoring again <date>", in ICS3U's backups folder), not the ruled
+  example "ICS3U before a restore". Ruling 211.21 itself says "The folder's
+  name is a sample", and that very name is already another folder's: what a
+  restore that STOPPED part way had set aside. Left as it is.
 - HIG read live: Alerts, Sheets, Buttons, Undo and redo.
 
 - **A fault found on the way, older than this piece, fixed here.** The Mac never
@@ -133,15 +79,19 @@ CourseRestoreGreysTests, FolderRenameGreysTests, FolderRenameButtonsTests,
 FolderRenameRefusalTests, UnitWordRenameGreysTests,
 UnitWordRenameRefusesAtTheClickTests, RestoreTrailTests, ModelTests,
 RemoveAndRestoreAskNothingTests, WholeCourseRestoreInTheBackgroundTests,
-PicturesMissingReportTests, PictureNamesWindowsAllowsTests, SafetyCopyHeldFileTests.
+PicturesMissingReportTests, PictureNamesWindowsAllowsTests, SafetyCopyHeldFileTests,
+BackgroundFinishFolderTests, ConfirmationFolderGuardTests, QuestionDialogScanTests,
+DialogTitleScanTests, BackUpNowHeldFileTests, BackUpNowCouldNotBeSavedTests,
+BackupProblemTitleTests, OneDriveOnlineOnlyBackupTests, UndoNothingStartsWhileUndoingTests.
 Window: RemoveAndRestoreAskNothingUiTests, WholeCourseRestoreUiTests.
 
 ## What was run
 
-- Mac, main Mac, own classes only: 369 tests in 28 classes, 1 failure, not this
-  piece's: `OneSectionRestoreTests.testTheListNamesTheSameFilesTheirOwnersDo`
-  (the product's list has `.cloudflare_sites/section2.address.json`, the test's
-  does not; neither file is changed here). Debug build succeeded.
+- Mac, main Mac, own classes only: 369 tests in 28 classes, 1 failure:
+  `OneSectionRestoreTests.testTheListNamesTheSameFilesTheirOwnersDo`. The
+  product's list was right and the test was not: #915 (e6c780c89) added
+  `.cloudflare_sites/section<N>.address.json` to the list and its owner
+  (`RollOverAddressWord.waitingURL`), not to this test. Fixed here.
 - Seen red: the first ten rows of `211-e-mustfail.json` applied together, 11
   tests failed, but row 5 as it was then did not bite. It was replaced and row 11
   added; those two were then seen red. Row 12 (a folder name taken) and the four

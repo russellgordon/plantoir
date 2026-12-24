@@ -74,6 +74,22 @@ nonisolated extension AssistWording {
         return "\(domain), which you set up in \(service)"
     }
 
+    // MARK: - Make Room for Classes… (#1151)
+
+    /// The cells under "What changes", and the line under the table.
+    static let menuMakeRoomNewPage: String = "new, and unpublished until you write it"
+
+    static func menuMakeRoomBecomes(_ page: String) -> String {
+        return "becomes \(page)"
+    }
+
+    static func menuMakeRoomLinks(_ count: Int) -> String {
+        if count == 1 {
+            return "1 link to the renamed pages would be updated to match."
+        }
+        return "\(count) links to the renamed pages would be updated to match."
+    }
+
     // MARK: - Roll Over… could not be done
 
     static func rollOverStoppedTitle(course: String, section: String) -> String {
@@ -86,6 +102,9 @@ nonisolated extension AssistWording {
         "Plantoir could not update the old website's record of published pages."
     static let rollOverStoppedAtTheAnswers: String =
         "Plantoir could not update your earlier answers about publishing."
+    static func rollOverStoppedAtAPage(_ page: String) -> String {
+        return "Plantoir could not change the page “\(page)”."
+    }
     static func rollOverStoppedAtClassesKept(noun: ClassNoun = .class) -> String {
         return "Plantoir could not update its list of \(noun.plural) kept published."
     }

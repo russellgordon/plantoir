@@ -438,6 +438,10 @@ public class ContractTests
         Pair("menuClassDatesLabel", RollOverWords.ClassDatesLabel(ClassNoun.Class), RollOverWords.ClassDatesLabel(ClassNoun.Meeting));
         Assert.Equal(wording["menuPagesWouldMove"]!.ToString(), AssistWording.MenuPagesWouldMove(5));
         Assert.Equal(wording["menuPagesWouldMoveOnePage"]!.ToString(), AssistWording.MenuPagesWouldMove(1));
+        // #1151: Make Room's table.
+        Assert.Equal(wording["menuMakeRoomBecomes"]!.ToString(), AssistWording.MenuMakeRoomBecomes("{page}"));
+        Assert.Equal(wording["menuMakeRoomLinks"]!.ToString(), AssistWording.MenuMakeRoomLinks(2));
+        Assert.Equal(wording["menuMakeRoomLinksOneLink"]!.ToString(), AssistWording.MenuMakeRoomLinks(1));
         Assert.Equal(wording["menuWhyWithItsClass"]!.ToString(), AssistWording.MenuWhyWithItsClass("{page}"));
         Assert.Equal(wording["menuRollOverStudentsWillOpen"]!.ToString(), AssistWording.MenuRollOverStudentsWillOpen("{address}"));
         Assert.Equal(wording["menuRollOverDomainRemovedValue"]!.ToString(), AssistWording.MenuRollOverDomainRemovedValue("{address}"));
@@ -447,6 +451,8 @@ public class ContractTests
         Assert.Equal(wording["rollOverStoppedTitle"]!.ToString(), AssistWording.RollOverStoppedTitle("{course}", "{section}"));
         Pair("rollOverStoppedAtClassesKept", RollOverWords.StoppedAtClassesKept(ClassNoun.Class), RollOverWords.StoppedAtClassesKept(ClassNoun.Meeting));
         // #957: the custom domain's step.
+        Assert.Equal(wording["rollOverStoppedAtAPage"]!.ToString(), AssistWording.RollOverStoppedAtAPage("{page}"));
+        Assert.Equal(wording["rollOverDomainLabelOnAService"]!.ToString(), AssistWording.RollOverDomainLabelOnAService("{service}"));
         Assert.Equal(wording["rollOverDomainTitle"]!.ToString(), AssistWording.RollOverDomainTitle("{domain}"));
         Assert.Equal(wording["rollOverDomainExplanation"]!.ToString(), AssistWording.RollOverDomainExplanation("{service}"));
         Assert.Equal(wording["rollOverDomainRemoveLine"]!.ToString(), AssistWording.RollOverDomainRemoveLine("{address}"));

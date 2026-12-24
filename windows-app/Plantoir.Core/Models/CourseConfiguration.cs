@@ -2289,6 +2289,17 @@ public sealed class CourseConfiguration
     public static bool CanBeAnAddress(string domain) =>
         domain.Length == 0 || (!domain.Contains(' ') && domain.Contains('.'));
 
+    /// <summary>Whether a custom domain this section has for a website the course deploys to cannot be an address (ruling 209.4).</summary>
+    public bool HasACustomDomainThatCannotBeAnAddress(int section)
+    {
+        foreach (DeployDestination destination in AllDeployDestinations)
+        {
+            if (destination.Type != "local_folder"
+                && CustomDomainEntry.MarksTheBox(CustomDomain(section, destination.Type), editHasEnded: true)) return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// Puts a typed setting right as its edit ends, saying nothing (#986):
     /// true when that changed it. A setting that takes whatever is typed is

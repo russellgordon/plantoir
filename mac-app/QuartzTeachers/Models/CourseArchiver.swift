@@ -90,7 +90,8 @@ enum CourseArchiver {
     /// A backup something still needs is passed over (#1145,
     /// `backups.pruneHolds`), by the question the limit on backup space asks
     /// (`BackupSpaceKeeper.heldPaths`), and goes at a later pruning once it is
-    /// free. When that cannot be told, nothing is deleted. The process an
+    /// free. When that cannot be told, nothing is deleted, and the trail says
+    /// so (ruling 209.24N). The process an
     /// outside assistant talks to deletes nothing: it cannot see what the
     /// app's windows hold. The app deletes for it (`pruneEveryCourse`).
     static func pruneBackups(
@@ -178,6 +179,14 @@ enum CourseArchiver {
         return crowded
     }
 
+    /// The working folders `keptBecauseItCouldNotTell` is written for, until
+    /// it can be told again: a saved copy prunes twice.
+    private static var foldersItCouldNotTellAbout: Set<String> = []
+
+    /// The trail's line (`activityTrail`, "older backups kept"; ruling 209.24N).
+    nonisolated static let keptBecauseItCouldNotTell: String =
+        "removed no older backups: Plantoir could not tell which are still needed"
+
     /// What is in one course's folder of backups, or nil when it does not list.
     nonisolated private static func filesInTheBackups(ofCourse courseCode: String, coursesDirectoryURL: URL) -> [URL]? {
         let backupsURL: URL = coursesDirectoryURL
@@ -207,19 +216,23 @@ enum CourseArchiver {
         // and not counted among the five. The list is the working folder's
         // own (#899 M1); a folder with no identifier has never had a step.
         let root: URL = coursesDirectoryURL.deletingLastPathComponent()
-        guard let heldByTheList = UndoHeldByZip.zipsTheListMayNeed(root: root, journal: undoJournal) else {
-            return 0
-        }
+        let heldByTheList: Set<String>? = UndoHeldByZip.zipsTheListMayNeed(root: root, journal: undoJournal)
         var leaving: [BackupItem] = []
         for (courseCode, files) in contents {
-            leaving.append(contentsOf: pastTheFive(among: files, ofCourse: courseCode, notCounting: heldByTheList))
+            leaving.append(contentsOf: pastTheFive(among: files, ofCourse: courseCode, notCounting: heldByTheList ?? []))
         }
         if leaving.isEmpty {
             return 0
         }
-        guard let heldPaths = BackupSpaceKeeper.heldPaths(of: leaving, inCoursesDirectory: coursesDirectoryURL) else {
+        let folder: String = BackupSpace.comparablePath(root)
+        guard heldByTheList != nil,
+              let heldPaths = BackupSpaceKeeper.heldPaths(of: leaving, inCoursesDirectory: coursesDirectoryURL) else {
+            if foldersItCouldNotTellAbout.insert(folder).inserted {
+                ActivityTrail.note(.olderBackupsKept, keptBecauseItCouldNotTell)
+            }
             return 0
         }
+        foldersItCouldNotTellAbout.remove(folder)
         var deleted: Int = 0
         for backup in leaving where !heldPaths.contains(BackupSpace.comparablePath(backup.fileURL)) {
             do {

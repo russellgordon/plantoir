@@ -120,6 +120,9 @@ enum CourseActivity {
         let folderPath: String
         let courseCode: String
         let work: PlanWork
+
+        /// Whether Plantoir started it by itself (`PlanShareLaterTries`).
+        let isALaterTry: Bool
     }
 
     /// A Rename folder under way on one course (#899 U4b), from any window:
@@ -413,6 +416,29 @@ enum CourseActivity {
         return asked
     }
 
+    /// The publishes a quit asks about: every one except a stopped share of
+    /// unit plans that Plantoir is putting back by itself. The teacher did
+    /// not start it, and the next opening finishes it (Russell, 2026-12-24,
+    /// ruling 209.11: "Do not ask."). Installing an update still waits for
+    /// it (`UpdateGate`).
+    static var publishesAQuitAsksAbout: [PublishRecord] {
+        var asked: [PublishRecord] = []
+        for publish in store.activePublishes {
+            var isALaterTry: Bool = false
+            if publish.sectionNumber == PlanSharing.leaseSection {
+                for record in store.activePlanWork {
+                    if record.isALaterTry && record.courseCode == publish.courseCode && record.folderPath == publish.folderPath {
+                        isALaterTry = true
+                    }
+                }
+            }
+            if !isALaterTry {
+                asked.append(publish)
+            }
+        }
+        return asked
+    }
+
     /// The menu-length reason while a Rename folder of the course is under
     /// way (#899 U4b), said under every item it greys.
     static let availableOnceTheFolderIsRenamed: String = "Available once the folder rename has finished"
@@ -666,9 +692,11 @@ enum CourseActivity {
     }
 
     /// Records what a run of the unit plans' launcher is doing, beside the
-    /// lease it holds (#863).
-    static func beginPlanWork(folderPath: String, courseCode: String, work: PlanWork) {
-        store.activePlanWork.append(PlanWorkRecord(folderPath: folderPath, courseCode: courseCode, work: work))
+    /// lease it holds (#863), and whether nobody asked for it.
+    static func beginPlanWork(folderPath: String, courseCode: String, work: PlanWork, isALaterTry: Bool = false) {
+        store.activePlanWork.append(PlanWorkRecord(
+            folderPath: folderPath, courseCode: courseCode, work: work, isALaterTry: isALaterTry
+        ))
     }
 
     /// Records that a run of the unit plans' launcher has ended.
@@ -863,6 +891,20 @@ enum CourseActivity {
         return watcher.aDeployIsRunning(forCourse: courseCode)
     }
 
+    /// The same question of ONE section, for Rebuild Preview (#1152, ruling
+    /// 209.19): a deploy of this section by this app, or by another program
+    /// that names it or names none. A sibling's deploy is not one (#835).
+    static func sectionIsBeingDeployed(folderPath: String, courseCode: String, sectionNumber: Int) -> Bool {
+        if sectionPublishIsRunning(folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber) {
+            return true
+        }
+        let folder: URL = URL(fileURLWithPath: folderPath, isDirectory: true)
+        guard let watcher = LeaseWatchers.shared.watcher(forFolder: folder) else {
+            return false
+        }
+        return watcher.aDeployIsRunning(forCourse: courseCode, section: sectionNumber)
+    }
+
     /// The same question asked at a press, with the leases read from disk at
     /// that moment: the backstop for a deploy that began after the control
     /// was drawn.
@@ -1054,6 +1096,11 @@ enum CourseActivity {
         }
         if let busy = busyDescription(folderPath: folderPath, courseCode: courseCode) {
             return busy
+        }
+        // A deploy by another program (#1152, ruling 209.19): this app's own
+        // is in `busyDescription`.
+        if courseIsBeingDeployed(folderPath: folderPath, courseCode: courseCode) {
+            return availableOnceDeployCompleted
         }
         if let revisedElsewhere {
             if revisedElsewhere {

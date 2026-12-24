@@ -196,6 +196,11 @@ public static class ScheduledPublishOutcome
     /// The course this is about, as the wrapper knew it.
     /// </param>
     /// <param name="Section">The section number, likewise.</param>
+    /// <param name="FolderNotOpened">
+    /// The folder of the course the build stopped at because it could not be
+    /// opened (#870), only with <see cref="Kind.BuildDidNotFinish"/>; null for
+    /// every other build that did not finish.
+    /// </param>
     /// <remarks>
     /// <b>Course and section are IN the record, not read back off its
     /// filename.</b> The name comes from
@@ -209,7 +214,8 @@ public static class ScheduledPublishOutcome
     /// shipped.
     /// </remarks>
     public sealed record Result(
-        Kind Outcome, string Destination, DateTime When, string Course, int Section);
+        Kind Outcome, string Destination, DateTime When, string Course, int Section,
+        CourseFolderNotOpened? FolderNotOpened = null);
 
     // ---- The file the wrapper writes ------------------------------------
 
@@ -383,13 +389,19 @@ public static class ScheduledPublishOutcome
     }
 
     /// <summary>
-    /// The four-line record, and the one-line one written before 2026-09-09.
+    /// The record of four lines or five, and the one-line one written before 2026-09-09.
     /// </summary>
     /// <remarks>
     /// <para>Four lines: the kind, the destinations, the course, the section.
     /// The last two are there so the sweep that writes trail lines never has
     /// to read a course code back off a filename that
     /// <see cref="TaskScheduling.HealthRecordName"/> has already flattened.</para>
+    ///
+    /// <para>A fifth, only when the build stopped at a folder it could not open
+    /// (#870): the build's own <c>PLANTOIR_FOLDER_NOT_OPENED:</c> line, which
+    /// the wrapper copies whole and <see cref="CourseFolderNotOpened.Parse"/>
+    /// reads. A line there that is not whole is left alone, and the record
+    /// says what it said without it.</para>
     ///
     /// <para><b>The old format has no kind word</b> — it was a single line
     /// holding just the destination, because a question was the only thing
@@ -437,7 +449,11 @@ public static class ScheduledPublishOutcome
         int section = fallbackSection;
         if (lines.Length > 3 && int.TryParse(lines[3].Trim(), out int written)) section = written;
 
-        return new Result(kind, destination, writtenAt, course, section);
+        CourseFolderNotOpened? folder = kind == Kind.BuildDidNotFinish && lines.Length > 4
+            ? CourseFolderNotOpened.Parse(lines[4])
+            : null;
+
+        return new Result(kind, destination, writtenAt, course, section, folder);
     }
 
     /// <summary>
@@ -665,6 +681,10 @@ public static class ScheduledPublishOutcome
             Kind.Succeeded =>
                 $"{courseCode} Section {sectionNumber} deployed on its own to {result.Destination}. " +
                 "Your website has the new pages.",
+
+            // folderNotOpened.scheduled: a deploy's words, in place of the general ones.
+            Kind.BuildDidNotFinish when result.FolderNotOpened is { } folder =>
+                folder.ForADeploy().Answer(courseCode, sectionNumber.ToString()),
 
             Kind.BuildDidNotFinish =>
                 $"{courseCode} Section {sectionNumber} was set to deploy on its own, and it stopped before it " +

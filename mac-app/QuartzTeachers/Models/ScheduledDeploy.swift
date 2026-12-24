@@ -2232,6 +2232,18 @@ enum ScheduledDeploy {
                     folderID: folderIDForRun(label: label, section: section)
                 )
             }
+            // Which folder this run's build could not open, if that is what
+            // stopped it (#870), as early and for the same reason.
+            if let section, let label {
+                ScheduledPublishOutcome.addFolderNotOpened(
+                    log: textOfLog(at: logURL(label: label), fromByteOffset: logSizeBeforeRunning) ?? "",
+                    writtenSince: wrapperStarted,
+                    inHomeFolder: RealHome.forFiles,
+                    course: section.courseCode,
+                    section: section.sectionNumber,
+                    folderID: folderIDForRun(label: label, section: section)
+                )
+            }
             // #1071 D6: the run is one step on its working folder's list,
             // and the Schedule Deploy step that set it leaves the list.
             // The step is recorded inside `stamp` when the run stamps, so
@@ -3205,6 +3217,8 @@ enum ScheduledDeploy {
         // Which course files this run's site leaves off, and anything the
         // check after its build put back or took out (#901).
         SiteFilesReport.noteOnTheTrail(from: text)
+        // A folder this run's build could not open, so nothing was sent (#870).
+        CourseFolderNotOpened.noteOnTheTrail(from: text)
         // A How I Teach page kept off the website this run (#209) — the same
         // reader as the console's, for the same reason as the lines above.
         HowITeachKeptOffReport.noteOnTheTrail(from: text)

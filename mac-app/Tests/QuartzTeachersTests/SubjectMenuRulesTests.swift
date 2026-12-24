@@ -31,6 +31,7 @@ final class SubjectMenuRulesTests: XCTestCase {
         situation.busy = try XCTUnwrap(merged["busy"] as? Bool)
         situation.copying = try XCTUnwrap(merged["copying"] as? Bool)
         situation.deploying = try XCTUnwrap(merged["deploying"] as? Bool)
+        situation.sectionDeploying = try XCTUnwrap(merged["sectionDeploying"] as? Bool)
         situation.folderRenameUnderWay = try XCTUnwrap(merged["folderRenameUnderWay"] as? Bool)
         situation.hasSchedule = try XCTUnwrap(merged["hasSchedule"] as? Bool)
         situation.hasLinksOffer = try XCTUnwrap(merged["hasLinksOffer"] as? Bool)
@@ -49,6 +50,10 @@ final class SubjectMenuRulesTests: XCTestCase {
         situation.canGoForward = try XCTUnwrap(merged["canGoForward"] as? Bool)
         situation.deployedFolderReady = try XCTUnwrap(merged["deployedFolderReady"] as? Bool)
         situation.deployedFolderShown = try XCTUnwrap(merged["deployedFolderShown"] as? Bool)
+        let kindName: String = try XCTUnwrap(merged["groupKind"] as? String)
+        situation.groupKind = try XCTUnwrap(SubjectMenuRules.GroupKind(rawValue: kindName), "Unknown group \(kindName)")
+        situation.groupsCannotChange = try XCTUnwrap(merged["groupsCannotChange"] as? Bool)
+        situation.groupHeld = try XCTUnwrap(merged["groupHeld"] as? Bool)
         return situation
     }
 
@@ -58,7 +63,7 @@ final class SubjectMenuRulesTests: XCTestCase {
         let section: [String: Any] = try SubjectMenuRulesTests.section()
         let defaults: [String: Any] = try XCTUnwrap(section["situationDefaults"] as? [String: Any])
         let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
-        XCTAssertGreaterThanOrEqual(cases.count, 17)
+        XCTAssertGreaterThanOrEqual(cases.count, 38)
         for testCase in cases {
             let why: String = try XCTUnwrap(testCase["why"] as? String)
             let values: [String: Any] = try XCTUnwrap(testCase["situation"] as? [String: Any])

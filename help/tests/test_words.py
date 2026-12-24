@@ -21,7 +21,7 @@ class RuleTests(unittest.TestCase):
     CORRECT = [
         "Publish the pages, then deploy the section.",
         "Publish the class for a date.",
-        "Show or hide pages for a section.",
+        "Publish or hide pages for a section.",
         "Deploy to GitHub Pages.",
         "Put your site online with Cloudflare Pages.",
         "When the site is ready, publish one class.",

@@ -64,8 +64,16 @@ every page, caption and alt text is written by Fable from a fact sheet
    "script", "feed", "worker", "container", "Python". A page that needs one
    (Drama's script, a Science model) gets a `tone.json` exemption for that
    phrase on that page, with its reason.
-7. **Do not write `{{windows}}` runs yet.** A token inside one fails until the
-   Windows side fills its columns.
+7. **A passage or a page for one platform (#1007).** What is true only on one
+   goes in a `{{mac}}` or `{{windows}}` run, each marker on a line of its own.
+   Tokens work inside a `{{windows}}` run: `{{machine}}` says "PC", and
+   `{{menu:}}`, `{{control:}}` and `{{key:}}` show the registry's Windows
+   column. While that column is empty the build warns ("has no Windows path
+   yet") and shows nothing there, never the Mac's words; only `--release-web`
+   refuses it. List each such warning when you hand the page over. A WHOLE
+   page for one platform is an outline field, `platforms` (below): ask the
+   integrator. A link to such a page from a page of a form without it is
+   refused, so put the link in a run for a platform that has it.
 8. **Assistants, unit planning and Coverage on ordinary pages.** The web copy
    may not mention an assistant (Claude, Codex, GitHub Copilot, the
    assistant features), unit planning or the Coverage tab outside the
@@ -146,11 +154,28 @@ every page, caption and alt text is written by Fable from a fact sheet
     "macOS" and "MacBook" pass. Keywords are not read, and a label or
     sentence the app shows is a token, so it is never typed.
 
+24. **A sentence with a `{placeholder}` (#1007).** Say what stands in it, after
+    a `;`: `{{say:assist-wording#wording.scheduleReplaces ; moment = Monday,
+    November 2, 7:00 AM}}` shows "This replaces the deploy already set for
+    Monday, November 2, 7:00 AM." One `; name = words` for each placeholder, on
+    one line, after the pin when there is one; the pin is then the opening
+    words AS SHOWN, fills included, and stops before the word a `{machine}`
+    gives. Copy the FORM the app gives the value: look at what fills it in the
+    Swift (a deploy's moment is `ScheduledDeploy.dayAndTimeText`, a day and a
+    time joined by a comma, never "at"). No check can see a wrong form. For a
+    count of one, use the contract's `…One` key when it has one; otherwise fill
+    2 or more. Use an invented, ordinary value ("Section 2"), never a real
+    name. `{machine}` is filled by Help: do not write it. Refused: a
+    placeholder with no fill ("would show a teacher {moment}"), a fill the
+    sentence has no place for, a fill given twice or left empty, a fill for
+    `{machine}`, a fill that holds a `~`, and a fill that breaks the word rules or says "Mac". Where no
+    value reads naturally, describe the sentence instead.
+
 ## What is here
 
 | Path | What it holds |
 |---|---|
-| `outline.json` | Every page: id, title, question, section, assistant flag, scenes, `indexed`. The pages' identity lives here only. |
+| `outline.json` | Every page: id, title, question, section, assistant flag, scenes, `indexed`, `platforms`. The pages' identity lives here only. |
 | `pages/<id>.md` | A written page. A page with no file is built as a stub. |
 | `menu-paths.json` | `{{menu:}}` ids: `entries` → `{"mac": "Section ▸ Deploy…", "windows": null}`, `"system": true` for a menu the golden does not list, `"windowsKey"` for Windows' shortcut. |
 | `system-menus.json` | The few menu paths outside the golden (Plantoir ▸ Settings… and the like), each with the source file that makes it. |
@@ -186,8 +211,8 @@ than 60 days, an unused registry id, a sentence over 25 words, a scene with no
 - `--mac` writes the book (below) and prints its size. No size is refused
   (decision 11).
 - `--web` writes `index.html`, one `<id>.html` per page, `assets/` and the
-  pictures pages use. `--release-web` does the same and refuses any stub or
-  placeholder picture: it is what `website/build.py --deploy` will call when
+  pictures pages use. `--release-web` does the same and refuses any stub,
+  placeholder picture, empty Windows column or sentence still owed its fill: it is what `website/build.py --deploy` will call when
   #840's P6 puts `/help/` on plantoir.app.
 - `--serve` serves a built web copy on `127.0.0.1` at a free port and prints
   the address. It never opens a browser.
@@ -215,6 +240,14 @@ The first sentence says what the page helps you do.
 {{picture:schedule-deploy-1}}
 alt: One sentence saying what is shown and what matters in it.
 ```
+
+A page is in every form (the Mac book, the web copy, the Windows app's Help)
+unless its outline entry has `platforms`, a list of one or more of `mac`,
+`web` and `windows` (#1007): `["mac", "web"]` is a Mac page, `["windows"]` a
+Windows page not yet on the site. A page left out of a form is not rendered
+there and is in neither its contents nor its search. A page for `windows` and
+not `mac` uses the Windows words throughout, on the web too. No Windows form
+is built yet (#886), so such a page is rendered only to be checked.
 
 Front matter carries only `id` (equal to the file name), `checked`, `covers`,
 `keywords`, `description`, `indexed`, `factsChecked` and `authority`. The
@@ -250,11 +283,11 @@ horizontal rules and other quote blocks are refused with the file and line.
 |---|---|---|
 | `{{menu:<id>}}` | the path in bold | `mac-app/Tests/Goldens/menu-bar.txt`, or `system-menus.json` for a `system` entry |
 | `{{control:<id>}}` | the label in bold | a Swift string literal in `mac.file`; the literal of `static let`/`var` `mac.wording` (`Type.member`) under `mac-app/QuartzTeachers`; or `mac.say` |
-| `{{say:<file>#<key path>}}` | a sentence the app shows | `contracts/<file>.json`, dotted path with `[n]` for list items; the value must be a string. A path with `[n]` carries a pin, `{{say:<file>#<key path> ~ <opening words>}}`: the sentence must start with those words (check 9) |
+| `{{say:<file>#<key path>}}` | a sentence the app shows | `contracts/<file>.json`, dotted path with `[n]` for list items; the value must be a string. A path with `[n]` carries a pin, `{{say:<file>#<key path> ~ <opening words>}}`: the sentence must start with those words (check 9). A sentence with a placeholder carries its fills last, `; <name> = <words>` (check 10) |
 | `{{fact:<id>}}` | the value | `facts.json` |
 | `{{key:<id>}}` | the shortcut | a menu id's key in the golden, or `controls.json` → `keys` |
 | `{{count:<name>}}` | a number | counted from `support/` by `helpbook/counts.py` |
-| `{{machine}}` | the reader's computer: "Mac" in the Mac book and the web copy, "PC" inside a `{{windows}}` run | `helpbook/tokens.py` → `MACHINE_WORDS` |
+| `{{machine}}` | the reader's computer: "Mac" in the Mac book and the web copy, "PC" inside a `{{windows}}` run or on a Windows page | `helpbook/tokens.py` → `MACHINE_WORDS` |
 | `{{picture:<scene>}}` + `alt:` line | a picture or its placeholder | the page's outline `sceneIds` and `scenes.json` |
 | `{{mac}}…{{/mac}}`, `{{windows}}…{{/windows}}` | a run for one platform | may not nest |
 | `{{assistant}}…{{/assistant}}` | lines that name an assistant: kept in the Mac book, left out of the web copy while `assistantOnTheWeb` is false | may not nest |
@@ -416,6 +449,33 @@ header.
    changes authored contract data both apps read, so it waits for the other
    side's agreement. Rejected: pinning a whole sentence by default, which
    would make every rewording of a contract sentence a Help failure as well.
+
+10. **No placeholder reaches a teacher** (`render_say` in
+    `helpbook/tokens.py`, #1007). A contract sentence's `{name}` is filled by
+    the token (writers' note 24) or the build fails; `{machine}` is filled from
+    `MACHINE_WORDS` by the platform of the passage, and a page may not fill
+    it. Fills meet check 4's word rules, and may not say "Mac". The pin is
+    compared with the filled sentence, because a token can hold no brace and a
+    sentence that opens with a placeholder could not be pinned otherwise. The
+    separator is `;` with `name =` after it, so a semicolon inside the words is
+    ordinary. `FILLS_OWED` named the one sentence that was unfilled on a page
+    when the rule arrived (`schedule-deploy`); that page was rewritten without
+    it on 2026-12-24, so the list is empty. Never add to it. Rejected: showing the placeholder's name as a word
+    ("for moment"), which reads as nonsense. Not covered: a `{{control:}}`
+    label with a placeholder ("Restore Section {N}"), which the backups page
+    shows and explains.
+
+11. **Pages and runs for one platform** (`check_platforms`, #1007). An unknown,
+    repeated or empty `platforms` value is refused. A link is refused in every
+    form that has the page it stands on, shows the passage, and leaves its
+    target out; the Windows form is checked too, before it is built. Refused
+    as well: a `{{mac}}` or `{{windows}}` run on a page whose `platforms` leave
+    that platform out, and a `{{windows}}` run on a Windows page. A token whose
+    Windows column is empty is a warning in a run (no reader sees it: the web
+    copy hides Windows runs) or on a page for `windows` alone, a failure on a
+    Windows page the web copy shows, and a refusal under `--release-web`. A
+    Windows form (#886) must refuse it too. A control's Windows column holds
+    `label`, `say` or both; a `say` must resolve and match the label.
 
 ## The Mac book
 

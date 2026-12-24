@@ -57,6 +57,7 @@ public static class ReferenceZipSource
     /// <summary>
     /// The size check (<c>sizeCases</c>): room is asked for the course unpacked
     /// where it is opened and again where it is copied, so twice on one disk.
+    /// A disk that will not say (<see cref="RoomNotSaid"/>) stops nothing.
     /// </summary>
     public static SizeTrouble? SizeTroubleOf(long files, long unpacked, long compressed, long freeWhereOpened, long freeWhereCopied, bool sameDisk)
     {
@@ -286,10 +287,13 @@ public static class ReferenceZipSource
 
     private static bool SameDisk(string first, string second) => string.Equals(DiskOf(first), DiskOf(second), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The room of a disk that will not say how much it has (null in <c>sizeCases</c>; ruling 209.24O).</summary>
+    internal const long RoomNotSaid = long.MaxValue;
+
     /// <summary>Free room for this account; a disk that cannot say (a network path) stops nothing here: the copy's own refusal does.</summary>
     private static long FreeBytes(string folder)
     {
         try { return new DriveInfo(DiskOf(folder)).AvailableFreeSpace; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return long.MaxValue; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return RoomNotSaid; }
     }
 }

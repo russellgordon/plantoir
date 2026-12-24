@@ -165,11 +165,12 @@ nonisolated enum ReferenceZipSource {
     }
 
     /// Whether a zip of these totals is refused on its size, given the room
-    /// on the disk it is opened on and the one it is copied to.
+    /// on the disk it is opened on and the one it is copied to. Nil is a disk
+    /// that will not say, which refuses nothing (ruling 209.24O).
     static func sizeTrouble(
         _ totals: ListingTotals,
-        freeWhereOpened: Int64,
-        freeWhereCopied: Int64,
+        freeWhereOpened: Int64?,
+        freeWhereCopied: Int64?,
         sameDisk: Bool
     ) -> SizeTrouble? {
         if totals.files > ReferenceZipSource.mostFiles {
@@ -185,17 +186,12 @@ nonisolated enum ReferenceZipSource {
                 return .farLargerThanACourse
             }
         }
-        if sameDisk {
-            if freeWhereOpened < unpacked * 2 + ReferenceZipSource.roomToSpare {
-                return .needsMoreRoom
-            }
-        } else {
-            if freeWhereOpened < unpacked + ReferenceZipSource.roomToSpare {
-                return .needsMoreRoom
-            }
-            if freeWhereCopied < unpacked + ReferenceZipSource.roomToSpare {
-                return .needsMoreRoom
-            }
+        let timesWhereOpened: Int64 = sameDisk ? 2 : 1
+        if let freeWhereOpened, freeWhereOpened < unpacked * timesWhereOpened + ReferenceZipSource.roomToSpare {
+            return .needsMoreRoom
+        }
+        if !sameDisk, let freeWhereCopied, freeWhereCopied < unpacked + ReferenceZipSource.roomToSpare {
+            return .needsMoreRoom
         }
         return nil
     }
@@ -244,12 +240,10 @@ nonisolated enum ReferenceZipSource {
             return ReferenceZipSource.freeBytes(on: url)
         }
         let copiedTo: URL = coursesDirectoryURL ?? parentURL
-        let freeWhereOpened: Int64 = measureRoom(parentURL) ?? 0
-        let freeWhereCopied: Int64 = measureRoom(copiedTo) ?? 0
         if let trouble = ReferenceZipSource.sizeTrouble(
             totals,
-            freeWhereOpened: freeWhereOpened,
-            freeWhereCopied: freeWhereCopied,
+            freeWhereOpened: measureRoom(parentURL),
+            freeWhereCopied: measureRoom(copiedTo),
             sameDisk: ReferenceZipSource.areOnTheSameDisk(parentURL, copiedTo)
         ) {
             return .refused(ReferenceZipSource.sentence(
@@ -426,12 +420,32 @@ nonisolated enum ReferenceZipSource {
         return !FileManager.default.fileExists(atPath: openedURL.path)
     }
 
-    /// Free bytes on the disk a folder is on, or nil when it cannot be read.
+    /// Free bytes on the disk a folder is on, or nil when the disk will not
+    /// say.
     static func freeBytes(on folderURL: URL) -> Int64? {
-        let values: URLResourceValues? = try? folderURL.resourceValues(
-            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
+        let values: URLResourceValues? = try? folderURL.resourceValues(forKeys: [
+            .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey, .volumeTotalCapacityKey,
+        ])
+        return ReferenceZipSource.room(
+            forImportantUsage: values?.volumeAvailableCapacityForImportantUsage,
+            available: values?.volumeAvailableCapacity,
+            total: values?.volumeTotalCapacity
         )
-        return values?.volumeAvailableCapacityForImportantUsage
+    }
+
+    /// The room a disk says it has. The room for important work is what the
+    /// system can make on its own disk; measured on macOS 26, a disk that has
+    /// none to make (ExFAT, MS-DOS and Mac OS Extended) says 0 there with
+    /// plenty of room, so its plain answer is taken. A disk with no size at
+    /// all has not answered (ruling 209.24O).
+    static func room(forImportantUsage important: Int64?, available: Int?, total: Int?) -> Int64? {
+        if let important, important > 0 {
+            return important
+        }
+        guard let available, let total, total > 0 else {
+            return nil
+        }
+        return Int64(available)
     }
 
     /// Whether two folders are on one disk, so unpacking and copying share

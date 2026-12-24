@@ -186,7 +186,7 @@ public sealed class UndoSettingsStepTests : IDisposable
     public async Task UndoAndRedoAreShownAndMakeNoNewStep()
     {
         var noticed = new List<StopQuestion>();
-        _settings.StopQuestionSettingChanged += question => noticed.Add(question);
+        ListeningFromNoThread.Add(() => _settings.StopQuestionSettingChanged += question => noticed.Add(question));
         Assert.True(await _settings.ChangeAsksBeforeStoppingAsync(StopQuestion.Deploy, false));
         Assert.Single(Steps());
         noticed.Clear();
@@ -350,7 +350,7 @@ public sealed class UndoSettingsStepTests : IDisposable
     {
         int told = 0;
         void Count() => told++;
-        AppSettings.CloudflareAccountIdStored += Count;
+        ListeningFromNoThread.Add(() => AppSettings.CloudflareAccountIdStored += Count);
         try
         {
             TypeLetterByLetter(AValidId);
@@ -542,5 +542,22 @@ public sealed class UndoSettingsStepTests : IDisposable
         await _settings.AnswerObsidianFigureAddOnsAsync(ObsidianFigureAddOnsAnswer.Yes);
         AssertTheNewestStep(nameof(AppSettings.ObsidianFigureAddOns), "\"no\"", "\"yes\"");
         Assert.Equal(3, Steps().Count);
+    }
+}
+
+/// <summary>
+/// Adds a test's listener with no thread of its own, so each notice is heard
+/// before the change that gives it returns. A listener added under xUnit's own
+/// thread context is POSTED a notice given after an await, and may hear it
+/// after the test has gone on (<see cref="ListenersOnTheirThreads{THandler}"/>).
+/// </summary>
+internal static class ListeningFromNoThread
+{
+    public static void Add(Action addTheListener)
+    {
+        SynchronizationContext? before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try { addTheListener(); }
+        finally { SynchronizationContext.SetSynchronizationContext(before); }
     }
 }

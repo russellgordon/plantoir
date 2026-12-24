@@ -66,7 +66,7 @@ public class QuitConfirmationTests
     public void EveryQuestionIsAssembledAsTheContractSays()
     {
         var cases = ShareBlock()["cases"]!.AsArray();
-        Assert.True(cases.Count >= 18, $"only {cases.Count} cases");
+        Assert.True(cases.Count >= 21, $"only {cases.Count} cases");
         foreach (var c in cases)
         {
             string name = c!["name"]!.ToString();
@@ -78,6 +78,7 @@ public class QuitConfirmationTests
                 PasswordChanges = Names(given["passwordChangesUnderWay"]),
                 Stops = Names(given["stopsUnderWay"]),
                 SharesPastTakingBack = Names(given["sharesPastTakingBack"]),
+                LaterTries = Names(given["laterTriesUnderWay"]),
                 PreviewBuilds = Sections("ENG2D", given["previewsBeingBuilt"]!.GetValue<int>()),
                 Copies = Enumerable.Repeat("SCH3U", given["copiesBeingSaved"]!.GetValue<int>()).ToList(),
                 SetUps = Names(given["assistantsBeingSetUp"]),
@@ -128,6 +129,38 @@ public class QuitConfirmationTests
             }
             place++;
         }
+        // A share past its point of no return says so in its row (ruling 211.2).
+        var past = new QuitConfirmation.UnderWay { Deploys = Sections("ADA1O", 1), Shares = Courses(1), SharesPastTakingBack = Courses(1) };
+        Assert.Equal(rows["shares"]!["ifYouQuitPastTakingBack"]!.ToString(), QuitConfirmation.Rows(past)[1].Value);
+    }
+
+    /// <summary>
+    /// Ruling 209.11: a share Plantoir puts back by itself is no part of a quit.
+    /// An update still waits for it, and says what it always has.
+    /// </summary>
+    [Fact]
+    public void ALaterTryIsNoneOfAQuitsBusiness()
+    {
+        CourseActivity.Reset();
+        try
+        {
+            using (CourseActivity.BeginPlanWork(@"C:\wf", "SNC2D", PlanWork.Sharing, () => true, isALaterTry: true))
+            {
+                var underWay = CourseActivity.UnderWay();
+                Assert.Equal(new[] { "SNC2D" }, underWay.LaterTries);
+                Assert.Equal(0, underWay.Publishes);
+                Assert.Empty(underWay.SharesPastTakingBack);
+                Assert.False(QuitConfirmation.ShouldAsk(underWay, QuitConfirmation.Reason.TheTeacherAskedToQuit));
+                Assert.Equal("a deploy", QuitConfirmation.WhatIsUnderWay(underWay));
+                Assert.True(CourseActivity.IsPublishing(@"C:\wf", "SNC2D"), "the course is still held");
+                using (CourseActivity.BeginPlanWork(@"C:\wf", "ICS3U", PlanWork.Sharing, () => false))
+                    Assert.Equal(new[] { "ICS3U" }, CourseActivity.UnderWay().Shares);
+            }
+            Assert.Equal(new QuitConfirmation.UnderWay(), CourseActivity.UnderWay());
+        }
+        finally { CourseActivity.Reset(); }
+        string gate = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Services", "UpdatePrompts.cs"));
+        Assert.Contains("underWay.Publishes + underWay.LaterTries.Count", gate);
     }
 
     private static List<string> Courses(int count) => new[] { "SNC2D", "ICS3U" }.Take(count).ToList();
@@ -150,14 +183,13 @@ public class QuitConfirmationTests
             ["listSeparator"] = QuitConfirmation.ListSeparator,
             ["lastSeparator"] = QuitConfirmation.LastSeparator,
             ["messageOne"] = QuitConfirmation.MessageOne,
-            ["messageSeveral"] = QuitConfirmation.MessageSeveral,
             ["deployClause"] = QuitConfirmation.DeployClause,
-            ["shareClause"] = QuitConfirmation.ShareClause,
             ["passwordClause"] = QuitConfirmation.PasswordClause,
             ["stopClause"] = QuitConfirmation.StopClause,
             ["deployMessage"] = QuitConfirmation.Question(new() { Deploys = Sections("ADA1O", 1) }).Message,
             ["trailLine"] = QuitConfirmation.TrailTemplate,
             ["shareMessage"] = QuitConfirmation.ShareMessage,
+            ["shareMessagePastTakingBack"] = QuitConfirmation.ShareMessagePastTakingBack,
             ["severalThingsTitle"] = QuitConfirmation.SeveralThingsTitle,
             ["severalThingsMessage"] = QuitConfirmation.SeveralThingsMessage,
         };

@@ -1588,6 +1588,10 @@ public sealed partial class MainWindow : Window
                 when Workspace.BackupItems.Any(b => b.Id == id):
                 Workspace.Selection = new SidebarSelection.BackupEntry(id);
                 break;
+            case SidebarSelection.ReferenceGroup group
+                when Sidebar.ReferenceGroupNamed(group) is not null:
+                Workspace.Selection = group;
+                break;
         }
     }
 
@@ -1725,10 +1729,30 @@ public sealed partial class MainWindow : Window
         !IsClosed && DetailHost.Content is CourseSettingsView page
         && string.Equals(page.Course.DirectoryPath, course.DirectoryPath, StringComparison.OrdinalIgnoreCase) ? page : null;
 
+    /// <summary>The section a course's page opens on, until that page is made.</summary>
+    private (string Code, int Section)? _sectionToOpenOn;
+
+    /// <summary>Opens Course Settings with this section chosen: the custom domain banner's button (ruling 209.4).</summary>
+    internal void OpenCourseSettings(string code, int section)
+    {
+        _sectionToOpenOn = (code, section);
+        Workspace.Selection = new SidebarSelection.CourseItem(code);
+    }
+
+    /// <summary>The section the page of <paramref name="code"/> was asked to open on, once.</summary>
+    private int? TakeTheSectionToOpenOn(string code)
+    {
+        var asked = _sectionToOpenOn;
+        _sectionToOpenOn = null;
+        return asked is { } one && string.Equals(one.Code, code, StringComparison.OrdinalIgnoreCase) ? one.Section : null;
+    }
+
     public void ShowDetailForSelection()
     {
         if (Workspace.Selection is not (SidebarSelection.BackupEntry or SidebarSelection.ArchivedEntry)) ForgetRestoreFocus();
-        switch (Workspace.Selection)
+        // A group of the shelf has no page of its own (ruling 210): what
+        // nothing selected shows, never "Course Not Found".
+        switch ((Workspace.Selection is SidebarSelection.ReferenceGroup) ? null : Workspace.Selection)
         {
             case SidebarSelection.SectionItem(var code, var number)
                 when Workspace.Courses.FirstOrDefault(c => c.Code == code) is { } course:
@@ -1758,7 +1782,7 @@ public sealed partial class MainWindow : Window
                 {
                     break;
                 }
-                DetailHost.Content = new CourseSettingsView(this, course);
+                DetailHost.Content = new CourseSettingsView(this, course, TakeTheSectionToOpenOn(code));
                 break;
             case SidebarSelection.ArchivedEntry(var id)
                 when Workspace.ArchivedItems.FirstOrDefault(a => a.Id == id) is { } item:

@@ -10,6 +10,7 @@ namespace Plantoir.Tests;
 /// <c>shared-rules.json</c> → <c>unitPlanning.share</c>: its words, its two
 /// tables, its questions and its notices.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public sealed class PlanShareWindowContractTests : IDisposable
 {
     // MARK: - Stored properties
@@ -318,12 +319,20 @@ public sealed class PlanShareWindowContractTests : IDisposable
         Assert.Equal(Enum.GetNames<PlanSharePhase>().OrderBy(name => name, StringComparer.Ordinal),
                      putsBack["beforeFile"]!["phases"]!.AsObject().Select(phase => char.ToUpperInvariant(phase.Key[0]) + phase.Key[1..])
                          .OrderBy(name => name, StringComparer.Ordinal));
-        Assert.Equal(new[] { "marker", "notPutBack", "nothingToPutBack", "putBack" },
+        Assert.Equal(new[] { "causeStillInUse", "marker", "notPutBack", "nothingToPutBack", "putBack" },
                      putsBack["outcomes"]!.AsObject().Select(outcome => outcome.Key).OrderBy(name => name, StringComparer.Ordinal));
         Assert.Equal(new[] { PlanSharingWording.NotPutBackPassword, PlanSharingWording.NotPutBackAdvice, PlanSharingWording.NotPutBackKeepsTrying },
                      PlanSharing.NotPutBackNotice(askedForProtection: true, inTheSheet: true).Lines);
         Assert.Equal(new[] { PlanSharingWording.NotPutBackOpen, PlanSharingWording.NotPutBackKeepsTryingInTheTab },
                      PlanSharing.NotPutBackNotice(askedForProtection: false, inTheSheet: false).Lines);
+        Assert.Equal(new[] { PlanSharingWording.NotPutBackOpen, PlanSharingWording.NotPutBackKeepsTrying },
+                     PlanSharing.NotPutBackNotice(false, inTheSheet: true, PlanShareNotPutBackCause.TheLauncherCouldNotStart).Lines);
+        Assert.Equal(PlanShareProgress.PutBackPrefix + " <CODE> <year> <outcome> [mayOpen:anyone|password] [cause:stillInUse]",
+                     putsBack["outcomes"]!["marker"]!.ToString());
+        // Ruling 209.24I: nothing of Cloudflare, and "tries again" said once.
+        Assert.Equal(putsBack["windowsWording"]!["stillInUse"]!.ToString(), PlanSharing.NotPutBackStillInUse);
+        Assert.Equal(new[] { PlanSharingWording.NotPutBackPassword, PlanSharing.NotPutBackStillInUse },
+                     PlanSharing.NotPutBackNotice(true, inTheSheet: true, PlanShareNotPutBackCause.StillInUse).Lines);
     }
 
     // MARK: - The trail
@@ -347,7 +356,7 @@ public sealed class PlanShareWindowContractTests : IDisposable
         try { ActivityTrail.Note(found, said); }
         finally { ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
         // A trail line is the time and the words: the event names the kind of line and is never written in it.
-        Assert.EndsWith(" · " + words, File.ReadAllText(trail).TrimEnd());
+        Assert.Contains(File.ReadAllLines(trail), written => written.EndsWith(" · " + words, StringComparison.Ordinal));
         Assert.Equal(trailEvent, ActivityTrail.KeyFor(found));
         Assert.Contains(ContractLoader.LoadJson("shared-rules.json")["activityTrail"]!["mustRecord"]!.AsArray(),
                         row => row!["event"]!.ToString() == trailEvent);

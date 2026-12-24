@@ -858,6 +858,11 @@ enum AssistContract {
             "menuHideButton": AssistWording.menuHideButton,
             "menuReDateButton": AssistWording.menuReDateButton,
             "menuMakeRoomButton": AssistWording.menuMakeRoomButton,
+            // Make Room's table (#1151).
+            "menuMakeRoomNewPage": AssistWording.menuMakeRoomNewPage,
+            "menuMakeRoomBecomes": AssistWording.menuMakeRoomBecomes("{page}"),
+            "menuMakeRoomLinks": AssistWording.menuMakeRoomLinks(2),
+            "menuMakeRoomLinksOneLink": AssistWording.menuMakeRoomLinks(1),
             "menuCancelButton": AssistWording.menuCancelButton,
             "menuDoneButton": AssistWording.menuDoneButton,
             // The Section menu's plan table (#524): the line above it, its
@@ -969,6 +974,7 @@ enum AssistContract {
             "rollOverStoppedAtTheOldWebsite": AssistWording.rollOverStoppedAtTheOldWebsite,
             "rollOverStoppedAtPublishedPages": AssistWording.rollOverStoppedAtPublishedPages,
             "rollOverStoppedAtTheAnswers": AssistWording.rollOverStoppedAtTheAnswers,
+            "rollOverStoppedAtAPage": AssistWording.rollOverStoppedAtAPage("{page}"),
             "rollOverStoppedAtClassesKept": AssistWording.rollOverStoppedAtClassesKept(),
             "rollOverStoppedAtClassesKeptForAMeeting": AssistWording.rollOverStoppedAtClassesKept(noun: .meeting),
             "rollOverMayBeUsingIt": AssistWording.rollOverMayBeUsingIt,
@@ -992,6 +998,7 @@ enum AssistContract {
             "rollOverDomainChange": AssistWording.rollOverDomainChange,
             "rollOverDomainChangeLine": AssistWording.rollOverDomainChangeLine(service: "{service}"),
             "rollOverDomainLabel": AssistWording.rollOverDomainLabel,
+            "rollOverDomainLabelOnAService": AssistWording.rollOverDomainLabel(onAService: "{service}"),
             "rollOverDomainNotPossible": AssistWording.rollOverDomainNotPossible,
             "rollOverDomainBack": AssistWording.rollOverDomainBack,
             "rollOverDomainNeedsTheMenu": AssistWording.rollOverDomainNeedsTheMenu(),

@@ -55,6 +55,15 @@ public class BuildMachineLinesTests : IDisposable
             if (row!["written"]!.GetValue<bool>())
                 yield return new object[] { "SITE_FILES", row["line"]!.GetValue<string>(), row["sentence"]!.GetValue<string>() };
         }
+        foreach (var row in shared["folderNotOpened"]!["readingCases"]!["cases"]!.AsArray())
+        {
+            // The cases print a run's whole output; the marker's own line is the example (#870).
+            foreach (string line in row!["output"]!.GetValue<string>().Split('\n'))
+            {
+                if (CourseFolderNotOpened.Parse(line) is not null)
+                    yield return new object[] { "FOLDER_NOT_OPENED", line, shared["folderNotOpened"]!["marker"]!["trailLine"]!.GetValue<string>() };
+            }
+        }
         foreach (string line in Examples(shared["codeRunnerBlocks"]!["swift"]!["windows"]!["marker"]!))
             yield return new object[] { "SWIFT", line, "" };
         foreach (var entry in shared["activityTrail"]!["mustRecord"]!.AsArray())
@@ -170,7 +179,7 @@ public class BuildMachineLinesTests : IDisposable
         {
             Assert.True(source.Contains("BuildMachineLines.Record(", StringComparison.Ordinal), $"{name} does not read through BuildMachineLines.Record");
             foreach (string reader in new[] { "CoverageMapsBuilt", "MyProgressBuilt", "SwiftGotReady", "PagesDatedByTheBuild",
-                                              "HowITeachKeptOffReport", "BuildRepairReport", "KeptDownloadsReport", "SiteFilesReport", "CloudflareProjectRemade", "SiteHealthFinding", "LinksChecklistMarker" })
+                                              "HowITeachKeptOffReport", "BuildRepairReport", "KeptDownloadsReport", "SiteFilesReport", "CourseFolderNotOpened", "CloudflareProjectRemade", "SiteHealthFinding", "LinksChecklistMarker" })
             {
                 Assert.False(source.Contains(reader + ".Parse(line)", StringComparison.Ordinal), $"{name} reads {reader} by hand");
             }

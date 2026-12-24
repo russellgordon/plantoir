@@ -45,7 +45,7 @@ The look of the website is not copied. The new section's emoji, colour scheme, f
 ## What to do next
 
 - **Check the class dates.** The new class probably meets on different days. [Give Plantoir your class dates](page:class-dates) gives the section its own dates, and [Move classes when the schedule changes](page:redate) moves its class pages to them.
-- **Hide what this class has not reached.** If the new class is behind the other, hide the classes it has not had. [Show or hide pages for a section](page:publish-pages) has the steps, and [Two sections on different days](page:two-sections) shows the idea.
+- **Hide what this class has not reached.** If the new class is behind the other, hide the classes it has not had. [Publish or hide pages for a section](page:publish-pages) has the steps, and [Two sections on different days](page:two-sections) shows the idea.
 - **Preview it.** See [Preview a section](page:preview).
 - **Deploy it.** The section's first deploy to Cloudflare Pages or Netlify sets up its website's address. See [Your site's address](page:site-address).
 

@@ -2,8 +2,8 @@ import Foundation
 
 /// The two questions asked before a running task is stopped (#988,
 /// Russell's rulings of 2026-11-19): "Stop the deploy?" for a section's
-/// deploy and "Stop this share?" for a share of unit plans. A preview stops
-/// at once and has no question.
+/// deploy and "Stop this share?" for a share of unit plans. A preview, a Stop
+/// Sharing and a Change Password stop at once and have no question.
 ///
 /// Each question has a "Don't ask again" box and its own setting, so
 /// silencing one never silences the other (the #731 lesson: one box that
@@ -117,6 +117,17 @@ enum StopQuestion {
 
     // MARK: - Functions
 
+    /// The question Cancel asks first in the sheet of the unit plans' launcher
+    /// (contracts/shared-rules.json → stopQuestions.planWork): only a share
+    /// asks. A Stop Sharing and a Change Password are put back at once
+    /// (#1153, ruling 209.13).
+    static func beforeStopping(_ choice: PlanSharing.Choice) -> StopQuestion? {
+        if CourseActivity.PlanWork.of(choice) == .sharing {
+            return StopQuestion.share
+        }
+        return nil
+    }
+
     /// Whether this question is asked before the task stops.
     func isAsked(in settings: AppSettings) -> Bool {
         switch self {
@@ -175,8 +186,7 @@ nonisolated enum ShareStopWording {
     /// shared plans down in the Planning tab.
     static let title: String = "Stop this share?"
 
-    /// A stopped share is put back as it was (#992, ruling 191), and so is a
-    /// Stop Sharing or a Change Password (#1153, ruling 205).
+    /// A stopped share is put back as it was (#992, ruling 191).
     static let message: String = PlanSharingWording.stopShareMessage
 
     /// Stops the share: the default button, with Return.

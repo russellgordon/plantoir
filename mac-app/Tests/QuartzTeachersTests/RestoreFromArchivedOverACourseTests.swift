@@ -409,6 +409,14 @@ final class RestoreFromArchivedOverACourseTests: XCTestCase {
         XCTAssertFalse(workspace.restoreFromArchivedWaits(item))
     }
 
+    /// The archived row's right-click asks about the ARCHIVE, not only its
+    /// course, so a section with no course has no Restore there (ruling 213.1).
+    func testTheRowsMenuAsksAboutTheArchiveItself() throws {
+        let sidebar: String = try AccessibilityNamesTests.source("Views/SidebarView.swift")
+        XCTAssertFalse(sidebar.contains("restoreFromArchivedWaits(item.courseCode)"))
+        XCTAssertEqual(sidebar.components(separatedBy: "restoreFromArchivedWaits(item)").count - 1, 2)
+    }
+
     // MARK: - Tests: an earlier restore's leftovers (ruling 211.22)
 
     func testEveryTidyCase() async throws {

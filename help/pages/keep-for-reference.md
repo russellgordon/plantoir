@@ -26,7 +26,7 @@ A copy kept for reference is a record of a course as it is today. You can read i
 - **Its pages are locked**, so they stay as they were. In Obsidian you can read them. If you type in one, Obsidian says it could not save, and the page stays as it was.
 - **It is never deployed.** Students never see it.
 - **You can preview it** to read its pages, and you can copy a page from it into a course you teach.
-- **It sits apart in the sidebar**, on a shelf named {{control:referenceCourses}}, filed by school year.
+- **It sits apart in the sidebar**, under {{control:referenceCourses}}, filed by school year.
 
 ## Keep a copy
 
@@ -41,7 +41,7 @@ alt: The Keep a Copy for Reference sheet, with the School year pop-up and the Ke
 5. Press {{control:keepACopySheetKeepACopyButton}}. The copy appears in the sidebar under {{control:referenceCourses}}, in the group for its school year.
 
 {{picture:keep-for-reference-2}}
-alt: The sidebar with the Reference Courses shelf, and the new copy in the group for its school year.
+alt: The sidebar with Reference Courses, and the new copy in the group for its school year.
 
 If the course has Obsidian add-ons, the copy is made without them, and the sheet says so.
 
@@ -50,7 +50,7 @@ If the course has Obsidian add-ons, the copy is made without them, and the sheet
 - To read the copy, select it and preview it, or open it in Obsidian.
 - To reuse one of its pages, see [Copy a page from another course](page:copy-a-page).
 - To change the year it is filed under, see [Set the school year of a reference course](page:school-year).
-- To arrange the shelf, see [Organise the Reference Courses shelf](page:reference-groups).
+- To arrange your reference courses, see [Organise Reference Courses](page:reference-groups).
 
 ## If it does not work
 

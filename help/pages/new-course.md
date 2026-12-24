@@ -24,6 +24,10 @@ keywords:
 - skeleton
 - starting content
 - curriculum pages
+- code already used
+- already exists
+- keep both
+- replace
 description: What each part of the New Course or Club sheet asks, from the province and the course code to Create Course.
 ---
 A new course is made in one sheet, {{control:newCourseOrClub}}. This page goes down the sheet part by part and says what each one asks.
@@ -98,10 +102,27 @@ The sheet says of {{control:newCourseSheetStructurePart}} that the defaults are 
 
 {{control:newCourseSheetFooterPart}} is a box for the footer of the website's pages, written as HTML. {{control:newCourseSheetAdvanced}} folds down to {{control:languageAndRegion}}, which is used for dates and for the words on your website's own pages.
 
+## A code that is already there
+
+What happens depends on the kind of course you are making.
+
+- **A course you teach.** Two courses you teach cannot have the same code. A sentence under the code field says so, and the course cannot be made until the code is changed. For a code that has a ready-made course, a line and a button under the sentence offer to keep the new course for reference instead.
+- **A course kept for reference.** It may have the same code as a course you teach. If its school year or group already holds a reference course with that code, the sheet says nothing while you fill it in. Plantoir asks when you press {{control:newCourseSheetCreateReferenceCourseButton}}.
+
+The question has three buttons:
+
+- {{control:replaceReferenceCourseQuestionKeepBothButton}} makes the new course beside the old one, with a number after its code.
+- {{control:replaceReferenceCourseQuestionStopButton}} makes nothing, and the sheet stays as you filled it in.
+- {{control:replaceReferenceCourseQuestionReplaceButton}} puts the new course in place of the old one. Plantoir backs up the old one first.
+
+[Replace a reference course](page:replace-reference-course) covers the question in full.
+
 ## Create the course
 
 1. Press {{control:newCourseSheetCreateCourse}}. The sheet shows its progress while the course is made.
-2. Press {{control:wizardClose}}. The course is now in the sidebar, with its sections under it.
+2. Press {{control:wizardClose}}. The course is now in the sidebar. It is open, with its sections under it, and its first section is selected. A course made for reference is in {{control:referenceCourses}}, and the course itself is selected.
+
+To take the new course away again, choose {{menu:editUndo}}.
 
 Many of these choices can be changed later in the course's settings. See [Change a course's settings](page:course-settings).
 

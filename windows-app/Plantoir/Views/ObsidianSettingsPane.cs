@@ -48,7 +48,7 @@ public sealed class ObsidianSettingsPane
         {
             Content = panel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Padding = new Thickness(0, 0, 20, 0),
+            Padding = SettingsWindow.PanePadding,
         };
     }
 

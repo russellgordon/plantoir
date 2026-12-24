@@ -143,10 +143,13 @@ public sealed class ReferenceZipSourceTests : IDisposable
         foreach (JsonNode? one in cases)
         {
             ReferenceZipSource.SizeTrouble? trouble = ReferenceZipSource.SizeTroubleOf((long)one!["files"]!, (long)one["uncompressed"]!,
-                (long)one["compressed"]!, (long)one["freeWhereOpened"]!, (long)one["freeWhereCopied"]!, (bool)one["sameDisk"]!);
+                (long)one["compressed"]!, Room(one["freeWhereOpened"]), Room(one["freeWhereCopied"]), (bool)one["sameDisk"]!);
             string? said = trouble is null ? null : char.ToLowerInvariant(trouble.ToString()![0]) + trouble.ToString()![1..];
             Assert.True((string?)one["expect"] == said, $"{one["name"]}: {said}");
         }
+
+        // null: the disk will not say (ruling 209.24O), as FreeBytes answers it.
+        static long Room(JsonNode? free) => free is null ? ReferenceZipSource.RoomNotSaid : (long)free;
     }
 
     // ---- The zips ------------------------------------------------------------------

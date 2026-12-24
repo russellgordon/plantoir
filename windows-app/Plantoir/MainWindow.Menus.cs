@@ -110,7 +110,7 @@ public sealed partial class MainWindow
         // would be a second command to learn.
         // Dimmed alone since #990 (the mac's ruling Q14: no grey text rows in
         // the menus). Until then a dimmed line under it said what held a
-        // rename back (#458/#468); the row's context menu still says it.
+        // rename back (#458/#468); the row's context menu leaves it out (#1014).
         Add(course, "Rename", "courseRename", Item.Rename, Key(VirtualKey.F2, VirtualKeyModifiers.None, "F2"));
         Add(course, ReferenceCourse.SetSchoolYearMenuItem, "courseSetSchoolYear", Item.SetSchoolYear);
         // Its items are the selected course's, filled as the menus are ruled (RefreshMoveToGroup).
@@ -119,6 +119,10 @@ public sealed partial class MainWindow
         course.Add(_moveToGroupMenu);
         _ruled[Item.MoveToGroup] = _moveToGroupMenu;
         Add(course, ReferenceCourse.KeepACopyMenuItem, "courseKeepACopy", Item.KeepACopyForReference);
+        course.Add(new MenuFlyoutSeparator());
+        // The shelf's groups (#1014, ruling 210): each acts on the group whose own row is selected.
+        Add(course, ReferenceGroupWording.Wording["renameGroupMenuItem"], "courseRenameGroup", Item.RenameGroup);
+        Add(course, ReferenceGroupWording.Wording["removeGroupMenuItem"], "courseRemoveGroup", Item.RemoveGroup);
         course.Add(new MenuFlyoutSeparator());
         Add(course, "Back Up Now", "courseBackUpNow", Item.BackUpNow);
         Add(course, "Restore from Backup…", "courseRestoreFromBackup", Item.RestoreFromBackup);
@@ -478,7 +482,8 @@ public sealed partial class MainWindow
     /// the course's activity, the section window's own buttons and Course
     /// Settings' own Save — so the menu and the button cannot disagree.
     /// </summary>
-    internal SubjectMenuRules.Situation CurrentSituation() => SituationFor(Workspace.Selection);
+    internal SubjectMenuRules.Situation CurrentSituation() =>
+        SituationFor(Sidebar.AHeadingIsHighlighted ? null : Workspace.Selection);   // a heading is no row to act on; the open page stays
 
     /// <summary>
     /// The situation for <paramref name="selection"/> — the selected row, or a
@@ -500,6 +505,9 @@ public sealed partial class MainWindow
         };
         var course = hasFolder && selectedCode is not null ? Workspace.Courses.FirstOrDefault(c => c.Code == selectedCode) : null;
         if (row is Row.Course or Row.Section && course is null) row = Row.None;   // a selection that names nothing here
+        // A group of the shelf (ruling 210), only while its row can be seen.
+        var group = row == Row.ReferenceGroup ? Sidebar.ReferenceGroupOnScreen(selection) : null;
+        if (row == Row.ReferenceGroup && group is null) row = Row.None;
         var backup = row == Row.Backup && selection is SidebarSelection.BackupEntry(var backupId)
             ? Workspace.BackupItems.FirstOrDefault(b => b.Id == backupId) : null;
         var archived = row == Row.Archived && selection is SidebarSelection.ArchivedEntry(var archivedId)
@@ -541,8 +549,11 @@ public sealed partial class MainWindow
             Busy = folder is not null && course is not null && CourseActivity.IsPreviewingOrPublishing(folder, course.Code),
             Copying = copying,
             Deploying = folder is not null && course is not null && CourseActivity.IsBeingDeployed(folder, course.Code),
+            // Rebuild Preview waits for what its own section's Preview waits for (ruling 209.19).
+            SectionDeploying = folder is not null && course is not null && sectionNumber is int deployedIn
+                               && CourseActivity.SectionIsBeingDeployed(folder, course.Code, deployedIn),
             // #1067: a Rename folder of the course or section row's course
-            // greys Get Ready, the links checklist and Copy a Page;
+            // greys Get Ready, the links checklist, Copy a Page and the eight functions (209.18);
             // FolderRenameChanged re-applies the menus when it begins or ends.
             FolderRenameUnderWay = folder is not null && course is not null
                                    && CourseActivity.FolderRenameUnderWayOn(row, folder, course.Code),
@@ -572,6 +583,10 @@ public sealed partial class MainWindow
                                   && DeployedFolderOpening.IsShown(course, shownIn, folder),
             CanGoBack = detail?.CanGoBack == true,
             CanGoForward = detail?.CanGoForward == true,
+            // Asked only with a group selected: GroupHeld reads Obsidian's own list from the disk.
+            GroupKind = ReferenceGroupActions.KindOf(group?.Place),
+            GroupsCannotChange = group is not null && Sidebar.ShelfNow().Refusal is not null,
+            GroupHeld = group?.Place is ReferenceShelf.Place.Made made && !Sidebar.MayRemoveGroup(made.Id),
         };
         return SubjectMenuRules.WhileUndoing(situation, aPartOfTheCourseIsUndone, theSectionIsUndone);
     }

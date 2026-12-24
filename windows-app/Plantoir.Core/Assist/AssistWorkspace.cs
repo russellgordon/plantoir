@@ -1814,6 +1814,11 @@ public sealed partial class AssistWorkspace
                     AppendingFindings(course, section, ran,
                         MultiDestinationDeployRunner.RefusalAnswer(course.Code, section.ToString(), buildRefusal).Message),
                     null);
+            // A folder of the course that could not be opened (#870): title,
+            // reason and advice, in place of all of the sentence below.
+            if (!ran.Succeeded && ran.FolderNotOpened is { } folder)
+                return new AssistResult(false,
+                    AppendingFindings(course, section, ran, folder.Answer(course.Code, section.ToString())), null);
             if (!ran.Succeeded)
                 return new AssistResult(false,
                     // What the build said about the folders belongs HERE most of
@@ -2007,7 +2012,10 @@ public sealed partial class AssistWorkspace
                     "Look it over in Plantoir, and deploy it there when you're happy."), null)
             : new AssistResult(false,
                 AppendingFindings(course, section, build,
-                    "Nothing was changed. " + PreviewDidNotBuildHere(course, section, build)), null);
+                    // A folder that could not be opened says exactly the ruled
+                    // words (#870): nothing goes in front of its title.
+                    (build.FolderNotOpened is null ? "Nothing was changed. " : "")
+                    + PreviewDidNotBuildHere(course, section, build)), null);
     }
 
     /// <summary>
@@ -2034,7 +2042,8 @@ public sealed partial class AssistWorkspace
             build = await _launcher.Run("preview",
                 PreviewCommand.BuildOnlyArguments(_folder, course.Code, section, forADeploy: false, nonInteractive: true,
                                                   reportFile: report.FilePath),
-                _folder, progress, cancellation);
+                // #870: this run prints a deploy's words for a folder it cannot open.
+                _folder, CourseFolderNotOpened.InAPreviewsWords(progress), cancellation);
         }
         catch
         {
@@ -2559,13 +2568,18 @@ public sealed partial class AssistWorkspace
     /// <para>Never <c>wording.whereTheOutputIs</c> and never the raw log:
     /// this is said to a caller that has no window, and a log handed to a
     /// model gets restated line by line in its reply. The mac says the same
-    /// two sentences (#481, its <c>AssistSiteWork</c>). Accepted, as on the
-    /// mac: <c>Explanation</c> can lift a sentence written for a deploy ("…
-    /// then deploy again") into a preview build's answer.</para>
+    /// two sentences (#481, its <c>AssistSiteWork</c>).</para>
+    ///
+    /// <para>A folder of the course that could not be opened (#870) is asked
+    /// for first, and always said in a PREVIEW's words, whatever the build's
+    /// line was for: a rebuild is a <c>--build-only</c> run, which prints a
+    /// deploy's. Accepted, as on the mac, for the other reasons only:
+    /// <c>Explanation</c> can lift a sentence written for a deploy.</para>
     /// </remarks>
     private static string PreviewDidNotBuildHere(Course course, int section, LaunchOutcome build)
     {
         string number = section.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (build.FolderNotOpened is { } folder) return folder.ForAPreview().Answer(course.Code, number);
         return FailureExplainer.Explanation(build.Message) is { } reason
             ? AssistWording.PreviewDidNotBuildBecause(course.Code, number, reason)
             : AssistWording.PreviewDidNotBuildForACallerWithNoWindow(course.Code, number);
@@ -3221,7 +3235,7 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Exception said = StoppedAfterTheBringIn(error, broughtIn);
+            Exception said = StoppedAfterTheBringIn(error, broughtIn, course.Code, sectionNumber);
             if (ReferenceEquals(said, error)) throw;
             throw said;
         }
@@ -3439,25 +3453,27 @@ public sealed partial class AssistWorkspace
     /// the bring-in is put back, and <paramref name="error"/> itself is
     /// answered when everything went back, so "Nothing was changed" is true;
     /// otherwise a <see cref="RolloverStoppedAfterARecordMovedException"/>
-    /// saying what is still moved. Never for a step left part way or stopped
+    /// saying what stopped it, and where each record is now goes to the
+    /// activity record alone (ruling 211.26I). Never for a step left part way or stopped
     /// at a kill: the step's own before names the record where it is, and
     /// recovery settles the step from that.
     /// </summary>
-    private Exception StoppedAfterTheBringIn(Exception error, LegacyRecordsBroughtIn? broughtIn)
+    private Exception StoppedAfterTheBringIn(Exception error, LegacyRecordsBroughtIn? broughtIn, string courseCode, int section)
     {
         if (broughtIn is null || error is UndoStepLeftPartWayException or RolloverStoppedAfterARecordMovedException) return error;
         LegacyRecordsBroughtIn.NotPutBack stillMoved = broughtIn.PutBack();
         if (stillMoved.Records.Count == 0 && stillMoved.UnreadableStillAt is null) return error;
-        string said = ReasonItStopped(error);
+        var moved = new List<string>();
         foreach ((string legacy, string place) in stillMoved.Records)
         {
-            said += " " + (place == broughtIn.Current
+            moved.Add(place == broughtIn.Current
                 ? RolloverStillMovedWording.RecordStillMoved(NameForTeacher(legacy), NameForTeacher(place))
                 : RolloverStillMovedWording.LeftoverStillMoved(NameForTeacher(legacy), NameForTeacher(place)));
         }
         if (stillMoved.UnreadableStillAt is { } aside)
-            said += " " + RolloverStillMovedWording.UnreadableStillMoved(NameForTeacher(broughtIn.Current), NameForTeacher(aside));
-        return new RolloverStoppedAfterARecordMovedException(said, error);
+            moved.Add(RolloverStillMovedWording.UnreadableStillMoved(NameForTeacher(broughtIn.Current), NameForTeacher(aside)));
+        ActivityTrail.Note(ActivityTrail.Event.ActionMetAnError, RolloverStillMovedWording.Line(moved), courseCode, section);
+        return new RolloverStoppedAfterARecordMovedException(ReasonItStopped(error), error);
     }
 
     /// <summary>
@@ -3465,16 +3481,18 @@ public sealed partial class AssistWorkspace
     /// mac's <c>saidWhenTheRolloverStopped</c>): as any action's
     /// (<see cref="RefusalForAStepThatStopped"/>), after the bring-in is put
     /// back; when it could not wholly be, "Nothing else was changed:" and what
-    /// is still moved. When everything is back and what stopped it was the old
+    /// stopped it. When everything is back and what stopped it was the old
     /// website's record of published pages, that sentence whole, with no
-    /// file's name (#958).
+    /// file's name (#958). <paramref name="pages"/> are those it would have
+    /// given a new date, none where no date changes.
     /// </summary>
-    internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, int section, SiteRelease? released)
+    internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, string courseCode, int section, SiteRelease? released,
+                                                          IEnumerable<PlannedDate> pages)
     {
-        Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn);
+        Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn, courseCode, section);
         if (said is RolloverStoppedAfterARecordMovedException moved)
             return new AssistRefusal(RolloverStillMovedWording.NothingElseWasChanged(moved.Message));
-        RollOverLastStep.Record? stoppedAt = RollOverLastStep.RecordThatStopped(said, section);
+        RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
         AssistRefusal refusal = RefusalForAStepThatStopped(said, what, section);
@@ -3501,7 +3519,7 @@ public sealed partial class AssistWorkspace
     internal sealed class OlderRecordNotBroughtInException()
         : IOException(AssistWording.RollOverStoppedAtTheOldWebsite + " " + AssistWording.RollOverMayBeUsingIt);
 
-    /// <summary>A rollover refused after its bring-in, which could not wholly be put back: its message is what is said after "Nothing else was changed:".</summary>
+    /// <summary>A rollover refused after its bring-in, which could not wholly be put back: its message is what stopped it, said after "Nothing else was changed:".</summary>
     internal sealed class RolloverStoppedAfterARecordMovedException(string said, Exception underlying) : IOException(said, underlying);
 
     /// <summary>
@@ -3985,7 +4003,7 @@ public sealed partial class AssistWorkspace
             // B, the director's ruling on its implementation review's I2): no
             // copy, no rollover, said with the start of the year's own words
             // for the same fact. Nothing has been written yet.
-            RollOverLastStep.Record? stoppedAt = isARollover ? RollOverLastStep.RecordThatStopped(error, section) : null;
+            RollOverLastStep.Stop? stoppedAt = isARollover ? RollOverLastStep.WhatStopped(error, section, plan.Changing) : null;
             if (isARollover && LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             if (SpeaksFromTheMenu && isARollover)
@@ -4104,7 +4122,7 @@ public sealed partial class AssistWorkspace
             if (error is UndoStepAnotherChangeException another && !isARollover)
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
             // A rollover puts its bring-in back first (#949 S7b3b).
-            throw RefusalForARolloverThatStopped(error, "the section's class dates", section, released);
+            throw RefusalForARolloverThatStopped(error, "the section's class dates", course.Code, section, released, plan.Changing);
         }
 
         // Onto a new website from the window, today's undo keeps the mac's
@@ -4164,7 +4182,7 @@ public sealed partial class AssistWorkspace
         try { BackUpOnceForThisConversation(course, section); }
         catch (Exception error) when (error is not AssistRefusal)
         {
-            RollOverLastStep.Record? stoppedAt = RollOverLastStep.RecordThatStopped(error, section);
+            RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(error, section, []);
             if (LinksChecklist.TheRecordCouldNotBeUpdated(error, section))
                 throw new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };   // #958: held by another program
             throw new AssistRefusal(AssistWording.StartOfYearNeedsABackup(course.Code)) { RollOverStoppedAt = stoppedAt };
@@ -4857,7 +4875,7 @@ public sealed partial class AssistWorkspace
         foreach (var moving in shifted.Where(c => c.Unit == unit).OrderByDescending(c => c.Day))
         {
             string to = naming.Title(unit, moving.Day + count);
-            renames.Add(new Rename(moving.Title, to, moving.Path, Path.Combine(folder, to + ".md")));
+            renames.Add(new Rename(moving.Title, to, moving.Path, Path.Combine(folder, to + ".md"), moving.Date));
         }
 
         // Dates: the new classes take the first slots, then everything shifted
@@ -4870,7 +4888,7 @@ public sealed partial class AssistWorkspace
             if (moving.Date == to) continue;
 
             string name = moving.Unit == unit ? naming.Title(unit, moving.Day + count) : moving.Title;
-            moves.Add(new DateMove(name, Relative(moving.Path), moving.Date ?? to, to));
+            moves.Add(new DateMove(name, Relative(moving.Path), moving.Date, to));
         }
 
         return new InsertPlan
@@ -4960,7 +4978,7 @@ public sealed partial class AssistWorkspace
         {
             if (page.Day >= firstClear) break;
             string to = naming.Title(1, firstClear);
-            upward.Add(new Rename(page.Title, to, page.Path, Path.Combine(folder, to + ".md")));
+            upward.Add(new Rename(page.Title, to, page.Path, Path.Combine(folder, to + ".md"), page.Date));
             newNames[page.Title] = to;
             firstClear++;
         }
@@ -6311,11 +6329,11 @@ public sealed class AssistRefusal(string message, string? forTheTeacher = null) 
     public string ForTheTeacher { get; } = forTheTeacher ?? message;
 
     /// <summary>
-    /// The record a rollover stopped at with nothing changed (#958), which the
+    /// What a rollover stopped at with nothing changed (#958), which the
     /// menu's sheet names (<see cref="RollOverLastStep.Sentence"/>); null for
     /// any other refusal.
     /// </summary>
-    public RollOverLastStep.Record? RollOverStoppedAt { get; init; }
+    public RollOverLastStep.Stop? RollOverStoppedAt { get; init; }
 
     /// <summary>The facts of a copy that could not be saved before a change (#1043), which the menu's sheet shows; null for any other refusal.</summary>
     public BackupStopped? BackupStopped { get; init; }
@@ -6361,8 +6379,11 @@ public readonly record struct LaunchOutcome(
     LinksChecklistMarker? LinksChecklist = null,
     string? PreflightChangesLine = null,
     IReadOnlyList<string>? HeldStepTrailLines = null,
-    IReadOnlyList<string>? DeployReplacedLines = null)
+    IReadOnlyList<string>? DeployReplacedLines = null,
+    CourseFolderNotOpened? FolderNotOpened = null)
 {
+    // FolderNotOpened: the course's folder the run's build could not open
+    // (#870); null when it opened every one, or failed another way.
     // PreflightChangesLine: the run's one PLANTOIR_PREFLIGHT_CHANGES: line
     // (#899 Win-19), for the caller that named the report file to hand over
     // once the run has ended; null when the build printed none.

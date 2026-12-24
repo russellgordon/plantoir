@@ -59,6 +59,7 @@ public sealed partial class CourseSettingsView : UserControl
         _headings.TakeTheMarkedRowsOf(earlier._headings);
         _myProgress?.Draw();
         if (earlier._chosenSection.Among(Config.SectionNumbers) is { } section) _chosenSection.Choose(section);
+        _chosenSection.HasAskedAsMuchAs(earlier._chosenSection);
         if (earlier._chosenSection.Among(earlier._sectionsListed) == _chosenSection.Among(Config.SectionNumbers))
         {
             foreach (var (field, holds) in earlier._domainEntries) _domainEntries[field] = holds;
@@ -67,11 +68,14 @@ public sealed partial class CourseSettingsView : UserControl
         TakeOverThePlanningTab(earlier);
     }
 
-    public CourseSettingsView(MainWindow window, Course course)
+    /// <param name="section">The section to open on, when the custom domain banner sent the teacher here (ruling 209.4).</param>
+    public CourseSettingsView(MainWindow window, Course course, int? section = null)
     {
         InitializeComponent();
         _window = window;
         _course = course;
+        if (section is { } chosen) _chosenSection.Choose(chosen);
+        _sectionToBringIntoView = section;
         HeaderCode.Text = course.Code;
         ShowTheName();
         ObsidianButton.IsEnabled = FolderActions.ObsidianIsInstalled;
@@ -255,9 +259,9 @@ public sealed partial class CourseSettingsView : UserControl
     private sealed record TypedField(TextBox Box, string Key, Func<string> Get, Action Take, TypedText Shown, DomainBox? Domain = null);
 
     /// <summary>A custom domain's box: what it holds while that is refused, and what it is drawn in (#1154).</summary>
-    private sealed record DomainBox(CustomDomainEntry Holds, RefusedEntry Drawn)
+    private sealed record DomainBox(CustomDomainEntry Holds, RefusedEntry Drawn, Func<string> Setting)
     {
-        internal void Show() => Drawn.Show(Holds.Problem);
+        internal void Show() => Drawn.Show(Holds.Problem(Setting()));
     }
 
     /// <summary>
@@ -316,7 +320,9 @@ public sealed partial class CourseSettingsView : UserControl
             // A field the form drew again took over: its edit goes on there.
             if (!IsTheFieldNow(field, box)) return;
             take();
-            EndTheDomainsEdit(domain);
+            // Another app in front takes the keyboard too, and gives it back:
+            // the address may be half typed, so nothing is marked (#1154).
+            if (!GoesOnBeingTypedIn(box)) EndTheDomainsEdit(domain);
             _autosave.FieldWasLeft(field);
             ShowWhatTheFieldsHold();
         };
@@ -373,6 +379,14 @@ public sealed partial class CourseSettingsView : UserControl
         return false;
     }
 
+    /// <summary>
+    /// Whether a box that lost the keyboard has it again once Plantoir is back
+    /// in front: this window's keyboard is still the box's, or nowhere. A box
+    /// no longer on the page was left.
+    /// </summary>
+    private static bool GoesOnBeingTypedIn(TextBox box) =>
+        box.XamlRoot is { } root && (FocusManager.GetFocusedElement(root) is not { } now || ReferenceEquals(now, box));
+
     private bool IsTheFieldNow(string field, TextBox box) =>
         _typedFields.TryGetValue(field, out TypedField? now) && ReferenceEquals(now.Box, box);
 
@@ -424,7 +438,12 @@ public sealed partial class CourseSettingsView : UserControl
     /// </summary>
     private void PutRight(string key, JObject lastGood)
     {
-        if (!Config.PutRightAtTheEndOfAnEdit(key, lastGood)) return;
+        bool changed = Config.PutRightAtTheEndOfAnEdit(key, lastGood);
+        foreach (TypedField field in _typedFields.Values.ToList())
+        {
+            if (field.Key == key && field.Domain is { } domain) domain.Holds.SettingIsNow(domain.Setting());
+        }
+        if (!changed) return;
         foreach (TypedField field in _typedFields.Values.ToList())
         {
             if (field.Key == key) ShowWhatIsKept(field);
@@ -445,6 +464,7 @@ public sealed partial class CourseSettingsView : UserControl
 
     private static void ShowWhatIsKept(TypedField field)
     {
+        field.Domain?.Show();
         string kept = field.Get();
         if (TypedText.IsTheSame(field.Box.Text, kept)) return;
         field.Shown.Put(kept);
@@ -1614,8 +1634,11 @@ public sealed partial class CourseSettingsView : UserControl
     /// <summary>The section "Settings for" names, kept while the form is drawn again.</summary>
     private readonly ChosenSection _chosenSection = new();
 
-    /// <summary>Advanced stays as the teacher left it when another section is chosen.</summary>
+    /// <summary>Advanced stays as the teacher left it when another section is chosen, but opens by itself for a custom domain that cannot be an address (<see cref="ChosenSection.OpensAdvanced"/>).</summary>
     private bool _showsAdvanced;
+
+    /// <summary>The section whose marked custom domain the banner sent the teacher to, until its box has been brought into view, once (ruling 209.4).</summary>
+    private int? _sectionToBringIntoView;
 
     /// <summary>The sections "Settings for" lists, in its order.</summary>
     private IReadOnlyList<int> _sectionsListed = Array.Empty<int>();
@@ -1691,6 +1714,7 @@ public sealed partial class CourseSettingsView : UserControl
         if (_chosenSection.Among(_sectionsListed) == section) return;
         EndTheSectionsEdits();
         _domainEntries.Clear();   // a refused address goes with its box
+        _sectionToBringIntoView = null;   // the teacher is at work: the page is not scrolled for them
         _chosenSection.Choose(section);
         ShowTheChosenSection();
     }
@@ -1710,6 +1734,24 @@ public sealed partial class CourseSettingsView : UserControl
         }
     }
 
+    /// <summary>
+    /// Advanced was closed: each domain's edit ends as if its box were left, so
+    /// a good one is kept, and what cannot be an address is dropped with
+    /// nothing said (ruling 209.24D). Taken here whether or not the box still
+    /// has the keyboard, since WinUI says it was left later.
+    /// </summary>
+    private void DropWhatIsHalfTypedInTheDomains()
+    {
+        foreach (string name in _sectionFields.ToList())
+        {
+            if (!_typedFields.TryGetValue(name, out TypedField? field) || field.Domain is not { } domain) continue;
+            field.Take();
+            _autosave.FieldWasLeft(name);
+            domain.Holds.Drop();
+            ShowWhatIsKept(field);
+        }
+    }
+
     /// <summary>Names the chosen section, marks its preview and makes its controls, new ones, so that no field carries one section's text to another.</summary>
     private void ShowTheChosenSection()
     {
@@ -1720,6 +1762,7 @@ public sealed partial class CourseSettingsView : UserControl
         if (_settingsFor is not null) _settingsFor.SelectedIndex = _sectionsListed.ToList().IndexOf(section);
         _previews?.MarkChosen(section);
         _sectionArea.Children.Clear();
+        if (_chosenSection.OpensAdvanced(section, Config)) _showsAdvanced = true;
         BuildSectionBlock(_sectionArea, section);
     }
 
@@ -1774,7 +1817,7 @@ public sealed partial class CourseSettingsView : UserControl
 
         BuildFontRows(area, section);
 
-        // Advanced: the custom domain, collapsed by default. One field per
+        // Advanced: the custom domain, closed at first unless one is wrong. One field per
         // destination that can have a domain (never local_folder — a
         // domain is something a browser visits, and a folder is not).
         // Mirrors the mac's SectionSettingsView (row 307).
@@ -1788,9 +1831,14 @@ public sealed partial class CourseSettingsView : UserControl
         };
         AutomationProperties.SetAutomationId(advanced, "sectionAdvanced");
         advanced.Expanding += (_, _) => _showsAdvanced = true;
-        advanced.Collapsed += (_, _) => _showsAdvanced = false;
+        advanced.Collapsed += (_, _) =>
+        {
+            _showsAdvanced = false;
+            DropWhatIsHalfTypedInTheDomains();
+        };
         var domainDestinations = Config.AllDeployDestinations.Where(d => d.Type != "local_folder").ToList();
         var domainArea = new StackPanel { Spacing = 8 };
+        bool bringsTheMarkIntoView = _sectionToBringIntoView == section;
         foreach (var destination in domainDestinations)
         {
             string destinationType = destination.Type;
@@ -1807,7 +1855,7 @@ public sealed partial class CourseSettingsView : UserControl
                 IsSpellCheckEnabled = false,
             };
             string fieldId = $"customDomainField-section{section}-{destinationType}";
-            var domain = new DomainBox(holds, new RefusedEntry(domainBox, fieldId + "-problem"));
+            var domain = new DomainBox(holds, new RefusedEntry(domainBox, fieldId + "-problem"), () => Config.CustomDomain(section, destinationType));
             domain.Show();
             var domainPanel = FormBuilders.LabeledRow(label, domain.Drawn);
             var domainCaption = FormBuilders.ExampleCaption(
@@ -1818,9 +1866,29 @@ public sealed partial class CourseSettingsView : UserControl
             FollowTypedField(domainBox, field, "custom_domains",
                 () => Config.CustomDomain(section, destinationType), v => Config.SetCustomDomain(section, destinationType, v), domain: domain);
             domainArea.Children.Add(domainPanel);
+            if (bringsTheMarkIntoView && holds.IsMarked(Config.CustomDomain(section, destinationType)))
+            {
+                bringsTheMarkIntoView = false;   // the first marked one
+                BringIntoViewOnceLoaded(domainPanel, section);
+            }
         }
         advanced.Content = domainArea;
         area.Children.Add(advanced);
+    }
+
+    /// <summary>
+    /// The banner opened this page: the marked box, with its sentence, comes
+    /// into view as it is loaded, once (ruling 209.4). A form drawn again before
+    /// that asks again; after it, never.
+    /// </summary>
+    private void BringIntoViewOnceLoaded(FrameworkElement marked, int section)
+    {
+        marked.Loaded += (_, _) =>
+        {
+            if (_sectionToBringIntoView != section) return;
+            _sectionToBringIntoView = null;
+            marked.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false });
+        };
     }
 
     private void BuildFontRows(StackPanel area, int section)

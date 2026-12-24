@@ -219,6 +219,77 @@ public class ReferenceNameTakenUiTests
         Assert.True(Becomes(() => IsSelected(app, Old)), "the new copy is not selected on the shelf");
     }
 
+    /// <summary>A real File Explorer window shows a folder of the course being replaced: the dialog comes back and says so, and pressing again once it is closed replaces.</summary>
+    [UiFact]
+    public void AFolderShownInFileExplorerIsSaidAndReplaceGoesThroughOnceItIsClosed()
+    {
+        using var explorer = new FileExplorerWindow();
+        // Shown before Plantoir opens, so Plantoir is the window in front.
+        using var app = new DrivenApp(courses =>
+        {
+            WriteCourses(courses);
+            explorer.Show(Directory.CreateDirectory(Path.Combine(courses, Old, "Shown " + Guid.NewGuid().ToString("N")[..8])).FullName);
+        });
+        try
+        {
+            app.PressRowMenuItem("sidebar-ICS3U", EndToEnd.ReferenceWording["keepACopyMenuItem"]!.ToString());
+            PressKeepACopy(app);
+            Answer(app, "PrimaryButton", "ICS3U 2");
+            Assert.True(Becomes(() => app.FindOrNull("keepACopyProblem", TimeSpan.FromMilliseconds(400))?.Name == ReferenceReplaceWording.FolderIsOpen("ICS3U"), seconds: 60),
+                "the dialog does not say the folder is open: " + app.FindOrNull("keepACopyProblem", TimeSpan.FromMilliseconds(400))?.Name);
+            Assert.Equal(OldPage, TheOldOnesPage(app));
+
+            explorer.Close();
+            PressKeepACopy(app);
+            Answer(app, "PrimaryButton", "ICS3U 2");
+            Assert.True(Becomes(() => PageIs(app, old: false), seconds: 60), "the old course was not replaced once the window was closed");
+        }
+        finally { explorer.Close(); }   // before the app's folder is deleted
+    }
+
+    /// <summary>One File Explorer window of the test's own, found by the folder it shows and closed again; no other window is touched.</summary>
+    private sealed class FileExplorerWindow : IDisposable
+    {
+        private string? _folder;
+
+        public void Show(string folder)
+        {
+            _folder = folder;
+            System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\"")?.Dispose();
+            Assert.True(Becomes(() => IsUp(close: false)), "File Explorer never showed the folder");
+        }
+
+        public void Close()
+        {
+            if (_folder is null) return;
+            Assert.True(Becomes(() => !IsUp(close: true)), "the File Explorer window did not close");
+            _folder = null;
+        }
+
+        public void Dispose() => Close();
+
+        /// <summary>Whether a window shows the folder, by its own name, which no other folder has; asked to close when <paramref name="close"/>.</summary>
+        private bool IsUp(bool close)
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+            dynamic windows = shell.Windows();
+            bool isUp = false;
+            for (int index = windows.Count - 1; index >= 0; index--)
+            {
+                try
+                {
+                    dynamic? window = windows.Item(index);
+                    string address = window is null ? "" : (string?)window.LocationURL ?? "";
+                    if (!Uri.UnescapeDataString(address).EndsWith("/" + Path.GetFileName(_folder), StringComparison.OrdinalIgnoreCase)) continue;
+                    isUp = true;
+                    if (close) window!.Quit();
+                }
+                catch (Exception error) when (error is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }   // a window going as it is read
+            }
+            return isUp;
+        }
+    }
+
     // ---- Import for Reference… ---------------------------------------------------------
 
     /// <summary>The one course's sheet, from the backup's row, and Import pressed.</summary>

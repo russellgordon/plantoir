@@ -556,8 +556,8 @@ final class ReferenceCreationTests: XCTestCase {
             )
             let trouble: ReferenceZipSource.SizeTrouble? = ReferenceZipSource.sizeTrouble(
                 totals,
-                freeWhereOpened: try XCTUnwrap((testCase["freeWhereOpened"] as? NSNumber)?.int64Value),
-                freeWhereCopied: try XCTUnwrap((testCase["freeWhereCopied"] as? NSNumber)?.int64Value),
+                freeWhereOpened: try roomSaid(testCase["freeWhereOpened"]),
+                freeWhereCopied: try roomSaid(testCase["freeWhereCopied"]),
                 sameDisk: try XCTUnwrap(testCase["sameDisk"] as? Bool)
             )
             var said: String?
@@ -573,6 +573,53 @@ final class ReferenceCreationTests: XCTestCase {
             }
             XCTAssertEqual(said, testCase["expect"] as? String, name)
         }
+    }
+
+    /// The contract's free room: null is a disk that will not say.
+    private func roomSaid(_ value: Any?) throws -> Int64? {
+        if value is NSNull {
+            return nil
+        }
+        return try XCTUnwrap((value as? NSNumber)?.int64Value)
+    }
+
+    /// Ruling 209.24O, through the real opening: a drive that will not say
+    /// how much room it has refuses no course, and one that says it has none
+    /// still does.
+    func testADriveThatWillNotSayItsRoomRefusesNoCourse() throws {
+        try prepareWorkingFolder()
+        let zipURL: URL = try ReferenceCreationTests.makeZip(
+            "backupOfALiveCourse", under: rootURL.appendingPathComponent("made")
+        )
+        let openParent: URL = rootURL.appendingPathComponent("opened")
+        try FileManager.default.createDirectory(at: openParent, withIntermediateDirectories: true)
+
+        let unknown: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(
+            zipURL, into: openParent, copyingInto: coursesDirectoryURL, freeSpace: { _ in return nil }
+        )
+        guard case .opened = unknown else {
+            return XCTFail("refused: \(unknown)")
+        }
+        let full: ReferenceZipSource.Outcome = ReferenceZipSource.openNow(
+            zipURL, into: openParent, copyingInto: coursesDirectoryURL, freeSpace: { _ in return 0 }
+        )
+        XCTAssertEqual(full, .refused(ReferenceImportWording.zipNeedsMoreRoom(zip: zipURL.lastPathComponent)))
+    }
+
+    /// The first four rows are what macOS answered for real disks: its own,
+    /// ExFAT, MS-DOS and Mac OS Extended.
+    func testTheRoomADiskSaysItHas() {
+        XCTAssertEqual(
+            ReferenceZipSource.room(forImportantUsage: 29_997_513_146, available: 13_770_665_984, total: 1_995_218_165_760),
+            29_997_513_146
+        )
+        XCTAssertEqual(ReferenceZipSource.room(forImportantUsage: 0, available: 41_791_488, total: 41_811_968), 41_791_488)
+        XCTAssertEqual(ReferenceZipSource.room(forImportantUsage: 0, available: 41_842_688, total: 41_844_736), 41_842_688)
+        XCTAssertEqual(ReferenceZipSource.room(forImportantUsage: 0, available: 40_923_136, total: 41_902_080), 40_923_136)
+        XCTAssertEqual(ReferenceZipSource.room(forImportantUsage: 0, available: 0, total: 41_902_080), 0, "a full disk")
+        XCTAssertNil(ReferenceZipSource.room(forImportantUsage: 0, available: nil, total: nil))
+        XCTAssertNil(ReferenceZipSource.room(forImportantUsage: 0, available: 0, total: 0))
+        XCTAssertNil(ReferenceZipSource.room(forImportantUsage: nil, available: nil, total: nil))
     }
 
     func testEveryZipCase() async throws {

@@ -109,7 +109,8 @@ def build_mac(source: HelpSource, renderer: PageRenderer, out: Path, app_version
     hiutil: str = find_hiutil()
     anchors: List[str] = [CONTENTS_ANCHOR]
     for page in source.pages:
-        anchors.append(page.id)
+        if page.id in renderer.included_ids:
+            anchors.append(page.id)
     assets_dir: Path = source.help_dir / "assets"
     old_pictures: Path = out / "Contents" / "Resources" / "pictures"
 
@@ -124,8 +125,8 @@ def build_mac(source: HelpSource, renderer: PageRenderer, out: Path, app_version
             'HPDBookTitle = "' + BOOK_TITLE + '";\n', encoding="utf-8"
         )
         (language_folder / CONTENTS_FILE).write_text(renderer.contents_html, encoding="utf-8")
-        for page in source.pages:
-            (language_folder / (page.id + ".html")).write_text(renderer.pages_html[page.id], encoding="utf-8")
+        for page_id in anchors[1:]:
+            (language_folder / (page_id + ".html")).write_text(renderer.pages_html[page_id], encoding="utf-8")
         (resources / "assets").mkdir()
         for name in ASSETS_FOR_THE_BOOK:
             shutil.copy2(str(assets_dir / name), str(resources / "assets" / name))

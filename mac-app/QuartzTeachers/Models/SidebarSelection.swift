@@ -1,7 +1,7 @@
 import Foundation
 
-/// What is currently selected in the sidebar: a whole course (settings view)
-/// or one section of a course (preview/deploy view).
+/// What is currently selected in the sidebar: a whole course (settings view),
+/// one section of a course (preview/deploy view), or another kind of row.
 enum SidebarSelection: Hashable {
     case course(String)
     case section(String, Int)
@@ -12,6 +12,9 @@ enum SidebarSelection: Hashable {
     /// Every backup at once, with what they take and a way to delete several
     /// (issue #242).
     case allBackups
+    /// A group on the Reference Courses shelf, by `ReferenceShelfGroup.id`
+    /// (#1014, ruling 210).
+    case referenceGroup(String)
 }
 
 // MARK: - Storage form
@@ -32,6 +35,8 @@ extension SidebarSelection {
             return "backup|\(identifier)"
         case .allBackups:
             return "allBackups"
+        case .referenceGroup(let identifier):
+            return "referenceGroup|\(identifier)"
         }
     }
 
@@ -53,6 +58,8 @@ extension SidebarSelection {
             return .backup(pieces[1])
         case "allBackups" where pieces.count == 1:
             return .allBackups
+        case "referenceGroup" where pieces.count == 2:
+            return .referenceGroup(pieces[1])
         default:
             return nil
         }

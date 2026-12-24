@@ -45,7 +45,9 @@ The example is an ordinary course. Every menu works on it as it does on a course
 
 When you no longer need the example, select it in the sidebar and use {{menu:removeCourse}} to remove it. [Rename or remove a course](page:rename-remove) has the steps.
 
-A removed course is kept as an archive, so it can be brought back. See [Bring back a removed course](page:archive).
+To take the removal back straight away, choose {{menu:editUndo}}. The example is in the sidebar again.
+
+A removed course is also kept as an archive, so it can be brought back later. See [Bring back a removed course](page:archive).
 
 ## If it does not work
 

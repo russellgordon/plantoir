@@ -1146,6 +1146,10 @@ nonisolated enum ActivityTrail {
         /// own oldest ones to the Trash, or could not (#1063). Never a size.
         case backupsMovedForSpace = "backups moved to the Trash for space"
 
+        /// The five newest rule deleted nothing, because Plantoir could not
+        /// tell which older backups are still needed (ruling 209.24N).
+        case olderBackupsKept = "older backups kept"
+
         /// The teacher chose another limit in Settings ▸ Backups (#1063).
         case backupSpaceLimitChosen = "backup space limit chosen in Settings"
 
@@ -1822,6 +1826,14 @@ nonisolated enum ActivityTrail {
         /// section, when the count changes, and whenever a safety count is
         /// above zero. Counts only: never a file's name.
         case siteLeavesOffFilesNoPublishedPageUses = "site leaves off files no published page uses"
+
+        // ---- A folder that could not be opened (#870) ----
+
+        /// A build, for a deploy or a preview, STOPPED because Plantoir could not open one
+        /// of the course's folders, read from the build's
+        /// `PLANTOIR_FOLDER_NOT_OPENED:` line by `CourseFolderNotOpened`. Never the
+        /// folder's name, which is the teacher's.
+        case folderCouldNotBeOpenedForABuild = "folder could not be opened for a build"
     }
 
     // MARK: - Stored properties

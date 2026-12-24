@@ -323,6 +323,20 @@ public sealed class StopQuestionsContractTests : IDisposable
         Assert.Contains("IsRunning = true;\n        IsBetweenPhases = false;", script);
     }
 
+    /// <summary><c>stopQuestions.planWork</c>: only a share asks; a Stop Sharing and a Change Password are put back at once (ruling 209.13).</summary>
+    [Fact]
+    public void OnlyAShareOfUnitPlansAsksBeforeItIsStopped()
+    {
+        var cases = Contract["planWork"]!["cases"]!.AsArray();
+        Assert.Equal(Enum.GetNames<PlanShareChoice>().Length, cases.Count);
+        foreach (var c in cases)
+        {
+            PlanShareChoice choice = Enum.Parse<PlanShareChoice>(c!["choice"]!.ToString(), ignoreCase: true);
+            StopQuestion? expected = c["question"] is null ? null : StopQuestion.Share;
+            Assert.True(expected == StopQuestionWording.ForPlanWork(choice), choice.ToString());
+        }
+    }
+
     [Fact]
     public void ThePanelDecidesEveryStopByOneUnderWayRule_AndTheConsolesStopAsksToo()
     {
@@ -731,7 +745,7 @@ public sealed class StopQuestionsContractTests : IDisposable
         using var own = new SettingsOfItsOwn();
         var settings = own.Settings;
         var heard = new List<StopQuestion>();
-        settings.StopQuestionSettingChanged += question => heard.Add(question);
+        ListeningFromNoThread.Add(() => settings.StopQuestionSettingChanged += question => heard.Add(question));
         var asking = new StopQuestionAsking(StopQuestion.Deploy, settings, note: _ => { });
         asking.PressCancel(taskCanStillBeStopped: true);
         asking.DontAskAgain = true;

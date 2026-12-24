@@ -637,6 +637,9 @@ public static class ActivityTrail
         /// <see cref="Plantoir.Core.Models.SiteFilesReport"/>. Never a file's name.
         /// </summary>
         SiteLeavesOffFilesNoPublishedPageUses,
+
+        /// <summary>A build stopped because Plantoir could not open one of the course's folders (#870, <c>PLANTOIR_FOLDER_NOT_OPENED:</c>). Never the folder's name.</summary>
+        FolderCouldNotBeOpenedForABuild,
         /// <summary>
         /// The end date of the teacher's Cloudflare token the app keeps has
         /// changed (#921, mac #696): the date, or that there is none, and what
@@ -729,6 +732,12 @@ public static class ActivityTrail
         /// own oldest ones to the Recycle Bin, or could not (#1063). Never a size.
         /// </summary>
         BackupsMovedForSpace,
+
+        /// <summary>
+        /// The five newest rule deleted nothing, because Plantoir could not tell
+        /// which older backups are still needed (ruling 209.24N).
+        /// </summary>
+        OlderBackupsKept,
 
         /// <summary>The teacher chose another limit in File ▸ Settings ▸ Backups (#1063).</summary>
         BackupSpaceLimitChosen,
@@ -1232,6 +1241,7 @@ public static class ActivityTrail
         Event.RunCouldNotBeLaunched => "run could not be launched",
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
         Event.SiteLeavesOffFilesNoPublishedPageUses => "site leaves off files no published page uses",
+        Event.FolderCouldNotBeOpenedForABuild => "folder could not be opened for a build",
         Event.CloudflareTokenEndDateLearned => "Cloudflare token end date learned",
         Event.DeployTokenChangedInSettings => "deploy token changed in Settings",
         Event.DeployTokenRemovedInSettings => "deploy token removed in Settings",
@@ -1260,6 +1270,7 @@ public static class ActivityTrail
         Event.PagesCopiedFromAnotherCourse => "pages copied from another course",
         Event.BackupsDeleted => "backups deleted",
         Event.BackupsMovedForSpace => "backups moved to the Trash for space",
+        Event.OlderBackupsKept => "older backups kept",
         Event.BackupSpaceLimitChosen => "backup space limit chosen in Settings",
         Event.ArchiveDeleted => "archive deleted",
         Event.ScheduledPublishNotification => "scheduled publish notification",

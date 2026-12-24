@@ -30,19 +30,17 @@ alt: The sidebar with the Archived group, and a removed course listed in it.
 
 2. Choose {{menu:restoreFromArchive}}, or right-click the row and choose {{control:sidebarArchivedRestoreMenuItem}}.
 
-A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. It is selected in the sidebar, and is no longer listed as archived.
-
-If a course or a section of that name is there already, it moves to {{control:sidebarArchived}} first, and the archived one takes its place. A course kept for reference comes back beside the one that has its name, with a number after its own. To take any of this back, choose Undo from the Edit menu.
+A course goes back into {{control:sidebarCoursesAndClubsGroup}}, and a section goes back into its course. A reference course goes back into {{control:referenceCourses}}. If a reference course there already has its name, both are kept. The restored one takes the next free name. It is selected in the sidebar, and is no longer listed as archived. To take this back, choose {{menu:editUndo}}.
 
 ## Keep an archived course for reference instead
 
-Right-click the archived course and choose {{control:sidebarRowImportForReferenceMenuItem}}. The course goes onto the {{control:referenceCourses}} shelf, where you can read it and copy pages from it. See [Bring in last year's courses](page:import-for-reference).
+Right-click the archived course and choose {{control:sidebarRowImportForReferenceMenuItem}}. The course goes into {{control:referenceCourses}}, where you can read it and copy pages from it. See [Bring in last year's courses](page:import-for-reference).
 
 ## Delete an archive
 
 1. Select the row under {{control:sidebarArchived}}.
 2. Choose {{menu:courseDeleteArchive}}. Nothing is asked: the archive moves to the Trash.
-3. To bring it back, choose Undo from the Edit menu while it is still in the Trash.
+3. To bring it back, choose {{menu:editUndo}} while it is still in the Trash.
 
 On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the archive for good.
 
@@ -50,9 +48,12 @@ On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTra
 
 Restoring a backup also puts something here. The version of the course you had before the restore moves to {{control:sidebarArchived}}. See [Back up a course and restore it](page:backups).
 
-[Rename or remove a course](page:rename-remove) has the steps for removing.
+To go back to that version straight away, choose {{menu:editUndo}}. Later, for a course you teach, restore that version with the steps above. It comes back, and the course in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}.
 
 ## If it does not work
 
-- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first. If a section is selected, its course may be archived too: restore the course first, then the section. If the course is being previewed, deployed or copied, wait for that to finish.
+- **{{menu:restoreFromArchive}} is greyed.** Select a row under {{control:sidebarArchived}} first, or wait until a rename, a preview, a deploy or a copy of that course has finished.
+- **A course you teach has the same code as the archived one.** Restore still works for a course you teach. The archived copy comes back, and the course that was in {{control:sidebarCoursesAndClubsGroup}} moves to {{control:sidebarArchived}}. Nothing is written over.
+- **The archived section's number is in use in its course.** Restore still works. The archived section comes back, and the section that was there moves to {{control:sidebarArchived}}. The two have changed places.
+- **Restore is greyed for an archived section.** Its course is not in {{control:sidebarCoursesAndClubsGroup}}, so there is nothing to put the section into. Restore the course first, then the section.
 - **There is no {{control:sidebarArchived}} group.** Nothing has been archived in this working folder.

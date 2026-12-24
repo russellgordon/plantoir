@@ -161,7 +161,25 @@ nonisolated enum PlanShareStep: String, CaseIterable {
 
 nonisolated extension PlanSharing {
 
+    // MARK: - Stored properties
+
+    /// What a putting back came to (stopPutsBack.outcomes.marker).
+    static let putBackPrefix: String = "PLANTOIR_PLAN_PUT_BACK:"
+
     // MARK: - Functions
+
+    /// Whether a putting back said that a program of the stopped share is
+    /// still in the way (outcomes.causeStillInUse): nothing was asked of
+    /// Cloudflare, so it is not the cause.
+    static func saysItIsStillInUse(in lines: [String]) -> Bool {
+        for line in lines {
+            if let words = PlanShareReport.words(after: putBackPrefix, in: line), words.count == 5,
+               words[2] == "notPutBack", words[4] == "cause:stillInUse" {
+                return true
+            }
+        }
+        return false
+    }
 
     /// unitPlanning.share.barCases with the year's `before`: a stopped share
     /// still to be put back comes before anything the marker says.
@@ -198,7 +216,8 @@ nonisolated extension PlanSharing {
     /// What is said while Plantoir could not put the plans back: the sheet
     /// gives the cause and the advice, the Planning tab only what may be open.
     /// `cloudflareIsTheCause` is false when the website builder could not be
-    /// used, whose own words the sheet then gives.
+    /// used, whose own words the sheet then gives, and when a program of the
+    /// share is still in the way.
     static func notPutBackNotice(
         askedForProtection: Bool, inTheSheet: Bool, cloudflareIsTheCause: Bool = true
     ) -> Notice {

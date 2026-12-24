@@ -10,7 +10,8 @@ public static partial class CourseActivity
     // MARK: - Stored properties
 
     /// <param name="IsPastTakingBack">Whether a quit no longer puts it back; asked outside every gate, from any thread.</param>
-    private sealed record PlanWorkRecord(string FolderPath, string CourseCode, PlanWork Work, Func<bool> IsPastTakingBack);
+    /// <param name="IsALaterTry">Whether Plantoir started it by itself (<see cref="Scripting.PlanShareLaterTries"/>): a quit says nothing of it (ruling 209.11).</param>
+    private sealed record PlanWorkRecord(string FolderPath, string CourseCode, PlanWork Work, Func<bool> IsPastTakingBack, bool IsALaterTry);
 
     private static readonly List<PlanWorkRecord> _planWork = new();
 
@@ -22,9 +23,9 @@ public static partial class CourseActivity
     /// nothing recorded, while another window's run of the same course is under
     /// way: the two would share one record on disk.
     /// </summary>
-    public static IDisposable? BeginPlanWork(string folderPath, string courseCode, PlanWork work, Func<bool> isPastTakingBack)
+    public static IDisposable? BeginPlanWork(string folderPath, string courseCode, PlanWork work, Func<bool> isPastTakingBack, bool isALaterTry = false)
     {
-        var record = new PlanWorkRecord(folderPath, courseCode, work, isPastTakingBack);
+        var record = new PlanWorkRecord(folderPath, courseCode, work, isPastTakingBack, isALaterTry);
         lock (_gate)
         {
             if (_planWork.Any(other => other.CourseCode == courseCode && WorkingFolder.IsTheSame(other.FolderPath, folderPath))) return null;
@@ -38,9 +39,13 @@ public static partial class CourseActivity
         });
     }
 
+    /// <summary>What somebody started: a later try is in <see cref="LaterTries"/> alone.</summary>
     private static List<string> CoursesWith(List<PlanWorkRecord> records, PlanWork work) =>
-        records.Where(record => record.Work == work).Select(record => record.CourseCode).ToList();
+        records.Where(record => record.Work == work && !record.IsALaterTry).Select(record => record.CourseCode).ToList();
+
+    private static List<string> LaterTries(List<PlanWorkRecord> records) =>
+        records.Where(record => record.IsALaterTry).Select(record => record.CourseCode).ToList();
 
     private static List<string> SharesPastTakingBack(List<PlanWorkRecord> records) =>
-        records.Where(record => record.Work == PlanWork.Sharing && record.IsPastTakingBack()).Select(record => record.CourseCode).ToList();
+        records.Where(record => record.Work == PlanWork.Sharing && !record.IsALaterTry && record.IsPastTakingBack()).Select(record => record.CourseCode).ToList();
 }

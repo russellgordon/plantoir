@@ -102,7 +102,7 @@ extension WorkspaceModel {
                 return CourseRemoval(courseCode: course.code, sectionNumber: nil)
             }
             return CourseRemoval(courseCode: course.code, sectionNumber: sectionNumber)
-        case .archived, .backup, .allBackups:
+        case .archived, .backup, .allBackups, .referenceGroup:
             return nil
         }
     }

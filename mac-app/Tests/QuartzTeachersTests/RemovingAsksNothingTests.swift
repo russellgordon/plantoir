@@ -259,6 +259,39 @@ final class RemovingAsksNothingTests: XCTestCase {
         )
     }
 
+    /// A row the course needs has no Remove in its right-click menu, and no
+    /// divider left at its end; its − is grey, and a row it can do without
+    /// has Remove (ruling 209.24K). MUST FAIL with Remove drawn dimmed.
+    func testARowsMenuLeavesOutRemoveForWhatTheCourseNeeds() throws {
+        let course: Course = try CourseSettingsGestureScript.makeCourse(in: root)
+        course.configuration.gradedFolders = ["Tests"]
+        let host: TableHost = try shownForm(for: course)
+        defer { host.close() }
+        let list: NSTableView = try table(titled: sharedFoldersTitle, in: host)
+        host.select(row: 3, in: list)
+        XCTAssertEqual(enabled("removeFrom-" + sharedFoldersTitle, in: host), "0", "− under the list stays grey")
+
+        XCTAssertEqual(try menuTitles(ofRow: 3, in: list, of: host), ["Rename…"], "Tests, the last folder that counts for marks")
+        XCTAssertEqual(try menuTitles(ofRow: 2, in: list, of: host), ["Rename…", "-", "Remove"], "Tasks")
+    }
+
+    /// The titles of the right-click menu of a row, "-" for a divider.
+    func menuTitles(ofRow row: Int, in table: NSTableView, of host: TableHost) throws -> [String] {
+        let rowRect: NSRect = table.rect(ofRow: row)
+        let place: NSPoint = table.convert(NSPoint(x: rowRect.midX, y: rowRect.midY), to: nil)
+        let click: NSEvent = try XCTUnwrap(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: place, modifierFlags: [], timestamp: 0,
+            windowNumber: host.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+        let menu: NSMenu = try XCTUnwrap(table.menu(for: click))
+        menu.update()
+        var titles: [String] = []
+        for item in menu.items {
+            titles.append(item.isSeparatorItem ? "-" : item.title)
+        }
+        return titles
+    }
+
     /// A folder deleted in the Finder since the page was drawn makes another
     /// the last one: the untick does nothing, and the page draws it greyed.
     func testATickThatBecameNeededDoesNothingAndIsDrawnGreyed() throws {

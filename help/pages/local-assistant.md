@@ -85,6 +85,10 @@ Type Undo that. The assistant takes back its last change.
 
 Undo that does what {{menu:editUndo}} does. It takes back the newest change in this working folder, whether you made it from a menu or with the assistant.
 
+To put the change back again, type Redo that. It does what {{menu:editRedo}} does.
+
+You can also choose {{menu:editUndo}} yourself to take back something the assistant did. While the assistant is working on a section, the item is greyed for changes to that section. See [Undo and redo](page:undo).
+
 ## Settings for the assistant
 
 Choose {{menu:settings}} and open the {{control:assistantSettingsPane}} pane. It has three groups.

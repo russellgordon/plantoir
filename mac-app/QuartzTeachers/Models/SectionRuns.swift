@@ -56,6 +56,11 @@ final class SectionDeployRun {
     /// section until quit.
     var endingShown: Int = 0
 
+    /// The latest ending whose folder that could not be opened (#870) a view
+    /// has shown. Apart from `endingShown`: the sheet may have to wait for
+    /// another one, and the teacher may leave the section meanwhile.
+    var folderShownAtEnding: Int = 0
+
     /// When a preview of this section last started in this app, from any
     /// view of it. A view that comes back has a fresh preview runner with no
     /// start time of its own, so without this a finished deploy always won
@@ -99,6 +104,20 @@ final class SectionDeployRun {
             return endings
         }
         return nil
+    }
+
+    /// Says a view has put up the sheet about this ending's folder (#870).
+    func noteFolderNotOpenedShown() {
+        folderShownAtEnding = endings
+    }
+
+    /// The folder this run stopped at because it could not be opened (#870),
+    /// until a view has put its sheet in front of the teacher.
+    func folderNotOpenedToShow() -> CourseFolderNotOpened? {
+        if isBusy || endings == 0 || folderShownAtEnding == endings {
+            return nil
+        }
+        return CourseFolderNotOpened.reading(theEndOf: runner.activeRunner)
     }
 
     /// Whether a view should give its console to this run: always while it

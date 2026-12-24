@@ -87,8 +87,13 @@ final class FolderRenameGreysMenuBarTests: XCTestCase {
             )
         )
         XCTAssertTrue(
-            courseBlock.contains("situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code)"),
+            courseBlock.contains("workspace.putTheHolds(of: course.code, into: &situation)"),
             "the menu bar's situation reads the rename's claim, and a restore's (#899 u7-23): \(courseBlock)"
+        )
+        let model: String = try SectionProblemsTests().readSource("QuartzTeachers/Models/WorkspaceModel.swift")
+        let holds: String = SheetConventionScanTests.functionBody(named: "putTheHolds", in: model)
+        XCTAssertTrue(
+            holds.contains("situation.folderRenameUnderWay = longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)"), holds
         )
     }
 }

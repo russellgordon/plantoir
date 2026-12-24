@@ -1590,6 +1590,56 @@
     "say": "shared-rules#deployTokens.words.checkAgainButton"
    }
   },
+  "deployTokensAddToken": {
+   "label": "Add Token\u2026",
+   "mac": {
+    "say": "shared-rules#deployTokens.words.addButton"
+   },
+   "windows": {
+    "say": "shared-rules#deployTokens.words.addButton"
+   }
+  },
+  "deployTokensTokenRow": {
+   "label": "Token",
+   "mac": {
+    "say": "shared-rules#deployTokens.words.tokenLabel"
+   },
+   "windows": {
+    "say": "shared-rules#deployTokens.words.tokenLabel"
+   }
+  },
+  "deployTokensTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "shared-rules#deployTokens.words.tryAgainButton"
+   },
+   "windows": {
+    "say": "shared-rules#deployTokens.words.tryAgainButton"
+   }
+  },
+  "deployingPartAccountRow": {
+   "label": "Account",
+   "mac": {
+    "say": "shared-rules#deployTokens.accountRow.label"
+   },
+   "windows": {
+    "say": "shared-rules#deployTokens.accountRow.label"
+   }
+  },
+  "folderNotOpenedShowInFinder": {
+   "label": "Show in Finder",
+   "mac": {
+    "say": "shared-rules#folderNotOpened.words.showInFileManager.mac"
+   },
+   "windows": null
+  },
+  "rollOverAddressWord": {
+   "label": "A short word to tell the new website from the old one",
+   "mac": {
+    "say": "assist-wording#wording.menuRollOverWordLabel"
+   },
+   "windows": null
+  },
   "deployTokensCheckAndSave": {
    "label": "Save",
    "mac": {
@@ -1656,13 +1706,6 @@
    },
    "windows": null
   },
-  "connectToCloudflareSheetTitle": {
-   "label": "Connect to Cloudflare",
-   "mac": {
-    "say": "app-rules#credentialRequests.requests[1].title"
-   },
-   "windows": null
-  },
   "connectToCloudflareSheetTokenField": {
    "label": "Cloudflare token",
    "mac": {
@@ -1680,13 +1723,6 @@
    "windows": {
     "say": "app-rules#credentialRequests.requests[1].linkTitle"
    }
-  },
-  "connectToNetlifySheetTitle": {
-   "label": "Connect to Netlify",
-   "mac": {
-    "say": "app-rules#credentialRequests.requests[0].title"
-   },
-   "windows": null
   },
   "connectToNetlifySheetTokenField": {
    "label": "Netlify token",
@@ -2826,6 +2862,48 @@
    },
    "windows": null
   },
+  "sharePlanNotNow": {
+   "label": "Not Now",
+   "mac": {
+    "say": "shared-rules#unitPlanning.share.words.later"
+   },
+   "windows": null
+  },
+  "settingNotChangedPutItBack": {
+   "label": "Put It Back",
+   "mac": {
+    "wording": "ReferenceWording.putItBackButton"
+   },
+   "windows": null
+  },
+  "settingNotChangedNotNow": {
+   "label": "Not Now",
+   "mac": {
+    "wording": "ReferenceWording.notNowButton"
+   },
+   "windows": null
+  },
+  "undoRollOverTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "wording": "UndoNewWebsiteAfterRollOver.tryAgainButton"
+   },
+   "windows": null
+  },
+  "startOfYearRestoreCourse": {
+   "label": "Restore Course",
+   "mac": {
+    "wording": "StartOfYearWording.restoreCourseButton"
+   },
+   "windows": null
+  },
+  "startOfYearLeaveAsItIs": {
+   "label": "Leave As It Is",
+   "mac": {
+    "wording": "StartOfYearWording.leaveAsItIsButton"
+   },
+   "windows": null
+  },
   "specialFoldersDone": {
    "label": "Done",
    "mac": {
@@ -2984,6 +3062,293 @@
    "label": "Add",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/AgentGuidance.swift"
+   },
+   "windows": null
+  },
+  "deployedFolderOpenInBrowser": {
+   "label": "Open in Browser",
+   "mac": {
+    "say": "shared-rules#deployedFolderInBrowser.wording.resultButton"
+   },
+   "windows": null
+  },
+  "deployedFolderStop": {
+   "label": "Stop",
+   "mac": {
+    "say": "shared-rules#deployedFolderInBrowser.wording.stopButton"
+   },
+   "windows": null
+  },
+  "deployedFolderDismiss": {
+   "label": "Dismiss",
+   "mac": {
+    "say": "shared-rules#deployedFolderInBrowser.wording.dismissButton"
+   },
+   "windows": null
+  },
+  "courseSettingsMyProgressPart": {
+   "label": "My progress",
+   "mac": {
+    "say": "shared-rules#courseSettingsWording.myProgressHeader"
+   },
+   "windows": null
+  },
+  "myProgressInclude": {
+   "label": "Include the My progress page",
+   "mac": {
+    "say": "shared-rules#courseSettingsWording.myProgressInclude"
+   },
+   "windows": null
+  },
+  "myProgressHeadings": {
+   "label": "Success criteria headings",
+   "mac": {
+    "say": "shared-rules#courseSettingsWording.myProgressHeadingsLabel"
+   },
+   "windows": null
+  },
+  "pictureEnlargerClose": {
+   "label": "Close",
+   "mac": {
+    "say": "shared-rules#pictureEnlarger.words.close"
+   },
+   "windows": null
+  },
+  "plantoirSettingsBackupsPane": {
+   "label": "Backups",
+   "mac": {
+    "wording": "BackupSpaceWording.paneTitle"
+   },
+   "windows": null
+  },
+  "backupsPaneShowAllBackups": {
+   "label": "Show All Backups…",
+   "mac": {
+    "wording": "BackupSpaceWording.showAllBackupsButton"
+   },
+   "windows": null
+  },
+  "backupsLimitAlertNotNow": {
+   "label": "Not Now",
+   "mac": {
+    "wording": "BackupSpaceWording.notNowButton"
+   },
+   "windows": null
+  },
+  "backupsLimitAlertOpenSettings": {
+   "label": "Open Settings…",
+   "mac": {
+    "wording": "BackupSpaceWording.openSettingsButton"
+   },
+   "windows": null
+  },
+  "plantoirSettingsOtherAssistantsPane": {
+   "label": "Other Assistants",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.paneTitle"
+   },
+   "windows": null
+  },
+  "otherAssistantsSetUp": {
+   "label": "Set Up…",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.setUpButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsDownloadAndSetUp": {
+   "label": "Download and Set Up",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.confirmButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsCancel": {
+   "label": "Cancel",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.cancelButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsStop": {
+   "label": "Stop",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.stopButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.tryAgainButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsShowMeHow": {
+   "label": "Show Me How",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.showMeHowButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsSignIn": {
+   "label": "Sign In…",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.signInButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsSignInAgain": {
+   "label": "Sign In Again…",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.signInAgainButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsCheckAgain": {
+   "label": "Check Again",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.checkAgainButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsRemove": {
+   "label": "Remove…",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.removeButton"
+   },
+   "windows": null
+  },
+  "otherAssistantsRemoveConfirm": {
+   "label": "Remove",
+   "mac": {
+    "say": "app-rules#outsideAgents.setUp.wording.removeConfirmButton"
+   },
+   "windows": null
+  },
+  "rollOverNewAddress": {
+   "label": "A new address",
+   "mac": {
+    "say": "assist-wording#wording.menuRollOverNewWebsite"
+   },
+   "windows": null
+  },
+  "rollOverSameAddress": {
+   "label": "The same address",
+   "mac": {
+    "say": "assist-wording#wording.menuRollOverKeepWebsite"
+   },
+   "windows": null
+  },
+  "rollOverWebsiteRow": {
+   "label": "Website",
+   "mac": {
+    "say": "assist-wording#wording.menuRollOverWebsiteLabel"
+   },
+   "windows": null
+  },
+  "rollOverPublishedPagesRow": {
+   "label": "Published pages",
+   "mac": {
+    "say": "assist-wording#wording.menuRollOverPublishedPagesLabel"
+   },
+   "windows": null
+  },
+  "rollOverScheduledDeployRow": {
+   "label": "Scheduled deploy",
+   "mac": {
+    "say": "assist-wording#wording.menuRollOverScheduledDeployLabel"
+   },
+   "windows": null
+  },
+  "rollOverCustomDomainRow": {
+   "label": "Custom domain",
+   "mac": {
+    "say": "assist-wording#wording.rollOverDomainLabel"
+   },
+   "windows": null
+  },
+  "rollOverDomainKeep": {
+   "label": "Keep it",
+   "mac": {
+    "say": "assist-wording#wording.rollOverDomainKeep"
+   },
+   "windows": null
+  },
+  "rollOverDomainChange": {
+   "label": "Change it",
+   "mac": {
+    "say": "assist-wording#wording.rollOverDomainChange"
+   },
+   "windows": null
+  },
+  "rollOverDomainRemove": {
+   "label": "Remove it",
+   "mac": {
+    "say": "assist-wording#wording.rollOverDomainRemove"
+   },
+   "windows": null
+  },
+  "rollOverBack": {
+   "label": "Back",
+   "mac": {
+    "say": "assist-wording#wording.rollOverDomainBack"
+   },
+   "windows": null
+  },
+  "rollOverTryAgain": {
+   "label": "Try Again",
+   "mac": {
+    "say": "assist-wording#wording.rollOverTryAgainButton"
+   },
+   "windows": null
+  },
+  "rollOverDone": {
+   "label": "Done",
+   "mac": {
+    "say": "assist-wording#wording.rollOverDoneButton"
+   },
+   "windows": null
+  },
+  "undoRollOverKeepWebsite": {
+   "label": "Keep Website",
+   "mac": {
+    "say": "shared-rules#undo.wording.undoRollOverNewWebsiteKeepButton"
+   },
+   "windows": null
+  },
+  "undoRollOverDeleteWebsite": {
+   "label": "Delete Website",
+   "mac": {
+    "say": "shared-rules#undo.wording.undoRollOverNewWebsiteDeleteButton"
+   },
+   "windows": null
+  },
+  "undoDeployOfferDeploy": {
+   "label": "Deploy",
+   "mac": {
+    "say": "shared-rules#undo.deployOffer.deployButton"
+   },
+   "windows": null
+  },
+  "undoDeployOfferCancel": {
+   "label": "Cancel",
+   "mac": {
+    "say": "shared-rules#undo.deployOffer.cancelButton"
+   },
+   "windows": null
+  },
+  "dateNowColumn": {
+   "label": "Date now",
+   "mac": {
+    "say": "assist-wording#wording.menuDateNowColumn"
+   },
+   "windows": null
+  },
+  "newDateColumn": {
+   "label": "New date",
+   "mac": {
+    "say": "assist-wording#wording.menuNewDateColumn"
    },
    "windows": null
   }

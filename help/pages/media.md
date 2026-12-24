@@ -20,8 +20,12 @@ keywords:
 - video file
 - picture not showing
 - file too large
+- enlarge a picture
+- larger
+- zoom
+- file left off the website
 - 25 MB
-description: Put pictures, PDFs and other files in the Media folder, then show or link them from a page.
+description: Put pictures, PDFs and other files in the Media folder, show or link them from a page, and know which files reach the website.
 ---
 Pictures, PDFs and video files of your own go in the course's Media folder. A page then shows a file or links to it. This page gives the steps and the forms to type.
 
@@ -46,23 +50,44 @@ alt: A page in Obsidian showing a picture that is kept in the Media folder, with
 
 The description is for students who cannot see the picture. A width works in the form with a description too, for a picture or a video: `![description|300](Media/name.png)`.
 
-When the page shows a picture smaller than it really is, a student can click it to see it larger.
+## A student can open a picture larger
+
+A page often shows a picture smaller than it really is, such as a screenshot of a whole window. On the class website, a student can open such a picture larger.
+
+- The student clicks the picture. With the keyboard on the picture, Return or Space does the same.
+- The picture opens over the page. A button named {{say:shared-rules#pictureEnlarger.words.close}} sits above it.
+- A click anywhere, or the Escape key, puts the picture away. The page is where the student left it.
+
+There is nothing to turn on, and nothing to type. A picture opens larger only when there is something to gain:
+
+- A picture already shown at its real size, or close to it, does not open.
+- A small icon does not open.
+- A picture that is a link keeps its link.
+- A diagram, a graph, a GeoGebra sketch or a simulation is not a picture, and does not open this way.
+
+A screen reader names the picture by its description, so use the form that carries one.
 
 ## What to know about the Media folder
 
-- **Every file in Media goes to the website.** Keep a file out of Media if students should not have it.
+- **A file goes to the website only when a page students can see uses it.** A page uses a file when it shows the file or links to it. A file that no such page uses stays off the website.
+- **A hidden page's files stay off too.** An answer key linked only from a hidden page is not on the website. It goes there when you publish the page and deploy the section.
+- **Naming a file is not using it.** A page that only mentions a file's name in its text does not send the file.
+- **A preview follows the same rule.** A preview holds the files a deploy would send, and no others.
+- **The rule covers every folder.** A PDF or a picture kept beside a page, outside Media, is treated the same way.
 - **Media is not in the website's sidebar.** Plantoir looks after the folder itself. Students reach a file through the page that shows it or links to it.
 - **Copy the file in.** Do not point a page at a picture on another website, or at a file somewhere else on your {{machine}}. Copy the picture into Media and show it from there.
 - **Do not remove or rename the folder.** If Media goes missing, pictures stop appearing on the website, and the section's {{control:problemsTab}} tab says so. See [The Problems tab](page:problems).
 
 ## Large files
 
-Cloudflare Pages refuses any single file larger than 25 MB. A deploy to Cloudflare Pages that holds such a file is refused, with a sentence that names the file.
+Cloudflare Pages refuses any single file larger than 25 MB. A deploy to Cloudflare Pages that holds such a file is refused, and the section's {{control:problemsTab}} tab names the file.
 
-Make the file smaller, or take it out of Media, and deploy again. A video can go on YouTube instead of in Media: see [Put a video on a page](page:videos).
+Make the file smaller, or take it off the pages that use it, and deploy again. A video can go on YouTube instead of in Media: see [Put a video on a page](page:videos).
 
 ## If it does not work
 
 - **The picture is missing from the preview.** Check that the file is in Media and that the name on the page matches the file's name, with its ending.
 - **The picture shows in the preview but students do not see it.** The section has not been deployed since you added it. See [Deploy a section](page:deploy).
-- **The page itself is missing.** It is not published for that section. See [Show or hide pages for a section](page:publish-pages).
+- **A file is missing from the website, and no page shows it.** Only a file that a page students can see uses is sent. Link to the file from a published page, then deploy the section.
+- **A web page of your own, kept in Media, shows without one of its pictures.** Plantoir sends the files your web page shows or links to. It does not read a program that the web page runs. Link to the picture from the web page itself as well.
+- **The page itself is missing.** It is not published for that section. See [Publish or hide pages for a section](page:publish-pages).

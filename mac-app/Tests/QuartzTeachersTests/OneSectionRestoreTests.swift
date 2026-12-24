@@ -556,6 +556,8 @@ final class OneSectionRestoreTests: XCTestCase {
                 expected.append(marker.path)
             }
         }
+        // The name waiting for the section's next new website (#915).
+        expected.append(RollOverAddressWord.waitingURL(forSection: 2, in: directory).path)
         var listed: [String] = []
         for file in OneSectionRestore.filesOutsideTheSection {
             listed.append(directory.appendingPathComponent(file.path(forSection: 2)).path)

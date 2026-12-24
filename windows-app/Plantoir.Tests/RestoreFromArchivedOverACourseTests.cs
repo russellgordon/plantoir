@@ -413,4 +413,38 @@ public sealed class RestoreFromArchivedOverACourseTests : IDisposable
             if (expected is not null) Assert.Equal(expected == "to" ? after.Zip : step.Ops[1].From, found);
         }
     }
+
+    // MARK: - The window's own part, read as text
+
+    private static string Sidebar() =>
+        File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
+
+    /// <summary>The archived row's Restore is grey for all its pane's is: a section with no course too (ruling 213 number 1).</summary>
+    [Fact]
+    public void TheArchivedRowsMenuGreysRestoreAsItsPaneDoes()
+    {
+        Assert.Matches(@"restoreItem\.IsEnabled = !RenameHolds\(SubjectMenuRules\.Row\.Archived, item\.CourseCode\)\s*&& !RestoreWaits\(item\.CourseCode\)\s*&& !CourseActivity\.ASectionWithoutItsCourse\(item, Workspace\.Courses\)\);", Sidebar());
+    }
+
+    /// <summary>Both restores show the earlier restore's sheet, Try Again its default and Done its other button, and Try Again restores again (ruling 211 number 22).</summary>
+    [Fact]
+    public void AnEarlierRestoresLeftoversHaveASheetWithTryAgainAndDone()
+    {
+        string sidebar = Sidebar();
+        Assert.Matches(@"AskToTryAgainAfterAnEarlierRestore\(item\.CourseCode\)\)\s*await RestoreWholeCourse\(item\);", sidebar);
+        Assert.Matches(@"AskToTryAgainAfterAnEarlierRestore\(item\.CourseCode\)\s*&& !TheFolderMovedUnderThisConfirmation\(askedIn\)\)\s*await RestoreFromTheArchive\(item\);", sidebar);
+        Assert.Matches(@"EarlierRestoreNotTidiedTitle\(courseCode\),\s*RestoreWholeCourseWording\.EarlierRestoreNotTidied\(courseCode\),\s*RestoreWholeCourseWording\.DoneButton\);", sidebar);
+        Assert.Matches(@"PrimaryButtonText = RestoreWholeCourseWording\.TryAgainButton,\s*CloseButtonText = closeButton,\s*DefaultButton = ContentDialogButton\.Primary,", sidebar);
+    }
+
+    /// <summary>What a restore kept is said with Show in File Explorer beside OK, by both restores (ruling 211 number 21).</summary>
+    [Fact]
+    public void WhatARestoreKeptIsSaidWithItsFolders()
+    {
+        string sidebar = Sidebar();
+        Assert.Contains("folders.Add(Path.Combine(workingFolder, keptAt));", sidebar);
+        Assert.Contains("kept, waitForTheSlot: true, setAsideFolders: folders);", sidebar);
+        Assert.Contains("await SayWhatARestoreKept(restored, item.CourseCode, askedIn);", sidebar);
+        Assert.Contains("if (back.Restored is { } restored) await SayWhatARestoreKept(restored, item.CourseCode, askedIn);", sidebar);
+    }
 }

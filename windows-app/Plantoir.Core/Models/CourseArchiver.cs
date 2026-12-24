@@ -211,9 +211,10 @@ public static partial class CourseArchiver
     /// A backup something still needs is passed over (#1145,
     /// <c>backups.pruneHolds</c>), by the question the limit on backup space
     /// asks (<see cref="BackupHolds.HeldPaths"/>), and goes at a later pruning
-    /// once it is free. When that cannot be told, nothing is deleted. The
-    /// process an assistant talks to deletes nothing: it cannot see what the
-    /// app's windows hold. The app deletes for it (<see cref="PruneEveryCourse"/>).
+    /// once it is free. When that cannot be told, nothing is deleted, and the
+    /// trail says so (ruling 209.24N). The process an assistant talks to
+    /// deletes nothing: it cannot see what the app's windows hold.
+    /// The app deletes for it (<see cref="PruneEveryCourse"/>).
     /// </summary>
     /// <param name="now">
     /// The clock the plausibility check measures against. Nothing in the app
@@ -270,32 +271,64 @@ public static partial class CourseArchiver
                                               Plantoir.Core.Undo.UndoJournal? undoJournal)
     {
         if (BackupSpaceKeeper.ServesAnAssistant) return 0;
-        int deleted = 0;
-        lock (BackupHolds.Gate)
+        int? deleted;
+        lock (BackupHolds.Gate) deleted = DeleteThoseNothingHolds(courseCodes, coursesDirectory, now, undoJournal);
+        // Written once the lock is let go: the trail is a file of its own.
+        if (deleted is null) NoteThatItCouldNotTell(coursesDirectory);
+        return deleted ?? 0;
+    }
+
+    /// <summary>
+    /// How many were deleted, or null when a backup is past the five and who
+    /// still needs it cannot be told. Inside <see cref="BackupHolds.Gate"/>.
+    /// </summary>
+    private static int? DeleteThoseNothingHolds(IReadOnlyList<string> courseCodes, string coursesDirectory, DateTime? now,
+                                                Plantoir.Core.Undo.UndoJournal? undoJournal)
+    {
+        List<BackupItem> Leaving(IReadOnlySet<string> notCounting)
         {
-            // #949 S1 (the mac's u7-2): a zip a step on the Undo list names holds
-            // that step's folder: never pruned while the step is on the list, and
-            // not counted among the five.
-            string root = BackupHolds.WorkingFolderOf(coursesDirectory);
-            if (Plantoir.Core.Undo.UndoHeldByZip.ZipsTheListMayNeed(root, undoJournal) is not { } onTheUndoList) return 0;
             var leaving = new List<BackupItem>();
             foreach (string courseCode in courseCodes)
-                leaving.AddRange(PastTheFive(courseCode, coursesDirectory, onTheUndoList, now));
-            if (leaving.Count == 0) return 0;
-            if (BackupHolds.HeldPaths(leaving, coursesDirectory, undoJournal) is not { } held) return 0;
-            BackupSpaceKeeper.Watching.Value?.OnceAskedByTheFives?.Invoke();
-            foreach (BackupItem backup in leaving)
+                leaving.AddRange(PastTheFive(courseCode, coursesDirectory, notCounting, now));
+            return leaving;
+        }
+        // #949 S1 (the mac's u7-2): a zip a step on the Undo list names holds
+        // that step's folder: never pruned while the step is on the list, and
+        // not counted among the five.
+        string root = BackupHolds.WorkingFolderOf(coursesDirectory);
+        if (Plantoir.Core.Undo.UndoHeldByZip.ZipsTheListMayNeed(root, undoJournal) is not { } onTheUndoList)
+            return Leaving(new HashSet<string>()).Count == 0 ? 0 : null;
+        List<BackupItem> pastTheFive = Leaving(onTheUndoList);
+        if (pastTheFive.Count == 0) return 0;
+        if (BackupHolds.HeldPaths(pastTheFive, coursesDirectory, undoJournal) is not { } held) return null;
+        s_couldNotTell.Remove(BackupHolds.Comparable(root));
+        BackupSpaceKeeper.Watching.Value?.OnceAskedByTheFives?.Invoke();
+        int deleted = 0;
+        foreach (BackupItem backup in pastTheFive)
+        {
+            if (held.Contains(BackupHolds.Comparable(backup.FilePath))) continue;
+            try
             {
-                if (held.Contains(BackupHolds.Comparable(backup.FilePath))) continue;
-                try
-                {
-                    File.Delete(backup.FilePath);
-                    deleted++;
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // tried again at the next pruning
+                File.Delete(backup.FilePath);
+                deleted++;
             }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // tried again at the next pruning
         }
         return deleted;
+    }
+
+    /// <summary>The working folders whose <see cref="KeptBecauseItCouldNotTell"/> is written, until it can be told again. Under <see cref="BackupHolds.Gate"/>.</summary>
+    private static readonly HashSet<string> s_couldNotTell = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The trail's line (<c>activityTrail</c>, "older backups kept"; ruling 209.24N).</summary>
+    internal const string KeptBecauseItCouldNotTell = "removed no older backups: Plantoir could not tell which are still needed";
+
+    /// <summary>Once for a working folder until it can be told again: a saved copy prunes twice.</summary>
+    private static void NoteThatItCouldNotTell(string coursesDirectory)
+    {
+        bool isNew;
+        lock (BackupHolds.Gate) isNew = s_couldNotTell.Add(BackupHolds.Comparable(BackupHolds.WorkingFolderOf(coursesDirectory)));
+        if (isNew) ActivityTrail.Note(ActivityTrail.Event.OlderBackupsKept, KeptBecauseItCouldNotTell);
     }
 
     /// <summary>

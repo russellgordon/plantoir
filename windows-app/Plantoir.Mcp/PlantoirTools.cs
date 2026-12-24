@@ -727,7 +727,9 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             // cannot be taken back, from the menu or the assistant's card.
             string forTheModel = plan.Describe();
             string card = plan.Describe(noun);
-            return Proposing(forTheModel, card);
+            var proposal = Proposing(forTheModel, card);
+            // The menu's dialog reads rows (#1151); an assistant's card keeps its sentences.
+            return workspace.SpeaksFromTheMenu ? WithEveryChange(proposal, plan.Tabulate(noun), []) : proposal;
         });
 
     [McpServerTool(Name = "make_room_for_classes", Title = "Make room for classes",
@@ -1578,8 +1580,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         {
             // The teacher's copy in the course's noun when it differs (#1027); the model's is the message.
             var answer = Refusing(refusal);
-            if (workspace.SpeaksFromTheMenu && refusal.RollOverStoppedAt is { } record)
-                (answer.Meta ??= new JsonObject())[AssistToolAnswer.RollOverStoppedAtKey] = RollOverLastStep.Spelled(record);
+            if (workspace.SpeaksFromTheMenu && refusal.RollOverStoppedAt is { } stop)
+                (answer.Meta ??= new JsonObject())[AssistToolAnswer.RollOverStoppedAtKey] = RollOverLastStep.ToJson(stop);
             return answer;
         }
         catch (Plantoir.Core.Models.OutsideWorkspaceException refusal) { return Answering(refusal.Message); }
@@ -1691,13 +1693,13 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                + AssistWording.RolloverUntilAWordIsChosen;
     }
 
-    /// <summary>The word given is one an earlier website of the section has.</summary>
+    /// <summary>The word given is one an earlier website of the section has (ruling 211.6).</summary>
     private static string RefusingAUsedWord(RollOverAddressWord.Question question)
     {
         string example = RollOverAddressWord.Example(question.Records, question.Stem);
         return AssistWording.MenuRollOverWordUsed + "\n\n"
-               + $"Say \u201c{AssistWording.RolloverSayToStartANewWebsite}, {example}\u201d.\n\n"
-               + AssistWording.RolloverWebsiteNotDecided;
+               + AssistWording.RolloverSayTheWord(example) + "\n\n"
+               + AssistWording.RolloverUntilAWordIsChosen;
     }
 
     private static bool WouldStartANewWebsite(string website) =>
@@ -1872,7 +1874,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
             }
             ActivityTrail.Note(
                 ActivityTrail.Event.SectionKeptItsWebsite,
-                "kept last year's website when rolling the section over",
+                RollOverLastStep.TrailWords.KeptTheWebsite,
                 course.Code, sectionNumber);
             return AssistWording.RolloverKeptTheSameWebsite;
         }
@@ -1963,7 +1965,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
         if (string.Equals(website, "same", StringComparison.OrdinalIgnoreCase))
         {
             string said = AssistWording.RolloverKeptTheSameWebsite;
-            string line = "kept last year's website when rolling the section over";
+            string line = RollOverLastStep.TrailWords.KeptTheWebsite;
             if (RollOverFromTheMenu.DeploysOnlyToAFolder(course))
             {
                 said = AssistWording.RolloverDeploysToAFolderFromTheMenu;
@@ -2028,7 +2030,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
     {
         string line = "rolled the section over onto a new website — it had not been deployed anywhere yet";
         if (released.ReleasedAnything)
-            line = "rolled the section over onto a new website — last year's details kept at " + string.Join(", ", released.KeptFiles);
+            line = RollOverLastStep.TrailWords.StartedANewWebsite(released.KeptFiles);
         else if (saysTheMenusWords)
             line = "rolled the section over onto a new website — it was not on a website at the moment";
         if (newWebsite.Word is not null) line += "; a short word in its address";

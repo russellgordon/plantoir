@@ -249,7 +249,7 @@ public static class UndoNewWebsiteAfterRollOver
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             trail(new UndoTrailLine(ActivityTrail.Event.ActionMetAnError, course, section,
-                ActivityTrail.ActionMetAnErrorWords("Undo", "putting last year's website record back", website.Destination,
+                ActivityTrail.ActionMetAnErrorWords("Undo", RollOverLastStep.TrailWords.PuttingTheRecordBack, website.Destination,
                     ActivityTrail.ErrorKind(error), "The next deploy of this section starts from the record in its place.")));
         }
         return (Answer.Deleted, null);

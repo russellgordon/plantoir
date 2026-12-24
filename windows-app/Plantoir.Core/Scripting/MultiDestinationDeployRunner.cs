@@ -253,7 +253,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// thread later (#1016).
     /// </summary>
     public bool CanStillBeStopped =>
-        IsRunning && !WasCancelled
+        IsRunning && !WasCancelled && !_isRecordingItsStep
         && (CurrentLeg is { Runner.IsUnderWay: true }
             || CurrentLeg is { IsFinished: false, Runner.StartedAt: null }
             || CurrentLegIndex < Legs.Count - 1);
@@ -338,6 +338,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         StartedAt = DateTime.UtcNow;
         WasCancelled = false;
         WasStoppedByUser = false;
+        _isRecordingItsStep = false;
         Notify(nameof(IsRunning));
 
         // The fingerprint for the " — Edited" marker is taken NOW, before
@@ -496,7 +497,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
             // the run would read as going on for as long as the app runs.
             try
             {
-                RecordTheDeploysStep(course, sectionNumber, publishedFingerprint, workingDirectory, fragmentsBefore, reports);
+                // No leg is left to stop, a failed build's later legs
+                // included: a cancel now would rename an ending already come.
+                _isRecordingItsStep = true;
+                await RecordTheDeploysStep(course, sectionNumber, publishedFingerprint, workingDirectory, fragmentsBefore, reports);
             }
             finally
             {
@@ -527,6 +531,9 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// </summary>
     internal Undo.UndoLists? UndoListsOfATest { get; set; }
 
+    /// <summary>The legs are over and the deploy's step is being made (#1148): nothing is left to stop. Read and set on the caller's thread.</summary>
+    private bool _isRecordingItsStep;
+
     /// <summary>
     /// After the last leg (#1071 D2a, the mac's <c>recordTheDeploysStep</c>):
     /// the deploy as ONE <c>deploySection</c> step on the list of the
@@ -534,8 +541,16 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// window's loop calls too (<see cref="Undo.UndoDeployRecord.RecordTheDeploysStep"/>).
     /// The list's lock is taken only here, after the uploads. When no step is
     /// made, or the door changed nothing, the stamp is written as before.
+    ///
+    /// <para>Made on a worker (#1148): it lists the folder a deploy replaced,
+    /// reads the fragments and waits for the list's lock, and a large folder
+    /// kept the window from answering meanwhile. What it needs from the legs is
+    /// gathered first, on the caller's thread, and what it says is shown there
+    /// afterwards. The run goes on (<see cref="IsRunning"/>, and with it the
+    /// publish claim) until it is made, so no second deploy comes between.
+    /// <paramref name="course"/> is the run's own copy.</para>
     /// </summary>
-    private void RecordTheDeploysStep(Course course, int sectionNumber, string? fingerprint, string workingFolder,
+    private async Task RecordTheDeploysStep(Course course, int sectionNumber, string? fingerprint, string workingFolder,
                                       IReadOnlySet<string> fragmentsBefore, DeployReports reports)
     {
         (PreviewReportStep.Report? heldReport, IReadOnlyList<string> heldTrailLines, int reportingLeg) = reports.TakeTheNewest();
@@ -551,9 +566,13 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
         }
         var step = new Undo.UndoActionStep(new Undo.UndoStepMaker("sheet", Undo.UndoDeployOffer.DeployActionKey),
                                            workingFolder, course.Code, sectionNumber, lists: UndoListsOfATest);
-        Undo.UndoDeployStepAnswer answer = Undo.UndoDeployRecord.RecordTheDeploysStep(
-            step, course.Code, course.DirectoryPath, sectionNumber, legs, fragmentsBefore, fingerprint,
-            heldReport, course, out bool reportLanded);
+        (Undo.UndoDeployStepAnswer answer, bool reportLanded) = await Task.Run(() =>
+        {
+            Undo.UndoDeployStepAnswer made = Undo.UndoDeployRecord.RecordTheDeploysStep(
+                step, course.Code, course.DirectoryPath, sectionNumber, legs, fragmentsBefore, fingerprint,
+                heldReport, course, out bool landed);
+            return (made, landed);
+        });
         if (reportLanded) ShowWhatTheBuildFound(heldReport!, heldTrailLines, reportingLeg);
         switch (answer)
         {
@@ -696,6 +715,10 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     {
         if (firstLeg is not { BuildFailed: true }) return null;
         if (firstLeg.RefusedWhileItsSectionDeploys is { } refusal) return RefusalAnswer(course, section, refusal);
+        // A folder of the course that could not be opened is said as itself,
+        // with what to do about it (#870).
+        if (Plantoir.Core.Models.CourseFolderNotOpened.Reading(firstLeg.Runner) is { } folder)
+            return new AssistResult(false, folder.Answer(course, section), null);
         return new AssistResult(false, AssistWording.CouldNotBuildBeforeDeploying(course, section), null);
     }
 

@@ -58,9 +58,13 @@ Preview the section and open the page. If a preview is already running, choose {
 
 Python needs nothing more. Swift programs are made ready when the website is made, so Swift asks more of your {{machine}}:
 
-- The first time you preview a section whose pages hold Swift blocks, Plantoir downloads what it needs to make Swift programs. The download is about 1.3 GB and takes a few minutes. It needs an internet connection and about 6 GB of free space.
+- The first time you preview a section whose pages hold Swift blocks, Plantoir downloads what it needs to make Swift programs. The download is large and takes a few minutes. It needs an internet connection and free space on this {{machine}}.
 - This happens once. If you never write a Swift block, nothing is downloaded.
 - Without a connection that first time, the rest of the website is made as usual and the Swift blocks are not ready. Preview again once you are online.
+
+{{mac}}
+On a Mac the download is about 1.3 GB, and it needs about 6 GB of free space.
+{{/mac}}
 
 ## What students see
 
@@ -97,6 +101,6 @@ If you later change the program on your page, a student who had changed it sees 
 
 ## If it does not work
 
-- **A block shows as plain text on the website.** Check that the page's settings carry `codeRunner: true`, and that the block's first line ends with `run`.
+- **A block shows as plain text on the website.** Check that the page's settings carry `codeRunner: true`, and that the block's first line has the word `run` after the language.
 - **A Swift block is not ready.** The section's {{control:problemsTab}} tab names it. The preview still opens. See [The Problems tab](page:problems).
 - **The page says the language runs only when the page is opened from its web address.** The website was opened as a file on a computer. This can happen with a website deployed to a folder. See [Deploy to a folder for your school's web space](page:folder-deploy).

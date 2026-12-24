@@ -178,7 +178,7 @@ final class SectionVerbSheetModel: Identifiable {
 
     /// The record that stopped a rollover, with nothing changed (#958): the
     /// sheet then offers Try Again.
-    var rollOverStoppedAt: RollOverLastStep.Record?
+    var rollOverStoppedAt: RollOverLastStep.Stop?
 
     /// The plan twin of `pendingCall`, kept for Try Again.
     var planningCall: AssistToolCall?
@@ -676,6 +676,15 @@ struct SectionVerbSheet: View {
     /// (#621): what it was before it could be resized.
     static let width: CGFloat = 560
 
+    /// Make Room's, at every stage (#1151): at 560 its table's four columns
+    /// cut "new, and unpublished until you write it" at about half.
+    static let makeRoomWidth: CGFloat = 640
+
+    /// The width this sheet opens with.
+    var openingWidth: CGFloat {
+        return model.kind == .makeRoom ? SectionVerbSheet.makeRoomWidth : SectionVerbSheet.width
+    }
+
     /// How many rows the picker and the later-classes list show before the
     /// table scrolls inside itself (#608): twelve, as the plan that follows
     /// shows, so the two steps of one flow are the same height — 318 pt,
@@ -839,11 +848,11 @@ struct SectionVerbSheet: View {
             }
             .padding([.horizontal, .bottom], 20)
             .sheetTitle(sheetTitle)
-            // 560 wide and its content's height to open with, which is also
+            // 560 wide (Make Room 640) and its content's height to open with, which is also
             // the smallest the sheet can be made; no largest (#621). A table
             // takes the height added (`flexibleTableHeight`), its Page column
             // the width.
-            .frame(minWidth: SectionVerbSheet.width, idealWidth: SectionVerbSheet.width, maxWidth: .infinity)
+            .frame(minWidth: openingWidth, idealWidth: openingWidth, maxWidth: .infinity)
             // Grown to every stage's minimum, and fitted to the answer once
             // there is one (#654): the plan's height is the plan's alone.
             .background(SheetGrowsToItsMinimum(fitsItsContent: model.stage == .finished).accessibilityHidden(true))

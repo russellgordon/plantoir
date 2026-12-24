@@ -911,6 +911,8 @@ public class WindowMemoryCodecTests
     [InlineData("course|ICS3U", "course", "ICS3U", 0, "")]
     [InlineData("section|MCV4U|3", "section", "MCV4U", 3, "")]
     [InlineData("archived|abc-123", "archived", "", 0, "abc-123")]
+    [InlineData("referenceGroup|made-g-1", "referenceGroup", "", 0, "made-g-1")]
+    [InlineData("referenceGroup|year-2025", "referenceGroup", "", 0, "year-2025")]
     public void SelectionsRoundTrip(string stored, string kind, string code, int section, string id)
     {
         var decoded = WindowMemoryCodec.ParseSelection(stored)!;
@@ -926,6 +928,7 @@ public class WindowMemoryCodecTests
         Assert.Equal("course|ICS3U", WindowMemoryCodec.EncodeCourse("ICS3U"));
         Assert.Equal("section|MCV4U|3", WindowMemoryCodec.EncodeSection("MCV4U", 3));
         Assert.Equal("archived|x", WindowMemoryCodec.EncodeArchived("x"));
+        Assert.Equal("referenceGroup|other", WindowMemoryCodec.EncodeReferenceGroup("other"));
     }
 
     [Theory]
@@ -933,6 +936,7 @@ public class WindowMemoryCodecTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("course|")]
+    [InlineData("referenceGroup|")]
     [InlineData("section|ICS3U|zero")]
     [InlineData("section|ICS3U|0")]
     [InlineData("bookmark|whatever")]

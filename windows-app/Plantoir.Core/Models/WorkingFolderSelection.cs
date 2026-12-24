@@ -18,6 +18,8 @@ public abstract record SidebarSelection
     public sealed record SectionItem(string Code, int Number) : SidebarSelection;
     public sealed record ArchivedEntry(string Id) : SidebarSelection;
     public sealed record BackupEntry(string Id) : SidebarSelection;
+    /// <summary>A group's own row on the Reference Courses shelf (ruling 210), by <see cref="ReferenceGroupActions.SelectionId"/>.</summary>
+    public sealed record ReferenceGroup(string Id) : SidebarSelection;
 
     /// <summary>The stored string form for per-window restore (row 99).</summary>
     public string Serialized => this switch
@@ -26,6 +28,7 @@ public abstract record SidebarSelection
         SectionItem(var code, var number) => WindowMemoryCodec.EncodeSection(code, number),
         ArchivedEntry(var id) => WindowMemoryCodec.EncodeArchived(id),
         BackupEntry(var id) => WindowMemoryCodec.EncodeBackup(id),
+        ReferenceGroup(var id) => WindowMemoryCodec.EncodeReferenceGroup(id),
         _ => "",
     };
 
@@ -37,6 +40,7 @@ public abstract record SidebarSelection
             { Kind: "section" } d => new SectionItem(d.Code, d.Section),
             { Kind: "archived" } d => new ArchivedEntry(d.Id),
             { Kind: "backup" } d => new BackupEntry(d.Id),
+            { Kind: "referenceGroup" } d => new ReferenceGroup(d.Id),
             _ => null,
         };
 }

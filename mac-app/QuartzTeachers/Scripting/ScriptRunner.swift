@@ -238,6 +238,10 @@ class ScriptRunner {
     /// How far this run's share, or its putting back, has got (#992).
     var planShareSteps: [PlanShareStep] = []
 
+    /// Whether this run said that a program of a stopped share is still in
+    /// the way of putting it back (#992).
+    var planShareIsStillInUse: Bool = false
+
     /// Every `PLANTOIR_DEPLOY_REPLACED:` line this run printed (#1071 D1),
     /// whole and trimmed, in order: what a deploy leg replaced, read by
     /// `MultiDestinationDeployRunner` to record the deploy's step (D3a).
@@ -919,6 +923,10 @@ class ScriptRunner {
     /// 8,000-character window by the time anybody asks.
     private(set) var healthFindings: [SiteHealthFinding] = []
 
+    /// The folder this run's build could not open (#870), kept as its line
+    /// arrives because the console leaves every machine line out.
+    private(set) var folderNotOpened: CourseFolderNotOpened?
+
     /// The build's word that it has written (or removed) the links checklist
     /// offer (#379), collected as it arrives for the reason `healthFindings`
     /// is. The window acts on THIS, never on the #333 finding alone: the
@@ -1014,6 +1022,7 @@ class ScriptRunner {
             return
         }
         healthFindings = []
+        folderNotOpened = nil
         linksChecklistMarkers = []
         problemsMarkers = []
         announcedPreviewAddress = nil
@@ -1025,6 +1034,7 @@ class ScriptRunner {
         planPasswordSaved = nil
         planStillOpenNotice = nil
         planShareSteps = []
+        planShareIsStillInUse = false
         deployReplacedLines = []
         hasHandedPreflightReport = false
         heldStepTrailLines = []
@@ -1093,6 +1103,11 @@ class ScriptRunner {
         // Which course files this build's site leaves off, and anything the
         // check after the build put back or took out (#901).
         SiteFilesReport.noteOnTheTrail(from: text)
+        // A folder this run's build could not open, so it stopped (#870).
+        if let found = CourseFolderNotOpened.reading(text) {
+            folderNotOpened = found
+        }
+        CourseFolderNotOpened.noteOnTheTrail(from: text)
         // A How I Teach page the course had listed for the website, kept off
         // it by this build (#209).
         HowITeachKeptOffReport.noteOnTheTrail(from: text)
@@ -1256,6 +1271,9 @@ class ScriptRunner {
             planStillOpenNotice = PlanSharing.sheetNotice(courseDirectory: course, year: planShareYear)
         }
         planShareSteps.append(contentsOf: PlanShareStep.steps(in: completeLines))
+        if PlanSharing.saysItIsStillInUse(in: completeLines) {
+            planShareIsStillInUse = true
+        }
         for line in completeLines {
             let trimmed: String = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.hasPrefix(UndoDeployRecord.markerPrefix + " ") {

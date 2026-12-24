@@ -43,7 +43,7 @@ An outside assistant is a separate program, made by another company. You sign in
 
 Plantoir can open that program in your working folder, on one of your courses, with what it needs to know about the course. You then type to the assistant in its own window.
 
-- Plantoir installs an outside assistant only when you ask it to. You can also install one yourself. To have Plantoir do it, choose {{menu:reviseWithSetUpAnAssistant}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
+- Plantoir installs an outside assistant only when you ask it to. You can also install one yourself.
 - Plantoir never signs in for you. Signing in is done in the assistant's own window, with its maker.
 - When Plantoir opens an assistant on a course, it does not check whether you are signed in, or what kind of account you have.
 - What an outside assistant reads is sent to its maker's service.
@@ -52,7 +52,11 @@ Plantoir can open that program in your working folder, on one of your courses, w
 
 Plantoir works with three, and names them as its menus do: Claude, Codex and GitHub Copilot. Each is a program that runs in a terminal window: Claude Code, Codex, and GitHub Copilot's command-line tool.
 
-Plantoir looks for each program on this {{machine}} and finds it where its installer put it. An assistant that is not installed is still listed in the menu bar's Revise With menus and on a section's {{control:problemsTab}} tab, dimmed. It is left out of the menu that opens when you right-click a row, and of the {{control:courseDetailPlanningTab}} tab. The Revise With menus are always there, and always end with an item that opens the settings for setting an assistant up.
+Plantoir looks for each program on this {{machine}} and finds it where its installer put it. An assistant that is not installed is still listed in the menu bar's Revise With menus and on a section's {{control:problemsTab}} tab, greyed. It is left out of the menu that opens when you right-click a row, and of the {{control:courseDetailPlanningTab}} tab. The Revise With menus are always there.
+
+{{mac}}
+Each Revise With menu ends with an item that opens the settings where Plantoir sets an assistant up: {{menu:reviseWithSetUpAnAssistant}}. See [Set up an assistant's command-line tool](page:set-up-assistant).
+{{/mac}}
 
 ## Where each appears
 
@@ -79,13 +83,22 @@ You can tell the assistant not to ask again. If you have told your assistant it 
 
 Plantoir saves a backup of a course before the first change an assistant makes through Plantoir in a session. A page file the assistant changes itself is not backed up first. See [Back up a course and restore it](page:backups).
 
+## Taking back what an assistant changed
+
+{{menu:editUndo}} does not take back what an outside assistant changed. Ask the assistant, in its own window, to undo its last change. For anything older, restore the backup Plantoir saved. See [Back up a course and restore it](page:backups).
+
+The assistant that runs on this {{machine}} is different. What it changes can be taken back with {{menu:editUndo}}. See [Undo and redo](page:undo).
+
 ## The assistant that runs on this {{machine}}
 
 Plantoir also has an assistant of its own, which runs on this {{machine}}. Nothing you have written is sent anywhere by it. It is not an outside assistant. See [The local assistant](page:local-assistant).
 
 ## Read next
 
+- [Set up an assistant's command-line tool](page:set-up-assistant): have Plantoir download one, and sign in to it.
 - [Revise a course with Claude Code, Codex or GitHub Copilot](page:revise-with): open an assistant on a course, and what the course cannot do meanwhile.
+- [Make a handout with an assistant](page:handouts-with-assistant)
+- [Write a unit test](page:test-authoring)
 - [Fix a problem with Claude Code, Codex or GitHub Copilot](page:fix-with)
 - [Plan a unit](page:plan-a-unit)
 - [Use GitHub Copilot with Plantoir](page:copilot): what is particular to GitHub Copilot.

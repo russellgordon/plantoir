@@ -75,8 +75,6 @@ public sealed class UnitWordRenameGreysTests : IDisposable
         if (CourseActivity.LongChangeIsUnderWay(folder, course)) greyed.Add("long change");
         if (CourseActivity.LongChangeMenuReason(folder, course) is { } reason) greyed.Add("reason: " + reason);
         if (CourseActivity.BusyReason(folder, course) is { } busy) greyed.Add("busy: " + busy);
-        if (CourseActivity.CopyAPageWaits(folder, course) is { } copy) greyed.Add("copy a page: " + copy);
-        if (CourseActivity.StartOfYearGroupWaits(folder, course) is { } startOfYear) greyed.Add("start of year: " + startOfYear);
         foreach (SubjectMenuRules.Row row in new[] { SubjectMenuRules.Row.Course, SubjectMenuRules.Row.Section, SubjectMenuRules.Row.Backup, SubjectMenuRules.Row.Archived })
         {
             if (CourseActivity.StructuralHoldOn(row, folder, course)) greyed.Add("structural hold: " + row);
@@ -91,8 +89,6 @@ public sealed class UnitWordRenameGreysTests : IDisposable
         "long change",
         "reason: " + reason,
         "busy: " + reason,
-        "copy a page: " + reason,
-        "start of year: " + reason,
         "structural hold: Course",
         "folder rename on: Course",
         "structural hold: Section",

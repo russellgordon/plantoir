@@ -78,9 +78,10 @@ class RealRepositoryTests(unittest.TestCase):
     def test_the_real_outline_has_its_counts(self) -> None:
         ids, assistant_ids, assistant_sections = outline_ids()
         # 102 since #750's hold took out the marking and report-comments pages (they return with the skills:
-        # contracts/shared-rules.json -> printablePages.agentGuidance.held.helpPages).
-        self.assertEqual(len(ids), 102)
-        self.assertEqual(len(set(ids)), 102)
+        # contracts/shared-rules.json -> printablePages.agentGuidance.held.helpPages); 105 since undo, roll-over
+        # and right-click-menus came in for v2.0.0 (2026-12-24).
+        self.assertEqual(len(ids), 105)
+        self.assertEqual(len(set(ids)), 105)
         self.assertEqual(len(assistant_ids), 12)
         self.assertEqual(len(assistant_sections), 1)
 
@@ -89,7 +90,7 @@ class RealRepositoryTests(unittest.TestCase):
         book = Path(self.temporary) / "Plantoir.help"
         code, output = run_build(["--mac", str(book), "--app-version", "2.0.0"])
         self.assertEqual(code, 0, output)
-        self.assertIn("Plantoir.help: 102 pages, ", output)
+        self.assertIn("Plantoir.help: 105 pages, ", output)
         ids, _assistant_ids, _sections = outline_ids()
         anchors = json.loads((book / "Contents" / "Resources" / "anchors.json").read_text(encoding="utf-8"))
         self.assertEqual(anchors, ids)
@@ -254,7 +255,7 @@ class RealRepositoryTests(unittest.TestCase):
         )
         code, output = run_build(["--check", "--help-dir", str(copy), "--repo", str(REPO)])
         self.assertEqual(code, 0, output)
-        self.assertIn("Help: 90 pages written, ", output)
+        self.assertIn("Help: 98 pages written, ", output)
 
     def test_the_real_web_copy_is_not_ready_to_go_live(self) -> None:
         # RETIRED AT THE CUT: true until every page is written and every picture taken (CF);

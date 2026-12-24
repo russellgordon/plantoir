@@ -1673,7 +1673,7 @@ look, so AppKit draws its hover and pressed states, and Tab reaches it with
 keyboard navigation on; neither was measured in a unit test, which cannot
 hover or open a menu. `FactsQuestionTests` measures that the button is drawn
 inside the heading and enabled, and pins that both doors draw one list. A
-row's own group menu (Rename Group…, Remove Group) and Move to Group stay on
+row's own group menu (Rename Group…, Remove Group) and Move to Group are on
 the rows and in the Course menu: the heading's button is the door for the
 shelf as a whole.
 
@@ -1818,16 +1818,19 @@ share past its point of no return, are left to the next opening.
 `PlanShareLaterTries` makes the later tries, in `PlanShareWatcher`'s rounds and
 before each look. When a try ends or a look clears a notice, the share bar has the
 open sheet read its files again (`PlanShareRunner.lookAgain`), and it closes once
-nothing is left to tell. A try after a failed one is on the trail only if it succeeds
+nothing is left to tell. The teacher did not start a later try, so a quit neither asks about
+one nor waits for it (`PlanShareRunner.isALaterTry`, `CourseActivity.publishesAQuitAsksAbout`,
+ruling 209.11), though installing an update still waits. A try after a failed one is on the trail only if it succeeds
 (`ScriptRunner.isRecordedOnlyIfItSucceeds`). Each run's end is settled once (`owesAnEnd`), because the
 share bar and the quit may both notice it. A Stop Sharing and a Change Password are put
-back the same way, under the same question (#1153, ruling 205,
-`stopPutsBack.otherPlanWork`): one cancelled before the website builder was
+back the same way, but at once, with no question (#1153, rulings 205 and 209.13,
+`stopPutsBack.otherPlanWork`, `StopQuestion.beforeStopping`): one cancelled before the website builder was
 given the work (`PlanShareStep.handedOver`) has changed nothing and its sheet
 just closes, and a Stop Sharing's Cancel is grey from the moment Cloudflare is
 told to delete, because nothing deleted can be put back. `TaskProgressView` takes `stopQuestion: StopQuestion?` (`.deploy`
-from the section window, `.share` from `PlanShareConsoleSheet`, `nil` for a
-preview).
+from the section window, `PlanShareRunner.questionBeforeStopping` from
+`PlanShareConsoleSheet`, `nil` for a preview). It is read as Cancel is pressed,
+because the plans' sheet can go on from a Change Password to a share.
 
 **"Don't ask again" on both questions, each its own setting** (rulings 2 and
 3). The box is `.dialogSuppressionToggle` on the panel's Cancel button itself,
@@ -4901,8 +4904,8 @@ the − button, the Delete key, the row menu's Remove — goes through
 `StringListEditorView.requestRemoval(of:)`, which asks the list's protection
 again: ordinary removes at once and asks nothing, since Edit > Undo takes it
 back (#986, `specialNames.neededItemsAreGreyed`). What the course needs is
-greyed from the protection as drawn: −, the row's Remove, and the tick; Delete
-does nothing there. Its ⓘ gives the reason and notes `removalBlocked`. A row
+greyed from the protection as drawn: − and the tick; Delete does nothing there,
+and the row's right-click menu leaves Remove out (ruling 209.24K, 2026-12-24). Its ⓘ gives the reason and notes `removalBlocked`. A row
 that became needed since the drawing (a folder deleted in the Finder) stays,
 nothing is said, and `neededSinceDrawn` has the page draw its lists again.
 Nothing new is recorded on the trail — what is written did not change, only
@@ -5286,7 +5289,15 @@ the file at once:
   writes nothing, while its box (`CustomDomainField`) keeps what was typed,
   marked (#1154); or is emptied when the one before it cannot be an address either (released
   versions saved one with only a warning)
-  (`savingSettings.customDomainAtTheEndOfAnEdit`). The rules are in
+  (`savingSettings.customDomainAtTheEndOfAnEdit`). One that was already wrong
+  in the file is marked from the start, and nothing is written for it (ruling
+  209.4; `CustomDomainEntry`). So that it is seen, Advanced opens by itself for
+  such a section, once for each time the section is chosen
+  (`CourseSettingsSession.sectionIsShown`; `advancedOpens`), and the custom
+  domain banner's button chooses its own section
+  (`WorkspaceModel.openCourseSettings`) and brings the marked box into view,
+  once, as the layout reports it (`MarkedDomainPlace`). From the sidebar the
+  page starts at its top. The rules are in
   `CourseConfiguration.putRightAtTheEndOfAnEdit`, called by `SettingsAutosave`.
 
 **Pinned.** `SaveEnablesTests`: eight fresh-open shapes opened in the real
@@ -8444,8 +8455,8 @@ them exactly as the assistant does. The ellipsis items show the plan twin's
 plan before anything changes — the assistant's plan card in the menu's form:
 Publish Pages…, Hide Pages… and Publish Class for a Date… as a table of every
 page (`planTable`, next section), Re-date Classes… and Roll Over… as a table
-of dates (`reDateTable`, #1118), Make Room for Classes… as the card's own text
-(`forTheCard`) — and a twin that refuses
+of dates (`reDateTable`, #1118), Make Room for Classes… as the same table with
+its own last column (#1151) — and a twin that refuses
 ends the sheet with its sentence and OK alone. Pages are named by their folder AND name, as a JSON array
 (`section1/All Classes/Unit 2, Day 3`): every shipped course has five to nine
 `_DUPLICATE ME` pages, which a bare name refuses as ambiguous, and a name
@@ -8700,13 +8711,26 @@ one date the class comes first, then Key Links and what it points at, then what
 the class brings; the plan's own `moves` are not reordered, since `describe()`
 and the contract's cases read them. Under it, a row for each other change
 (`RollOverLastStep.rows`, contract `rollOverSheet.lastStep`): Website, Custom
-domain (one for each host), Scheduled deploy only when a new website turns one
+domain (one for each host; with two, each label names its service, #1160), Scheduled deploy only when a new website turns one
 off (also one set before the course moved to another web host), Published pages only when the section has such a record. A website that
 would reuse its address is said as The same address: the first step has given
 the reason. Where no page would move, the sentence that says so stands in place
 of the table. Back is on this step; it returns to the step shown before with
 every choice kept and drops the plan (`SectionVerbSheetModel.goBack`). An
 assistant's card keeps its sentences.
+
+**Make Room for Classes… is the same table** (#1151; rulings 200, 209.9 and
+209.10; contract `class-planning.json` → `insertion.table`), built by
+`ClassInsertionPlan.tabulated`, its last column headed What changes. One row
+for each page that would be added, renamed or given another day, under the name
+it has NOW: a new page says so and has nothing under Date now, a renamed page
+says what it becomes, and a page that only moves has nothing in the last
+column. The plan holds a renamed page twice, in `renames` and in `moves` under
+its new name; the table joins the two. Above it are the plan's sentences, under
+it the line about links, or nothing when no link would change. The sheet opens
+640 wide (`SectionVerbSheet.makeRoomWidth`), since at 560 the new page's words
+were cut off. A plan with no
+room for the classes is the sentence with OK alone, never Make Room.
 
 Measured at 560 points wide (`RollOverLastStepTests`, against the 620 a 13-inch
 screen allows): a re-date of thirty pages is 570 with twelve rows showing; the
@@ -8718,10 +8742,14 @@ fewer (`mostRowsShownAboveOtherChanges`).
 which record, the likely cause, and Try Again. Locking each file in turn showed
 which ones can stop a rollover: the record of the old website, the record of
 published pages (a file or its folder), the answers to the links checklist and
-the list of classes kept published, each of which has its sentence
-(`RollOverLastStep.Record`), and also any page being re-dated, which has none
-and keeps the assistant's words with OK. The refusal carries the record as data
-(`AssistToolOutcome.rollOverStoppedAt`); the sheet never reads the sentence. Try
+the list of classes kept published (`RollOverLastStep.Record`), and any page
+being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
+refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
+`AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
+(`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
+is never named; the sheet never reads the sentence. A full disk keeps the
+assistant's words with OK, since no other program caused it, and so does any
+other file, such as the course's settings. Try
 Again plans again with the same answers and carries the plan out only if it is
 the one the teacher read; otherwise it shows the new one. A step left part way
 and a record moved first and not put back are never this sheet, because "Nothing
@@ -8950,7 +8978,7 @@ same pieces. The three plan sites in `AssistToolRunner` put the table on
 outcome carries nil, so MCP, the local model and the assistant's Go/Cancel
 card are exactly what they were. `planTheChoice` copies it onto
 `SectionVerbSheetModel.planTable` beside `body`; Re-date and Make Room carry
-no table and keep the text card.
+a table of dates of their own (`reDateTable`).
 
 **The card had a cap the table does not.** `describe()` lists at most 15
 changes and then "…and N more" — so a whole unit ticked from the menu showed
@@ -13451,7 +13479,8 @@ it.
 **Where it is offered.** New Group… on the Reference Courses heading's menu
 and inside every Move to Group submenu (it makes the group and moves that
 course in). Rename Group… on a made group's row and the no-year group's.
-Remove Group on a made group's row. **Move to Group ▸** on a reference
+Remove Group on a made group's row. Both are in the Course menu too, on the
+selected group (below). **Move to Group ▸** on a reference
 course's row and in the Course menu after Set School Year…, so the keyboard
 reaches it through menu search (`subjectMenus` item `moveToGroup`, live where
 Set School Year is): the course's own year group (or the no-year group by its
@@ -13467,6 +13496,21 @@ Fold state of a made group is remembered by its id under a key of its own
 (`referenceGroups`), so a window remembered before groups restores as it did.
 Every menu item is a text label, so VoiceOver reads it, and the disclosure
 rows are the sidebar's own.
+
+**A group's row is selected like any other** (#1014, Russell's ruling 210,
+2026-12-24; `groups.theRow`). `SidebarSelection.referenceGroup(id)` is the
+tag on the group's label, so a click, the arrow keys and VoiceOver select it,
+the triangle only opens it, and the window remembers it as it does a course.
+Course ▸ Rename Group… and Remove Group act on that selected group
+(`WorkspaceModel.selectedReferenceGroup`), the Delete key runs Remove Group,
+and with a course selected both are grey, whatever group the course is in.
+Rejected, in Russell's words: acting on the selected course's group ("Having a
+right click menu that operates on the group that is activated by clicking on a
+child item does not make sense"). A group that is not drawn (removed, emptied,
+narrowed away by the filter, or under the folded heading) counts as nothing selected. The rest of the
+window shows what it shows with nothing selected, as Mail does for a mailbox
+with no message chosen. The − button stays grey on a group: its words name a
+course or a section.
 
 **The name rule** (`groups.nameRule`): cleaned first by the SAME rule as a
 course's name (#780's `CourseName.cleaned`, `courseNameCharacters`), so the
@@ -14780,6 +14824,9 @@ window opens the folder and at the start of each pass. Without that a course
 only ever changed from Claude, Codex or GitHub Copilot kept every copy. The
 listing runs off the main actor and only the courses past five come back to
 it, so the window never waits.
+When who needs a backup cannot be told, the five delete nothing and say so on
+the trail ("older backups kept", ruling 209.24N): once for a working folder
+until it can be told again, since a saved copy prunes twice.
 Until the teacher has answered the one alert nothing is removed (ruling
 181), judged when the backup is saved.
 A removed small backup's pictures are held as Delete Backup holds them
@@ -15062,7 +15109,8 @@ into the kill harness). The order is `contracts/course-management.json` →
 2. The free space is checked BEFORE the archive (M2): the course's own bytes
    (for the archive) plus the zip's uncompressed total (`unzip -Zt`, read
    from the central directory, `real 0.00` for 100 MB) against
-   `volumeAvailableCapacityForImportantUsage`. Short, it says
+   what the disk has (`ReferenceZipSource.freeBytes`; an exFAT drive answers 0
+   for important work, so its plain room is taken). Short, it says
    `notEnoughSpace` and nothing is archived.
 3. The archive, as before (the moment it began is kept for step 7); the
    refusals again.
@@ -21143,7 +21191,7 @@ this is the app's half.
   a share builds no section. **Since #863 a run of the plans' launcher has
   its own words on quit** (Russell, 2026-11-13), in the contract so Windows
   says the same ones: `quittingWhileWorkIsUnderWay.whileUnitPlansAreShared`,
-  `words` and fourteen cases run by
+  `words` and its cases, run by
   `QuitConfirmationTests.testSharingUnitPlansIsAskedAboutInTheContractsWords`,
   with every fragment pinned key by key by
   `testEveryShareFragmentIsTheContractsKeyByKey`. The lease is the same for
@@ -21154,13 +21202,14 @@ this is the app's half.
   password changes and stops; the question names each part ("sharing the unit
   plans of <CODE>", "changing the password for the unit plans of <CODE>",
   "stopping the sharing of the unit plans of <CODE>", or "of N courses"), deploys
-  first, joined "A and B" or "A, B and C". The message is
-  `messageOne`/`messageSeveral` with one clause per part: the class website
-  part way updated, the plans part way shared, the new password not saved
-  yet, the plans' address still working. No clause carries its remedy: the
-  share bar already offers Share Again and Stop Sharing, and a remedy in each
-  clause made a two- or three-clause message misparse (the second fix
-  review). A Change Password's console is titled "Changing the password for
+  first, joined "A and B" or "A, B and C" in the trail line. One kind alone is
+  named in the title, and the message is `messageOne` with its clause (the
+  class website part way updated, the new password not saved yet, the plans'
+  address still working) or a share's own sentence: `shareMessage`, or
+  `shareMessagePastTakingBack` once it is past its point of no return (ruling
+  209.12). Two or more kinds are always a row each (rulings 207 and 211.2). No
+  clause carries its remedy: the share bar already offers Share Again and Stop
+  Sharing. A Change Password's console is titled "Changing the password for
   the … unit plans", not "Sharing". Each clause was read off what that run leaves
   when it stops early (`interruptionCases`, `changePasswordCases`,
   `stopSharing`); deploys alone read exactly as before. The update banner
@@ -21171,7 +21220,7 @@ this is the app's half.
   with their password, a first share stopped before anything was sent, a
   Change Password and a Stop Sharing; calling the latter two "sharing"
   because they share a lease; and one fixed sentence per combination, which
-  would be ten sentences for these fourteen cases. A new lease kind was rejected: `publish` already
+  would be a sentence for each combination. A new lease kind was rejected: `publish` already
   means sending something somewhere to every reader of a lease.
 - **The trail** is written from the markers by `PlanShareReport`, which every
   launcher run reads (`ScriptRunner`, beside `CloudflareProjectRemadeReport`):
@@ -23434,13 +23483,12 @@ changed). Two exceptions are deliberate, each true:
   current record moved out of its way is moved back; the `.netlify_sites`
   folder the bring-in made is removed once it is empty again, LOW 6), so
   "Nothing was changed" is true. If any of it cannot be put back, the reply
-  says what is still moved instead: "Nothing else was changed: … The
-  website record “…” is now at “…”, where a deploy reads it; it names the
-  same website." (for a leftover: "The old website record “…” is now at
-  “…”, where no deploy reads it."; for a current record moved out of the
-  way: "The website record “…”, which no deploy could read, is now at “…”,
-  where no deploy reads it either.") (`RolloverStoppedAfterARecordMoved`,
-  `saidWhenTheRolloverStopped`). A
+  says "Nothing else was changed:" and what stopped it, and names none of
+  Plantoir's own files: a teacher can do nothing with them (ruling 211.26I).
+  Where each record is now goes to the activity record alone, in the words
+  of `rollOverSheet.activityRecord.aRecordStillMoved`
+  (`RolloverStoppedAfterARecordMoved`, `saidWhenTheRolloverStopped`; on
+  Windows `RolloverStillMovedWording`). A
   step left part way, or a process that dies, leaves it where it is: the
   step's own `before` names it there, and recovery settles the step from
   that. Gone with the fix round's design: the move outside the step,
@@ -23766,8 +23814,9 @@ listing. The traces before them are unchanged byte for byte.
   is refused is said as nothing changed, never "a blank class page is
   waiting".
 - **`undo.wording`** (finding 5) holds the sentences that were in Swift
-  alone: a kept file named after a step refused part way, the Class Dates
-  alert, and the rollover's records still moved.
+  alone: a kept file named after a step refused part way, and the Class
+  Dates alert. (The rollover's records still moved are the activity record's
+  since ruling 211.26I.)
 - The two stack rows the merge added say and check what is true (the merge
   review's two lows; one row added that stops at the rollover's Undo).
 
