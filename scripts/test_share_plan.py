@@ -31,6 +31,7 @@ import os
 import shutil
 import socket
 import ssl
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -238,6 +239,11 @@ class ShareTestCase(unittest.TestCase):
             original = getattr(share_plan, name)
             setattr(share_plan, name, value)
             self.addCleanup(setattr, share_plan, name, original)
+        # Never this computer's own processes: a putting back here is of an
+        # invented share, and reading Windows' list takes about a second.
+        original_list = share_plan.stop_preview.read_windows_snapshot
+        share_plan.stop_preview.read_windows_snapshot = lambda: []
+        self.addCleanup(setattr, share_plan.stop_preview, "read_windows_snapshot", original_list)
         original_remake = share_plan.deploy.cloudflare_api
         share_plan.deploy.cloudflare_api = self.cloudflare.api
         self.addCleanup(setattr, share_plan.deploy, "cloudflare_api", original_remake)
@@ -1978,7 +1984,108 @@ class PutBackTests(ShareTestCase):
         text = self.before_file().read_text(encoding="utf-8")
         for secret in (PASSWORD, USERNAME, TOKEN, ACCOUNT, unit_plan_site.credential_b64(USERNAME, PASSWORD)):
             self.assertNotIn(secret, text)
-        self.assertEqual(self.before_file().stat().st_mode & 0o777, 0o600)
+        # That it holds no secret is what protects it on Windows, which has no
+        # such modes: there it is as readable as the course pages beside it.
+        if os.name != "nt":
+            self.assertEqual(self.before_file().stat().st_mode & 0o777, 0o600)
+
+
+class EndingWhatIsLeftOnWindowsTests(unittest.TestCase):
+    """Windows has no /proc and no SIGKILL. The rule runs on both platforms
+    against an invented list, real processes are ended on both, and Windows'
+    own list is read on Windows."""
+
+    COURSE = "ZZZ9Z"
+    SCRIPT = r'"C:\Program Files\Plantoir\python.exe" -u "C:\Program Files\Plantoir\scripts\share_plan.py" --host-os windows'
+
+    def setUp(self):
+        original = share_plan.PROCESSES
+        self.addCleanup(setattr, share_plan, "PROCESSES", original)
+        share_plan.PROCESSES = Path("/definitely/not/here")
+
+    def give_list(self, reader):
+        original = share_plan.stop_preview.read_windows_snapshot
+        self.addCleanup(setattr, share_plan.stop_preview, "read_windows_snapshot", original)
+        share_plan.stop_preview.read_windows_snapshot = reader
+
+    def process(self, number, parent, command_line, started):
+        return {"pid": number, "ppid": parent, "name": "", "commandLine": command_line, "cwd": "", "started": started}
+
+    def start(self, *command):
+        process = subprocess.Popen([sys.executable, *command], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        self.addCleanup(process.stdout.close)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        return process
+
+    def test_only_this_courses_share_and_all_it_started(self):
+        staging = r"C:\Users\T Smith\AppData\Local\Temp\plantoir-plans-abc"
+        listed = [
+            self.process(10, 1, "powershell -File deploy.ps1 ZZZ9Z --plans", 100),
+            self.process(11, 10, self.SCRIPT + " --course ZZZ9Z --year 2026", 200),
+            self.process(12, 11, "cmd /c wrangler.cmd", 300),
+            self.process(13, 12, "workerd.exe", 400),
+            # Older than the share whose number its gone parent once had.
+            self.process(14, 11, "explorer.exe", 50),
+            # wrangler, its parent gone, and what it started.
+            self.process(15, 9999, f'node wrangler.js pages deploy "{staging}\\public"', 300),
+            self.process(16, 15, "esbuild.exe", 400),
+            self.process(17, 1, f'node wrangler.js pages deploy "{staging}x\\public"', 300),
+            self.process(20, 1, self.SCRIPT + " --course ICS3U", 200),
+            self.process(30, 1, self.SCRIPT + " --course ZZZ9Z --put-back", 200),
+            self.process(31, 1, self.SCRIPT + " --course ZZZ9Z --stop", 200),
+            self.process(os.getpid(), 11, "python", 500),
+        ]
+        self.give_list(lambda: listed)
+        self.assertEqual(share_plan.what_is_left_of_the_share(self.COURSE, staging), [11, 12, 13, 15, 16])
+        self.assertEqual(share_plan.what_is_left_of_the_share(self.COURSE, None), [11, 12, 13])
+
+    def test_a_course_code_with_a_space_is_one_word(self):
+        words = share_plan.words_of_windows_command(self.SCRIPT + ' --course "ICS3U 2"')
+        self.assertTrue(share_plan.is_a_share_of(words, "ICS3U 2"))
+        self.assertFalse(share_plan.is_a_share_of(words, "ICS3U"))
+        self.assertEqual(share_plan.words_of_windows_command('python "never closed'), [])
+
+    def test_the_share_and_what_it_started_are_really_ended(self):
+        share = self.start("-c", "import time; time.sleep(120)")
+        started_by_it = self.start("-c", "import time; time.sleep(120)")
+        unrelated = self.start("-c", "import time; time.sleep(120)")
+
+        def running():
+            listed = []
+            if share.poll() is None:
+                listed.append(self.process(share.pid, 1, self.SCRIPT + " --course ZZZ9Z", 1))
+            if started_by_it.poll() is None:
+                listed.append(self.process(started_by_it.pid, share.pid, "node", 2))
+            listed.append(self.process(unrelated.pid, 1, "node", 2))
+            return listed
+
+        self.give_list(running)
+        share_plan.end_what_is_left(self.COURSE, None)
+        self.assertIsNotNone(share.poll())
+        self.assertIsNotNone(started_by_it.poll())
+        self.assertIsNone(unrelated.poll())
+
+    @unittest.skipUnless(os.name == "nt", "native Windows only")
+    def test_a_real_tree_is_found_and_ended_on_windows(self):
+        folder = Path(tempfile.mkdtemp(prefix="plantoir share test "))
+        self.addCleanup(shutil.rmtree, folder, True)
+        script = folder / "share_plan.py"
+        script.write_text(
+            "import subprocess, sys, time\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+            "print(child.pid, flush=True)\n"
+            "time.sleep(120)\n", encoding="utf-8")
+        share = self.start(str(script), "--course", self.COURSE)
+        child = int(share.stdout.readline())
+        left = share_plan.what_is_left_of_the_share(self.COURSE, None)
+        self.assertIn(share.pid, left)
+        self.assertIn(child, left)
+        share_plan.end_what_is_left(self.COURSE, None)
+        self.assertIsNotNone(share.wait(timeout=30))
+        still_running = [process["pid"] for process in share_plan.stop_preview.read_windows_snapshot()]
+        self.assertGreater(len(still_running), 5)
+        self.assertNotIn(child, still_running)
 
 
 class ThisSharesOwnDeploymentTests(ShareTestCase):

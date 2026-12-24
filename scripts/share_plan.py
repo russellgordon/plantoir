@@ -40,6 +40,7 @@ import json
 import os
 import secrets
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -55,6 +56,7 @@ import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy  # noqa: E402
 import reference_course  # noqa: E402
+import stop_preview  # noqa: E402
 import toolchain_paths  # noqa: E402
 import unit_plan_site  # noqa: E402
 
@@ -1338,15 +1340,63 @@ def is_a_share_of(words: list, course: str) -> bool:
     return False
 
 
+def words_of_windows_command(command_line: str) -> list:
+    """A Windows command line's words, quotes taken off and every backslash
+    kept. Empty when a quote is never closed."""
+    reader = shlex.shlex(command_line, posix=True, punctuation_chars=False)
+    reader.whitespace_split = True
+    reader.commenters = ""
+    reader.escape = ""
+    reader.quotes = '"'
+    try:
+        return list(reader)
+    except ValueError:
+        return []
+
+
+def what_is_left_on_windows(course: str, staging: str | None) -> list:
+    """The same processes from Windows' own list (stop_preview's reader,
+    empty on any other platform). The app ends the whole tree before it
+    starts a putting back, so this finds what outlived that, or outlived the
+    app itself. The list has no working folders: wrangler is known by the
+    staged folder in its command line."""
+    processes = {}
+    for process in stop_preview.read_windows_snapshot():
+        if process["pid"] != os.getpid():
+            processes[process["pid"]] = process
+    left = set()
+    for number, process in processes.items():
+        command_line = process["commandLine"]
+        if is_a_share_of(words_of_windows_command(command_line), course):
+            left.add(number)
+        elif staging and stop_preview.command_names_directory(command_line, staging):
+            left.add(number)
+    found_more = True
+    while found_more:
+        found_more = False
+        for number, process in processes.items():
+            parent = process["ppid"]
+            if number in left or parent not in left:
+                continue
+            # Windows keeps the number of a parent that has gone, and gives
+            # numbers out again: a process older than its "parent" is not
+            # its child, and is never ended.
+            if process["started"] < processes[parent]["started"]:
+                continue
+            left.add(number)
+            found_more = True
+    return sorted(left)
+
+
 def what_is_left_of_the_share(course: str, staging: str | None) -> list:
     """The processes of a stopped share still running in this builder: the
     program itself, all it started, and anything still working in its staged
-    folder (wrangler, once its parent has gone). Empty where there is no
-    /proc: Windows ends the whole tree before it starts a putting back."""
+    folder (wrangler, once its parent has gone). Windows has no /proc: its
+    own process list is read instead."""
     try:
         names = os.listdir(PROCESSES)
     except OSError:
-        return []
+        return what_is_left_on_windows(course, staging)
     parents = {}
     left = set()
     for entry in names:
@@ -1383,10 +1433,8 @@ def end_what_is_left(course: str, staging: str | None) -> None:
         if now() - start >= PUT_BACK_PATIENCE_SECONDS:
             raise NotPutBack("the stopped share is still running")
         for number in left:
-            try:
-                os.kill(number, signal.SIGKILL)
-            except OSError:
-                pass
+            # Windows has no SIGKILL; ending a process there is final anyway.
+            stop_preview.stop_one(number, getattr(signal, "SIGKILL", signal.SIGTERM))
         sleep(0.1)
 
 

@@ -396,6 +396,9 @@ class TheNativeWindowsSnapshot(unittest.TestCase):
             self.assertIsInstance(process["ppid"], int)
             self.assertIsInstance(process["commandLine"], str)
             self.assertEqual(process["cwd"], "", "Win32_Process has no cwd to give")
+            self.assertIsInstance(process["started"], int)
+            if process["pid"] == os.getpid():
+                self.assertGreater(process["started"], 0, "this interpreter's own start is known")
 
     @unittest.skipUnless(os.name == "nt", "native Windows only")
     def test_the_dispatcher_uses_it(self):

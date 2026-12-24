@@ -430,7 +430,8 @@ def read_windows_snapshot(timeout: float = 15.0) -> list:
     query = ("[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); "
              "ConvertTo-Json -Compress -Depth 3 -InputObject @("
              "Get-CimInstance Win32_Process | "
-             "Select-Object ProcessId,ParentProcessId,Name,CommandLine)")
+             "Select-Object ProcessId,ParentProcessId,Name,CommandLine,"
+             "@{n='Started';e={if ($_.CreationDate) {$_.CreationDate.ToFileTimeUtc()} else {0}}})")
     powershell = "powershell.exe"
     system_root = os.environ.get("SystemRoot") or os.environ.get("SYSTEMROOT")
     if system_root:
@@ -466,6 +467,9 @@ def read_windows_snapshot(timeout: float = 15.0) -> list:
             "commandLine": process.get("CommandLine") or "",
             # Win32_Process has no working directory to give.
             "cwd": "",
+            # When it began, 0 when Windows does not say: a parent's number
+            # can be given out again, so share_plan.py asks which is older.
+            "started": int(process.get("Started") or 0),
         })
     return snapshot
 
