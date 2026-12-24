@@ -103,6 +103,34 @@ No line is needed to install Help: `installer.iss` line 123 takes the publish fo
 
 A Mac word inside a contract sentence needs the sentence Windows itself shows, not a rewording. `help/drafts-windows/` holds nine drafts to start from. "A sheet opens" is on many pages; Windows' own drafts say "dialog". No check looks for it.
 
+**D9a3, first pass: DONE (2026-12-24, branch `help/v2-windows-passages`).** `--release-windows` went from 76 things to 30. Written from the Windows code on `origin/int/74-fifteenth-window` 925f2bd2b, by reading; no app was built or run. The Mac book is the same but for lists that now break at a run (`<ol start>`), and the web copy still builds.
+
+- Finished (33 pages): quick-start, working-folder, new-course, preview, deploy, deploy-failed, rename-remove, right-click-menus (but for the line under #903), class-dates, schedule-deploy, course-folders, course-settings, club, unit-word, special-folders, media, printing, code, my-progress, deploy-tokens, backups, synced-folder, updates, report, add-section, cloudflare, import-for-reference, share-plan, local-assistant; and the body of archive.
+- How it was written: a whole paragraph or list is repeated in a `{{mac}}` and a `{{windows}}` run where one word differs (Return and Enter, the Trash and the Recycle Bin, Finder and File Explorer), so the Mac's text is untouched. A sentence the PC shows in words of its own that no contract holds is described, never retyped.
+- Left, 30 things:
+  - 6 stubs (`tips`, `github-pages`, `music-notation`, `circuits`, `models-3d`, `subject-music`): pages to write, not passages.
+  - #903, not built on Windows (17): `set-up-assistant` whole (12 controls, 2 menu names, Return, its run), and the pointer to it on `assistants`, `copilot`, `revise-with`, `fix-with` and `right-click-menus`. `copilot`:77 (Homebrew) and `revise-with`:55 (Terminal or iTerm) need nothing on a PC, so once #903's passages are in, those pages are done. On `right-click-menus` and `fix-with` the name sits in an `{{assistant}}` run or a shared list; a run for one platform cannot go inside an `{{assistant}}` run.
+  - `quitting` (2): Quit Plantoir and its key wait for the owner's ruling on the review's sentence.
+  - `archive` (1): the page's `description:` says "the Trash", and a description takes no run. It needs a description that names neither, which changes the Mac's text.
+  - `obsidian-addons` (1): the Windows app itself says "pressing Return" in Settings (the contract's `settingFooter`, shared with the Mac), so the page shows a PC what the PC shows. Step 1 says Return of Obsidian's own question too; Obsidian on Windows was not read.
+  - `slow-first-build` (1): the page is about the Mac's website builder being set up. Windows builds with what it carries and has its own lines (`TaskMilestones.cs`); whether a PC's first preview is slow at all was not measured. Needs a decision: a Mac page, or a Windows half written after a measurement. `quick-start`, `preview` and `updates` link to it.
+  - Pictures: none taken; every scene marker is as it was.
+- Passages that say nothing in place of a Mac run, because a PC has nothing there: the line at the foot of the sidebar and the first-time wait (`quick-start`), Control-click (`right-click-menus`), Desktop & Documents in iCloud (`synced-folder`), the earlier macOS (`updates`), Apple silicon (`local-assistant`), the free space for Swift (`code`: the contract gives a PC only the download's size).
+
+**For the director: where Windows differs from the Mac (found while reading; none written round).**
+
+1. Settings ▸ Obsidian on Windows says "pressing Return" (shared contract sentence); a PC's key is Enter.
+2. Three sentences the PC shows have no contract key, so Help cannot quote them: the Preview pane's Alt note (`PreviewStartPage.AltNote`), and the rename folder and rename unit word explanations, which say "on this PC" where the contract says "on your Mac" and has no `{machine}`.
+3. Course Settings' folder lists on Windows have no right-click menu and no double-click to rename; only the pencil button renames.
+4. Class dates on Windows has no Back; the dates and the plan are on one page.
+5. Schedule a deploy on Windows: the words are above the day and time, with no "Deploy at" label. They do not say that anything written before then goes out, nor what happens when the PC is asleep at the time; the assistant's plan says the second. Nothing on Windows says "switched off", and the page's shared "How late" part does.
+6. The scheduled deploy's notification on Windows: a code comment says a click on it was never proven ("Unproven on a real click as of bundle 8"). The page's shared text says a click opens the section.
+7. A question with no default opens on Windows with Cancel focused, so Enter cancels (#979); on the Mac Return does nothing. The pages say each.
+8. New Course on Windows has no Advanced fold-down (Language and region is in Basics); a club's settings have no Class Pages part; the Account ID help folds down and has no Use This ID; import does not read a folder arranged in the older way; Add Section and Preview at Last Viewed have no key.
+9. Windows' Open Recent has three reasons, the Mac five (no Recycle Bin or privacy reason).
+10. The review's note that Windows has no control for "How late a scheduled deploy may still run" is out of date: `CourseSettingsView.xaml.cs` draws it. `CopilotLauncher.cs` is in the tree too, so `help/drafts-windows/set-up-assistant.md`'s line about GitHub Copilot is out of date.
+11. Shared text says "sheet" throughout; the Windows runs say "dialog" or avoid the word.
+
 **D9b, the window.** Invariant: Help is one window that shows only the installed `Help` folder.
 1. `Plantoir.Core/Models/HelpBook.cs`: the folder beside the exe (`AppContext.BaseDirectory`, `Help`), the ids from `pages.json`, `Address(id)`, `SearchAddress(words)` (`index.html?q=` with `Uri.EscapeDataString`), and `Decide(uri)`: a page of the book is shown; an `https` link opens in the browser through `ExternalLinks.Open`; anything else is refused. Plain unit tests.
 2. `Plantoir/HelpWindow.xaml(.cs)`: read how `PlanningTabView.cs` guards its WebView2 and reuse it. Map the folder with `CoreWebView2.SetVirtualHostNameToFolderMapping` to a `.invalid` host with `CoreWebView2HostResourceAccessKind.DenyCors`; decide in `NavigationStarting` and `NewWindowRequested`; block every other request in `WebResourceRequested`. `CoreWebView2.Profile.PreferredColorScheme` follows the app's theme (the pages follow `prefers-color-scheme` already).
