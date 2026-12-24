@@ -1434,12 +1434,9 @@ public sealed partial class CourseSettingsView : UserControl
         _publishingChoice = new PublishingChoiceView(_window,
             () => Config.DeployTarget, v => Config.DeployTarget = v,
             () => Config.DeployFolderPath, v => Config.DeployFolderPath = v,
-            // The account identifies the teacher, not the course: kept in app
-            // settings, shown here read-only and changed in File ▸ Settings ▸
-            // Deploying (#491) — typed here, it changed every other course too.
-            () => _window.Workspace.Settings.CloudflareAccountId,
             () => Config.AdditionalDeployTargets, v => Config.AdditionalDeployTargets = v.ToList(),
-            onScreen: () => _window.CourseSettingsOnScreen(_course)?._publishingChoice);
+            onScreen: () => _window.CourseSettingsOnScreen(_course)?._publishingChoice,
+            accountId: () => _window.Workspace.Settings.CloudflareAccountId);
         _publishingChoice.Changed += MarkChanged;
         Form.Children.Add(_publishingChoice.Root);
 

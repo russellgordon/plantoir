@@ -40,8 +40,9 @@ public static class CredentialRequests
             "Open the Netlify page linked below, and sign in if you are asked to.",
             "Choose “New access token”.",
             "Describe it as something you will recognise later, such as “Class websites”.",
-            "Change the expiry — it starts at 7 days. A token that expires stops your deploys working, with nothing on screen to say why, " +
-            "so set a date after the end of your school year: next July is a safe choice. Choose “No expiration” instead if it is offered.",
+            "Change the expiry — it starts at 7 days. Set a date after the end of your school year: next July is a safe choice. " +
+            "Choose “No expiration” instead if it is offered. An expired token stops your deploys working. " +
+            "The next deploy then says the saved token no longer works, and Settings shows whether the saved token still works.",
             "Choose “Generate token”, then copy the long code Netlify shows you — it is only shown once.",
             "Paste it below."
         ]);
@@ -66,7 +67,7 @@ public static class CredentialRequests
             "Under “Account Resources”, choose “Include” and then your own account by name. A token that names no account cannot deploy anything, " +
             "and what you get back if you skip this does not mention accounts at all.",
             "Under “TTL”, set the end date to after the end of your school year — next July is a safe choice — or leave it with no end date. " +
-            "An expired token stops your deploys working, with nothing on screen to say why.",
+            "An expired token stops your deploys working. Plantoir shows the end date in Settings and warns you on the Deploy screen for the last 30 days before it.",
             "Choose “Continue to summary”, then “Create Token”.",
             "Copy the long code Cloudflare shows you — it is only shown once — and paste it below."
         ]);

@@ -26,6 +26,9 @@ public sealed record DeployTokenAnswer(
     /// </summary>
     public const string NotAnsweredWord = "notAnswered";
 
+    /// <summary><c>--token saved</c>'s word for a token that is there: the service was not asked (#1129).</summary>
+    public const string NotCheckedWord = "notChecked";
+
     public static readonly DeployTokenAnswer NotAnswered =
         new(false, NotAnsweredWord, null, null, Array.Empty<string>(), Array.Empty<string>());
 

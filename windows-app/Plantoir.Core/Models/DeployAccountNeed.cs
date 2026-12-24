@@ -21,7 +21,25 @@ public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenD
     public string Title => Fill(Words(What).Title);
     public string Message => Fill(Words(What).Message);
 
+    /// <summary>The title and the message as one text, as an assistant and a deploy set for later say it.</summary>
+    public string AsText => $"{Title} {Message}".Replace("\n\n", " ");
+
+    /// <summary>Whether what is short is a token rather than the Account ID.</summary>
+    public bool IsAboutTheToken => What is Kind.TokenMissing or Kind.TokenNotAccepted;
+
+    /// <summary>Whether this is what stops a deploy to one kind of destination.</summary>
+    public bool IsAbout(string destinationType) => destinationType switch
+    {
+        "cloudflare_pages" => Destination == DeployTokenDestination.Cloudflare,
+        "netlify" => Destination == DeployTokenDestination.Netlify,
+        _ => false,
+    };
+
     private string Fill(string words) => DeployTokenWording.Filled(words, ("service", DeployTokenAnswer.ServiceName(Destination)));
+
+    /// <summary>The rule for a course's destinations and what is known of the tokens: what every way to deploy asks.</summary>
+    public static DeployAccountNeed? First(IReadOnlyList<CourseConfiguration.DeployDestination> destinations, string? accountId, SavedDeployTokens tokens) =>
+        First(destinations.Select(destination => destination.Type).ToList(), accountId, tokens.Cloudflare, tokens.Netlify);
 
     /// <summary>
     /// The first thing short, or null when Deploy may be pressed.
@@ -71,6 +89,7 @@ public sealed record DeployAccountNeed(DeployAccountNeed.Kind What, DeployTokenD
     {
         "notSaved" => TokenState.NotSaved,
         "accepted" when status.Saved => TokenState.Saved,
+        DeployTokenAnswer.NotCheckedWord when status.Saved => TokenState.Saved,
         "refused" when status.Saved => status.Problem == "tokenCannotUseAccount" ? TokenState.Saved : TokenState.Refused,
         _ => TokenState.Unknown,
     };

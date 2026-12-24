@@ -68,6 +68,16 @@ public static class DialogButtons
     }
 
     /// <summary>
+    /// A question whose go-ahead changes nothing (Try Again, #925): it takes
+    /// Enter and the first focus, as WinUI gives a default button.
+    /// </summary>
+    public static void GoAheadChangesNothing(ContentDialog dialog)
+    {
+        AskedWithNoDefault.Remove(dialog);
+        dialog.DefaultButton = ContentDialogButton.Primary;
+    }
+
+    /// <summary>
     /// Grey the dialog's Close button, or bring it back: WinUI's dialog has no
     /// setting for it. Escape still asks the dialog to close, so a dialog that
     /// must stay also cancels its <c>Closing</c> (#1064).

@@ -1517,7 +1517,8 @@ public sealed partial class SidebarPane : UserControl
             var chosen = Chosen();
             string? problem = chosen is null
                 ? "Pick a day."
-                : ScheduledDeploy.Problem(course, number, chosen.Value, DateTime.Now, Workspace.Settings.CloudflareAccountId);
+                : ScheduledDeploy.Problem(course, number, chosen.Value, DateTime.Now, Workspace.Settings.CloudflareAccountId,
+                                          DeployTokenStates.Shared.Tokens);
             // #261: what this replaces, said before anything is written — read
             // by task name across the computer, never through a folder filter.
             string? replaces = problem is null && chosen is { } at && Workspace.WorkspacePath is { } here &&

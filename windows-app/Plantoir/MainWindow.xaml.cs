@@ -481,6 +481,9 @@ public sealed partial class MainWindow : Window
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _bannerTimer;
 
+    /// <summary>The folder whose opening last had the token store asked (#1129).</summary>
+    private string? _tokensReadIn;
+
     /// <summary>
     /// The window's half of #473: the banner, the readiness status UI
     /// Automation reads, and the New Course entry point, all from
@@ -504,6 +507,15 @@ public sealed partial class MainWindow : Window
         GettingReadyNotice.Message = banner.Message ?? "";
         GettingReadyNotice.Severity = banner.IsError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
         GettingReadyNotice.IsOpen = banner.IsOpen;
+
+        // The token store is asked once as a folder opens, when its tools are
+        // ready, off this thread (#1129); a deploy asks again.
+        if (Workspace.WorkspacePath is { } opened && ToolchainReadiness.Refusal(opened) is null
+            && !string.Equals(opened, _tokensReadIn, StringComparison.OrdinalIgnoreCase))
+        {
+            _tokensReadIn = opened;
+            _ = Task.Run(() => DeployTokenStates.Shared.ReadAsync(opened));
+        }
 
         // Still copying, and the delay not yet run out: look again when it has.
         if (state == ToolchainReadiness.State.Copying && !pastTheDelay && _shownAt is { } since)

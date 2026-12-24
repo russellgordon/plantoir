@@ -82,6 +82,23 @@ public sealed class SectionDeployRun : INotifyPropertyChanged
     /// <summary>The working folder this deploy's work belongs to, noted once its preview stop is over; what Cancel aims at.</summary>
     public string? Folder { get; set; }
 
+    private bool _wentOutWithACustomAddressThatIsNotValid;
+    /// <summary>
+    /// The last deploy went out while the section's saved custom address could
+    /// not be one (<c>deployTokens.customAddressNotValid</c>, #1129). Taken back
+    /// as another deploy starts.
+    /// </summary>
+    public bool WentOutWithACustomAddressThatIsNotValid
+    {
+        get => _wentOutWithACustomAddressThatIsNotValid;
+        set
+        {
+            if (_wentOutWithACustomAddressThatIsNotValid == value) return;
+            _wentOutWithACustomAddressThatIsNotValid = value;
+            Notify(nameof(WentOutWithACustomAddressThatIsNotValid));
+        }
+    }
+
     /// <summary>Running, or being prepared: this run has a deploy on its way.</summary>
     public bool IsUnderWayHere => IsPreparing || Runner.IsRunning;
 

@@ -33,6 +33,9 @@ for (int i = 0; i < args.Length; i++)
     else if (args[i].StartsWith("--course=", StringComparison.Ordinal)) course = args[i]["--course=".Length..];
 }
 
+// No window here reads the token store, so a deploy asks it itself (#1129).
+Plantoir.Core.Models.DeployTokenStates.AskTheRealLauncher();
+
 folder ??= Environment.GetEnvironmentVariable("PLANTOIR_FOLDER");
 course ??= Environment.GetEnvironmentVariable("PLANTOIR_COURSE");
 

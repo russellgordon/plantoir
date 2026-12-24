@@ -3,7 +3,6 @@ using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
 
@@ -22,27 +21,16 @@ namespace Plantoir.Views;
 /// own trail. The disk is never asked on this thread:
 /// <see cref="DeployFolders"/> keeps the last look's answer.
 ///
-/// The Cloudflare account ID is SHOWN here, read-only, with Open Settings…
-/// beside it (#491, the mac's #457 item 4): it is the teacher's, not the
-/// course's, and is edited only in File ▸ Settings ▸ Deploying
-/// (<see cref="DeployingSettingsPane"/>). Typed here, it changed silently for
-/// every other course. A change made in Settings shows here — and
-/// re-validates — at once, through <see cref="AppSettings.CloudflareAccountIdChanged"/>.
-/// It is asked for in the app at all, rather than left to the launcher's
-/// console prompt, because the app publishes with nothing attached to answer a
-/// prompt — and a token scoped to Pages cannot look its own account up
-/// (checked against a real token).
+/// Nothing here asks for an account. Course Settings has one Account row
+/// wherever Cloudflare Pages is chosen (<c>deployTokens.accountRow</c>, #1129),
+/// with Open Settings… beside it; the new-course dialog has none and refuses
+/// nothing over an account: Deploy is greyed until it is set up, and says why.
 ///
 /// <para><b>Since #739 (the mac's #668)</b> the picker offers Cloudflare Pages
 /// first (<see cref="PublishingDestinations.PickerOrder"/>), says
 /// <see cref="PublishingDestinations.CloudflareCaption"/> wherever Cloudflare is
 /// configured and <see cref="PublishingDestinations.NetlifyNote"/> wherever
-/// Netlify is, and, in the new-course dialog only (<c>accountIdMayWait</c>),
-/// lets a MISSING Account ID wait: the orange sentence stays, with
-/// <see cref="PublishingDestinations.AccountIdCanWait"/> after it, and
-/// <see cref="Problem"/> does not hold Create back for it. The ID's sentence and
-/// the 25 MB note are ONE block when both apply, the ID's first
-/// (<see cref="PublishingDestinations.CloudflareNotice"/>).</para>
+/// Netlify is.</para>
 /// </summary>
 public sealed class PublishingChoiceView
 {
@@ -52,14 +40,6 @@ public sealed class PublishingChoiceView
     public event Action? Changed;
 
     /// <summary>
-    /// Raised after the Account ID shown here was refreshed because it changed
-    /// in Settings — NOT a change to the course, so it is not <see cref="Changed"/>
-    /// (Course Settings must not read it as an unsaved edit). The wizard listens,
-    /// so Create follows the ID live.
-    /// </summary>
-    public event Action? AccountRefreshed;
-
-    /// <summary>
     /// Raised after a look at the deploy folders answered something new (#986):
     /// not a change to the course either. The wizard listens, so Create follows.
     /// </summary>
@@ -67,13 +47,13 @@ public sealed class PublishingChoiceView
 
     private readonly Func<string> _getTarget;
     private readonly Func<string> _getPath;
-    private readonly Func<string> _getAccount;
+    private readonly Func<string>? _getAccount;
     private readonly Func<IReadOnlyList<CourseConfiguration.AdditionalDeployTarget>> _getAdditional;
     private readonly Action<IReadOnlyList<CourseConfiguration.AdditionalDeployTarget>> _setAdditional;
     private readonly StackPanel _folderArea;
     private readonly StackPanel _cloudflareArea;
     private readonly StackPanel _additionalArea;
-    private readonly TextBlock _accountValue;
+    private TextBlock? _accountValue;
     private readonly FolderDetail _folder;
     private FolderDetail? _additionalFolder;
     private readonly ComboBox _targetBox;
@@ -81,75 +61,42 @@ public sealed class PublishingChoiceView
     private readonly Action<string> _setPath;
     private readonly DeployFolderChoice _choice;
     private readonly Func<PublishingChoiceView?> _onScreen;
-    private readonly TextBlock _cloudflareNotice;
-    private readonly TextBlock _cloudflareCaption;
     private readonly TextBlock _netlifyNote;
-    private readonly bool _accountIdMayWait;
     private readonly Window _pickerOwner;
     private ToggleSwitch? _additionalFolderSwitch;
     private StackPanel? _additionalFolderArea;
-    private bool _listeningForTheAccount;
+    private bool _listening;
 
     /// <summary>
-    /// The Account ID shown inside the "Also deploy to" row when Cloudflare is
-    /// the ADDITIONAL destination and the primary is something else — the
-    /// primary's own Cloudflare block is collapsed then, so without this there
-    /// would be nowhere on screen to see why <see cref="Problem"/> holds Save
-    /// back, or to reach Settings to fix it (found by Russell 2026-08-22, when
-    /// it was still a field: toggling on "Also deploy to Cloudflare" with
-    /// Netlify as the primary). The same read-only display as the primary's —
-    /// the mac's <c>CloudflareDetailFields</c>, reused in both places.
+    /// The Account row under "Also deploy to" when Cloudflare is the ADDITIONAL
+    /// destination: the primary's own Cloudflare block is collapsed then.
     /// </summary>
     private TextBlock? _additionalAccountValue;
-    private TextBlock? _additionalCloudflareNotice;
     private TextBlock? _additionalNetlifyNote;
 
     /// <summary>
     /// What is wrong with the current choice, or null when nothing is —
-    /// always null in Netlify mode, which needs no settings here. Checks
-    /// every ADDITIONAL destination too, for the same reason the primary's
-    /// own check exists: a bad folder or missing Cloudflare Account ID
-    /// is said here, rather than failing silently the first time a
-    /// deploy actually reaches it. Mirrors the mac's PublishingChoiceView.
-    /// In the new-course dialog a MISSING Account ID is not a problem here
-    /// (#739; <see cref="PublishingDestinations.WizardCreateRefusal"/>): it is
-    /// shown as a warning and refused at the first deploy instead. An ID that
-    /// cannot be one still is.
+    /// only a folder can be: an account or a token holds back no Save and no
+    /// Create (#1129). Checks every ADDITIONAL destination too, so a bad folder
+    /// is said here rather than the first time a deploy reaches it.
     /// </summary>
     public string? Problem
     {
         get
         {
-            string? primaryProblem = _getTarget() switch
-            {
-                "local_folder" => DeployFolders.Row(_getPath()).Line,
-                "cloudflare_pages" => AccountRefusal(),
-                _ => null,
-            };
+            string? primaryProblem = _getTarget() == "local_folder" ? DeployFolders.Row(_getPath()).Line : null;
             if (primaryProblem is not null) return primaryProblem;
             foreach (var target in _getAdditional())
             {
-                string? problem = target.Type switch
-                {
-                    "local_folder" => DeployFolders.Row(target.Path).Line,
-                    "cloudflare_pages" => AccountRefusal(),
-                    _ => null,
-                };
+                string? problem = target.Type == "local_folder" ? DeployFolders.Row(target.Path).Line : null;
                 if (problem is not null) return problem;
             }
             return null;
         }
     }
 
-    /// <summary>What the Account ID holds back: anything wrong with it in Course Settings, only a malformed one in the new-course dialog.</summary>
-    private string? AccountRefusal() => _accountIdMayWait
-        ? PublishingDestinations.WizardCreateRefusal(_getAccount())
-        : CourseConfiguration.CloudflareAccountProblem(_getAccount());
-
-    /// <param name="accountIdMayWait">True in the new-course dialog only: a
-    /// MISSING Account ID is a warning there, not a refusal (#739). Course
-    /// Settings leaves it false: there a missing ID is said as a problem,
-    /// because the course cannot deploy without it.</param>
+    /// <param name="accountId">The teacher's Account ID, read for the Account
+    /// row; null for no such row (the new-course dialog).</param>
     /// <param name="onScreen">The view showing this course or new course when
     /// the picker answers, which takes the folder chosen (#986): the course
     /// may have been read again meanwhile, by an Undo in another window. Null
@@ -157,17 +104,15 @@ public sealed class PublishingChoiceView
     public PublishingChoiceView(Window pickerOwner,
                                 Func<string> getTarget, Action<string> setTarget,
                                 Func<string> getPath, Action<string> setPath,
-                                Func<string> getAccount,
                                 Func<IReadOnlyList<CourseConfiguration.AdditionalDeployTarget>> getAdditional,
                                 Action<IReadOnlyList<CourseConfiguration.AdditionalDeployTarget>> setAdditional,
                                 Func<PublishingChoiceView?> onScreen,
-                                bool accountIdMayWait = false)
+                                Func<string>? accountId = null)
     {
         _pickerOwner = pickerOwner;
-        _accountIdMayWait = accountIdMayWait;
         _getTarget = getTarget;
         _getPath = getPath;
-        _getAccount = getAccount;
+        _getAccount = accountId;
         _getAdditional = getAdditional;
         _setAdditional = setAdditional;
         _setTarget = setTarget;
@@ -201,26 +146,16 @@ public sealed class PublishingChoiceView
         Root.Children.Add(_folderArea);
 
         // ---- Cloudflare ----
-        // The ID is SHOWN here and edited in File ▸ Settings ▸ Deploying (#491).
         _cloudflareArea = new StackPanel { Spacing = 4 };
         // Why it is offered first (#739), said plainly and without figures.
         var recommended = FormBuilders.ExampleCaption(PublishingDestinations.CloudflareCaption);
         AutomationProperties.SetAutomationId(recommended, "cloudflareCaption");
         _cloudflareArea.Children.Add(recommended);
-        _accountValue = AccountDisplay(_cloudflareArea, "cloudflareAccountValue", "cloudflareAccountOpenSettings");
-
-        // Where to FIND the ID went to Settings with the field it explains.
-        _cloudflareCaption = FormBuilders.ExampleCaption(
-            "Each section gets its own free site at yourproject.pages.dev. The first deploy asks for an API token with the Cloudflare Pages permission.");
-        _cloudflareArea.Children.Add(_cloudflareCaption);
-
-        // The ID's problem and the 25 MB fact, ONE block (#739). The 25 MB
-        // sentence never hides while Cloudflare is chosen: a standing fact
-        // about the destination, met while choosing rather than when a deploy
-        // fails halfway through an upload. The area's own visibility hides it
-        // with everything else when another destination is chosen.
-        _cloudflareNotice = NoticeBlock();
-        _cloudflareArea.Children.Add(_cloudflareNotice);
+        _accountValue = AccountRow(_cloudflareArea, "cloudflareAccount");
+        // The 25 MB sentence never hides while Cloudflare is chosen: a standing
+        // fact about the destination, met while choosing rather than when a
+        // deploy fails halfway through an upload.
+        _cloudflareArea.Children.Add(SizeNote("cloudflareSizeNote"));
         Root.Children.Add(_cloudflareArea);
 
         // ---- Also publish to, for redundancy — real redundancy needs a
@@ -262,33 +197,36 @@ public sealed class PublishingChoiceView
         // view still on screen (IsLoaded true, parent unchanged) and no second
         // Loaded follows — WinUI's late Unloaded when the dialog re-hosts its
         // content. Unsubscribing on it left the wizard deaf to Settings, and
-        // Create never followed a valid ID. An Unloaded that finds the view
+        // Create never followed a change. An Unloaded that finds the view
         // still loaded is that stale one, and is ignored; the real one, when
         // the wizard was cancelled, measured IsLoaded false. The ignored one is
         // written to the diagnostic log, so that if it ever turned out to be a
         // real departure (and the view leaked its subscription) it would show.
-        Root.Loaded += (_, _) => { ListenForTheAccount(true); LookAtTheFolders(); };
+        Root.Loaded += (_, _) => { ListenForOthers(true); LookAtTheFolders(); };
         Root.Unloaded += (_, _) =>
         {
-            if (!Root.IsLoaded) ListenForTheAccount(false);
-            else App.LogDiagnostic("Account ID display: a late Unloaded while still loaded was ignored (still listening)");
+            if (!Root.IsLoaded) ListenForOthers(false);
+            else App.LogDiagnostic("the publishing choice: a late Unloaded while still loaded was ignored (still listening)");
         };
     }
 
-    private void ListenForTheAccount(bool listen)
+    private void ListenForOthers(bool listen)
     {
-        if (listen == _listeningForTheAccount) return;
-        _listeningForTheAccount = listen;
+        if (listen == _listening) return;
+        _listening = listen;
         if (listen)
         {
-            AppSettings.CloudflareAccountIdChanged += OnAccountChangedInSettings;
+            AppSettings.CloudflareAccountIdChanged += OnAccountChanged;
+            DeployTokenStates.Shared.Changed += OnAccountChanged;
+            RefreshAccountValues();
             DeployFolders.Looks.Changed += OnFoldersLookedAt;
             Services.DriveChanges.Changed += LookAtTheFolders;
             _pickerOwner.Activated += OnWindowActivated;
         }
         else
         {
-            AppSettings.CloudflareAccountIdChanged -= OnAccountChangedInSettings;
+            AppSettings.CloudflareAccountIdChanged -= OnAccountChanged;
+            DeployTokenStates.Shared.Changed -= OnAccountChanged;
             DeployFolders.Looks.Changed -= OnFoldersLookedAt;
             Services.DriveChanges.Changed -= LookAtTheFolders;
             _pickerOwner.Activated -= OnWindowActivated;
@@ -428,55 +366,57 @@ public sealed class PublishingChoiceView
         }
     }
 
-    /// <summary>Raised on the thread that changed it — the Settings window's — so marshalled to this view's own.</summary>
-    private void OnAccountChangedInSettings() => Root.DispatcherQueue?.TryEnqueue(() =>
-    {
-        RefreshAccountValues();
-        RefreshAreas();
-        AccountRefreshed?.Invoke();
-    });
+    /// <summary>The Account ID or a token changed in Settings, on whichever thread learned it.</summary>
+    private void OnAccountChanged() => Root.DispatcherQueue?.TryEnqueue(RefreshAccountValues);
 
     /// <summary>
-    /// The read-only Account ID — "Kept in File ▸ Settings ▸ Deploying…"
-    /// first, then the value (or "Not set yet") with Open Settings… beside it —
-    /// added to <paramref name="into"/>. One builder for the primary's block
-    /// and the additional destination's, as the mac's <c>CloudflareDetailFields</c>.
+    /// The one quiet Account row: its value, an i in a circle that explains it
+    /// in a small pop-up, and Open Settings…. Null, and nothing added, where
+    /// there is no such row.
     /// </summary>
-    private TextBlock AccountDisplay(Panel into, string valueId, string openSettingsId)
+    private TextBlock? AccountRow(Panel into, string id)
     {
-        // Said FIRST, where the row is read from: the value below is shown,
-        // not edited, and this is where it is edited.
-        into.Children.Add(FormBuilders.ExampleCaption(DeployingSettings.KeptIn));
-        var value = new TextBlock
+        if (_getAccount is null) return null;
+        var value = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(value, id + "Value");
+        var explain = new Button
         {
-            IsTextSelectionEnabled = true,
+            Content = new FontIcon { Glyph = Glyphs.Info, FontSize = 14 },
+            Padding = new Thickness(6),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
+            Flyout = new Flyout
+            {
+                Content = new TextBlock { Text = DeployAccountWording.RowExplanation, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 },
+            },
         };
-        AutomationProperties.SetAutomationId(value, valueId);
-        var openSettings = new Button { Content = "Open Settings…" };
-        AutomationProperties.SetAutomationId(openSettings, openSettingsId);
+        AutomationProperties.SetAutomationId(explain, id + "Explain");
+        AutomationProperties.SetName(explain, DeployAccountWording.RowExplanationButton);
+        ToolTipService.SetToolTip(explain, DeployAccountWording.RowExplanationButton);
+        var openSettings = new Button { Content = DeployTokenWording.OpenSettingsButton };
+        AutomationProperties.SetAutomationId(openSettings, id + "OpenSettings");
         openSettings.Click += (_, _) => SettingsWindow.Show(SettingsSection.Deploying);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        row.Children.Add(value);
-        row.Children.Add(openSettings);
-        into.Children.Add(FormBuilders.LabeledRow("Cloudflare Account ID", row));
+        into.Children.Add(FormBuilders.LabeledRow(DeployAccountWording.RowLabel, new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, Children = { value, explain, openSettings },
+        }));
         ShowAccount(value);
         return value;
     }
 
-    private void ShowAccount(TextBlock value)
+    /// <summary>Empty while the token's state is not known: nothing is claimed.</summary>
+    private void ShowAccount(TextBlock? value)
     {
-        string id = _getAccount();
-        value.Text = DeployingSettings.Shown(id);
-        value.Foreground = (Brush)Application.Current.Resources[
-            id.Trim().Length == 0 ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush"];
+        if (value is null || _getAccount is null) return;
+        value.Text = DeployAccountWording.RowValue(_getAccount(), DeployTokenStates.Shared.Tokens.Cloudflare) ?? "";
+        value.Visibility = value.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void RefreshAccountValues()
     {
         ShowAccount(_accountValue);
-        if (_additionalAccountValue is not null) ShowAccount(_additionalAccountValue);
+        ShowAccount(_additionalAccountValue);
     }
 
     private static int IndexOf(string type)
@@ -502,7 +442,6 @@ public sealed class PublishingChoiceView
     {
         _additionalArea.Children.Clear();
         _additionalAccountValue = null;
-        _additionalCloudflareNotice = null;
         _additionalNetlifyNote = null;
         _additionalFolder = null;
         _additionalFolderSwitch = null;
@@ -547,22 +486,12 @@ public sealed class PublishingChoiceView
             }
             else if (type == "cloudflare_pages")
             {
-                // Cloudflare's account ID is per-teacher, in app settings —
-                // NOT stored per destination — so this shows the same value
-                // the primary's block shows. That block is only ON SCREEN
-                // when the primary IS Cloudflare; when it isn't, Problem still
-                // requires an ID before Save can enable, so the ID, why it
-                // holds Save back, and the way to Settings belong here too.
                 detailArea = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 4) };
                 var recommended = FormBuilders.ExampleCaption(PublishingDestinations.CloudflareCaption);
                 AutomationProperties.SetAutomationId(recommended, "additionalCloudflareCaption");
                 detailArea.Children.Add(recommended);
-                _additionalAccountValue = AccountDisplay(detailArea, "additionalCloudflareAccountValue",
-                                                         "additionalCloudflareAccountOpenSettings");
-                // The same one block as the primary's (#739).
-                _additionalCloudflareNotice = NoticeBlock();
-                detailArea.Children.Add(_additionalCloudflareNotice);
-                RefreshAdditionalCloudflareProblem();
+                _additionalAccountValue = AccountRow(detailArea, "additionalCloudflareAccount");
+                detailArea.Children.Add(SizeNote("additionalCloudflareSizeNote"));
                 _additionalArea.Children.Add(detailArea);
             }
             else if (type == "netlify")
@@ -600,34 +529,12 @@ public sealed class PublishingChoiceView
         RefreshNotes();
     }
 
-    private void RefreshAdditionalCloudflareProblem()
+    private static TextBlock SizeNote(string automationId)
     {
-        if (_additionalCloudflareNotice is null) return;
-        ShowNotice(_additionalCloudflareNotice, "additionalCloudflareAccountProblem", "additionalCloudflareSizeNote");
+        var note = FormBuilders.WarningCaption(PublishingDestinations.CloudflareSizeNote);
+        AutomationProperties.SetAutomationId(note, automationId);
+        return note;
     }
-
-    /// <summary>
-    /// Fills a Cloudflare notice from <see cref="PublishingDestinations.CloudflareNotice"/>:
-    /// one TextBlock, so Narrator reads it as one block in that order, named by
-    /// what it leads with, as the mac's identifier is.
-    /// </summary>
-    private void ShowNotice(TextBlock notice, string problemId, string sizeNoteId)
-    {
-        var parts = PublishingDestinations.CloudflareNotice(_getAccount(), _accountIdMayWait);
-        var caution = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        var secondary = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-        notice.Inlines.Clear();
-        foreach (var part in parts)
-            notice.Inlines.Add(new Run { Text = part.Text, Foreground = part.Caution ? caution : secondary });
-        AutomationProperties.SetAutomationId(notice, parts.Count > 1 ? problemId : sizeNoteId);
-        AutomationProperties.SetName(notice, string.Concat(parts.Select(part => part.Text)).TrimEnd());
-    }
-
-    private static TextBlock NoticeBlock() => new()
-    {
-        FontSize = 12,
-        TextWrapping = TextWrapping.Wrap,
-    };
 
     /// <summary>Netlify's note in the secondary colour, collapsed until <see cref="RefreshNotes"/> shows it.</summary>
     private static TextBlock NoteLine(string automationId)
@@ -663,13 +570,6 @@ public sealed class PublishingChoiceView
         _cloudflareArea.Visibility = cloudflareMode ? Visibility.Visible : Visibility.Collapsed;
 
         ShowTheFolders();
-        // The notice says what is wrong with the ID even where that does not
-        // hold Create back (the new-course dialog, #739), so it is read from
-        // the ID rather than from Problem.
-        bool accountProblem = CourseConfiguration.CloudflareAccountProblem(_getAccount()) is not null;
-        _cloudflareCaption.Visibility = accountProblem ? Visibility.Collapsed : Visibility.Visible;
-        ShowNotice(_cloudflareNotice, "cloudflareAccountProblem", "cloudflareSizeNote");
-        RefreshAdditionalCloudflareProblem();
         RefreshNotes();
     }
 }

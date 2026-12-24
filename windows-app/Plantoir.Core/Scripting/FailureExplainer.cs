@@ -19,6 +19,7 @@ public static class FailureExplainer
         ?? RateLimitExplanation(output)
         ?? AccountExplanation(output)
         ?? ConnectionExplanation(output)
+        ?? AccountNeededPartWayExplanation(output)
         ?? TokenRefusedExplanation(output)
         ?? SavedTokenUnheardExplanation(output)
         ?? TokenNotSavedExplanation(output)
@@ -343,6 +344,16 @@ public static class FailureExplainer
     /// #716). The mac's <c>FailureExplainer.savedTokenUnheardMarker</c>.
     /// </summary>
     public const string SavedTokenUnheardMarker = "to check the saved token, so this section was not deployed there";
+
+    /// <summary>
+    /// A deploy the teacher was watching stopped for a token or the Account ID
+    /// instead of asking (<c>deployTokens.partWay</c>, #1129). Lifted and
+    /// joined, and before the refusal that led to it: this says what to do.
+    /// </summary>
+    private static string? AccountNeededPartWayExplanation(string output) =>
+        Models.DeployAccountWording.PartWayNeeds
+            .Select(need => LiftedAndJoinedSentence(Models.DeployAccountWording.PartWayFirstLine.Replace("{need}", need), output))
+            .FirstOrDefault(sentence => sentence is not null);
 
     /// <summary>
     /// Cloudflare refused the token the teacher pasted (<c>app-rules.json</c> →

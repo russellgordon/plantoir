@@ -12,8 +12,8 @@ namespace Plantoir.Core.Models;
 /// But it was EDITED inside a course's settings and the new-course wizard, so
 /// changing it in one course silently changed it for every other — a setting
 /// in the wrong place. Russell ruled 2026-10-15: one Settings window, File ▸
-/// Settings…, with a Deploying section; the course and the wizard show the ID
-/// read-only with Open Settings…. No data moved, so nothing is migrated.</para>
+/// Settings…, with a Deploying section; the course shows an Account row
+/// with Open Settings… (#1129). No data moved, so nothing is migrated.</para>
 ///
 /// <para><b>The wording split, deliberate.</b> The app's own sentences say
 /// "File ▸ Settings ▸ Deploying", where the item is on Windows; the launchers'
@@ -26,35 +26,22 @@ public static class DeployingSettings
     /// <summary>Where the ID is edited on Windows, as the app's sentences name it.</summary>
     public const string Place = "File ▸ Settings ▸ Deploying";
 
-    /// <summary>What the read-only displays show in place of an ID that is not set.</summary>
-    public const string ShownWhenEmpty = "Not set yet";
-
-    /// <summary>The caption above the read-only displays, said first: the value below is shown, not edited.</summary>
-    public const string KeptIn = "Kept in " + Place + ", for every course that deploys to Cloudflare Pages.";
-
-    /// <summary>The in-app deploy's refusal remedy (<c>MultiDestinationDeployRunner.RefusalReason</c>).</summary>
-    public const string AddItThenDeployAgain = "Add it in " + Place + ", then deploy again.";
-
-    /// <summary>Schedule a Deploy's refusal remedy (<c>ScheduledDeploy</c>).</summary>
-    public const string AddItThenScheduleAgain = "Add it in " + Place + ", then schedule this again.";
-
-    /// <summary>The ID as a read-only display shows it: trimmed, or <see cref="ShownWhenEmpty"/>.</summary>
-    public static string Shown(string? id)
-    {
-        string trimmed = (id ?? "").Trim();
-        return trimmed.Length == 0 ? ShownWhenEmpty : trimmed;
-    }
+    /// <summary>What the marked box says (<c>deployTokens.accountIDBox.sentence</c>).</summary>
+    public const string AccountIdShape = "An Account ID is 32 letters and digits.";
 
     /// <summary>
-    /// What is wrong with a typed ID, or null — null for an EMPTY one, which
-    /// is not wrong on the Settings pane: a teacher who never deploys to
-    /// Cloudflare has no reason to fill it in, and the course that needs one
-    /// says so itself.
+    /// What is wrong with a typed ID, or null (<c>deployTokens.accountIDBox</c>,
+    /// #1129): at once for what can never be right (anything but a letter or a
+    /// digit, spaces round it aside), and on leaving the box for what is only
+    /// unfinished. An EMPTY one is never marked: a teacher who never deploys to
+    /// Cloudflare has no reason to fill it in.
     /// </summary>
-    public static string? Problem(string? id)
+    public static string? Problem(string? id, bool editHasEnded)
     {
         string trimmed = (id ?? "").Trim();
-        return trimmed.Length == 0 ? null : CourseConfiguration.CloudflareAccountProblem(trimmed);
+        if (trimmed.Length == 0) return null;
+        if (!trimmed.All(char.IsAsciiLetterOrDigit)) return AccountIdShape;
+        return editHasEnded && CourseConfiguration.CloudflareAccountProblem(trimmed) is not null ? AccountIdShape : null;
     }
 
     /// <summary>

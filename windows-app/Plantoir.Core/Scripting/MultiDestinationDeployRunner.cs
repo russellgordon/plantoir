@@ -264,8 +264,11 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
     /// exactly the surprise redundancy exists to prevent.
     /// </summary>
     public static string? RefusalReason(
-        IReadOnlyList<CourseConfiguration.DeployDestination> destinations, string cloudflareAccountID)
+        IReadOnlyList<CourseConfiguration.DeployDestination> destinations, string cloudflareAccountID, SavedDeployTokens? tokens = null)
     {
+        // One rule for the accounts (deployTokens.deployGreyed, #1129), said in
+        // its place among the folders: the first thing short in the course's order.
+        var need = DeployAccountNeed.First(destinations, cloudflareAccountID, tokens ?? SavedDeployTokens.Unknown);
         foreach (var destination in destinations)
         {
             if (destination.Type == "local_folder")
@@ -273,13 +276,7 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                 if (CourseConfiguration.DeployFolderProblem(destination.Path) is { } folderProblem)
                     return $"{folderProblem} Fix it in this course's settings, under Deploying, then deploy again.";
             }
-            if (destination.Type == "cloudflare_pages")
-            {
-                if (CourseConfiguration.CloudflareAccountProblem(cloudflareAccountID) is { } accountProblem)
-                    // The ID is the teacher's, kept in Settings since #491 —
-                    // a course's settings show it, and cannot change it.
-                    return $"{accountProblem} {DeployingSettings.AddItThenDeployAgain}";
-            }
+            if (need is not null && need.IsAbout(destination.Type)) return need.AsText;
         }
         return null;
     }
@@ -462,7 +459,8 @@ public sealed class MultiDestinationDeployRunner : INotifyPropertyChanged
                 if (WasCancelled) break;
                 PreflightReport legsReport = reports.ForTheNextRun(index);
                 var arguments = DeployCommand.Arguments(course.Code, sectionNumber, destination, cloudflareAccountID,
-                                                        keepReplacedIn: leg.KeptPlace, reportFile: legsReport.FilePath);
+                                                        keepReplacedIn: leg.KeptPlace, reportFile: legsReport.FilePath,
+                                                        accountsFromSettings: true);
                 runner.Run(DeployCommand.ScriptName, arguments, workingDirectory, keepTranscript: buildsFirst,
                            preflightReport: legsReport);
                 if (runner.LaunchProblem is not null)

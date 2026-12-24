@@ -148,6 +148,9 @@ public partial class App : Application
         if (Plantoir.Core.Scripting.StdioState.Describe(Plantoir.Core.Scripting.StdioState.FileTypeOf) is { } redirected)
             LogDiagnostic(redirected);
 
+        // The windows opened below read what the token store says (#1129).
+        Plantoir.Core.Models.DeployTokenStates.AskTheRealLauncher();
+
         // #1084: judged before this run's own opened line; never under a test's --state-dir.
         if (string.IsNullOrEmpty(stateDir)) PendingReportOffer = Plantoir.Core.Scripting.EndedByItself.JudgeAtLaunch();
         Plantoir.Core.Scripting.ActivityTrail.NoteLaunch();
