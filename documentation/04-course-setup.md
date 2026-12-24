@@ -1221,7 +1221,8 @@ never on a class website, so a tick there would count nothing. The names come
 from the walk AND from the two copy lists, so both ask
 `KeptByUndoName`'s folder question, and the walk does not go inside one, or a
 `Tasks` within it would be offered. The marks floor reads the same walk, so a
-kept folder is never the last folder for marks (its cases F18 and F19).
+kept folder does not hold it up (its cases F18 to F21). The published coverage
+page does not name one among the folders that count.
 
 **A folder the teacher REMOVED is still on disk, so the walk hands it back.**
 `excluded_items` is what a removal writes, and the walk must consult it or the
@@ -1498,7 +1499,7 @@ and it ALLOWED the last real folder to go while it sat in the pool beside it —
 leaving every expectation reading as never evaluated. The kept nested name
 above is the same phantom, reached by removing its parent.
 
-**The rule** (`contracts/shared-rules.json` → `gradedFolders.floor`, nineteen
+**The rule** (`contracts/shared-rules.json` → `gradedFolders.floor`, twenty-one
 cases, two outcomes): refuse a removal or an untick when, BEFORE it, some
 pooled name names a folder found by the checklist's own walk (case ignored, as
 the build compares), and AFTER it none does. "After" is the removal rule's own
@@ -1641,7 +1642,8 @@ dropping the reconciliation:
 
 **A name that names no folder is kept, and it is not invisible.** It counts no
 page, but the published Curriculum Coverage page names every pooled folder in
-its sentence about what counts (`build_site._graded_folders_in_words`). Course
+its sentence about what counts (`build_site._graded_folders_in_words`), all but
+one kept by Undo (#1068). Course
 Settings' last-folder guard used to count it too, so the last LIVE folder could
 be unticked without the block; since #152 the guard counts only names found on
 disk (`gradedFolders.floor`, "The marks floor counts only folders on disk"

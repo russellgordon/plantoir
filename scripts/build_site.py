@@ -10344,7 +10344,9 @@ def _graded_folders_in_words(graded_folders, was_configured: bool) -> str:
         # "task", so a folder called "Task 1" counts and a teacher reading
         # "tasks" would conclude it did not.
         return "any folder with \u201ctask\u201d in its name"
-    names = [_escaped_for_markdown(str(name)) for name in (graded_folders or []) if name]
+    # A folder kept by Undo is never on the website, so it counts nothing.
+    published = how_i_teach.without_folders_kept_by_undo(graded_folders)
+    names = [_escaped_for_markdown(str(name)) for name in published if name]
     if not names:
         return "no folder at present"
     if len(names) == 1:
