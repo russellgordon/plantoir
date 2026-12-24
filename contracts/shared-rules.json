@@ -42500,14 +42500,14 @@
       ]
     },
     "words": {
-      "title": "{course} Section {section} was not deployed",
+      "title": "{course} Section {section} was not deployed.",
       "reason": "Plantoir could not open the folder “{folder}”, so the website was left as it was.",
       "advice": {
         "mac": "In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then deploy again.",
         "windows": "In File Explorer, right-click the folder and choose Properties. On the Security tab, give yourself Modify. Then deploy again."
       },
       "preview": {
-        "title": "{course} Section {section} could not be previewed",
+        "title": "{course} Section {section} could not be previewed.",
         "reason": "Plantoir could not open the folder “{folder}”.",
         "advice": {
           "mac": "In the Finder, select the folder and choose File ▸ Get Info. Under Sharing & Permissions, give yourself Read & Write. Then preview again.",
@@ -42519,9 +42519,9 @@
         "windows": "Show in File Explorer"
       },
       "done": "Done",
-      "note": "Word for word from rulings 209.23, 211.3 (Windows) and 211.4 (preview). title, reason and advice are a deploy's; preview holds a preview's, and the buttons are the same. folder is the folder's own name, never its path."
+      "note": "Word for word from rulings 209.23, 211.3 (Windows), 211.4 (preview) and 213.7 (the titles' full stops). title, reason and advice are a deploy's; preview holds a preview's, and the buttons are the same. folder is the folder's own name, never its path."
     },
-    "sheet": "When a deploy or a preview a teacher can see ends this way: title in bold, then reason and advice, a paragraph each; showInFileManager, which selects the folder in its parent and leaves the sheet open, then done, the default. Shown once, by the first view of the section that can show it. The panel says reason and advice too, joined with a space (readingCases.explained). An assistant is answered title, a full stop, reason, advice: a deploy's words for a deploy it asked for, a preview's words for a preview it rebuilds, whatever the marker's for says, because its rebuild is a --build-only run.",
+    "sheet": "When a deploy or a preview a teacher can see ends this way: title in bold, then reason and advice, a paragraph each; showInFileManager, which selects the folder in its parent and leaves the sheet open, then done, the default. Shown once, by the first view of the section that can show it. The panel says reason and advice too, joined with a space (readingCases.explained). An assistant is answered title, reason, advice, a space between them: a deploy's words for a deploy it asked for, a preview's words for a preview it rebuilds, whatever the marker's for says, because its rebuild is a --build-only run.",
     "marker": {
       "prefix": "PLANTOIR_FOLDER_NOT_OPENED:",
       "keys": "for (\"deploy\" for a --build-only run, \"preview\" for a serving one), course (its folder's name), section, and folder: the folder's place in the course, with / between names on both platforms. Read by the apps for the sheet; never shown.",
@@ -42623,7 +42623,7 @@
       }
     ],
     "scheduled": {
-      "sentence": "{title}. {reason} {advice}",
+      "sentence": "{title} {reason} {advice}",
       "rule": "A deploy set for later that stops at such a folder is said in these words, a deploy's, wherever scheduledPublishStopped shows how a run went (the section's window and the notification), in place of sentences.buildDidNotFinish. It is still the kind buildDidNotFinish and needs attention as that does; the run itself reads the marker in its own log and keeps the folder in its record. Any other build that did not finish keeps today's sentence."
     }
   },
