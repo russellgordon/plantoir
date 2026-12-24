@@ -26,6 +26,10 @@ nonisolated enum PlanAddressLook {
 
         /// Whether the name does not exist, as opposed to a lookup that failed.
         var nameNotFound: Bool = false
+
+        /// Whether the server itself refused the secure handshake, as it does
+        /// for a name it holds no certificate for.
+        var handshakeRefused: Bool = false
     }
 
     /// What an answer says about an address (watchedAddresses).
@@ -76,7 +80,7 @@ nonisolated enum PlanAddressLook {
 
     /// watchedAddresses.cases. `cloudflareAnswers` is whether Cloudflare's
     /// own service answered in this turn; it matters only to a name that
-    /// does not exist.
+    /// does not exist and to a refused handshake.
     static func meaning(of answer: Answer, isMain: Bool, isStopping: Bool, cloudflareAnswers: Bool) -> Meaning {
         if answer.status == 200 {
             return .open
@@ -96,6 +100,12 @@ nonisolated enum PlanAddressLook {
             return .closed
         }
         if answer.nameNotFound && cloudflareAnswers {
+            return .closed
+        }
+        if answer.handshakeRefused && cloudflareAnswers && isStopping && !isMain {
+            // A deleted project's copies have no certificate any more. A look
+            // comes after a Stop Sharing that waited until the project was
+            // old enough to have had one (aNewProject).
             return .closed
         }
         return .unknown
@@ -169,12 +179,12 @@ nonisolated enum PlanAddressLook {
 
     /// One turn: each address asked once, stopping at the first not closed.
     /// Cloudflare's own service is asked at most once in it, and only when a
-    /// name does not exist.
+    /// name does not exist or a handshake is refused.
     static func everyAddressIsClosedNow(_ plans: Plans, asking: any PlanAddressAsking) async -> Bool {
         var cloudflareAnswers: Bool?
         for address in [plans.mainAddress] + plans.copies {
             let answer: Answer = await asking.visit(address)
-            if answer.nameNotFound && cloudflareAnswers == nil {
+            if (answer.nameNotFound || answer.handshakeRefused) && cloudflareAnswers == nil {
                 cloudflareAnswers = await asking.cloudflareAnswers(aboutProject: plans.name)
             }
             let meaning: Meaning = meaning(
@@ -319,6 +329,17 @@ nonisolated struct PlanAddressAskingOverHTTPS: PlanAddressAsking {
         return domain == PlanAddressAskingOverHTTPS.nameLookupDomain && code == Int(EAI_NONAME)
     }
 
+    /// Whether a failure is the server's own refusal of the handshake
+    /// (errSSLPeerHandshakeFail). A certificate that is not accepted and a
+    /// connection cut off have other codes.
+    static func saysHandshakeRefused(_ error: any Error) -> Bool {
+        let failure: NSError = error as NSError
+        guard failure.domain == NSURLErrorDomain, failure.code == NSURLErrorSecureConnectionFailed else {
+            return false
+        }
+        return failure.userInfo["_kCFStreamErrorCodeKey"] as? Int == Int(errSSLPeerHandshakeFail)
+    }
+
     /// kCFStreamErrorDomainNetDB: the code beside it is getaddrinfo's own.
     static let nameLookupDomain: Int = 12
 
@@ -339,7 +360,11 @@ nonisolated struct PlanAddressAskingOverHTTPS: PlanAddressAsking {
                 carriesTheShareHeader: answer.value(forHTTPHeaderField: "X-Plantoir-Share") != nil
             )
         } catch {
-            return PlanAddressLook.Answer(status: nil, nameNotFound: PlanAddressAskingOverHTTPS.saysNoSuchName(error))
+            return PlanAddressLook.Answer(
+                status: nil,
+                nameNotFound: PlanAddressAskingOverHTTPS.saysNoSuchName(error),
+                handshakeRefused: PlanAddressAskingOverHTTPS.saysHandshakeRefused(error)
+            )
         }
     }
 

@@ -43,6 +43,7 @@ import re
 import shutil
 import signal
 import socket
+import ssl
 import sys
 import tempfile
 import time
@@ -80,6 +81,9 @@ GONE_KEY = "x-plantoir-gone"
 
 # What it puts there when the answer began and its page was cut off.
 CUT_OFF_KEY = "x-plantoir-cut-off"
+
+# What it puts there when the server refused the secure handshake.
+REFUSED_HANDSHAKE_KEY = "x-plantoir-refused-handshake"
 
 # The resolver's two ways of saying "there is no such name". Any other
 # failure of a lookup (EAI_AGAIN above all, which is a resolver that could
@@ -181,9 +185,19 @@ def fetch_address(url: str, credential: str | None = None):
         # (`what_the_address_says`): some systems say it when offline too.
         if isinstance(error.reason, socket.gaierror) and error.reason.errno in NO_SUCH_NAME:
             return None, {GONE_KEY: "nameNotFound"}
+        if refused_the_handshake(error.reason):
+            return None, {REFUSED_HANDSHAKE_KEY: "yes"}
         return None, {}
     except Exception:
         return None, {}
+
+
+def refused_the_handshake(reason) -> bool:
+    """Whether the server itself answered that it has no secure connection to
+    give for this name (the TLS alert handshake_failure). A certificate this
+    computer will not accept (a school's filter), a reset and a timeout are
+    not that."""
+    return isinstance(reason, ssl.SSLError) and "ALERT_HANDSHAKE_FAILURE" in (getattr(reason, "reason", None) or "")
 
 
 def _lower(headers) -> dict:
@@ -471,7 +485,8 @@ class Turn:
 def what_the_address_says(address: str, turn: Turn) -> str:
     """What a visitor with no password meets, in one word: "opens" (a 200),
     "asks" (a 401), "noPage" (a 404), "gone" (522 or 530, or no such name
-    while the network is up), and "unknown" for everything else: no answer, a
+    while the network is up), "refused" (the server would not make a secure
+    connection for the name, while the network is up), and "unknown" for everything else: no answer, a
     timeout, a school filter's 403, a 5xx, a lookup that failed."""
     status, headers = fetch_address(address)
     if status == 200:
@@ -486,6 +501,8 @@ def what_the_address_says(address: str, turn: Turn) -> str:
         return "gone"
     if headers.get(GONE_KEY) and turn.network_is_up():
         return "gone"
+    if headers.get(REFUSED_HANDSHAKE_KEY) and turn.network_is_up():
+        return "refused"
     return "unknown"
 
 
@@ -496,7 +513,10 @@ def what_the_address_says(address: str, turn: Turn) -> str:
 PASSWORD_CLOSED_MAIN = ("asks", "gone")
 PASSWORD_CLOSED_COPY = ("asks", "noPage", "gone")
 PASSWORD_OPEN = ("opens",)
-STOP_CLOSED_COPY = ("noPage", "gone")
+# A copy of a deleted project has no certificate any more, so nobody can open
+# it. A new project's copies refuse in the same way BEFORE they open, so
+# `wait_until_closed` counts it only once the project is settled.
+STOP_CLOSED_COPY = ("noPage", "gone", "refused")
 STOP_CLOSED_MAIN = ("gone",)
 STOP_OPEN = ("opens", "asks", "answers")
 
@@ -516,9 +536,11 @@ class Watched:
         self.seen_open = False
         self.is_closed = False
 
-    def look(self, turn: Turn, start: float) -> None:
+    def look(self, turn: Turn, start: float, settled_after: float = 0) -> None:
         looked_at = now()
         word = what_the_address_says(self.address, turn)
+        if word == "refused" and looked_at - start < settled_after:
+            word = "unknown"
         if word in self.closed:
             if self.agreeing == 0:
                 self.closed_since = looked_at
@@ -567,7 +589,7 @@ def wait_until_closed(watched: list, seconds: float, token: str, account: str, n
             # no seconds still looks at each of them once.
             if failing and seconds > 0 and now() - start >= max(seconds, silent_until):
                 break
-            item.look(turn, start)
+            item.look(turn, start, silent_until)
             if item.agreeing == 0:
                 failing = True
         remaining = not_closed(watched)

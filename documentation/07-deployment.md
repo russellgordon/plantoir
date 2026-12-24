@@ -2546,6 +2546,17 @@ plans may then be called protected; without it the bar goes to "did not finish".
 Stop Sharing asks for every copy's own address before it deletes anything; when
 Cloudflare will not list them it deletes nothing and says it failed.
 
+**A copy of a deleted project gives no HTTP answer at all** (seen once by
+`verify-deploy.sh`, 2026-12-24): its own address went from 200 to nothing about
+7 s after Stop Sharing began and stayed so. Read as "unknown", that left the one
+200 seen before it standing, so every Stop Sharing could end in "the address
+still opens". When stopping, a copy whose server refuses the secure handshake
+(the TLS alert `handshake_failure`: the project's certificate is gone) is
+therefore closed, while Cloudflare's API answers and once the project is 150 s
+old, because a new project's copies refuse in the same way before they open.
+That the missing answer is this alert is inferred; the check's watch files
+(`plans-stop*-watch.txt`) record curl's own code (35 a handshake, 6 no name).
+
 **Not measured** (it needs a real account and Russell's leave; ten runs or more
 of each, the main address and the copy's own asked twice a second for three
 minutes, noting the last 200 without a password and the longest good gap before
