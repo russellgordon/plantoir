@@ -124,6 +124,41 @@ final class AccessibilityTreeTests: XCTestCase {
         assertEveryControlIsNamedOnce(in: read)
     }
 
+    /// The Class Dates sheet's second step is rows, each read out with its
+    /// label, and none of an assistant's sentences (ruling 222.12). With
+    /// nothing to change it is one sentence and no rows.
+    func testTheClassDatesSheetsSecondStepIsRows() throws {
+        let made = try AssistFixture.makeRunner(surface: .menu)
+        defer {
+            try? FileManager.default.removeItem(at: made.root)
+        }
+        let section: [String: Any] = try ScheduleRulesContractTests.section("rowsBeforeRemembering")
+        for testCase in try XCTUnwrap(section["cases"] as? [[String: Any]]) {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let plan: RememberTimetablePlan = try ScheduleRulesContractTests.plan(in: testCase)
+            let read: AccessibilityTree = try tree(
+                of: SectionScheduleSheet(course: made.course, sectionNumber: 1, plan: plan)
+            )
+            var spoken: [String] = []
+            for element in read.elements(identifiedAs: "sectionSchedulePlanRow") {
+                spoken.append(contentsOf: element.names)
+            }
+            var expected: [String] = []
+            for row in testCase["expectRows"] as? [[String: String]] ?? [] {
+                expected.append("\(row["label"] ?? ""), \(row["value"] ?? "")")
+            }
+            XCTAssertEqual(spoken, expected, name)
+            XCTAssertEqual(read.elements(identifiedAs: "sectionSchedulePlan").count, expected.isEmpty ? 1 : 0, name)
+            let everything: String = read.described()
+            for sentence in ["Remember \(plan.dates.count) class date", "Where they came from:", "This replaces the "] {
+                XCTAssertFalse(everything.contains(sentence), "\(name): \(everything)")
+            }
+            for button in ["sectionScheduleBackButton", "sectionScheduleCancelButton", "sectionScheduleRememberButton"] {
+                XCTAssertNotNil(read.element(identifiedAs: button), "\(name): \(button)")
+            }
+        }
+    }
+
     /// The third blank's switch in Course Settings says the course's own
     /// word (#1031, ruling 221.15): the switch itself, not only the sketch
     /// below it.

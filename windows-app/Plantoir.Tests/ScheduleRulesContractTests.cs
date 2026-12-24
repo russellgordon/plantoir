@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
+using Plantoir.Core.Models;
 
 namespace Plantoir.Tests;
 
@@ -160,6 +161,54 @@ public class ScheduleRulesContractTests
         Assert.Contains("Text = SectionScheduleSource.FileCaption,", dialog);
         Assert.DoesNotContain("GetStringAsync", dialog);   // it throws away a refusal's page
         Assert.Contains("throw new AssistRefusal(SectionScheduleSource.CouldNotFetch(error));", dialog);
+    }
+
+    /// <summary>What a teacher checks before the dates are remembered (rulings 222.12 and 223.19), every case.</summary>
+    [Fact]
+    public void TheRowsBeforeRememberingAreTheContracts()
+    {
+        static List<DateOnly> Days(JsonNode? written) =>
+            written!.AsArray().Select(day => DateOnly.ParseExact(day!.ToString(), DateText.IsoDay, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+
+        var cases = ContractLoader.LoadJson("schedule-rules.json")["rowsBeforeRemembering"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 10);
+        foreach (var one in cases)
+        {
+            TimetableMemory? replacing = one!["replacing"] is not { } old ? null : new TimetableMemory
+            {
+                Dates = Days(old["dates"]),
+                Source = old["source"]!.ToString(),
+                Recorded = old["recorded"] is { } day
+                    ? DateOnly.ParseExact(day.ToString(), DateText.IsoDay, System.Globalization.CultureInfo.InvariantCulture)
+                    : default,
+            };
+            var expected = new List<FactsQuestionRow>();
+            if (one["expectRows"] is { } rows)
+                foreach (var row in rows.AsArray()) expected.Add(new(row!["label"]!.ToString(), row["value"]!.ToString()));
+            Assert.Equal(expected, ClassDatesDialogWords.Rows(Days(one["dates"]), one["source"]!.ToString(), replacing));
+        }
+    }
+
+    /// <summary>
+    /// The dialog's half, by its source: the rows, or one sentence, never the
+    /// two together, and the rows follow the source box. The part that scrolls
+    /// holds both, so a long list of refused lines leaves the buttons on screen.
+    /// </summary>
+    [Fact]
+    public void TheClassDatesDialogShowsItsPlanInRows()
+    {
+        string dialog = File.ReadAllText(Path.Combine(
+            ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionScheduleDialog.cs")).Replace("\r\n", "\n");
+        Assert.Contains("_planRows.Children.Add(FactsQuestionDialog.TheFacts(rows, \"sectionSchedulePlan\"));", dialog);
+        Assert.Contains("_sourceBox.TextChanged += (_, _) => ShowThePlan();", dialog);
+        Assert.DoesNotContain("AssistWording.ClassDatesToRemember", dialog);
+        Assert.DoesNotContain("AssistWording.ClassDatesCameFrom", dialog);
+        Assert.DoesNotContain("AssistWording.ClassDatesReplace", dialog);
+        // Every sentence goes through Say, which takes the rows away.
+        Assert.Equal(2, dialog.Split("_statusBlock.Text = ").Length);
+        Assert.Contains("        _planRows.Children.Clear();\n        _planRows.Visibility = Visibility.Collapsed;\n        _statusBlock.Text = words;", dialog);
+        Assert.Contains("answer.Children.Add(_statusBlock);\n        answer.Children.Add(_planRows);\n", dialog);
+        Assert.Contains("new ScrollViewer { Content = answer, MaxHeight = MostOfAnAnswer };", dialog);
     }
 
     private static void WithAFile(string name, string holding, Action<string> check)

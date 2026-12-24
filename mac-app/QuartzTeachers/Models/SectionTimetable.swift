@@ -574,17 +574,74 @@ struct RememberTimetablePlan {
         return description(noun: .class)
     }
 
+    /// What the Class Dates sheet asks the teacher to check, in rows
+    /// (rulings 222.12 and 223.19; `schedule-rules.json`,
+    /// `rowsBeforeRemembering`). None when nothing would change: the sheet
+    /// then says `alreadyRecorded(noun:)`. An assistant's plan keeps its
+    /// sentences, `description`.
+    var rowsToCheck: [FactsQuestionRow] {
+        if changesNothing {
+            return []
+        }
+        var rows: [FactsQuestionRow] = [
+            FactsQuestionRow(label: "Dates", value: datesValue),
+            FactsQuestionRow(label: "From", value: source),
+        ]
+        if let replacing {
+            rows.append(FactsQuestionRow(label: "Replaces", value: RememberTimetablePlan.replacesValue(replacing)))
+        }
+        return rows
+    }
+
+    /// "12, from Tuesday 8 September to Tuesday 15 December 2026": the first
+    /// date has its year only when the last one's differs.
+    private var datesValue: String {
+        let first: CalendarDay = dates[0]
+        let last: CalendarDay = dates[dates.count - 1]
+        let lastInFull: String = RememberTimetablePlan.dayInFull(last)
+        if dates.count == 1 {
+            return "1, on \(lastInFull)"
+        }
+        var firstInWords: String = RememberTimetablePlan.dayInFull(first)
+        if first.year == last.year {
+            firstInWords = "\(first.weekdayName) \(SectionScheduleSource.shortened(day: first.day, month: first.month))"
+        }
+        return "\(dates.count), from \(firstInWords) to \(lastInFull)"
+    }
+
     // MARK: - Functions
 
-    /// The proposal, as a teacher would hear it, in the course's noun (the
-    /// Class Dates sheet; #1027).
+    /// "Tuesday 8 September 2026".
+    private static func dayInFull(_ day: CalendarDay) -> String {
+        return "\(day.weekdayName) \(SectionScheduleSource.shortened(day: day.day, month: day.month)) \(day.year)"
+    }
+
+    /// "12 dates remembered on 1 September 2026, from timetable.csv", the day
+    /// left out when it is not known.
+    private static func replacesValue(_ replacing: SectionTimetable) -> String {
+        var words: String = replacing.dates.count == 1 ? "1 date remembered" : "\(replacing.dates.count) dates remembered"
+        if let recorded = replacing.recorded {
+            words += " on \(SectionScheduleSource.shortened(day: recorded.day, month: recorded.month)) \(recorded.year)"
+        }
+        return "\(words), from \(replacing.source)"
+    }
+
+    /// Said in place of the rows when the same dates from the same place are
+    /// already remembered.
+    func alreadyRecorded(noun: ClassNoun) -> String {
+        return AssistWording.classDatesAlreadyRecorded(
+            count: dates.count, place: "\(courseCode) Section \(sectionNumber)", noun: noun
+        )
+    }
+
+    /// The proposal in sentences, in the course's noun: what an assistant
+    /// reads, and its card (#1027).
     func description(noun: ClassNoun) -> String {
         var lines: [String] = []
         let place: String = "\(courseCode) Section \(sectionNumber)"
 
         if changesNothing {
-            lines.append(AssistWording.classDatesAlreadyRecorded(count: dates.count, place: place, noun: noun))
-            return lines.joined(separator: "\n")
+            return alreadyRecorded(noun: noun)
         }
 
         lines.append(AssistWording.classDatesToRemember(

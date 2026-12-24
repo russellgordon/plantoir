@@ -97,6 +97,70 @@ final class ScheduleRulesContractTests: XCTestCase {
         }
     }
 
+    // MARK: - What a teacher checks before the dates are remembered
+
+    /// Every case of `rowsBeforeRemembering`, and beside each one an
+    /// assistant's plan, which keeps its sentences (rulings 222.12, 223.19).
+    func testTheRowsBeforeRememberingAreTheContracts() throws {
+        let section: [String: Any] = try ScheduleRulesContractTests.section("rowsBeforeRemembering")
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 10)
+        for testCase in cases {
+            let name: String = try XCTUnwrap(testCase["name"] as? String)
+            let plan: RememberTimetablePlan = try ScheduleRulesContractTests.plan(in: testCase)
+            var drawn: [[String: String]] = []
+            for row in plan.rowsToCheck {
+                drawn.append(["label": row.label, "value": row.value])
+            }
+            let expected: [[String: String]]? = testCase["expectRows"] as? [[String: String]]
+            XCTAssertEqual(drawn, expected ?? [], name)
+            XCTAssertEqual(plan.changesNothing, expected == nil, name)
+
+            // What an assistant reads is still said in sentences.
+            if expected == nil {
+                XCTAssertEqual(plan.description, plan.alreadyRecorded(noun: .class), name)
+            } else {
+                XCTAssertTrue(plan.description.hasPrefix("Remember \(plan.dates.count) class date"), plan.description)
+                XCTAssertTrue(plan.description.contains(AssistWording.classDatesCameFrom(plan.source)), plan.description)
+                XCTAssertEqual(plan.description.contains("This replaces the "), plan.replacing != nil, plan.description)
+            }
+        }
+    }
+
+    /// The plan a case of `rowsBeforeRemembering` describes.
+    static func plan(in testCase: [String: Any]) throws -> RememberTimetablePlan {
+        var replacing: SectionTimetable?
+        if let old = testCase["replacing"] as? [String: Any] {
+            var recorded: CalendarDay?
+            if let recordedText = old["recorded"] as? String {
+                recorded = try XCTUnwrap(CalendarDay(text: recordedText))
+            }
+            replacing = SectionTimetable(
+                sectionNumber: 1,
+                dates: try ScheduleRulesContractTests.days(old["dates"]),
+                source: try XCTUnwrap(old["source"] as? String),
+                recorded: recorded
+            )
+        }
+        return RememberTimetablePlan(
+            courseCode: "ICS3U",
+            sectionNumber: 1,
+            dates: try ScheduleRulesContractTests.days(testCase["dates"]),
+            source: try XCTUnwrap(testCase["source"] as? String),
+            recorded: try XCTUnwrap(CalendarDay(text: "2026-12-24")),
+            replacing: replacing,
+            fileURL: URL(fileURLWithPath: "/nowhere/section1.json")
+        )
+    }
+
+    private static func days(_ written: Any?) throws -> [CalendarDay] {
+        var days: [CalendarDay] = []
+        for text in try XCTUnwrap(written as? [String]) {
+            days.append(try XCTUnwrap(CalendarDay(text: text)))
+        }
+        return days
+    }
+
     // MARK: - The address a teacher pastes
 
     func testGoogleSheetLinksBecomeTheirCSVAddress() throws {

@@ -104,7 +104,7 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Fill(app, "sectionScheduleTypedField", "2026-09-08\r\n2026-09-10");
 
         Press(app, "SecondaryButton");
-        Assert.True(Comes(() => Says(app, "2026-09-10 (")), "Read the Dates did not show what it read");
+        Assert.True(Comes(() => Says(app, "Dates, 2, from Tuesday 8 September to Thursday 10 September 2026")), "Read the Dates did not show what it read");
         Assert.Null(TimetableMemory.Read(app.WorkspacePath, Code, 1));
 
         Press(app, "PrimaryButton");
@@ -121,18 +121,18 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Fill(app, "sectionScheduleTypedField", "2026-09-08\r\n2026-09-10");
         Fill(app, "sectionScheduleSourceField", "timetable.xlsx");
         Press(app, "SecondaryButton");
-        Assert.True(Comes(() => Says(app, "Where they came from: timetable.xlsx.")), "the plan does not say where the dates came from");
-        Assert.False(Says(app, "This replaces"), "the plan replaces dates nobody gave");
+        Assert.True(Comes(() => Says(app, "From, timetable.xlsx")), "the plan does not say where the dates came from");
+        Assert.False(Says(app, "Replaces, "), "the plan replaces dates nobody gave");
         Press(app, "PrimaryButton");
         Assert.True(Comes(() => app.OpenDialog() is null), "Remember These Dates did not close the dialog");
 
         Open(app);
         Fill(app, "sectionScheduleTypedField", "2026-09-14");
         Press(app, "SecondaryButton");
-        Assert.True(Comes(() => Says(app, "This replaces the 2 dates already remembered, recorded ")), "the plan does not say what it replaces");
-        Assert.True(Says(app, " — from timetable.xlsx."), "the plan does not say where the replaced dates came from");
+        Assert.True(Comes(() => Says(app, "Replaces, 2 dates remembered on ")), "the plan does not say what it replaces");
+        Assert.True(Says(app, ", from timetable.xlsx"), "the plan does not say where the replaced dates came from");
         Fill(app, "sectionScheduleSourceField", "a new calendar");
-        Assert.True(Comes(() => Says(app, "Where they came from: a new calendar.")), "the plan did not follow the source box");
+        Assert.True(Comes(() => Says(app, "From, a new calendar")), "the plan did not follow the source box");
         MenuBar.CloseDialog(app);
         Assert.Equal(2, TimetableMemory.Read(app.WorkspacePath, Code, 1)?.Dates.Count);
     }
@@ -150,7 +150,7 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         Assert.False(Enabled(app, "PrimaryButton"), "Remember was live while a sheet was being read");
 
         TheSheetAnswers("2026-09-14", "2026-09-16");
-        Assert.True(Comes(() => Says(app, "2026-09-16 (")), "the sheet's dates were never shown");
+        Assert.True(Comes(() => Says(app, "Wednesday 16 September 2026")), "the sheet's dates were never shown");
         Assert.True(Comes(() => Enabled(app, "SecondaryButton") && Enabled(app, "PrimaryButton")), "the buttons did not come back after the read");
         MenuBar.CloseDialog(app);
         Assert.Null(TimetableMemory.Read(app.WorkspacePath, Code, 1));
@@ -171,7 +171,7 @@ public sealed class ClassDatesPressesUiTests : IDisposable
             cf => cf.ByName("Day First (8 September)").And(cf.ByControlType(ControlType.Button))), Patience).Result;
         Assert.True(dayFirst is not null, "the dialog did not ask which way round the dates are");
         app.ClickMiddleOf(dayFirst!);
-        Assert.True(Comes(() => Says(app, "Where they came from: a Google Sheet, day first.")), "the plan does not say the dates came from a Google Sheet, day first");
+        Assert.True(Comes(() => Says(app, "From, a Google Sheet, day first")), "the plan does not say the dates came from a Google Sheet, day first");
         Press(app, "PrimaryButton");
         Assert.True(Comes(() => app.OpenDialog() is null), "Remember These Dates did not close the dialog");
         Assert.Equal("a Google Sheet, day first", TimetableMemory.Read(app.WorkspacePath, Code, 1)?.Source);
@@ -195,10 +195,10 @@ public sealed class ClassDatesPressesUiTests : IDisposable
         TheSheetAnswers("2026-09-14", "2026-09-16");
         Assert.True(Comes(() => Enabled(app, "SecondaryButton")), "Read the Dates never came back");
         Assert.False(Enabled(app, "PrimaryButton"), "the sheet's dates could be remembered though typed dates are asked for");
-        Assert.False(Says(app, "2026-09-16 ("), "the sheet's dates were shown though typed dates are asked for");
+        Assert.False(Says(app, "16 September 2026"), "the sheet's dates were shown though typed dates are asked for");
 
         Press(app, "SecondaryButton");
-        Assert.True(Comes(() => Says(app, "2026-09-08 (")), "the typed dates were not read");
+        Assert.True(Comes(() => Says(app, "Dates, 1, on Tuesday 8 September 2026")), "the typed dates were not read");
         MenuBar.CloseDialog(app);
     }
 }

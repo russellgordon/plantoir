@@ -10788,6 +10788,14 @@ inserts a line and presses nothing even with a default button, but the rule
 is kept (the mac's `isTheDefault: route != .typed`) so it does not depend on
 that. A read that fails clears what was read before.
 
+**What it read is rows** (rulings 222.12 and 223.19): Dates, From and Replaces,
+from `ClassDatesDialogWords.Rows`, drawn by `FactsQuestionDialog.TheFacts` under
+the form in the same place as the dialog's sentences. `Say` is the one way a
+sentence is shown, and it takes the rows away, so the two are never seen
+together. When nothing would change there are no rows, only the sentence. From
+follows the source box as it is typed in. The words are the mac's:
+`schedule-rules.json`, `rowsBeforeRemembering`.
+
 ### Escape is never trapped (item 1)
 
 **Measured: an AutoSuggestBox in a ContentDialog TRAPS Escape.** With its list

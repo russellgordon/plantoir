@@ -45,7 +45,7 @@ public sealed class SectionScheduleDialog : ContentDialog
     /// <summary>The source box's name, the mac's label for it.</summary>
     public const string WhereTheseCameFromName = "Where these came from";
 
-    /// <summary>The most a read's answer is tall before it scrolls: twelve lines, more than the longest plan.</summary>
+    /// <summary>The most a read's answer is tall before it scrolls: twelve lines, more than the rows need.</summary>
     private const double MostOfAnAnswer = 230;
 
     /// <summary>
@@ -95,6 +95,12 @@ public sealed class SectionScheduleDialog : ContentDialog
         TextWrapping = TextWrapping.Wrap,
         MinHeight = 24,
     };
+
+    /// <summary>
+    /// What would be remembered, in rows (ruling 222.12), in the same place as
+    /// <see cref="_statusBlock"/>: one of the two is seen at a time.
+    /// </summary>
+    private readonly StackPanel _planRows = new() { Visibility = Visibility.Collapsed };
 
     /// <summary>
     /// Whether a read is under way. Read the Dates and Remember These Dates are
@@ -398,9 +404,13 @@ public sealed class SectionScheduleDialog : ContentDialog
         main.Children.Add(_orderingPanel);
 
         // Status / Feedback
-        // A list of refused lines can be long, so past MostOfAnAnswer it scrolls too.
+        // The rows to check, or a sentence. A list of refused lines can be long,
+        // so past MostOfAnAnswer it scrolls too.
         AutomationProperties.SetAutomationId(_statusBlock, "sectionSchedulePlan");
-        var statusScroller = new ScrollViewer { Content = _statusBlock, MaxHeight = MostOfAnAnswer };
+        var answer = new StackPanel();
+        answer.Children.Add(_statusBlock);
+        answer.Children.Add(_planRows);
+        var statusScroller = new ScrollViewer { Content = answer, MaxHeight = MostOfAnAnswer };
         AutomationProperties.SetAutomationId(statusScroller, "sectionSchedulePlanScroller");
         main.Children.Add(statusScroller);
 
@@ -437,7 +447,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         _pendingQuestion = null;
         _chosenOrdering = null;
         _orderingPanel.Visibility = Visibility.Collapsed;
-        _statusBlock.Text = "";
+        SayNothing();
         RefreshButtons();
     }
 
@@ -486,8 +496,7 @@ public sealed class SectionScheduleDialog : ContentDialog
         // which date rather than "could not save" (#144).
         if (TimetableMemory.EveryUnbelievable(_parsedDates, today) is { Count: > 0 } impossible)
         {
-            _statusBlock.Text = ClassDatesDialogWords.CannotBeADate(impossible, _course, _sectionNumber);
-            _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            SayWhatIsWrong(ClassDatesDialogWords.CannotBeADate(impossible, _course, _sectionNumber));
             args.Cancel = true;
             return;
         }
@@ -504,16 +513,14 @@ public sealed class SectionScheduleDialog : ContentDialog
             // same dates changing nothing.
             if (written.WhatWasKept is { } kept)
             {
-                _statusBlock.Text = TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept);
-                _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+                SayWhatIsWrong(TimetableMemory.RememberedWithWhatItHeldKept(_course, _sectionNumber, kept));
                 args.Cancel = true;
             }
         }
         else
         {
-            _statusBlock.Text = written.RefusedForAnotherChange
-                                ?? AssistWording.ClassDatesCouldNotBeSaved(_course.Code, _sectionNumber.ToString(), _course.Configuration.ClassNoun);
-            _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            SayWhatIsWrong(written.RefusedForAnotherChange
+                                ?? AssistWording.ClassDatesCouldNotBeSaved(_course.Code, _sectionNumber.ToString(), _course.Configuration.ClassNoun));
             args.Cancel = true;
         }
     }
@@ -538,7 +545,7 @@ public sealed class SectionScheduleDialog : ContentDialog
     {
         int askedFor = _askedFor;
         _parsedDates = null;   // a read that fails leaves nothing to remember
-        _statusBlock.Text = "";
+        SayNothing();
         _orderingPanel.Visibility = Visibility.Collapsed;
         _pendingQuestion = null;
 
@@ -552,8 +559,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 string text = _typedBox.Text.Trim();
                 if (string.IsNullOrEmpty(text))
                 {
-                    _statusBlock.Text = "Please type or paste some dates first.";
-                    _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+                    SayWhatIsWrong("Please type or paste some dates first.");
                     return false;
                 }
                 outcome = SectionScheduleSource.ReadTypedText(text, _chosenOrdering, _course.Configuration.ClassNoun);
@@ -562,8 +568,7 @@ public sealed class SectionScheduleDialog : ContentDialog
             {
                 if (string.IsNullOrEmpty(_pickedFilePath) || !File.Exists(_pickedFilePath))
                 {
-                    _statusBlock.Text = "Please choose a file first.";
-                    _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+                    SayWhatIsWrong("Please choose a file first.");
                     return false;
                 }
                 outcome = SectionScheduleSource.ReadFromFile(_pickedFilePath, _chosenOrdering, _course.Configuration.ClassNoun);
@@ -573,8 +578,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 string url = _sheetUrlBox.Text.Trim();
                 if (string.IsNullOrEmpty(url))
                 {
-                    _statusBlock.Text = "Please enter a Google Sheet address.";
-                    _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+                    SayWhatIsWrong("Please enter a Google Sheet address.");
                     return false;
                 }
 
@@ -604,8 +608,7 @@ public sealed class SectionScheduleDialog : ContentDialog
                 _parsedDates = d.Reading.Dates;
                 if (_parsedDates.Count == 0)
                 {
-                    _statusBlock.Text = "No dates were found in that input.";
-                    _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+                    SayWhatIsWrong("No dates were found in that input.");
                     return false;
                 }
 
@@ -622,14 +625,12 @@ public sealed class SectionScheduleDialog : ContentDialog
         }
         catch (AssistRefusal refusal)
         {
-            _statusBlock.Text = refusal.Message;
-            _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            SayWhatIsWrong(refusal.Message);
             return false;
         }
         catch (Exception ex)
         {
-            _statusBlock.Text = $"Could not read dates: {ex.Message}";
-            _statusBlock.Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            SayWhatIsWrong($"Could not read dates: {ex.Message}");
             return false;
         }
     }
@@ -637,12 +638,36 @@ public sealed class SectionScheduleDialog : ContentDialog
     /// <summary>Where the dates came from, as it is remembered and as the plan says it.</summary>
     private string WhereTheyCameFrom => _reading?.CameFrom(_sourceBox.Text) ?? _sourceBox.Text.Trim();
 
-    /// <summary>What Remember These Dates would do with the dates read.</summary>
+    /// <summary>What Remember These Dates would do with the dates read: rows to check, or that nothing would change.</summary>
     private void ShowThePlan()
     {
         if (_parsedDates is not { Count: > 0 } dates) return;
-        _statusBlock.Text = ClassDatesDialogWords.Plan(dates, WhereTheyCameFrom, _replacing, _course, _sectionNumber);
-        _statusBlock.Foreground = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+        IReadOnlyList<FactsQuestionRow> rows = ClassDatesDialogWords.Rows(dates, WhereTheyCameFrom, _replacing);
+        if (rows.Count == 0)
+        {
+            Say(ClassDatesDialogWords.AlreadyRecorded(dates.Count, _course, _sectionNumber), "TextFillColorPrimaryBrush");
+            return;
+        }
+        SayNothing();
+        _planRows.Children.Add(FactsQuestionDialog.TheFacts(rows, "sectionSchedulePlan"));
+        _planRows.Visibility = Visibility.Visible;
+        _statusBlock.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>A sentence where the rows would be, in the colour that says something is wrong.</summary>
+    private void SayWhatIsWrong(string words) => Say(words, "SystemFillColorCautionBrush");
+
+    /// <summary>Neither the rows nor a sentence.</summary>
+    private void SayNothing() => Say("", "TextFillColorPrimaryBrush");
+
+    /// <summary>A sentence, with any rows taken away: the two are never seen together.</summary>
+    private void Say(string words, string brush)
+    {
+        _planRows.Children.Clear();
+        _planRows.Visibility = Visibility.Collapsed;
+        _statusBlock.Text = words;
+        _statusBlock.Foreground = (Brush)Application.Current.Resources[brush];
+        _statusBlock.Visibility = Visibility.Visible;
     }
 
     /// <summary>What the shared sheet holds, as Google gives it.</summary>
