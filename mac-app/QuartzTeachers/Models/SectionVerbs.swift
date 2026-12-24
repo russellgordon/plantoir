@@ -384,11 +384,14 @@ final class SectionVerbs {
     }
 
     /// Whether the section's class folders hold any page but their landing
-    /// pages: the names only, no page read.
+    /// pages and what Undo kept: the names only, no page read.
     static func hasAClassPage(forSection sectionNumber: Int, in course: Course) -> Bool {
         for folderName in ClassFolder.names(for: course) {
             let root: URL = course.sectionDirectoryURL(forSection: sectionNumber).appendingPathComponent(folderName)
             for pageURL in ClassPages.markdownPages(under: root) where pageURL.lastPathComponent.lowercased() != "index.md" {
+                if ClassPages.isKeptByUndo(pageURL, in: course) {
+                    continue
+                }
                 return true
             }
         }

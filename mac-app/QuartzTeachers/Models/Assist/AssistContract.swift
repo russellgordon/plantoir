@@ -594,11 +594,15 @@ enum AssistContract {
             ),
             "movedToLaterDays": AssistWording.movedToLaterDays(count: 3),
             "movedToLaterDaysForAMeeting": AssistWording.movedToLaterDays(count: 3, noun: .meeting),
-            // Make-room's reply ends with this after `otherClassesMoved`
-            // (#185), so the caveat has no inline copy anywhere.
+            // The last words of make-room's answer, after what it says of the
+            // new pages.
             "lookTheSectionOverBeforePublishing": AssistWording.lookTheSectionOverBeforePublishing,
             "madeRoom": AssistWording.madeRoom(count: 1, at: "Unit 3, Day 4"),
             "madeRoomForAMeeting": AssistWording.madeRoom(count: 1, at: "Week 5", noun: .meeting),
+            "madeRoomNewPageIsHidden": AssistWording.madeRoomNewPagesAreHidden(count: 1),
+            "madeRoomNewPagesAreHidden": AssistWording.madeRoomNewPagesAreHidden(count: 2),
+            "makeRoomPlanNewPage": AssistWording.makeRoomPlanNewPages(count: 1),
+            "makeRoomPlanNewPages": AssistWording.makeRoomPlanNewPages(count: 2),
             "publishedTheClassOn": AssistWording.publishedTheClassOn("2026-09-14"),
             "publishedTheClassOnForAMeeting": AssistWording.publishedTheClassOn(
                 "2026-09-14", noun: .meeting

@@ -115,7 +115,7 @@ public sealed partial class PrintablePagesTests : IDisposable
     public void EveryCornersCaseHoldsAsTheContractSays()
     {
         var cases = Printable["corners"]!["cases"]!.AsArray();
-        Assert.True(cases.Count >= 13, "printablePages.corners.cases shrank");
+        Assert.True(cases.Count >= 14, "printablePages.corners.cases shrank");
         foreach (var c in cases)
         {
             string name = c!["name"]!.ToString();
@@ -148,7 +148,7 @@ public sealed partial class PrintablePagesTests : IDisposable
             .Where(f => f.IsLiteral && f.Name.StartsWith("Printing", StringComparison.Ordinal) && f.Name != "PrintedPageLabel")
             .ToDictionary(f => char.ToLowerInvariant(f.Name[0]) + f.Name[1..], f => (string)f.GetRawConstantValue()!);
         var theirs = wording.Where(p => p.Key.StartsWith("printing", StringComparison.Ordinal)).ToList();
-        Assert.Equal(13, theirs.Count);
+        Assert.Equal(14, theirs.Count);
         foreach (var (key, value) in theirs)
         {
             Assert.True(mine.TryGetValue(key, out var said), $"courseSettingsWording.{key} has no constant here");
@@ -157,7 +157,20 @@ public sealed partial class PrintablePagesTests : IDisposable
         Assert.Equal(theirs.Count, mine.Count);
         Assert.Equal(Printable["words"]!["pageLabel"]!.ToString(), CourseSettingsWording.PrintedPageLabel);
         foreach (var (blank, key) in new[] { ("name", "blankName"), ("date", "blankDate"), ("class_number", "blankClassNumber") })
-            Assert.Equal(Printable["words"]![key]!.ToString(), CourseSettingsWording.PrintingBlank(blank));
+            Assert.Equal(Printable["words"]![key]!.ToString(), CourseSettingsWording.PrintingBlank(blank, ClassNoun.Class));
+        Assert.Equal(Printable["words"]!["blankClassNumberForAMeeting"]!.ToString(),
+            CourseSettingsWording.PrintingBlank("class_number", ClassNoun.Meeting));
+    }
+
+    /// <summary>#1031, ruling 221.15: a club's sketch and its trail line say the word its paper prints.</summary>
+    [Fact]
+    public void AClubsSketchAndItsTrailLineSayMeeting()
+    {
+        const string all = "\"print_blanks\": [\"name\", \"date\", \"class_number\"]";
+        const string club = "{\"class_noun\": \"meeting\", " + all + "}";
+        Assert.EndsWith("Meeting # ______", PrintCorners.Sketch(Config(club), "CODING").TopRight);
+        Assert.EndsWith("Class # ______", PrintCorners.Sketch(Config("{" + all + "}"), "ICS3U").TopRight);
+        Assert.Equal("blanks Name, Date → Name, Date, Meeting #", SettingsSavedLine.PrintingClause(null, Snapshot(club)));
     }
 
     // ---- The settings saved line ------------------------------------------

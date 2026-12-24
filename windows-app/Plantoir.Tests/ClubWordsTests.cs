@@ -116,7 +116,7 @@ public sealed class ClubWordsTests
     public void TheLinksSheetSaysTheCoursesWord()
     {
         JsonNode wording = Rules["linksChecklist"]!["wording"]!;
-        foreach (string key in new[] { "fromAClassHeading", "classesHeading", "firstUsedIn", "classRow", "comesWithAClass", "frontPageStaysPut" })
+        foreach (string key in new[] { "fromAClassHeading", "classesHeading", "firstUsedIn", "classRow", "comesWithAClass", "frontPageStaysPut", "datedAsTheFirstClass" })
             Assert.DoesNotMatch(TheOrdinaryWord, wording[key + "ForAMeeting"]!.ToString());
 
         LinksChecklistSheet Sheet(ClassNoun noun) => new()
@@ -161,6 +161,9 @@ public sealed class ClubWordsTests
         Pair(Rules["specialFoldersHelp"]!["rows"]![0]!, "why", noun => SpecialFoldersHelp.Entries(CourseFor(noun))[0].Why);
         Pair(Rules["specialNames"]!["lastPerSectionFolderBlocked"]!, "reason", noun =>
             ClassPageSchemes.Say(noun, SpecialNames.LastPerSectionFolderBlocked, SpecialNames.LastPerSectionFolderBlockedForAMeeting));
+        Pair(Rules["specialNames"]!["classFolderBlocked"]!, "reason", noun => SpecialNames.ClassFolderBlockedFor("{folder}", noun));
+        Pair(Rules["courseSettingsWording"]!, "printingBlankClassNumber", noun => CourseSettingsWording.PrintingBlank("class_number", noun));
+        Pair(Rules["printablePages"]!["words"]!, "blankClassNumber", noun => CourseSettingsWording.PrintingBlank("class_number", noun));
         foreach (ClassNoun noun in new[] { ClassNoun.Class, ClassNoun.Meeting })
             Assert.Equal(noun, CourseSettingsProtection.For(CourseFor(noun), Array.Empty<WalkedFolder>()).Noun);
     }

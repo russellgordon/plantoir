@@ -2015,8 +2015,9 @@ struct NewCourseWizardView: View {
     }
 
     func wizardPerSectionFolderProtection(for folder: String) -> ItemProtection {
+        let noun: ClassNoun = isClubCourse ? classNoun : .class
         if perSectionFolders.count <= 1 {
-            return .blocked(reason: SpecialNames.lastPerSectionFolderBlocked(noun: isClubCourse ? classNoun : .class))
+            return .blocked(reason: SpecialNames.lastPerSectionFolderBlocked(noun: noun))
         }
         if gradedFolders.contains(folder) && effectiveCurriculumCoverageEnabled && gradedFolders.count <= 1 {
             return .blocked(reason: SpecialNames.lastGradedFolderBlockedWizard)
@@ -2027,12 +2028,12 @@ struct NewCourseWizardView: View {
         // not exist yet, and the name it will record is the one this rule is
         // about to pick. The literal is the right test here.
         if ClassFolder.isTheAllClassesFolder(folder) {
-            return .blocked(reason: SpecialNames.classFolderBlocked)
+            return .blocked(reason: SpecialNames.classFolderBlocked(folder: folder, noun: noun))
         }
         // A club's class folder is protected by the name it was given
         // (#267): the literal alone left "All Meetings" deletable.
         if isClubCourse && folder == classFolderName {
-            return .blocked(reason: SpecialNames.classFolderBlocked)
+            return .blocked(reason: SpecialNames.classFolderBlocked(folder: folder, noun: noun))
         }
         return .ordinary
     }

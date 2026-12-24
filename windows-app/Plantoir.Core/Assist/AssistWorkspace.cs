@@ -342,7 +342,7 @@ public sealed partial class AssistWorkspace
     /// <summary>Every page of a section, as paths relative to the working folder.</summary>
     public List<string> Pages(Course course, int sectionNumber) =>
         PagePaths.MarkdownPages(course.DirectoryPath, sectionNumber)
-            .Where(page => ListsAsAPage(course, page))   // never the How I Teach page (#340)
+            .Where(page => ListsAsAPage(course, page))   // never the How I Teach page (#340), nor what Undo kept (#1068)
             .Select(Relative).ToList();
 
     /// <summary>
@@ -382,6 +382,7 @@ public sealed partial class AssistWorkspace
             {
                 if (string.Equals(Path.GetFileName(page), "index.md", StringComparison.OrdinalIgnoreCase))
                     continue;
+                if (!ListsAsAPage(course, page)) continue;   // kept by Undo (#1068): never a class
                 pages.Add((DateOf(course, sectionNumber, page), page));
             }
         }
@@ -547,7 +548,7 @@ public sealed partial class AssistWorkspace
         if (wanted.Contains('/') || wanted.Contains('\\'))
         {
             string direct = PagePaths.ResolveInside(_folder, wanted);
-            if (File.Exists(direct)) return direct;
+            if (File.Exists(direct) && !PagePaths.IsKeptByUndo(course.DirectoryPath, direct)) return direct;
             if (InTheCourse(course, sectionNumber, wanted) is { } inCourse) return inCourse;
         }
 
@@ -594,6 +595,8 @@ public sealed partial class AssistWorkspace
         try { full = Path.GetFullPath(PagePaths.ResolveInside(course.DirectoryPath, withExtension)); }
         catch (OutsideWorkspaceException) { return null; }
         if (!File.Exists(full)) return null;
+        // Kept by Undo (#1068): the ordinary "no page called", never the How I Teach sentence.
+        if (PagePaths.IsKeptByUndo(course.DirectoryPath, full)) return null;
         if (HowITeachPage.IsItsTitle(Path.GetFileNameWithoutExtension(full)) || !ListsAsAPage(course, full))
             throw new AssistRefusal(AssistWording.HowITeachIsNeverPublished(course.Code));
         return PagePaths.MarkdownPages(course.DirectoryPath, sectionNumber)
@@ -615,9 +618,31 @@ public sealed partial class AssistWorkspace
     private static bool IsAnEveryPageWord(string name) =>
         EveryPageWords.Contains(name.Trim().ToLowerInvariant(), StringComparer.Ordinal);
 
+    /// <summary>
+    /// Whether a name given with its folder is a place Undo kept, read from the
+    /// course folder or from the working folder. Asked of the words alone: the
+    /// page need not be there.
+    /// </summary>
+    private bool NamesAPlaceKeptByUndo(Course course, string place)
+    {
+        foreach (string root in new[] { course.DirectoryPath, _folder })
+        {
+            try
+            {
+                string full = Path.GetFullPath(Path.Combine(root, place.Replace('\\', '/') + ".md"));
+                if (PagePaths.IsKeptByUndo(course.DirectoryPath, full)) return true;
+            }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or IOException)
+            {
+                // Not a place Windows can name: the name is read as it was before.
+            }
+        }
+        return false;
+    }
+
     private static bool SectionHasAPageCalled(Course course, int section, string name) =>
         PagePaths.MarkdownPages(course.DirectoryPath, section)
-                 .Any(path => string.Equals(Path.GetFileNameWithoutExtension(path), name.Trim(),
+                 .Any(path => !PagePaths.IsKeptByUndo(course.DirectoryPath, path) && string.Equals(Path.GetFileNameWithoutExtension(path), name.Trim(),
                                             StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
@@ -630,6 +655,7 @@ public sealed partial class AssistWorkspace
         string verb = hiding ? "Hide" : "Publish";
         string unitWord = course.Configuration.UnitWord;
         var titles = PagePaths.MarkdownPages(course.DirectoryPath, section)
+            .Where(path => ListsAsAPage(course, path))
             .Select(path => Path.GetFileNameWithoutExtension(path))
             .ToList();
         // A numbered course has no units (#274): its FIRST class page instead,
@@ -742,7 +768,7 @@ public sealed partial class AssistWorkspace
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // Read all markdown pages in the section — never the How I Teach
-        // page, which no publish can put on the site (#340).
+        // page, which no publish can put on the site (#340), nor what Undo kept (#1068).
         var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section)
             .Where(page => ListsAsAPage(course, page)).ToList();
         // Every page is keyed by its PATH (#420 review R5). Two pages can share
@@ -863,6 +889,14 @@ public sealed partial class AssistWorkspace
                         if (pagesByPath.TryGetValue(rel, out byPath)) break;
                     }
                     catch { }
+                }
+                // A place inside a folder Undo kept names no page (#1068,
+                // keptByUndoOffTheWebsite.askedForByName): never the ordinary
+                // page of the same name.
+                if (byPath is null && NamesAPlaceKeptByUndo(course, bare))
+                {
+                    unknownNames.Add(wanted);
+                    continue;
                 }
                 if (byPath is null)
                     bare = Path.GetFileNameWithoutExtension(bare.Replace('\\', '/').Split('/')[^1]);
@@ -1572,21 +1606,25 @@ public sealed partial class AssistWorkspace
         );
     }
 
-    private PlannedPage Plan(Course course, int section, string pagePath, bool draft, bool viaLink)
-    {
-        bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, pagePath);
-        string key = PageFrontmatter.PublishKeyFor(section, sectionLocal);
-        string text = ReadPlanned(pagePath);
-        bool isFolderIndex = Path.GetFileName(pagePath).Equals("index.md", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether a page is one of the section's classes, from where it is; the file is not read.</summary>
+    private static bool IsAClassPage(Course course, int section, string pagePath) =>
         // The shared rule (contracts/class-planning.json -> classFolder), against
         // the path relative to the SECTION. This used to test the whole absolute
         // directory string, so a teacher whose working folder was
         // C:\Users\x\Classroom\ made every page in every course a class page;
         // Relative(pagePath) closed that, and PathWithinSection closes the rest
         // of it — see the helper, and the mac's pathWithinSection it mirrors.
-        bool isClassPage = ClassFolderRule.IsClassPage(
+        ClassFolderRule.IsClassPage(
             PathWithinSection(course, section, pagePath),
             ClassFolderRule.Names(course.Configuration.ClassFolder, course.Configuration.PerSectionFolders));
+
+    private PlannedPage Plan(Course course, int section, string pagePath, bool draft, bool viaLink)
+    {
+        bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, pagePath);
+        string key = PageFrontmatter.PublishKeyFor(section, sectionLocal);
+        string text = ReadPlanned(pagePath);
+        bool isFolderIndex = Path.GetFileName(pagePath).Equals("index.md", StringComparison.OrdinalIgnoreCase);
+        bool isClassPage = IsAClassPage(course, section, pagePath);
         // Read the way the BUILT SITE reads it, which is all four keys in build
         // order — never branching on where the page lives, since a page's
         // folder decides which key is WRITTEN and nothing about what it says.
@@ -2306,7 +2344,8 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
 
-        var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section);
+        var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section)
+            .Where(page => ListsAsAPage(course, page)).ToList();
         var unitPages = new List<PlannedPage>();
         foreach (var p in allMarkdown)
         {
@@ -2421,7 +2460,8 @@ public sealed partial class AssistWorkspace
         var course = Course(courseCode);
         int section = Section(course, sectionNumber);
 
-        var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section);
+        var allMarkdown = PagePaths.MarkdownPages(course.DirectoryPath, section)
+            .Where(page => ListsAsAPage(course, page)).ToList();
         var unitPages = new List<PlannedPage>();
         foreach (var p in allMarkdown)
         {
@@ -5162,10 +5202,11 @@ public sealed partial class AssistWorkspace
         if (names.Count == 0) return 0;
 
         int total = 0;
-        foreach (string path in Pages(course, section))
+        // Every page, as RewriteLinks walks them.
+        foreach (string path in PagePaths.MarkdownPages(course.DirectoryPath, section))
         {
             string text;
-            try { text = File.ReadAllText(PagePaths.ResolveInside(_folder, path)); }
+            try { text = File.ReadAllText(path); }
             catch { continue; }
 
             // The shared rewriter's own count (#339, #318): a link inside code
@@ -5183,8 +5224,9 @@ public sealed partial class AssistWorkspace
     /// rewritten, each date moved and each new page planned, every page read
     /// through the step, then made together, all or none. A rename whose new
     /// name is taken and a new page whose name is taken are still carried
-    /// past and named, at plan time; a page that cannot be read or written
-    /// changes nothing ("Nothing was changed: …"), where #550 carried a failed
+    /// past and named, at plan time, and a page read only for its links that
+    /// cannot be read is passed over; a class that cannot be read, or a page
+    /// that cannot be written, changes nothing ("Nothing was changed: …"), where #550 carried a failed
     /// write past and said the rest part way. A step the door leaves part way
     /// says the part-way sentence, naming each kept file.
     /// </remarks>
@@ -5256,7 +5298,8 @@ public sealed partial class AssistWorkspace
                 (Created > 0 ? AssistWording.MadeRoom(Created, plan.PositionTitle) + " " : "") +
                 $"Renamed {Renamed}, moved {Moved} onto " +
                 $"later class days, and updated {Links} link" +
-                $"{(Links == 1 ? "" : "s")}. The new pages are unpublished until you write them. " +
+                $"{(Links == 1 ? "" : "s")}. " +
+                (Created == 0 ? "" : (Created == 1 ? AssistWording.MadeRoomNewPageIsHidden : AssistWording.MadeRoomNewPagesAreHidden) + " ") +
                 AssistWording.LookTheSectionOverBeforePublishing;
             said += leftUndone;
 
@@ -5418,11 +5461,10 @@ public sealed partial class AssistWorkspace
         // passed over by step.Exists below.
         var pages = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string relative in Pages(course, section))
+        // The un-narrowed walk, never Pages: a link on the How I Teach page or in
+        // a page kept by Undo must follow the class too (both rules' notNarrowed).
+        foreach (string full in PagePaths.MarkdownPages(course.DirectoryPath, section))
         {
-            string full;
-            try { full = PagePaths.ResolveInside(_folder, relative); }
-            catch { continue; }
             if (seen.Add(Path.GetFullPath(full))) pages.Add(full);
         }
         foreach (string planned in step.PlannedWithContent)
@@ -5434,9 +5476,12 @@ public sealed partial class AssistWorkspace
         foreach (string full in pages)
         {
             if (!step.Exists(full)) continue;
-            // Read through the step; a page that cannot be read stops the
-            // action before anything is written, as every converted action does.
-            string text = step.ReadText(full);
+            // Read through the step. A page that cannot be read is passed over,
+            // its links neither changed nor counted, as the mac does and as
+            // CountLinksTo does for the plan (#1068, review 218-C L2).
+            string text;
+            try { text = step.ReadText(full); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
 
             // Only the TARGET is rewritten; an alias after "|" is the
             // teacher's own words and stays exactly as written, and so do an

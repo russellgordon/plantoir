@@ -541,6 +541,14 @@ public static partial class AssistWording
 
     // ---- Making room (#346, the mac's #185) -------------------------------
 
+    // A page Make Room adds is hidden until the teacher PUBLISHES it, not until
+    // it is written (ruling 221.8). The heading over the plan's new pages:
+    public const string MakeRoomPlanNewPage = "New, and hidden until you publish it:";
+    public const string MakeRoomPlanNewPages = "New, and hidden until you publish them:";
+
+    // The same said once the room is made, before LookTheSectionOverBeforePublishing.
+    public const string MadeRoomNewPageIsHidden = "The new page is hidden until you publish it.";
+    public const string MadeRoomNewPagesAreHidden = "The new pages are hidden until you publish them.";
 
     /// <summary>The make-room reply's last line. Windows said "…before you deploy it." until #346; it says the mac's now.</summary>
     public const string LookTheSectionOverBeforePublishing = "Look the section over in Plantoir before you deploy.";

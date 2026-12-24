@@ -124,6 +124,23 @@ final class AccessibilityTreeTests: XCTestCase {
         assertEveryControlIsNamedOnce(in: read)
     }
 
+    /// The third blank's switch in Course Settings says the course's own
+    /// word (#1031, ruling 221.15): the switch itself, not only the sketch
+    /// below it.
+    func testThePrintingSwitchSaysTheCoursesOwnWord() throws {
+        for (noun, word) in [("class", CourseSettingsWording.printingBlankClassNumber),
+                             ("meeting", CourseSettingsWording.printingBlankClassNumberForAMeeting)] {
+            let configuration: CourseConfiguration = CourseConfiguration(
+                values: ["class_noun": noun], lastSavedData: Data()
+            )
+            let printing: some View = Form {
+                PrintSettingsView(configuration: configuration, displayedCourseCode: "CODING")
+            }
+            let read: AccessibilityTree = try tree(of: printing)
+            XCTAssertEqual(read.element(identifiedAs: "printBlank_class_number")?.names, [word], noun)
+        }
+    }
+
     /// Publish Pages: the table of pages (D41) and Find a Page, whose
     /// placeholder alone gave it no name, are named.
     func testThePagePickerSheetIsNamed() throws {

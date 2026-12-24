@@ -182,7 +182,8 @@ public sealed class SectionVerbs : IAsyncDisposable
             string root = Path.Combine(course.SectionDirectory(section), folder);
             if (!Directory.Exists(root)) continue;
             foreach (string page in PagePaths.MarkdownPages(root, section))
-                if (!Path.GetFileName(page).Equals("index.md", StringComparison.OrdinalIgnoreCase)) return true;
+                if (!Path.GetFileName(page).Equals("index.md", StringComparison.OrdinalIgnoreCase)
+                    && !PagePaths.IsKeptByUndo(course.DirectoryPath, page)) return true;
         }
         return false;
     }

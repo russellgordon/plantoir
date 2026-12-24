@@ -341,9 +341,14 @@ public sealed partial class AssistWorkspace
     /// </summary>
     internal static string NothingWasSaved(Exception error) => "Nothing was saved: " + ReasonItStopped(error);
 
-    /// <summary>Whether a section's page listing leaves this file out (<c>notListedAsAPage</c>).</summary>
+    /// <summary>
+    /// Whether a section's page listing has this file: not the How I Teach page
+    /// (<c>howITeachPage.notListedAsAPage</c>), and nothing kept by Undo (#1068,
+    /// <c>keptByUndoOffTheWebsite.notListedAsAPage</c>).
+    /// </summary>
     internal static bool ListsAsAPage(Course course, string fullPath) =>
-        !HowITeachPage.IsTheHowITeachPage(fullPath, course.DirectoryPath);
+        !HowITeachPage.IsTheHowITeachPage(fullPath, course.DirectoryPath)
+        && !PagePaths.IsKeptByUndo(course.DirectoryPath, fullPath);
 
     private static void NoteHowITeachRead(Course course, string line) =>
         ActivityTrail.Note(ActivityTrail.Event.HowITeachPageRead, ActivityTrail.Place(course.Code, 0) + line);
