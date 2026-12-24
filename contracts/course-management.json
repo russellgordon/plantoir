@@ -3483,6 +3483,19 @@
           "does": "addsTheCourse"
         }
       ],
+      "fromArchivedSectionCases": [
+        { "name": "the section is still in its course: it moves to Archived and the copy takes its place", "courseListed": true, "sectionThere": true, "canBePressed": true, "does": "movesTheSectionToArchivedFirst" },
+        { "name": "the section is not there: the copy is added to its course", "courseListed": true, "sectionThere": false, "canBePressed": true, "does": "addsTheSection" },
+        { "name": "its course is not in the sidebar: there is nothing to put the section into, so Restore is grey", "courseListed": false, "sectionThere": false, "canBePressed": false, "says": "sectionNeedsItsCourse" }
+      ],
+      "fromArchivedReferenceCases": [
+        { "name": "its name is free: it comes back under it", "archived": "ICS3U", "folder": "ICS3U-2025", "schoolYear": 2025, "onTheShelf": [], "comesBackAs": "ICS3U", "inTheFolder": "ICS3U-2025" },
+        { "name": "its name and its folder are taken: both are kept, and it is ICS3U 2", "archived": "ICS3U", "folder": "ICS3U-2025", "schoolYear": 2025, "onTheShelf": [{ "folder": "ICS3U-2025", "copyNumber": null }], "comesBackAs": "ICS3U 2", "inTheFolder": "ICS3U-2025 2" },
+        { "name": "ICS3U 2 is taken too: it is ICS3U 3", "archived": "ICS3U", "folder": "ICS3U-2025", "schoolYear": 2025, "onTheShelf": [{ "folder": "ICS3U-2025", "copyNumber": null }, { "folder": "ICS3U-2025 2", "copyNumber": 2 }], "comesBackAs": "ICS3U 3", "inTheFolder": "ICS3U-2025 3" },
+        { "name": "only its name is taken, by a course in another folder: its folder stays its own", "archived": "ICS3U", "folder": "ICS3U-2025", "schoolYear": 2025, "onTheShelf": [{ "folder": "ICS3U-2025-2", "copyNumber": null }], "comesBackAs": "ICS3U 2", "inTheFolder": "ICS3U-2025" }
+      ],
+      "fromArchivedSectionWhy": "#1162, ruling 213 number 1 (a, 2026-12-24): one rule for a course and a section. The archived section comes back and the one that is there moves to Archived, with no question; the settings' section list is unchanged, and the section that came back is selected. ONE step, restoreFromArchive: replaceContents at courses/<CODE>/section<N> (both sides zips the step makes in the held place, each with the section's files outside its folder as they are now, which this restore leaves alone) and the move of the archive to the held place. Undo puts back the section and the archive, and the copy made first stays in Archived; Redo does it again. A deploy set for the section stays set. When the section's course is not in the sidebar Restore is grey at every door (a right-click leaves it out) and the Archived page says wording.sectionNeedsItsCourse; Delete Archive stays live. The sentence that said the section already exists is gone.",
+      "fromArchivedReferenceWhy": "#1162, ruling 213 number 2 (a, 2026-12-24): nothing changes places in Reference Courses; both are kept. A course kept for reference whose name is taken in its school year (referenceCourses.copyNumber.rule), or whose folder is, comes back under the next free ones: the number the teacher reads after its code is reference_copy_number in its settings (course_code stays the real code, as for every copy), and its folder's is ReferenceStaging's next free name. No question is asked. ONE step, restoreFromArchive: createTree (held by a zip the step makes of the course as it comes back when its number is new, since the archive holds the settings without it), the archive's move to the held place, and the shelf's record. comesBackAs is the name a teacher reads. The same rule holds for a whole group brought back from Archived (ruling 79), which neither app has yet.",
       "fromArchivedWaitsCases": [
         { "name": "nothing under way", "facts": {}, "waits": false },
         { "name": "a preview or a deploy of the course is under way here", "facts": { "busyHere": true }, "waits": true },
@@ -3686,6 +3699,7 @@
         "earlierRestoreNotTidiedTitle": "{CODE} was not restored. Nothing was changed.",
         "earlierRestoreNotTidied": "Plantoir could not finish tidying up after an earlier restore of {CODE}.\n\nAnother program, such as one that syncs your files, may be using those files.",
         "doneButton": "Done",
+        "sectionNeedsItsCourse": "{CODE} is not in Courses & Clubs. Restore the course first, then restore this section into it.",
         "unfinishedOnAnotherComputer": "{CODE} is being restored on another computer that shares this folder, and the restore has not finished yet. {CODE} will appear here when it has. If {CODE} does not appear, open Plantoir on the other computer and leave it open until the restore finishes.",
         "restoredTitle": "{CODE} is restored.",
         "backupCouldNotBeOpenedTitle": "This backup could not be opened.",

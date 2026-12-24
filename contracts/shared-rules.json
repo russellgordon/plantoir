@@ -5030,7 +5030,7 @@
         "provedBy": "sourceHasNoCancel",
         "source": "CourseRestorer.swift",
         "symbol": "enum CourseRestorer",
-        "why": "It cancels nothing. A course that is in the sidebar moves to Archived and the copy takes its place under the same name (#1162, ruling 211 question 14 of 2026-12-24), so a deploy set for it stays set, as when a backup is restored. Otherwise it ADDS. A section removed - its deploy cancelled by the rule above - and later restored comes back with nothing scheduled, and the teacher sets it again if they want it. That is the safe direction."
+        "why": "It cancels nothing. A course, or a section, that is in the sidebar moves to Archived and the copy takes its place under the same name (#1162, ruling 211 question 14 and ruling 213 number 1 of 2026-12-24), so a deploy set for it stays set, as when a backup is restored. Otherwise it ADDS. A section removed - its deploy cancelled by the rule above - and later restored comes back with nothing scheduled, and the teacher sets it again if they want it. That is the safe direction."
       },
       {
         "act": "delete an archive, or delete a backup",
@@ -30712,6 +30712,24 @@
           "openWorkingFolder",
           "reloadCourses",
           "restoreFromArchive"
+        ]
+      },
+      {
+        "why": "An archived row whose restore waits, or an archived SECTION whose course is not in the sidebar (#1162, ruling 213 number 1): there is nothing to put the section into, so Restore from Archive is greyed, and a right-click leaves it out; Delete Archive stays live.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "archived",
+          "structuralHold": true
+        },
+        "enabled": [
+          "courseShowInFinder",
+          "deleteArchive",
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
         ]
       },
       {
