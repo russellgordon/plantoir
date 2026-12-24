@@ -52,7 +52,7 @@ Eight codes have ready-made pages:
 - **SCH3U** and **SCH4U**, Chemistry, Grades 11 and 12.
 - **SPH3U** and **SPH4U**, Physics, Grades 11 and 12.
 
-To get one, choose {{menu:newCourse}}, type its code and leave {{control:newCourseSheetPrePopulateWithExampleContent}} turned on. [Make a new course](page:new-course) has the steps. Each comes with its folders, its shared pages, and class pages for every section, dated across the semester. All but the last class page are published, and the last is held back as an example of a page students do not see yet. So the first deploy may ask about classes dated later. See [Classes dated after the next class, at Deploy](page:later-classes).
+To get one, choose {{menu:newCourse}}, type its code and leave {{control:newCourseSheetPrePopulateWithExampleContent}} turned on. [Make a new course](page:new-course) has the steps. Each comes with its folders, its shared pages, and class pages for every section, dated across the semester. Every class page but the last is published, and the last is held back as an example of a page students do not see yet. So the first deploy may ask about classes dated later. See [Classes dated after the next class, at Deploy](page:later-classes).
 
 To read one without teaching from it, put it on the Reference Courses shelf. See [Bring in last year's courses](page:import-for-reference).
 
@@ -77,7 +77,7 @@ alt: The page The Doppler Effect on the class website, with its diagram.
 alt: The page Solubility Rules on the class website, with its table of rules.
 
 - **Investigations written once and linked from class pages.** Each of the eight has an Investigations folder. SNC1W's holds Flame Tests and Building Series and Parallel Circuits, among others.
-- **A checklist students tick.** Every class page has one, under the heading Things to do before our next class. See [Checklists students tick](page:task-boxes).
+- **A checklist students tick.** Every class page has one. On all but a few, its heading is Things to do before our next class. See [Checklists students tick](page:task-boxes).
 - **A program shown on a page.** SNC1W's page Getting Started with Python, in Tutorials, shows short programs for students to read. See [Show code on a page](page:code-blocks).
 - **Tables, boxes and footnotes.** The page What This Site Can Do, in Style, shows each with examples from the course. See [Tables, boxes and footnotes](page:tables-boxes-footnotes).
 

@@ -33,11 +33,11 @@ Make Room for Classes puts one or more new class pages in front of a class that 
 {{picture:make-room-1}}
 alt: The Make Room for Classes sheet, with the pop-up menu of classes, the number of classes to make room for, and the Continue button.
 
-5. Press {{control:continueButton}}. The sheet shows the plan in words. It says how many new classes go in and where, named the way your pages are named.
-6. Read the plan.
+5. Press {{control:continueButton}}. The sheet shows the plan as a table, with a row for each page. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whatChangesColumn}}.
+6. Read the plan. A page that is renamed is listed under its old name, and {{control:whatChangesColumn}} gives its new name. A new class page is marked as new. For a page that only moves to a later day, {{control:whatChangesColumn}} is empty. Under the table, a line counts the links that would be updated, when there are any.
 
 {{picture:make-room-2}}
-alt: The plan for making room, with the Make Room button.
+alt: The plan for making room, as a table of pages with their dates and what changes, and the Make Room button.
 
 7. Press {{control:makeRoomButton}}. Plantoir saves a copy of the course first, and then makes the room. To change nothing, press {{control:cancel}} instead.
 8. Read the answer and press {{control:ok}}. It says how many pages were renamed, how many were moved, and how many links were updated.
@@ -46,16 +46,22 @@ alt: The plan for making room, with the Make Room button.
 ## What moves, and what is made
 
 - **Later days of the same unit are renamed.** Make room for one class at Day 3, and the old Day 3 becomes Day 4. The old Day 4 becomes Day 5, and so on to the end of that unit.
-- **Every class from that point on moves to a later class day.** This includes the classes of later units. They keep their names: the first day of the next unit is still its Day 1.
+- **Every class from that point on moves to a later class day.** This includes the classes of later units. They keep their names: the first day of the next unit is still its Day 1. Where pages are numbered without units, as a club's Week 8 is, a page moves only as far as it must.
 - **Links follow the pages.** A link that pointed at a renamed page is changed to point at it under its new name.
 - **The new class pages are blank and unpublished.** Plantoir makes them in the room it opened. Publish each one when it is written.
 - **A page named another way is passed over.** A page such as Field Trip keeps its name and its date.
 
 Students see none of this until the section is next deployed.
 
-## The way back is the backup
+## Take it back
 
-Choose {{menu:editUndo}} to take this back. The copy of the course that Plantoir saves before it makes room is also in its list of backups. Restore that copy to put the course back as it was. See [Back up a course and restore it](page:backups).
+Choose {{menu:editUndo}}. Making room is one change, and it is put back as one.
+
+Undo works until you write in one of the new pages. After that it changes nothing, so that your writing is not lost.
+
+Undo does not change a website that is already deployed. Take back the deploy first, or deploy again. See [Undo and redo](page:undo).
+
+The copy of the course that Plantoir saves before it makes room is also in its list of backups. See [Back up a course and restore it](page:backups).
 
 ## If it does not work
 
