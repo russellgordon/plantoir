@@ -55,7 +55,7 @@ You also need a connection to the internet.
 1. Choose {{menu:settings}}.
 2. Open the {{control:plantoirSettingsOtherAssistantsPane}} pane.
 
-{{menu:reviseWithSetUpAnAssistant}} opens the same pane, and so does {{menu:sectionReviseWithSetUpAnAssistant}}. The same item ends the Revise With menu that opens when you right-click a course's row or a section's row. Choosing it sets nothing up.
+{{menu:reviseWithSetUpAnAssistant}} opens the same pane. So does {{menu:sectionReviseWithSetUpAnAssistant}}. The same item ends the Revise With menu that opens when you right-click a course's row or a section's row. Choosing it sets nothing up.
 
 The pane begins with this:
 
