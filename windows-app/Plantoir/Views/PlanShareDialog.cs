@@ -406,7 +406,7 @@ public sealed class PlanShareDialog
 
         _primary = () => _share.Runner.SendLine(typed());
         _close = CancelTheQuestion;
-        Put(request.Title, content, "Save and Continue", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
+        Put(request.Title, content, "Continue", StopQuestionWording.CancelButton, PrimaryKind.TakesEnterWhenEnabled, startsOnAButton: false);
         Check();
     }
 

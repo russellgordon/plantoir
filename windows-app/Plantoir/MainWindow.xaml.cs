@@ -2415,7 +2415,7 @@ public sealed partial class MainWindow : Window
             if (offer is not null) ReportOffer.NoteAnswered(ReportOffer.CouldNotBeSaved);
             var errDialog = new ContentDialog
             {
-                Title = "Could not save report",
+                Title = "The report could not be saved",
                 Content = "Plantoir could not gather the report files to save.",
                 CloseButtonText = "OK",
                 XamlRoot = Content.XamlRoot,

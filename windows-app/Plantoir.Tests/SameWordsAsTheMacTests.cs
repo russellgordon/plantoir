@@ -1,0 +1,52 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Plantoir.Core.Models;
+
+namespace Plantoir.Tests;
+
+/// <summary>
+/// Where the two apps name the same control, Windows shows the words the Mac
+/// shows. The shared table is <c>help/controls.json</c>: an entry's
+/// <c>label</c> is held to the Swift source by every Help build, and here the
+/// Windows label and the control that draws it are held to the same words, so
+/// neither side can drift alone.
+/// </summary>
+public class SameWordsAsTheMacTests
+{
+    private static JsonNode Control(string id) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "help", "controls.json")))!["entries"]?[id]
+        ?? throw new Xunit.Sdk.XunitException($"help/controls.json has no {id}");
+
+    /// <summary><paramref name="drawnBy"/> is a pattern; WORDS in it stands for the Mac's words.</summary>
+    [Theory]
+    [InlineData("back", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewBackButton""")]
+    [InlineData("forward", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewForwardButton""")]
+    [InlineData("reload", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewReloadButton""")]
+    [InlineData("credentialSheetContinueButton", "Views/TaskProgressView.xaml.cs", @"Content = panel,\s+PrimaryButtonText = ""WORDS"",")]
+    [InlineData("credentialSheetContinueButton", "Views/PlanShareDialog.cs", @"Put\(request\.Title, content, ""WORDS"",")]
+    [InlineData("plantoirSettingsCloudflareAccountID", "Views/DeployingSettingsPane.cs", @"Header = ""WORDS"",")]
+    [InlineData("plantoirSettingsCloudflareAccountID", "Views/DeployingSettingsPane.cs", @"SetName\(_field, ""WORDS""\);")]
+    [InlineData("newCourseSheetClubShortLabel", "Views/NewCourseDialog.cs", @"LabeledRow\(""WORDS"", _shortBox\);")]
+    [InlineData("explainTheMapOnThePage", "Views/CourseSettingsView.xaml.cs", @"LabeledRow\(""WORDS"", notesToggle\);")]
+    [InlineData("explainTheMapOnThePage", "Views/NewCourseDialog.cs", @"LabeledRow\(""WORDS"", coverageNotesToggle\);")]
+    [InlineData("problemReportCouldNotBeSavedTitle", "MainWindow.xaml.cs", @"Title = ""WORDS"",")]
+    public void TheControlSaysTheMacsWords(string id, string file, string drawnBy)
+    {
+        JsonNode control = Control(id);
+        string macs = (string)control["label"]!;
+        Assert.Equal(macs, (string?)control["windows"]!["label"]);
+        string source = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", Path.Combine(file.Split('/'))));
+        Assert.True(Regex.IsMatch(source, drawnBy.Replace("WORDS", Regex.Escape(macs))), $"{file} does not draw {id} as \"{macs}\"");
+    }
+
+    /// <summary>All Backups with one backup chosen: the contract's words, on both.</summary>
+    [Fact]
+    public void AllBackupsWithOneChosenSaysTheContractsWords()
+    {
+        string words = (string)ContractLoader.LoadJson("course-management.json")["deleteBackup"]!["titles"]!["severalOne"]!;
+        Assert.Equal(words, BackupDeleteWording.AllBackupsButton(1));
+        JsonNode control = Control("allBackupsDeleteBackupButton");
+        Assert.Equal(words, (string?)control["label"]);
+        Assert.Equal(words, (string?)control["windows"]!["label"]);
+    }
+}

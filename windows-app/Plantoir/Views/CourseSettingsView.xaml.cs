@@ -1449,7 +1449,7 @@ public sealed partial class CourseSettingsView : UserControl
                 Config.SetIncludesCoverageNotes(section, notesToggle.IsOn);
             MarkChanged();
         };
-        var notesRow = FormBuilders.LabeledRow("Include explanations on Curriculum Coverage page", notesToggle);
+        var notesRow = FormBuilders.LabeledRow("Explain the map on the page", notesToggle);
         notesRow.Children.Add(FormBuilders.ExampleCaption(
             "Shows “What counts” and “Reading it honestly” sections on the page"));
         Form.Children.Add(notesRow);
