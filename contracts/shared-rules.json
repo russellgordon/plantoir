@@ -5586,6 +5586,7 @@
       "removalFailedAfterTurningItOffSeveralSections": "{sections} of {course} will no longer deploy on their own — that was turned off first. Removing it then failed: {reason}",
       "settingTitle": "How late a scheduled deploy may still run",
       "settingCaption": "A scheduled deploy runs at the time you chose. If this Mac was off or asleep then, the deploy runs when it next wakes, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
+      "settingCaptionOnWindows": "A scheduled deploy runs at the time you chose. If this PC was off or asleep then, the deploy runs the next time the PC is on and you are signed in, unless more time than this has passed. After that, Plantoir cancels the scheduled deploy.",
       "settingChoices": {
         "1": "1 day",
         "3": "3 days",
@@ -5793,16 +5794,18 @@
         "mac",
         "windows"
       ],
-      "note": "The last two sentences of the plan an assistant reads on the mac, and of the mac's Schedule a deploy sheet, each pinned WHOLE; whenAsleepThenOnWindows closes the plan an assistant reads on Windows. The Windows DIALOG says neither: its facts are rows, dialogRowsOnWindows (ruling 222.11). What becomes of a deploy whose time finds the computer asleep or switched off is one sentence for each platform, because macOS and Windows do different things. {class} is class, and meeting in a club. {window} is the course's own setting, in the words of scheduledDeployCancellation.wording.settingChoices. Windows says off or asleep, the words of its Course Settings caption (ruling 211.19A), and has just said that Plantoir does not wake the computer up.",
+      "note": "The last two sentences of the plan an assistant reads on the mac, and of the mac's Schedule a deploy sheet, each pinned WHOLE; whenAsleepThenOnWindows closes the plan an assistant reads on Windows. The Windows DIALOG says neither: its facts are rows, dialogRowsOnWindows (ruling 222.11). What becomes of a deploy whose time finds the computer asleep or switched off is one sentence for each platform, because macOS and Windows do different things. {class}, in the mac's sentence only, is class, and meeting in a club. {window} is the course's own setting, in the words of scheduledDeployCancellation.wording.settingChoices. Windows says off or asleep, the words of its Course Settings caption (ruling 211.19A), and has just said that Plantoir does not wake the computer up. Its sentence is ruling 223.16's (2026-12-24), in the words of the dialog's rows: a PC that was switched off is not woken, it is started, and the deploy waits for the teacher to sign in.",
       "whatGoesOut": "Anything you write between now and then goes out with it: if the section has changed since it was last built, it is rebuilt first. If that build fails, nothing is deployed and the site students see stays exactly as it is.",
       "whenAsleepThenOnTheMac": "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, macOS runs the deploy at the next wake instead — which could be well after the {class} it was meant for.",
-      "whenAsleepThenOnWindows": "If it is off or asleep at that time, Windows runs the deploy when the computer next wakes instead — which could be well after the {class} it was meant for. If that is more than {window} after the time you chose, Plantoir cancels the deploy and the site stays as it is."
+      "whenAsleepThenOnWindows": "If it is off or asleep at that time, Windows deploys the next time the PC is on and you are signed in. If that is more than {window} late, the deploy is cancelled, and the site stays as it is."
     },
     "dialogRowsOnWindows": {
       "appliesOn": [
         "windows"
       ],
       "appliesOnWhy": "PERMANENT: the mac's Schedule a deploy sheet keeps its sentences (planClosing), and Windows does something else with a deploy that was missed.",
+      "title": "Schedule a deploy of {course} Section {section}",
+      "titleWhy": "Ruling 223.15 (2026-12-24): no row names the section, so the title does. Narrator reads it for the part that scrolls as well. The mac's sheet keeps its own title, since the first sentence of its plan names the section.",
       "rule": "What the Windows Schedule a deploy dialog says under Deploy at: each fact once, as a row, in this order and with these words, and no paragraph beside them. {destinations} is planOpening's: every destination, in the sheet's words. {window} is the course's own setting, in the words of scheduledDeployCancellation.wording.settingChoices. Narrator reads each value with its label. The rows are the part of the dialog that scrolls, so that the day and the time stay on screen.",
       "why": "Ruling 222.11 (2026-12-24): the four paragraphs were a wall of text, and 'when the computer next wakes' was not the whole truth for a PC that was switched off.",
       "rows": [
