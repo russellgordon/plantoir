@@ -87,6 +87,9 @@ final class BuilderWarmUp {
     /// has said it.
     @ObservationIgnored private var recipe: String = ""
 
+    /// What the record said when the recipe's name was last asked for.
+    @ObservationIgnored private var recordWhenAsked: String?
+
     /// Runs the launcher with a flag. The tests pass a pretend one.
     @ObservationIgnored private let runLauncher: @Sendable (String) async -> LauncherOutcome
 
@@ -234,6 +237,7 @@ final class BuilderWarmUp {
     /// carries the recipe: learns the recipe's name, and gets its builder
     /// ready unless it is ready already or the network says no.
     func warmUp(network currentNetwork: @Sendable () async -> NetworkState) async {
+        recordWhenAsked = try? String(contentsOf: recordURL, encoding: .utf8)
         let tag: String = await recipeTag()
         recipe = tag
         let ready: Bool = BuilderWarmUp.isReady(forRecipe: tag, recordURL: recordURL)
@@ -277,11 +281,34 @@ final class BuilderWarmUp {
     /// The record on disk may have changed. While a run of this app's own is
     /// under way its ending decides, so nothing is concluded here.
     func readTheRecordAgain() {
-        if isGettingReady || recipe.isEmpty {
+        if isGettingReady {
+            return
+        }
+        if recipe.isEmpty {
+            askForTheRecipeAgain()
             return
         }
         if BuilderWarmUp.isReady(forRecipe: recipe, recordURL: recordURL) {
             readiness = .ready
+        }
+    }
+
+    /// The launcher could not say the recipe's name at launch. A record that
+    /// has CHANGED since means some launcher works now, so it is asked once
+    /// more; asking itself writes in the watched folder, so an unchanged
+    /// record asks nothing.
+    private func askForTheRecipeAgain() {
+        let record: String? = try? String(contentsOf: recordURL, encoding: .utf8)
+        if readiness == .notKnownYet || record == recordWhenAsked {
+            return
+        }
+        recordWhenAsked = record
+        Task { @MainActor in
+            let name: String = await recipeTag()
+            if recipe.isEmpty && !name.isEmpty {
+                recipe = name
+                readTheRecordAgain()
+            }
         }
     }
 
@@ -295,18 +322,21 @@ final class BuilderWarmUp {
             // The launcher wrote the record itself, before this line.
             recipe = built
             readiness = .ready
-            ActivityTrail.note(
-                .builderWarmUpFinished,
-                "this Mac is ready to build websites (got ready in the background in \(seconds)s)"
-            )
+            let how: String = running == .gettingReadyForTheTeacher
+                ? "got ready in \(seconds)s after Get Ready Now"
+                : "got ready in the background in \(seconds)s"
+            ActivityTrail.note(.builderWarmUpFinished, "this Mac is ready to build websites (\(how))")
         } else {
             readiness = unfinished
             // Another launcher may have got it ready meanwhile.
             readTheRecordAgain()
-            ActivityTrail.note(
-                .builderWarmUpDidNotFinish,
-                "did not finish getting this Mac ready in the background (\(outcome.why), after \(seconds)s) — it will be done at the first preview"
-            )
+            var sentence: String = "did not finish getting this Mac ready in the background "
+                + "(\(outcome.why), after \(seconds)s) — it will be done at the first preview"
+            if running == .gettingReadyForTheTeacher {
+                sentence = "did not finish getting this Mac ready after Get Ready Now "
+                    + "(\(outcome.why), after \(seconds)s) — the scheduled deploy will do it"
+            }
+            ActivityTrail.note(.builderWarmUpDidNotFinish, sentence)
         }
     }
 

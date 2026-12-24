@@ -46,8 +46,7 @@ final class LongerScheduledDeployTests: XCTestCase {
             let builder: String = try XCTUnwrap(given["builder"] as? String)
             let line: LongerScheduledDeploy.Line = LongerScheduledDeploy.line(
                 deployIsSet: try XCTUnwrap(LongerScheduledDeploy.DeployIsSet(rawValue: isSet), name),
-                anotherProgramIsDeployingTheSection:
-                    try XCTUnwrap(given["anotherProgramIsDeployingTheSection"] as? Bool),
+                itsScheduledDeployIsRunning: try XCTUnwrap(given["itsScheduledDeployIsRunning"] as? Bool, name),
                 builder: try XCTUnwrap(BuilderWarmUp.Readiness(rawValue: builder), name)
             )
             XCTAssertEqual(line.rawValue, try XCTUnwrap(testCase["expect"] as? String), name)
@@ -130,29 +129,114 @@ final class LongerScheduledDeployTests: XCTestCase {
         XCTAssertEqual(builder.readiness, .ready)
     }
 
-    // MARK: - Whether a deploy is set
-
-    func testADeploySetForLaterIsToldFromOneWhoseMomentHasCome() throws {
-        let agents: URL = root.appendingPathComponent("LaunchAgents")
-        let workingFolder: URL = root.appendingPathComponent("workspace")
-        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(
-            at: workingFolder.appendingPathComponent("courses/ICS3U"), withIntermediateDirectories: true
-        )
-        ScheduledDeploy.launchAgentsDirectoryOverride = agents
-        defer { ScheduledDeploy.launchAgentsDirectoryOverride = nil }
-        let now: Date = Date()
-        func isSet(section: Int) -> LongerScheduledDeploy.DeployIsSet {
-            return LongerScheduledDeploy.deployIsSet(
-                courseCode: "ICS3U", sectionNumber: section, inWorkingFolder: workingFolder, now: now
-            )
+    /// The launcher could not say the recipe's name at launch: the next
+    /// record any launcher writes asks again, and only a changed one does.
+    func testARecipeNotKnownAtLaunchIsAskedForWhenTheRecordChanges() async throws {
+        let asked: LockedValue<Int> = LockedValue(0)
+        let name: String = Self.recipe
+        let builder: BuilderWarmUp = BuilderWarmUp(recordURL: recordURL) { (_: String) async -> BuilderWarmUp.LauncherOutcome in
+            asked.change { (count: inout Int) -> Void in
+                count += 1
+            }
+            if asked.value == 1 {
+                return BuilderWarmUp.LauncherOutcome(status: 1, output: "", why: "stopped with 1")
+            }
+            return BuilderWarmUp.LauncherOutcome(status: 0, output: "BUILDER_TAG=\(name)\n", why: "")
         }
-        XCTAssertEqual(isSet(section: 1), .no)
-        try writeAgent(in: agents, workingFolder: workingFolder, when: now.addingTimeInterval(3600))
-        XCTAssertEqual(isSet(section: 1), .later)
-        XCTAssertEqual(isSet(section: 2), .no)
-        try writeAgent(in: agents, workingFolder: workingFolder, when: now.addingTimeInterval(-60))
-        XCTAssertEqual(isSet(section: 1), .itsMomentHasCome)
+        await builder.warmUp(network: Self.offline)
+        builder.readTheRecordAgain()
+        XCTAssertEqual(asked.value, 1, "nothing changed, so nothing is asked")
+        try writeTheRecord(Self.recipe)
+        let ready: XCTestExpectation = expectation(description: "ready")
+        withObservationTracking {
+            _ = builder.readiness
+        } onChange: {
+            ready.fulfill()
+        }
+        builder.readTheRecordAgain()
+        await fulfillment(of: [ready], timeout: 10)
+        await Task.yield()
+        XCTAssertEqual(builder.readiness, .ready)
+    }
+
+    /// The trail tells the teacher's press from the background run.
+    func testTheTrailSaysWhoAsked() async throws {
+        let builder: BuilderWarmUp = BuilderWarmUp(recordURL: recordURL, runLauncher: Self.launcher(succeeds: false))
+        await builder.warmUp(network: Self.offline)
+        await builder.getReadyForTheTeacher()
+        let trail: String = ActivityTrail.store.activityText(includingPrompts: true)
+        XCTAssertTrue(trail.contains("did not finish getting this Mac ready after Get Ready Now (stopped with 1, after "), trail)
+        XCTAssertTrue(trail.contains("— the scheduled deploy will do it"), trail)
+        XCTAssertFalse(trail.contains("did not finish getting this Mac ready in the background"), trail)
+    }
+
+    // MARK: - From the disk
+
+    func testADeploySetForLaterShowsTheLineAndOneGoneByDoesNot() throws {
+        let workingFolder: URL = try makeWorkingFolder()
+        XCTAssertEqual(lineNow(workingFolder, leases: nil, builder: .notReady), .nothing)
+        try writeAgent(in: agents, workingFolder: workingFolder, when: Date().addingTimeInterval(3600))
+        XCTAssertEqual(lineNow(workingFolder, leases: nil, builder: .notReady), .before)
+        XCTAssertEqual(lineNow(workingFolder, section: 2, leases: nil, builder: .notReady), .nothing)
+        try writeAgent(in: agents, workingFolder: workingFolder, when: Date().addingTimeInterval(-60))
+        XCTAssertEqual(lineNow(workingFolder, leases: nil, builder: .notReady), .nothing)
+    }
+
+    /// The review's H1. The run's script has removed the job's file, as its
+    /// second line does, and the builder is still being built: the line is
+    /// there. It goes when the run gives its lease back, heard as an event.
+    func testTheLineStaysWhileTheRunWorksWithItsJobsFileGone() async throws {
+        let workingFolder: URL = try makeWorkingFolder()
+        let courses: URL = workingFolder.appendingPathComponent("courses")
+        let run: Process = Process()
+        run.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        run.arguments = ["120"]
+        try run.run()
+        defer { run.terminate() }
+        let lease: URL = try writeRunsLease(for: run.processIdentifier, courses: courses, scheduled: true)
+        // The window did not start the run, and a program's own child is
+        // passed over (#962): so another process id stands for the window.
+        let watcher: LeaseWatcher = LeaseWatcher(coursesDirectory: courses, ownPID: 99_999_999)
+        watcher.start()
+        defer { watcher.stop() }
+        XCTAssertEqual(lineNow(workingFolder, leases: watcher, builder: .notReady), .whileItRuns)
+        XCTAssertEqual(lineNow(workingFolder, section: 2, leases: watcher, builder: .notReady), .nothing)
+        XCTAssertEqual(lineNow(workingFolder, leases: watcher, builder: .ready), .nothing, "the builder was built")
+
+        try FileManager.default.removeItem(at: lease)
+        let ended: Bool = await moves(watcher) {
+            return self.lineNow(workingFolder, leases: watcher, builder: .notReady) == .nothing
+        }
+        XCTAssertTrue(ended, "the run ended and the line stayed")
+
+        // Somebody else's deploy of the section does not say it is one set
+        // for later.
+        _ = try writeRunsLease(for: run.processIdentifier, courses: courses, scheduled: false)
+        watcher.reread()
+        XCTAssertTrue(watcher.aDeployIsRunning(forCourse: "ICS3U", section: 1))
+        XCTAssertEqual(lineNow(workingFolder, leases: watcher, builder: .notReady), .nothing)
+    }
+
+    /// The run's own publish lease says what it is, and its build lease has
+    /// no such line.
+    func testTheRunsLeaseSaysItIsAScheduledDeploy() throws {
+        let workingFolder: URL = try makeWorkingFolder()
+        let answer: ScheduledDeploy.CourseWait = ScheduledDeploy.waitForTheCourse(
+            courseCode: "ICS3U", coursesDirectory: workingFolder.appendingPathComponent("courses"), section: 1
+        )
+        guard case .goAhead(let leases, _, _) = answer else {
+            return XCTFail("the course is free")
+        }
+        XCTAssertEqual(leases.count, 2)
+        for lease in leases {
+            let text: String = try String(contentsOf: lease, encoding: .utf8)
+            let kind: String = try XCTUnwrap(WorkLeaseFiles.parse(fileName: lease.lastPathComponent)).kind
+            XCTAssertEqual(text.hasSuffix("\nscheduled\n"), kind == WorkLeaseFiles.publishKind, text)
+            XCTAssertEqual(
+                WorkLeaseFiles.isAScheduledDeploy(ofALeaseOfKind: kind, text: text), kind == WorkLeaseFiles.publishKind
+            )
+            XCTAssertEqual(WorkLeaseFiles.sections(ofALeaseOfKind: kind, text: text)?.first?.section, 1)
+        }
     }
 
     // MARK: - Afterwards
@@ -248,6 +332,23 @@ final class LongerScheduledDeployTests: XCTestCase {
         XCTAssertTrue(app.contains("ScheduledDeployJobsWatcher.shared.start()"))
         let builder: String = try AccessibilityNamesTests.source("Models/BuilderWarmUp.swift")
         XCTAssertTrue(builder.contains("watch.start { [weak self] in\n            self?.readTheRecordAgain()"))
+        let sidebar: String = try AccessibilityNamesTests.source("Views/SidebarView.swift")
+        XCTAssertTrue(sidebar.contains("if BuilderWarmUp.shared.readiness == .gettingReadyByItself {"))
+    }
+
+    /// Every launcher writes the builder down and says how long it took; the
+    /// Python tests run them (scripts/test_getting_ready_turn.py).
+    func testEveryLauncherRecordsAndTimesTheBuilder() throws {
+        let repository: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for launcher in ["setup.sh", "preview.sh", "deploy.sh"] {
+            let text: String = try String(contentsOf: repository.appendingPathComponent(launcher), encoding: .utf8)
+            XCTAssertTrue(text.contains(
+                "    echo \"\(LongerScheduledDeploy.builtMarkerPrefix) $((SECONDS - build_started))\"\n"
+                + "    note_the_builder_is_ready \"$IMAGE\"\n"
+            ), launcher)
+            XCTAssertTrue(text.contains("/Plantoir/getting-ready/ready-for.txt\""), launcher)
+        }
     }
 
     // MARK: - Helpers
@@ -306,6 +407,74 @@ final class LongerScheduledDeployTests: XCTestCase {
         return ScheduledPublishOutcome.addSecondsLonger(
             seconds, writtenSince: started, inHomeFolder: root, course: "ICS3U", section: 1, folderID: "deadbeef"
         )
+    }
+
+    var agents: URL {
+        return root.appendingPathComponent("LaunchAgents")
+    }
+
+    /// A working folder with one course, and a folder of its own for jobs.
+    func makeWorkingFolder() throws -> URL {
+        let workingFolder: URL = root.appendingPathComponent("workspace")
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: workingFolder.appendingPathComponent("courses/ICS3U"), withIntermediateDirectories: true
+        )
+        ScheduledDeploy.launchAgentsDirectoryOverride = agents
+        addTeardownBlock {
+            ScheduledDeploy.launchAgentsDirectoryOverride = nil
+        }
+        return workingFolder
+    }
+
+    func lineNow(
+        _ workingFolder: URL, section: Int = 1, leases: LeaseWatcher?, builder: BuilderWarmUp.Readiness
+    ) -> LongerScheduledDeploy.Line {
+        return LongerScheduledDeploy.lineNow(
+            courseCode: "ICS3U", sectionNumber: section, inWorkingFolder: workingFolder, leases: leases, builder: builder
+        )
+    }
+
+    /// A publish lease of section 1 as another program writes one.
+    func writeRunsLease(for pid: Int32, courses: URL, scheduled: Bool) throws -> URL {
+        guard case .found(let name, _, let start) = ProcessLiveness.askTheProcessTable(pid: pid) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        let moment: String = ProcessLiveness.leaseMomentText(Date())
+        let entry: WorkLeaseFiles.SectionEntry = WorkLeaseFiles.SectionEntry(section: 1, moment: moment)
+        var body: String = "\(pid)\n\(name)\n\(moment)\n\(start)\n\n" + WorkLeaseFiles.sectionsLine([entry]) + "\n"
+        if scheduled {
+            body += "scheduled\n"
+        }
+        let directory: URL = WorkLeaseFiles.activityDirectory(coursesDirectory: courses)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url: URL = directory.appendingPathComponent(
+            WorkLeaseFiles.fileName(courseCode: "ICS3U", kind: WorkLeaseFiles.publishKind, pid: pid)
+        )
+        try Data(body.utf8).write(to: url, options: .atomic)
+        return url
+    }
+
+    /// Whether the condition holds after some move of the watcher's answer.
+    func moves(_ watcher: LeaseWatcher, until condition: () -> Bool) async -> Bool {
+        let giveUpAt: Date = Date().addingTimeInterval(15)
+        while !condition() {
+            let moved: XCTestExpectation = XCTestExpectation(description: "the watcher's answer moved")
+            withObservationTracking {
+                _ = watcher.generation
+            } onChange: {
+                moved.fulfill()
+            }
+            if condition() {
+                return true
+            }
+            let remaining: TimeInterval = giveUpAt.timeIntervalSinceNow
+            if remaining <= 0 {
+                return false
+            }
+            _ = await XCTWaiter().fulfillment(of: [moved], timeout: remaining)
+        }
+        return true
     }
 
     /// The parts of a job's plist the reader needs.

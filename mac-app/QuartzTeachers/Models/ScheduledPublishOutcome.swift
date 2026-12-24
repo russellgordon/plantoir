@@ -472,7 +472,10 @@ nonisolated enum ScheduledPublishOutcome {
         do {
             try body.write(to: partial, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.modificationDate: outcome.when], ofItemAtPath: partial.path)
-            _ = try FileManager.default.replaceItemAt(url, withItemAt: partial)
+            // The wrapper's own move: rename(2), whole or not at all.
+            if rename(partial.path, url.path) != 0 {
+                throw CocoaError(.fileWriteUnknown)
+            }
             return true
         } catch {
             try? FileManager.default.removeItem(at: partial)

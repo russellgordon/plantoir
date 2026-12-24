@@ -18,12 +18,9 @@ extension SectionDetailView {
         // this.
         _ = ScheduledDeployJobsWatcher.shared.generation
         _ = ScheduledPublishWatcher.shared.generation
-        return LongerScheduledDeploy.line(
-            deployIsSet: LongerScheduledDeploy.deployIsSet(
-                courseCode: course.code, sectionNumber: sectionNumber, inWorkingFolder: workingFolderURL
-            ),
-            anotherProgramIsDeployingTheSection: sectionIsBeingDeployedElsewhere,
-            builder: builder
+        return LongerScheduledDeploy.lineNow(
+            courseCode: course.code, sectionNumber: sectionNumber, inWorkingFolder: workingFolderURL,
+            leases: leaseWatcher, builder: builder
         )
     }
 
@@ -40,7 +37,8 @@ extension SectionDetailView {
 
     // MARK: - Functions
 
-    /// Get Ready Now, or Try Again.
+    /// Get Ready Now, or Try Again. VoiceOver is told what the line says
+    /// next, since the button it was on goes away.
     func getReadyForTheScheduledDeploy(pressed line: LongerScheduledDeploy.Line) {
         let button: String = line == .couldNotFinish
             ? LongerScheduledDeploy.tryAgainButton
@@ -51,7 +49,13 @@ extension SectionDetailView {
             course: course.code, section: sectionNumber
         )
         Task { @MainActor in
+            SectionProblems.tellVoiceOver(LongerScheduledDeploy.gettingReady)
             await BuilderWarmUp.shared.getReadyForTheTeacher()
+            if BuilderWarmUp.shared.readiness == .couldNotFinish {
+                SectionProblems.tellVoiceOver(
+                    LongerScheduledDeploy.couldNotFinish + " " + LongerScheduledDeploy.couldNotFinishWhatToDo
+                )
+            }
         }
     }
 }

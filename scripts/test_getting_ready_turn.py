@@ -279,7 +279,7 @@ class ThePrepareMode(unittest.TestCase):
         self.assertNotIn("PLANTOIR_BUILDER_BUILT:", out)
 
     def test_every_launcher_records_and_times_the_builder(self):
-        for launcher, calls in (("setup.sh", 2), ("preview.sh", 2), ("deploy.sh", 3)):
+        for launcher, calls in (("setup.sh", 2), ("preview.sh", 2), ("deploy.sh", 4)):
             text = (REPOSITORY_ROOT / launcher).read_text(encoding="utf-8")
             self.assertEqual(text.count('note_the_builder_is_ready "$IMAGE"'), calls, launcher)
             self.assertEqual(text.count('echo "PLANTOIR_BUILDER_BUILT: $((SECONDS - build_started))"'), 1, launcher)

@@ -15716,8 +15716,11 @@ programs' leases, each followed by its own event (`FolderChanges` on
 `getting-ready/` and on the LaunchAgents folder, `LeaseWatcher`), with no
 clock. The folder's own `.toolchain/` is not asked about, because the run
 brings it up to date before it starts. While the run itself gets ready, the
-same place says that; no marker is written for it, since a run at work and a
-builder not yet recorded together mean exactly that. Afterwards the run adds
+same place says that. The run is known by its publish lease, whose seventh
+line says `scheduled` (`file-formats.json` → `workLease.lines`), and never by
+its job's plist: the run's script removes that file in its second line, before
+it builds anything. The lease lasts as long as the run, and an outside
+assistant's deploy holds one without that line. Afterwards the run adds
 the seconds it measured to its own record (`longer <seconds>`, the record's
 moment kept): the tools copy when it changed something, plus each
 `PLANTOIR_BUILDER_BUILT:` line in its log.

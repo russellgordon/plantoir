@@ -2841,7 +2841,7 @@ enum ScheduledDeploy {
                 }
                 if let publish = WorkLeaseFiles.write(
                     kind: WorkLeaseFiles.publishKind, courseCode: courseCode, coursesDirectory: coursesDirectory,
-                    moment: takenAt, sections: entries
+                    moment: takenAt, sections: entries, isAScheduledDeploy: true
                 ) {
                     taken.append(publish.url)
                 }

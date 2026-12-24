@@ -20,6 +20,11 @@ Nothing to copy yet. First measure (B1w): on one VM, a scheduled deploy after th
 - More: add "windows" to both `appliesOn`, then build, from the contract: the decision over `cases` (Windows' `builder` fact is whether the folder's tools copy is up to date, so `gettingReadyByItself` may never occur); the eight `wording` strings; the line in SectionDetailView.xaml row 1 as InfoBars, with Get Ready Now and Try Again calling the tools copy that exists; `longer <seconds>` as the record's third line, read by ScheduledPublishOutcome; the sentence added to the succeeded readout and not to the toast; the trail event.
 - Red on Windows until then: none expected. Both new entries are `appliesOn: ["mac"]`, and `ContractTests` skips a trail event that does not name Windows. Not run on Windows.
 
+## After the review (NOT CLEAN at e828abdd9)
+- H1: a run at work is read from its publish lease (line 7, `scheduled`), not its job's file.
+- L1: `deploy.sh` also records the builder when the workspace was already there, after asking for it by name.
+- Windows, if B1w says to build: its run must write line 7 on its publish lease and its reader take it (`bodyCases` with `expect.scheduled`; `ReadBody` already ignores the extra line).
+
 ## Set aside
 - First install, never updated: offline, a deploy set without ever previewing. The line would say "because Plantoir was updated", which is not so.
 - The website builder removed by hand (Colima reset) after it was recorded: the line does not appear, and the deploy takes longer unannounced.

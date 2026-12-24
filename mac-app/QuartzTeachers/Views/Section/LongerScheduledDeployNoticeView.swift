@@ -36,6 +36,11 @@ struct LongerScheduledDeployNoticeView: View {
         }
     }
 
+    /// The band's colour: grey, since nothing is wrong, but for a failure.
+    var bandColour: Color {
+        return line == .couldNotFinish ? StatusColour.warning.color : Color.secondary
+    }
+
     /// The button's title, or nil when there is nothing to press.
     var buttonTitle: String? {
         switch line {
@@ -74,6 +79,9 @@ struct LongerScheduledDeployNoticeView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            // Grey as drawn, orange when it could not finish. Clipped to the
+            // band's own edges, as `ScheduledPublishNoticeView`'s is.
+            .background(bandColour.opacity(0.12), ignoresSafeAreaEdges: [])
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("longerScheduledDeployNotice")
             Divider()

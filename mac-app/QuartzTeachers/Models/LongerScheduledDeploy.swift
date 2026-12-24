@@ -17,9 +17,6 @@ nonisolated enum LongerScheduledDeploy {
     enum DeployIsSet: String, Sendable {
         case no
         case later
-        /// A job is there and its moment has come: a run at work, or one
-        /// about to clear itself away.
-        case itsMomentHasCome
     }
 
     /// Which line stands above the section's website.
@@ -57,48 +54,50 @@ nonisolated enum LongerScheduledDeploy {
     /// The rule (`cases`).
     static func line(
         deployIsSet: DeployIsSet,
-        anotherProgramIsDeployingTheSection: Bool,
+        itsScheduledDeployIsRunning: Bool,
         builder: BuilderWarmUp.Readiness
     ) -> Line {
         if builder == .ready || builder == .notKnownYet {
             return .nothing
         }
-        switch deployIsSet {
-        case .no:
+        if itsScheduledDeployIsRunning {
+            return .whileItRuns
+        }
+        if deployIsSet == .no {
             return .nothing
-        case .itsMomentHasCome:
-            return anotherProgramIsDeployingTheSection ? .whileItRuns : .nothing
-        case .later:
-            switch builder {
-            case .notReady:
-                return .before
-            case .gettingReadyForTheTeacher:
-                return .gettingReady
-            case .couldNotFinish:
-                return .couldNotFinish
-            case .gettingReadyByItself, .ready, .notKnownYet:
-                return .nothing
-            }
+        }
+        switch builder {
+        case .notReady:
+            return .before
+        case .gettingReadyForTheTeacher:
+            return .gettingReady
+        case .couldNotFinish:
+            return .couldNotFinish
+        case .gettingReadyByItself, .ready, .notKnownYet:
+            return .nothing
         }
     }
 
-    /// Whether this section has a deploy set in this working folder.
-    static func deployIsSet(
-        courseCode: String, sectionNumber: Int, inWorkingFolder workingFolderURL: URL, now: Date = Date()
-    ) -> DeployIsSet {
-        var answer: DeployIsSet = .no
-        for agent in ScheduledDeploy.agents(
-            inWorkingFolder: workingFolderURL, courseCode: courseCode, sectionNumber: sectionNumber
-        ) {
-            guard let moment = agent.scheduledFor else {
-                continue
-            }
-            if moment > now {
-                return .later
-            }
-            answer = .itsMomentHasCome
-        }
-        return answer
+    /// The line for a section now, from the jobs on disk and the leases the
+    /// window watches. The run is read from its lease, never from its job's
+    /// file, which its script removes before it builds anything.
+    @MainActor
+    static func lineNow(
+        courseCode: String,
+        sectionNumber: Int,
+        inWorkingFolder workingFolderURL: URL,
+        leases: LeaseWatcher?,
+        builder: BuilderWarmUp.Readiness
+    ) -> Line {
+        let nextRun: Date? = ScheduledDeploy.nextRun(
+            courseCode: courseCode, sectionNumber: sectionNumber, inWorkingFolder: workingFolderURL
+        )
+        return line(
+            deployIsSet: nextRun == nil ? .no : .later,
+            itsScheduledDeployIsRunning:
+                leases?.aScheduledDeployIsRunning(forCourse: courseCode, section: sectionNumber) ?? false,
+            builder: builder
+        )
     }
 
     /// How long getting ready took, from what the run measured: its copy of

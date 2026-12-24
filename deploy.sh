@@ -6026,6 +6026,12 @@ else
   echo "🆕 Setting up a website builder for this folder…"
   run_container_with_mount
 fi
+# A workspace that was already here asked nothing about the builder, and may
+# have been made from an earlier one, so the builder is asked for by name
+# before it is written down as ready (#836).
+if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  note_the_builder_is_ready "$IMAGE"
+fi
 
 if [[ "$PLANS_MODE" == "true" ]]; then
   if [[ "$PLAN_STOP" == "true" ]]; then
