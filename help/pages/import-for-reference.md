@@ -68,6 +68,7 @@ You can also put a ready-made course straight into {{control:referenceCourses}},
 
 ## If it does not work
 
+{{mac}}
 - **You pressed {{control:importForReferenceSheetStopButton}} while courses were being copied.** The courses already imported are kept. The one that was being copied is not.
 - **Nothing is ticked.** The sheet asks you to tick the courses you want.
 - **A sentence says you already have that course kept for reference from that year.** This is said when the sheet holds more than one course. Choose a different school year for that course, or import it on its own. Plantoir then asks whether to keep both or replace the old one. See [Replace a reference course](page:replace-reference-course).
@@ -75,3 +76,13 @@ You can also put a ready-made course straight into {{control:referenceCourses}},
 - **A backup or archive cannot be opened**, or it holds no course, or more than one. The sheet says which.
 - **There is too little room on this {{machine}}**, or a course's settings cannot be read. The sheet says so.
 - **The folder is arranged in an older way**, with the shared pages kept beside the class folders. Plantoir recognises it. If it cannot find the shared pages, press {{control:importForReferenceSheetChooseSharedFolderButton}} and point to them.
+{{/mac}}
+
+{{windows}}
+- **You pressed {{control:importForReferenceSheetStopButton}} while courses were being copied.** The courses already imported are kept. The one that was being copied is not.
+- **Nothing is ticked.** The sheet asks you to tick the courses you want.
+- **A sentence says you already have that course kept for reference from that year.** This is said when the sheet holds more than one course. Choose a different school year for that course, or import it on its own. Plantoir then asks whether to keep both or replace the old one. See [Replace a reference course](page:replace-reference-course).
+- **You chose the working folder you have open.** The sheet tells you to use {{menu:courseKeepACopyForReference}} instead. A folder inside the open working folder, or one that holds it, is refused too.
+- **A backup or archive cannot be opened**, or it holds no course, or more than one. The sheet says which.
+- **There is too little room on this {{machine}}**, or a course's settings cannot be read. The sheet says so.
+{{/windows}}

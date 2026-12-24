@@ -88,7 +88,13 @@ A backup made before an assistant changed a course reads as made by the assistan
 Of the backups made for an assistant, Plantoir also keeps the five most recent for each course, counted apart. It never deletes one that an open conversation with an assistant could still restore from.
 {{/assistant}}
 
+{{mac}}
 Backups also have a limit you choose. Past it, Plantoir may move the oldest backups it made by itself to the Trash, so fewer than five may be left. The last part of this page is about that limit.
+{{/mac}}
+
+{{windows}}
+Backups also have a limit you choose. Past it, Plantoir may move the oldest backups it made by itself to the Recycle Bin, so fewer than five may be left. The last part of this page is about that limit.
+{{/windows}}
 
 ## Restore a backup
 
@@ -101,7 +107,13 @@ alt: The question asked before a backup is restored, with the date and time of t
 
 4. Press {{control:sidebarRestoreQuestionRestoreButton}}.
 
+{{mac}}
 No button in the question is the default, so pressing Return does nothing. Pressing Escape cancels.
+{{/mac}}
+
+{{windows}}
+The question opens with {{control:cancel}} ready, so pressing Enter cancels. Pressing Escape cancels too.
+{{/windows}}
 
 Nothing is lost. The version you had moves to {{control:sidebarArchived}} in the sidebar, and the backup is kept.
 
@@ -118,7 +130,13 @@ For such a backup the question has three buttons. One cancels. The other two are
 - **{{control:sidebarRestoreQuestionRestoreWholeCourseButton}}** puts every section back, as the steps above do.
 - **{{control:sidebarRestoreQuestionRestoreSectionButton}}**, where {N} is the number of the section. It puts back that section's pages, its settings on the pages every section shares, its class dates and its record of what was published. It leaves your other sections alone.
 
+{{mac}}
 None of the three is the default. Pressing Return does nothing, so you choose by pressing a button. Pressing Escape cancels.
+{{/mac}}
+
+{{windows}}
+The question opens with the button that cancels ready, so pressing Enter or Escape cancels. To restore, you choose by pressing one of the other two buttons.
+{{/windows}}
 
 Either way, the course as it is now moves to {{control:sidebarArchived}} first, and the backup is kept. To take either restore back, choose {{menu:editUndo}}.
 
@@ -148,9 +166,18 @@ A backup made before an assistant changed one section offers that section in the
 
 1. Select the backup's row. In {{control:sidebarAllBackupsRow}} you can select several rows.
 2. Choose {{menu:courseDeleteBackup}}, right-click the row and choose {{control:sidebarRowDeleteBackupMenuItem}}, or press the Delete key. In {{control:sidebarAllBackupsRow}}, a button beside the table does the same, and its name says how many backups it will delete.
+
+{{mac}}
 3. Nothing is asked: each backup moves to the Trash. To bring them back, choose {{menu:editUndo}} while they are still in the Trash. Several deleted together come back together.
 
 On a drive with no Trash, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the backup for good. With several backups selected on such a drive, nothing is deleted, and an alert names each one. Delete them there one at a time.
+{{/mac}}
+
+{{windows}}
+3. Nothing is asked: each backup moves to the Recycle Bin. To bring them back, choose {{menu:editUndo}} while they are still in the Recycle Bin. Several deleted together come back together.
+
+On a drive with no Recycle Bin, a question asks first. Pressing {{control:sidebarNoTrashQuestionDeleteButton}} there deletes the backup for good. With several backups selected, a backup on such a drive is not deleted. An alert names it and says what to do.
+{{/windows}}
 
 ## The limit on backups
 
@@ -164,11 +191,21 @@ You choose one limit, and it applies to every working folder. Each folder's back
 
 What happens at the limit:
 
+{{mac}}
 - After Plantoir saves a backup by itself, it checks the limit. If the backups are over it, Plantoir moves the oldest ones it made by itself to the Trash, until the rest fit.
 - Plantoir never removes a backup you made. {{say:course-management#backups.spaceLimit.alert.second}}
 - It never removes the newest backup in the working folder, or one that {{menu:editUndo}} still needs.
 - If your own backups alone pass the limit, nothing is removed. The pane then says that the backups kept until you delete them are over the limit. Delete some, or choose a higher limit.
 - A backup removed this way is not listed by {{menu:editUndo}}. While it is still in the Trash, you can put it back from there. Do it soon: later, some of its pictures may be missing.
+{{/mac}}
+
+{{windows}}
+- After Plantoir saves a backup by itself, it checks the limit. If the backups are over it, Plantoir moves the oldest ones it made by itself to the Recycle Bin, until the rest fit.
+- Plantoir never removes a backup you made. {{say:course-management#backups.spaceLimit.alert.second}}
+- It never removes the newest backup in the working folder, or one that {{menu:editUndo}} still needs.
+- If your own backups alone pass the limit, nothing is removed. The pane then says that the backups kept until you delete them are over the limit. Delete some, or choose a higher limit.
+- A backup removed this way is not listed by {{menu:editUndo}}. While it is still in the Recycle Bin, you can put it back from there. Do it soon: later, some of its pictures may be missing.
+{{/windows}}
 
 The first time your backups come close to the limit, an alert says so:
 
