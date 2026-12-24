@@ -132,7 +132,7 @@ function Get-CfAccountFromCredMan { Read-Fake 'store-account' }
 function Set-CfAccountInCredMan([string]$id) { [IO.File]::WriteAllText((Join-Path $FAKE 'store-account'), $id) }
 function Remove-CfAccountInCredMan { Clear-Fake 'store-account' }
 function Get-CloudflareAccountId([string]$token) { [IO.File]::AppendAllText((Join-Path $FAKE 'requests'), "UNEXPECTED accounts`n"); return $null }
-function Read-PastedToken([string]$Question, [string]$WhatToDo) { Assert-CanAsk $Question $WhatToDo; [IO.File]::WriteAllText((Join-Path $FAKE 'asked'), $Question); return (Read-Fake 'paste') }
+function Read-PastedToken([string]$Id, [string]$Question, [string]$WhatToDo) { Assert-CanAsk $Id $Question $WhatToDo; [IO.File]::WriteAllText((Join-Path $FAKE 'asked'), $Question); return (Read-Fake 'paste') }
 function Invoke-TokenCheck([string]$Url, [string]$Token) {
   $line = $Url
   if (@('good-token', 'old-file-token') -cnotcontains $Token) { $line = 'WRONG-TOKEN ' + $Url }

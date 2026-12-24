@@ -421,10 +421,9 @@ public class PublishAndLauncherContractTests
     /// </summary>
     /// <remarks>
     /// One unguarded <c>Read-Host</c> is one way for a scheduled publish to sit
-    /// waiting at half six with nobody there, which is the whole failure. The
-    /// launcher asks four things — the 'Open' course-code correction, the
-    /// Cloudflare Account ID, and the two token prompts — and this fails if a
-    /// fifth is added without a guard.
+    /// waiting at half six with nobody there, which is the whole failure. This
+    /// fails if a question is added without a guard. Which questions there are,
+    /// and their names, is <see cref="ScriptQuestionsContractTests"/>.
     /// </remarks>
     [Fact]
     public void EveryQuestionTheDeployLauncherAsksIsGuarded()

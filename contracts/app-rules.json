@@ -9970,7 +9970,8 @@
       {
         "id" : "settingsToken",
         "scripts" : [
-          "deploy.sh"
+          "deploy.sh",
+          "deploy.ps1"
         ],
         "facts" : [],
         "answeredBy" : "nobody",
@@ -9980,7 +9981,8 @@
       {
         "id" : "unitPlanUsername",
         "scripts" : [
-          "deploy.sh"
+          "deploy.sh",
+          "deploy.ps1"
         ],
         "facts" : [
           "course"
@@ -9991,7 +9993,8 @@
       {
         "id" : "unitPlanPassword",
         "scripts" : [
-          "deploy.sh"
+          "deploy.sh",
+          "deploy.ps1"
         ],
         "facts" : [
           "course"

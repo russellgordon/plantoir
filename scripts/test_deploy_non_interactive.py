@@ -355,7 +355,7 @@ class TheFlagIsAccepted(unittest.TestCase):
         ps1 = (REPOSITORY_ROOT / "deploy.ps1").read_text(encoding="utf-8")
         templated = sentence.replace("▸", "{0}")
         self.assertIn(
-            'Assert-CanAsk "Paste Cloudflare Account ID" ("%s" -f [char]0x25B8)' % templated, ps1)
+            'Assert-CanAsk cloudflareAccountID "Paste Cloudflare Account ID" ("%s" -f [char]0x25B8)' % templated, ps1)
         self.assertEqual(templated.replace("{0}", chr(0x25B8)), sentence,
                          "the -f form renders the same sentence deploy.sh prints")
 
