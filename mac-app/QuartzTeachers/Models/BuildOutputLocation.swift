@@ -405,6 +405,73 @@ nonisolated enum BuildOutputLocation {
         return true
     }
 
+    /// The folder names a Rename Course step moves its course between, from
+    /// the step's own move; nil for a step that moves no course's folder.
+    static func codesOfARename(_ ops: [UndoOp]) -> (old: String, new: String)? {
+        var codes: (old: String, new: String)? = nil
+        for op in ops {
+            if op.kind == UndoOpKind.move.rawValue, op.listingSha != nil,
+               let from = op.from, let to = op.to,
+               let fromName = courseFolderName(from), let toName = courseFolderName(to),
+               fromName != toName {
+                codes = (old: fromName, new: toName)
+            }
+        }
+        return codes
+    }
+
+    /// After recovery closes a cut-off Rename Course any other way than as
+    /// finished: the course's link and its built site go to the code its
+    /// folder is under now, whichever way they were being carried (#1158).
+    ///
+    /// The course's link, which moved with its folder, says how far the site
+    /// had got. One naming the other code's place with the site there: the
+    /// site is carried here. One naming it with no site there: the site never
+    /// left, so only the link is pointed back. One naming this code's place
+    /// with the site still at the other: the site's move is finished. A site
+    /// of an earlier course at the other code is never taken for this one's:
+    /// the link does not name it.
+    ///
+    /// Answers false only when a test stopped it part way.
+    static func bringTheSiteToItsCourse(_ ops: [UndoOp], workingFolder workingFolderURL: URL) -> Bool {
+        guard let (oldCode, newCode) = codesOfARename(ops) else {
+            return true
+        }
+        let coursesURL: URL = workingFolderURL.appendingPathComponent("courses", isDirectory: true)
+        let isUnderTheOldCode: Bool = directoryExists(coursesURL.appendingPathComponent(oldCode, isDirectory: true))
+        let isUnderTheNewCode: Bool = directoryExists(coursesURL.appendingPathComponent(newCode, isDirectory: true))
+        if isUnderTheOldCode == isUnderTheNewCode {
+            return true
+        }
+        let codeNow: String = isUnderTheNewCode ? newCode : oldCode
+        let otherCode: String = isUnderTheNewCode ? oldCode : newCode
+        let courseDirectory: URL = coursesURL.appendingPathComponent(codeNow, isDirectory: true)
+        let siteHere: URL = buildFolder(forWorkingFolder: workingFolderURL, courseCode: codeNow)
+        let siteThere: URL = buildFolder(forWorkingFolder: workingFolderURL, courseCode: otherCode)
+        let link: URL = linkURL(courseDirectory: courseDirectory)
+        guard let named = try? FileManager.default.destinationOfSymbolicLink(atPath: link.path) else {
+            return true
+        }
+        let namesTheOther: Bool = named == siteThere.path
+        let namesThisWithoutASite: Bool = named == siteHere.path && !directoryExists(siteHere)
+        if !namesTheOther && !namesThisWithoutASite {
+            return true
+        }
+        if directoryExists(siteThere) {
+            return moveBuild(
+                forWorkingFolder: workingFolderURL,
+                fromCourseCode: otherCode,
+                toCourseCode: codeNow,
+                renamedCourseDirectory: courseDirectory
+            )
+        }
+        if namesTheOther {
+            try? FileManager.default.removeItem(at: link)
+            try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: siteHere)
+        }
+        return true
+    }
+
     /// The built site of a renamed course goes with its folder: forward when
     /// a Rename Course step is made or redone, back when it is undone (#1074,
     /// Russell's ruling of 2026-12-12, pm round 4). The site is no op of the
@@ -423,17 +490,7 @@ nonisolated enum BuildOutputLocation {
     static func followRenamedCourse(
         _ ops: [UndoOp], direction: UndoDirection, workingFolder workingFolderURL: URL
     ) -> Bool {
-        var oldCode: String? = nil
-        var newCode: String? = nil
-        for op in ops {
-            if op.kind == UndoOpKind.move.rawValue, op.listingSha != nil,
-               let from = op.from, let to = op.to,
-               let fromName = courseFolderName(from), let toName = courseFolderName(to) {
-                oldCode = fromName
-                newCode = toName
-            }
-        }
-        guard let oldCode, let newCode, oldCode != newCode else {
+        guard let (oldCode, newCode) = codesOfARename(ops) else {
             return true
         }
         let fromCode: String = direction == .backward ? newCode : oldCode

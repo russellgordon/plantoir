@@ -1245,13 +1245,21 @@ nonisolated enum UndoRecovery {
             // Put back every file that took effect and can be verified.
             var putBack: Int = foldersPutBack
             if !endPaths.isEmpty {
+                let back: UndoDirection = startedFromBefore ? .backward : .forward
                 var opsToPutBack: [UndoOp] = []
                 for op in step.ops {
-                    if op.knownKind != .recompute && endPaths.contains(op.placeName) {
-                        opsToPutBack.append(op)
+                    if op.knownKind == .recompute || !endPaths.contains(op.placeName) {
+                        continue
                     }
+                    // A deploy set for later whose moment has gone by is
+                    // never set again: it stays off, and the rest goes back
+                    // (#1180), rather than nothing going back for it.
+                    if op.knownKind == .external, op.standsApart, let target = op.target,
+                       !places.canSet(target, back == .backward ? op.valueBefore : op.valueAfter) {
+                        continue
+                    }
+                    opsToPutBack.append(op)
                 }
-                let back: UndoDirection = startedFromBefore ? .backward : .forward
                 // Content the list no longer holds is taken from the step's
                 // own kept original beside the page when its hash is the one
                 // recorded (Russell's ruling of 2026-11-20, 15:20): the first
@@ -1296,6 +1304,9 @@ nonisolated enum UndoRecovery {
                         UndoEventLine(seq: step.seq, event: .interrupted, phase: phase, reason: "couldNotPutBack", paths: pathsOnly(leftPartWay)),
                         UndoEventLine(seq: step.seq, event: .cleared, reason: UndoClearing.interrupted.rawValue),
                     ]
+                    if !BuildOutputLocation.bringTheSiteToItsCourse(step.ops, workingFolder: root) {
+                        return nil
+                    }
                     if !UndoRecovery.write(closing, step: step, writer) {
                         return nil
                     }
@@ -1394,13 +1405,16 @@ nonisolated enum UndoRecovery {
                 UndoTrailHook.interruptedLine?(step.course ?? "", step.section, phase, putBack, inTheWay.count)
             }
         }
-        // Finished, not put back: a renamed course's built site goes with its
-        // folder before the step is closed, as the door carries it (#1158).
+        // A renamed course's built site goes with its folder before the step
+        // is closed (#1158): finished, as the door carries it; closed any
+        // other way, to wherever the folder is now.
         if outcome == .completed {
             let direction: UndoDirection = phase == .undoing ? .backward : .forward
             if !BuildOutputLocation.followRenamedCourse(step.ops, direction: direction, workingFolder: root) {
                 return nil
             }
+        } else if !BuildOutputLocation.bringTheSiteToItsCourse(step.ops, workingFolder: root) {
+            return nil
         }
         if !setAside.isEmpty {
             events = closingWithFilesSetAside(events, phase: phase, setAside: setAside)

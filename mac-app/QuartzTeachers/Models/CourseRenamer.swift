@@ -220,8 +220,8 @@ enum CourseRenamer {
     /// main actor. From the first claim to the answer the course is claimed
     /// under its old code and its new one (`CourseActivity.beginCourseRename`),
     /// so every other act on it greys or is refused and a quit waits. The
-    /// built website outside the working folder is moved after the step,
-    /// and only if it landed: it is not a step.
+    /// built website outside the working folder is no op of the step, but
+    /// goes with the folder before the step is closed (#1158).
     @discardableResult
     static func rename(
         _ course: Course,
