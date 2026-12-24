@@ -70,7 +70,7 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
         {
             UndoOutcome inUse = Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, path) { SharingViolation = true });
             // Not shown in use (no sharing violation, nobody asked): Round 39 number 1's plain fallback.
-            Assert.Equal("Plantoir could not undo Publish Pages. Choose Edit > Undo again.",
+            Assert.Equal("Plantoir could not undo Publish Pages. Choose Edit ▸ Undo again.",
                          Whole(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, path)), true, Judged(true))));
             Assert.Equal("Plantoir could not undo Publish Pages, because another program is using one of this course's files. Close any program that has this course open, then choose Edit > Undo again.",
                          Whole(EditUndoWording.WhatToSay(inUse, true, Judged(true))));
@@ -122,11 +122,11 @@ public sealed class EditUndoTheWordsOfRound33Tests : IDisposable
     [Fact]
     public void ASettingsChangeSaysWhatItSaidBefore()
     {
-        var notWritten = Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, "settings.json") { DiskIsFull = true });
+        var notWritten = Refused(new UndoRefusal(UndoRefusalKind.CouldNotWrite, "preference:DeployTokenExpiry") { DiskIsFull = true });
         Assert.Null(EditUndoWording.WhatToSay(notWritten, true, Judged(true, name: null)));
         // Not shown in use: Round 39 number 1's plain fallback, with "this change".
-        Assert.Equal("Plantoir could not redo this change. Choose Edit > Redo again.",
-                     Whole(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, "settings.json")), false, Judged(false, name: null))));
+        Assert.Equal("Plantoir could not redo this change. Choose Edit ▸ Redo again.",
+                     Whole(EditUndoWording.WhatToSay(Refused(new UndoRefusal(UndoRefusalKind.FileIsInUse, "preference:DeployTokenExpiry")), false, Judged(false, name: null))));
     }
 
     [Theory]

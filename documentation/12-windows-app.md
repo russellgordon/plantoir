@@ -18156,7 +18156,12 @@ door's hook points for it are marked in `UndoDoor`).
   delete sharing and never write access, which must still hold what the
   check saw (a page deleted by hand just before its swap is changed since and
   is not made again); a read-only page refused `couldNotWrite`, never forced
-  (the plan review's M4: today's publish refuses one too); the original kept
+  (the plan review's M4: today's publish refuses one too), except that an Undo
+  or a Redo (`unlocksPlantoirsOwn`, never recovery or making a change) clears
+  the Read-only attribute of a file Plantoir keeps for itself, tries that
+  change once more, and sets the attribute again if the Undo is put back
+  (ruling 220.5, `UndoLockedFile`, `undo.lockedFiles`; the teacher's own file
+  is named with File Explorer's steps instead, ruling 220.4); the original kept
   as `-orig` by `CreateHardLinkW` (a copy where the volume has no links, a
   copy that fails for room or permission being `couldNotWrite`); the target's
   attributes (Hidden, System, Archive, not indexed) and creation time copied
