@@ -1365,7 +1365,8 @@ public static class ActivityTrail
 
     public static string DefaultLogPath => Path.Combine(DefaultLogDirectory, "activity.txt");
 
-    private static string? _customLogPath;
+    /// <summary>Written under <see cref="_lock"/>; read without it by <see cref="CurrentLogPath"/>, so volatile.</summary>
+    private static volatile string? _customLogPath;
     private static readonly object _lock = new();
 
     public static void SetCustomLogPathForTesting(string? path)

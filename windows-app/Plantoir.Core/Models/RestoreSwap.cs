@@ -1104,7 +1104,7 @@ public static class RestoreSwap
                 {
                     string kept = UnusedPath(Path.Combine(newcomers, file.Inside));
                     Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
-                    File.Move(file.From, kept);
+                    HeldFiles.WhileHeld(() => File.Move(file.From, kept), file.From);
                 }
                 catch (Exception) { everythingMoved = false; }
             }

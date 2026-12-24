@@ -193,11 +193,15 @@ public sealed class DeployedFolderShows
     private readonly Dictionary<string, int> _joinedStarts = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _stopsAskedWhileStarting = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _folderWentAway = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Func<string, int?, IReadOnlyList<int>> _candidates;
 
     /// <param name="ports">Where the remembered ports are kept.</param>
     /// <param name="files">The disk; a test's map in tests.</param>
-    public DeployedFolderShows(IDeployedFolderPorts ports, ILocalFiles? files = null)
+    /// <param name="candidates">The addresses to try for a folder, given the one remembered for it; <see cref="DeployedFolderAddress.Candidates"/> by default.</param>
+    public DeployedFolderShows(IDeployedFolderPorts ports, ILocalFiles? files = null,
+                               Func<string, int?, IReadOnlyList<int>>? candidates = null)
     {
+        _candidates = candidates ?? DeployedFolderAddress.Candidates;
         _ports = ports;
         _files = files ?? WindowsLocalFiles.Instance;
     }
@@ -207,9 +211,6 @@ public sealed class DeployedFolderShows
 
     /// <summary>A show started or stopped, or a folder went away: redraw the notice and re-read the menus.</summary>
     public event Action? Changed;
-
-    /// <summary>The ports a test made the walk start from instead of the block, or null. Tests only.</summary>
-    internal Func<string, IReadOnlyList<int>>? CandidatesForTests { get; set; }
 
     // ---- Looking ---------------------------------------------------------------------
 
@@ -332,8 +333,7 @@ public sealed class DeployedFolderShows
 
     private Attempt StartShowing(string canonical, string courseCode, int sectionNumber, string workingFolder, DeployedFolderFrom from)
     {
-        var candidates = CandidatesForTests?.Invoke(canonical)
-                         ?? DeployedFolderAddress.Candidates(canonical, _ports.Remembered(canonical));
+        var candidates = _candidates(canonical, _ports.Remembered(canonical));
         var result = DeployedFolderServer.Start(canonical, candidates,
             onFolderGone: () => StopShow(canonical, DeployedFolderStopReason.FolderGone),
             onEnded: () => StopShow(canonical, DeployedFolderStopReason.EndedOnItsOwn),

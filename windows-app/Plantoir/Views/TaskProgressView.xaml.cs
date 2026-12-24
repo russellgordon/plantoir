@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -42,6 +41,8 @@ public sealed partial class TaskProgressView : UserControl
     /// <summary>The question dialog this view has up, so leaving can close it before handing the question on.</summary>
     private ContentDialog? _openQuestion;
     private bool _leaving;
+    /// <summary>Takes a question of this view's out of the window's line as the view leaves; a fresh one each time it comes back.</summary>
+    private System.Threading.CancellationTokenSource _leaves = new();
     private ScriptRunner? _runner;
     private MultiDestinationDeployRunner? _multiRunner;
     private string _title = "";
@@ -49,6 +50,12 @@ public sealed partial class TaskProgressView : UserControl
     private bool _questionDialogShowing;
     private long _renderedTranscriptVersion = -1;
     private readonly DispatcherTimer _tick;
+    /// <summary>
+    /// The run whose question could not be shown though no other dialog was
+    /// up: nothing announces when it can be, so it is asked again at the
+    /// panel's next tick, a second later, for as long as the script waits.
+    /// </summary>
+    private ScriptRunner? _questionRefused;
 
     public TaskProgressView()
     {
@@ -60,10 +67,19 @@ public sealed partial class TaskProgressView : UserControl
         // Re-renders once a second while a task runs, so the "still working…"
         // timer keeps moving even when the script itself is momentarily quiet.
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _tick.Tick += (_, _) => { if (MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) Render(); };
+        _tick.Tick += (_, _) =>
+        {
+            bool isWorking = MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner);
+            if (isWorking) Render();
+            if (_questionRefused is not { } refused) return;
+            _questionRefused = null;
+            if (!isWorking) EnsureTicking(false);
+            AskIfStillWaiting(refused);
+        };
         Loaded += (_, _) =>
         {
             _leaving = false;
+            if (_leaves.IsCancellationRequested) _leaves = new System.Threading.CancellationTokenSource();
             foreach (var runner in _registered) Hook(runner);
             QuestionAskers.LeftUnanswered -= AskIfStillWaiting;
             QuestionAskers.LeftUnanswered += AskIfStillWaiting;
@@ -82,6 +98,7 @@ public sealed partial class TaskProgressView : UserControl
     {
         {
             _tick.Stop();
+            _questionRefused = null;   // asked when a view next shows the section
             _leaving = true;
             // A stop question up as the view goes: it is taken down and counts
             // as Cancel, so nothing is stopped or remembered unasked.
@@ -118,6 +135,9 @@ public sealed partial class TaskProgressView : UserControl
                     QuestionAskers.HandOn(asked, this);
                 }
             }
+            // Last: the question is handed on by now, so what a question that
+            // was still waiting its turn does as it goes finds nothing to undo.
+            _leaves.Cancel();
         }
     }
 
@@ -231,7 +251,7 @@ public sealed partial class TaskProgressView : UserControl
         _multiRunner = null;
         OnCancel = null;
         _stopQuestion = null;
-        EnsureTicking(false);
+        EnsureTicking(_questionRefused is not null);
 
         TitleText.Text = title;
         DestinationChecklist.Visibility = Visibility.Collapsed;
@@ -397,7 +417,7 @@ public sealed partial class TaskProgressView : UserControl
             DestinationLinks.Visibility = Visibility.Collapsed;
         }
 
-        if (!MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) EnsureTicking(false);
+        if (_questionRefused is null && !MultiDestinationDeployRunner.ShownTaskShowsAsWorking(_runner, _multiRunner)) EnsureTicking(false);
 
         // Under way, so Cancel stays on screen, and holds its key, between a
         // leg's build and its deploy (#1009's review).
@@ -571,17 +591,50 @@ public sealed partial class TaskProgressView : UserControl
         if (!QuestionAskers.TryClaim(runner, this)) return;   // another view is asking it
         _questionDialogShowing = true;
         _askingFor = runner;
-        bool askAgain = false;
+        var leaves = _leaves.Token;
         try
         {
             // Another dialog up in this window (a question handed on as it
-            // closes, a folder problem, a refusal): wait for it — WinUI shows
-            // one ContentDialog at a time and throws for a second.
-            for (int waited = 0; Plantoir.Services.DialogGate.IsOpen(XamlRoot) && waited < 150; waited++)
+            // closes, a folder problem, a refusal): its closing shows this one
+            // — WinUI shows one ContentDialog at a time and throws for a second.
+            await Plantoir.Services.DialogGate.InTurnAsync(
+                () => XamlRoot, () => !_leaving && runner.IsAwaitingInput && XamlRoot is not null,
+                () => PutTheQuestionAsync(runner), leaves);
+        }
+        catch (Exception ex)
+        {
+            // Not for another dialog, which it would have waited for. The
+            // script must not be left waiting with nobody asking.
+            App.LogDiagnostic($"The question dialog could not be shown: {ex.Message}");
+            if (!_leaving && runner.IsAwaitingInput)
             {
-                await System.Threading.Tasks.Task.Delay(200);
-                if (_leaving || !runner.IsAwaitingInput || XamlRoot is null) return;
+                _questionRefused = runner;
+                EnsureTicking(true);
             }
+        }
+        finally
+        {
+            _questionDialogShowing = false;
+            _openQuestion = null;
+            if (ReferenceEquals(_askingFor, runner)) _askingFor = null;
+            // Lets the claim go and, if this view left with the dialog up,
+            // hands the question on NOW — after the dialog has closed.
+            QuestionAskers.Done(runner, this);
+        }
+        // This view left and came back before the asking above had ended, so
+        // its Loaded could not ask: it is asked now.
+        if (leaves.IsCancellationRequested && !_leaving && runner.IsAwaitingInput) _ = AskQuestion(runner);
+    }
+
+    /// <summary>
+    /// Builds and shows the question <paramref name="runner"/> is waiting on
+    /// now, its turn having come, and sends the answer. Throws when another
+    /// dialog took the window's one place: the caller's turn waits for it.
+    /// </summary>
+    private async System.Threading.Tasks.Task<bool> PutTheQuestionAsync(ScriptRunner runner)
+    {
+        try
+        {
             var req = Plantoir.Core.Scripting.CredentialRequests.MatchPrompt(runner.PendingQuestion);
             bool richDialogShown = false;
             if (req is not null)
@@ -694,28 +747,12 @@ public sealed partial class TaskProgressView : UserControl
                 }
             }
         }
-        catch (Exception ex)
+        catch
         {
-            // A dialog that could not be shown (another one opened in the same
-            // beat, say) must not leave the deploy waiting with nobody asking:
-            // ask again shortly, if this view is still here and it still waits.
-            App.LogDiagnostic($"The question dialog could not be shown: {ex.Message}");
-            askAgain = !_leaving && runner.IsAwaitingInput;
+            _openQuestion = null;   // it never came up
+            throw;
         }
-        finally
-        {
-            _questionDialogShowing = false;
-            _openQuestion = null;
-            if (ReferenceEquals(_askingFor, runner)) _askingFor = null;
-            // Lets the claim go and, if this view left with the dialog up,
-            // hands the question on NOW — after the dialog has closed.
-            QuestionAskers.Done(runner, this);
-        }
-        if (askAgain)
-        {
-            await System.Threading.Tasks.Task.Delay(500);
-            if (!_leaving && runner.IsAwaitingInput) _ = AskQuestion(runner);
-        }
+        return true;
     }
 
     // ---- Details disclosure ----------------------------------------------

@@ -512,6 +512,12 @@ else
   fail "Help: the web copy, its assistant switch, platform runs, search (run with node), --release-web and --serve (help/tests/test_web_search.py, #839)"
   cat /tmp/verify_help_test_web_search.log
 fi
+if PYTHONDONTWRITEBYTECODE=1 python3 help/tests/test_windows_form.py >/tmp/verify_help_test_windows_form.log 2>&1; then
+  pass "Help: the Windows app's Help folder: every page in Windows' words, PC for the computer, Windows' own pictures or none, and a release refused while a name has no Windows words (help/tests/test_windows_form.py, #886)"
+else
+  fail "Help: the Windows app's Help folder: every page in Windows' words, PC for the computer, Windows' own pictures or none, and a release refused while a name has no Windows words (help/tests/test_windows_form.py, #886)"
+  cat /tmp/verify_help_test_windows_form.log
+fi
 
 if (cd scripts && python3 "$(ran_by_name test_getting_ready_turn.py)") >/tmp/verify_getting_ready_turn_test.log 2>&1; then
   pass "Launchers: one at a time gets the website builder ready, and setup.sh --prepare-builder does only that (scripts/test_getting_ready_turn.py, bundle B)"

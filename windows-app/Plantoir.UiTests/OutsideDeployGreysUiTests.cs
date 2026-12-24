@@ -24,7 +24,11 @@ public sealed class OutsideDeployGreysUiTests
 
     private static DrivenApp Started() => new(courses =>
     {
-        EndToEnd.WriteCourse(courses, Code, "Outside Deploy Course", new[] { "Concepts" });
+        // To a folder on this PC: a website's deploy greys for a sign-in that is not saved, which
+        // Plantoir finds out a moment after it opens, in the middle of what is asked here.
+        string published = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(courses)!)!, "published");
+        Directory.CreateDirectory(published);
+        EndToEnd.WriteCourse(courses, Code, "Outside Deploy Course", new[] { "Concepts" }, EndToEnd.PublishesTo(published));
     });
 
     private static bool Becomes(Func<bool> so) => Retry.WhileFalse(so, Patience).Result;
@@ -76,7 +80,7 @@ public sealed class OutsideDeployGreysUiTests
                 Assert.True(Becomes(() => Deploy().Properties.HelpText.ValueOrDefault == SectionButtons.DeployIsHeldElsewhere(Code)),
                             $"during another program's {what} Deploy's help is \"" + Deploy().Properties.HelpText.ValueOrDefault + "\"");
             }
-            Assert.True(Becomes(() => Deploy().IsEnabled), $"Deploy stayed greyed after another program's {what} ended");
+            Assert.True(Becomes(() => Deploy().IsEnabled), $"Deploy stayed greyed after another program's {what} ended: \"{Deploy().Properties.HelpText.ValueOrDefault}\"");
         }
         GreysDuring(() => new ADeploy(app.WorkspacePath), "deploy");
         GreysDuring(() => WorkLease.Take(app.WorkspacePath, Code, WorkLease.Previewing), "preview");

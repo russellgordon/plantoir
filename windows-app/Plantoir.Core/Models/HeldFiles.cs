@@ -13,13 +13,14 @@ namespace Plantoir.Core.Models;
 /// </summary>
 /// <remarks>
 /// <para><b>One bound, not tuned.</b> <see cref="Pauses"/> is the shape
-/// already accepted for the same rename in <c>ObsidianFigureAddOns.Retrying</c>
-/// (50, 100, 200, 400 ms, about 0.75 s; #1016's inventory, row 45, "KEEP
+/// first accepted for the add-ons' renames (50, 100, 200, 400 ms, about 0.75 s; #1016's inventory, row 45, "KEEP
 /// (bounded)"). When it is spent, the caller is told at once
-/// (<see cref="FileInUseException"/>). <c>Retrying</c>,
-/// <c>ProblemsAcknowledgements.Patiently</c>, <c>ToolchainReadiness</c>'s
-/// marker retry and <c>UndoJournal</c>'s are the ones that should share this
-/// helper next; they were left alone in this piece.</para>
+/// (<see cref="FileInUseException"/>). It is the one bound for the whole app
+/// (#1037): a rename that replaces asks again here (<see cref="Replace"/>),
+/// one that must keep the system's own refusal through <see cref="WhileHeld"/>,
+/// and a removal through <see cref="RemoveAskingAgain"/>. Left apart: the Undo
+/// list's own writer, and a lease (<c>LeaseFiles</c>), whose caller must never
+/// wait and which is tried again on a thread of its own.</para>
 ///
 /// <para><b>Only a hold is asked again.</b> A sharing or lock violation is a
 /// hold. An access-denied RENAME is a hold only when <see cref="IsHeld"/>
@@ -186,6 +187,61 @@ public static class HeldFiles
                 PauseFor(pause, Pauses[attempt]);
             }
         }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="act"/> (a rename, a copy put in place), asking
+    /// again while another program holds one of <paramref name="files"/>.
+    /// Any other refusal, and a hold that outlasts the bound, is thrown as the
+    /// system gave it, so what the caller says of a refusal stays as it was.
+    /// </summary>
+    public static void WhileHeld(Action act, params string[] files)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { act(); return; }
+            catch (Exception error) when (IsAHoldOn(error, files))
+            {
+                if (!WaitBeforeTryingAgain(attempt)) throw;
+            }
+        }
+    }
+
+    private static bool IsAHoldOn(Exception error, string[] files)
+    {
+        if (IsSharingViolation(error)) return true;
+        if (error is not UnauthorizedAccessException) return false;
+        foreach (string file in files)
+        {
+            if (IsHeld(file)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="remove"/> (a file or a folder taken away), asking
+    /// again for the bound at ANY refusal of the disk's: what is inside a
+    /// folder may be the held thing, or still going away from an earlier
+    /// removal, and neither can be told by a look at the folder. What still
+    /// fails is thrown as the system gave it.
+    /// </summary>
+    public static void RemoveAskingAgain(Action remove)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { remove(); return; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                if (!WaitBeforeTryingAgain(attempt)) throw;
+            }
+        }
+    }
+
+    /// <summary>A file's bytes as <see cref="File.ReadAllText(string)"/> gives its text: UTF-8, or what its byte-order mark says.</summary>
+    public static string TextOf(byte[] data)
+    {
+        using var reader = new StreamReader(new MemoryStream(data), detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
     }
 
     /// <summary>

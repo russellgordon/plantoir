@@ -177,13 +177,9 @@ public class AcceleratorUnderDialogUiTests
                         "Now: " + string.Join("; ", desktop.FindAllChildren(cf => cf.ByProcessId(pid)).Select(Describe)));
                 break;
             case "Ctrl+O":
-                AutomationElement? Picker() =>
-                    app.Window.FindFirstDescendant(cf => cf.ByClassName("#32770"))
-                    ?? desktop.FindFirstChild(cf => cf.ByClassName("#32770").And(cf.ByProcessId(pid)));
-                var picker = Retry.WhileNull(Picker, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(250)).Result
-                             ?? throw new Xunit.Sdk.XunitException("Ctrl+O arrived but no folder picker opened");
+                var picker = EndToEnd.OpenFolderPicker(app);
                 picker.FindFirstDescendant(cf => cf.ByAutomationId("2").And(cf.ByControlType(ControlType.Button)))!.AsButton().Invoke();
-                Assert.True(Retry.WhileFalse(() => Picker() is null, TimeSpan.FromSeconds(10)).Result, "the folder picker would not close");
+                Assert.True(Retry.WhileFalse(() => EndToEnd.FolderPickerIsGone(app), TimeSpan.FromSeconds(10)).Result, "the folder picker would not close");
                 break;
         }
         app.Window.Focus();

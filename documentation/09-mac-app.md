@@ -1811,7 +1811,8 @@ and its Cancel holds the stop keys as the deploy's does. The title is not
 Planning tab. A stopped share is put back (#992): `PlanShareRunner.cancel`
 types ^C, then runs `deploy.sh <CODE> --plans --put-back` in the same sheet,
 with Cancel grey, and the sheet closes by itself or says it could not
-(`notPutBackNotice`). Quit Anyway does the same before the app goes
+(`notPutBackNotice`, by cause: when part of the share still runs, the sheet says to
+restart the Mac, `stopPutsBack.macWording.stillInUse`, ruling 217.9). Quit Anyway does the same before the app goes
 (`PlanShareRunner.putBackEveryShareForAQuit`, awaited by the quit's
 `.terminateLater`), without waiting out the address's minute; a log out, and a
 share past its point of no return, are left to the next opening.
@@ -2284,7 +2285,9 @@ run (`CoverageTabTests` here); this section says why they are what they are.
 **When the tab is there.** `SectionTabs.shown`: Website, then Coverage, then
 Problems, and no bar when Website would be alone. Coverage is in the bar when
 the course has a curriculum folder holding an expectation page
-(`CurriculumFolderRule.resolvedFolders`, the build's own rule), or when the
+(`CurriculumFolderRule.mappedFolders`, the build's own rule; never
+`resolvedFolders`, which falls back to an EMPTY curriculum folder so that Course
+Settings can protect it, and would bring a tab with nothing to map), or when the
 section's last map names at least one map (a curriculum folder inside a
 section folder, which the course root does not show). It is there whatever the
 section's WEBSITE says about its coverage map (Russell, 2026-11-12: that
@@ -2520,7 +2523,9 @@ review's LOW).
 **Nothing pops up over the tab** (Russell, 2026-11-12). While Coverage shows,
 `SectionTabs.alertsWait` holds what could be raised: what a build found is a
 line in the band above the tabs (#991), which interrupts nothing, and a late "the preview did not appear" (`showALateRefusal`, which arrives long
-after any press) is held until the teacher leaves the tab. The refusal of the
+after any press) is held until the teacher leaves the tab, and so is the sheet
+about a folder a preview or a deploy could not open (#870,
+`showAVerbResultIfWaiting`). The refusal of the
 tab's own START is said in the tab instead, and only that: it is taken only
 while the start's own synchronous call runs (`SectionTabs.refusalIsTheTabs`,
 `ownStartRunning`), so a refusal of anybody else's press, in this window or

@@ -135,6 +135,8 @@ public class SettingsUiTests
         app.Find("cloudflareAccountOpenSettings", "Open Settings…").AsButton().Invoke();
         var settings = app.FindTopLevel("settingsWindow", "the Settings window");
         Field(settings).Patterns.Value.Pattern.SetValue(AnId);
+        Assert.True(Retry.WhileFalse(() => Field(settings).Patterns.Value.Pattern.Value.ValueOrDefault == AnId, TimeSpan.FromSeconds(10)).Result, "the box never took the Account ID");
+        ChooseSection(settings, "settingsAssistant");   // leaving the field is what stores it (#899 Win-33)
         Assert.True(Retry.WhileFalse(() => SettingsFile(app).Contains(AnId), TimeSpan.FromSeconds(10)).Result, "the ID was never saved");
         Assert.Equal(DeployAccountWording.RowNotSetUp, app.Find("cloudflareAccountValue", "the course's Account row").Name);
         settings.AsWindow().Close();

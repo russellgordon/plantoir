@@ -35,29 +35,24 @@ public static class AssistantsObsidianPress
     /// </summary>
     public static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(10);
 
-    /// <summary>How often the press looks again while it waits.</summary>
-    public static readonly TimeSpan LookAgainEvery = TimeSpan.FromMilliseconds(300);
-
     /// <summary>What the press asks of its window.</summary>
     /// <param name="CoursePath">The course's folder in this window, or null when this window cannot show it.</param>
     /// <param name="DialogIsOpen">Whether a dialog is up in the window now.</param>
+    /// <param name="UntilNoDialogIsUp">Completes when the dialog up now, and any that follows it at once, has closed (#1022).</param>
     /// <param name="IsClosed">Whether the window has closed.</param>
     /// <param name="BringUp">Shows the section and brings the window forward if hidden.</param>
     /// <param name="Press">The window's own Open in Obsidian for the section.</param>
-    public sealed record Window(Func<string?> CoursePath, Func<bool> DialogIsOpen, Func<bool> IsClosed,
+    public sealed record Window(Func<string?> CoursePath, Func<bool> DialogIsOpen, Func<Task> UntilNoDialogIsUp, Func<bool> IsClosed,
                                 Action BringUp, Func<Task<OpenInObsidianPress>> Press);
 
     /// <summary>
     /// Runs the press, completing <paramref name="report"/> as soon as the
     /// outcome is known. Rethrows a fault after reporting <c>DidNotOpen</c>,
-    /// so the caller can log it. <paramref name="delay"/> and
-    /// <paramref name="longestWait"/> are a test's.
+    /// so the caller can log it. <paramref name="longestWait"/> is a test's.
     /// </summary>
     public static async Task RunAsync(Window window, TaskCompletionSource<OpenInObsidianPress> report,
-                                      Func<TimeSpan, Task>? delay = null, TimeSpan? longestWait = null)
+                                      TimeSpan? longestWait = null)
     {
-        delay ??= Task.Delay;
-        var ceiling = longestWait ?? LongestWait;
         try
         {
             if (window.CoursePath() is not { } coursePath)
@@ -73,14 +68,7 @@ public static class AssistantsObsidianPress
             if (window.DialogIsOpen())
             {
                 report.TrySetResult(new OpenInObsidianPress.WaitingForAnAnswer());
-                var waited = TimeSpan.Zero;
-                while (!window.IsClosed() && window.DialogIsOpen())
-                {
-                    if (waited >= ceiling) return;
-                    await delay(LookAgainEvery);
-                    waited += LookAgainEvery;
-                }
-                if (window.IsClosed()) return;
+                if (!await NoDialogIsUp(window, longestWait ?? LongestWait) || window.IsClosed()) return;
             }
             // Read again after any wait: the folder or the course may have
             // changed under the dialog, and the dialog may have been another
@@ -103,5 +91,23 @@ public static class AssistantsObsidianPress
             report.TrySetResult(new OpenInObsidianPress.DidNotOpen());
             throw;
         }
+    }
+
+    /// <summary>Waits on the closing of the dialogs up in the window. False when <paramref name="ceiling"/> came first.</summary>
+    private static async Task<bool> NoDialogIsUp(Window window, TimeSpan ceiling)
+    {
+        using var noLongerWaiting = new CancellationTokenSource();
+        Task tooLong = Task.Delay(ceiling, noLongerWaiting.Token);
+        try
+        {
+            while (!window.IsClosed() && window.DialogIsOpen())
+            {
+                Task free = window.UntilNoDialogIsUp();
+                if (await Task.WhenAny(free, tooLong) == tooLong) return false;
+                await free;
+            }
+            return true;
+        }
+        finally { noLongerWaiting.Cancel(); }
     }
 }

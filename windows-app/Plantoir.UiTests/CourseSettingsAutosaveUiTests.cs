@@ -216,10 +216,24 @@ public class CourseSettingsAutosaveUiTests
     [UiFact]
     public void AnEmptiedNameStaysEmptyWhenPlantoirLeavesTheFrontAndGreysNothing()
     {
-        using var app = new DrivenApp(CourseFixtures.WriteBothAndAClub);
+        // To a folder on this PC: a website's deploy greys for a sign-in that is not saved, which
+        // Plantoir finds out a moment after it opens, and that is not what is asked here.
+        using var app = new DrivenApp(courses =>
+        {
+            CourseFixtures.WriteBothAndAClub(courses);
+            string published = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(courses)!)!, "published");
+            Directory.CreateDirectory(published);
+            string settings = Path.Combine(courses, CourseFixtures.Club, "course_config.json");
+            JsonObject config = JsonNode.Parse(File.ReadAllText(settings))!.AsObject();
+            EndToEnd.PublishesTo(published)(config);
+            File.WriteAllText(settings, config.ToJsonString());
+        });
         string path = Path.Combine(app.WorkspacePath, "courses", CourseFixtures.Club, "course_config.json");
         app.SelectSection(CourseFixtures.Club, 1);
-        bool previews = app.Find("previewButton", "the Preview button").IsEnabled, deploys = app.Find("deployButton", "Deploy").IsEnabled;
+        bool IsLive(string button) => app.Find(button, button).IsEnabled;
+        string Help(string button) => app.Find(button, button).Properties.HelpText.ValueOrDefault ?? "";
+        Assert.True(Retry.WhileFalse(() => IsLive("deployButton"), Patience).Result, $"Deploy was not live to begin with: \"{Help("deployButton")}\"");
+        bool previews = IsLive("previewButton");
 
         app.SelectCourse(CourseFixtures.Club);
         TypeIn(app, "courseNameField", "");
@@ -231,8 +245,8 @@ public class CourseSettingsAutosaveUiTests
         IsEmptyAndHints(app, "courseNameField", CourseFixtures.Club, "back in front");
 
         app.SelectSection(CourseFixtures.Club, 1);
-        Assert.Equal(previews, app.Find("previewButton", "the Preview button").IsEnabled);
-        Assert.Equal(deploys, app.Find("deployButton", "Deploy").IsEnabled);
+        Assert.True(Retry.WhileFalse(() => IsLive("previewButton") == previews, Patience).Result, $"Preview is not as it was: \"{Help("previewButton")}\"");
+        Assert.True(Retry.WhileFalse(() => IsLive("deployButton"), Patience).Result, $"Deploy greyed: \"{Help("deployButton")}\"");
     }
 
     /// <summary>The sentence under a refused domain's box, which is there exactly while the box is marked (#1154).</summary>

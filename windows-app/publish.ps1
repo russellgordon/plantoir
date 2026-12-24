@@ -212,6 +212,25 @@ if ($Sign) {
     Write-Host "Signing preflight OK: az CLI, sign tool, and an active az login." -ForegroundColor Green
 }
 
+# ---- Plantoir Help, ready for teachers (#886) -------------------------------
+# The app's build writes Help\ whatever is still to be filled in; a signed
+# release refuses a name with no Windows words, a page that says the Mac's, and
+# a page still being written. Asked here, in seconds, before the long build.
+if ($Sign) {
+    $helpPython = Join-Path $PSScriptRoot 'Vendor\runtime\python\python.exe'
+    if (-not (Test-Path -LiteralPath $helpPython)) {
+        throw "windows-app\Vendor\runtime has no Python, so Plantoir Help cannot be built. Run windows-app\Vendor\fetch-runtime.ps1 first."
+    }
+    $helpTrial = Join-Path ([IO.Path]::GetTempPath()) "plantoir-publish-help-$PID"
+    try {
+        & $helpPython -I -B (Join-Path $PSScriptRoot '..\help\build_help.py') --release-windows $helpTrial
+        if ($LASTEXITCODE -ne 0) { throw "Plantoir Help is not ready for a signed release (see above)." }
+    } finally {
+        if (Test-Path -LiteralPath $helpTrial) { Remove-Item -LiteralPath $helpTrial -Recurse -Force }
+    }
+    Write-Host "Plantoir Help is ready for a release." -ForegroundColor Green
+}
+
 # ---- Version, from the csproj alone ----------------------------------------
 $csproj = [xml](Get-Content "Plantoir\Plantoir.csproj")
 $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ }) | Select-Object -First 1
@@ -271,6 +290,21 @@ if (-not $WithoutAssistantEngine) {
         throw "The published folder's llama\ is not the pinned llama.cpp: $($differentPublished -join '; '). Delete $publishDir and publish again."
     }
     Write-Host "The assistant's engine is in the published folder (llama\, $($AssistantEngineContents.Count) files checked)." -ForegroundColor Green
+}
+
+# Plantoir Help (#886): the build leaves it out without a word when no runtime
+# is fetched, and the app would then have no Help to show.
+foreach ($helpFile in 'index.html', 'pages.json', 'assets\search-index.js') {
+    if (-not (Test-Path -LiteralPath (Join-Path $publishDir "Help\$helpFile") -PathType Leaf)) {
+        throw "The published folder has no Help\$helpFile, so the installer would carry no Help. Run windows-app\Vendor\fetch-runtime.ps1 and publish again."
+    }
+}
+Write-Host "Plantoir Help is in the published folder (Help\)." -ForegroundColor Green
+if (-not $Sign) {
+    # A signed bundle was refused above unless Help was finished; say here what this one still lacks.
+    $helpPython = Join-Path $PSScriptRoot 'Vendor\runtime\python\python.exe'
+    $helpOwed = @(& $helpPython -I -B (Join-Path $PSScriptRoot '..\help\build_help.py') --check | Where-Object { $_ -like "Windows' Help: *things to finish*" })
+    foreach ($line in $helpOwed) { Write-Host "This bundle's Help is not finished. $line" -ForegroundColor Yellow }
 }
 
 # No compiled Python in the recipe the app carries (#808).

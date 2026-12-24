@@ -93,6 +93,7 @@ public sealed class FolderRenameRefusalTests : IDisposable
         ("MainWindow.xaml.cs", "DeployForAsync", "reaches DeployAsync, which refuses"),
         ("MainWindow.xaml.cs", "RefusedWhileTheFolderIsGettingReady", "#473's check itself"),
         ("SectionDetailView.xaml.cs", "RefusedWhileThisSectionDeploys", "#386's check itself"),
+        ("SectionDetailView.xaml.cs", "TheRepairsRefusalAsItStandsNow", "reads a refusal again before it is shown; the press refused"),
         ("SectionDetailView.xaml.cs", "RepairFromTheProblemsTabAsync", "decides whether Preview Again is offered; the press refuses"),
         ("AssistWindow.xaml.cs", "Begin", "the assistant's (19a3)"),
         ("CourseSettingsView.xaml.cs", "SayWhatThereIsToDo", "says what a write already made has to say (#986); a change waits for a rename in SettingsAutosave"),

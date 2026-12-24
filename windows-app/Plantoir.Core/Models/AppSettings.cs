@@ -34,11 +34,18 @@ public sealed record RememberedPlacement(double X, double Y);
 /// </summary>
 public sealed class AppSettings
 {
+    private static readonly object s_currentGate = new();
     private static AppSettings? _current;
+
+    /// <summary>
+    /// The copy this process runs on. Read and set under a lock (#1096): two
+    /// threads asking first at once would each load a copy of their own, and
+    /// what one kept in its copy the other's next save would take away.
+    /// </summary>
     public static AppSettings Current
     {
-        get => _current ??= Load();
-        set => _current = value;
+        get { lock (s_currentGate) return _current ??= Load(); }
+        set { lock (s_currentGate) _current = value; }
     }
 
     public string? WorkspacePath { get; set; }
@@ -903,13 +910,23 @@ public sealed class AppSettings
 
     public static string DefaultPath => PathOverride ?? AppDataRoot.Combine("settings.json");
 
+    /// <summary>
+    /// The settings file was there and another program would not let it be read,
+    /// so this copy holds every setting's default. <see cref="Save"/> then
+    /// leaves the file alone: written whole, it would lose every choice the
+    /// teacher had made (#1037).
+    /// </summary>
+    private bool _couldNotBeRead;
+
     public static AppSettings Load(string? path = null)
     {
         try
         {
             string file = path ?? DefaultPath;
-            if (File.Exists(file) &&
-                JsonConvert.DeserializeObject<AppSettings>(File.ReadAllText(file)) is { } settings)
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(file);
+            if (read.Outcome == HeldFiles.ReadOutcome.CouldNotReadNow) return new AppSettings { _couldNotBeRead = true };
+            if (read.Outcome == HeldFiles.ReadOutcome.Read &&
+                JsonConvert.DeserializeObject<AppSettings>(HeldFiles.TextOf(read.Data!)) is { } settings)
             {
                 // A remembered working folder that cannot be reached is KEPT
                 // (#320, the mac's #311): the window shows the picker with one
@@ -949,13 +966,19 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>
+    /// Written whole beside the file, then renamed over it, so another
+    /// Plantoir or an assistant's program never reads half of it; asked again
+    /// while the file is held (<see cref="HeldFiles"/>).
+    /// </summary>
     public void Save(string? path = null)
     {
+        if (_couldNotBeRead) return;
         try
         {
             string file = path ?? DefaultPath;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, SpelledAsStored());
+            AgentGuidance.WriteAtomically(file, SpelledAsStored());
         }
         catch { }
     }

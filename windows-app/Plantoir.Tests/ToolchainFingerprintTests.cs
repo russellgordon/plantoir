@@ -255,6 +255,86 @@ public sealed class ToolchainFingerprintTests : IDisposable
         Assert.True(entries.ContainsKey("dockerfile"));   // compared without regard to case, as Windows paths are
     }
 
+    // ---- #836: an update, told from what every pass changes ------------------
+
+    /// <summary>The next version's bundle: new times throughout, and a manifest of its own.</summary>
+    private void TheNextVersion(Action change)
+    {
+        change();
+        StampAll(_bundled, new DateTime(2026, 10, 22, 9, 0, 0, DateTimeKind.Utc));
+        WriteManifest();
+    }
+
+    [Theory]
+    [InlineData("changed")]
+    [InlineData("new")]
+    [InlineData("no longer carried")]
+    public void AnUpdateThatChangedATool_IsTimed(string how)
+    {
+        WriteManifest();
+        ToolchainMirror.RefreshToolchain(_folder, _bundled);
+        TheNextVersion(() =>
+        {
+            string script = Path.Combine(_bundled, "scripts", "build_site.py");
+            if (how == "changed") File.WriteAllText(script, "print('two')");
+            else if (how == "new") File.WriteAllText(Path.Combine(_bundled, "scripts", "new.py"), "print('new')");
+            else File.Delete(script);
+        });
+
+        var pass = ToolchainMirror.RefreshToolchain(_folder, _bundled);
+
+        Assert.Equal(1, pass.Changed);
+        Assert.True(pass.SecondsForAnUpdate > 0, how);
+        Assert.Equal(0, ToolchainMirror.RefreshToolchain(_folder, _bundled).SecondsForAnUpdate);   // and once only
+    }
+
+    /// <summary>
+    /// Files change on ordinary runs too, and none of these is an update: what
+    /// a build left among the tools, a copy edited or deleted by hand, and the
+    /// same tools under new times.
+    /// </summary>
+    [Theory]
+    [InlineData("a build's own files", 1)]
+    [InlineData("a copy edited by hand", 1)]
+    [InlineData("a copy deleted by hand", 1)]
+    [InlineData("the same tools under new times", 0)]
+    public void WhatNoUpdateChanged_IsNotTimed(string how, int changed)
+    {
+        WriteManifest();
+        ToolchainMirror.RefreshToolchain(_folder, _bundled);
+        string copied = Copy(Path.Combine("scripts", "build_site.py"));
+        switch (how)
+        {
+            case "a build's own files":
+                Directory.CreateDirectory(Copy(Path.Combine("scripts", "__pycache__")));
+                File.WriteAllText(Copy(Path.Combine("scripts", "__pycache__", "build_site.cpython-313.pyc")), "compiled");
+                TheNextVersion(() => { });   // new times too, so the pass has work a wrong answer would time
+                break;
+            case "a copy edited by hand": File.WriteAllText(copied, "print('edited by hand')"); break;
+            case "a copy deleted by hand": File.Delete(copied); break;
+            default: TheNextVersion(() => { }); break;
+        }
+
+        var pass = ToolchainMirror.RefreshToolchain(_folder, _bundled);
+
+        Assert.Equal(changed, pass.Changed);
+        Assert.Equal(0, pass.SecondsForAnUpdate);
+    }
+
+    [Fact]
+    public void WithNoIndexNothingIsSaidOfAnUpdate()
+    {
+        WriteManifest();
+        ToolchainMirror.RefreshToolchain(_folder, _bundled);
+        File.Delete(ToolchainMirror.IndexPathFor(_folder));
+        TheNextVersion(() => File.WriteAllText(Path.Combine(_bundled, "scripts", "build_site.py"), "print('two')"));
+
+        var pass = ToolchainMirror.RefreshToolchain(_folder, _bundled);
+
+        Assert.Equal(1, pass.Changed);
+        Assert.Equal(0, pass.SecondsForAnUpdate);   // what the folder had is not known
+    }
+
     // ---- #735 (mac #683): pruning the index ---------------------------------
 
     private static readonly DateTime Now = new(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc);
