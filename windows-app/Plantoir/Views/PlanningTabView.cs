@@ -617,7 +617,7 @@ public sealed class PlanningTabView : UserControl
         {
             FixWithAssistant.Assistant.Claude => OutsideDoor.Opening.Of(ClaudeCodeLauncher.Open(_workingFolder, _course.Code, name, message)),
             FixWithAssistant.Assistant.Codex => OutsideDoor.Opening.Of(CodexLauncher.Open(_workingFolder, _course.Code, name, message)),
-            _ => CopilotLauncher.Open(_workingFolder, _course.Code, name, message),
+            _ => await CopilotLauncher.OpenAsync(_workingFolder, _course.Code, name, message),
         };
         if (opening.Opened) PlanAUnit.NoteOnTheTrail(_course.Code, assistant);
         else await Say(OutsideDoorWording.DidNotOpenTitle(assistant), OutsideDoorWording.CouldNotStart(assistant, _course.Code));

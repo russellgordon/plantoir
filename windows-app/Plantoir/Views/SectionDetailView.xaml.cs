@@ -1392,7 +1392,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             FixWithAssistant.Assistant.Claude => ClaudeCodeLauncher.Fits(_course.Code),
             FixWithAssistant.Assistant.Codex => CodexLauncher.Fits(folder, _course.Code),
-            _ => CopilotLauncher.Fits(_course.Code),
+            _ => await CopilotLauncher.FitsAsync(_course.Code),
         };
         var greeting = FixWithAssistant.GreetingFor(handover.Rows, _course.Code, _course.Configuration.ShownCourseName,
                                                     _sectionNumber, record.Occasion, fits);
@@ -1402,7 +1402,7 @@ public sealed partial class SectionDetailView : UserControl
         {
             FixWithAssistant.Assistant.Claude => OutsideDoor.Opening.Of(ClaudeCodeLauncher.Open(folder, _course.Code, name, greeting.Text)),
             FixWithAssistant.Assistant.Codex => OutsideDoor.Opening.Of(CodexLauncher.Open(folder, _course.Code, name, greeting.Text)),
-            _ => CopilotLauncher.Open(folder, _course.Code, name, greeting.Text),
+            _ => await CopilotLauncher.OpenAsync(folder, _course.Code, name, greeting.Text),
         };
         if (!opening.Opened)
         {

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Scripting;
 using Xunit;
@@ -119,13 +120,60 @@ public sealed class CopilotLauncherTests : IDisposable
         var here = Agent()["identity"]!["onWindows"]!;
         Assert.Equal(here["signedOrganisation"]!.ToString(), CopilotIdentity.SignedOrganisation);
         Assert.Equal(here["npmShimNames"]!.ToString(), CopilotIdentity.NpmShimNames);
-        Assert.Equal(4, here["searchedForInOrder"]!.AsArray().Count);
-        Assert.Equal(new[]
-        {
-            @"C:\one\copilot.exe", @"C:\two\copilot.exe", @"C:\one\copilot.cmd", @"C:\two\copilot.cmd",
-            @"C:\one\copilot.bat", @"C:\two\copilot.bat",
-            @"L:\local\Microsoft\WinGet\Links\copilot.exe", @"R:\roaming\npm\copilot.cmd", @"H:\home\.local\bin\copilot.exe",
-        }, CopilotLauncher.Candidates(@"C:\one; C:\two ;;", @"L:\local", @"R:\roaming", @"H:\home"));
+
+        // The contract's own entries, in its own order: the first names the
+        // programs looked for in every directory on PATH, each other one place.
+        var order = here["searchedForInOrder"]!.AsArray().Select(entry => entry!.ToString()).ToList();
+        Assert.EndsWith("each in every directory on PATH", order[0]);
+        var expected = new List<string>();
+        foreach (Match name in Regex.Matches(order[0], @"copilot\.\w+"))
+            foreach (string directory in new[] { @"C:\one", @"C:\two" })
+                expected.Add(directory + @"\" + name.Value);
+        Assert.Equal(6, expected.Count);
+        foreach (string place in order.Skip(1))
+            expected.Add(place.Replace("%LOCALAPPDATA%", @"L:\local").Replace("%APPDATA%", @"R:\roaming").Replace("{home}", @"H:\home"));
+        Assert.Equal(expected, CopilotLauncher.Candidates(@"C:\one; C:\two ;;", @"L:\local", @"R:\roaming", @"H:\home"));
+    }
+
+    /// <summary>
+    /// Looking for Copilot sends Windows nowhere: no question about a
+    /// certificate taken back (0x10), nothing fetched (0x1000).
+    /// </summary>
+    [Fact]
+    public void TheSignatureIsReadWithoutTheNetwork() => Assert.Equal(0x1010u, CopilotIdentity.VerifyFlags);
+
+    /// <summary>
+    /// No page looks for Copilot on the interface thread: each asks through
+    /// the launcher's own Task, and none waits on it. The sidebar's own file
+    /// is with whoever holds it (<c>notes/884-copilot.md</c>).
+    /// </summary>
+    [Fact]
+    public void ThePagesLookForCopilotOffTheirThread()
+    {
+        string views = Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
+        string fix = File.ReadAllText(Path.Combine(views, "SectionDetailView.xaml.cs"));
+        string plan = File.ReadAllText(Path.Combine(views, "PlanningTabView.cs"));
+        Assert.Contains("_ => await CopilotLauncher.FitsAsync(", fix);
+        Assert.Contains("_ => await CopilotLauncher.OpenAsync(", fix);
+        Assert.Contains("_ => await CopilotLauncher.OpenAsync(", plan);
+        foreach (string source in new[] { fix, plan })
+            Assert.DoesNotMatch(@"CopilotLauncher\.(Open|Fits|FindCopilot)\(", source);
+    }
+
+    /// <summary>
+    /// The answer remembered is let go when the program changes: npm's shim
+    /// opens, and the same file as another package's no longer does.
+    /// </summary>
+    [Fact]
+    public void ARememberedCopilotThatChangedIsLookedAtAgain()
+    {
+        WriteNpmsCopilot();
+        string npms = Path.Combine(_stubs, "copilot.cmd");
+        Assert.Equal(npms, CopilotLauncher.FindCopilot());
+        Assert.Equal(npms, CopilotLauncher.CopilotToStart());
+        File.WriteAllText(npms, "@\"%~dp0node_modules\\@somebody\\copilot\\cli.js\" %*\r\n");
+        // Not "none": the PC may have a Copilot of its own further on.
+        Assert.NotEqual(npms, CopilotLauncher.CopilotToStart());
     }
 
     [Theory]

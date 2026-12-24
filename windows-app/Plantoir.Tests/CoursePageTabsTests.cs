@@ -270,7 +270,7 @@ public class CoursePageTabsTests
         Assert.Contains("_planWithClaude.Visibility = OutsideAssistantPresence.ClaudeIsInstalled ?", Planning);
         Assert.Contains("_planWithCodex.Visibility = OutsideAssistantPresence.CodexIsInstalled ?", Planning);
         Assert.Contains("_planWithCopilot.Visibility = OutsideAssistantPresence.CopilotIsInstalled ?", Planning);
-        Assert.Contains("CopilotLauncher.Open(_workingFolder, _course.Code, name, message)", Planning);
+        Assert.Contains("await CopilotLauncher.OpenAsync(_workingFolder, _course.Code, name, message)", Planning);
         Assert.Contains("        _planning?.ShowTheDoors();\n", Tabs);
         int refusal = Planning.IndexOf("OutsideDoorWording.RefusedWhileRevised(_workingFolder, _course.Code)", StringComparison.Ordinal);
         int door = Planning.IndexOf("ClaudeCodeLauncher.Open(_workingFolder, _course.Code, name, message)", StringComparison.Ordinal);

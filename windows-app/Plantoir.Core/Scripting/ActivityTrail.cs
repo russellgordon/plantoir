@@ -42,10 +42,10 @@ public static class ActivityTrail
         UnitPlanPasswordChanged,
         AssistantOpened,
         /// <summary>
-        /// A Claude or Codex session's server took its assist lease on the
+        /// An outside session's server took its assist lease on the
         /// course its door was opened from (#468, mac #458). Written by
         /// <c>plantoir-mcp</c> for a DOOR only, never for this app's own
-        /// window's server; the course and nothing else. There is no matching
+        /// window's server; the course and the assistant, and nothing else. There is no matching
         /// "let go" line: every ordinary way of ending a session kills the
         /// server (measured on the mac), so its absence would be read as a
         /// session still open.
@@ -501,7 +501,7 @@ public static class ActivityTrail
         /// </summary>
         BuildDeclinedCourseBusyElsewhere,
         /// <summary>
-        /// An outside assistant (Claude or Codex, through plantoir-mcp) made a
+        /// An outside assistant (through plantoir-mcp) made a
         /// change, asked for a rebuild, or deployed while a preview of the
         /// course was only being SERVED (#436, mac #433). The change and the
         /// rebuild left the open preview exactly as it was; the deploy went

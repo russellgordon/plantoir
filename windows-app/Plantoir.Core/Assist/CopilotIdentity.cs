@@ -41,7 +41,27 @@ public static class CopilotIdentity
     private const string OrganisationOid = "2.5.4.10";
 
     private static readonly object Gate = new();
-    private static readonly HashSet<(string Path, long Length, DateTime Written)> KnownAsGitHubs = new();
+    private static readonly HashSet<Mark> KnownAsGitHubs = new();
+
+    /// <summary>One program as it was when it was looked at: an updated one has another.</summary>
+    internal readonly record struct Mark(string Path, long Length, DateTime Written);
+
+    /// <summary>The program's mark as it is now, or null when it cannot be read. Reads none of the program itself.</summary>
+    internal static Mark? MarkOf(string path)
+    {
+        try
+        {
+            using SafeFileHandle file = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return MarkOf(path, file);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static Mark MarkOf(string path, SafeFileHandle file) =>
+        new(path.ToUpperInvariant(), RandomAccess.GetLength(file), File.GetLastWriteTimeUtc(file));
 
     /// <summary>Whether the program at <paramref name="path"/> is GitHub's Copilot. False for anything that cannot be read.</summary>
     public static bool IsGitHubs(string path) =>
@@ -54,7 +74,7 @@ public static class CopilotIdentity
             // Held open over the whole question, so that the file whose
             // signature is checked is the one whose signer is read.
             using SafeFileHandle file = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var known = (path.ToUpperInvariant(), RandomAccess.GetLength(file), File.GetLastWriteTimeUtc(file));
+            Mark known = MarkOf(path, file);
             lock (Gate)
                 if (KnownAsGitHubs.Contains(known)) return true;
             if (!IsSignedBy(path, SignedOrganisation)) return false;
@@ -113,7 +133,12 @@ public static class CopilotIdentity
 
     // ---- Windows' own check of a signature ----------------------------------
 
-    /// <summary>What Get-AuthenticodeSignature calls Valid: signed, unchanged since, by a maker this PC trusts. No window, and no question about a certificate taken back.</summary>
+    /// <summary>What Get-AuthenticodeSignature calls Valid: signed, unchanged since, by a maker this PC trusts. No window.
+    /// <see cref="VerifyFlags"/> keep Windows off the network: no question about
+    /// a certificate taken back, and nothing fetched that this PC does not
+    /// already hold, since Plantoir contacts no outside service to look for an
+    /// assistant. A PC that holds no root for GitHub's certificate therefore
+    /// reads it as not valid until Windows has the root.</summary>
     private static bool SignatureIsValid(string path)
     {
         IntPtr name = Marshal.StringToCoTaskMemUni(path);
@@ -129,7 +154,7 @@ public static class CopilotIdentity
                 Choice = ChoiceIsAFile,
                 File = file,
                 StateAction = StateVerify,
-                Flags = NoRevocationCheck,
+                Flags = VerifyFlags,
             };
             Guid action = GenericVerify;
             int answer = WinVerifyTrust(NoWindow, ref action, ref data);
@@ -146,7 +171,10 @@ public static class CopilotIdentity
 
     private static readonly IntPtr NoWindow = new(-1);
     private static readonly Guid GenericVerify = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
-    private const uint NoInterface = 2, NoRevocation = 0, ChoiceIsAFile = 1, StateVerify = 1, StateClose = 2, NoRevocationCheck = 0x10;
+    private const uint NoInterface = 2, NoRevocation = 0, ChoiceIsAFile = 1, StateVerify = 1, StateClose = 2;
+
+    /// <summary>WTD_REVOCATION_CHECK_NONE and WTD_CACHE_ONLY_URL_RETRIEVAL.</summary>
+    internal const uint VerifyFlags = 0x10 | 0x1000;
 
     /// <summary>WINTRUST_FILE_INFO.</summary>
     [StructLayout(LayoutKind.Sequential)]

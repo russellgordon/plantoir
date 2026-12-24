@@ -47,13 +47,42 @@ public static class CopilotLauncher
     /// <summary>Both halves: GitHub's assistant, and the server it drives. Reads the program's signature, so never asked while a menu draws (<see cref="OutsideAssistantPresence"/>).</summary>
     public static bool IsAvailable => FindCopilot() is not null && ClaudeCodeLauncher.FindServer() is not null;
 
-    /// <summary>Where GitHub's Copilot is, or null. A <c>copilot</c> that is not GitHub's is passed over and the search goes on.</summary>
-    public static string? FindCopilot() =>
-        FirstOfGitHubs(Candidates(Environment.GetEnvironmentVariable("PATH") ?? "",
-                                  Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                  Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                                  Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
-                       CopilotIdentity.IsGitHubs);
+    private static readonly object Gate = new();
+
+    /// <summary>What the last search found, the places it searched, and the program as it was then. Under <see cref="Gate"/>.</summary>
+    private static (string Searched, string Program, CopilotIdentity.Mark Mark)? _found;
+
+    private static IReadOnlyList<string> CandidatesHere() =>
+        Candidates(Environment.GetEnvironmentVariable("PATH") ?? "",
+                   Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                   Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                   Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+    /// <summary>
+    /// Where GitHub's Copilot is, or null. A <c>copilot</c> that is not
+    /// GitHub's is passed over and the search goes on. Searches again and
+    /// remembers the answer: it can read whole programs, so never on the
+    /// interface thread.
+    /// </summary>
+    public static string? FindCopilot()
+    {
+        var candidates = CandidatesHere();
+        string? program = FirstOfGitHubs(candidates, CopilotIdentity.IsGitHubs);
+        CopilotIdentity.Mark? mark = program is null ? null : CopilotIdentity.MarkOf(program);
+        lock (Gate)
+            _found = program is not null && mark is { } known ? (string.Join("\n", candidates), program, known) : null;
+        return program;
+    }
+
+    /// <summary>The last search's answer (<see cref="OutsideAssistantPresence.Refresh"/> makes one at launch and at each return) while the program is as it was then; else a search.</summary>
+    internal static string? CopilotToStart()
+    {
+        (string Searched, string Program, CopilotIdentity.Mark Mark)? found;
+        lock (Gate) found = _found;
+        if (found is { } last && last.Searched == string.Join("\n", CandidatesHere()) && CopilotIdentity.MarkOf(last.Program) == last.Mark)
+            return last.Program;
+        return FindCopilot();
+    }
 
     /// <summary>The first that is there and is GitHub's.</summary>
     internal static string? FirstOfGitHubs(IEnumerable<string> candidates, Func<string, bool> isGitHubs)
@@ -82,6 +111,14 @@ public static class CopilotLauncher
         return candidates;
     }
 
+    /// <summary><see cref="Open"/> off the interface thread: a Copilot that has updated itself since the last search is read whole again.</summary>
+    public static Task<OutsideDoor.Opening> OpenAsync(string workspacePath, string courseCode, string courseName, string? greeting = null,
+                                                      UnitPlans.Reading? unitPlans = null) =>
+        Task.Run(() => Open(workspacePath, courseCode, courseName, greeting, unitPlans));
+
+    /// <summary><see cref="Fits"/> off the interface thread, for the same reason.</summary>
+    public static Task<Func<string, bool>?> FitsAsync(string courseCode) => Task.Run(() => Fits(courseCode));
+
     /// <summary>
     /// Open a session for one course. <see cref="OutsideDoor.Opening.Opened"/>
     /// is false when it could not be started, so the caller can say
@@ -94,7 +131,7 @@ public static class CopilotLauncher
     public static OutsideDoor.Opening Open(string workspacePath, string courseCode, string courseName, string? greeting = null,
                                            UnitPlans.Reading? unitPlans = null, DateOnly? today = null)
     {
-        if (FindCopilot() is not { } copilot || ClaudeCodeLauncher.FindServer() is not { } server) return OutsideDoor.Opening.DidNotOpen;
+        if (CopilotToStart() is not { } copilot || ClaudeCodeLauncher.FindServer() is not { } server) return OutsideDoor.Opening.DidNotOpen;
 
         string configPath;
         try { configPath = WriteConfig(workspacePath, courseCode, server); }
@@ -127,7 +164,7 @@ public static class CopilotLauncher
     /// <summary>Whether a message would keep this door's whole command line within its bound (<c>fixWith.charactersAre</c>); null when the door is not here.</summary>
     public static Func<string, bool>? Fits(string courseCode)
     {
-        if (FindCopilot() is not { } copilot) return null;
+        if (CopilotToStart() is not { } copilot) return null;
         string config = ConfigPath(courseCode);
         return message => OutsideDoor.WithinCommandLineLimit(copilot, Arguments(config, message));
     }
