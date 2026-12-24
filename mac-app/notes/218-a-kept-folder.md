@@ -21,6 +21,7 @@ Started 10:34 on 2026-12-24. Contract commit: a01e0dcff.
 
 - `scripts/test_how_i_teach.py`: 9 of its 30 tests red before, 30 green after. Rows 1 to 8 of `vm-tools/guest/218-a-mustfail.json` run, each red; 9 (Swift) and 10 (C#) only matched.
 - Green too: `test_page_sources`, `test_folder_not_opened`, `test_machine_line_length`, `test_contracts`, `test_preflight_exclusions`, `test_config_write_race`, `test_build_site_preflight_report`, `test_build_reads_settings_once`, `test_sidebar_hiding`.
+- Mac: `KeptByUndoLeftOffReportTests` and `HowITeachTests` pass on the second Mac (run 218-a-1, 5cc514dca); not seen red there.
 
 ## A Windows clerk must run
 
