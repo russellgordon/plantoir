@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json.Nodes;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
 using Plantoir.Core.Scripting;
@@ -505,6 +506,41 @@ public sealed class PlanShareRunnerTests : IDisposable
             Assert.True(runner.Start(_work, PlanShareChoice.ChangePassword, includeAnswerKeys: false));
             await runner.Settled;
             Assert.Equal(offers, runner.OwesTheNewPasswordQuestion);
+        });
+    }
+
+    /// <summary><c>changePasswordCases</c>, <c>dialog</c>: what each event's own run prints, through the real runner. The bar's line is PlanShareWindowContractTests'.</summary>
+    [Fact]
+    public async Task TheNewPasswordQuestionComesWhenTheContractSays()
+    {
+        JsonArray cases = ContractLoader.LoadJson("shared-rules.json")["unitPlanning"]!["share"]!["changePasswordCases"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 6, $"only {cases.Count} cases");
+        await OnTheWindow(async _ =>
+        {
+            foreach (JsonNode? row in cases)
+            {
+                string name = row!["name"]!.ToString();
+                string happened = row["event"]!.ToString();
+                string saved = row["markerHasAddress"]!.GetValue<bool>() ? "waiting" : "notShared";
+                string? prints = happened switch
+                {
+                    "passwordSaved" => "Write-Host 'PLANTOIR_PLAN_PASSWORD_SAVED: " + Code + " 2026 " + saved + "'\nexit 0\n",
+                    "shareProved" => "Write-Host 'PLANTOIR_PLAN_SHARED: " + Code + " 2026 https://x.pages.dev/ protected:yes failClosed:yes answerKeys:in units:3 oldCopies:0'\nexit 0\n",
+                    "shareFailed" => "exit 1\n",
+                    "shareDeclined" => "Write-Host 'PLANTOIR_PLAN_REFUSED: " + Code + " notConfirmed'\nexit 0\n",
+                    "relaunch" => null,   // nothing runs: a new window's runner owes nothing
+                    _ => throw new InvalidOperationException("an event this test does not know: " + happened),
+                };
+                PlanShareRunner runner = Make();
+                if (prints is not null)
+                {
+                    WriteTheLauncher(prints);
+                    PlanShareChoice choice = happened == "passwordSaved" ? PlanShareChoice.ChangePassword : PlanShareChoice.ShareAgain;
+                    Assert.True(runner.Start(_work, choice, includeAnswerKeys: false), name);
+                    await runner.Settled;
+                }
+                Assert.True(row["dialog"]!.GetValue<bool>() == runner.OwesTheNewPasswordQuestion, name);
+            }
         });
     }
 

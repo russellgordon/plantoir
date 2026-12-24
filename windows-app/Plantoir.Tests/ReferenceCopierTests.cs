@@ -92,6 +92,59 @@ public class ReferenceCopierTests : IDisposable
         Assert.False(File.Exists(Path.Combine(Courses, "ICS3U-2025", ".cloudflare_sites", "section1.address.json")));
     }
 
+    /// <summary>#824: a copy never reaches this year's shared unit plans, and the live course still does (the mac's testAReferenceCopyMovesEveryYearsMarkerAside).</summary>
+    [Fact]
+    public void ACopyLetsGoOfEveryYearsSharedPlans()
+    {
+        var live = LiveCourse();
+        PlanMarkerChecks.Share(live.DirectoryPath);
+        var before = ReferenceFixtures.Manifest(live.DirectoryPath);
+        Assert.Equal(2, PlanSharing.Markers(live.DirectoryPath).Count);
+
+        ReferenceCopier.KeepACopy(live, "ICS3U-2025", 2025, Courses);
+
+        PlanMarkerChecks.AssertLetGo(Path.Combine(Courses, "ICS3U-2025"));
+        Assert.Equal(before, ReferenceFixtures.Manifest(live.DirectoryPath));
+        Assert.Equal(2, PlanSharing.Markers(live.DirectoryPath).Count);
+    }
+
+    /// <summary>The kept names, exactly, at a moment that is given: one moment for the sections and the plans.</summary>
+    [Fact]
+    public void TheMarkersAreKeptUnderTheMomentGiven()
+    {
+        var live = LiveCourse();
+        PlanMarkerChecks.Share(live.DirectoryPath);
+
+        ReferenceCopier.ReleaseSiteMarkers(live.DirectoryPath, new DateTime(2025, 9, 1, 8, 0, 0));
+
+        Assert.Equal(new[]
+        {
+            "plans-2024.previous-2025-06-30_090000.json", "plans-2025.previous-2025-09-01_080000.json",
+            "plans-2026.previous-2025-09-01_080000.json", "section1.previous-2025-09-01_080000.json",
+        }, PlanMarkerChecks.Names(live.DirectoryPath));
+        Assert.Equal("section1.previous-2025-09-01_080000.json",
+            Path.GetFileName(Assert.Single(Directory.GetFiles(Path.Combine(live.DirectoryPath, ".netlify_sites")))));
+    }
+
+    /// <summary>A plans' marker another program holds for a moment is asked for again; one that stays held stops the course being made, as a section's does.</summary>
+    [Fact]
+    public void AHeldPlansMarkerIsAskedForAgainAndNeverLeftBehind()
+    {
+        var live = LiveCourse();
+        PlanMarkerChecks.Share(live.DirectoryPath);
+        string marker = PlanSharing.MarkerPath(live.DirectoryPath, 2026);
+        using (var held = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (HeldFiles.PausingWith(_ => { }))
+            Assert.Throws<IOException>(() => PlanSharing.ReleasePlanMarkers(live.DirectoryPath, "2025-09-01_080000"));
+        Assert.True(File.Exists(marker));
+
+        var holder = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using (HeldFiles.PausingWith(_ => holder.Dispose()))
+            PlanSharing.ReleasePlanMarkers(live.DirectoryPath, "2025-09-01_080000");
+        Assert.Empty(PlanSharing.Markers(live.DirectoryPath));
+        Assert.True(File.Exists(Path.Combine(live.DirectoryPath, ".cloudflare_sites", "plans-2026.previous-2025-09-01_080000.json")));
+    }
+
     [Fact]
     public void AFolderNameAlreadyTakenIsRefusedBeforeAnythingIsWritten()
     {
@@ -273,6 +326,41 @@ public class ReferenceCopierTests : IDisposable
         string clause = ObsidianAddOns.TrailClause(found);
         Assert.StartsWith("; ", clause);
         Assert.Contains("\"" + clause[2..] + "\"", rule);
+    }
+}
+
+/// <summary>A course that shares its unit plans, and the check every way of making a reference course makes of what it made (#824).</summary>
+internal static class PlanMarkerChecks
+{
+    /// <summary>Two years shared, a section published, and a year an earlier copy already let go of; each file holds its own name.</summary>
+    private static readonly string[] Shared =
+        { "plans-2024.previous-2025-06-30_090000.json", "plans-2025.json", "plans-2026.json", "section1.json" };
+
+    public static string Marker(string name) => "{\"address\": \"https://x.pages.dev/\", \"state\": \"shared\", \"name\": \"" + name + "\"}";
+
+    /// <summary>The files, by the place each has in a course.</summary>
+    public static IEnumerable<string> Places => Shared.Select(name => ".cloudflare_sites/" + name);
+
+    public static void Share(string course)
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(course, ".cloudflare_sites")).FullName;
+        foreach (string name in Shared) File.WriteAllText(Path.Combine(folder, name), Marker(name));
+    }
+
+    public static string[] Names(string course) =>
+        Directory.GetFiles(Path.Combine(course, ".cloudflare_sites")).Select(file => Path.GetFileName(file)).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+
+    public static void AssertLetGo(string made)
+    {
+        string[] names = Names(made);
+        Assert.Equal(4, names.Length);
+        Assert.Equal(Shared[0], names[0]);
+        Assert.Matches(@"^plans-2025\.previous-\d{4}-\d{2}-\d{2}_\d{6}\.json\z", names[1]);
+        Assert.Matches(@"^plans-2026\.previous-\d{4}-\d{2}-\d{2}_\d{6}\.json\z", names[2]);
+        Assert.Matches(@"^section1\.previous-\d{4}-\d{2}-\d{2}_\d{6}\.json\z", names[3]);
+        for (int index = 0; index < names.Length; index++)
+            Assert.Equal(Marker(Shared[index]), File.ReadAllText(Path.Combine(made, ".cloudflare_sites", names[index])));
+        Assert.Empty(PlanSharing.Markers(made));
     }
 }
 

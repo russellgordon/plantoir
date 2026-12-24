@@ -359,6 +359,24 @@ public class ReferenceImportTests : IDisposable
         Assert.Contains(ReferenceFixtures.TrailSince(mark), l => l.Contains("imported ICS4U for reference from Last year as ICS4U-2025 — 2025–26, 1 section ("));
     }
 
+    /// <summary>#824: a course brought in from a folder never reaches the plans it still shares there. A zip's half is ReferenceZipSourceTests'.</summary>
+    [Fact]
+    public void ACourseFromAFolderLetsGoOfEveryYearsSharedPlans()
+    {
+        string root = LastYear();
+        string source = Path.Combine(root, "courses", "ICS4U");
+        PlanMarkerChecks.Share(source);
+        var before = ReferenceFixtures.Manifest(source);
+        var (found, _) = ReferenceImport.Resolve(root, null, Today);
+        string here = HereCourses();
+
+        var outcome = Assert.Single(ReferenceImport.ImportCourses(new[] { new ReferenceImport.Request(found!.Courses.Single(c => c.CourseCode == "ICS4U"), 2025) },
+            here, Array.Empty<string>(), Array.Empty<ReferenceCourse.Shelved>(), "Last year", null, CancellationToken.None));
+
+        PlanMarkerChecks.AssertLetGo(Path.Combine(here, outcome.Made!.FolderName));
+        Assert.Equal(before, ReferenceFixtures.Manifest(source));
+    }
+
     /// <summary>Must-fail (e) of the plan, reworded by ruling 2: a source that is itself a reference course still comes in, and its copy arrives clean before it is locked.</summary>
     [Fact]
     public void ImportFromAFolderHoldingAReferenceCourse()
