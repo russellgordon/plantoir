@@ -7128,7 +7128,17 @@ Replace. It takes the new course already staged and claimed.
   `HeldFiles.IsHeld` would find none, since it asks for delete access and the
   reference lock refuses that. A file Windows hides by its attribute
   (`Thumbs.db`) is "a file in it"; `.merged_output` and the staged copy are not
-  looked in. With no open file found, `couldNotReplace` stays.
+  looked in. With no open file found, the folders are looked at next.
+- **A folder open in another window or program is said** (ruling 213.4,
+  `openFolder`, Windows alone). A File Explorer window showing a folder in the
+  course, or a terminal standing in one, refuses the rename with no file open.
+  Windows' error number does not tell this from a folder that is only
+  protected (a folder open further down should be refused with access denied; not measured), so
+  `AFolderIsOpenIn` opens each folder of the old course for listing with no
+  sharing: a sharing violation is an open folder, and `folderIsOpen` is said.
+  With none, `couldNotReplace` stays. Rejected: `HeldFiles.IsHeld` (File
+  Explorer shares its handle for deleting, so it would find nothing), and
+  reading the refusal's number.
   The trail's lines never carry the file's name (`NotReplaced.ForTheTrail`).
 - **Stop works until the swap.** `Replace` asks once more after the backup and its
   checks, the last moment at which nothing of the old course has been touched.

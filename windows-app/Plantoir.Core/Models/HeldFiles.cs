@@ -234,6 +234,24 @@ public static class HeldFiles
         return code is SharingViolation or LockViolation;
     }
 
+    /// <summary>
+    /// Whether another window or program has the folder
+    /// <paramref name="path"/> itself open, as File Explorer has one it shows
+    /// and a terminal the one it stands in: opened for listing with NO
+    /// sharing, a sharing violation means open. Not <see cref="IsHeld"/>,
+    /// which finds only a holder that refuses a delete, and File Explorer's
+    /// does not. Access denied, success, or no folder means not open.
+    /// </summary>
+    internal static bool AFolderIsOpen(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        using SafeFileHandle probe = CreateFileW(Plantoir.Core.Undo.UndoLock.LongPath(path), ListDirectory, ShareNone, IntPtr.Zero, OpenExisting, BackupSemantics, IntPtr.Zero);
+        if (!probe.IsInvalid) return false;
+        return Marshal.GetLastWin32Error() == SharingViolation;
+    }
+
+    private const uint ListDirectory = 0x00000001;
+    private const uint ShareNone = 0;
     private const uint Delete = 0x00010000;
     private const uint ShareAll = 0x00000007;
     private const uint OpenExisting = 3;

@@ -2044,6 +2044,8 @@ After 572c's implementation review: **515** (`file-formats.json` → `referenceS
 
 **Ruling 209 on Replace (#826, #1002; 2026-12-24)**: one list added, `referenceCourses.replacing.openFile.cases` (6; the one with `hiddenOnWindows` is for Windows alone), run on both platforms by `ReferenceReplacerTests`; `replacing.sequence.cases` 13 → 14. `replacing.wording` gains `titleInNoYear`, `fileIsOpen` and `aFileIsOpen`, and `notTheCourseInTheWay` takes `{course}`, the code shown, in place of `{folder}`.
 
+**Ruling 213.4 on Replace (#826; 2026-12-24)**: one list added, `referenceCourses.replacing.openFolder.cases` (6), for Windows alone, run by `ReferenceReplacerTests` there; `replacing.wording` gains `folderIsOpen`. The Mac owes nothing: `openFile.cases` is unchanged and still 6.
+
 **#1002 d (2026-12-23)**: two lists added, `referenceCourses.copyNumber.shownCases` (9) and `givenCases` (8); `codeUniqueWithinAGroup.cases` 12 → 16; `groups.orderCases` 4 → 5 (`expectFolders`, a group's courses in order); `groups.moveCases.cases` 6 → 8; one key in `courseConfigKeys` (`reference_copy_number`); `outsideAgents.greetingReferenceCourses.listCases` 10 → 11; `sidebarFilter.cases` 8 → 9 and a fourth course.
 Re-taken at the merge of `origin/dev` bd345d200 (572b-2, #709, #752, #748 part 4; it read **521** and `mustRecord` **171**) into the branch on 2026-11-13: **531** (572c's ten on top of 521); `activityTrail.mustRecord` **177** (dev's 171 and 572c's six), each event in the contract named once in `ActivityTrail.Event` and the other way round.
 
