@@ -292,7 +292,7 @@ internal sealed class SectionProblemsView : UserControl
         Cell(grid, DateText(problem.LastSeen), 5);
 
         string help = SectionProblemsWording.Help(problem);
-        var item = new ListViewItem
+        var item = new TickRow(box)
         {
             Content = grid,
             MinHeight = PlanTableLayout.RowPitch,
@@ -301,7 +301,7 @@ internal sealed class SectionProblemsView : UserControl
         };
         if (help.Length > 0) ToolTipService.SetToolTip(item, help);
         AutomationProperties.SetAutomationId(item, "problemRow-" + problem.Id);
-        AutomationProperties.SetName(item, $"{kind}, {page}, {said}");
+        AutomationProperties.SetName(item, SectionProblemsWording.SpokenName(problem, state));
         // The whole of what the folder problem says, where Narrator reads it.
         AutomationProperties.SetHelpText(item, help);
         TickTable.Status(item, box);
