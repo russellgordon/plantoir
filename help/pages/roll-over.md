@@ -39,7 +39,7 @@ Use it when you teach a section again: in a new school year, or in a new semeste
 
 Roll Over uses the class dates Plantoir has on file for the section. Give the new class dates first. See [Give Plantoir your class dates](page:class-dates).
 
-Roll Over hides no pages. To start the new class with the first class only, see [Get ready for the start of the year](page:start-of-year).
+Roll Over hides a class only when no class date is left for it. That class goes on the last class date and is hidden, and the last step lists it. To start the new class with the first class only, see [Get ready for the start of the year](page:start-of-year).
 
 ## Steps
 
@@ -72,9 +72,9 @@ On every step but the first, {{control:rollOverBack}} returns you to the step be
 The sheet asks about the address only when the section is on a website now.
 
 - **{{control:rollOverNewAddress}}.** {{say:assist-wording#wording.menuRollOverNewWebsiteLine}} The new website is made the next time you deploy the section.
-- **{{control:rollOverSameAddress}}.** {{say:assist-wording#wording.menuRollOverKeepWebsiteLine}} Links that students saved keep working.
+- **{{control:rollOverSameAddress}}.** {{say:assist-wording#wording.menuRollOverKeepWebsiteLine}} A link a student saved keeps working when the new class can see that page too. Last year's students see the new class's pages there.
 
-On Cloudflare Pages, a new address may need a short word from you. This happens when the section's website was started earlier in the same calendar year. A box opens under {{control:rollOverNewAddress}}. Type a word that tells the new website from the old one, such as fall. The box takes letters and digits only. Under the box, the sheet shows the address students will open. A word the section has already used is marked at once, and you choose another.
+On Cloudflare Pages, a new address may need a short word from you. This happens when the section's website was started earlier in the same calendar year. A box opens under {{control:rollOverNewAddress}}. Type a word that tells the new website from the old one, such as fall. The box takes letters and digits only, at most 12, and keeps them in small letters. Under the box, the sheet shows the address students will open. A word the section has already used is marked at once, and you choose another.
 
 The sheet does not ask in two cases, and says why:
 
@@ -113,6 +113,8 @@ First comes a table of the pages that would move. Its columns are {{control:page
 
 When every page is already on its day, a sentence says so in place of the table.
 
+A class with no class date left for it goes on the last class date and is hidden. The table lists it, and {{control:whyColumn}} gives the reason.
+
 Under the table is one row for each other change:
 
 | Row | What it tells you |
@@ -128,23 +130,25 @@ If the section's front page no longer shows the newest class students can see, P
 
 ## Take it back
 
-Choose {{menu:editUndo}}. Roll Over is one change, and it is put back as one: the dates, the website and the custom domain.
+Choose {{menu:editUndo}}. Roll Over is one change. If the new website has not been deployed, the dates, the website and the custom domain all go back. If it has, the dates go back, and the website and the custom domain depend on your answer to the question below.
 
-- A page you have edited since is left alone.
+- What you have written in a page since stays. If you have changed the date of one of these pages yourself since, or published or hidden it by hand, Undo changes nothing.
 - A scheduled deploy that Roll Over turned off is set again, when its time is still ahead.
 - Undo does not change a website that is already deployed. See [Undo and redo](page:undo).
 
-If you deployed the new website before choosing Undo, Plantoir asks one more question:
+If you have deployed the new website since, choose Undo twice. The first takes back the deploy, and needs the internet and your token. The second takes back Roll Over, and then Plantoir asks one more question:
 
 {{say:shared-rules#undo.wording.undoRollOverNewWebsiteTitle}}
 
 {{picture:roll-over-3}}
 alt: The question asked after Undo of a Roll Over whose new website was deployed, with the Keep Website and Delete Website buttons.
 
-- **{{control:undoRollOverKeepWebsite}}** leaves the new website online, and the section still deploys to it.
-- **{{control:undoRollOverDeleteWebsite}}** deletes the new website. The section deploys to the old website again, as before Roll Over. Links students saved to the new website stop working, and Undo cannot bring it back.
+- **{{control:undoRollOverKeepWebsite}}** leaves the new website online, and the section still deploys to it. The custom domain stays as it is now.
+- **{{control:undoRollOverDeleteWebsite}}** deletes the new website. The section deploys to the old website again, as before Roll Over. The old custom domain comes back too, unless you have changed the domain since. Links students saved to the new website stop working, and Undo cannot bring it back.
 
 The old website is not changed by either answer.
+
+The question is not asked when the section was deployed to two new websites, one at each service.
 
 The copy saved before the change is in Plantoir's list of backups. See [Back up a course and restore it](page:backups).
 
@@ -156,6 +160,8 @@ In a club, the menu is named Meetings and the sheet says meeting where this page
 ## With an assistant
 
 An assistant can roll a section over when you ask it in words. It does not ask about a custom domain. When the section has one and you want a new address, the assistant changes nothing and sends you to {{menu:rollOverToANewYear}}.
+
+When a new address needs a short word, the assistant asks you for it. Until it has the word, the section still deploys to the old website.
 {{/assistant}}
 
 ## If it does not work

@@ -49,12 +49,12 @@ So the list of class dates must be right before you begin.
 {{picture:redate-1}}
 alt: The Re-date Classes sheet showing its plan as a table of pages with their dates now and their new dates, and the Re-date button.
 
-4. Read the plan before you agree. Above the table, the sheet says which dates the classes run from and to, and how many pages would move. The table has a row for every page. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whyColumn}}.
+4. Read the plan before you agree. Above the table, the sheet says which dates the classes run from and to, and how many pages would move. The table has a row for each page that would change. When there are more dates than classes, the sheet also gives the dates left over. Its columns are {{control:pageColumn}}, {{control:dateNowColumn}}, {{control:newDateColumn}} and {{control:whyColumn}}.
 5. Press {{control:reDateButton}}. Plantoir saves a copy of the course first, and then moves the pages. To change nothing, press {{control:cancel}} instead.
 6. Read the answer and press {{control:ok}}. It counts the classes that were re-dated and, separately, the pages they use.
 7. Preview the section and look it over. Then deploy it. Students see no change until the section is deployed.
 
-In the table, {{control:whyColumn}} is empty for a class that takes a day of its own. For any other page, it says why the page moves: a class uses it, or Key Links lists it. Click a column's heading to sort by it.
+In the table, {{control:whyColumn}} is empty for a class that takes a day of its own. Otherwise it gives the reason: a class uses the page, Key Links lists it, it goes on the first day of class, or no class date is left for it. A class with no date left goes on the last class date and is hidden. Click a column's heading to sort by it.
 
 If the section's front page no longer shows the newest class students can see, Plantoir points it there again.
 
@@ -70,7 +70,7 @@ For a new group of students, use {{menu:rollOverToANewYear}}. It moves the class
 
 Choose {{menu:editUndo}}. Re-dating is one change, and it is put back as one.
 
-- A page you have edited since is left alone.
+- What you have written in a page since stays. If you have changed the date of one of these pages yourself since, or published or hidden it by hand, Undo changes nothing.
 - Undo does not change a website that is already deployed. Take back the deploy first, or deploy again. See [Undo and redo](page:undo).
 
 The copy saved before the change is in Plantoir's list of backups. See [Back up a course and restore it](page:backups).
