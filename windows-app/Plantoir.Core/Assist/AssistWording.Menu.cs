@@ -156,6 +156,23 @@ public static partial class AssistWording
     public const string MenuFindAPage = "Find a page";
 
     /// <summary>
+    /// The groups of classes in Publish Pages… and Hide Pages… that are not
+    /// units (#900): the classes outside any unit, and every class of a course
+    /// that numbers its classes without units. Their club twins are in
+    /// <c>AssistWording.ClubForms.cs</c>.
+    /// </summary>
+    public const string MenuPageGroupOtherClasses = "Other classes";
+    public const string MenuPageGroupAllClasses = "All classes";
+
+    /// <summary>Beside each unit and folder, in the Date column.</summary>
+    public static string MenuPageGroupTickedCount(int ticked, int of) => $"{ticked} of {of} ticked";
+
+    /// <summary>Under the table, while the search hides pages that are ticked (#900).</summary>
+    public static string MenuTickedButNotShown(int count) =>
+        count == 1 ? MenuTickedButNotShownOnePage : $"{count} ticked pages are not shown by the search. They are still ticked.";
+    public const string MenuTickedButNotShownOnePage = "1 ticked page is not shown by the search. It is still ticked.";
+
+    /// <summary>
     /// The picker's and the later-classes list's Date column (#634, the mac's
     /// #608): a class's day, as <see cref="LaterClassesDay"/> says it.
     /// </summary>

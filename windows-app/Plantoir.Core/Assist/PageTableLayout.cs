@@ -126,6 +126,9 @@ public static class PageTableLayout
     /// <summary>The picker's fixed columns; Page takes the rest.</summary>
     public const double PickFolder = 140, PickDate = 170;
 
+    /// <summary>How far in each level of the picker's tree is, and the room its chevron takes (#900).</summary>
+    public const double TreeStep = 24;
+
     /// <summary>Rows the picker and the later-classes list show before scrolling, as the mac's <c>mostPickerRowsShown</c>.</summary>
     public const int MostPickerRows = 12;
 
@@ -144,8 +147,8 @@ public static class PageTableLayout
 
     /// <summary>
     /// How many rows tall the picker (or the later-classes list) is: counted
-    /// from EVERY page <paramref name="offered"/> — never the ones a search
-    /// leaves — so the dialog stays still while the teacher types; up to
+    /// from EVERY row <paramref name="offered"/>, a unit's or a folder's among
+    /// them (#900), open or not — never the ones a search leaves — so the dialog stays still while the teacher types; up to
     /// <see cref="MostPickerRows"/> within <see cref="PlanTableLayout.DialogMaxHeight"/>,
     /// plus <see cref="PlanTableLayout.ExtraRows"/> for a taller window; never
     /// fewer than two (one, when one page is offered) and never more than offered.

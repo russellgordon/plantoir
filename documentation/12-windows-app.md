@@ -12529,6 +12529,27 @@ plan table and Start of Year are banded the same way (the mac's reason: the
 two steps of one flow look alike). Ids: the boxes keep `sectionVerbPage<i>` and
 `laterClass<i>`, the rows are `sectionVerbPageRow<i>` and `laterClassRow<i>`.
 
+**A tree since #900** (written 2026-12-24, not yet measured). In Publish
+Pages… and Hide Pages… the rows are units, the classes outside any unit, and
+folders, with their pages one step in. The rule is
+`Plantoir.Core/Models/PageTickTree` over `class-planning.json` →
+`pagesToTick`, as on the Mac; `PageTickChoice` holds what is ticked, open and
+searched for, since a row in a closed group has no box to hold a tick.
+`TickTable` stays a `ListView`: WinUI's `TreeView` has no columns, and its
+multiple selection decides for itself what a press on a mixed box changes. A
+group's box is a `CheckBox` whose `OnToggle` is replaced (`GroupTickBox`), so a
+pointer, Space and a screen reader's Toggle all come to the tree's rule and
+WinUI's off, on, mixed cycle never runs; a `Click` handler was rejected, because
+every press, a screen reader's too, comes to `OnToggle` before `Click`, so the
+cycle would already have changed the box. A row tells a screen reader the state
+its box had and the state it has now, mixed among them (`TickRow`). Right opens
+a closed group, else goes to its first row; Left closes an open one, else goes
+to the group a row is in, as in File Explorer. The row carries the Toggle and ExpandCollapse patterns and
+its count as `ItemStatus`. The line that says ticks are hidden by the search
+takes one row's room from the table, so the dialog keeps its height. Ids:
+`sectionVerbGroup-<key>`, `sectionVerbGroupRow-<key>`,
+`sectionVerbGroupChevron-<key>`, the key being the tree's ("unit 1").
+
 **The tick rules, and how each is made:**
 
 - A click on a box ticks it — and a click on its title, which is the box's

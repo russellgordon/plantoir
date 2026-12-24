@@ -1572,21 +1572,25 @@ public sealed partial class AssistWorkspace
         );
     }
 
-    private PlannedPage Plan(Course course, int section, string pagePath, bool draft, bool viaLink)
-    {
-        bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, pagePath);
-        string key = PageFrontmatter.PublishKeyFor(section, sectionLocal);
-        string text = ReadPlanned(pagePath);
-        bool isFolderIndex = Path.GetFileName(pagePath).Equals("index.md", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether a page is one of the section's classes, from where it is; the file is not read.</summary>
+    private static bool IsAClassPage(Course course, int section, string pagePath) =>
         // The shared rule (contracts/class-planning.json -> classFolder), against
         // the path relative to the SECTION. This used to test the whole absolute
         // directory string, so a teacher whose working folder was
         // C:\Users\x\Classroom\ made every page in every course a class page;
         // Relative(pagePath) closed that, and PathWithinSection closes the rest
         // of it — see the helper, and the mac's pathWithinSection it mirrors.
-        bool isClassPage = ClassFolderRule.IsClassPage(
+        ClassFolderRule.IsClassPage(
             PathWithinSection(course, section, pagePath),
             ClassFolderRule.Names(course.Configuration.ClassFolder, course.Configuration.PerSectionFolders));
+
+    private PlannedPage Plan(Course course, int section, string pagePath, bool draft, bool viaLink)
+    {
+        bool sectionLocal = PagePaths.IsSectionLocal(course.DirectoryPath, pagePath);
+        string key = PageFrontmatter.PublishKeyFor(section, sectionLocal);
+        string text = ReadPlanned(pagePath);
+        bool isFolderIndex = Path.GetFileName(pagePath).Equals("index.md", StringComparison.OrdinalIgnoreCase);
+        bool isClassPage = IsAClassPage(course, section, pagePath);
         // Read the way the BUILT SITE reads it, which is all four keys in build
         // order — never branching on where the page lives, since a page's
         // folder decides which key is WRITTEN and nothing about what it says.

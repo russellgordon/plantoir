@@ -63,7 +63,7 @@ On a PC, the dialog says three things:
 
 - The PC must be switched on and awake, with its lid open.
 - On battery, a PC goes to sleep sooner, so keep it awake until then.
-- If the PC is off or asleep at the time, the deploy runs when the PC is next awake. That could be after the class it was for. If that is too late, Plantoir cancels the deploy. See the part on how late a deploy may still run, below.
+- Plantoir does not wake the PC. If the PC is off or asleep at the time, the deploy runs when the PC next wakes. That could be after the class it was for. If that is too late, Plantoir cancels the deploy. See the part on how late a deploy may still run, below.
 {{/windows}}
 
 {{picture:schedule-deploy-1}}
@@ -101,7 +101,13 @@ alt: The notification macOS shows after a scheduled deploy, which opens the sect
 
 ## How late a deploy may still run
 
+{{mac}}
 A {{machine}} that was asleep or switched off runs the deploy when it is next awake. You choose how long after the set time that is still worth doing.
+{{/mac}}
+
+{{windows}}
+A {{machine}} that was off or asleep runs the deploy when it next wakes. You choose how long after the set time that is still worth doing.
+{{/windows}}
 
 1. Select the course, and open the {{control:deployingPart}} part of its settings.
 2. Under {{control:howLateSetting}}, choose one day, three days, one week or two weeks. One week is the choice to begin with.

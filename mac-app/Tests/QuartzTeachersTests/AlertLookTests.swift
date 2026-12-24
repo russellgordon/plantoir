@@ -20,7 +20,7 @@ final class AlertLookTests: XCTestCase {
         let says: String
         let couldBeLost: String?
         let isCritical: Bool
-        let awaits: String?
+        let ruled: String?
     }
 
     /// One alert in the source, and the messages named for it.
@@ -55,7 +55,7 @@ final class AlertLookTests: XCTestCase {
                 says: try XCTUnwrap(message["says"] as? String),
                 couldBeLost: message["couldBeLost"] as? String,
                 isCritical: try XCTUnwrap(message["critical"] as? Bool),
-                awaits: message["awaits"] as? String
+                ruled: message["ruled"] as? String
             ))
         }
         return rows
@@ -241,17 +241,57 @@ final class AlertLookTests: XCTestCase {
         }
     }
 
-    /// Critical is "something could be lost", except in a row that says
-    /// whose answer it waits for, which is not critical until he gives it.
+    /// Critical is "something could be lost", except in a row that names the
+    /// owner's ruling that it shows no triangle.
     func testARowIsCriticalExactlyWhenSomethingCouldBeLost() throws {
         for row in try AlertLookTests.rows() {
-            if row.awaits != nil {
-                XCTAssertFalse(row.isCritical, row.id + " waits for an answer")
-                XCTAssertNotNil(row.couldBeLost, row.id + " waits for nothing")
+            if let ruled = row.ruled {
+                XCTAssertFalse(row.isCritical, row.id + " is ruled to show no triangle")
+                XCTAssertNotNil(row.couldBeLost, row.id + " needs no ruling")
+                XCTAssertNotNil(
+                    ruled.wholeMatch(of: /[0-9]+\.[0-9]+/), row.id + ": \"" + ruled + "\" is not a ruling's number"
+                )
             } else {
                 XCTAssertEqual(row.isCritical, row.couldBeLost != nil, row.id)
             }
         }
+    }
+
+    /// The one message with the triangle (rulings 219, 221.4 and 221.5).
+    func testOnlyTheNewWebsiteQuestionHasTheTriangle() {
+        var critical: [ProblemMessage] = []
+        for message in ProblemMessage.allCases {
+            if message.isCritical {
+                critical.append(message)
+            }
+        }
+        XCTAssertEqual(critical, [.deleteTheNewWebsiteToo])
+    }
+
+    /// Plantoir's icon is set on every alert, with the triangle or without
+    /// (ruling 221.1): both paths of `alertLook`, and `wearLook`.
+    /// `AlertIconShownTests` reads it from the alerts themselves.
+    func testBothKindsOfAlertAreGivenTheIcon() throws {
+        let file: URL = AlertLookTests.appFolder().appendingPathComponent("Views/Helpers/AlertLook.swift")
+        let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: file, encoding: .utf8))
+        let start: Range<String.Index> = try XCTUnwrap(code.range(of: "func alertLook("))
+        let end: Range<String.Index> = try XCTUnwrap(code.range(of: "\n    }\n", range: start.upperBound..<code.endIndex))
+        let paths: [String] = String(code[start.upperBound..<end.lowerBound]).components(separatedBy: "} else {")
+        XCTAssertEqual(paths.count, 2, "alertLook has a critical path and a plain one")
+        for path in paths {
+            XCTAssertTrue(path.contains("dialogIcon(AlertLook.icon)"), path)
+        }
+        let plantoirsIcon: Data = try XCTUnwrap(NSApp.applicationIconImage.tiffRepresentation)
+        var without: [String] = []
+        for message in ProblemMessage.allCases {
+            let alert: NSAlert = NSAlert()
+            alert.icon = NSImage(size: NSSize(width: 1, height: 1))
+            alert.wearLook(of: message)
+            if alert.icon?.tiffRepresentation != plantoirsIcon {
+                without.append(message.rawValue)
+            }
+        }
+        XCTAssertEqual(without, [])
     }
 
     /// A row that says its words by their key names a key that is there.
@@ -284,13 +324,12 @@ final class AlertLookTests: XCTestCase {
             XCTAssertEqual(website.buttons[1].keyEquivalent, "\u{1b}")
         }
         XCTAssertEqual(
-            AppDelegate.quitAlert(about: "deploying EXC2O Section 1").alertStyle,
-            ProblemMessage.quitWhileWorkIsUnderWay.alertStyle
+            AppDelegate.quitAlert(about: "deploying EXC2O Section 1").alertStyle, .warning
         )
     }
 
     /// The quit question takes its password row only while a password is
-    /// being changed, so that his answer to question 5 can tell them apart.
+    /// being changed, as the table's two rows say.
     func testTheQuitQuestionKnowsAPasswordChange() {
         CourseActivity.reset()
         defer { CourseActivity.reset() }
@@ -356,7 +395,7 @@ final class AlertLookTests: XCTestCase {
         var found: [String] = []
         for file in UserFacingLabelWordsTests.swiftFiles(under: AlertLookTests.appFolder()) {
             let code: String = TextFieldStyleScanTests.codeWithoutComments(try String(contentsOf: file, encoding: .utf8))
-            for spelling in ["alertStyle =", "dialogSeverity(", "dialogIcon("] {
+            for spelling in ["alertStyle =", "dialogSeverity(", "dialogIcon(", "alert.icon ="] {
                 if code.contains(spelling) && file.lastPathComponent != "AlertLook.swift" {
                     found.append(file.lastPathComponent + ": " + spelling)
                 }
