@@ -394,6 +394,10 @@ internal static class UndoFolderDeploy
         return null;
     }
 
+    /// <summary>One rename that replaces, asked again while another program holds either file (#1037); then the system's own refusal.</summary>
+    private static void RenameOnto(string copy, string place) =>
+        Models.HeldFiles.WhileHeld(() => System.IO.File.Move(copy, place, overwrite: true), copy, place);
+
     /// <summary>
     /// Exchanges what <paramref name="first"/> (in the destination) and
     /// <paramref name="second"/> (in the held place) hold; either may hold
@@ -434,7 +438,7 @@ internal static class UndoFolderDeploy
         if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AfterTheCopies, first) == true) throw new CutOffByATest();
         try
         {
-            if (secondHolds) System.IO.File.Move(firstCopy, first, overwrite: true);
+            if (secondHolds) RenameOnto(firstCopy, first);
             else System.IO.File.Delete(first);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -450,7 +454,7 @@ internal static class UndoFolderDeploy
         try
         {
             ClearReadOnly(second);
-            if (firstHolds) System.IO.File.Move(secondCopy, second, overwrite: true);
+            if (firstHolds) RenameOnto(secondCopy, second);
             else System.IO.File.Delete(second);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -485,7 +489,7 @@ internal static class UndoFolderDeploy
                 System.IO.File.Copy(secondCopy, firstCopy, overwrite: true);
                 ClearReadOnly(first);
                 if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AtThePutBack, first) == true) throw new IOException("The put-back was refused by a test.");
-                System.IO.File.Move(firstCopy, first, overwrite: true);
+                RenameOnto(firstCopy, first);
                 DeleteIfThere(secondCopy);
             }
             else
@@ -614,7 +618,7 @@ internal static class UndoFolderDeploy
                 if (seams?.FolderExchangeStopsAt?.Invoke(ExchangeStop.AtTheSettleRename, destination) == true) return SettleAnswer.CouldNotRepair;
                 try
                 {
-                    System.IO.File.Move(keptCopy, kept, overwrite: true);
+                    RenameOnto(keptCopy, kept);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {

@@ -368,14 +368,18 @@ public static class SectionPublishState
         string path = StampPath(courseDirectory, sectionNumber);
         try
         {
-            string json = File.ReadAllText(path);
-            return JsonSerializer.Deserialize<Stamp>(json);
+            // Asked again for a moment (#1037): the stamp is replaced by a
+            // deploy, and one read just then must not look like "never published".
+            HeldFiles.FileBytes read = HeldFiles.ReadBytes(path);
+            if (read.Outcome != HeldFiles.ReadOutcome.Read) return null;
+            return JsonSerializer.Deserialize<Stamp>(HeldFiles.TextOf(read.Data!));
         }
         catch { return null; } // missing or unreadable == never published, never "edited"
     }
 
     /// <summary>
-    /// Writes the stamp atomically (temp file + move). Returns false, and
+    /// Writes the stamp atomically (a temporary file of its own, then a rename
+    /// asked again while the stamp is held, #1037). Returns false, and
     /// never throws, on failure — a write that fails must not crash a
     /// publish that otherwise succeeded; the window simply keeps saying
     /// " — Edited" and that failure is logged to the activity trail instead.
@@ -406,10 +410,7 @@ public static class SectionPublishState
             string dir = Path.Combine(courseDirectory, ".publish_state");
             Directory.CreateDirectory(dir);
             string json = System.Text.Encoding.UTF8.GetString(StampBytes(fingerprint, destinations, at, rule));
-            string finalPath = StampPath(courseDirectory, sectionNumber);
-            string tempPath = finalPath + ".tmp";
-            File.WriteAllText(tempPath, json);
-            File.Move(tempPath, finalPath, overwrite: true);
+            AgentGuidance.WriteAtomically(StampPath(courseDirectory, sectionNumber), json);
             return true;
         }
         catch { return false; }

@@ -873,16 +873,19 @@ public sealed class ToolchainReadinessTests : IDisposable
         // finishes would otherwise stay live for the life of the process.
         var copy = new HeldCopy();
         ToolchainReadiness.Copier = copy.Copy;
+        // The scanner lets go at the first pause, never by the clock.
+        FileStream? holder = null;
+        int pauses = 0;
+        using var pausing = HeldFiles.PausingWith(_ => { Interlocked.Increment(ref pauses); Volatile.Read(ref holder)?.Dispose(); });
         var running = ToolchainReadiness.Ensure(_folder, "bundled");
         Assert.True(SpinWait.SpinUntil(() => copy.Runs == 1, TimeSpan.FromSeconds(10)));
         string marker = ToolchainReadiness.MarkerPath(_folder, Environment.ProcessId);
         Assert.True(File.Exists(marker));
 
-        var holder = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);   // no FileShare.Delete
-        var letGoOfTheMarker = Task.Delay(ToolchainReadiness.MarkerDeleteRetryPause * 2).ContinueWith(_ => holder.Dispose());
+        Volatile.Write(ref holder, new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read));   // no FileShare.Delete
         copy.LetGo();
         await running.WaitAsync(TimeSpan.FromSeconds(10));
-        await letGoOfTheMarker;
+        Assert.Equal(1, Volatile.Read(ref pauses));
         Assert.False(File.Exists(marker), "the marker outlived its copy");
     }
 
