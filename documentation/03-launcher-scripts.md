@@ -2672,7 +2672,16 @@ during the deploy's build, leases held `[]`), and Deploy stayed pressable.
 Now `deploy.sh` always takes them, and the app asks the process table whose
 child a holder is, at the moment it reads the leases
 (`ProcessLiveness.descends`, `workLeases.ownDescendants`): a lease whose holder
-this program started, directly or through a script it started, is its own. When
+this program started, directly or through a script it started, is its own.
+**The walk up stops at the first Plantoir program it meets**, the holder itself
+included: if that is not this program the lease is another's, even when this
+program started that one. On Windows the window's assistant is a child process,
+`plantoir-mcp`, whose build lease is what keeps the window from building the
+same course at the same time, so "any descendant" would have let two builds into
+one folder. A Plantoir program is known by the name the process table gives
+(`ownDescendants.plantoirPrograms`: `Plantoir`, `plantoir-mcp`), and a name that
+cannot be read counts as one. No way was found for a second Plantoir to be the
+app's child on the Mac, so nothing changes there. When
 the app is ended, macOS hands its launcher to launchd at once, so the launcher
 is nobody's child, and its leases grey Deploy with nothing for the script or
 the next Plantoir to do. That holds once `deploy.sh` is running. A scheduled

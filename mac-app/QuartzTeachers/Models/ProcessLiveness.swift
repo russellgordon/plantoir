@@ -80,6 +80,10 @@ nonisolated enum ProcessLiveness {
         let seconds: Int
         let microseconds: Int
 
+        /// Whether its name is a Plantoir program's, or nil when the table
+        /// gave no name to judge by.
+        let isPlantoirProgram: Bool?
+
         // MARK: - Functions
 
         /// Whether this process started later than the other one did.
@@ -104,6 +108,10 @@ nonisolated enum ProcessLiveness {
 
     /// The only program that has ever written an import lease.
     static let importLeaseWriterName: String = "Plantoir"
+
+    /// The names of the programs that are Plantoir, on either platform:
+    /// `workLeases.ownDescendants.plantoirPrograms`.
+    static let plantoirProgramNames: [String] = ["Plantoir", "plantoir-mcp"]
 
     // MARK: - Functions
 
@@ -260,16 +268,7 @@ nonisolated enum ProcessLiveness {
             return .noSuchProcess
         }
 
-        var nameBytes: [UInt8] = []
-        withUnsafeBytes(of: information.kp_proc.p_comm) { buffer in
-            for byte in buffer {
-                if byte == 0 {
-                    break
-                }
-                nameBytes.append(byte)
-            }
-        }
-        let name: String = String(decoding: nameBytes, as: UTF8.self)
+        let name: String = commandName(in: information)
         let isZombie: Bool = Int32(information.kp_proc.p_stat) == SZOMB
         let started: timeval = information.kp_proc.p_starttime
         let startTime: String = ProcessLiveness.startTimeText(
@@ -278,8 +277,23 @@ nonisolated enum ProcessLiveness {
         return .found(name: name, isZombie: isZombie, startTime: startTime)
     }
 
-    /// The process that started this one, and when this one started, or nil
-    /// when the table has no such process or cannot be asked.
+    /// Whether a process of this name is a Plantoir program, or nil when
+    /// there is no name.
+    static func isPlantoirProgram(name: String) -> Bool? {
+        if name.isEmpty {
+            return nil
+        }
+        for programName in plantoirProgramNames {
+            if namesMatch(recorded: programName, running: name) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// The process that started this one, when this one started and whether
+    /// it is a Plantoir program, or nil when the table has no such process
+    /// or cannot be asked.
     static func parentage(ofProcess pid: Int32) -> Parentage? {
         var information: kinfo_proc = kinfo_proc()
         var size: Int = MemoryLayout<kinfo_proc>.stride
@@ -292,8 +306,23 @@ nonisolated enum ProcessLiveness {
         return Parentage(
             parent: information.kp_eproc.e_ppid,
             seconds: Int(started.tv_sec),
-            microseconds: Int(started.tv_usec)
+            microseconds: Int(started.tv_usec),
+            isPlantoirProgram: isPlantoirProgram(name: commandName(in: information))
         )
+    }
+
+    /// The name the process table keeps for a process.
+    static func commandName(in information: kinfo_proc) -> String {
+        var nameBytes: [UInt8] = []
+        withUnsafeBytes(of: information.kp_proc.p_comm) { buffer in
+            for byte in buffer {
+                if byte == 0 {
+                    break
+                }
+                nameBytes.append(byte)
+            }
+        }
+        return String(decoding: nameBytes, as: UTF8.self)
     }
 
     /// Whether `ancestor` started this process, or started the process that
@@ -306,6 +335,12 @@ nonisolated enum ProcessLiveness {
     /// anybody's descendant with no step of its own. A parent that started
     /// AFTER its child is not the parent: the id was handed on between the
     /// two questions. Anything the table does not answer is a stranger.
+    ///
+    /// The walk stops at the first Plantoir program it meets, the holder
+    /// itself included. If that is not `ancestor`, the lease is another
+    /// program's, even when `ancestor` started that program: Windows'
+    /// assistant server is the window's child, and its build must still stop
+    /// the window's. A name that cannot be read could be such a program.
     static func descends(
         _ pid: Int32,
         from ancestor: Int32,
@@ -320,6 +355,11 @@ nonisolated enum ProcessLiveness {
         var steps: Int = 0
         while steps < longestDescent {
             guard let child = parentageOf(current) else {
+                return false
+            }
+            // `current` is never `ancestor` here, so a Plantoir program is
+            // another one.
+            if child.isPlantoirProgram != false {
                 return false
             }
             if child.parent <= 1 {

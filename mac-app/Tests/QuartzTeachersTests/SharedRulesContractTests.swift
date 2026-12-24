@@ -557,7 +557,12 @@ final class SharedRulesContractTests: XCTestCase {
             XCTAssertFalse(input.contains("{blanks}"), "blanks not filled: \(why)")
 
             // Messages name the case only: the text is far too long to print.
+            let startedAt: Date = Date()
             let redacted: String = LogRedactor.redacting(input)
+            let seconds: Double = Date().timeIntervalSince(startedAt)
+            if let secondsAtMost: Double = testCase["secondsAtMost"] as? Double {
+                XCTAssertLessThanOrEqual(seconds, secondsAtMost, "too slow: \(why)")
+            }
             for secret in try XCTUnwrap(testCase["gone"] as? [String]) {
                 XCTAssertTrue(input.contains(secret), "\(secret) is not in the input: \(why)")
                 XCTAssertFalse(redacted.contains(secret), "\(secret) was left in: \(why)")
