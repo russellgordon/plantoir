@@ -23,7 +23,7 @@ public class SidebarDeleteKeyContractTests
     public void EveryRowRunsTheItemTheContractNames()
     {
         var cases = Rule["cases"]!.AsArray().Select(c => c!).ToList();
-        Assert.Equal(6, cases.Count);
+        Assert.Equal(7, cases.Count);
         foreach (var c in cases)
         {
             var row = RowNamed(c["row"]!.ToString());
@@ -63,6 +63,7 @@ public class SidebarDeleteKeyContractTests
     [InlineData(SubjectMenuRules.Row.Backup)]
     [InlineData(SubjectMenuRules.Row.Archived)]
     [InlineData(SubjectMenuRules.Row.AllBackups)]
+    [InlineData(SubjectMenuRules.Row.ReferenceGroup)]
     [InlineData(SubjectMenuRules.Row.None)]
     public void TheMinusButton_NeverDeletes(SubjectMenuRules.Row row)
     {
@@ -77,6 +78,7 @@ public class SidebarDeleteKeyContractTests
         Assert.Equal(SubjectMenuRules.Row.Section, SidebarDeleteKey.RowOf(new SidebarSelection.SectionItem("ICS3U", 2), false));
         Assert.Equal(SubjectMenuRules.Row.Backup, SidebarDeleteKey.RowOf(new SidebarSelection.BackupEntry("b"), false));
         Assert.Equal(SubjectMenuRules.Row.Archived, SidebarDeleteKey.RowOf(new SidebarSelection.ArchivedEntry("a"), false));
+        Assert.Equal(SubjectMenuRules.Row.ReferenceGroup, SidebarDeleteKey.RowOf(new SidebarSelection.ReferenceGroup("made-g-1"), false));
         Assert.Equal(SubjectMenuRules.Row.AllBackups, SidebarDeleteKey.RowOf(null, true));
         Assert.Equal(SubjectMenuRules.Row.None, SidebarDeleteKey.RowOf(null, false));
     }

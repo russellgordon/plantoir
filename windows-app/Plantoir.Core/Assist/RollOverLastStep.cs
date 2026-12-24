@@ -41,8 +41,24 @@ public static class RollOverLastStep
         public bool HasARecordOfPublishedPages { get; init; }
     }
 
-    /// <summary>A record whose file, held by another program, stops a rollover with a sentence of its own.</summary>
-    public enum Record { TheOldWebsite, PublishedPages, AnswersAboutPublishing, ClassesKeptPublished }
+    /// <summary>What stops a rollover when another program holds it, each with a sentence of its own.</summary>
+    public enum Record { TheOldWebsite, PublishedPages, AnswersAboutPublishing, ClassesKeptPublished, APage }
+
+    /// <summary>What a rollover stopped at, with nothing changed.</summary>
+    /// <param name="At">The record, or that it was a page.</param>
+    /// <param name="Page">The page's title, from the plan; null for every other record.</param>
+    public sealed record Stop(Record At, string? Page = null);
+
+    /// <summary>The activity record's words about a rollover's website (<c>rollOverSheet.activityRecord</c>, ruling 209.24F).</summary>
+    public static class TrailWords
+    {
+        public const string KeptTheWebsite = "kept the old website when rolling the section over";
+
+        public const string PuttingTheRecordBack = "putting the old website's record back";
+
+        public static string StartedANewWebsite(IEnumerable<string> keptAt) =>
+            "rolled the section over onto a new website — the old website's details kept at " + string.Join(", ", keptAt);
+    }
 
     // ---- The rows ----------------------------------------------------------------
 
@@ -53,7 +69,12 @@ public static class RollOverLastStep
         var rows = new List<Row> { new(AssistWording.MenuRollOverWebsiteLabel, WebsiteValue(facts, noun)) };
         if (asked && facts.StartsANewWebsite)
         {
-            foreach (var domain in facts.Domains) rows.Add(new Row(AssistWording.RollOverDomainLabel, domain.LastStepValue));
+            foreach (var domain in facts.Domains)
+            {
+                string label = facts.Domains.Count > 1
+                    ? AssistWording.RollOverDomainLabelOnAService(domain.Service) : AssistWording.RollOverDomainLabel;
+                rows.Add(new Row(label, domain.LastStepValue));
+            }
         }
         // Not on a website now can still have a deploy set for later: the
         // course moved to another web host after it was set.
@@ -108,9 +129,10 @@ public static class RollOverLastStep
 
     // ---- When it cannot finish ------------------------------------------------------
 
-    /// <summary>What Plantoir could not update.</summary>
-    public static string Sentence(Record record, ClassNoun noun) => record switch
+    /// <summary>What Plantoir could not update or change.</summary>
+    public static string Sentence(Stop stop, ClassNoun noun) => stop.At switch
     {
+        Record.APage => AssistWording.RollOverStoppedAtAPage(stop.Page ?? ""),
         Record.TheOldWebsite => AssistWording.RollOverStoppedAtTheOldWebsite,
         Record.PublishedPages => AssistWording.RollOverStoppedAtPublishedPages,
         Record.AnswersAboutPublishing => AssistWording.RollOverStoppedAtTheAnswers,
@@ -139,23 +161,56 @@ public static class RollOverLastStep
         return null;
     }
 
+    /// <summary>What a rollover stopped at, as it travels in <c>_meta</c> (<see cref="AssistToolAnswer.RollOverStoppedAtKey"/>).</summary>
+    public static JsonObject ToJson(Stop stop)
+    {
+        var sent = new JsonObject { ["record"] = Spelled(stop.At) };
+        if (stop.Page is not null) sent["page"] = stop.Page;
+        return sent;
+    }
+
+    /// <summary>Back out of a <c>_meta</c> value; null when missing, not this shape, or a page with no title, and the text is then shown.</summary>
+    public static Stop? StopFromJson(JsonNode? node)
+    {
+        if (node is not JsonObject sent || RecordSpelled(sent["record"]) is not { } record) return null;
+        string? page = TextOf(sent["page"]);
+        if (record == Record.APage && string.IsNullOrEmpty(page)) return null;
+        return new Stop(record, page);
+    }
+
     /// <summary>
-    /// The record <paramref name="error"/> stopped at, when NOTHING was
+    /// What <paramref name="error"/> stopped at, when NOTHING was
     /// changed because a file of it could not be read or changed; null for
     /// any other file, a full disk, and a step left part way or a record not
     /// put back, which are never this sheet. The step names a file in its
-    /// refusal; the copy of the course made first names it in its own.
+    /// refusal; the copy of the course made first names it in its own. A page
+    /// is one of <paramref name="pages"/>, those the rollover would give a new
+    /// date: any other page is not named, for it was not to be changed.
     /// </summary>
-    internal static Record? RecordThatStopped(Exception error, int section) => error switch
+    internal static Stop? WhatStopped(Exception error, int section, IEnumerable<PlannedDate> pages)
     {
-        AssistWorkspace.OlderRecordNotBroughtInException => Record.TheOldWebsite,
+        if (error is AssistWorkspace.OlderRecordNotBroughtInException) return new Stop(Record.TheOldWebsite);
+        if (PathThatStopped(error) is not { } path) return null;
+        if (RecordAt(path, section) is { } record) return new Stop(record);
+        string stoppedAt = path.Replace('\\', '/');
+        foreach (PlannedDate page in pages)
+        {
+            if (stoppedAt.Equals(page.RelativePath, StringComparison.OrdinalIgnoreCase)
+                || stoppedAt.EndsWith("/" + page.RelativePath, StringComparison.OrdinalIgnoreCase)) return new Stop(Record.APage, page.Title);
+        }
+        return null;
+    }
+
+    /// <summary>The file nothing could be done with, from the working folder or whole; null for a failure that is never this sheet.</summary>
+    private static string? PathThatStopped(Exception error) => error switch
+    {
         UndoStepRefusedException
         {
             Refusal: { DiskIsFull: false, Path: { } path, Kind: UndoRefusalKind.FileIsInUse or UndoRefusalKind.CouldNotWrite
                                                              or UndoRefusalKind.CannotTellNow or UndoRefusalKind.ChangedSince }
-        } => RecordAt(path, section),
-        FileHeldOpenException held => RecordAt(held.FilePath, section),
-        SharedMediaProblem { InnerException: FileHeldOpenException held } => RecordAt(held.FilePath, section),
+        } => path,
+        FileHeldOpenException held => held.FilePath,
+        SharedMediaProblem { InnerException: FileHeldOpenException held } => held.FilePath,
         _ => null,
     };
 

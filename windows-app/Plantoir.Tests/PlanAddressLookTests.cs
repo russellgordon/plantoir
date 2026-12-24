@@ -16,6 +16,7 @@ namespace Plantoir.Tests;
 /// every answer a stand-in's and the clock the test's own, but for one that asks
 /// a server of its own on 127.0.0.1. Nothing here asks a website or reads a token.
 /// </summary>
+[Collection(SharedActivityState.Name)]
 public sealed class PlanAddressLookTests : IDisposable
 {
     // MARK: - Types

@@ -178,7 +178,7 @@ final class SectionVerbSheetModel: Identifiable {
 
     /// The record that stopped a rollover, with nothing changed (#958): the
     /// sheet then offers Try Again.
-    var rollOverStoppedAt: RollOverLastStep.Record?
+    var rollOverStoppedAt: RollOverLastStep.Stop?
 
     /// The plan twin of `pendingCall`, kept for Try Again.
     var planningCall: AssistToolCall?

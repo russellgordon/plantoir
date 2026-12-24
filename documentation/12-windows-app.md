@@ -7168,8 +7168,11 @@ tested without a window; `SidebarPane.ReferenceGroups.cs` draws it.
   the whole app, so the row's menu and the Course menu would clear each other.
 - **Fold state** keeps the keys a year had before groups (`|reference|2025`);
   a made group's is by its id, so a rename keeps it.
-- **Remove Group asks nothing**, because Undo brings it back. It is greyed while
-  one of its courses is busy or open in Obsidian, and Redo Remove Group is
+- **A group's row is selected like any other** (rulings 210 and 211.1; "Selecting
+  a row: the highlight is the selection" below).
+- **Remove Group asks nothing**, because Undo brings it back. It is grey in the
+  Course menu, and left out of the group's own, while one of its courses is
+  busy or open in Obsidian, and Redo Remove Group is
   greyed the same way. Busy is `ReferenceGroupActions.IsBusy`, not Remove
   Course's rule, which here looks only at a copy.
 - **The caller of `RemoveReferenceGroup` looks at what is busy, and the removal
@@ -7183,6 +7186,44 @@ tested without a window; `SidebarPane.ReferenceGroups.cs` draws it.
 - **Restore from Backup when its course is gone** clears a placement left
   behind in the same step (`UndoRestoreBackupStep.PlanTheShelf`).
 - **Still owed:** the replacing doors, #826.
+
+### Selecting a row: the highlight is the selection (#1014, #1152)
+
+**Written, not built** on 2026-12-24. Every command acts on exactly the row the
+teacher sees selected or right-clicked, and one that cannot act on it is grey
+in the menu bar and left out of the row's own menu.
+
+- **The selection follows the tree for every kind of row**
+  (`Tree_SelectionChanged`). The arrow keys and a screen reader move
+  `TreeView.SelectedItem` without raising `ItemInvoked`. Following it for groups
+  only would leave a group selected under a highlighted course, and Remove
+  Group would act on a row nobody sees highlighted.
+- **A heading ("Backups", "Archived") is not a selection**, as on the mac: the
+  open page and its preview stay. A click on one gives the highlight back to
+  the selected row. The arrow keys leave it on the heading, because putting it
+  back would stop them there, and while it is there no command of the menus acts
+  (`AHeadingIsHighlighted`).
+- **The other way round** is `HighlightTheSelection`: after each `Refresh`, and
+  when the selection changes elsewhere. A renamed group's row is made again (a
+  row's title is fixed), and a selection restored at launch was never clicked.
+  It never unfolds or scrolls.
+- **A group nobody can see is no group** (`ReferenceGroupActions.OnScreen`):
+  under a folded heading, narrowed away by the filter, or gone. The window then
+  shows, as for any selected group, what it shows with nothing selected.
+- **Row menus leave out what cannot be used** (`LeaveOutWhatCannotBeUsed`), once,
+  as the menu opens, with the separators that would stand alone. While it is
+  open an item only greys or comes back: one that vanished would move the next
+  one under the pointer. A menu with nothing left stays greyed, not an empty
+  box. The items are ruled by `SubjectMenuRules` for that row
+  (`ReadsTheRuleWhileOpen`), and no grey line gives a reason.
+- **`SectionIsBeingDeployed` is course-wide for another program.** A lease here
+  names no section, and a build would be declined for the whole course, so
+  Rebuild Preview waits as the Preview button does.
+- **`GroupHeld` is asked only with a group selected**: it reads Obsidian's own
+  list from the disk, and the menus are ruled often.
+
+**Pinned** by `ReferenceGroupRowTests`, `SubjectMenusContractTests`,
+`SidebarDeleteKeyContractTests` and, in a real window, `ReferenceGroupsUiTests`.
 
 ## Copy a Page on Windows: exclusive creates, accent twins, and a Python oracle (#247, #384)
 
@@ -8755,7 +8796,7 @@ when they land.
 | Menu | Items (Windows key) |
 |---|---|
 | File | Open Working Folder… (Ctrl+O), Open Recent ▸, New Window (Ctrl+N), New Course… (Ctrl+Shift+N) · Import Courses for Reference…, Restore from Archive, Reload Courses (Ctrl+Shift+R) · Settings… (a window of its own since #491 — "The Settings window, Plantoir Help and the Account ID's refusals" below), Check for Updates… (only while the updater has a feed) |
-| Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Keep a Copy for Reference… · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course |
+| Course | Add Section…, Copy a Page from This Course… (Ctrl+Shift+K since #990) · Rename (F2; its grey reason line under it went with #990), Set School Year…, Move to Group ▸, Keep a Copy for Reference… · Rename Group…, Remove Group (since #1014, on the selected group) · Back Up Now, Restore from Backup… · Revise With ▸, Open in Obsidian (Ctrl+Shift+O), Show in File Explorer, Open in Terminal · Delete Backup…, Delete Archive…, Remove Course |
 | Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To… (Undo Last Change and Undo Getting Ready for the Start of the Year… gone in #949 E10/E10b: Edit ▸ Undo is the only Undo) · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
 | Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over… (#954), Get Ready for the Start of the Year… |
 | View | Back (Alt+Left), Forward (Alt+Right) · Reload Page (Ctrl+R) |
@@ -8853,7 +8894,8 @@ the rename dialog and let it explain the refusal; do not restore that route:
 the reason is in the row's own context menu, under Add Section… (until #990
 it was also a grey line under Course ▸ Rename, which the mac's ruling Q14 took
 out of the menu bar), and a key that opens a dialog the menu says cannot be
-used is the disagreement the one rule exists to prevent.
+used is the disagreement the one rule exists to prevent. (Since #1014 the row's
+menu says no reason either: it leaves Rename out.)
 
 **Ctrl+Shift+O sits on ONE Open in Obsidian item** — Course's unless a section
 row is selected, then Section's; `ApplyMenuEnablement` moves the accelerator
@@ -8955,9 +8997,8 @@ here where Windows has the same thing:
   own, had no Windows counterpart until #889 built those items (2026-11-21: Open in Browser and
 Stop Showing Deployed Folder, a group of their own in the section row's menu).
 - **No grey text rows in the Course or Section menu** (Q14): Course ▸
-  Rename's reason line (`courseRenameReason`) is gone. The row's context
-  menus keep their lines (the ruling named the two menus): the busy note under
-  Add Section… and the Revise hold under Revise With ▸. Windows never drew the
+  Rename's reason line (`courseRenameReason`) is gone. The rows' context
+  menus kept theirs until #1014, which took them out. Windows never drew the
   mac's other grey rows (Open in Browser's reason,
   "Available once deploy completed", the Revise notes in the menu bar).
 - **Set Up an Assistant… only under Revise With ▸** (Q10): Windows has neither
@@ -9074,7 +9115,7 @@ Seams left: the copy records nothing on the old undo list (`NamedGapLedger.MenuC
 
 **The last step of Roll Over…, and Re-date's table (#957, #1118, ruling 200).** The menu's server builds the re-date table from the plan (`ReDatePlan.Tabulate`, `ReDateTable`) and a rollover's other changes from what is on disk now (`AssistWorkspace.FactsOfTheLastStep`, `RollOverLastStep.Rows`), and sends both in the answer's `_meta` beside the card, as #548's page plan does; the window never reads them out of the card's text, and an assistant's answer carries neither. `SectionVerbDialog.ShowEveryChange` draws them. A step too tall for the window scrolls whole, so no change is out of reach. Back lets the plan go and shows the step last shown. The Scheduled deploy row asks what the step itself asks (is there a website's record to set aside?), never the schedule alone.
 
-**A rollover that cannot finish (#958, choice 10a).** The refusal carries the record it stopped at (`AssistRefusal.RollOverStoppedAt`, `RollOverLastStep.RecordThatStopped`), read from the path the step or the copy of the course names, never from words; the dialog then says which record, the likely cause, and offers Try Again, which plans again and carries the plan out only when it is the one that was read (`IsThePlanThatWasRead`). What stops one on this platform: a file held against CHANGE (another program shares it for reading only) refuses the one step whole: the website's record, the record of published pages or its folder, the checklist's answers, the classes kept published, a class page, the settings when a domain changes, and, only here, the remembered class dates, which are written in the same step. A file of the course held against READING is met by the copy of the course, saved before anything is written; an older Netlify record is not, because the built website is not in the copy (`CourseArchiver.ExcludedFromArchives`; the build root is outside the course). The last three kinds in the first list have no sentence of their own, so they are said as an assistant says them, with OK. A deploy set for later that will not go does not stop it: it is left on, and said. DIFFERS from an assistant's rollover: an older Netlify record of a course on Netlify that cannot be read, or cannot leave the built website, stops the menu's rollover whole, as on the mac (`StopWhenAnOlderRecordStays`), because the last step said a new address; an assistant's goes on and says the old website is kept, or that it could not tell. A CURRENT record that cannot be read, with no older one there, still goes on from the menu too, and the finished sentence says Plantoir could not tell (`RollOverCouldNotTellTests`). Tests: `RollOverLastStepTests`.
+**A rollover that cannot finish (#958, choice 10a).** The refusal carries what it stopped at (`AssistRefusal.RollOverStoppedAt`, a `RollOverLastStep.Stop`, from `RollOverLastStep.WhatStopped`), read from the path the step or the copy of the course names, never from words, and a page's title from the plan (#1160, ruling 209.7), so a page the rollover would not have changed is never named; the dialog then says which record, the likely cause, and offers Try Again, which plans again and carries the plan out only when it is the one that was read (`IsThePlanThatWasRead`). What stops one on this platform: a file held against CHANGE (another program shares it for reading only) refuses the one step whole: the website's record, the record of published pages or its folder, the checklist's answers, the classes kept published, a class page, the settings when a domain changes, and, only here, the remembered class dates, which are written in the same step. A file of the course held against READING is met by the copy of the course, saved before anything is written; an older Netlify record is not, because the built website is not in the copy (`CourseArchiver.ExcludedFromArchives`; the build root is outside the course). The settings and the remembered class dates have no sentence of their own, so they are said as an assistant says them, with OK. A deploy set for later that will not go does not stop it: it is left on, and said. DIFFERS from an assistant's rollover: an older Netlify record of a course on Netlify that cannot be read, or cannot leave the built website, stops the menu's rollover whole, as on the mac (`StopWhenAnOlderRecordStays`), because the last step said a new address; an assistant's goes on and says the old website is kept, or that it could not tell. A CURRENT record that cannot be read, with no older one there, still goes on from the menu too, and the finished sentence says Plantoir could not tell (`RollOverCouldNotTellTests`). Tests: `RollOverLastStepTests`.
 
 Seams left for W7: the rollover from the menu records the window's entries (see the #954 entry in `windows-app/PROGRESS.md`); `SettleTheWebsiteFromTheMenu` in `PlantoirTools.cs` is the one place the menu's website half is carried out, and `ApplyReDate(isARollover: true)` the dates half.
 

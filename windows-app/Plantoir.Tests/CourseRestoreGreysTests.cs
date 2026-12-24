@@ -155,8 +155,6 @@ public sealed class CourseRestoreGreysTests : IDisposable
         using (CourseActivity.BeginRestore(Folder, Code))
         {
             Assert.Equal(Restoring, CourseActivity.BusyReason(Folder, Code));
-            Assert.Equal(Restoring, CourseActivity.CopyAPageWaits(Folder, Code));
-            Assert.Equal(Restoring, CourseActivity.StartOfYearGroupWaits(Folder, Code));
             Assert.Equal(Restoring, CourseActivity.LongChangeMenuReason(Folder, Code));
             Assert.NotEqual(Wording("renameCourseUnderWayMenuReason"), CourseActivity.BusyReason(Folder, Code));
         }

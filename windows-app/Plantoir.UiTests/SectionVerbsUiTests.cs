@@ -465,6 +465,33 @@ public class SectionVerbsUiTests
         Assert.False(File.Exists(marker), "the old record was not set aside");
     }
 
+    /// <summary>
+    /// The same when the file held is a class page (#1160, ruling 209.7): the
+    /// sheet names it, and Try Again is there. MUST FAIL with the ordinary
+    /// result.
+    /// </summary>
+    [UiFact]
+    public void RollOverStoppedByAPageInUseNamesThePage()
+    {
+        using var app = ACourseWithTwoClasses();
+        string page = Path.Combine(app.WorkspacePath, "courses", Code, "section1", "All Classes", "Unit 1, Day 2.md");
+        File.WriteAllText(page, File.ReadAllText(page).Replace("2026-09-10", "2025-09-10"));
+        EndToEnd.PressMenuBarItem(app, "Classes", "classesRollOverToANewYear");
+        Press(app, "PrimaryButton", "Roll Over… (Continue)");
+        WaitFor(app, "sectionVerbPlan", "the rollover's plan");
+        using (new FileStream(page, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Press(app, "PrimaryButton", "Roll Over… (Roll Over)");
+            Assert.Equal(Plantoir.Core.Assist.AssistWording.RollOverStoppedTitle(Code, "1"), WaitFor(app, "sectionVerbStopped", "that it stopped").Name);
+            Assert.StartsWith(Plantoir.Core.Assist.AssistWording.RollOverStoppedAtAPage("Unit 1, Day 2"), WaitFor(app, "sectionVerbStoppedWhy", "why").Name);
+            CaptureTheWindowIfAsked(app, "windows-roll-over-stopped-at-a-page.png");
+        }
+        Press(app, "PrimaryButton", "Roll Over… (Try Again)");
+        WaitFor(app, "sectionVerbResult", "what the rollover did");
+        MenuBar.CloseDialog(app);
+        Assert.DoesNotContain("2025-09-10", File.ReadAllText(page));
+    }
+
     [UiFact]
     public void RebuildPreviewRebuildsAServingPreview()
     {

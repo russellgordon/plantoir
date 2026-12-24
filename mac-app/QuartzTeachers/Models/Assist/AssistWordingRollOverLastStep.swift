@@ -86,6 +86,9 @@ nonisolated extension AssistWording {
         "Plantoir could not update the old website's record of published pages."
     static let rollOverStoppedAtTheAnswers: String =
         "Plantoir could not update your earlier answers about publishing."
+    static func rollOverStoppedAtAPage(_ page: String) -> String {
+        return "Plantoir could not change the page “\(page)”."
+    }
     static func rollOverStoppedAtClassesKept(noun: ClassNoun = .class) -> String {
         return "Plantoir could not update its list of \(noun.plural) kept published."
     }

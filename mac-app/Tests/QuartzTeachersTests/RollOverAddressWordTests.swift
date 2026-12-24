@@ -173,7 +173,7 @@ final class RollOverAddressWordTests: XCTestCase {
     func testTypingInTheSheet() async throws {
         let made: AssistFixture.Made = try deployedThisYear(surface: .menu)
         let model: SectionVerbSheetModel = SectionVerbSheetModel(
-            kind: .rollOver, course: made.course, sectionNumber: 1, title: "Roll over ICS3U Section 1",
+            kind: .rollOver, course: made.course, sectionNumber: 1, title: AssistWording.menuRollOverTitle(course: "ICS3U", section: "1"),
             item: .rollOverToANewYear
         )
         model.rollOver = RollOverFromTheMenu.choice(forSection: 1, in: made.course, today: CalendarDay.today())
@@ -305,6 +305,10 @@ final class RollOverAddressWordTests: XCTestCase {
         let ruled: String = "The new website needs a short word to tell it from the old one, such as “fall”.\n\n"
             + "To choose it, say “roll this section over onto a new website, fall”.\n\n"
             + "Until then, this section still deploys to the old website."
+        // Russell's words, ruling 211.6.
+        let ruledForAUsedWord: String = "This section already has a website with that word. Choose another.\n\n"
+            + "To choose it, say “roll this section over onto a new website, winter”.\n\n"
+            + "Until then, this section still deploys to the old website."
         for surface in [AssistToolRunner.Surface.local, .mcp] {
             let made: AssistFixture.Made = try deployedThisYear(surface: surface)
             _ = RollOverFromTheMenuTests.countCopies(of: made)
@@ -332,9 +336,8 @@ final class RollOverAddressWordTests: XCTestCase {
             )
             try write(name: oldName + "-fall", word: "fall", to: "section1.json", in: made.course)
             let used: AssistToolOutcome = await AssistFixture.run("re_date_classes", with: turn, on: made.runner)
-            XCTAssertTrue(used.summary.contains(AssistWording.menuRollOverWordUsed), used.summary)
-            XCTAssertTrue(used.summary.contains(AssistWording.rolloverWebsiteNotDecided), used.summary)
-            XCTAssertTrue(used.summary.contains("\(AssistCardCommand.rollOverOntoANewWebsite), winter"), used.summary)
+            XCTAssertTrue(used.summary.hasSuffix(ruledForAUsedWord), used.summary)
+            XCTAssertFalse(used.summary.contains(AssistWording.rolloverWebsiteNotDecided), used.summary)
             XCTAssertFalse(used.summary.contains(sentence.dropLast().lowercased()), "the used word is offered again")
         }
     }

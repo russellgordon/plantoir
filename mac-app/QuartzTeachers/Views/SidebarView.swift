@@ -1340,7 +1340,10 @@ struct SidebarView: View {
                             referenceCourseRow(course)
                         }
                     } label: {
+                        // Selected like any row (#1014, ruling 210); the
+                        // triangle beside it only opens and closes it.
                         Label(group.title, systemImage: group.systemImage)
+                            .tag(SidebarSelection.referenceGroup(group.id))
                             .accessibilityIdentifier("referenceGroup-\(group.id)")
                             .contextMenu {
                                 referenceGroupMenu(group)
@@ -1358,25 +1361,26 @@ struct SidebarView: View {
 
     /// A group row's own menu: Rename Group… on a made group and on the
     /// no-year group, Remove Group on a made group. A year group's name is
-    /// its year, so it offers neither (Russell, 2026-11-12).
+    /// its year, so it offers neither (Russell, 2026-11-12). Both are in the
+    /// Course menu too, on the selected group, so what cannot be used now is
+    /// left out here and dimmed there (#1014, ruling 209.17).
     @ViewBuilder
     func referenceGroupMenu(_ group: ReferenceShelfGroup) -> some View {
+        let row: SidebarSelection = SidebarSelection.referenceGroup(group.id)
         if group.isRenamable && workspace.referenceGroupsMayChange {
             Button(ReferenceGroupWording.renameGroupMenuItem, systemImage: "pencil") {
+                select(row)
                 workspace.renameGroupRequest = group
             }
             .accessibilityIdentifier("renameReferenceGroup-\(group.id)")
         }
-        // The one item of the sidebar's row menus that is dimmed: the
-        // contract's words are "Greyed while…" (`referenceGroups`), and no
-        // other menu holds it (#1014).
-        if group.group.isMade {
+        if group.group.isMade && workspace.mayRemoveReferenceGroup(group) {
             Button(ReferenceGroupWording.removeGroupMenuItem, systemImage: "folder.badge.minus") {
+                select(row)
                 Task { @MainActor in
                     await workspace.removeReferenceGroup(group)
                 }
             }
-            .disabled(!workspace.mayRemoveReferenceGroup(group))
             .accessibilityIdentifier("removeReferenceGroup-\(group.id)")
         }
     }
@@ -2061,7 +2065,8 @@ struct SidebarView: View {
             act: "add the section",
             whenBusy: "\(course.code) is previewing or deploying right now. "
                 + "Stop that first, then add the section.",
-            whenTheUnitWordIsRenamed: SidebarView.addSectionWaitsForTheUnitWord(course)
+            whenTheUnitWordIsRenamed: SidebarView.addSectionWaitsForTheUnitWord(course),
+            waitsForAnyDeploy: true
         ) {
             addSectionRefusal = refusal
             return
@@ -2120,6 +2125,8 @@ struct SidebarView: View {
             }
         case .allBackups:
             situation.row = .allBackups
+        case .referenceGroup:
+            workspace.putTheSelectedGroup(into: &situation)
         case nil:
             situation.row = .none
         }
@@ -2132,12 +2139,11 @@ struct SidebarView: View {
             situation.busy = busyReason(for: course) != nil || undoing
             workspace.putTheHolds(of: course.code, into: &situation)
             situation.deploying = isBeingDeployed(course)
-            // Get Ready, its Undo, the Links checklist item and Copy a Page
-            // wait for a Rename Folder of the course (#1067). Read off the
-            // rename's own claim, which `CourseActivity.store` publishes, so
-            // the menu bar follows it the moment the rename begins or ends.
-            // And while the course is being restored (#899 u7-23).
-            situation.folderRenameUnderWay = workspace.longChangeIsUnderWay(course.code) || undoing
+            if let sectionNumber, let folder = workspace.workspaceURL {
+                situation.sectionDeploying = CourseActivity.sectionIsBeingDeployed(
+                    folderPath: folder.path, courseCode: course.code, sectionNumber: sectionNumber
+                )
+            }
             var blocked: Set<SubjectMenuRules.ReviseTarget> = []
             if reviseReason(.claude, course: course, sectionNumber: nil) != nil {
                 blocked.insert(.claude)
@@ -2202,6 +2208,14 @@ struct SidebarView: View {
             break
         case .keepACopyForReference:
             keepACopyCourse = course
+        case .renameGroup:
+            workspace.renameGroupRequest = workspace.selectedReferenceGroup
+        case .removeGroup:
+            if let group = workspace.selectedReferenceGroup {
+                Task { @MainActor in
+                    await workspace.removeReferenceGroup(group)
+                }
+            }
         case .backUpNow:
             if let course {
                 Task { await workspace.backUp(course) }
@@ -2327,8 +2341,8 @@ struct SidebarView: View {
     }
 
     /// Delete, pressed with a sidebar row selected: runs the item the menu
-    /// bar would — Remove Course, Remove Section, Delete Backup or Delete
-    /// Archive… — through `performMenuItem`, which asks the same rule the
+    /// bar would — Remove Course, Remove Section, Remove Group, Delete Backup
+    /// or Delete Archive — through `performMenuItem`, which asks the same rule the
     /// menu greys by (so nothing on a reference section, nothing under a
     /// sheet: a beep, as for any greyed item).
     func deleteKeyPressed() {

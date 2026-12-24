@@ -249,8 +249,9 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
 
     /// <summary>
     /// The sidebar course row's own menu (E2b's leftover, #949 E3): Rename,
-    /// Add Section, Back Up Now and Keep a Copy greyed while an Undo of this
-    /// copy moves any part of the course, read again on the Undo's event.
+    /// Add Section, Back Up Now and Keep a Copy wait while an Undo of this copy
+    /// moves any part of the course, by the menu bar's own rule for that row
+    /// (which folds an Undo in), read again on the Undo's event.
     /// </summary>
     [Fact]
     public void TheCourseRowsOwnMenuGreysWhileTheCourseIsUndone()
@@ -259,11 +260,13 @@ public sealed class UndoNothingStartsWhileUndoingTests : IDisposable
         int start = pane.IndexOf("private MenuFlyout CourseMenu(Course course)", StringComparison.Ordinal);
         int end = pane.IndexOf("private void ReviseWithClaude", start, StringComparison.Ordinal);
         string courseMenu = pane.Substring(start, end - start);
-        Assert.Contains("bool undone = folder is not null && CourseActivity.CourseIsBeingUndone(folder, course.Code);", courseMenu);
-        Assert.Contains("renameItem.IsEnabled = reason is null && !undone;", courseMenu);
-        Assert.Contains("addItem.IsEnabled = reason is null && !undone;", courseMenu);
-        Assert.Contains("backUpItem.IsEnabled = !undone;", courseMenu);
-        Assert.Contains("keepACopyItem.IsEnabled = !undone;", courseMenu);
+        foreach (string item in new[] { "Rename", "AddSection", "BackUpNow", "KeepACopyForReference" })
+            Assert.Contains("Ruled(ruled, SubjectMenuRules.Item." + item + ",", courseMenu);
+        Assert.Contains("ReadsTheRuleWhileOpen(menu, row, ruled);", courseMenu);
+        var undone = SubjectMenuRules.Enabled(SubjectMenuRules.WhileUndoing(
+            new SubjectMenuRules.Situation { HasFolder = true, Row = SubjectMenuRules.Row.Course }, aPartOfTheCourseIsUndone: true, theSectionIsUndone: false));
+        foreach (var item in new[] { SubjectMenuRules.Item.Rename, SubjectMenuRules.Item.AddSection, SubjectMenuRules.Item.BackUpNow, SubjectMenuRules.Item.KeepACopyForReference })
+            Assert.DoesNotContain(item, undone);
         string menus = WindowsSource("Plantoir", "Views", "SidebarPane.Menus.cs");
         Assert.Contains("CourseActivity.UndoHoldsChanged += Changed;", menus);
         Assert.Contains("CourseActivity.UndoHoldsChanged -= Changed;", menus);

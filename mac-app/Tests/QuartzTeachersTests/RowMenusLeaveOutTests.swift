@@ -161,7 +161,7 @@ final class RowMenusLeaveOutTests: XCTestCase {
         let path: String = try XCTUnwrap(workspace.workspaceURL).path
         let code: String = RowMenusLeaveOutTests.courseFolder
 
-        func check(_ name: String, functionsWait: Bool, copyingWaits: Bool, theContractKeepsThemLive: Bool = false) {
+        func check(_ name: String, functionsWait: Bool, copyingWaits: Bool) {
             XCTAssertEqual(workspace.sectionFunctionsWait(code, section: 1), functionsWait, "the row, " + name)
             XCTAssertEqual(workspace.copyOrRemovalWaits(code), copyingWaits, "the row, " + name)
             var situation: SubjectMenuRules.Situation = SubjectMenuRules.Situation()
@@ -174,8 +174,7 @@ final class RowMenusLeaveOutTests: XCTestCase {
             ]
             let onASection: Set<SubjectMenuRules.Item> = SubjectMenuRules.enabledItems(situation)
             for item in functions {
-                let isLive: Bool = !functionsWait || theContractKeepsThemLive
-                XCTAssertEqual(onASection.contains(item), isLive, "Section ▸ \(item.rawValue), " + name)
+                XCTAssertEqual(onASection.contains(item), !functionsWait, "Section ▸ \(item.rawValue), " + name)
             }
             XCTAssertEqual(onASection.contains(.removeSection), !copyingWaits, "Remove Section, " + name)
             situation.row = .course
@@ -209,9 +208,8 @@ final class RowMenusLeaveOutTests: XCTestCase {
         check("a Rename Course", functionsWait: true, copyingWaits: false)
         CourseActivity.endFolderRename(course)
         let folder = try XCTUnwrap(CourseActivity.beginFolderRename(folderPath: path, courseCode: code))
-        // `subjectMenus.cases`, "#1067: a live section row while a Rename
-        // Folder holds its course", names all eight as enabled.
-        check("a Rename Folder", functionsWait: true, copyingWaits: false, theContractKeepsThemLive: true)
+        // Ruling 209.18: all eight are grey until the rename has finished.
+        check("a Rename Folder", functionsWait: true, copyingWaits: false)
         CourseActivity.endFolderRename(folder)
         check("nothing again", functionsWait: false, copyingWaits: false)
 
@@ -306,10 +304,6 @@ final class RowMenusLeaveOutTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(menus, 11, "the scan lost sight of a menu")
         XCTAssertEqual(found.sorted(), [
-            // Remove on a Course Settings list's row, and Remove Group: the
-            // contract greys both by name.
-            ".disabled(!canRemove(item, protections: protections))",
-            ".disabled(!workspace.mayRemoveReferenceGroup(group))",
             // The Reference Courses heading: its visible button's menu only.
             ".disabled(!workspace.referenceGroupsMayChange)",
             "Text(refusal)",

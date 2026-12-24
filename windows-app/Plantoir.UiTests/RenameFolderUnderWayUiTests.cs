@@ -16,12 +16,11 @@ namespace Plantoir.UiTests;
 /// window 1's sheet shows a spinner named <c>undo.wording.renameFolderUnderWaySpinner</c>
 /// with the name field and Rename disabled; in window 2, the course's row
 /// shows a spinner named <c>undo.wording.renameFolderUnderWaySidebarRow</c>,
-/// the course menu's Rename is disabled with
-/// <c>undo.wording.renameFolderUnderWayMenuReason</c> beneath (19b1), the
-/// section's Preview is disabled with that reason as its help text and Save
-/// is disabled with it on its status line (19b2), and the section menu's Get
-/// Ready for the Start of the Year… is disabled with that reason on a disabled
-/// line beneath (#1067 W3). Once the sheet has closed,
+/// the course menu leaves out Rename and Copy a Page, and the section menu Get
+/// Ready for the Start of the Year… and Publish Pages… (ruling 209.18), with no
+/// line saying why (#1014), the section's Preview is disabled with
+/// <c>undo.wording.renameFolderUnderWayMenuReason</c> as its help text (19b2),
+/// and a change made then waits (#986). Once the sheet has closed,
 /// every one of them is as it was. Every wait is on an element's state, never
 /// a fixed delay; the release file is created however the test ends.
 /// </summary>
@@ -139,60 +138,54 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
     }
 
     /// <summary>
-    /// Opens the course row's menu in window 2 and answers whether Rename is
-    /// enabled, whether a disabled item reads <paramref name="reason"/>,
-    /// whether Copy a Page from This Course… is enabled, and how many disabled
-    /// items read the reason (#1067 W4: one under Add Section and one directly
-    /// under Copy a Page while a rename runs); the menu is closed again with Escape.
+    /// Opens the course row's menu in window 2 and answers whether Rename and
+    /// Copy a Page from This Course… are in it and live, and whether any line
+    /// reads <paramref name="reason"/> (none ever does, #1014); the menu is
+    /// closed again with Escape.
     /// </summary>
-    private (bool RenameEnabled, bool ReasonShown, bool CopyEnabled, int ReasonLines) CourseMenuIn(AutomationElement window, string reason)
+    private (bool RenameEnabled, bool ReasonShown, bool CopyEnabled) CourseMenuIn(AutomationElement window, string reason)
     {
         var row = In(window, "sidebar-" + Code, "the course's sidebar row");
         _app!.BringToFront(window);
         Mouse.RightClick(DrivenApp.MiddleOf(row, window.BoundingRectangle));
         var desktop = _app.Desktop;
-        var rename = Retry.WhileNull(
-            () => FirstIn(desktop, cf => cf.ByName("Rename").And(cf.ByControlType(ControlType.MenuItem))), Patience).Result;
-        Assert.True(rename is not null, "the course row's menu did not open in window 2");
-        bool renameEnabled = EnabledOrFalse(rename!);
+        // Always in the menu, so it says the menu is open.
+        Assert.True(Retry.WhileNull(() => MenuItemIn(desktop, "Show in File Explorer"), Patience).Result is not null, "the course row's menu did not open in window 2");
+        bool renameEnabled = MenuItemIn(desktop, "Rename") is { } rename && EnabledOrFalse(rename);
         bool reasonShown = FirstIn(desktop, cf => cf.ByName(reason).And(cf.ByControlType(ControlType.MenuItem))) is not null;
-        string copyName = Plantoir.Core.Models.CopyPageWording.Templates["menuItem"];
-        var copy = FirstIn(desktop, cf => cf.ByName(copyName).And(cf.ByControlType(ControlType.MenuItem)));
-        Assert.True(copy is not null, "the course row's menu has no Copy a Page item");
-        bool copyEnabled = EnabledOrFalse(copy!);
-        int reasonLines = 0;
-        foreach (var line in desktop.FindAllDescendants(cf => cf.ByName(reason).And(cf.ByControlType(ControlType.MenuItem))))
-            if (!EnabledOrFalse(line)) reasonLines++;
+        bool copyEnabled = MenuItemIn(desktop, Plantoir.Core.Models.CopyPageWording.Templates["menuItem"]) is { } copy && EnabledOrFalse(copy);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Assert.True(Retry.WhileFalse(
-            () => FirstIn(desktop, cf => cf.ByName("Rename").And(cf.ByControlType(ControlType.MenuItem))) is null, Patience).Result,
+            () => MenuItemIn(desktop, "Show in File Explorer") is null, Patience).Result,
             "the course row's menu did not close on Escape");
-        return (renameEnabled, reasonShown, copyEnabled, reasonLines);
+        return (renameEnabled, reasonShown, copyEnabled);
     }
+
+    private static AutomationElement? MenuItemIn(AutomationElement within, string name) =>
+        FirstIn(within, cf => cf.ByName(name).And(cf.ByControlType(ControlType.MenuItem)));
 
     /// <summary>
     /// #1067 W3: opens the section row's menu in window 2 and answers whether
-    /// Get Ready for the Start of the Year… is enabled and whether a disabled
-    /// item reads <paramref name="reason"/>; the menu is closed again with Escape.
+    /// Get Ready for the Start of the Year… and Publish Pages… are in it and
+    /// live, and whether any line reads <paramref name="reason"/>; the menu is
+    /// closed again with Escape.
     /// </summary>
-    private (bool GetReadyEnabled, bool ReasonShown) SectionMenuIn(AutomationElement window, string reason)
+    private (bool GetReadyEnabled, bool PublishPagesEnabled, bool ReasonShown) SectionMenuIn(AutomationElement window, string reason)
     {
         string getReady = Plantoir.Core.Assist.StartOfYearWording.MenuItem;
         var row = In(window, SectionRowId, "the section's sidebar row");
         _app!.BringToFront(window);
         Mouse.RightClick(DrivenApp.MiddleOf(row, window.BoundingRectangle));
         var desktop = _app.Desktop;
-        var item = Retry.WhileNull(
-            () => FirstIn(desktop, cf => cf.ByName(getReady).And(cf.ByControlType(ControlType.MenuItem))), Patience).Result;
-        Assert.True(item is not null, "the section row's menu did not open in window 2");
-        bool getReadyEnabled = EnabledOrFalse(item!);
-        bool reasonShown = FirstIn(desktop, cf => cf.ByName(reason).And(cf.ByControlType(ControlType.MenuItem))) is { } note
-                           && !EnabledOrFalse(note);
+        Assert.True(Retry.WhileNull(() => MenuItemIn(desktop, "Show in File Explorer"), Patience).Result is not null, "the section row's menu did not open in window 2");
+        bool getReadyEnabled = MenuItemIn(desktop, getReady) is { } item && EnabledOrFalse(item);
+        bool publishEnabled = MenuItemIn(desktop, "Publish Pages…") is { } publish && EnabledOrFalse(publish);
+        bool reasonShown = MenuItemIn(desktop, reason) is not null;
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Assert.True(Retry.WhileFalse(
-            () => FirstIn(desktop, cf => cf.ByName(getReady).And(cf.ByControlType(ControlType.MenuItem))) is null, Patience).Result,
+            () => MenuItemIn(desktop, "Show in File Explorer") is null, Patience).Result,
             "the section row's menu did not close on Escape");
-        return (getReadyEnabled, reasonShown);
+        return (getReadyEnabled, publishEnabled, reasonShown);
     }
 
     private static void AssertStillRunning(DrivenApp app, string when)
@@ -251,9 +244,9 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         Assert.True(menuBefore.RenameEnabled, "the course menu's Rename is disabled before any rename");
         Assert.False(menuBefore.ReasonShown, "the course menu shows the rename reason before any rename");
         Assert.True(menuBefore.CopyEnabled, "the course menu's Copy a Page is disabled before any rename");
-        Assert.Equal(0, menuBefore.ReasonLines);
         var sectionMenuBefore = SectionMenuIn(second!, reason);
         Assert.True(sectionMenuBefore.GetReadyEnabled, "the section menu's Get Ready is disabled before any rename");
+        Assert.True(sectionMenuBefore.PublishPagesEnabled, "the section menu's Publish Pages… is not offered before any rename");
         Assert.False(sectionMenuBefore.ReasonShown, "the section menu shows the rename reason before any rename");
         Assert.Null(FirstIn(second!, cf => cf.ByAutomationId(RowSpinnerId)));
 
@@ -287,18 +280,17 @@ public sealed class RenameFolderUnderWayUiTests : IDisposable
         Assert.True(Retry.WhileFalse(() => HelpTextOf(In(second!, "sidebar-" + Code, "the course's sidebar row")).Contains(rowWord), Patience).Result,
                     "the course row's help text does not say the work under way");
 
-        // 19b1: the course menu's Rename is disabled, the reason beneath.
+        // The course menu leaves Rename and Copy a Page out, and says nothing (#1014).
         var menuDuring = CourseMenuIn(second!, reason);
         Assert.False(menuDuring.RenameEnabled, "the course menu's Rename is enabled while a rename runs");
-        Assert.True(menuDuring.ReasonShown, "the course menu does not show the rename reason");
-        // #1067 W4: Copy a Page is disabled too, with its own reason line under it.
+        Assert.False(menuDuring.ReasonShown, "the course menu still shows the rename reason");
         Assert.False(menuDuring.CopyEnabled, "the course menu's Copy a Page is enabled while a rename runs");
-        Assert.True(menuDuring.ReasonLines == 2, $"the course menu shows {menuDuring.ReasonLines} rename reason line(s), not one under Add Section and one under Copy a Page");
 
-        // #1067 W3: the section menu's Get Ready is disabled, the reason beneath.
+        // #1067 W3: the section menu leaves out Get Ready, and Publish Pages… with it (ruling 209.18).
         var sectionMenuDuring = SectionMenuIn(second!, reason);
         Assert.False(sectionMenuDuring.GetReadyEnabled, "the section menu's Get Ready is enabled while a rename runs");
-        Assert.True(sectionMenuDuring.ReasonShown, "the section menu does not show the rename reason under Get Ready");
+        Assert.False(sectionMenuDuring.PublishPagesEnabled, "the section menu's Publish Pages… is offered while a rename runs");
+        Assert.False(sectionMenuDuring.ReasonShown, "the section menu still shows the rename reason");
 
         // 19b2: the section's Preview is disabled, the reason its help text.
         ClickIn(second!, SectionRowId, "the section's sidebar row");

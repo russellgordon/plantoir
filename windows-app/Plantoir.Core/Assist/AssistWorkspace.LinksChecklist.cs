@@ -548,7 +548,7 @@ public sealed partial class AssistWorkspace
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // Planned after the bring-in: it is put back first (#949 S7b3b).
-            throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
+            throw RefusalForARolloverThatStopped(error, "the section's record and website", course.Code, section, released, []);
         }
         if (step.ChangesAnything)
         {
@@ -569,7 +569,7 @@ public sealed partial class AssistWorkspace
                 // the mac's own literal (AssistToolRunner 5351), as ApplyReDate
                 // says "the section's class dates".
                 // A refused step puts the bring-in back first (#949 S7b3b).
-                throw RefusalForARolloverThatStopped(error, "the section's record and website", section, released);
+                throw RefusalForARolloverThatStopped(error, "the section's record and website", course.Code, section, released, []);
             }
             if (SpeaksFromTheMenu)
                 DoneAsTheMenusRollover(recording);

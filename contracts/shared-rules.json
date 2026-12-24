@@ -1556,7 +1556,7 @@
         "why": "#899 u7-25, #1083 (Round 30). The teacher saw Edit > Undo say it did not go ahead; a report that says 'Undo didn't work' needs the refusal and its reason after the action's own line. Never page text."
       },
       {
-        "carries": "the course and the section when the error is about one step of a course (as 'undid or redid a change'), the action (launch recovery for recovery and for removing a list long unused; recording a change for a change refused because a page it writes cannot be named inside the working folder, #899 M6, and on Windows for an outside assistant's change whose own list cannot be removed afterwards, and for a hand-over of the changes made with no folder open that failed, #949 W5), the step's fixed words (among them locking the undo list, reading the undo list, reading a change that stopped, finding the working folder, removing an unused list, naming a page in the working folder, removing an outside change's own list, handing over changes made with no folder open, settling a change that stopped, and for a deploy, #1071, uploading the one page, reading what the deploy replaced or removing a deploy's kept folder), the action's key in brackets when it is known, the kind of error when there was one (on the mac: the error's domain and code, 'NSCocoaErrorDomain 513', or the undo list's own error by name, 'UndoJournalError lockBusy'; on Windows: the exception's type and HResult, 'IOException 0x80070020') and what Plantoir does next (It tries again at the next opening. / The change is left as it was. / The list is left as it was.). Written once per step per launch, never once per retry. Never page text, a person's name, a token or the system's own sentence",
+        "carries": "the course and the section when the error is about one step of a course (as 'undid or redid a change'), the action (launch recovery for recovery and for removing a list long unused; recording a change for a change refused because a page it writes cannot be named inside the working folder, #899 M6, and on Windows for an outside assistant's change whose own list cannot be removed afterwards, and for a hand-over of the changes made with no folder open that failed, #949 W5), the step's fixed words (among them locking the undo list, reading the undo list, reading a change that stopped, finding the working folder, removing an unused list, naming a page in the working folder, removing an outside change's own list, handing over changes made with no folder open, settling a change that stopped, and for a deploy, #1071, uploading the one page, reading what the deploy replaced or removing a deploy's kept folder, and for Roll Over, putting the old website's record back, with where each record is now: subjectMenus.rollOverSheet.activityRecord.aRecordStillMoved), the action's key in brackets when it is known, the kind of error when there was one (on the mac: the error's domain and code, 'NSCocoaErrorDomain 513', or the undo list's own error by name, 'UndoJournalError lockBusy'; on Windows: the exception's type and HResult, 'IOException 0x80070020') and what Plantoir does next (It tries again at the next opening. / The change is left as it was. / The list is left as it was.). Written once per step per launch, never once per retry. Never page text, a person's name, a token or the system's own sentence",
         "event": "action met an error",
         "line": "ICS3U/1 · launch recovery met an error finding the working folder (publishPages). The change is left as it was. (or, with no course: launch recovery met an error locking the undo list: UndoJournalError lockBusy. It tries again at the next opening.)",
         "why": "#1083 (Round 30: 'make sure there's enough logging in Plantoir so we can track down, by what users actually do and report, when edge cases come up that we haven't handled yet in code'). An error caught on the Undo, Redo, launch recovery or small-backup paths used to be dropped with nothing written, so a report of 'Undo put nothing back after Plantoir quit' showed nothing; one general line for every such catch, not one event each. The error's kind is its domain and code alone: its sentence can carry the home folder."
@@ -13945,7 +13945,7 @@
       "why": "Explains why index.md cannot be removed from per-section files."
     },
     "neededItemsAreGreyed": {
-      "rule": "Course Settings and the New Course wizard: what may go goes at once and asks nothing (the list, `excluded_items` and the marks pool change together, as one change that Edit > Undo takes back). What the course needs is GREYED, not refused: the − button, the row's own Remove, and the tick of a folder that must stay ticked, all from the protection the table was drawn with. Where a list lets several rows be selected, − and Remove are greyed if any one of them is needed. The Delete key does what − does, so it does nothing while − is greyed; Space does what a click on the tick does. The reason is one of the `...Blocked` sentences of this section, shown when the teacher presses the row's ⓘ, and pressing it leaves the `removal blocked` trail line. The act asks the protection again, from the disk as it is then: if a row has become needed since the table was drawn, nothing is removed or unticked, nothing is said, and the table is drawn again, now greyed.",
+      "rule": "Course Settings and the New Course wizard: what may go goes at once and asks nothing (the list, `excluded_items` and the marks pool change together, as one change that Edit > Undo takes back). What the course needs is GREYED, not refused: the − button and the tick of a folder that must stay ticked, all from the protection the table was drawn with. The row's right-click menu LEAVES Remove OUT for what the course needs, with the divider above it (HIG, Context menus: 'Hide unavailable menu items, don't dim them'; Russell, ruling 209.24K, 2026-12-24: 'Remove is left out when it cannot be used. The − button under the list still shows grey.'). Where a list lets several rows be selected, − is greyed and Remove left out if any one of them is needed. The Delete key does what − does, so it does nothing while − is greyed; Space does what a click on the tick does. The reason is one of the `...Blocked` sentences of this section, shown when the teacher presses the row's ⓘ, and pressing it leaves the `removal blocked` trail line. The act asks the protection again, from the disk as it is then: if a row has become needed since the table was drawn, nothing is removed or unticked, nothing is said, and the table is drawn again, now greyed.",
       "why": "#986 f. Russell, Round 42 number 5 of 2026-12-12-RULINGS-pm (2026-12-22): 'Anything that can be undone does not need a confirmation.' Replaces removeGradedFolderConfirmation, removeCurriculumFolderConfirmation and removeCurriculumFolderWithItsMapConfirmation, deleted rather than kept unused. In the wizard nothing exists yet, so there is nothing to ask about there either."
     },
     "curriculumFoldersResolution": {
@@ -20898,10 +20898,11 @@
       "setSchoolYear": "Set School Year... keeps its meaning for a course in its year group (it moves to the new year, and the shelf rule is asked of the new year, as before). For a course in a made group it changes the year its summary shows and leaves it where it is, so no year group is asked.",
       "theSummary": "The read-only summary of a course in a made group shows that group by name, under wording.summaryGroupLabel. A course in its year group or the no-year group shows nothing more: its school year already says where it is.",
       "foldState": "Remembered per window with the folder, beside the years: the year and no-year groups keep the remembered starting years (the no-year group as 0) exactly as before, and made groups are remembered by id under a key of their own, so an entry written before groups restores as it did.",
+      "theRow": "A group's row is SELECTED like any other row of the sidebar, of every kind of group, an empty made group included (Russell, ruling 210, 2026-12-24: 'we should make a group selectable if it makes sense to do so. Having a right click menu that operates on the group that is activated by clicking on a child item does not make sense.'): by a click, the arrow keys or a screen reader. Its disclosure triangle still opens and closes it and does not select it. A right-click acts on the row under the pointer, selected or not, and choosing an item selects that row first, as every row's menu does. The selection is remembered and forgotten exactly as a course's is; its stored form is the word referenceGroup and the group's id (made-<id>, year-<year> or other). A group that is not drawn (removed, emptied of its last course, narrowed away by the filter, or under the folded Reference Courses heading) is not selected: the menus then read row none. While a group is selected the rest of the window shows what it shows with nothing selected, and the window has the title it has then. Removing the selected group leaves nothing selected.",
       "whereItIsOffered": [
         "New Group...: on the Reference Courses heading's menu, beside New Reference Course..., and inside every Move to Group submenu (it makes the group and moves that course into it).",
-        "Rename Group...: on a made group's row and on the no-year group's row. A year group offers neither Rename nor Remove: its name is its year.",
-        "Remove Group: on a made group's row only. As the Finder does with a folder, the group and every course in it go, to Archived, at once and with nothing asked, as ONE step on the Undo list; Undo brings all of it back (#1002, Round 42 of 2026-12-12-RULINGS-pm). An empty group just goes. Greyed while any of its courses is previewing, deploying or being copied, and while any of them is open in Obsidian; Redo Remove Group is greyed for that last reason too.",
+        "Rename Group...: on a made group's row and on the no-year group's row, and in the menu bar's Course menu (subjectMenus item renameGroup), where it acts on the SELECTED GROUP and is greyed for every other selection, a course inside the group included. A year group offers neither Rename nor Remove: its name is its year.",
+        "Remove Group: on a made group's row, and in the menu bar's Course menu (subjectMenus item removeGroup), where it acts on the selected group. As the Finder does with a folder, the group and every course in it go, to Archived, at once and with nothing asked, as ONE step on the Undo list; Undo brings all of it back (#1002, Round 42 of 2026-12-12-RULINGS-pm). An empty group just goes. It cannot be used while any of its courses is previewing, deploying or being copied, or while any of them is open in Obsidian: the menu bar's item is then greyed and the right-click menu leaves it out (Russell, ruling 209.17). Redo Remove Group is greyed for that last reason too.",
         "Start the Groups Again: on the Reference Courses heading's menu ONLY while the arrangement cannot be read (file-formats.json -> referenceShelf.startingAgain), under the sentence couldNotReadGroups, and nothing is asked: Edit > Undo takes it back (#1002). It moves the unreadable arrangement aside under a dated name, never deleting it, and the shelf is the year layout with every control working again. While a NEWER Plantoir's arrangement is there, the heading's menu says arrangedByANewerPlantoir instead and offers nothing: an older app never moves a newer one's file.",
         "Move to Group: a submenu on a reference course's row and in the menu bar's Course menu after Set School Year... (live where Set School Year is: subjectMenus item moveToGroup), so a teacher can reach it from the keyboard through menu search. It lists where the course's school year puts it first, named by what it is (the year label or the no-year group's name), then every made group A to Z, then a divider and New Group.... The group the course is in now carries a checkmark and does nothing.",
         "The Group picker: in the New Course wizard's reference mode ONLY (plan review M8), drawn only when the teacher has made at least one group, defaulting to wording.groupPickerDefault. Every other door (Import, Keep a Copy, Restore from Archived, a backup restored where its course is gone) lands the course by its school year, and Move to Group does the rest."
@@ -29962,13 +29963,13 @@
     },
     "holds": {
       "backups": "Each backup the session's conversation made is recorded beside its lease (file-formats.json -> heldBackupRecord); a delete keeps it while that process holds a live assist lease on any course in the folder. Said with assist-wording.json -> backupKeptForAClaudeSession / backupsKeptForAClaudeSession before a delete-several, and finishTheClaudeSessionToDeleteItsBackup(s) after one, or at once for the single Delete Backup. A backup the in-app assistant window holds keeps its own sentences - the two are told apart, never merged.",
-      "reviseItems": "Every Revise item on the course - Revise with Claude, Revise with Codex, Revise with GitHub Copilot (#783), Revise with Local AI Assistant - is greyed, with assist-wording.json -> availableOnceYouFinishRevisingWithClaude once under them; and a click that gets past the menu is refused with courseIsAlreadyBeingRevised and finishTheClaudeSessionFirst. See reviseCases.",
+      "reviseItems": "Every Revise item on the course - Revise with Claude, Revise with Codex, Revise with GitHub Copilot (#783), Revise with Local AI Assistant - is greyed in the menu bar and left out of a row's own menu, with no line in either saying why (#1014); and a click that gets past the menu is refused with courseIsAlreadyBeingRevised and finishTheClaudeSessionFirst. See reviseCases.",
       "structuralWork": [
         "Rename",
         "Add Section",
         "restoring a backup of the course"
       ],
-      "structuralWorkSays": "availableOnceYouFinishRevisingWithClaude under the greyed menu items; at the click, claudeIsRevisingTheCourseRename, claudeIsRevisingTheCourseRestore or claudeIsRevisingTheCourseAddSection.",
+      "structuralWorkSays": "In the menus, nothing: the item is greyed in the menu bar and left out of a row's own menu (#1014), and assist-wording.json -> availableOnceYouFinishRevisingWithClaude is only the reason the hold's rule answers with (reviseCases); at the click, claudeIsRevisingTheCourseRename, claudeIsRevisingTheCourseRestore or claudeIsRevisingTheCourseAddSection.",
       "notHeld": [
         "removing the course",
         "removing a section",
@@ -30158,7 +30159,7 @@
   },
   "subjectMenus": {
     "note": "GitHub #457 (Russell, 2026-10-07/08). Every action a teacher can take on a course or a section is in the menu bar, in two subject menus — Course and Section, between View and Window (since #990, 2026-11-20, three: Course, Section and Classes, and `layout` says which of Section and Classes each section item is in) — as well as in the sidebar's context menus and the windows' own buttons, which stay as second routes and call the SAME code. This section is the rule for which items can be USED; it is written in neutral item names so either platform can run it, and the mac runs it in SubjectMenuRulesTests. The mac's titles, order and key equivalents are pinned separately, by a golden of the real menu bar (mac-app/Tests/Goldens/menu-bar.txt), because a menu's shape is platform mechanics and WinUI's menu bar is a different animal (documentation/09-mac-app.md → 'Mac conventions').",
-    "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses and classDates - are live on a live SECTION row when the course is neither deploying nor being copied and none of them is running on it (verbIsRunning). ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live wherever the section's preview is running and the Preview button is enabled, a reference course included (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule. A RENAME FOLDER (#1067, Russell 2026-12-07: grey them too) greys Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… while it holds the selected course, or the selected section's course (folderRenameUnderWay), and each is live again the moment the rename ends; structuralHold cannot carry it, because a preview and an open outside assistant set it too, and those leave the four live. The refusal at the click stays as the backstop.",
+    "rule": "PRESENCE FOLLOWS THE MAC, ENABLEMENT FOLLOWS THE SELECTION. An item that cannot be used is GREYED, never hidden: a menu whose items come and go with the selection cannot be learned, and half of each menu greyed when the other kind of row is selected is the accepted cost of a stable menu bar. Since #990 that includes the Revise With items for an outside assistant that is not installed, and for the local assistant on a Mac that cannot run it: they are DIMMED, not left out, as every other item is (app-rules.json → outsideAgents.hiddenWhenNotInstalledWhy). The context menus keep HIDING what does not apply: they are about one row (HIG, Context menus: 'Hide unavailable menu items, don't dim them'). No grey line of explanation sits in the Course or Section menu since #990 (Russell's ruling Q14): a menu holds commands. A SHEET OR ALERT greys everything (situation.sheetIsUp), Open Working Folder… and Open Recent included, and the action asks the window again when it runs: a menu key equivalent fires while a sheet is attached, measured — a real Shift-Command-D sent with a sheet up ran Deploy. With a SECTION selected the Course items act on its course, except the Revise, Open in Obsidian, Show in Finder and New Terminal group, which is live in the menu of the ROW's kind only, so the two Open in Obsidian items are never enabled at once and their key (Shift-Command-O on the mac) sits on whichever is live. It cannot sit on both: measured on macOS 26, a key equivalent on a DISABLED item earlier in the menu bar swallows the key — AppKit reports it handled and runs nothing — so the same key on both would do nothing on a section row. Preview and Deploy are enabled exactly when the section window's own buttons are, read off the same predicate. OPEN IN BROWSER (#850, Russell 2026-11-13: one Open in Browser for both) is live on a SECTION row when a preview is showing (it opens the preview) or, with none showing, when the section's deployed folder can be opened (deployedFolderReady; it opens the folder, deployedFolderInBrowser.offeredCases); stopShowingDeployedFolder is live while that folder is being shown (deployedFolderShown), whatever else is happening. THE ASSISTANT'S FUNCTIONS (#457 batch B) - publishPages, hidePages, publishClassForADate, addClass (#897: it replaced addNextClass), reDateClasses, makeRoomForClasses and classDates - are live on a live SECTION row when the course is neither deploying nor being copied, no long change holds it (folderRenameUnderWay) and none of them is running on it (verbIsRunning). ADD CLASS (#897, Russell 2026-11-13 night: only Add Class... remains, and Add Next Class leaves the menus) is live exactly where addNextClass was, because its sheet's first way IS Add Next Class; which of its ways can be chosen is decided when the sheet opens, by addClassSheet below, from facts that are not part of this situation. Each writes to the section, so none is live on a course kept for reference, where the tool's own gate refuses anyway. rebuildPreview writes only the built site and is live, on a reference course too, where the section's preview is running and the Preview button is enabled, unless one of these holds: this section is being deployed (sectionDeploying), the course is being copied (copying), a long change holds it (folderRenameUnderWay), or one of the functions is running on the section (verbIsRunning) (shared-rules.json -> referenceCourses.refusal.toolsStillAllowed). Every one of them runs the TOOL's own code through the assistant's runner with a call built in code, never through a model, so a teacher who declined the assistant can use them all. Section > Preview carries an Option ALTERNATE (#504, previewStartPage): the item is titled by where the press will open the site, and the alternate does the opposite; the alternate is the same item for this rule (no new item), enabled exactly when Preview is, and absent while Preview reads Stop Preview. On Windows the alternate is a second visible item (a WinUI menu has no modifier alternates), and it is still the same item for this rule. A RENAME FOLDER (#1067, Russell 2026-12-07: grey them too) greys Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… while it holds the selected course, or the selected section's course (folderRenameUnderWay), and each is live again the moment the rename ends; structuralHold cannot carry it, because a preview and an open outside assistant set it too, and those leave the three live. The refusal at the click stays as the backstop. THE ASSISTANT'S EIGHT FUNCTIONS wait for it too (Russell, ruling 209.18, 2026-12-24: 'Make all eight grey until the rename has finished, on both the Mac and Windows'): until then they looked ready and only beeped. A DEPLOY BY ANY PROGRAM (#1152, ruling 209.19): Rename and Add Section… wait while any section of the course is being deployed, by this app or another program; Rebuild Preview waits for a deploy of ITS section only, as Preview does. THE GROUPS OF THE SHELF (#1014, rulings 209.17 and 210): renameGroup and removeGroup act on the group whose own row is selected, never on the group of a selected course; every item that acts on a course, a section, a backup or an archive is greyed on a group's row, moveToGroup and setSchoolYear included. Rename Group… is live on a made group and the no-year group, Remove Group on a made group that nothing holds. In the Course menu the two are a group of their own, after Move to Group and Keep a Copy for Reference….",
     "situationDefaults": {
       "hasFolder": false,
       "folderGettingReady": false,
@@ -30169,6 +30170,7 @@
       "busy": false,
       "copying": false,
       "deploying": false,
+      "sectionDeploying": false,
       "folderRenameUnderWay": false,
       "hasSchedule": false,
       "hasLinksOffer": false,
@@ -30182,19 +30184,23 @@
       "canGoBack": false,
       "canGoForward": false,
       "deployedFolderReady": false,
-      "deployedFolderShown": false
+      "deployedFolderShown": false,
+      "groupKind": "none",
+      "groupsCannotChange": false,
+      "groupHeld": false
     },
     "situationKeys": {
       "hasFolder": "A Plantoir window is in front with a working folder open. False with no window, or with the assistant, Settings or About in front.",
       "folderGettingReady": "The folder's tools are still being copied after an update, or the copy failed (#476).",
       "sheetIsUp": "A sheet or alert is attached to the window in front, or the app is in a modal session. Greys EVERY item here, Open Working Folder… and Open Recent included: with a sheet up they would open a second window behind it.",
-      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups.",
+      "row": "What is selected in the sidebar: none, course, section, backup, archived, allBackups, referenceGroup (a group's own row on the Reference Courses shelf).",
       "keptForReference": "The selected course, or the selected section's course, is kept for reference.",
       "structuralHold": "Rename and Add Section must wait: the course is previewing or deploying, or a session from an outside door is open on it in another program (#458).",
       "busy": "The course is previewing or deploying.",
       "copying": "A copy of the course is being zipped — a backup, or the archive before a restore or removal (#351).",
-      "deploying": "A deploy of the course is running.",
-      "folderRenameUnderWay": "A Rename Folder holds the selected course, or the selected section's course (#1067): Get Ready for the Start of the Year…, its Undo, Publish Pages That Links Lead To… and Copy a Page… wait for it.",
+      "deploying": "A deploy of the course is running, any section of it, by this app or by another program (#1152).",
+      "sectionDeploying": "A deploy of the SELECTED SECTION is running, by this app or by another program, or another program's deploy that names no section. A deploy of a sibling section leaves it false (#835): the section's Preview button is greyed by the same question.",
+      "folderRenameUnderWay": "One of the long changes holds the selected course, or the selected section's course, in any window (#1067): a Rename Folder, a Rename Course, a rename of the Unit word, a restore of the whole course, or an Undo or Redo moving part of it (the mac greys for any part of the course; Windows only for the selected section or the whole course, SubjectMenuRules.WhileUndoing, and both are right). Get Ready for the Start of the Year…, Publish Pages That Links Lead To…, Copy a Page…, the assistant's eight functions and Rebuild Preview wait for it.",
       "hasSchedule": "The selected section has a deploy scheduled.",
       "hasLinksOffer": "The selected section's last build left a links checklist (#379).",
       "reviseBlocked": "Which Revise targets are greyed for a reason (#458): claude, codex, copilot (#783), localAssistant.",
@@ -30207,7 +30213,10 @@
       "canGoBack": "The preview can go back a page.",
       "canGoForward": "The preview can go forward a page.",
       "deployedFolderReady": "The selected section's deployed folder can be opened in the browser: deployedFolderInBrowser.offeredCases decides 'offered' (#850).",
-      "deployedFolderShown": "The selected section's deployed folder is being shown in the browser by this app (#850)."
+      "deployedFolderShown": "The selected section's deployed folder is being shown in the browser by this app (#850).",
+      "groupKind": "Which kind of group the selected group is (row referenceGroup): year, noYear or made; none for every other row, a course inside a group included.",
+      "groupsCannotChange": "Row referenceGroup only: the arrangement of the groups is there and cannot be read, or was written by a newer Plantoir (referenceCourses.groups), so no group can be changed.",
+      "groupHeld": "Row referenceGroup only: a course of the selected made group is previewing, deploying, being copied, held by a long change or open in Obsidian, or the group is already being removed. Always false for an empty group."
     },
     "items": [
       "openWorkingFolder",
@@ -30222,6 +30231,8 @@
       "setSchoolYear",
       "moveToGroup",
       "keepACopyForReference",
+      "renameGroup",
+      "removeGroup",
       "backUpNow",
       "restoreFromBackup",
       "courseReviseWithClaude",
@@ -30617,7 +30628,7 @@
         ]
       },
       {
-        "why": "A course kept for reference: only what reads it, its school year, and the folder actions. Nothing that changes it.",
+        "why": "A course kept for reference: only what reads it, its school year, and the folder actions. Nothing that changes it. Rename Group… and Remove Group are greyed even when it is in a group the teacher made: they act on a selected group, never on the group of a selected course (ruling 210).",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -31043,7 +31054,7 @@
         ]
       },
       {
-        "why": "#1067: a live section row while a Rename Folder holds its course, with a start-of-the-year undo held and a links checklist waiting: Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… wait for the rename (folderRenameUnderWay), and are live again the moment it ends; Add Section and Rename wait as they already did (structuralHold).",
+        "why": "#1067: a live section row while a Rename Folder holds its course, with a start-of-the-year undo held and a links checklist waiting: Get Ready for the Start of the Year…, Publish Pages That Links Lead To… and Copy a Page… wait for the rename (folderRenameUnderWay), and are live again the moment it ends; Add Section and Rename wait as they already did (structuralHold). The assistant's eight functions wait too (ruling 209.18, 2026-12-24): each would only have beeped.",
         "situation": {
           "hasFolder": true,
           "obsidianInstalled": true,
@@ -31053,22 +31064,299 @@
           "hasLinksOffer": true
         },
         "enabled": [
-          "addClass",
           "backUpNow",
-          "classDates",
-          "hidePages",
           "importCoursesForReference",
           "keepACopyForReference",
-          "makeRoomForClasses",
           "newCourse",
           "openRecent",
           "openWorkingFolder",
-          "publishClassForADate",
-          "publishPages",
-          "reDateClasses",
           "reloadCourses",
           "removeSection",
-          "rollOverToANewYear",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "Ruling 210: a YEAR group selected on the Reference Courses shelf. Its name is its year, so neither group command applies, and nothing that acts on a course does.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "year"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "Ruling 210: the NO-YEAR group selected. Rename Group… is live, Remove Group is not.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "noYear"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "Ruling 210: a group the teacher MADE selected, with courses in it or EMPTY (groupHeld is false for an empty one): both group commands, and nothing else of the Course menu, Move to Group and Remove Course included.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made"
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "removeGroup",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "Ruling 209.17: a made group while one of its courses is previewing, deploying, being copied or open in Obsidian: Remove Group waits, Rename Group… does not, since it touches no course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "groupHeld": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "renameGroup"
+        ]
+      },
+      {
+        "why": "The no-year group while the groups cannot be changed (the arrangement cannot be read, or a newer Plantoir wrote it).",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "noYear",
+          "groupsCannotChange": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A made group while the groups cannot be changed.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "groupsCannotChange": true
+        },
+        "enabled": [
+          "importCoursesForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses"
+        ]
+      },
+      {
+        "why": "A made group behind a sheet or alert: everything greys.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "referenceGroup",
+          "groupKind": "made",
+          "sheetIsUp": true
+        },
+        "enabled": []
+      },
+      {
+        "why": "Ruling 209.19 (#1152): a live course row while ANOTHER PROGRAM deploys one of its sections, so this app is not busy: Rename and Add Section… wait. Back Up Now, Copy a Page… and Keep a Copy for Reference… only read the course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "course",
+          "deploying": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "courseNewTerminalAtFolder",
+          "courseOpenInObsidian",
+          "courseReviseWithClaude",
+          "courseReviseWithCodex",
+          "courseReviseWithCopilot",
+          "courseShowInFinder",
+          "importCoursesForReference",
+          "keepACopyForReference",
+          "newCourse",
+          "openRecent",
+          "openWorkingFolder",
+          "reloadCourses",
+          "removeCourse"
+        ]
+      },
+      {
+        "why": "Ruling 209.19 (#1152): a section previewing while another program deploys a SIBLING section of its course: Rebuild Preview stays live, as Preview does (#835). The assistant's functions wait for any deploy of the course.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "deploying": true,
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": true,
+          "previewIsShowing": true,
+          "previewIsRunning": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "deploy",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "rebuildPreview",
+          "reloadCourses",
+          "reloadPage",
+          "removeSection",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "Ruling 209.19 (#1152): the same section while its OWN deploy runs: Rebuild Preview waits. The running preview can still be stopped (preview is Stop Preview).",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "deploying": true,
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": false,
+          "previewIsShowing": true,
+          "previewIsRunning": true,
+          "sectionDeploying": true
+        },
+        "enabled": [
+          "backUpNow",
+          "copyAPage",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "reloadCourses",
+          "reloadPage",
+          "removeSection",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "A section previewing while a copy of its course is being zipped, as Back Up Now does (#351): Rebuild Preview waits. Until 2026-12-24 it looked ready and only beeped. Preview stays live: it is Stop Preview.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": false,
+          "previewIsShowing": true,
+          "previewIsRunning": true,
+          "copying": true
+        },
+        "enabled": [
+          "copyAPage",
+          "getReadyForTheStartOfTheYear",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "reloadCourses",
+          "reloadPage",
+          "scheduleDeploy",
+          "sectionNewTerminalAtFolder",
+          "sectionOpenInObsidian",
+          "sectionReviseWithClaude",
+          "sectionReviseWithCodex",
+          "sectionReviseWithCopilot",
+          "sectionReviseWithLocalAssistant",
+          "sectionShowInFinder"
+        ]
+      },
+      {
+        "why": "A section previewing while a long change holds its course, as an Undo or Redo moving part of it does: Rebuild Preview waits here too.",
+        "situation": {
+          "hasFolder": true,
+          "obsidianInstalled": true,
+          "row": "section",
+          "structuralHold": true,
+          "busy": true,
+          "previewButtonEnabled": true,
+          "deployButtonEnabled": false,
+          "previewIsShowing": true,
+          "previewIsRunning": true,
+          "folderRenameUnderWay": true
+        },
+        "enabled": [
+          "backUpNow",
+          "importCoursesForReference",
+          "newCourse",
+          "openInBrowser",
+          "openRecent",
+          "openWorkingFolder",
+          "preview",
+          "reloadCourses",
+          "reloadPage",
+          "removeSection",
           "scheduleDeploy",
           "sectionNewTerminalAtFolder",
           "sectionOpenInObsidian",
@@ -31683,7 +31971,7 @@
         ]
       },
       "lastStep": {
-        "note": "Ruling 200, choices 1a, 2a and 4a. The last step shows every change before any is made: the re-date table (reDateTable), then one row for each other change that applies, label and value named by their keys in wording. The published pages row is there only when the section has such a record, the scheduled deploy row only when a new website turns one off: a new address, or a section not on a website now whose deploy was set for an earlier web host. aDeployIsScheduled is that fact: a deploy is set, and the section has a record of some web host to set aside; with none, nothing turns the deploy off. Where no page would move there is no table: wording.everyPageIsAlreadyOnItsDay, then the rows. Back is on it, returns to the step shown before with every choice kept, and lets the plan go. An assistant's card keeps its sentences.",
+        "note": "Ruling 200, choices 1a, 2a and 4a. The last step shows every change before any is made: the re-date table (reDateTable), then one row for each other change that applies, label and value named by their keys in wording. The published pages row is there only when the section has such a record, the scheduled deploy row only when a new website turns one off: a new address, or a section not on a website now whose deploy was set for an earlier web host. aDeployIsScheduled is that fact: a deploy is set, and the section has a record of some web host to set aside; with none, nothing turns the deploy off. Where no page would move there is no table: wording.everyPageIsAlreadyOnItsDay, then the rows. Back is on it, returns to the step shown before with every choice kept, and lets the plan go. An assistant's card keeps its sentences. With one custom domain its label is wording.rollOverDomainLabel; with two each says its service, wording.rollOverDomainLabelOnAService (ruling 209.8). The box under Change it, in the domain's own step, keeps the short label.",
         "reDateTable": {
           "note": "Re-date Classes… shows the same table. Above it, in this order: wording.pagesRunFrom, the dates left over, wording.pagesWithNoDayOfTheirOwn, wording.menuPagesWouldMove. Under it, grey, the card's sentence about curriculum pages. The card's first line is not in the sheet. Built from the plan, never read back out of the card's text; every page has a row.",
           "columns": ["menuPlanPageColumn", "menuDateNowColumn", "menuNewDateColumn", "menuWhyColumn"],
@@ -31694,7 +31982,7 @@
           {"why": "A new address: the domain removed, a scheduled deploy, a record.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "remove", "typed": ""}], "aDeployIsScheduled": true, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainRemovedValue"], ["menuRollOverScheduledDeployLabel", "menuRollOverTurnedOff"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "A new address: the domain kept, nothing scheduled.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "keep", "typed": ""}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainKeptValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "A new address: another domain, no record.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "netlify", "domain": "ics3u.example.ca", "choice": "change", "typed": "new.example.ca"}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": false, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainChangedValue"]]},
-          {"why": "A domain on each of two hosts: a row for each.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "remove", "typed": ""}, {"destination": "netlify", "domain": "ics3u.example.ca", "choice": "keep", "typed": ""}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabel", "menuRollOverDomainRemovedValue"], ["rollOverDomainLabel", "menuRollOverDomainKeptValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
+          {"why": "A domain on each of two hosts: a row for each, its label naming its service.", "website": "asked", "startsANewWebsite": true, "domains": [{"destination": "cloudflare_pages", "domain": "ics3u.example.ca", "choice": "remove", "typed": ""}, {"destination": "netlify", "domain": "ics3u.example.ca", "choice": "keep", "typed": ""}], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["rollOverDomainLabelOnAService", "menuRollOverDomainRemovedValue"], ["rollOverDomainLabelOnAService", "menuRollOverDomainKeptValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "A new address with a short word in it (#915): the rows say no more.", "website": "asked", "startsANewWebsite": true, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverNewAddressValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "The same address: a deploy set for later stays set, so it has no row.", "website": "asked", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": true, "hasARecordOfPublishedPages": true, "club": false, "rows": [["menuRollOverWebsiteLabel", "menuRollOverSameAddressValue"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
           {"why": "The same address, in a club.", "website": "asked", "startsANewWebsite": false, "domains": [], "aDeployIsScheduled": false, "hasARecordOfPublishedPages": true, "club": true, "rows": [["menuRollOverWebsiteLabel", "menuRollOverSameAddressValueForAMeeting"], ["menuRollOverPublishedPagesLabel", "menuRollOverRecordSetAside"]]},
@@ -31704,16 +31992,29 @@
         ]
       },
       "whenItCannotFinish": {
-        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle in bold, led by the red stop sign of a problem that stops (#969), the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. record null: any other file. held: what is locked. In a club the last record's sentence is its ...ForAMeeting form.",
-        "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"]},
+        "note": "Ruling 200, choice 10a, the menu's sheet only: a held file stopped the rollover and nothing was changed. wording.rollOverStoppedTitle in bold, led by the red stop sign of a problem that stops (#969), the record's sentence and its likely cause in one paragraph, wording.rollOverWaitAndTryAgain; Done, and Try Again as the default button. Try Again plans again with the same answers: the plan the teacher read is carried out, another is shown first. A step left part way, or a record moved first and not put back, is never this sheet. aPage (ruling 209.7) is any page the rollover would give a new date, and only such a page: its title comes from the plan and travels beside the record as data, never read out of a sentence or a path. Any other file, and a full disk, is not this sheet: it says what an assistant says, with OK. held: what is locked. In a club the sentence of classesKeptPublished is its ...ForAMeeting form.",
+        "sentences": {"theOldWebsite": ["rollOverStoppedAtTheOldWebsite", "rollOverMayBeUsingIt"], "publishedPages": ["rollOverStoppedAtPublishedPages", "rollOverMayBeUsingIt"], "answersAboutPublishing": ["rollOverStoppedAtTheAnswers", "rollOverMayBeUsingThem"], "classesKeptPublished": ["rollOverStoppedAtClassesKept", "rollOverMayBeUsingIt"], "aPage": ["rollOverStoppedAtAPage", "rollOverMayBeUsingIt"]},
         "cases": [
           {"why": "The record of the website the section deploys to.", "held": "theWebsiteRecord", "record": "theOldWebsite"},
           {"why": "One file of the record of published pages.", "held": "aFileOfPublishedPages", "record": "publishedPages"},
           {"why": "The folder of that record.", "held": "theFolderOfPublishedPages", "record": "publishedPages"},
           {"why": "The answers to the links checklist.", "held": "theAnswers", "record": "answersAboutPublishing"},
           {"why": "The classes kept published at Deploy.", "held": "theClassesKept", "record": "classesKeptPublished"},
-          {"why": "A class page: it can stop a rollover too, and has no sentence of its own, so the sheet says what an assistant says, with OK.", "held": "aClassPage", "record": null}
+          {"why": "A class page the rollover gives a new date: the sheet says its title.", "held": "aClassPage", "record": "aPage"}
         ]
+      },
+      "activityRecord": {
+        "note": "Ruling 209.24F: the activity record's lines about a rollover's website say old, never last year's. keptTheWebsite is the whole line, from the menu and from an assistant. startedANewWebsite is the line's start when the section's records were set aside, their places filled in; what follows it is each app's. puttingTheRecordBack is the step named when Delete Website could not put the old record back.",
+        "keptTheWebsite": "kept the old website when rolling the section over",
+        "startedANewWebsite": "rolled the section over onto a new website — the old website's details kept at {places}",
+        "puttingTheRecordBack": "putting the old website's record back",
+        "aRecordStillMoved": {
+          "note": "Ruling 211.26I: when a rollover is refused after an older website record was brought in, and a record cannot be put back, the reply is undo.wording.rolloverNothingElseWasChanged with what stopped it, and never names one of Plantoir's own files. The activity record keeps where each one is: one 'action met an error' line, which is line with {moved} the sentences below that apply, a space between them.",
+          "line": "Roll Over met an error putting the old website's record back. {moved}",
+          "record": "The website record “{legacy}” is now at “{place}”, where a deploy reads it; it names the same website.",
+          "leftover": "The old website record “{legacy}” is now at “{place}”, where no deploy reads it.",
+          "unreadable": "The website record “{current}”, which no deploy could read, is now at “{aside}”, where no deploy reads it either."
+        }
       },
       "whenTheRecordCannotBeUpdated": {
         "note": "#958 (Russell, 2026-12-23, rulings 147, 176 and 196): the old website's record of published pages (file-formats.json -> publishedPagesRecord) is there and cannot be changed. The rollover stops with NOTHING changed and says the sentence whole, with nothing before or after it and no file's name (the menu's sheet shows whenItCannotFinish in its place). From the menu, the assistant's window and an outside assistant, whether or not a date changes. locked: what cannot be changed, in the section's .publish_state.",
@@ -31729,7 +32030,7 @@
         "layout": "Under A new address, before The same address, while A new address is chosen and a word is needed: wording.menuRollOverWordLabel over the box (wording.menuRollOverWordExample grey in it while empty), then wording.menuRollOverStudentsWillOpen in grey, or, for a word that is used, wording.menuRollOverWordUsed at once as the one mark (savingSettings.refusedEntry). The box takes only letters and digits, makes capitals small and is full at longest: a letter typed into a full box is refused where it is typed, and no letter already there goes (fullCases). The sheet cannot go on until there is a word that is not used.",
         "file": "courses/<CODE>/.cloudflare_sites/section<N>.address.json, {\"name\", \"word\"} (file-formats.json -> firstDeployMarkers.theNameForANewWebsite), written in the rollover's ONE step, so Undo takes it back with the rest.",
         "goesAway": "A rollover to a new address that needs no word removes a name left by an earlier one. One that is not on a website and whose waiting name is still needed leaves it. The same address leaves it while the course deploys to Cloudflare, and removes it when it does not: the record is set aside then (recordsThatCount), and a deploy to Cloudflare added back in a later year would otherwise go on with the old website by this name.",
-        "assistants": "The built-in assistant and an outside assistant never start a new website without a usable word. With no usable word given, the reply is wording.rolloverNeedsAWord, wording.rolloverSayTheWord and wording.rolloverUntilAWordIsChosen, as three paragraphs (Russell, ruling 209.5). With a used word it is wording.menuRollOverWordUsed, then Say “<wording.rolloverSayToStartANewWebsite>, <example>”., then wording.rolloverWebsiteNotDecided, as three paragraphs. In both, {example} is the first of exampleWords that is not used (exampleCases). The dates move as they do when the website question is unanswered, and nothing about the website changes. The built-in assistant reads the word after the comma (saidCases); an outside one sends address_word, small letters or capitals. Once a word is taken, the finished reply is the menu's, since the website has its name and nothing will ask for one: wording.rolloverStartedANewWebsiteFromTheMenu, or wording.menuRollOverNotDeployedYet for a section on no website. A call from the menu without a usable word is refused with wording.menuRollOverWordUsed and changes nothing.",
+        "assistants": "The built-in assistant and an outside assistant never start a new website without a usable word. With no usable word given, the reply is wording.rolloverNeedsAWord, wording.rolloverSayTheWord and wording.rolloverUntilAWordIsChosen, as three paragraphs (Russell, ruling 209.5). With a used word it is wording.menuRollOverWordUsed, wording.rolloverSayTheWord and wording.rolloverUntilAWordIsChosen, as three paragraphs (Russell, ruling 211.6). In both, {example} is the first of exampleWords that is not used (exampleCases). The dates move as they do when the website question is unanswered, and nothing about the website changes. The built-in assistant reads the word after the comma (saidCases); an outside one sends address_word, small letters or capitals. Once a word is taken, the finished reply is the menu's, since the website has its name and nothing will ask for one: wording.rolloverStartedANewWebsiteFromTheMenu, or wording.menuRollOverNotDeployedYet for a section on no website. A call from the menu without a usable word is refused with wording.menuRollOverWordUsed and changes nothing.",
         "domains": "Where the question is asked of a section on no website (only a record set aside this year, no name waiting), what was chosen for its custom domains is carried out in the same step, as for a section on one.",
         "trail": "The line for 'section started a new website' ends with '; a short word in its address' when a word was chosen, before what was chosen for a custom domain; never the word.",
         "knownLimit": "Only this computer's records are read: a website of the same name made on another computer, or for a course that was removed and made again, is not seen, and the deploy goes on with it.",
@@ -31972,6 +32273,7 @@
       { "row": "section", "item": "removeSection" },
       { "row": "backup", "item": "deleteBackup" },
       { "row": "archived", "item": "deleteArchive" },
+      { "row": "referenceGroup", "item": "removeGroup" },
       { "row": "allBackups", "item": null },
       { "row": "none", "item": null }
     ],
@@ -59591,9 +59893,6 @@
       "classDatesKeptLead": "Another program may have changed their file as they were saved.",
       "classDatesKeptBesideIt": "What {place} held just before is kept beside it as the hidden file “{kept}”.",
       "rolloverNothingElseWasChanged": "Nothing else was changed: {said}",
-      "rolloverRecordStillMoved": "The website record “{legacy}” is now at “{place}”, where a deploy reads it; it names the same website.",
-      "rolloverLeftoverStillMoved": "The old website record “{legacy}” is now at “{place}”, where no deploy reads it.",
-      "rolloverUnreadableStillMoved": "The website record “{current}”, which no deploy could read, is now at “{aside}”, where no deploy reads it either.",
       "renameFolderNothingWasChanged": "“{old}” was not renamed, and nothing was changed: {said}",
       "renameFolderStoppedPartWay": "“{old}” was not renamed, and Plantoir could not put everything back as it was: {said}",
       "renameFolderRenamedOnlyInPart": "“{old}” was renamed only in part, and Plantoir could not put everything back as it was. Still called “{new}”: {places}. {said}",
