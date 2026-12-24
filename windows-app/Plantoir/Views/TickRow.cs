@@ -41,6 +41,36 @@ internal sealed partial class TickRow : ListViewItem
             Style = style;
         box.Checked += (_, _) => TellOfTheChange(ToggleState.Off, ToggleState.On);
         box.Unchecked += (_, _) => TellOfTheChange(ToggleState.On, ToggleState.Off);
+        // A unit's or a folder's box, with only some of its pages ticked (#900).
+        box.Indeterminate += (_, _) => TellOfTheChange(ToggleState.Off, ToggleState.Indeterminate);
+    }
+
+    private Action? _press;
+    private Action<bool>? _setOpen;
+    private bool _open;
+
+    /// <summary>
+    /// Makes this the row of a unit or a folder (#900): what its box does when
+    /// pressed, in place of flipping it, and what opens or closes it. To UI
+    /// Automation the row then opens and closes as well.
+    /// </summary>
+    public void MakeAGroup(Action press, Action<bool> setOpen)
+    {
+        _press = press;
+        _setOpen = setOpen;
+    }
+
+    /// <summary>Whether a group's rows are showing; a change is told to a screen reader.</summary>
+    public bool IsOpen
+    {
+        get => _open;
+        set
+        {
+            if (_open == value) return;
+            _open = value;
+            FrameworkElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(
+                ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty, GroupChevron.StateSaid(!value), GroupChevron.StateSaid(value));
+        }
     }
 
     /// <summary>Tells UI Automation, if anything is listening: with no screen reader there is no peer, and nothing happens.</summary>
@@ -50,18 +80,32 @@ internal sealed partial class TickRow : ListViewItem
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
-    private sealed partial class Peer : ListViewItemAutomationPeer, IToggleProvider
+    private sealed partial class Peer : ListViewItemAutomationPeer, IToggleProvider, IExpandCollapseProvider
     {
         private readonly TickRow _row;
 
         public Peer(TickRow row) : base(row) => _row = row;
 
         protected override object GetPatternCore(PatternInterface patternInterface) =>
+            patternInterface == PatternInterface.ExpandCollapse && _row._setOpen is not null ? this :
             patternInterface == PatternInterface.Toggle ? this : base.GetPatternCore(patternInterface);
 
-        public ToggleState ToggleState => _row._box.IsChecked == true ? ToggleState.On : ToggleState.Off;
+        public ToggleState ToggleState => _row._box.IsChecked switch
+        {
+            true => ToggleState.On,
+            false => ToggleState.Off,
+            null => ToggleState.Indeterminate,
+        };
 
         /// <summary>A tick asked for by a screen reader: the same change Space makes.</summary>
-        public void Toggle() => _row._box.IsChecked = _row._box.IsChecked != true;
+        public void Toggle()
+        {
+            if (_row._press is { } press) press();
+            else _row._box.IsChecked = _row._box.IsChecked != true;
+        }
+
+        public ExpandCollapseState ExpandCollapseState => GroupChevron.StateSaid(_row.IsOpen);
+        public void Expand() { if (!_row.IsOpen) _row._setOpen?.Invoke(true); }
+        public void Collapse() { if (_row.IsOpen) _row._setOpen?.Invoke(false); }
     }
 }

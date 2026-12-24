@@ -117,14 +117,22 @@
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "Other classes",
+    "say": "assist-wording#wording.menuPageGroupOtherClasses",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "pageGroupAllClasses": {
    "label": "All classes",
    "mac": {
     "file": "mac-app/QuartzTeachers/Models/Assist/AssistWording.swift"
    },
-   "windows": null
+   "windows": {
+    "label": "All classes",
+    "say": "assist-wording#wording.menuPageGroupAllClasses",
+    "file": "windows-app/Plantoir.Core/Assist/AssistWording.Menu.cs"
+   }
   },
   "findAPage": {
    "label": "Find a page",

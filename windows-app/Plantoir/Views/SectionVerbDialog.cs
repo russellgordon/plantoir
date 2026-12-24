@@ -61,7 +61,7 @@ internal sealed class SectionVerbDialog
     private TextBlock? _workingWords;
 
     // Choose: Publish Pages… / Hide Pages…
-    private readonly List<(AssistWorkspace.MenuPage Page, CheckBox Box)> _rows = new();
+    private PageTickChoice? _pages;
     // Publish Pages…: the question about classes dated after the next class (#475)
 
     // Choose: Publish Class for a Date…
@@ -155,7 +155,7 @@ internal sealed class SectionVerbDialog
 
     // ---- Opening it, per item ---------------------------------------------------
 
-    /// <summary>Publish Pages… or Hide Pages…: a searchable checklist, classes first.</summary>
+    /// <summary>Publish Pages… or Hide Pages…: a searchable tree of boxes, by unit and then by folder (#900).</summary>
     public static Task ChoosePages(XamlRoot root, SectionVerbs verbs, Course course, int section, bool publishing)
     {
         string sectionText = section.ToString();
@@ -163,14 +163,14 @@ internal sealed class SectionVerbDialog
         var view = new SectionVerbDialog(root, verbs, course, section, item, publishing
             ? AssistWording.MenuPublishPagesTitle(course.Code, sectionText)
             : AssistWording.MenuHidePagesTitle(course.Code, sectionText));
-        IReadOnlyList<AssistWorkspace.MenuPage> pages;
-        try { pages = Reader(verbs.Folder).PagesToOffer(course.Code, section, publishing); }
+        AssistWorkspace.MenuPages pages;
+        try { pages = Reader(verbs.Folder).PagesToTick(course.Code, section, publishing); }
         catch (Exception ex)
         {
             App.LogDiagnostic($"Section menu could not list the pages: {ex.Message}");
-            pages = Array.Empty<AssistWorkspace.MenuPage>();
+            pages = new(Array.Empty<AssistWorkspace.MenuPage>(), Array.Empty<AssistWorkspace.MenuPage>());
         }
-        if (pages.Count == 0)
+        if (pages.Offered.Count == 0)
         {
             view.ShowResult(publishing ? AssistWording.MenuNoHiddenPages(course.Code, sectionText)
                                        : AssistWording.MenuNoVisiblePages(course.Code, sectionText));
@@ -1773,68 +1773,134 @@ internal sealed class SectionVerbDialog
 
     // ---- Publish Pages… / Hide Pages…: the checklist ----------------------------------
 
-    private void BuildChecklist(IReadOnlyList<AssistWorkspace.MenuPage> pages, bool publishing)
+    /// <summary>
+    /// The pages to tick (#634, the mac's #608), as a tree since #900: each unit,
+    /// the classes outside any unit, and each folder is a row with a box that
+    /// ticks or clears the pages under it. What is ticked, open and shown is
+    /// <see cref="PageTickChoice"/>'s; the table only draws it.
+    /// </summary>
+    private void BuildChecklist(AssistWorkspace.MenuPages found, bool publishing)
     {
+        var pages = found.Offered;
+        var choice = new PageTickChoice(pages, found.Classes, _course.Configuration.Naming, _course.Configuration.ClassNoun,
+                                        _course.Code, DateOnly.FromDateTime(DateTime.Now));
+        _pages = choice;
         var titleCounts = pages.GroupBy(page => page.Title, StringComparer.OrdinalIgnoreCase)
                                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
-        // A table (#634, the mac's #608): Page — the box is the title — Folder
-        // and Date, a class's day as the later-classes question says it.
+        // A page's number is its place among the pages OFFERED, not its row.
+        var placeOf = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int index = 0; index < pages.Count; index++) placeOf[pages[index].Name] = index;
+
+        var ids = new List<PageTickTree.RowId>();
         var offers = new List<TickTable.Offer>();
-        for (int index = 0; index < pages.Count; index++)
+        foreach (var (row, depth) in PageTickTree.InOrder(choice.EveryRow))
         {
-            var page = pages[index];
+            ids.Add(row.Id);
+            if (row.Page is not { } page)
+            {
+                string key = row.Id.Key;
+                offers.Add(new TickTable.Offer(row.Title, row.Title, $"sectionVerbGroup-{key}", $"sectionVerbGroupRow-{key}",
+                                               new[] { "", "" }, Ticked: false)
+                {
+                    Depth = depth,
+                    ChevronId = $"sectionVerbGroupChevron-{key}",
+                });
+                continue;
+            }
             // Two pages of one title — every shipped course's _DUPLICATE ME
             // templates — are told apart by their folder, in the Folder
             // column and in the box's name for Narrator.
             string name = titleCounts[page.Title] > 1 ? $"{page.Title} — {page.Folder}" : page.Title;
             string day = page.IsClass && page.Date is { } date ? AssistWording.LaterClassesDay(date) : "";
-            offers.Add(new TickTable.Offer(page.Title, name, $"sectionVerbPage{index}", $"sectionVerbPageRow{index}",
-                                           new[] { page.Folder, day }, Ticked: false));
+            int place = placeOf[page.Name];
+            offers.Add(new TickTable.Offer(page.Title, name, $"sectionVerbPage{place}", $"sectionVerbPageRow{place}",
+                                           new[] { page.Folder, day }, Ticked: false) { Depth = depth });
         }
         var table = new TickTable("sectionVerbPickerTable",
                                   publishing ? PickPagesToPublish(_course) : AssistWording.MenuPickPagesToHide,
                                   new[] { AssistWording.MenuPlanFolderColumn, AssistWording.MenuPickDateColumn },
                                   new[] { PageTableLayout.PickFolder, PageTableLayout.PickDate }, offers);
-        for (int i = 0; i < pages.Count; i++) _rows.Add((pages[i], table.Rows[i].Box));
-        table.Changed += UpdateContinue;
+
+        // A ticked page the search hides is still in the plan: said, so a plan
+        // longer than the ticks in view is no surprise.
+        var notShown = Words("");
+        notShown.Visibility = Visibility.Collapsed;
+        if (Application.Current.Resources.TryGetValue("TextFillColorSecondaryBrush", out var secondary) && secondary is Brush quiet)
+            notShown.Foreground = quiet;
+        AutomationProperties.SetAutomationId(notShown, "sectionVerbTickedButNotShown");
+
+        // The table's height is counted from EVERY row, never the open ones or
+        // the search's leftovers, so the dialog stays still while the teacher
+        // types (the mac's #608); the window decides how many of them. The line
+        // under the table takes one row's room, for the same reason.
+        void Rows()
+        {
+            int rows = PageTableLayout.PickerRows(WindowHeight, offers.Count);
+            if (notShown.Visibility == Visibility.Visible) rows = Math.Max(1, rows - 1);
+            if (!table.SetRows(rows)) return;   // unchanged: a window move, say
+            App.LogDiagnostic($"Pages to tick: window {WindowHeight:0} epx tall, dialog {_planWidth:0} wide, {rows} rows tall of {offers.Count}");
+        }
+
+        void Draw()
+        {
+            foreach (var row in table.Rows)
+            {
+                var id = ids[row.Index];
+                if (!id.IsGroup)
+                {
+                    row.Box.IsChecked = choice.Ticked.Contains(id.Key);
+                    continue;
+                }
+                bool? ticked = choice.StateOf(id) switch
+                {
+                    PageTickTree.BoxState.On => true,
+                    PageTickTree.BoxState.Off => false,
+                    _ => null,
+                };
+                TickTable.ShowGroup(row, ticked, choice.CountLine(id), choice.Open.Contains(id));
+            }
+            int hidden = choice.TickedButNotShown;
+            notShown.Text = hidden > 0 ? AssistWording.MenuTickedButNotShown(hidden) : "";
+            notShown.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Rows();
+            UpdateContinue();
+        }
+
+        void ShowTheRows()
+        {
+            var drawn = choice.Drawn.ToHashSet();
+            table.ShowOnly(row => drawn.Contains(ids[row.Index]));
+        }
+
+        // Drawing sets each box to what the choice already says, which changes
+        // nothing there and so draws nothing again.
+        table.Changed += row => { if (choice.TickPage(ids[row.Index].Key, row.Box.IsChecked == true)) Draw(); };
+        table.GroupPressed += row => { choice.PressGroup(ids[row.Index]); Draw(); };
+        table.GroupOpened += (row, open) => { choice.SetOpen(ids[row.Index], open); ShowTheRows(); Draw(); };
         // Return reaches Continue with a row selected — when Continue is live.
         table.Enter = () => { if (_stage == Stage.Choose && Ticked().Count > 0) _ = Advance(); };
 
         var find = new TextBox { PlaceholderText = AssistWording.MenuFindAPage };
         AutomationProperties.SetName(find, AssistWording.MenuFindAPage);
         AutomationProperties.SetAutomationId(find, "sectionVerbFind");
-        find.TextChanged += (_, _) =>
-        {
-            string wanted = find.Text.Trim();
-            table.ShowOnly(row => wanted.Length == 0
-                                  || pages[row.Index].Title.Contains(wanted, StringComparison.CurrentCultureIgnoreCase)
-                                  || pages[row.Index].Folder.Contains(wanted, StringComparison.CurrentCultureIgnoreCase));
-        };
+        find.TextChanged += (_, _) => { choice.SearchFor(find.Text); ShowTheRows(); Draw(); };
         var panel = new StackPanel { Spacing = 12, MinWidth = 460 };
         panel.Children.Add(Words(publishing ? PickPagesToPublish(_course) : AssistWording.MenuPickPagesToHide));
         panel.Children.Add(find);
         panel.Children.Add(table.Panel);
-        // The table's height is counted from EVERY page offered, never the
-        // search's leftovers, so the dialog stays still while the teacher
-        // types (the mac's #608); the window decides how many of them.
-        void Rows()
-        {
-            int rows = PageTableLayout.PickerRows(WindowHeight, pages.Count);
-            if (!table.SetRows(rows)) return;   // unchanged: a window move, say
-            App.LogDiagnostic($"Pages to tick: window {WindowHeight:0} epx tall, dialog {_planWidth:0} wide, {rows} rows tall of {pages.Count}");
-        }
-        Rows();
+        panel.Children.Add(notShown);
         ShowChoosing(panel);
         _relayout = Rows;
-        UpdateContinue();
+        ShowTheRows();
+        Draw();
     }
 
     private void UpdateContinue()
     {
-        if (_stage == Stage.Choose && _rows.Count > 0) DialogButtons.EnablePrimary(_dialog, _rows.Any(row => row.Box.IsChecked == true));
+        if (_stage == Stage.Choose && _pages is { } pages) DialogButtons.EnablePrimary(_dialog, pages.Ticked.Count > 0);
     }
 
-    private List<string> Ticked() => _rows.Where(row => row.Box.IsChecked == true).Select(row => row.Page.Name).ToList();
+    private List<string> Ticked() => _pages?.NamesToSend ?? new List<string>();
 
     /// <summary>Publish Pages…' sentence above the ticks, in the course's noun (#1027).</summary>
     internal static string PickPagesToPublish(Course course) =>
@@ -1845,7 +1911,7 @@ internal sealed class SectionVerbDialog
     /// <summary>The trail line's counts — never a title.</summary>
     private string? Counts() => _item switch
     {
-        Item.PublishPages or Item.HidePages => Ticked().Count == 1 ? "1 page ticked" : $"{Ticked().Count} pages ticked",
+        Item.PublishPages or Item.HidePages => _pages?.Counts,
         Item.MakeRoomForClasses when _howMany is not null => (int)_howMany.Value == 1 ? "room for 1" : $"room for {(int)_howMany.Value}",
         Item.AddClass when _way is { } way => SectionVerbs.AddClassCounts(way, _course.Configuration.ClassNoun),
         Item.RollOverToANewYear when _rollOver is { } rollOver && RollOverSent() is { } sent
