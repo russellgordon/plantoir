@@ -46,4 +46,28 @@ public class McpLeavingTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_folder, "stopped-ICS3U-1.txt")),
             "preview.ps1 --stop was never asked to end the section's processes");
     }
+
+    /// <summary>Says when a launcher has said something, on the thread it was said on.</summary>
+    private sealed class FirstWords : IProgress<string>
+    {
+        private readonly TaskCompletionSource _said = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal Task Said => _said.Task;
+        public void Report(string value) => _said.TrySetResult();
+    }
+
+    /// <summary>#1096: a launcher is ended with the list of runs held, so its own run cannot let the program go meanwhile.</summary>
+    [Fact]
+    public async Task ALauncherIsEndedWhileItsRunCannotLetItGo()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string preview = Path.Combine(_folder, "preview.ps1");
+        File.WriteAllText(preview, File.ReadAllText(preview).Replace("Start-Sleep", "Write-Output 'Building'\nStart-Sleep"));
+        var words = new FirstWords();
+        var build = new LauncherRunner().Run("preview", new[] { "ICS3U", "1", "--build-only" }, _folder, words, CancellationToken.None);
+        await words.Said.WaitAsync(TimeSpan.FromSeconds(30));
+        bool? held = null;
+        LauncherRunner.StopEverythingItStarted(() => held = LauncherRunner.IsHoldingTheRuns);
+        await build.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(held);
+    }
 }

@@ -83,8 +83,12 @@ public class ValuesBetweenThreadsTests
                 info.ArgumentList.Clear();
                 foreach (string argument in new[] { "-n", "600", "127.0.0.1" }) info.ArgumentList.Add(argument);
                 Process started = Process.Start(info)!;
-                // A hold of the test's own: the assistant lets its one go.
-                lock (_guard) _started.Add(Process.GetProcessById(started.Id));
+                // A hold of the test's own: the assistant lets its one go. The
+                // handle is opened now, while the number is surely its own, and
+                // the clean-up ends the program by it, never by the number.
+                Process mine = Process.GetProcessById(started.Id);
+                _ = mine.SafeHandle;
+                lock (_guard) _started.Add(mine);
                 return started;
             },
             AnswersItsHealthForTests = () =>
@@ -173,15 +177,62 @@ public class ValuesBetweenThreadsTests
         Assert.True(engine.Model.IsRunning(), "the later engine is still kept, so closing the window ends it");
     }
 
-    /// <summary>The window closes as the assistant's tools answer: they are ended, and nothing goes on in the closed window.</summary>
+    /// <summary>An engine is looked at and ended by one thread at a time: the start's own ending holds the gate the window's close waits at.</summary>
     [Fact]
-    public void ToolsThatAnswerAsTheWindowClosesAreEnded()
+    public async Task AnEngineIsEndedByOneThreadAtATime()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var engine = new StagedEngine();
+        using var closing = new CancellationTokenSource();
+        bool? held = null;
+        engine.Model.BeforeTheEngineIsEndedForTests = () => held = engine.Model.IsHeldForAnEnding;
+        Task<bool> starting = engine.Start(closing.Token);
+        await engine.IsAskedForItsHealth();
+        closing.Cancel();
+        engine.Answers(0, healthy: false);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starting.WaitAsync(Longest));
+        Assert.True(held);
+    }
+
+    // ---- The assistant's tools -----------------------------------------------------
+
+    private sealed class CountedTools : IAsyncDisposable
+    {
+        internal int TimesEnded { get; private set; }
+
+        public ValueTask DisposeAsync()
+        {
+            TimesEnded++;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>Tools that answer once the window has closed are ended, and the window goes no further; while it is open they are left alone.</summary>
+    [Fact]
+    public async Task ToolsThatAnswerAsTheWindowClosesAreEnded()
+    {
+        var tools = new CountedTools();
+        using var closing = new CancellationTokenSource();
+        Assert.False(await ToolsThatAnswerTooLate.EndedAsync(tools, closing.Token));
+        Assert.Equal(0, tools.TimesEnded);
+        closing.Cancel();
+        Assert.True(await ToolsThatAnswerTooLate.EndedAsync(tools, closing.Token));
+        Assert.Equal(1, tools.TimesEnded);
+        Assert.True(await ToolsThatAnswerTooLate.EndedAsync(null, closing.Token), "none answered, and the window is closed all the same");
+    }
+
+    /// <summary>The assistant's window asks that as soon as its tools answer, and says nothing of an engine its closing stopped.</summary>
+    [Fact]
+    public void TheAssistantsWindowAsksWhetherItHasClosed()
     {
         string window = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "AssistWindow.xaml.cs"));
-        int start = window.IndexOf("_tools = await McpClient.Start(", StringComparison.Ordinal);
-        int closed = window.IndexOf("if (_closing.IsCancellationRequested)", start, StringComparison.Ordinal);
-        int ended = window.IndexOf("answeredTooLate.DisposeAsync()", start, StringComparison.Ordinal);
+        int engine = window.IndexOf("!await _model.Start(null, _closing.Token)", StringComparison.Ordinal);
+        int closed = window.IndexOf("if (_closing.IsCancellationRequested) return;", engine, StringComparison.Ordinal);
+        int blamed = window.IndexOf("engine would not start", engine, StringComparison.Ordinal);
+        int start = window.IndexOf("_tools = await McpClient.Start(", engine, StringComparison.Ordinal);
+        int asked = window.IndexOf("if (await ToolsThatAnswerTooLate.EndedAsync(_tools, _closing.Token)) return;", start, StringComparison.Ordinal);
         int used = window.IndexOf("await _tools.Tools(", start, StringComparison.Ordinal);
-        Assert.True(start >= 0 && start < closed && closed < ended && ended < used);
+        Assert.True(engine >= 0 && engine < closed && closed < blamed, "a closed window blames no engine");
+        Assert.True(blamed < start && start < asked && asked < used, "asked before the tools are used");
     }
 }

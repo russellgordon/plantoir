@@ -92,9 +92,23 @@ public sealed class LocalModel : IChatModel, IDisposable
     /// <summary>
     /// The engine this object keeps. Started on the thread pool and stopped
     /// from wherever the window closes, so it is only ever exchanged whole
-    /// (#1096): who takes it out ends it, and a start ends its own.
+    /// (#1096), and a start ends its own.
     /// </summary>
     private Process? _serverProcess;
+
+    /// <summary>
+    /// Held while an engine is looked at or ended: .NET's <see cref="Process"/>
+    /// is not made for two threads, and one letting go of it as the other ends
+    /// it could end another program. Whoever stops the engine also waits here
+    /// for an ending under way.
+    /// </summary>
+    private readonly object _ending = new();
+
+    /// <summary>A test's look between seeing the engine still there and ending it.</summary>
+    internal Action? BeforeTheEngineIsEndedForTests { get; set; }
+
+    /// <summary>Whether this thread holds <see cref="_ending"/>, for a test.</summary>
+    internal bool IsHeldForAnEnding => Monitor.IsEntered(_ending);
 
     /// <summary>A test's program in place of the engine.</summary>
     internal Func<ProcessStartInfo, Process?>? StartsTheServerForTests { get; init; }
@@ -429,22 +443,32 @@ public sealed class LocalModel : IChatModel, IDisposable
     }
 
     /// <summary>Whether the engine has gone, or was ended and let go on another thread.</summary>
-    private static bool HasEnded(Process server)
+    private bool HasEnded(Process server)
     {
-        try { return server.HasExited; }
-        catch (InvalidOperationException) { return true; }
+        lock (_ending)
+        {
+            try { return server.HasExited; }
+            catch (InvalidOperationException) { return true; }
+        }
     }
 
     /// <summary>Ends this very engine; safe from any thread and to call twice.</summary>
     private void EndTheServer(Process server)
     {
-        Interlocked.CompareExchange(ref _serverProcess, null, server);
-        try
+        lock (_ending)
         {
-            if (!server.HasExited) server.Kill(entireProcessTree: true);
+            Interlocked.CompareExchange(ref _serverProcess, null, server);
+            try
+            {
+                if (!server.HasExited)
+                {
+                    BeforeTheEngineIsEndedForTests?.Invoke();
+                    server.Kill(entireProcessTree: true);
+                }
+            }
+            catch { }
+            try { server.Dispose(); } catch { }
         }
-        catch { }
-        try { server.Dispose(); } catch { }
     }
 
     private readonly object _serverLogGate = new();
@@ -538,7 +562,12 @@ public sealed class LocalModel : IChatModel, IDisposable
     /// </summary>
     public void Stop()
     {
-        if (Interlocked.Exchange(ref _serverProcess, null) is { } server) EndTheServer(server);
+        // Held also when there is none to take: an ending under way on another
+        // thread is over once this returns.
+        lock (_ending)
+        {
+            if (Interlocked.Exchange(ref _serverProcess, null) is { } server) EndTheServer(server);
+        }
     }
 
     public void Dispose()

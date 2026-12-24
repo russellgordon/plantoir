@@ -132,14 +132,28 @@ public sealed class LauncherRunner : ILauncherRunner
     /// cannot hold the exit for ever. A KILL of this process skips all of it,
     /// on both platforms; that is the known limit.</para>
     /// </remarks>
-    public static void StopEverythingItStarted()
+    public static void StopEverythingItStarted() => StopEverythingItStarted(null);
+
+    /// <summary>Whether this thread holds the list of runs, for a test.</summary>
+    internal static bool IsHoldingTheRuns => Monitor.IsEntered(RunningGate);
+
+    /// <param name="beforeEachEnd">A test's look, just before each launcher is ended.</param>
+    internal static void StopEverythingItStarted(Action? beforeEachEnd)
     {
         List<Running> running;
         lock (RunningGate) { running = RunningNow.ToList(); }
 
         foreach (var run in running)
         {
-            try { if (!run.Process.HasExited) run.Process.Kill(entireProcessTree: true); } catch { }
+            // Under the gate, and only while it is still listed (#1096): a run
+            // takes itself off under it before it lets its program go, so what
+            // is ended here is never another program.
+            lock (RunningGate)
+            {
+                if (!RunningNow.Contains(run)) continue;
+                beforeEachEnd?.Invoke();
+                try { if (!run.Process.HasExited) run.Process.Kill(entireProcessTree: true); } catch { }
+            }
         }
 
         foreach (var run in running.Where(run => run.Arguments.Count >= 2)

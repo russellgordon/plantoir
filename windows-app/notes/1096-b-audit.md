@@ -57,8 +57,11 @@ Branch `issue/1096-b-thread-audit-win`, from `origin/issue/1096-3n5-one-change-a
 | `PreflightReport`: `NamesNamedNow`; the held report and lines | any; the deploy's worker | `NamesGate`; `_heldGate` | SAFE |
 | `PreflightReport`: `_wasHanded`, `_isFinished` | the run's own thread | one thread | SAFE |
 | `LauncherRunner.RunningNow`; `OutputCapture`'s nine | the server's calls; two output handlers | `RunningGate`; `_gate` | SAFE |
+| **the `Process` in each of `RunningNow`** | its own run; the server as it leaves | was none; now ended only under `RunningGate` while still listed | **FAULT 6** (the review's) |
 
 **FAULT 2.** A teacher presses Stop, and at the end of its two seconds the build ends by itself in the same instant: the stop could act on a number Windows had already given to another program and end that one. Very unlikely, but it is the worst here: that program could be the preview started next.
+
+**FAULT 6.** A teacher closes Claude Code in the instant its build ends by itself: the server could end another program. Very unlikely.
 
 ## (c) Scheduled work
 
@@ -85,7 +88,7 @@ Branch `issue/1096-b-thread-audit-win`, from `origin/issue/1096-3n5-one-change-a
 | `AssistAgent` 117, 742 to 906, 1675 to 1962, 2359: the conversation, the approval waited for, the turn's marks, the window's callbacks | interface | no await in it leaves the thread, and the window lets one turn run at a time | SAFE |
 | the conversation and tools handed to `LocalModel.Ask` | interface | copied before its first await | SAFE |
 | `AssistToolRunner.TheLastUndoMovedAStep`, `PreviewFollowsAChange` | interface | one turn's own | SAFE |
-| **`LocalModel._serverProcess`, 97** | pool (the start), a worker (the window's close) | none | **FAULT 4** |
+| **`LocalModel._serverProcess`, and the program it names** | pool (the start), a worker (the window's close) | was none; now the field is exchanged whole and the program is looked at and ended only under `_ending` | **FAULT 4** |
 | `LocalModel.Port` | pool, interface | written before the start is awaited | SAFE |
 | `LocalModel._serverLog`, `_serverLogTotal` | output handlers, pool, interface | `_serverLogGate` | SAFE |
 | `LocalModel.ModelDirectoryOverride` | tests | null in the app | SAFE |
@@ -104,21 +107,25 @@ Branch `issue/1096-b-thread-audit-win`, from `origin/issue/1096-3n5-one-change-a
 2. `ConPtyProcess` keeps the program's handle as a safe handle: each call holds it open until it returns, a stop holds it until it has acted, and a question asked after the run let it go is answered instead of failing.
 3. `TaskScheduling.All` does not remember a list that was asked for before a change.
 4. `LocalModel` exchanges its engine whole; a start that does not succeed always ends the engine it started, and only that one.
-5. `AssistWindow.Begin` ends tools that answered after the window closed, off the interface thread.
+5. `AssistWindow.Begin` ends tools that answered after the window closed, off the interface thread (`ToolsThatAnswerTooLate`, in Core).
 
-`SharedStateScanTests`' list is unchanged: the one new static (`TaskScheduling._listChanges`) is written under `ListGate`.
+**After the review (24 December).**
+- Its MEDIUM: the engine's `Process` was still used by two threads. One gate, `_ending`, round every look at it and every ending; closing the window also waits there for an ending under way.
+- `LauncherRunner.StopEverythingItStarted` ends a launcher only under `RunningGate` and while its run still lists it (fault 6).
+- `AssistModelStore`: one lock, as the review describes. A download stopped in the instant it fails was stopped, and nothing says otherwise.
+- A window closed while its engine starts no longer writes "the assistant's engine would not start" on the trail.
+- The tests' clean-up ends a program by the handle opened as it started; the late tools have a test of behaviour.
 
-## Not fixed here
-
-- **`AssistModelStore` (not in the list of files, met on the way).** `Download` ends on the pool and `Cancel` comes from the interface, with no guard on `State` and `FailureReason`: a download stopped in the instant it fails can say "The download didn’t finish" in place of nothing. Shape: one lock round each change of state, the notice given after it. Its properties are read by Settings too, so it is a piece of its own.
+`SharedStateScanTests`' list is unchanged: the one new static field (`TaskScheduling._listChanges`) is written under `ListGate`.
 
 ## Set aside
 
 - A working folder's Undo list unused for more than sixty days is removed at launch. A change made in that folder in the instant between its lock being let go and its folder being removed would lose its Undo.
 - A build an outside assistant starts in the instant plantoir-mcp is leaving is not ended with the others.
+- A download stopped and begun again at once can meet the first one's part file and say that it did not finish.
 
 ## For a clerk
 
-Build the app and the tests. Classes: ValuesBetweenThreadsTests (new), UndoRedoGreyedChangedSinceTests, UndoWebsiteRecoveryTests, ScheduledDeployCancellationTests, TaskSchedulingTests, UndoScheduledDeployPlaceTests, SharedStateScanTests, LocalModelTests, LocalModelEngineLogTests, ConPtyRedirectedParentTests, ConPtyLongLineTests, LaunchFailureTrailTests, PlanShareRunnerTests, and every class that runs `ScriptRunner` with a real launcher.
+Build the app and the tests. Classes: ValuesBetweenThreadsTests (new), UndoRedoGreyedChangedSinceTests, UndoWebsiteRecoveryTests, ScheduledDeployCancellationTests, TaskSchedulingTests, UndoScheduledDeployPlaceTests, SharedStateScanTests, AssistModelStoreTests, AssistantModelRemovalContractTests, McpLeavingTests, LocalModelTests, LocalModelEngineLogTests, ConPtyRedirectedParentTests, ConPtyLongLineTests, LaunchFailureTrailTests, PlanShareRunnerTests, and every class that runs `ScriptRunner` with a real launcher.
 
-Must-fail: `vm-tools/guest/1096b-win-mustfail.json`, nine rows. Row 7 turns red after 30 seconds.
+Must-fail: `vm-tools/guest/1096b-win-mustfail.json`, thirteen rows (8 and 9 changed after the review, 10 to 13 new). Row 7 turns red after 30 seconds.

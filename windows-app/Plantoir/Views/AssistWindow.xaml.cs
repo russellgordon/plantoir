@@ -536,6 +536,8 @@ public sealed partial class AssistWindow : Window
 
         if (_stagedModel is null && !await _model.Start(null, _closing.Token))
         {
+            // The teacher closed the window: nothing went wrong with the engine.
+            if (_closing.IsCancellationRequested) return;
             ActivityTrail.Note(ActivityTrail.Event.AssistantWouldNotStart,
                 "the assistant’s engine would not start", _course.Code, _section);
             // The engine never became ready, so every line it managed to
@@ -547,14 +549,8 @@ public sealed partial class AssistWindow : Window
         }
 
         _tools = await McpClient.Start(server, _folder, _course.Code, _section, _closing.Token);
-        if (_closing.IsCancellationRequested)
-        {
-            // The window closed as the tools answered, and Shutdown had none
-            // to end yet (#1096): left alone they would hold the course until
-            // Plantoir quits. Off this thread, since ending them can wait.
-            if (_tools is { } answeredTooLate) await Task.Run(async () => await answeredTooLate.DisposeAsync());
-            return;
-        }
+        // The window may have closed as the tools answered (#1096).
+        if (await ToolsThatAnswerTooLate.EndedAsync(_tools, _closing.Token)) return;
         if (_tools is null)
         {
             ActivityTrail.Note(ActivityTrail.Event.AssistantWouldNotStart,
