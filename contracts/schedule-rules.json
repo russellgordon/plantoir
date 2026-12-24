@@ -11,6 +11,19 @@
     ],
     "note": "Every one of these is the 8th of September 2026, written the way some teacher somewhere actually writes it. A form that is refused sends a teacher back to retype a hundred dates, so the list is generous on purpose."
   },
+  "files": {
+    "caption": "A .csv file with one column of dates, or a .ics calendar export.",
+    "note": "The files a teacher may choose. `read` is every kind: the picker offers these and nothing else, whatever the letter case of the ending, and `caption` is the line beside Choose a File. Any other kind is refused by name with problems.unsupportedFile, unread, if it is reached some other way. A calendar with no DTSTART line is refused with problems.noStartDatesInCalendar.",
+    "read": [
+      "csv",
+      "ics"
+    ],
+    "refused": [
+      "timetable.xlsx",
+      "timetable.txt",
+      "timetable"
+    ]
+  },
   "googleSheetLinks": {
     "cases": [
       {
@@ -35,6 +48,21 @@
     "note": "A teacher pastes the address from their browser. The address that hands back CSV is a different one, derived so nobody has to know that. The published-sheet link is the single most likely thing to go wrong and has its own answer."
   },
   "note": "How a teacher's own list of class dates is read — typed, pasted, from a CSV, from a calendar export, or from a Google Sheet. All of it is pure input to output, so all of it is portable. See contracts/README.md; the reasoning behind the rules is in documentation/.",
+  "problems": {
+    "couldNotFetch": "The Google Sheet could not be fetched: {reason}. Nothing was read.",
+    "couldNotReadFile": "“{name}” could not be opened: {reason}",
+    "noStartDatesInCalendar": "There are no events in “{name}” — Plantoir looked for the DTSTART lines a calendar export writes and found none. Nothing was read.",
+    "note": "What a teacher is told when a file or a Google Sheet cannot be read, the same on both platforms. {name} is the file's own name; {reason} is what the system said.",
+    "sheetIsNotShared": "Google sent back a sign-in page instead of the sheet: that sheet is not shared, so Plantoir cannot read it. In the sheet, choose Share, and under General access pick “Anyone with the link”. Then try again.",
+    "unsupportedFile": "Plantoir cannot read “{name}”. It reads a .csv file with one column of dates, or a .ics calendar export."
+  },
+  "refusedForms": {
+    "inputs": [
+      "08/09/26",
+      "9/24/26"
+    ],
+    "note": "A two-digit year is a guess about the century on top of a guess about the ordering, so it is not read at all."
+  },
   "relativeDays": {
     "cases": [
       {
@@ -101,6 +129,81 @@
     ],
     "note": "The words that reach the tools literally, because the card phrasings that carry them are matched in code and never sent to the model. 'Tomorrow' arriving as the word 'tomorrow' has to be understood where it lands. The seven weekday names arrive the same way, from the eight fixed 'publish <day>'s class' phrasings, and mean the NEXT such day counting today. WHERE the word is understood is a platform matter and deliberately not pinned here: both apps now settle the word where the call is made AND understand it in the tool, by different routes. The mac settles it in AssistAgent as the call is created - which covers a date the model filled in as well as a card's word - and its runner still reads one, for MCP callers with no card. Windows settles it in AssistCardCommand.ToJsonObject at match time, because its binder would drop an argument the tool does not declare, and understands it in the tool as well for the same reason. Windows now settles it in AssistAgent as the call is created TOO, which is the mac's shape and covers the other path - a date the MODEL filled in, which no card ever touches - so on both sides the approval card, the plan twin and the act carry one settled argument rather than a word each reads against its own clock; which argument is asked of the tool's own schema, so an argument that is a day AND a time, like schedule_deploy's when, is left alone by construction. Neither may CAPTURE the day: a runner or a server that outlives a calendar day must read the clock per call, or a window left open across midnight publishes yesterday's answer and reports success. What both must agree on is which day the word names, which is what these cases are.",
     "today": "2026-09-08"
+  },
+  "rowsWithSeveralColumns": {
+    "cases": [
+      {
+        "expectDates": [
+          "2026-09-08",
+          "2026-09-10",
+          "2026-09-14"
+        ],
+        "name": "notes beside the dates, under a heading row",
+        "rows": [
+          "Class dates,Notes",
+          "2026-09-08,first day",
+          "2026-09-10,",
+          "2026-09-14,\"quiz, unit 1\""
+        ]
+      },
+      {
+        "expectDates": [
+          "2026-09-08",
+          "2026-09-10"
+        ],
+        "name": "an empty column before the dates",
+        "rows": [
+          ",2026-09-08,1",
+          ",2026-09-10,2"
+        ]
+      },
+      {
+        "expectDates": [
+          "2026-09-08",
+          "2026-09-10"
+        ],
+        "name": "a date with a comma in it",
+        "rows": [
+          "\"Sep 8, 2026\",first day",
+          "\"Sep 10, 2026\",second day"
+        ],
+        "why": "Google and Excel put quotation marks round a cell that has a comma in it: the comma inside them ends nothing."
+      },
+      {
+        "expectDates": [
+          "2026-09-08",
+          "2026-09-10"
+        ],
+        "name": "rows with nothing in any column",
+        "rows": [
+          ",,",
+          "2026-09-08,,",
+          ",,",
+          "2026-09-10,,"
+        ]
+      }
+    ],
+    "note": "A Google Sheet and a .csv file are read the same way: the first cell on each row that has anything in it is the date, and the rest of the row is ignored. Each case is read both ways, `rows` being the lines of the file, or what Google sends."
+  },
+  "sheetsNotShared": {
+    "cases": [
+      {
+        "expectNotShared": true,
+        "name": "a sign-in page",
+        "sent": "<!DOCTYPE html><html><head><title>Sign in - Google Accounts</title></head><body>Sign in to continue to Google Sheets</body></html>"
+      },
+      {
+        "expectNotShared": true,
+        "name": "a page with something before its html",
+        "sent": "\n  <!-- served -->\n<HTML lang=\"en\"><HEAD></HEAD></HTML>"
+      },
+      {
+        "expectNotShared": false,
+        "name": "the sheet",
+        "sent": "Class dates\n2026-09-08\n"
+      }
+    ],
+    "note": "A sheet that has not been shared does not fail to arrive: Google sends its sign-in page. What was sent is a web page, in any letter case, when it starts with <!doctype html or <html, or has <html or <head in its first 400 characters, blank space at the start aside; the teacher is then told problems.sheetIsNotShared, whatever status the answer came with, and nothing is read as a date."
   },
   "slashOrdering": {
     "cases": [

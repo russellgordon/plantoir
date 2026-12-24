@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Plantoir.Core.Models;
 
@@ -201,12 +202,65 @@ public static class SectionScheduleSource
     /// <summary>Where a Google Sheet's dates came from, when the teacher does not say.</summary>
     public const string GoogleSheetSource = "a Google Sheet";
 
-    /// <summary>What a Google Sheet holds, as Google gives it: one date to a line.</summary>
-    public static ScheduleOutcome ReadGoogleSheet(string csv, ColumnOrdering? ordering = null, ClassNoun noun = ClassNoun.Class)
+    // What a teacher is told when a file or a sheet cannot be read:
+    // schedule-rules.json → problems and files, held to them by
+    // ScheduleRulesContractTests (#1177).
+    public const string FileCaption = "A .csv file with one column of dates, or a .ics calendar export.";
+    public const string SheetIsNotShared =
+        "Google sent back a sign-in page instead of the sheet: that sheet is not shared, so Plantoir cannot read it. "
+        + "In the sheet, choose Share, and under General access pick “Anyone with the link”. Then try again.";
+
+    public static string CouldNotFetch(string reason) =>
+        $"The Google Sheet could not be fetched: {reason}. Nothing was read.";
+    public static string CouldNotReadFile(string name, string reason) => $"“{name}” could not be opened: {reason}";
+    public static string UnsupportedFile(string name) =>
+        $"Plantoir cannot read “{name}”. It reads a .csv file with one column of dates, or a .ics calendar export.";
+    public static string NoStartDatesInCalendar(string name) =>
+        $"There are no events in “{name}” — Plantoir looked for the DTSTART lines a calendar export writes and found none. Nothing was read.";
+
+    /// <summary>The endings of the files that are read, which are all the picker offers.</summary>
+    public static IReadOnlyList<string> FileEndings { get; } = Array.AsReadOnly(new[] { ".csv", ".ics" });
+
+    /// <summary>
+    /// What a Google Sheet holds, as Google gives it: a table, whose dates are
+    /// the first filled cell of each row, as in a .csv file. A sheet that is
+    /// not shared does not fail to arrive: Google sends its sign-in page, which
+    /// is said and never read as dates (#1177).
+    /// </summary>
+    public static ScheduleOutcome ReadGoogleSheet(string sent, ColumnOrdering? ordering = null, ClassNoun noun = ClassNoun.Class)
     {
-        var lines = csv.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-        return Read(lines, "that Google Sheet", GoogleSheetSource, ordering, noun);
+        if (LooksLikeAWebPage(sent)) throw new AssistRefusal(SheetIsNotShared);
+        return Read(ColumnFromCsv(sent), "that Google Sheet", GoogleSheetSource, ordering, noun);
     }
+
+    /// <summary>Whether what was sent is a web page, not the table asked for (<c>sheetsNotShared</c>; the mac's <c>looksLikeHTML</c>).</summary>
+    public static bool LooksLikeAWebPage(string sent)
+    {
+        string start = sent.Trim();
+        if (start.Length > 400) start = start[..400];
+        return start.StartsWith("<!doctype html", StringComparison.OrdinalIgnoreCase)
+            || start.Contains("<html", StringComparison.OrdinalIgnoreCase)
+            || start.Contains("<head", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The text of a file or of a sheet: UTF-8, or what its first bytes say it is, or else Latin-1, as on the mac.</summary>
+    public static string DecodedText(byte[] bytes)
+    {
+        try
+        {
+            using var reader = new StreamReader(new MemoryStream(bytes),
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true), detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+        catch (DecoderFallbackException)
+        {
+            return Encoding.Latin1.GetString(bytes);
+        }
+    }
+
+    /// <summary>One column of a comma-separated table: the first filled cell of each row.</summary>
+    private static List<string> ColumnFromCsv(string text) =>
+        text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None).Select(FirstFieldInCSVRow).ToList();
 
     /// <param name="noun">The course's noun, for the one refusal that names classes (#1027): the Class Dates
     /// dialog passes the course's; everything the model reads keeps the default.</param>
@@ -332,9 +386,7 @@ public static class SectionScheduleSource
 
         if (offenders.Count > 0)
         {
-            string subject = offenders.Count == 1 ? "isn’t a date" : "aren’t dates";
-            throw new AssistRefusal(
-                $"{string.Join(", ", offenders)} {subject} Plantoir can read, so nothing was taken from {place}.");
+            throw new AssistRefusal(AssistWording.ClassDatesHalfRead(offenders, place, noun));
         }
 
         if (dates.Count == 0)
@@ -432,9 +484,11 @@ public static class SectionScheduleSource
                 }
             }
 
-            // Year at back (DD/MM/YYYY or MM/DD/YYYY)
-            int year = p3 < 100 ? (p3 >= 50 ? 1900 + p3 : 2000 + p3) : p3;
-            return new ParsedEntry.NumbersInEitherOrder(p1, p2, year, trimmed);
+            // Year at back (DD/MM/YYYY or MM/DD/YYYY). A two-digit year is a
+            // guess about the century on top of a guess about the ordering, so
+            // it is not read (schedule-rules.json → refusedForms).
+            if (p3 < 1000) return new ParsedEntry.Unreadable(trimmed);
+            return new ParsedEntry.NumbersInEitherOrder(p1, p2, p3, trimmed);
         }
 
         return new ParsedEntry.Unreadable(written);
@@ -498,32 +552,20 @@ public static class SectionScheduleSource
     {
         string name = Path.GetFileName(filePath);
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
-        if (ext != ".csv" && ext != ".ics" && ext != ".txt")
-        {
-            throw new AssistRefusal($"“{name}” isn’t a file Plantoir can read a timetable from. A comma-separated file (.csv) or an iCalendar export (.ics) from your calendar app always works.");
-        }
+        if (!FileEndings.Contains(ext)) throw new AssistRefusal(UnsupportedFile(name));
 
         string text;
         try
         {
-            text = File.ReadAllText(filePath);
+            text = DecodedText(File.ReadAllBytes(filePath));
         }
         catch (Exception ex)
         {
-            throw new AssistRefusal($"Could not read {name}: {ex.Message}");
+            throw new AssistRefusal(CouldNotReadFile(name, ex.Message));
         }
 
-        if (ext == ".ics" || text.Contains("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase))
-        {
-            var column = ColumnFromCalendarExport(text, name);
-            return Read(column, name, name, ordering, noun);
-        }
-        else
-        {
-            var lines = text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-            var column = lines.Select(FirstFieldInCSVRow).ToList();
-            return Read(column, name, name, ordering, noun);
-        }
+        var column = ext == ".ics" ? ColumnFromCalendarExport(text, name) : ColumnFromCsv(text);
+        return Read(column, name, name, ordering, noun);
     }
 
     /// <summary>
@@ -543,7 +585,7 @@ public static class SectionScheduleSource
         }
         if (result.Count == 0)
         {
-            throw new AssistRefusal($"No start dates were found in {place}.");
+            throw new AssistRefusal(NoStartDatesInCalendar(place));
         }
         return result;
     }
@@ -588,17 +630,28 @@ public static class SectionScheduleSource
     }
 
     /// <summary>
-    /// The first field on a comma-separated row that has anything in it.
+    /// The first field on a comma-separated row that has anything in it, with
+    /// any quotation marks taken off. A comma inside them ends nothing.
     /// </summary>
     public static string FirstFieldInCSVRow(string row)
     {
-        if (string.IsNullOrWhiteSpace(row)) return "";
-        var parts = row.Split(',');
-        foreach (var part in parts)
+        var field = new StringBuilder();
+        bool insideQuotes = false;
+        foreach (char c in row)
         {
-            string trimmed = part.Trim().Trim('"', '\'');
-            if (!string.IsNullOrEmpty(trimmed)) return trimmed;
+            if (c == '"')
+            {
+                insideQuotes = !insideQuotes;
+                continue;
+            }
+            if (c == ',' && !insideQuotes)
+            {
+                if (field.ToString().Trim() is { Length: > 0 } filled) return filled;
+                field.Clear();
+                continue;
+            }
+            field.Append(c);
         }
-        return "";
+        return field.ToString().Trim();
     }
 }
