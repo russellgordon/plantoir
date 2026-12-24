@@ -4607,24 +4607,25 @@ class _HoldingTheCourseDatingLock:
     second rename threw away the first's date while both said "written":
     100 of 300 trials in a stand-in (2026-11-13). Held, the second sees the
     first's write and declines, and its next build dates the page again. A
-    platform without fcntl (Windows) or a lock file that cannot be opened
-    goes ahead unlocked, which is how it behaved before #835."""
+    lock file that cannot be opened goes ahead unlocked, which is how it
+    behaved before #835.
+
+    Windows has no fcntl; there the same file is locked with LockFileEx,
+    which waits until the other build lets go, as flock does (#868: 48 to 66
+    of about 360 dates were lost there without it, 2026-12-24). Not
+    msvcrt.locking, which looks once a second and gives up after ten."""
 
     def __init__(self, page: Path):
         self.page = page
         self.handle = None
 
     def __enter__(self):
-        try:
-            import fcntl
-        except ImportError:
-            return self
         where = _the_course_dating_lock(self.page)
         if where is None:
             return self
         try:
             self.handle = open(where, "a")
-            fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX)
+            _lock_this_file(self.handle.fileno())
         except OSError:
             if self.handle is not None:
                 self.handle.close()
@@ -4633,9 +4634,55 @@ class _HoldingTheCourseDatingLock:
 
     def __exit__(self, *exc):
         if self.handle is not None:
+            try:
+                _unlock_this_file(self.handle.fileno())
+            except OSError:
+                pass  # closing the file gives the lock back too
             self.handle.close()
             self.handle = None
         return False
+
+
+if os.name == "nt":
+    def _call_windows_on_the_first_byte(name: str, file_number: int, *arguments) -> None:
+        """LockFileEx or UnlockFileEx on the file's first byte (a byte past
+        the end may be locked, so the file stays empty). OSError when refused."""
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        class Overlapped(ctypes.Structure):
+            # All zero: the place locked is the start of the file.
+            _fields_ = [("Internal", ctypes.c_size_t), ("InternalHigh", ctypes.c_size_t),
+                        ("Offset", wintypes.DWORD), ("OffsetHigh", wintypes.DWORD),
+                        ("hEvent", wintypes.HANDLE)]
+
+        call = getattr(ctypes.WinDLL("kernel32", use_last_error=True), name)
+        call.argtypes = ([wintypes.HANDLE] + [wintypes.DWORD] * (len(arguments) + 3)
+                         + [ctypes.POINTER(Overlapped)])
+        call.restype = wintypes.BOOL
+        handle = msvcrt.get_osfhandle(file_number)
+        if not call(handle, *arguments, 0, 1, 0, ctypes.byref(Overlapped())):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def _lock_this_file(file_number: int) -> None:
+        """Waits until no other process holds the file, then holds it."""
+        exclusively = 0x2  # LOCKFILE_EXCLUSIVE_LOCK, and no "fail at once"
+        _call_windows_on_the_first_byte("LockFileEx", file_number, exclusively)
+
+    def _unlock_this_file(file_number: int) -> None:
+        # Asked for by name: Windows lets a closed file's lock go only when it
+        # gets round to it, and the other build is waiting.
+        _call_windows_on_the_first_byte("UnlockFileEx", file_number)
+else:
+    def _lock_this_file(file_number: int) -> None:
+        """Waits until no other process holds the file, then holds it."""
+        import fcntl
+        fcntl.flock(file_number, fcntl.LOCK_EX)
+
+    def _unlock_this_file(file_number: int) -> None:
+        import fcntl
+        fcntl.flock(file_number, fcntl.LOCK_UN)
 
 
 def _replace_the_page_safely(source: Path, original: str, rewritten: str,

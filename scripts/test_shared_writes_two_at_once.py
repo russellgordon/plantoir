@@ -23,14 +23,13 @@ may write must survive two writers:
     and declines (its next build dates the page again).
 
 The real functions from build_site.py, two processes at a time. Pure stdlib,
-no Docker, no network. The lock needs fcntl, so F3's trials skip where there
-is none (Windows, which builds natively and owes its own, #835's windows
-issue). Listed in verify.sh's step 0. Run with:
+no Docker, no network. The lock is flock, and LockFileEx on Windows (#868).
+Listed in verify.sh's step 0. Run with:
 
     python3 scripts/test_shared_writes_two_at_once.py
 
-`--measure-dates` runs only F3's trial, lock or no lock, and prints one line,
-`DATES-LOST <n> of <m>`.
+`--measure-dates` runs only F3's trial and prints one line, `DATES-LOST <n> of
+<m>`: 0 with the lock.
 """
 
 import json
@@ -47,12 +46,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_site  # noqa: E402
-
-try:
-    import fcntl  # noqa: F401
-    HAS_FCNTL = True
-except ImportError:
-    HAS_FCNTL = False
 
 CONFIG_TRIALS = 5
 CONFIG_WRITES = 200
@@ -261,8 +254,7 @@ def dates_said_and_lost(page: Path, trials: int) -> tuple:
 
 def measure_the_dates() -> None:
     """Prints one line, `DATES-LOST <n> of <m>`: of the m dates said to be
-    written in DATING_TRIALS trials, the n that were not on the page. It is
-    how a platform without the lock is measured (#868 on Windows)."""
+    written in DATING_TRIALS trials, the n that were not on the page (#868)."""
     root = Path(tempfile.mkdtemp(prefix="plantoir-two-daters-"))
     try:
         page = a_course(root) / "Shared Page.md"
@@ -272,7 +264,6 @@ def measure_the_dates() -> None:
     print(f"DATES-LOST {lost} of {said}", flush=True)
 
 
-@unittest.skipUnless(HAS_FCNTL, "the course's dating lock needs fcntl (Windows owes its own)")
 class TwoSectionsDatingOnePageLoseNothing(unittest.TestCase):
 
     def setUp(self):

@@ -4592,14 +4592,17 @@ and its rename were two steps, so both could see the page unchanged and the
 second rename threw away the first's date while both said "written" (100 of
 300 in the measurer's stand-in; 266 to 281 of 300 in the test's, which starts
 the two on a barrier). The look and the rename now run under one exclusive
-`fcntl.flock` for the course (`_HoldingTheCourseDatingLock`), on
+lock for the course: `fcntl.flock`, or `LockFileEx` on Windows, which waits the
+same way (`_HoldingTheCourseDatingLock`), on
 `.merged_output/.dating.lock`, the course's built-website folder, never among
 the teacher's files; with no built-website folder yet, a file in the temporary
 folder named for the course's path (both builds of a working folder run in its
 one builder, so they share it). Held, the second build sees the first's write
 and declines, and its next build dates the page again: a "changed after the
 build began" rebuild once, which already happens inside one app. 0 lost with
-the lock. Windows has no `fcntl`: there it goes ahead unlocked, as before.
+the lock. Windows had none until #868, and lost 48 to 66 of about 360 dates in
+three runs of `--measure-dates` in a VM (2026-12-24). Rejected there:
+`msvcrt.locking`, which looks once a second and gives up after ten.
 One lock for the course rather than one per page: it is held for the length
 of one read and one rename, so serialising two different pages costs nothing
 a teacher could notice, and there is one file to look for. Rejected: a lock
