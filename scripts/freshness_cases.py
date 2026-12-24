@@ -102,6 +102,10 @@ def _apply(course: Path, change: dict) -> None:
         _write(path, "restored from a backup\n")
         a_year_ago = time.time_ns() - 365 * 24 * 3600 * 1_000_000_000
         os.utime(path, ns=(a_year_ago, a_year_ago))
+    elif what == "denyListing":
+        # #870: a folder nobody can list. Done before the build starts, or
+        # the folder's own change time already asks for a build.
+        path.chmod(0)
     else:
         raise ValueError(f"no such change in the contract: {what}")
 

@@ -159,6 +159,10 @@ final class ReuseTheLastBuildTests: XCTestCase {
         case "createKeepingAnOldTime":
             try write("restored from a backup\n", to: url)
             try setModificationDate(Date(timeIntervalSinceNow: -365 * 24 * 3600), of: url)
+        case "denyListing":
+            // #870: a folder nobody can list. Done before the build starts,
+            // or the folder's own change time already asks for a build.
+            try fileManager.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
         default:
             XCTFail("no such change in the contract: \(what)")
         }
@@ -327,6 +331,47 @@ final class ReuseTheLastBuildTests: XCTestCase {
         for reason in BuildFreshness.RebuildReason.allCases {
             XCTAssertNotNil(reasons[reason.rawValue], reason.rawValue)
         }
+    }
+
+    // MARK: - A folder that cannot be listed (#870)
+
+    /// The app's answer and the scheduled shell's for a course with `folder`
+    /// closed to everyone before the build started.
+    private func answersWithAFolderClosed(
+        _ folder: String
+    ) throws -> (app: BuildFreshness.RebuildReason?, scheduled: (built: Bool, marker: String)) {
+        try XCTSkipIf(geteuid() == 0, "root can list every folder")
+        let rule: [String: Any] = try ReuseTheLastBuildTests.rule()
+        let theCourse: [String] = try XCTUnwrap(rule["theCourse"] as? [String])
+        let change: [String: Any] = ["when": "beforeTheBuildStarted", "do": "denyListing", "path": folder]
+        let built: (workingFolder: URL, course: Course) = try build(
+            ["name": "a folder that cannot be listed", "changes": [change]], theCourse: theCourse
+        )
+        let closedFolder: URL = built.course.directoryURL.appendingPathComponent(folder)
+        defer {
+            // Opened again, or the scratch folder could not be removed.
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closedFolder.path)
+        }
+        XCTAssertThrowsError(try FileManager.default.contentsOfDirectory(atPath: closedFolder.path))
+        let answer: BuildFreshness.RebuildReason? = BuildFreshness.whyRebuild(course: built.course, sectionNumber: 1)
+        return (answer, try scheduledRun(in: built.workingFolder))
+    }
+
+    /// What is in it is unknown, so the last build is never trusted. MUST
+    /// FAIL with the folder passed over, in either reader.
+    func testAFolderThatCannotBeListedCountsAsChanged() throws {
+        let answers = try answersWithAFolderClosed("notes")
+        XCTAssertEqual(answers.app, .pages)
+        XCTAssertTrue(answers.scheduled.built)
+        XCTAssertEqual(answers.scheduled.marker, "pages")
+    }
+
+    /// No build reads a hidden folder, so one that cannot be listed must not
+    /// make every deploy build.
+    func testAHiddenFolderThatCannotBeListedIsPassedOver() throws {
+        let answers = try answersWithAFolderClosed("notes/.trash")
+        XCTAssertNil(answers.app)
+        XCTAssertFalse(answers.scheduled.built)
     }
 
     // MARK: - The scheduled deploy's own shell

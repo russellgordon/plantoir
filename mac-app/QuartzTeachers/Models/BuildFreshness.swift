@@ -320,6 +320,11 @@ enum BuildFreshness {
     /// hidden flag (a Windows file's hidden attribute on a shared drive
     /// arrives as that flag), while the launchers and the scheduled shell
     /// read such a page.
+    ///
+    /// A folder that cannot be LISTED counts as changed (#870): what is in it
+    /// is unknown, and building is the safe direction. The answer is then
+    /// `Date.distantFuture`, later than any build. A folder that is not there
+    /// is not one: its parent's own time shows that it went.
     static func newestChangeDate(course: Course) -> Date? {
         return newestChangeDate(courseFolder: course.directoryURL)
     }
@@ -337,10 +342,18 @@ enum BuildFreshness {
         let courseFolder: URL = URL(
             fileURLWithPath: courseDirectory.resolvingSymlinksInPath().path, isDirectory: true
         )
+        var metAFolderItCannotList: Bool = false
         guard let enumerator = fileManager.enumerator(
             at: courseFolder,
             includingPropertiesForKeys: keys,
-            options: []
+            options: [],
+            errorHandler: { (_: URL, error: any Error) -> Bool in
+                if isAboutSomethingThatIsNotThere(error) {
+                    return true
+                }
+                metAFolderItCannotList = true
+                return false
+            }
         ) else {
             return nil
         }
@@ -373,7 +386,18 @@ enum BuildFreshness {
                 newestDate = date
             }
         }
+        if metAFolderItCannotList {
+            return Date.distantFuture
+        }
         return newestDate
+    }
+
+    /// True for the error of reading a file or folder that has gone.
+    nonisolated private static func isAboutSomethingThatIsNotThere(_ error: any Error) -> Bool {
+        guard let cocoaError = error as? CocoaError else {
+            return false
+        }
+        return cocoaError.code == .fileReadNoSuchFile || cocoaError.code == .fileNoSuchFile
     }
 
     /// The later of an entry's modification time and its change time.

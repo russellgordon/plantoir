@@ -2857,10 +2857,17 @@ see the reason for.
   (`something_in_the_course_is_newer` gives `os.walk` an `onerror`;
   `AFolderNobodyCanListCountsAsChanged` in
   `scripts/test_build_freshness_reuse.py`), except that a folder which is
-  not THERE is passed over: its parent's time shows it went. Still passing
-  one over: `deploy.sh`'s `find` (`pages_or_clock_ask_for_a_build`) and the
-  Mac app's `newestChangeDate`. Reach is low:
-  the teacher's own course and a denied ACL. A junction whose TARGET is gone
+  not THERE is passed over: its parent's time shows it went. The Mac's three
+  readers do the same since #870: `deploy.sh`
+  (`pages_or_clock_ask_for_a_build`) and the scheduled deploy's shell
+  (`ScheduledDeploy.oneShotCommand`) build when their `find` FAILS, which is
+  the only way `find` says it passed a folder over, and
+  `BuildFreshness.newestChangeDate` gives the enumerator an error handler and
+  answers `Date.distantFuture`. A hidden folder that cannot be listed is not
+  one, and neither is a course folder that is not there
+  (`ReuseTheLastBuildTests.testAFolderThatCannotBeListedCountsAsChanged`,
+  `DeploySHAsksTheSameQuestion.test_a_folder_that_cannot_be_listed_is_a_change`).
+  Reach is low: the teacher's own course and a denied ACL. A junction whose TARGET is gone
   is not such a folder: it is an entry with its own times, read like any
   other, and is not walked (`ADanglingJunctionInsideTheCourseIsNotAFolderThatCannotBeListed`;
   the fixes review measured it making every Deploy build before), as

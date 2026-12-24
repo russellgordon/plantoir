@@ -310,6 +310,36 @@ class DeploySHAsksTheSameQuestion(unittest.TestCase):
                 else:
                     self.assertEqual(answer, because)
 
+    def _answer_for_a_folder_closed_before_the_build(self, folder: str) -> str:
+        case = {
+            "name": "a folder that cannot be listed, closed before the build",
+            "changes": [{"when": "beforeTheBuildStarted", "do": "denyListing", "path": folder}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            course, section = freshness_cases.build(
+                Path(tmp), case, CONTRACT["theCourse"], THIS_TOOLCHAIN, ANOTHER_TOOLCHAIN, PREVIEW_PAGE)
+            try:
+                return self._ask(course, section, pages_only=False)
+            finally:
+                (course / folder).chmod(0o755)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can list every folder")
+    def test_a_folder_that_cannot_be_listed_is_a_change(self):
+        """#870: `find` passes it over, so what is in it read as built."""
+        self.assertEqual(self._answer_for_a_folder_closed_before_the_build("notes"), "pages")
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can list every folder")
+    def test_a_hidden_folder_that_cannot_be_listed_is_not_one(self):
+        """No build reads a hidden folder, so it must not build every time."""
+        self.assertEqual(self._answer_for_a_folder_closed_before_the_build("notes/.trash"), "none")
+
+    def test_a_course_folder_that_is_not_there_is_not_one(self):
+        """As the shared Python answers: a missing course asks for nothing."""
+        with tempfile.TemporaryDirectory() as tmp:
+            course, section = freshness_cases.build(
+                Path(tmp), CONTRACT["cases"][0], CONTRACT["theCourse"], THIS_TOOLCHAIN, ANOTHER_TOOLCHAIN, PREVIEW_PAGE)
+            self.assertEqual(self._ask(course.with_name("gone"), section, pages_only=True), "none")
+
     def test_it_leaves_nothing_behind(self):
         """The `now` file it compares with is removed again, by its own path."""
         with tempfile.TemporaryDirectory() as tmp:
