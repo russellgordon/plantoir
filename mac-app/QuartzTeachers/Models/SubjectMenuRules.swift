@@ -260,6 +260,14 @@ nonisolated enum SubjectMenuRules {
 
     // MARK: - Functions
 
+    /// Whether Get Ready for the Start of the Year… and the list of hidden
+    /// pages wait: for a deploy of the course, and for a change moving parts
+    /// of it (`Situation.folderRenameUnderWay`). The menu bar's items and the
+    /// band's Review… (#991) all ask this.
+    static func startOfYearGroupWaits(deploying: Bool, folderRenameUnderWay: Bool) -> Bool {
+        return deploying || folderRenameUnderWay
+    }
+
     /// The items that can be used in `situation`.
     static func enabledItems(_ situation: Situation) -> Set<Item> {
         var enabled: Set<Item> = []
@@ -386,7 +394,9 @@ nonisolated enum SubjectMenuRules {
             // The start-of-the-year group waits for a deploy and for a
             // Rename Folder of the course (#1067); each item's refusal at
             // the click stays as the backstop.
-            if isLive && !situation.deploying && !situation.folderRenameUnderWay {
+            if isLive && !SubjectMenuRules.startOfYearGroupWaits(
+                deploying: situation.deploying, folderRenameUnderWay: situation.folderRenameUnderWay
+            ) {
                 enabled.insert(.getReadyForTheStartOfTheYear)
                 if situation.hasLinksOffer {
                     enabled.insert(.publishPagesLinksLeadTo)

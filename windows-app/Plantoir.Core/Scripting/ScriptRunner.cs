@@ -1076,8 +1076,8 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         var read = BuildMachineLines.Record(line);
         if (read.Problems is { } problems)
         {
-            // #734: mid-build, before Quartz (the #153 timing), so the alert
-            // keeps the moment the folder-problem dialog had. Raised for the
+            // #734: mid-build, before Quartz (the #153 timing), so the line
+            // in the band shows while the build still runs (#991). Raised for the
             // whole app too, so the sidebar and a view whose own runner this
             // is not (a deploy that outlived its view, the in-app assistant's
             // build) read the record again.
@@ -1090,6 +1090,9 @@ public sealed class ScriptRunner : INotifyPropertyChanged
         {
             LinksChecklistMarker = offered;
             Notify(nameof(LinksChecklistMarker));
+            // #991: the band on every window showing the section reads the offer
+            // again, whichever run in this app built it.
+            Plantoir.Core.Models.SectionProblems.NoteLinksMarker(offered);
             return;
         }
         if (read.Finding is not { } finding) return;

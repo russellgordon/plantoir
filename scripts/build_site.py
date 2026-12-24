@@ -3530,18 +3530,14 @@ def _links_checklist_offer(content_root: Path, section_number: int,
        the earliest visible class reaching it (date, then title) — except a
        page a class links DIRECTLY in the way the build's own date pass reads
        links, which the build has already dated (`datedByTheBuild`).
-    3. `notReachedByAClass`: every other hidden non-class page a visible page,
-       or an offered page, links to — closed transitively, stopping at class
-       pages — dated as the first class of the year.
-    4. `class`: every hidden class page such a link lands on. Never walked
-       through, never dated, never ticked by default.
+    3. `notReachedByAClass`: every other hidden non-class page — dated as the
+       first class of the year.
+    4. `class`: every hidden class page. Never dated, never ticked by default.
     5. A page in the published-pages record keeps its date; a folder index or
        Key Links is never dated.
-    6. `dependsOn` (#385): for a non-class row no VISIBLE page links, the
-       offered non-class rows that do link it — nearest to a visible page
-       first (fewest offered pages between), then by place, never truncated.
-       The apps publish such a row only with one of them, and list it under
-       the first. A class row is never a parent and never depends on one.
+    6. Only a page that a page students can SEE links is offered, in any group
+       (#991): one that only hidden pages link is left out, so `dependsOn`
+       is always empty.
     Ticked by default: every non-class row, except one that a HIDDEN class
     links directly while no visible class does (director's ruling on Q1 and
     plan-review finding 5): that page is the later class's material and
@@ -3652,45 +3648,30 @@ def _links_checklist_offer(content_root: Path, section_number: int,
                     continue
                 step_two_claim.setdefault(second, class_page)
 
-    from_a_class = []
+    # Every hidden page a page students can see links (#991): these and no
+    # others are offered. A page only another hidden page links is no dead
+    # link for a student; it joins the list once the page linking it shows.
+    linked_from_a_visible_page = set()
     for page in text_by_page:
-        if not hidden[page] or is_class[page]:
+        if hidden[page]:
             continue
-        if page in direct_claim or page in step_two_claim:
-            from_a_class.append(page)
-    from_a_class_set = set(from_a_class)
-
-    # 3: every other hidden page a visible or offered page links to, closed
-    # transitively; 4: the hidden classes those links land on.
-    not_reached = []
-    not_reached_set = set()
-    class_rows = []
-    class_rows_set = set()
-    queue = []
-    for page in sorted(text_by_page, key=lambda each: each.relative_to(content_root).as_posix()):
-        if not hidden[page]:
-            queue.append(page)
-    for page in from_a_class:
-        queue.append(page)
-    walked = set()
-    while queue:
-        page = queue.pop(0)
-        if page in walked:
-            continue
-        walked.add(page)
         for landed in links_of(page):
-            if not hidden[landed]:
-                continue
-            if is_class[landed]:
-                if landed not in class_rows_set:
-                    class_rows_set.add(landed)
-                    class_rows.append(landed)
-                continue
-            if landed in from_a_class_set or landed in not_reached_set:
-                continue
-            not_reached_set.add(landed)
-            not_reached.append(landed)
-            queue.append(landed)
+            if hidden[landed]:
+                linked_from_a_visible_page.add(landed)
+
+    # 2: used by a class; 3: every other one; 4: the hidden classes.
+    from_a_class = []
+    not_reached = []
+    class_rows = []
+    for page in text_by_page:
+        if page not in linked_from_a_visible_page:
+            continue
+        if is_class[page]:
+            class_rows.append(page)
+        elif page in direct_claim or page in step_two_claim:
+            from_a_class.append(page)
+        else:
+            not_reached.append(page)
 
     # Which classes link each page directly — for "first used in" and the
     # ticking rule.
@@ -3704,7 +3685,7 @@ def _links_checklist_offer(content_root: Path, section_number: int,
             first_hidden_class_linking.setdefault(landed, class_page)
 
     # Who links each offered page, visible pages first.
-    offered = from_a_class_set | not_reached_set | class_rows_set
+    offered = linked_from_a_visible_page
     linked_from = {}
     for page in sorted(text_by_page, key=lambda each: (hidden[each], _place_in_the_course(each, content_root))):
         if hidden[page] and page not in offered:
@@ -3712,44 +3693,6 @@ def _links_checklist_offer(content_root: Path, section_number: int,
         for landed in links_of(page):
             if landed in offered:
                 linked_from.setdefault(landed, []).append(_place_in_the_course(page, content_root))
-
-    # #385: which offered pages students could reach ONLY through another
-    # offered page. A page no visible page links is published only with a
-    # row that links it. A class row is never a parent (the walk never goes
-    # through a class) and never depends on one (a class is a row of its own).
-    def place_of(page: Path) -> str:
-        return _place_in_the_course(page, content_root)
-
-    has_a_visible_linker = set()
-    offered_linkers = {}
-    for page in sorted(text_by_page, key=place_of):
-        for landed in links_of(page):
-            if landed not in offered or is_class[landed]:
-                continue
-            if not hidden[page]:
-                has_a_visible_linker.add(landed)
-            elif page in offered and not is_class[page]:
-                offered_linkers.setdefault(landed, []).append(page)
-    nearness = {}
-    frontier = []
-    for page in sorted(offered, key=place_of):
-        if not is_class[page] and page in has_a_visible_linker:
-            nearness[page] = 0
-            frontier.append(page)
-    while frontier:
-        page = frontier.pop(0)
-        for landed in links_of(page):
-            if landed in offered and not is_class[landed] and landed not in nearness:
-                nearness[landed] = nearness[page] + 1
-                frontier.append(landed)
-    depends_on = {}
-    for page in offered:
-        if is_class[page] or page in has_a_visible_linker:
-            depends_on[page] = []
-            continue
-        parents = sorted(offered_linkers.get(page, []),
-                         key=lambda each: (nearness.get(each, 1 << 30), place_of(each)))
-        depends_on[page] = [place_of(each) for each in parents]
 
     # The first class of the year, the way `_find_first_class_created` finds
     # it: the first-class pattern if it is dated, else the earliest class.
@@ -3777,7 +3720,7 @@ def _links_checklist_offer(content_root: Path, section_number: int,
         entry = {"place": place, "title": title_of(page), "group": group, "ticked": True,
                  "step": None, "claimedBy": None, "date": None, "why": None,
                  "firstUsedIn": None, "linkedFrom": (linked_from.get(page) or [])[:10],
-                 "dependsOn": depends_on.get(page, [])}
+                 "dependsOn": []}
         if group == "class":
             entry["ticked"] = False
             entry["why"] = "classNeverDated"
@@ -3856,7 +3799,7 @@ def _offer_the_links_checklist(content_root: Path, course_dir: Path, course_code
     — so a dead link fixed in Obsidian stops being offered — and prints one
     marker line the app matches to the build it watched. A course kept for
     reference (or one whose settings cannot say) gets no offer: last year's
-    course is frozen, and the finding's alert stays exactly as it was.
+    course is frozen, and the finding is a row on the Problems tab alone.
     Never fails a build: the offer is a convenience on top of a finding that
     has already been announced.
     """

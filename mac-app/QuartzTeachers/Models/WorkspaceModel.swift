@@ -2807,6 +2807,19 @@ class WorkspaceModel {
         return isRenamingAFolder(courseCode) || isBeingRestored(courseCode) || isRenamingItsUnitWord(courseCode)
     }
 
+    /// Whether Get Ready and the list of hidden pages have to wait for this
+    /// course (`SubjectMenuRules.startOfYearGroupWaits`): the menu bar's item
+    /// and the band's Review… (#991) are greyed by this one answer.
+    func startOfYearGroupWaits(_ courseCode: String) -> Bool {
+        guard let workspacePath = workspaceURL?.path else {
+            return false
+        }
+        return SubjectMenuRules.startOfYearGroupWaits(
+            deploying: CourseActivity.coursePublishIsRunning(folderPath: workspacePath, courseCode: courseCode),
+            folderRenameUnderWay: longChangeIsUnderWay(courseCode) || isBeingUndone(courseCode)
+        )
+    }
+
     /// Whether a Rename Unit Word of this course is under way, in any window
     /// (#899 u7-19c, Round 19 number 1): what a Rename folder greys is greyed
     /// meanwhile.

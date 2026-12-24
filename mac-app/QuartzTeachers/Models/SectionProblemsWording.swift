@@ -1,6 +1,7 @@
 import Foundation
 
-/// Every sentence the Problems tab, its marker and its alert say (#717).
+/// Every sentence the Problems tab, its marker and its line in the band at
+/// the top of the section's page say (#717, #991).
 ///
 /// Retyped from `contracts/shared-rules.json` → `sectionProblems.words` and
 /// `sectionProblems.kinds` (each kind's label) and pinned against them key
@@ -43,26 +44,19 @@ nonisolated enum SectionProblemsWording {
 
     static let fixedInTheSource: String = "Fixed in the source — preview or deploy this section to update it."
 
-    // MARK: - The alert
+    // MARK: - The band
 
-    static func alertTitleOne(course: String, section: String) -> String {
-        return "A new problem in \(course) Section \(section)"
+    static func bandOne(course: String, section: String) -> String {
+        return "A new problem in \(course) Section \(section)."
     }
 
-    static func alertTitleSeveral(count: String, course: String, section: String) -> String {
-        return "\(count) new problems in \(course) Section \(section)"
-    }
-
-    static let alertMessage: String =
-        "Show opens this section’s Problems tab, which names the page of each problem and what to change."
-
-    static let alertAlsoGoneOne: String = "One problem found before is gone."
-
-    static func alertAlsoGoneSeveral(count: String) -> String {
-        return "\(count) problems found before are gone."
+    static func bandSeveral(count: String, course: String, section: String) -> String {
+        return "\(count) new problems in \(course) Section \(section)."
     }
 
     static let show: String = "Show"
+
+    static let dismiss: String = "Dismiss"
 
     // MARK: - The marker
 
@@ -132,27 +126,14 @@ nonisolated enum SectionProblemsWording {
         return wholeSection
     }
 
-    /// The alert's title for a record's new problems.
-    static func alertTitle(newCount: Int, course: String, section: Int) -> String {
+    /// The band's line for this many new problems, or nil for none.
+    static func bandLine(newCount: Int, course: String, section: Int) -> String? {
+        if newCount < 1 {
+            return nil
+        }
         if newCount == 1 {
-            return alertTitleOne(course: course, section: String(section))
+            return bandOne(course: course, section: String(section))
         }
-        return alertTitleSeveral(count: String(newCount), course: course, section: String(section))
-    }
-
-    /// The alert's message: the new problem's own sentence when there is one,
-    /// where to find them, and how many went.
-    static func alertMessage(newRows: [SectionProblemRow], goneCount: Int) -> String {
-        var paragraphs: [String] = []
-        if newRows.count == 1 && !newRows[0].sentence.isEmpty {
-            paragraphs.append(newRows[0].sentence)
-        }
-        paragraphs.append(alertMessage)
-        if goneCount == 1 {
-            paragraphs.append(alertAlsoGoneOne)
-        } else if goneCount > 1 {
-            paragraphs.append(alertAlsoGoneSeveral(count: String(goneCount)))
-        }
-        return paragraphs.joined(separator: "\n\n")
+        return bandSeveral(count: String(newCount), course: course, section: String(section))
     }
 }

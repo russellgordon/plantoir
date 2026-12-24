@@ -66,7 +66,7 @@ internal static class MenuBar
 }
 
 /// <summary>
-/// #488 through the real window: the Course, Section and Help menus REACH
+/// #488 through the real window: the Course and Section menus REACH
 /// what their context-menu and toolbar twins reach — each item opens its own
 /// dialog, which is then cancelled, so nothing is changed or scheduled.
 /// </summary>
@@ -74,7 +74,7 @@ internal static class MenuBar
 public class MenuBarReachUiTests
 {
     [UiFact]
-    public void CourseSectionAndHelpItemsOpenWhatTheirOtherRoutesOpen()
+    public void CourseAndSectionItemsOpenWhatTheirOtherRoutesOpen()
     {
         using var app = new DrivenApp(CourseFixtures.WriteBoth);
 
@@ -97,14 +97,6 @@ public class MenuBarReachUiTests
         Assert.Equal("Schedule a deploy", schedule.Name);
         // #547: the battery line is RENDERED, as its own text under the opening.
         Assert.Contains(Plantoir.Core.Assist.ScheduledDeploy.OnBatterySleepsSooner, DrivenApp.TextsUnder(schedule));
-        MenuBar.CloseDialog(app);
-
-        // Help ▸ Publishing and Deploying…, in the contract's words.
-        var wording = EndToEnd.Contract("assist-wording.json")["wording"]!;
-        EndToEnd.PressMenuBarItem(app, "Help", "helpPublishingAndDeploying");
-        var explained = MenuBar.Dialog(app, "Help > Publishing and Deploying…");
-        Assert.Equal(wording["publishingAndDeployingTitle"]!.ToString(), explained.Name);
-        Assert.Contains(wording["publishingAndDeployingExplained"]!.ToString(), DrivenApp.TextsUnder(explained));
         MenuBar.CloseDialog(app);
     }
 }

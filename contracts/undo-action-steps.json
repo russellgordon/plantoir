@@ -1674,6 +1674,24 @@
       "recomputes" : [
 
       ]
+    },
+    {
+      "action" : "dismissHiddenPagesLine",
+      "files" : [
+        {
+          "after" : "{\n  \"answeredAt\" : \"2026-09-08T11:00:00Z\",\n  \"leftUnticked\" : [\n\n  ],\n  \"offered\" : [\n    \"section1\\/All Classes\\/Unit 1, Day 2\"\n  ],\n  \"version\" : 1\n}",
+          "before" : null,
+          "path" : "courses/ICS3U/.publish_state/section1.links-checklist-answered.json"
+        }
+      ],
+      "madeBy" : "sheet",
+      "name" : "dismissHiddenPagesLine",
+      "ops" : [
+        "writeFile"
+      ],
+      "recomputes" : [
+
+      ]
     }
   ]
 }

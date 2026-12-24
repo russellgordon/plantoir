@@ -1117,37 +1117,12 @@ struct SidebarView: View {
     /// course's newest change may be wrong, so the sheet says a preview is
     /// needed first rather than showing it (plan review, finding 15).
     func openTheLinksChecklist(course: Course, sectionNumber: Int) {
-        guard let workspaceURL = workspace.workspaceURL,
-              let read = LinksChecklistOffer.read(courseDirectory: course.directoryURL, section: sectionNumber) else {
+        guard let workspaceURL = workspace.workspaceURL else {
             return
         }
-        let answered: LinksChecklistAnswered? = LinksChecklistAnswered.read(
-            courseDirectory: course.directoryURL, section: sectionNumber
+        linksChecklistFromTheMenu = LinksChecklistSheetModel.opened(
+            .fromTheMenu, course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL
         )
-        var problem: String? = nil
-        if CourseActivity.courseIsRenamingAFolder(folderPath: workspaceURL.path, courseCode: course.code) {
-            problem = CourseActivity.folderRenameIsUnderWay(course: course.displayCode)
-        } else if CourseActivity.coursePublishIsRunning(folderPath: workspaceURL.path, courseCode: course.code) {
-            problem = LinksChecklistWording.deployUnderWay(course: course.displayCode)
-        } else if !LinksChecklistGate.isFresh(
-            writtenAt: read.writtenAt, newestContentChange: BuildFreshness.newestContentDate(course: course)
-        ) {
-            problem = LinksChecklistWording.needsAPreviewFirst(
-                course: course.displayCode, section: String(sectionNumber)
-            )
-        }
-        let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
-            course: course, sectionNumber: sectionNumber, workspaceURL: workspaceURL,
-            offer: read.offer, answered: answered, occasion: .fromTheMenu, problem: problem
-        )
-        if problem == nil && !model.rows.isEmpty {
-            ActivityTrail.note(
-                .linksChecklistOffered,
-                LinksChecklistPublisher.offeredLine(model: model),
-                course: course.code, section: sectionNumber
-            )
-        }
-        linksChecklistFromTheMenu = model
     }
 
     /// Why a section's start-of-year group (Get Ready for the Start of the

@@ -230,7 +230,7 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
         }
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
-            offer: laid.offer, answered: nil, occasion: .afterAPreview
+            offer: laid.offer, answered: nil, occasion: .fromTheBand
         )
         for row in model.rows {
             model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)
@@ -285,7 +285,7 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
         }
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
-            offer: laid.offer, answered: nil, occasion: .afterAPreview
+            offer: laid.offer, answered: nil, occasion: .fromTheBand
         )
         for row in model.rows {
             model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)
@@ -325,7 +325,7 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
         try FileManager.default.createDirectory(at: laid.undoList, withIntermediateDirectories: true)
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
-            offer: laid.offer, answered: nil, occasion: .afterAPreview
+            offer: laid.offer, answered: nil, occasion: .fromTheBand
         )
         for row in model.rows {
             model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)
@@ -374,7 +374,7 @@ final class LinksChecklistSafetyCopyTests: XCTestCase {
         }
         let model: LinksChecklistSheetModel = LinksChecklistSheetModel(
             course: laid.made.course, sectionNumber: 1, workspaceURL: laid.made.root,
-            offer: laid.offer, answered: nil, occasion: .afterAPreview
+            offer: laid.offer, answered: nil, occasion: .fromTheBand
         )
         for row in model.rows {
             model.binding(for: row).wrappedValue = laid.ticked.contains(row.place)

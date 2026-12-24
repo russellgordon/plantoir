@@ -31,7 +31,7 @@ public static partial class AssistWording
     /// <c>AssistWorkspace.AppendingFindings</c> for when.
     /// </summary>
     public static string LinksIntoHiddenPagesWillBeOffered(string course, string section) =>
-        $"Some links on pages students can see lead to pages that are still hidden. Plantoir will offer to publish them when you next open {course} Section {section}.";
+        $"Some links on pages students can see lead to pages that are still hidden. A line on {course} Section {section}'s page offers to publish them.";
 
     public const string AddedTheNextPage = "Added the next class page.";
     public const string AddedTheNextPageForAMeeting = "Added the next meeting page.";

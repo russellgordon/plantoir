@@ -11,7 +11,7 @@ namespace Plantoir.Core.Models;
 /// What a teacher has ANSWERED about each section's problems, and which
 /// changes are already on the trail — one small file per working folder,
 /// <c>%LOCALAPPDATA%\Plantoir\problems-acknowledged\&lt;folder id&gt;.json</c>
-/// (<c>sectionProblems.alert</c>; #717 plan review, HIGH 2). The mac keeps the
+/// (<c>sectionProblems.band</c>; #717 plan review, HIGH 2). The mac keeps the
 /// same shape under its Application Support, so the two are easy to compare,
 /// though nothing shares the file.
 /// </summary>
@@ -21,11 +21,12 @@ namespace Plantoir.Core.Models;
 /// and the unit suite keep their own — unlike the record, which is where the
 /// launchers built (<see cref="BuildOutputLocation.WhereTheLaunchersBuild"/>).</para>
 ///
-/// <para>Per section key <c>"&lt;course lowercased&gt;/&lt;section&gt;"</c>: two
-/// lists, <c>answered</c> and <c>noted</c>, each the last
-/// <see cref="Kept"/> keys (<c>alert.acknowledgedKept</c>), oldest dropped
-/// first. Written whole and atomically; a file that cannot be written costs
-/// at most one alert raised again.</para>
+/// <para>Per section key <c>"&lt;course lowercased&gt;/&lt;section&gt;"</c>: <c>answered</c>
+/// and <c>noted</c>, each the last <see cref="Kept"/> keys
+/// (<c>band.acknowledgedKept</c>), oldest dropped first; and <c>seen</c> (#991),
+/// the ids of the rows an answer covered, never longer than the record it
+/// was read with. Written whole and atomically; a file that cannot be written costs
+/// at most one line shown again.</para>
 /// </remarks>
 public sealed class ProblemsAcknowledgements
 {
@@ -34,6 +35,7 @@ public sealed class ProblemsAcknowledgements
 
     private readonly Dictionary<string, List<string>> _answered = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _noted = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _seen = new(StringComparer.Ordinal);
 
     /// <summary>Every read-modify-write of any working folder's file, in this process.</summary>
     internal static readonly object Gate = new();
@@ -62,6 +64,7 @@ public sealed class ProblemsAcknowledgements
                 if (value is not JsonObject entry) continue;
                 read._answered[name] = SectionProblemsRecord.Texts(entry["answered"]).ToList();
                 read._noted[name] = SectionProblemsRecord.Texts(entry["noted"]).ToList();
+                read._seen[name] = SectionProblemsRecord.Texts(entry["seen"]).ToList();
             }
         }
         catch (Exception) { }
@@ -75,6 +78,15 @@ public sealed class ProblemsAcknowledgements
     public IReadOnlySet<string> Noted(string courseCode, int sectionNumber) =>
         _noted.TryGetValue(SectionKeyFor(courseCode, sectionNumber), out var list)
             ? list.ToHashSet(StringComparer.Ordinal) : new HashSet<string>();
+
+    /// <summary>The ids of the rows an answer has covered (#991).</summary>
+    public IReadOnlySet<string> Seen(string courseCode, int sectionNumber) =>
+        _seen.TryGetValue(SectionKeyFor(courseCode, sectionNumber), out var list)
+            ? list.ToHashSet(StringComparer.Ordinal) : new HashSet<string>();
+
+    /// <summary>Replaces what the answers cover for a section, whole.</summary>
+    public void RememberSeen(IEnumerable<string> rowIds, string courseCode, int sectionNumber) =>
+        _seen[SectionKeyFor(courseCode, sectionNumber)] = rowIds.OrderBy(id => id, StringComparer.Ordinal).ToList();
 
     public void RememberAnswered(string alertKey, string courseCode, int sectionNumber) =>
         Remember(_answered, alertKey, courseCode, sectionNumber);
@@ -103,11 +115,12 @@ public sealed class ProblemsAcknowledgements
         try
         {
             var sections = new JsonObject();
-            foreach (string name in _answered.Keys.Union(_noted.Keys).OrderBy(n => n, StringComparer.Ordinal))
+            foreach (string name in _answered.Keys.Union(_noted.Keys).Union(_seen.Keys).OrderBy(n => n, StringComparer.Ordinal))
                 sections[name] = new JsonObject
                 {
                     ["answered"] = new JsonArray((_answered.TryGetValue(name, out var a) ? a : new List<string>()).Select(k => (JsonNode)k).ToArray()),
                     ["noted"] = new JsonArray((_noted.TryGetValue(name, out var n) ? n : new List<string>()).Select(k => (JsonNode)k).ToArray()),
+                    ["seen"] = new JsonArray((_seen.TryGetValue(name, out var s) ? s : new List<string>()).Select(k => (JsonNode)k).ToArray()),
                 };
             var root = new JsonObject { ["sections"] = sections, ["version"] = 1 };
             string path = PathFor(workingFolder);

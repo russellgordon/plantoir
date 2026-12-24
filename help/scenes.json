@@ -28,18 +28,6 @@
    "windows": null,
    "raw": false
   },
-  "publish-and-deploy-1": {
-   "page": "publish-and-deploy",
-   "shows": "The Publishing and Deploying\u2026 dialog from the Help menu",
-   "labels": [
-    "Help \u25b8 Publishing and Deploying\u2026"
-   ],
-   "expectText": [],
-   "awaiting_capture": true,
-   "setup": "",
-   "windows": null,
-   "raw": false
-  },
   "example-course-1": {
    "page": "example-course",
    "shows": "The New to this? box at the top of New Course or Club",

@@ -132,7 +132,7 @@ public sealed class SectionRunsTests : IDisposable
                 underWayWhenAnnounced = SectionDeployRun.UnderWay(run, _folder, "EXC2O", 1);
         };
         run.EndPublish();
-        run.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+        run.NoteEnded(Array.Empty<SiteHealthFinding>());
         Assert.True(build.Done && publish.Done);
         Assert.Equal(0, run.ClaimsHeld);
         Assert.False(underWayWhenAnnounced, "Deploy was still unavailable when the ending was announced");
@@ -143,12 +143,12 @@ public sealed class SectionRunsTests : IDisposable
     public void WhatTheDeployLeftIsTakenOnce()
     {
         var run = SectionRuns.Deploy(_folder, "EXC2O", 1);
-        var marker = new LinksChecklistMarker("EXC2O", 1, "build-1", 3);
-        run.NoteEnded(Array.Empty<SiteHealthFinding>(), marker);
+        var findings = new[] { new SiteHealthFinding("mediaFolderMissing", "", "", true, "EXC2O", 1) };
+        run.NoteEnded(findings);
         var taken = run.TakeEnding();
         Assert.NotNull(taken);
         Assert.Equal(1, taken!.Number);
-        Assert.Equal(marker, taken.LinksMarker);
+        Assert.Same(findings, taken.Findings);
         Assert.Null(run.TakeEnding());
     }
 
@@ -159,12 +159,12 @@ public sealed class SectionRunsTests : IDisposable
         var run = SectionRuns.Deploy(_folder, "EXC2O", 1);
         run.Runner.SetStateForTests(false, DeployStart);
         Assert.False(run.IsShown(run.EndingToHideOnAppearing()), "nothing has ever ended");
-        run.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+        run.NoteEnded(Array.Empty<SiteHealthFinding>());
         Assert.True(run.IsShown(run.EndingToHideOnAppearing()), "the first view after the ending shows it");
         run.NoteEndingShown();
         Assert.True(run.IsShown(null), "the view that showed it goes on showing it");
         Assert.False(run.IsShown(run.EndingToHideOnAppearing()), "a view appearing after it was shown");
-        run.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+        run.NoteEnded(Array.Empty<SiteHealthFinding>());
         Assert.True(run.IsShown(run.EndingToHideOnAppearing()), "a NEW ending is shown");
     }
 
@@ -174,7 +174,7 @@ public sealed class SectionRunsTests : IDisposable
     {
         var run = SectionRuns.Deploy(_folder, "EXC2O", 1);
         run.Runner.SetStateForTests(false, DeployStart);
-        run.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+        run.NoteEnded(Array.Empty<SiteHealthFinding>());
         Assert.True(run.IsShown(null));
         Assert.False(run.IsShown(null, previewStartedAt: DeployStart.AddMinutes(1)), "this view's own later preview");
         Assert.True(run.IsShown(null, previewStartedAt: DeployStart.AddMinutes(-1)), "an earlier preview");
@@ -280,19 +280,19 @@ public sealed class SectionRunsTests : IDisposable
                 record = CourseActivity.BeginPublish(startedFolder, "EXC2O", startedSection);
                 break;
             case "finishedWhileAway":
-                started?.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+                started?.NoteEnded(Array.Empty<SiteHealthFinding>());
                 break;
             case "watchedToTheEndThenPreviewed":
-                started?.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+                started?.NoteEnded(Array.Empty<SiteHealthFinding>());
                 started?.NoteEndingShown();
                 started?.NotePreviewStarted(DeployStart.AddMinutes(1));
                 break;
             case "watchedToTheEnd":
-                started?.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+                started?.NoteEnded(Array.Empty<SiteHealthFinding>());
                 started?.NoteEndingShown();
                 break;
             case "finishedWhileAwayThenPreviewedFromAnotherWindow":
-                started?.NoteEnded(Array.Empty<SiteHealthFinding>(), null);
+                started?.NoteEnded(Array.Empty<SiteHealthFinding>());
                 started?.NotePreviewStarted(DeployStart.AddMinutes(1));
                 break;
             default: Assert.Fail($"{label}: a then this test does not know"); break;

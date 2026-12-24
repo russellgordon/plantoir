@@ -3789,13 +3789,10 @@ the log-scrape is a workaround for a constraint not every platform shares.
 The same rule covers the one finding that now has a checklist behind it. A
 scheduled deploy whose build finds links into hidden pages publishes AS IS —
 nothing the teacher did not choose goes up (Russell's decision 3) — and the
-links checklist is offered the next time the section window appears or
-becomes key, from the offer file the build left
-(`shared-rules.json` → `linksChecklist.offeredWhen.afterAnUnwatchedPublish`).
-The folder-problem record the window reads on appearing keeps the finding; the
-window takes it out of the alert only when the checklist will really be shown
-(an offer on disk, fresh, holding a page not yet answered). Mechanics:
-[05 → The links checklist (#379)](05-build-pipeline.md#the-links-checklist-379).
+band at the top of the section's page says so the next time the section is
+shown or its window becomes key, from the offer file the build left
+(`shared-rules.json` → `linksChecklist.offeredWhen`). Only a press of Review…
+opens the list (#991). The finding itself is a row on the Problems tab.
 
 ### Classes dated after the next class: asked before the deploy, never at half six (#475)
 

@@ -196,4 +196,27 @@ final class MenuVoiceTests: XCTestCase {
         )
         return try XCTUnwrap(object["wording"] as? [String: String])
     }
+
+    // MARK: - Help ▸ Publishing and Deploying
+
+    /// The item opens Help's page about the two words and shows no alert
+    /// (#991, HIG D14); its name has no dots, since it asks for nothing more.
+    func testPublishingAndDeployingOpensItsHelpPage() throws {
+        let root: URL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let source: String = try String(
+            contentsOf: root.appendingPathComponent("mac-app/QuartzTeachers/App/ProblemReportCommands.swift"), encoding: .utf8
+        )
+        let start: Range<String.Index> = try XCTUnwrap(source.range(of: "struct PublishingAndDeployingCommand: View {"))
+        let end: Range<String.Index> = try XCTUnwrap(source.range(of: "\n}\n", range: start.upperBound..<source.endIndex))
+        let command: String = String(source[start.lowerBound..<end.lowerBound])
+        XCTAssertFalse(command.contains("NSAlert"), command)
+        XCTAssertTrue(command.contains("PlantoirHelpPage.open(anchor: PublishingAndDeployingCommand.helpPage)"), command)
+        XCTAssertTrue(command.contains("Button(AssistWording.publishingAndDeployingTitle)"), command)
+        XCTAssertEqual(AssistWording.publishingAndDeployingTitle, "Publishing and Deploying")
+
+        let outline: String = try String(contentsOf: root.appendingPathComponent("help/outline.json"), encoding: .utf8)
+        XCTAssertTrue(outline.contains("\"anchor\": \"\(PublishingAndDeployingCommand.helpPage)\""), "Help has no such page")
+    }
 }

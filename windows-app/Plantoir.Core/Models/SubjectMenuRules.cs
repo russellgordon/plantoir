@@ -163,6 +163,15 @@ public static class SubjectMenuRules
     }
 
     /// <summary>
+    /// Whether Get Ready for the Start of the Year… and Publish Pages That
+    /// Links Lead To… wait: ONE rule, asked by the menu bar and by Review… on
+    /// the section's page (<see cref="CourseActivity.TheHiddenPagesListWaits"/>,
+    /// #991, <c>linksChecklist.offeredWhen.onDemand</c>), so two ways to one
+    /// list cannot disagree. The mac's <c>startOfYearGroupWaits</c>.
+    /// </summary>
+    public static bool StartOfYearGroupWaits(Situation situation) => situation.Deploying || situation.FolderRenameUnderWay;
+
+    /// <summary>
     /// #949 E2b (the mac's u7-12b): <paramref name="situation"/> with an Undo
     /// or Redo of this copy folded in. While any part of the course is
     /// undone its course items wait (Rename, Add Section, Keep a Copy, Back
@@ -275,7 +284,7 @@ public static class SubjectMenuRules
             }
             // Get Ready and the links checklist wait for a deploy
             // and for a Rename folder of the course (#1067).
-            if (isLive && !situation.Deploying && !situation.FolderRenameUnderWay)
+            if (isLive && !StartOfYearGroupWaits(situation))
             {
                 enabled.Add(Item.GetReadyForTheStartOfTheYear);
                 if (situation.HasLinksOffer) enabled.Add(Item.PublishPagesLinksLeadTo);

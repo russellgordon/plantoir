@@ -109,9 +109,36 @@ public static class SectionProblemsRules
     /// <summary><c>sectionMarker</c>: THIS section's own record has a row, in either state.</summary>
     public static bool HasMarker(SectionProblemsRecord? record) => record is { Rows.Count: > 0 };
 
-    /// <summary><c>alert</c>: the record found something new, and its alert has not been answered.</summary>
-    public static bool AlertIsDue(SectionProblemsRecord record, IReadOnlySet<string> answered) =>
-        record.HasNewProblems && !answered.Contains(record.AlertKey);
+    /// <summary>
+    /// <c>sectionProblems.band</c> (#991): the problems nobody has answered, by
+    /// id, in the record's order. An answered record has none. Otherwise a row
+    /// counts until an answer covered it (<paramref name="seen"/>), whichever
+    /// build found it, and a row this build found new counts whatever was
+    /// answered before. The mac's <c>unansweredIDs</c>.
+    /// </summary>
+    public static IReadOnlyList<string> UnansweredIds(SectionProblemsRecord record, IReadOnlySet<string> answered, IReadOnlySet<string> seen)
+    {
+        var waiting = new List<string>();
+        if (answered.Contains(record.AlertKey)) return waiting;
+        foreach (var row in record.Rows)
+            if (!seen.Contains(row.Id) || record.NewIds.Contains(row.Id, StringComparer.Ordinal)) waiting.Add(row.Id);
+        return waiting;
+    }
+
+    /// <summary>
+    /// What an answer covers once <paramref name="record"/> has been read:
+    /// every row of an answered record; else what was covered before, without
+    /// the rows that have gone and the ones this build found new. The mac's
+    /// <c>seenIDs(afterReading:)</c>.
+    /// </summary>
+    public static IReadOnlySet<string> SeenIdsAfterReading(SectionProblemsRecord record, IReadOnlySet<string> answered, IReadOnlySet<string> seen)
+    {
+        bool isAnswered = answered.Contains(record.AlertKey);
+        var kept = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in record.Rows)
+            if (isAnswered || (seen.Contains(row.Id) && !record.NewIds.Contains(row.Id, StringComparer.Ordinal))) kept.Add(row.Id);
+        return kept;
+    }
 
     /// <summary>
     /// The trail's line for a record whose set changed
@@ -124,50 +151,11 @@ public static class SectionProblemsRules
         $"the {(record.CameFromADeploy ? "deploy" : "preview")} found {record.NewIds.Count} new and {record.GoneIds.Count} fewer problems "
         + $"(new: {KindsNamed(record.NewIds)}; gone: {KindsNamed(record.GoneIds)})";
 
-    /// <summary>
-    /// How long the links checklist waits for an alert that is DUE but has not
-    /// come up in this window — held by another window on the section, or
-    /// unable to get on screen. Past it the checklist is shown; an alert this
-    /// window HAS on screen is waited for as long as the teacher reads it.
-    /// </summary>
-    public static readonly TimeSpan LongestTheChecklistWaitsForAnAlertNotUp = TimeSpan.FromSeconds(10);
-
-    /// <summary>
-    /// Whether the links checklist (#379) waits, in the order a teacher sees
-    /// them: today's-class question first (#406), then the alert about new
-    /// problems, then the checklist — the mac's order, which the contract
-    /// writes as "The links checklist (#379) follows it" (<c>sectionProblems.alert.rule</c>).
-    /// It waits while either is ON SCREEN here, and while the alert is due or
-    /// asked for but not yet up — that, for at most
-    /// <see cref="LongestTheChecklistWaitsForAnAlertNotUp"/>, so no ordering of
-    /// the two can leave both waiting (#734 implementation review, finding 1:
-    /// the checklist once held a flag the alert waited on while it waited for
-    /// the alert).
-    /// </summary>
-    /// <param name="aDialogIsUpHere">The alert, or what a repair did, is on screen in this view.</param>
-    /// <param name="todaysClassQuestionIsUp">Today's-class question is on screen in this view.</param>
-    /// <param name="theAlertIsAskedForOrDue">The alert is queued here, or due (in any window).</param>
-    /// <param name="waitedSoFar">How long the checklist has waited on a due alert that is not up here.</param>
-    public static bool TheChecklistWaits(bool aDialogIsUpHere, bool todaysClassQuestionIsUp,
-                                         bool theAlertIsAskedForOrDue, TimeSpan waitedSoFar) =>
-        aDialogIsUpHere || todaysClassQuestionIsUp
-        || (theAlertIsAskedForOrDue && waitedSoFar < LongestTheChecklistWaitsForAnAlertNotUp);
-
-    /// <summary>
-    /// Whether the checklist goes up at once, in the turn that offered it:
-    /// nothing in front of it here and no alert asked for or due. Then it
-    /// must not wait even a tick (third review on #734: 1.9.0 showed it at
-    /// once, and a wait put it in a later turn where it lost its buttons'
-    /// names).
-    /// </summary>
-    public static bool TheChecklistGoesAtOnce(bool aDialogIsUpHere, bool todaysClassQuestionIsUp, bool theAlertIsAskedForOrDue) =>
-        !aDialogIsUpHere && !todaysClassQuestionIsUp && !theAlertIsAskedForOrDue;
-
-    /// <summary>The answers the alert can be given, as the trail writes them (the mac's).</summary>
-    public const string AnsweredShow = "Show", AnsweredRepair = "the repair", AnsweredNotNow = "Not Now";
+    /// <summary>The answers the band's line can be given, as the trail writes them (the mac's).</summary>
+    public const string AnsweredShow = SectionProblemsWording.Show, AnsweredDismiss = SectionProblemsWording.Dismiss;
 
     /// <summary>The answer's line, beside it.</summary>
-    public static string AnswerLine(string answer) => $"answered the alert about new problems: {answer}";
+    public static string AnswerLine(string answer) => $"answered the line about new problems: {answer}";
 
     /// <summary>Each kind among <paramref name="ids"/> once, in the order first met; "none" for none.</summary>
     public static string KindsNamed(IEnumerable<string> ids)

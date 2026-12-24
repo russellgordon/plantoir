@@ -954,25 +954,27 @@ alert (#717)"; this is what Windows built, and where it differs.
 - `SectionProblemsRules`: `State` (`rowState`: of the other sections' records
   that show the page, the LATEST decides; no row of the same KIND on the page,
   not merely no row with this id; `clearsAcrossSections`, `notAboutThePage`,
-  `siteSaidComplete` for a kind the site says), `HasMarker`, `AlertIsDue`,
+  `siteSaidComplete` for a kind the site says), `HasMarker`,
+  `UnansweredIds` and `SeenIdsAfterReading` (#991, `sectionProblems.band`),
   `TrailLine` and `AnswerLine` — the mac's words, with the `{course}/{section} · `
   front that `ActivityTrail.Note` writes on every line here.
-- `SectionProblemsWording`: the 19 `words` as constants named by key, the 16
+- `SectionProblemsWording`: the 17 `words` as constants named by key, the 16
   kinds' labels and scopes, and a one-pass `Fill` (a brace inside a course name
-  or a TeX error is never read as a placeholder). Close and Not Now are
-  `SiteHealthRepair.CloseTitle`'s.
+  or a TeX error is never read as a placeholder).
 - `ProblemsAcknowledgements`: `%LOCALAPPDATA%\Plantoir\problems-acknowledged\<folder id>.json`
   (under `AppDataRoot`, so `--state-dir` and the unit suite keep their own),
-  `answered` and `noted` per `"<course lowercased>/<section>"`, 20 each, written
-  atomically; the mac's JSON shape.
+  `answered` and `noted` per `"<course lowercased>/<section>"`, 20 each, and
+  `seen` (the rows an answer covered, #991), written atomically; the mac's JSON shape.
 - `SectionProblems` (static, keyed by `SectionKey`): the records READ, the tab
   each section shows and the rows unticked (session only). `ReloadAsync` reads on
   a worker and keeps on the caller's thread; a file whose size and time have not
   moved is not parsed again, so an activation costs a stat per section; it raises
   `Changed(folder, course)` only when something moved. The "problems changed"
   line is written there, once per alert key (remembered in `noted`, so a
-  relaunch does not write it again). `ClaimTheAlert` lets one view in the app
-  hold a section's alert, so two windows on one section raise it once.
+  relaunch does not write it again). It also keeps, while the
+  app is open, how many hidden pages each section's band counts and which of
+  the band's lines Narrator has been told (#991): the page is made again at
+  every selection, and must start from the line it had.
 
 **Where the records are read from: one builds-root rule, not a Problems-only
 exception.** Under `--state-dir` the app's builds root moves and the launchers'
@@ -1094,57 +1096,43 @@ Website tab paid the half second; now it does not (the section opened in
 after its click. Not virtualised further: 300 problems is far past any record
 seen, and the cost is paid once per record.
 
-**The alert.** ONE `ContentDialog` (`FolderProblemsDialog.NewProblems`): the
-title counts the new problems, the message is the new problem's own sentence
-when there is one, then `alertMessage`, then how many went; Show (the default:
-selects Problems), the repair as the second button when a NEW row has one, Not
-Now. No check box (#731). Raised when `AlertIsDue` holds and nothing else of
-this view's is up (today's-class question, the links checklist, a health
-dialog) — it stays due in the store, so `ShowDialogSafelyAsync`, the outcome
-dialog, today's-class question and the checklist each ask again as they close;
-one that could not get on screen asks again two seconds later. An answer is
-written only when the teacher gave one — but **a dialog that outlives its VIEW is
-still the teacher's answer**: the view is rebuilt under an open dialog whenever
-the courses reload (`ShowDetailForSelection` on `Courses`), the `ContentDialog`
-stays on the window, and the first version dropped the answer as "the view went
-away", so the next view raised the same alert again (found by the full UI run,
-2026-11-11, `ProblemsTabUiTests.OpeningOntoAnUnansweredRecordRaisesTheAlert_AndAnAnsweredOneDoesNot`).
-Only a dialog the WINDOW took down as it closed (`LetGoAsTheWindowCloses`)
-leaves it due. The answers file is read ONCE per working folder, on the worker
-that reads the records, and kept in memory (`SectionProblems`): the interface
-thread — which the waiting checklist asks every 300 ms — never reads the disk
-for it, and an answer the file could not keep still holds until the app
-closes. Every change is written through; a relaunch reads the file. **Only
-this app writes the file**, and the cache is never re-read: `Write` puts the
-whole in-memory copy back, so a second process writing it (a second copy of
-Plantoir on the same folder, say) would have its answers overwritten by the
-next write here and not seen here until a relaunch — at worst one alert raised
-again, never one lost for good, since both copies remember their own.
-
-**The links checklist FOLLOWS the alert** — the mac's order, which the contract
-writes as "The links checklist (#379) follows it": today's-class question,
-then the alert, then the checklist (`SectionProblemsRules.TheChecklistWaits`).
-It reads the record first (the marker came before the checklist's, but the
-read is asynchronous) and waits while the alert is on screen here (as long as
-the teacher reads it) or due but not up here (at most ten seconds: held by
-another window, or unable to get on screen). **The first version could
-deadlock** (implementation review, finding 1): the checklist set the flag the
-alert waits behind BEFORE its wait, so opening a section onto a record with a
-link into a hidden page and a waiting checklist — the ordinary way in after a
-scheduled, MCP or terminal build — showed neither. Now one flag guards
-re-entry and another, set only as the checklist goes on screen, is what the
-alert waits behind; the bound makes any future ordering fail open. **With
-nothing in front of it and no alert due — read from memory — it goes up in the
-SAME turn that offered it**, as in 1.9.0 (`TheChecklistGoesAtOnce`): the
-second version always took at least one turn (a hop to a worker, the alert
-queued, a 300 ms tick), which put it beside the window's activation work, and
-`LinksChecklistUiTests` then failed 1–2 runs in 3 against 3 of 3 on `dev`
-(third review) — the dialog went up with its buttons unnamed, because
-`LinksChecklistDialog.TagButtons` ran once, on `Opened`, before the template's
-buttons were in the tree. It now tries again after layout and logs when it
-cannot. A view rebuilt while the checklist waits hands the offer to the
-section's next view (`ChecklistsWaiting`).
-`ProblemsTabUiTests.TheAlertComesFirstAndTheLinksChecklistFollowsIt`.
+**The band (#991, the mac's `SectionFindingsBand`).** Nothing a build, a deploy,
+the assistant or an opened section finds opens a dialog. Two lines stand under
+the section page's InfoBars and above its tabs (`SectionDetailView.xaml`,
+`NewProblemsLine` and `HiddenPagesLine`): new problems nobody has answered, with
+Show and Dismiss; and links to hidden pages, with Review… and Dismiss. They wear
+the InfoBar's colours and icons but are not InfoBars: an InfoBar holds one action
+button beside its message, and it speaks again each time a page is made, where
+these are said once (`SectionProblems.IsNewToNarrator`, a UI Automation
+notification).
+- **Problems.** `SectionProblems.UnansweredCount`, from memory: a row counts until
+  an answer covered it (`seen`), so the line stays when the next build finds the
+  same problems. The answers file is read ONCE per working folder, on the worker
+  that reads the records, and kept in memory; every change is written through.
+  Only this app writes it, and the cache is never re-read: a second copy of
+  Plantoir on the folder has its answers overwritten by the next write here, at
+  worst one line shown again.
+- **Hidden pages.** `LinksChecklistShowing.BandCount`: the whole offer, while it
+  holds a page not answered. Read by `ReadTheHiddenPages` when the section shows,
+  the window is activated, a run ends, the list closes, and after an Undo or Redo;
+  and by each window when any run prints the marker
+  (`SectionProblems.LinksMarkerArrived`). Never while drawing.
+- **Review…** (`HiddenPagesReview_Click`) is the page's only way to the list, and is
+  greyed by the menu item's own rule (`SubjectMenuRules.StartOfYearGroupWaits`,
+  through `CourseActivity.TheHiddenPagesListWaits`). Not Now answers nothing.
+  Both ask `CourseActivity.IsBeingDeployed`: this app's own deploys, or a `publish`
+  lease of the course on disk. The assistant deploys in `plantoir-mcp`, another
+  process, and `AssistWorkspace.Deploy` holds that lease beside its build lease; a
+  build alone greys neither. A lease raises no event, so Review… is asked again when
+  the window is activated, when the page is redrawn, and when the assistant's window
+  starts or ends a turn. A deploy an OUTSIDE assistant starts or ends while the
+  window stays in front shows at the next of those; a press meanwhile is answered
+  by `linksChecklist.wording.deployUnderWay`.
+- **Two buttons read Dismiss.** Narrator's name for each is that word and its line
+  (`SectionProblemsWording.DismissNamed`).
+- **Dismiss** on that line is one Undo step, `dismissHiddenPagesLine`; its Undo and
+  Redo show the section's page, as every step that names a section does here.
+- The dialog left is what a repair did (`FolderProblemsDialog.RepairOutcome`).
 
 **The record and its writer.** Windows refuses `os.replace` (and .NET's
 overwriting move) while ANY other handle has the file open — measured on this
@@ -1192,7 +1180,7 @@ deleted or renamed stays as its build named it until the section's next build
 (the record is the last build's; the row has no link to follow); a build that is
 now stale is read the same way, which is what the intro says ("What the last
 preview or deploy … found"); two windows on one section share the tab and the
-ticks (the store's), and the alert is raised in one (`ClaimTheAlert`).
+ticks (the store's), and the band's lines (an answer raises `Changed`).
 
 **The trail.** "problems changed" (`ActivityTrail.Event.ProblemsChanged`): the
 change line once per alert key, from the store, and the answer line
@@ -3563,13 +3551,11 @@ launchers would build under the state folder — it would have stopped the
 tests exercising the real path the ruling asked for, and node and npm resolve
 caches from the same variable.
 
-**A fixture with a folder problem now meets an alert (#734).** A preview of a
+**A fixture with a folder problem now meets a line, not a dialog (#734, #991).** A preview of a
 course missing its `Media` folder or its front page, or with a page whose
-settings cannot be read, writes the section's Problems record and raises the
-alert about new problems mid-build. `DrivenApp.WaitAnsweringDialogs` answers it
-with its Close button (Not Now, which is recorded as the answer) like any other
-ordinary dialog, and takes `except:` a title it must leave for the test to
-read (`ProblemsTabUiTests`). A test that SEEDS a record writes it where the
+settings cannot be read, writes the section's Problems record and shows
+the band's line mid-build (`newProblemsLine`, `ProblemsTabUiTests`). No dialog has
+to be answered for it. A test that SEEDS a record writes it where the
 launchers would, under `RealBuildsRoot`, which `Dispose` deletes. And a
 collapsed `SelectorBar`'s items are still in the tree, off screen: ask
 `IsOffscreen`, not presence (`ProblemsTabUiTests.Showing`).
@@ -6662,12 +6648,10 @@ again.)
 
 ## The links checklist on Windows (#392, #399, #405)
 
-**Since #734 it FOLLOWS the alert about new problems** (`sectionProblems.alert`):
-`PresentTheLinksChecklistAsync` reads the section's Problems record first and
-waits while that alert is due or up, as it already waited behind today's-class
-question (#406). The #333 finding is no longer held for it: no dialog shows
-findings any more, and the checklist was always decided by its own marker here.
-See "A section's Problems tab, its marker and its alert (#734)".
+**Nothing opens it by itself since #991.** A build that finds links to hidden
+pages leaves a line in the band at the top of the section's page; Review… there,
+or the section menu's item, opens the list. See "The band" under "A section's
+Problems tab, its marker and its alert (#734)".
 
 The mac's sheet (documentation/09-mac-app.md → "The links checklist (#379)") is,
 on this side, split in two, and only the first half is built.
@@ -6676,7 +6660,8 @@ on this side, split in two, and only the first half is built.
 `Plantoir.Core/Assist/LinksChecklist.cs` (offer reader, the pure gate, the
 answered file, the record release), `LinksChecklistWording.cs`, and
 `AssistWorkspace.LinksChecklist.cs` (`OpenLinksChecklist`, `PublishAndRemember`,
-`PlanThePress`, `NotNow`, the trail lines; `PublishLinksChecklist` is gone since
+`PlanThePress`, `NotNow` (the trail line only, #991),
+`DismissTheHiddenPagesLine`, the trail lines; `PublishLinksChecklist` is gone since
 #899 W7b2-8, where a press became one step). Runners:
 `LinksChecklistGateContractTests` (followingARow 10, comingWithAClass 12),
 `LinksChecklistPublishContractTests` (publishCases 15, through the sheet model),
@@ -8558,7 +8543,7 @@ when they land.
 | Section | Since #990 (grouping A, drawn from `subjectMenus.layout`; "Section and Classes, drawn from the contract (#990)" below): Preview / Stop Preview (Ctrl+Shift+P), and since #514 its second item Preview at Last Viewed / Preview (no key; absent while a preview runs — "Preview at Last Viewed on Windows" below), Rebuild Preview (Ctrl+Shift+B), Open in Browser · Publish Class for a Date…, Publish Pages…, Hide Pages…, Publish Pages That Links Lead To… (Undo Last Change and Undo Getting Ready for the Start of the Year… gone in #949 E10/E10b: Edit ▸ Undo is the only Undo) · Deploy… (Ctrl+Shift+D), Schedule Deploy…, Remove Scheduled Deploy (Cancel Scheduled Deploy… until #987; no ellipsis since #990) · Revise With ▸ · Open in Obsidian (Ctrl+Shift+O when a section is selected), Show in File Explorer, Open in Terminal · Remove Section (no ellipsis since #990) |
 | Classes | Since #990: Add Class… (#927) · Class Dates…, Re-date Classes…, Make Room for Classes… · Roll Over to a New Year… (#954), Get Ready for the Start of the Year… |
 | View | Back (Alt+Left), Forward (Alt+Right) · Reload Page (Ctrl+R) |
-| Help | Plantoir Help (F1, since #491) · Publishing and Deploying… · Report a Problem… · About Plantoir |
+| Help | Plantoir Help (F1, since #491) · Publishing and Deploying (Help's page, in the browser, since #991) · Report a Problem… · About Plantoir |
 
 **One table, in code** (`Plantoir/MainWindow.Menus.cs`): every item is built
 by one `Add(…)` that carries its contract item (`SubjectMenuRules.Item`), its
@@ -9008,7 +8993,8 @@ contract's `subjectMenus` case leaves the item out for exactly this row.
 `SubjectMenusContractTests` and `OpenRecentContractTests` (unit, every run).
 Through the real window, `[UiFact]`s (2026-10-15, this PC, all passing):
 `MenuBarReachUiTests` (Course ▸ Add Section… and Copy a Page…, Section ▸
-Schedule Deploy…, Help ▸ Publishing and Deploying… in the contract's words);
+Schedule Deploy…; Help ▸ Publishing and Deploying is
+`PlantoirHelpUiTests.PublishingAndDeployingOpensHelpsPage` since #991);
 `MenuGreysUnderADialogUiTests` (every Course and Section item greyed with a
 dialog up; Ctrl+Shift+D's control arrives with no dialog and the deploy
 refuses — its folder does not exist — and the same key under that refusal
@@ -18396,9 +18382,9 @@ The bullets above. Correction to W7a's "For W7b": the planners read through the 
 
 The links checklist's Publish wrote the kept record plainly (`LaterClassesKept.Keep`) until W7b2-8, below, planned it into the press's own step with `LaterClassesKept.PlanInto`; `Keep` and the writer-scan entry for `LaterClassesKept.cs` are gone.
 
-### What Windows has built: W7b2-8, the links checklist's Publish and Not Now as one step each (#899, #949)
+### What Windows has built: W7b2-8, the links checklist's Publish as one step (#899, #949)
 
-**W7b2-8: the links checklist's press.** `LinksChecklistDialog.OfferAsync` → `AssistWorkspace.PublishAndRemember(sheet)`: refuses while a deploy holds the course, saves the Section menu's copy of the course (`MenuBackup`, a fresh one each press, as the mac's pm-8; the assistant's copy until #1079, with a small named wheel beside Publish and Publish and Not Now greyed meanwhile), opens today's-undo recording, makes ONE step `NewUndoStep("answerTheLinksChecklist", …, madeBy: "sheet")`, and `PlanThePress` plans into it: the class plan's pages (`SetDraft`), the pages a ticked class brings dated by it (`SetCreated`, read through the step so a page planned twice is read as planned), the going page rows with the offer's dates, then `LinksChecklist.PlanAnswered`, then `KeepTheClassesItPublished` (`LaterClassesKept.PlanInto`, reading the classes as the step leaves them). Both records are `todaysUndoKeepsIt: false`, as they were never in today's undo. No `KeepsTheFrontPageTrue`: the mac's `AssistPublishPlanner.planWrites` names no recompute and the checklist never repoints the front page. A refusal before anything is written says the mac's sentences since W7b2-3 (below): a page that cannot be read is the unreadable-page sentence naming the course, a section page changed since it was checked is `linksChecklist.wording.pageChangedSince`, and anything else is "Nothing was changed: …". A step left part way is `wording.publishStoppedPartWay` with "the pages you ticked" (`LinksChecklistWording.PagesYouTicked`, read from `shared-rules.json` → `linksChecklist.wording.pagesYouTicked` since U4b2-9 put the words in the contract), with no Restore Section sentence after it, as the mac's sheet says none. Not Now: `NotNow` → `LinksChecklist.RecordTheAnswer(step, …)`, one step of the record; a record that cannot be written costs only the record (the checklist is offered again), as the mac's `try?`. Windows' answered-record bytes are its own (System.Text.Json, indented, members version, answeredAt, offered, leftUnticked in that order); every member holds the mac's value, named in `WindowsOwnJson`.
+**W7b2-8: the links checklist's press.** `LinksChecklistDialog.OfferAsync` → `AssistWorkspace.PublishAndRemember(sheet)`: refuses while a deploy holds the course, saves the Section menu's copy of the course (`MenuBackup`, a fresh one each press, as the mac's pm-8; the assistant's copy until #1079, with a small named wheel beside Publish and Publish and Not Now greyed meanwhile), opens today's-undo recording, makes ONE step `NewUndoStep("answerTheLinksChecklist", …, madeBy: "sheet")`, and `PlanThePress` plans into it: the class plan's pages (`SetDraft`), the pages a ticked class brings dated by it (`SetCreated`, read through the step so a page planned twice is read as planned), the going page rows with the offer's dates, then `LinksChecklist.PlanAnswered`, then `KeepTheClassesItPublished` (`LaterClassesKept.PlanInto`, reading the classes as the step leaves them). Both records are `todaysUndoKeepsIt: false`, as they were never in today's undo. No `KeepsTheFrontPageTrue`: the mac's `AssistPublishPlanner.planWrites` names no recompute and the checklist never repoints the front page. A refusal before anything is written says the mac's sentences since W7b2-3 (below): a page that cannot be read is the unreadable-page sentence naming the course, a section page changed since it was checked is `linksChecklist.wording.pageChangedSince`, and anything else is "Nothing was changed: …". A step left part way is `wording.publishStoppedPartWay` with "the pages you ticked" (`LinksChecklistWording.PagesYouTicked`, read from `shared-rules.json` → `linksChecklist.wording.pagesYouTicked` since U4b2-9 put the words in the contract), with no Restore Section sentence after it, as the mac's sheet says none. Not Now writes no answer and makes no step (#991); the band's Dismiss does: `DismissTheHiddenPagesLine` → `LinksChecklist.RecordTheAnswer(step, …)`, one step of the record under its own key `dismissHiddenPagesLine` (Edit reads Undo Dismiss, ruling 152); a record that cannot be written costs only the record (the line stays), as the mac's `try?`. Windows' answered-record bytes are its own (System.Text.Json, indented, members version, answeredAt, offered, leftUnticked in that order); every member holds the mac's value, named in `WindowsOwnJson`.
 
 ### What Windows has built: W7b2-1, Make Room for Classes as one step (#899, #949)
 

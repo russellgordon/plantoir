@@ -30,15 +30,10 @@ nonisolated struct SectionProblemsRecord: Equatable, Sendable {
     let newIDs: [String]
     let goneIDs: [String]
     let siteSaidComplete: Bool
-    /// What an answer to the alert is remembered by (`sectionProblems.alert`).
+    /// What an answer to the band's line is remembered by (`sectionProblems.band`).
     let alertKey: String
 
     // MARK: - Computed properties
-
-    /// Whether this build met a problem new since the build before it.
-    var hasNewProblems: Bool {
-        return !newIDs.isEmpty
-    }
 
     /// Whether the set changed at all — new or gone.
     var setChanged: Bool {

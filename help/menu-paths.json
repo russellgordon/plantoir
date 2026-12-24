@@ -46,8 +46,8 @@
    "windows": null
   },
   "publishingAndDeploying": {
-   "mac": "Help \u25b8 Publishing and Deploying\u2026",
-   "windows": null
+   "mac": "Help \u25b8 Publishing and Deploying",
+   "windows": "Help \u25b8 Publishing and Deploying"
   },
   "rebuildPreview": {
    "mac": "Section \u25b8 Rebuild Preview",

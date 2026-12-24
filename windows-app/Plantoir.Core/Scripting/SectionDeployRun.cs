@@ -114,7 +114,7 @@ public sealed class SectionDeployRun : INotifyPropertyChanged
     // ---- How it ended, handed over once ----------------------------------
 
     /// <summary>What the deploy left for the view that shows its ending.</summary>
-    public sealed record Ending(int Number, IReadOnlyList<SiteHealthFinding> Findings, LinksChecklistMarker? LinksMarker);
+    public sealed record Ending(int Number, IReadOnlyList<SiteHealthFinding> Findings);
 
     private Ending? _waiting;
 
@@ -133,10 +133,10 @@ public sealed class SectionDeployRun : INotifyPropertyChanged
     /// view redrawing on the announcement already sees the section free —
     /// the runner's own IsRunning=false arrives before the publish record ends.
     /// </summary>
-    public void NoteEnded(IReadOnlyList<SiteHealthFinding> findings, LinksChecklistMarker? linksMarker)
+    public void NoteEnded(IReadOnlyList<SiteHealthFinding> findings)
     {
         Endings++;
-        _waiting = new Ending(Endings, findings, linksMarker);
+        _waiting = new Ending(Endings, findings);
         Notify(nameof(Endings));
     }
 

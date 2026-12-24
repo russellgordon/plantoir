@@ -2447,8 +2447,9 @@ public sealed partial class SidebarPane : UserControl
             said = Plantoir.Core.Assist.LinksChecklistWording.Fill(Plantoir.Core.Assist.LinksChecklistWording.NeedsAPreviewFirst,
                 new Dictionary<string, string> { ["course"] = course.Code, ["section"] = section.ToString() });
         else
-            said = await LinksChecklistDialog.OfferAsync(folder, course, section, offer, "from the menu", ShowDialogSafelyAsync,
+            said = await LinksChecklistDialog.OfferAsync(folder, course, section, offer, Plantoir.Core.Assist.LinksChecklistShowing.FromTheMenu, ShowDialogSafelyAsync,
                                                          () => TheFolderMovedUnderThisConfirmation(folder));
+        SectionProblems.ReloadTheHiddenPages(folder, course, section);   // #991: the list closed; Publish answered the band's line
         if (said is null) return;
         // folder-check: not needed — an OK that tells what already happened, and acts on nothing.
         await ShowDialogSafelyAsync(new ContentDialog

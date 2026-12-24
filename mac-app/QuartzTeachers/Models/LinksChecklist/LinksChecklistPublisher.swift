@@ -500,7 +500,7 @@ enum LinksChecklistPublisher {
             rememberTheAnswer(offer: offer, leftUnticked: Set(outcome.leftUntickedPlaces),
                               course: course, sectionNumber: sectionNumber)
             if outcome.leftUnticked + outcome.leftWithTheirPage > 0 {
-                noteSetAside(course: course, sectionNumber: sectionNumber, notNow: false,
+                noteSetAside(course: course, sectionNumber: sectionNumber, how: .someUnticked,
                              count: outcome.leftUnticked + outcome.leftWithTheirPage,
                              withTheirPage: outcome.leftWithTheirPage)
             }
@@ -519,7 +519,7 @@ enum LinksChecklistPublisher {
         // the later classes it published kept, all or none. The front page
         // is not repointed for the checklist (#379, ruling F1).
         let step: JournaledStep = JournaledStep(
-            course: course, section: sectionNumber, maker: UndoStepMaker.sheet("answerTheLinksChecklist")
+            course: course, section: sectionNumber, maker: UndoStepMaker.sheet(LinksChecklistAnswered.publishActionKey)
         )
         do {
             let applied: AssistPublishPlanner.PlannedWrites = try AssistPublishPlanner.planWrites(
@@ -551,7 +551,7 @@ enum LinksChecklistPublisher {
             course: course.code, section: sectionNumber
         )
         if outcome.leftUnticked + outcome.leftWithTheirPage > 0 {
-            noteSetAside(course: course, sectionNumber: sectionNumber, notNow: false,
+            noteSetAside(course: course, sectionNumber: sectionNumber, how: .someUnticked,
                          count: outcome.leftUnticked + outcome.leftWithTheirPage,
                          withTheirPage: outcome.leftWithTheirPage)
         }
@@ -710,42 +710,61 @@ enum LinksChecklistPublisher {
         ClassesDatedLater.keep(kept, forSection: sectionNumber, in: course, into: step)
     }
 
-    /// Press Not Now.
-    static func setAside(offer: LinksChecklistOffer, ticked: Set<String>, course: Course, sectionNumber: Int) {
+    /// Press Dismiss on the band's line (#991): the whole offer is answered,
+    /// each page's tick as it would have started.
+    static func dismiss(offer: LinksChecklistOffer, answered: LinksChecklistAnswered?, course: Course, sectionNumber: Int) {
         var unticked: Set<String> = []
-        for row in offer.rows where !ticked.contains(row.place) {
+        for row in offer.rows where !LinksChecklistGate.startsTicked(row, answered: answered) {
             unticked.insert(row.place)
         }
-        rememberTheAnswer(offer: offer, leftUnticked: unticked, course: course, sectionNumber: sectionNumber)
-        noteSetAside(course: course, sectionNumber: sectionNumber, notNow: true, count: offer.rows.count,
+        rememberTheAnswer(
+            offer: offer, leftUnticked: unticked, course: course, sectionNumber: sectionNumber,
+            actionKey: LinksChecklistAnswered.dismissActionKey
+        )
+        noteSetAside(course: course, sectionNumber: sectionNumber, how: .dismissed, count: offer.rows.count,
                      withTheirPage: 0)
     }
 
+    /// Press Not Now in the list: nothing is answered, so the band's line
+    /// stays (#991); only the trail says it was pressed.
+    static func noteNotNow(count: Int, course: Course, sectionNumber: Int) {
+        noteSetAside(course: course, sectionNumber: sectionNumber, how: .notNow, count: count, withTheirPage: 0)
+    }
+
+    /// How pages came to be left hidden, as the trail says it.
+    enum SetAside: String {
+        case dismissed = "Dismiss"
+        case notNow = "Not Now"
+        case someUnticked = "some unticked"
+    }
+
     /// Records the answer. `leftUnticked` is what the teacher left unticked:
-    /// for Not Now every row whose own tick is off, for Publish only those no
+    /// for Dismiss every row that starts unticked, for Publish only those no
     /// ticked class brought — never a row left only because the row it comes
     /// under was left (#385).
     static func rememberTheAnswer(offer: LinksChecklistOffer, leftUnticked unticked: Set<String>,
-                                  course: Course, sectionNumber: Int, into step: JournaledStep? = nil) {
+                                  course: Course, sectionNumber: Int, into step: JournaledStep? = nil,
+                                  actionKey: String = LinksChecklistAnswered.publishActionKey) {
         let answered: LinksChecklistAnswered = LinksChecklistAnswered(offered: offer.places, leftUnticked: unticked)
-        try? answered.write(courseDirectory: course.directoryURL, section: sectionNumber, into: step)
+        try? answered.write(
+            courseDirectory: course.directoryURL, section: sectionNumber, into: step, actionKey: actionKey
+        )
     }
 
-    static func noteSetAside(course: Course, sectionNumber: Int, notNow: Bool, count: Int, withTheirPage: Int) {
+    static func noteSetAside(course: Course, sectionNumber: Int, how: SetAside, count: Int, withTheirPage: Int) {
         ActivityTrail.note(
             .linksChecklistSetAside,
-            setAsideLine(notNow: notNow, count: count, withTheirPage: withTheirPage),
+            setAsideLine(how: how, count: count, withTheirPage: withTheirPage),
             course: course.code, section: sectionNumber
         )
     }
 
     /// `count` is EVERY page left hidden, of both kinds; `withTheirPage` how
     /// many of those were left only because the page they come under was
-    /// (#385; 0 for Not Now, where the press itself leaves every row).
-    static func setAsideLine(notNow: Bool, count: Int, withTheirPage: Int) -> String {
-        let how: String = notNow ? "Not Now" : "some unticked"
+    /// (#385; 0 for Dismiss and Not Now, where the press itself leaves every row).
+    static func setAsideLine(how: SetAside, count: Int, withTheirPage: Int) -> String {
         let pages: String = count == 1 ? "1 page" : "\(count) pages"
-        return "left pages hidden that links lead to — \(how), \(pages) left hidden "
+        return "left pages hidden that links lead to — \(how.rawValue), \(pages) left hidden "
              + "(\(withTheirPage) with the page they come under)"
     }
 

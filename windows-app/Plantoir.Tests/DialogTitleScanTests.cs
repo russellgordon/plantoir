@@ -33,7 +33,7 @@ public class DialogTitleScanTests
     {
         ["MainWindow.EditMenu.cs"] = 5,   // #949 E1e: the Obsidian question before Edit > Undo or Redo, and "Obsidian didn’t close"; E6: the offer to deploy, its title UndoDeployOffer.Title, a plain string; +2 with #949 S7c1: "Delete the new website too?" and "The new website wasn't deleted.", their titles the plain strings UndoNewWebsiteAfterRollOver.Title and NotDeletedTitle, their messages under FormBuilders.DialogExplanation
         ["MainWindow.Guidance.cs"] = 1,
-        ["MainWindow.Menus.cs"] = 2,
+        ["MainWindow.Menus.cs"] = 1,   // -1 with #991: Publishing and Deploying opens Help's page in the browser
         ["MainWindow.xaml.cs"] = 7,
         ["Services/DeployedFolderOpening.cs"] = 1,   // #889: couldNotOpen, its title the contract's couldNotOpenTitle
         ["Services/UpdatePrompts.cs"] = 1,
@@ -43,7 +43,7 @@ public class DialogTitleScanTests
         ["Views/AssistWindow.xaml.cs"] = 1,   // #949 S5d: Restore Section N asks no question now; the download offer stays
         ["Views/CopyAPageDialog.cs"] = 1,
         ["Views/CourseSettingsView.xaml.cs"] = 4,   // +1 with #986: the settings that could not be saved, title and message the contract's; +1 with #899 W8b-19a2: Preview Again's "Cannot Preview Yet" while a Rename folder holds the course
-        ["Views/FolderProblemsDialog.cs"] = 2,
+        ["Views/FolderProblemsDialog.cs"] = 1,   // -1 with #991: new problems are a line in the band; what a repair did stays
         ["Views/LinksChecklistDialog.cs"] = 1,
         ["Views/NewCourseDialog.cs"] = 1,
         ["Views/ObsidianWorld.cs"] = 5,   // the add-ons offer and the reopen question (#581); the closing question (#1003), the wait and the alert (#1008)

@@ -1067,6 +1067,9 @@ class ScriptRunner {
         }
         for marker in LinksChecklistMarker.markers(in: text) {
             linksChecklistMarkers.append(marker)
+            // The build has written what the band's line about hidden pages
+            // reads, after its problems line (#991).
+            SectionProblems.shared.noteAMarkerArrived()
         }
         for marker in SectionProblemsMarker.markers(in: text) {
             problemsMarkers.append(marker)

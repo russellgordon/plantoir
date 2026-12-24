@@ -4910,10 +4910,9 @@ and a `--build-only` run that mirrored nothing prints "Nothing to deploy for
 before v1.4.4, #443) and **exits non-zero**. That
 matters more than the sentence: a publish runs `preview.sh --build-only` and
 then `deploy`, so failing the build stops the run at the step that KNOWS the
-reason. The mac shows the alert about new problems on a failed build (since
-#717 from the section's record, which the build wrote before it stopped), so
-the teacher gets **Put them back** → **Preview Again**, and the row stays on
-the Problems tab. Windows does the same since #734: the alert is raised from
+reason. The mac says so in the band at the top of the section's page on a
+failed build too (#991, from the section's record, which the build wrote before
+it stopped); **Show** opens the Problems tab, whose row has the repair button. Windows does the same since #734: the alert is raised from
 the record when the build prints `PLANTOIR_PROBLEMS:` (before Quartz, so
 before the build can stop), not when the preview ends, and a deploy whose
 build failed raises it from its ending (`TakeWhatTheDeployLeft`). Check that

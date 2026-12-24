@@ -253,7 +253,15 @@ public sealed partial class MainWindow : Window
             _ = SectionProblems.ReloadAsync(folder, course.Code, course.SectionNumbers.ToList());
         }
         SectionProblems.Changed += ProblemsChanged;
+        // #991: the links checklist's marker, the same way, for the section's line.
+        void LinksMarkerArrived(Plantoir.Core.Assist.LinksChecklistMarker marker)
+        {
+            if (IsClosed || Workspace.WorkspacePath is not { } folder) return;
+            if (Workspace.Courses.FirstOrDefault(c => c.Code.Equals(marker.Course, StringComparison.OrdinalIgnoreCase)) is { } course)
+                SectionProblems.ReloadTheHiddenPages(folder, course, marker.Section);
+        }
         SectionProblems.MarkerArrived += ProblemsMarkerArrived;
+        SectionProblems.LinksMarkerArrived += LinksMarkerArrived;
 
         // #473: the folder's copy of the tools started or ended — on the
         // copy's own thread, so carried to this window's. Static like the two
@@ -362,6 +370,7 @@ public sealed partial class MainWindow : Window
             Plantoir.Core.Assist.ScheduledPublishWatcher.RecordsChanged -= ScheduledRecordsChanged;
             SectionProblems.Changed -= ProblemsChanged;
             SectionProblems.MarkerArrived -= ProblemsMarkerArrived;
+            SectionProblems.LinksMarkerArrived -= LinksMarkerArrived;
             OpenRecentList.Changed -= OpenRecentChanged;   // static too (#488)
             OutsideAssistantPresence.Changed -= AssistantPresenceChanged;   // static too (#990)
             Workspace.UnregisterWindow();

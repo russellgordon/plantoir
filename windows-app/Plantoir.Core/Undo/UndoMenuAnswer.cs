@@ -165,6 +165,7 @@ internal static class UndoMenuTitles
         ["showTodaysClassOnTheFrontPage"] = "Show Today's Class",
         ["notTodayOnTheFrontPage"] = "Hide Today's Class",
         ["answerTheLinksChecklist"] = "Publish Pages That Links Lead To",
+        ["dismissHiddenPagesLine"] = "Dismiss",
         ["keepClassesDatedLater"] = "Keep Later Classes",
         ["addFolder"] = "Add Folder",
         ["renameFolder"] = "Rename Folder",

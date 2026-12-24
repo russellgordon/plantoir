@@ -588,6 +588,15 @@ final class UndoActionStepsTests: XCTestCase {
         // cancelling it, each one step of one external op and no file.
         recorded.append(contentsOf: try await recordTheDeployLaterActions())
 
+        // #991: Dismiss on the section page's line about hidden pages.
+        let line: AssistFixture.Made = try section(surface: .local)
+        recorded.append(try await record("dismissHiddenPagesLine", root: line.root) {
+            let offer: LinksChecklistOffer = try LinksChecklistTests.offer(from: [[
+                "place": "section1/All Classes/Unit 1, Day 2", "group": "class", "ticked": true, "why": "dated",
+            ]])
+            LinksChecklistPublisher.dismiss(offer: offer, answered: nil, course: line.course, sectionNumber: 1)
+        })
+
         return recorded
     }
 
@@ -616,7 +625,7 @@ final class UndoActionStepsTests: XCTestCase {
     /// `undo-action-steps.json` (written from here, never by hand).
     func testEveryDailyActionIsOneStepThroughTheDoor() async throws {
         let recorded: [Recorded] = try await recordEveryAction()
-        XCTAssertEqual(recorded.count, 50)
+        XCTAssertEqual(recorded.count, 51)
         let expectedMakers: [String: String] = [
             "publishPages": "menu", "hidePages": "builtInAssistant:", "publishPagesAWholeUnit": "menu",
             "publishClassForADate": "builtInAssistant:", "addNextClass": "builtInAssistant:",
@@ -626,7 +635,7 @@ final class UndoActionStepsTests: XCTestCase {
             "rememberTimetable": "builtInAssistant:", "addCurriculumMentions": "builtInAssistant:",
             "writeHowITeach": "builtInAssistant:", "startHowITeachPage": "sheet",
             "getReadyForTheStartOfTheYear": "builtInAssistant:", "showTodaysClassOnTheFrontPage": "sheet",
-            "notTodayOnTheFrontPage": "sheet", "answerTheLinksChecklist": "sheet", "keepClassesDatedLater": "sheet",
+            "notTodayOnTheFrontPage": "sheet", "answerTheLinksChecklist": "sheet", "dismissHiddenPagesLine": "sheet", "keepClassesDatedLater": "sheet",
             "rollOverOntoANewWebsite": "menu", "rollOverKeepingTheWebsite": "builtInAssistant:",
             "saveCourseSettings": "sheet", "addFolder": "sheet", "copyAPage": "sheet", "addSection": "sheet", "setSchoolYear": "sheet",
             "renameUnitWord": "sheet", "preview": "sheet", "previewDatedAndQuoted": "sheet", "addFigureAddOns": "sheet", "repairSiteHealth": "sheet",

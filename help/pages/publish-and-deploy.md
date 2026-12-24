@@ -54,19 +54,9 @@ To deploy a section is to send its whole website to where students read it: Clou
 3. Preview the section and look the page over.
 4. Deploy the section.
 
-## The same explanation in the app
+## Open this page from the menu bar
 
-Choose {{menu:publishingAndDeploying}} from the menu bar. A box titled {{control:publishingAndDeployingTitle}} opens and says:
-
-{{say:assist-wording#wording.publishingAndDeployingExplained}}
-
-Press {{control:ok}} to close it.
-
-{{picture:publish-and-deploy-1}}
-alt: The Publishing and Deploying box, opened from the Help menu, with its explanation and an OK button.
-
-> [!note]
-> The box says that deploying sends the website out to the web. A section that deploys to a folder on this {{machine}} is sent to that folder instead. It reaches the web when you upload the folder to your web host.
+Choose {{menu:publishingAndDeploying}} from the menu bar.
 
 ## If students cannot see a page
 

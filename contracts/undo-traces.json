@@ -6607,6 +6607,113 @@
       ],
       "afterUndoingAll": {},
       "final": {}
+    },
+    {
+      "name": "action-301",
+      "step": "dismissHiddenPagesLine",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "dismissHiddenPagesLine", "expect": "applied", "seq": 1, "ops": ["writeFile"], "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/.publish_state/section1.links-checklist-answered.json", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/.publish_state/section1.links-checklist-answered.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "note", "head": null, "redo": null},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": "dc2800ee7929c1be08496ec5e83241c3c72f9a32a63929000dbe59c6d9080e3c"},
+      "final": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": "dc2800ee7929c1be08496ec5e83241c3c72f9a32a63929000dbe59c6d9080e3c"}
+    },
+    {
+      "name": "action-302",
+      "step": "dismissHiddenPagesLine",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "dismissHiddenPagesLine", "expect": "applied", "seq": 1, "ops": ["writeFile"], "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": null},
+      "final": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": "232e18cf7d9eabbab0dee6c66d994e8e5cc76b506969647459dca1f57946539a"}
+    },
+    {
+      "name": "action-303",
+      "step": "dismissHiddenPagesLine",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "dismissHiddenPagesLine", "expect": "applied", "seq": 1, "ops": ["writeFile"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": null},
+      "final": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": "232e18cf7d9eabbab0dee6c66d994e8e5cc76b506969647459dca1f57946539a"}
+    },
+    {
+      "name": "action-304",
+      "step": "dismissHiddenPagesLine",
+      "handEdits": false,
+      "calls": [
+        {"call": "action", "step": "dismissHiddenPagesLine", "expect": "applied", "seq": 1, "ops": ["writeFile"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": null},
+      "final": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": "232e18cf7d9eabbab0dee6c66d994e8e5cc76b506969647459dca1f57946539a"}
+    },
+    {
+      "name": "action-305",
+      "step": "dismissHiddenPagesLine",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "dismissHiddenPagesLine", "expect": "applied", "seq": 1, "ops": ["writeFile"], "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "note", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/.publish_state/section1.links-checklist-answered.json", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "undo", "expect": "changedSince", "path": "courses/ICS3U/.publish_state/section1.links-checklist-answered.json", "others": 0, "clearedTheList": true, "head": null, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": null, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": "dc2800ee7929c1be08496ec5e83241c3c72f9a32a63929000dbe59c6d9080e3c"},
+      "final": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": "dc2800ee7929c1be08496ec5e83241c3c72f9a32a63929000dbe59c6d9080e3c"}
+    },
+    {
+      "name": "action-306",
+      "step": "dismissHiddenPagesLine",
+      "handEdits": true,
+      "calls": [
+        {"call": "action", "step": "dismissHiddenPagesLine", "expect": "applied", "seq": 1, "ops": ["writeFile"], "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null},
+        {"call": "note", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/.publish_state/section1.links-checklist-answered.json", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "body", "path": "courses/ICS3U/.publish_state/section1.links-checklist-answered.json", "head": 1, "redo": null},
+        {"call": "handEdit", "kind": "deletePage", "path": "courses/ICS3U/.publish_state/section1.links-checklist-answered.json", "head": 1, "redo": null},
+        {"call": "undo", "expect": "undone", "seq": 1, "head": null, "redo": 1},
+        {"call": "undo", "expect": "nothingToUndo", "head": null, "redo": 1},
+        {"call": "redo", "expect": "redone", "seq": 1, "head": 1, "redo": null},
+        {"call": "redo", "expect": "nothingToRedo", "head": 1, "redo": null}
+      ],
+      "afterUndoingAll": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": null},
+      "final": {"courses/ICS3U/.publish_state/section1.links-checklist-answered.json": "232e18cf7d9eabbab0dee6c66d994e8e5cc76b506969647459dca1f57946539a"}
     }
   ]
 }
