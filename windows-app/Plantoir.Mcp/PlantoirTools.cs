@@ -1285,7 +1285,8 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                    Destructive = false, Idempotent = false)]
     [Description("Start a section again for a new year, after the teacher has copied the course from a prior one. " +
                  "Re-dates every class onto the new timetable, moves each lesson's materials with it, and moves the " +
-                 "year-round pages — what Key Links points at, and the curriculum — to the first day of class. " +
+                 "year-round pages — what Key Links points at — to the first day of class. Curriculum pages are left " +
+                 "alone, because Plantoir dates those itself on every build. " +
                  "Also cuts the section loose from last year's website so the next deploy makes a new one rather " +
                  "than overwriting it. The course is backed up first, automatically. " +
                  "\n\nAsk the teacher two things before calling this: what the first day of class is, and where their " +

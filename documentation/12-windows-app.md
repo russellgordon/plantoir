@@ -12433,7 +12433,7 @@ how a renamed folder lost its protection. The callers:
 | `AssistWorkspace.IsCurriculumPage` (planned page) → `ReasonToKeep` and the #617 publish trim | the hide sweep keeps it; the publish plan leaves it out of "already visible" |
 | `AssistWorkspace.ReferencePages` | rolled-over reference pages dated to the first day |
 | the Start of Year plan's `StartOfYearPages` (`StartOfYearKind.Curriculum`) | never drafted |
-| `PlanReDate`'s `CurriculumCount` (`ReDatePlan`, the mac's `SectionReDatePlanner`) | the curriculum pages a re-date counts on its card |
+| `PlanReDate` (the mac's `SectionReDatePlanner`) | the curriculum pages a re-date leaves alone (#1118) |
 | `AssistWorkspace.CurriculumExpectations` | the curriculum tools' list of expectations |
 | `LinkGraph.Unreferenced` → `IsExcludedFromSweep` | `check_section`'s "linked from nowhere" list (plantoir-mcp) |
 

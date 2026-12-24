@@ -897,9 +897,13 @@ public sealed class UndoRolloverStepTests : IDisposable
             File.WriteAllText(Path.Combine(classFolder, (string)page!["title"]! + ".md"),
                 $"---\npublish: true\ncreated: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
         foreach (JsonNode? page in one["pages"]!.AsArray())
-            File.WriteAllText(Path.Combine(sharedFolder, (string)page!["title"]! + ".md"),
+        {
+            string folder = (string?)page!["folder"] is { } named ? Path.Combine(Course, named) : sharedFolder;
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, (string)page["title"]! + ".md"),
                 $"---\npublishForSection1: {((bool?)page["visible"] == true ? "true" : "false")}\n" +
                 $"createdSection1: {(string)page["date"]!}T07:00:00.000-0400\n---\nBody.\n{LinksOf(page)}");
+        }
         string frontPageDate = (string?)one["frontPage"]?["date"] ?? (string)one["classes"]!.AsArray()[^1]!["date"]!;
         File.WriteAllText(Path.Combine(Course, "section1", "index.md"),
             $"---\npublish: true\ncreated: {frontPageDate}T07:00:00.000-0400\n---\n# Most Recent Class\n");

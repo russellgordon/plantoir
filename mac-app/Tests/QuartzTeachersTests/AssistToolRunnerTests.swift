@@ -1672,9 +1672,10 @@ final class AssistToolRunnerTests: XCTestCase {
                       "The section index must repoint to the newest published class, not an overflow draft: \(indexText)")
     }
 
-    /// Curriculum pages are left alone: the toolchain dates those itself on
-    /// every build, to the LATEST date, and it does it to the copy it
-    /// publishes — so anything written here would be overwritten.
+    /// Curriculum pages are left alone: the build dates those itself, in the
+    /// copy it publishes. The first day of class, or the day of a published
+    /// class that links to one (ruling 190, #1118; class-planning.json ->
+    /// datingNonClassPages.curriculumPages).
     @MainActor
     func testReDatingLeavesCurriculumPagesAlone() async throws {
         let made = try makeRunner()
@@ -3647,7 +3648,8 @@ final class AssistToolRunnerTests: XCTestCase {
                     title: try XCTUnwrap(entry["title"] as? String), isClassPage: false,
                     visible: entry["visible"] as? Bool ?? false,
                     links: entry["links"] as? [String] ?? [],
-                    dated: try XCTUnwrap(entry["date"] as? String), in: made.course
+                    dated: try XCTUnwrap(entry["date"] as? String),
+                    inFolder: entry["folder"] as? String, in: made.course
                 )
             }
             // The section's front page, dated by its own rule and never by a
