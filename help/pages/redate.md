@@ -54,7 +54,7 @@ alt: The Re-date Classes sheet showing its plan as a table of pages with their d
 6. Read the answer and press {{control:ok}}. It counts the classes that were re-dated and, separately, the pages they use.
 7. Preview the section and look it over. Then deploy it. Students see no change until the section is deployed.
 
-In the table, {{control:whyColumn}} is empty for a class that takes a day of its own. Otherwise it gives the reason: a class uses the page, Key Links lists it, it goes on the first day of class, or no class date is left for it. A class with no date left goes on the last class date and is hidden. Click a column's heading to sort by it.
+In the table, {{control:whyColumn}} is empty for a class that takes a day of its own. Otherwise it gives the reason. A class uses the page, or Key Links lists it. The page goes on the first day of class, or no class date is left for it. A class with no date left goes on the last class date and is hidden. Click a column's heading to sort by it.
 
 If the section's front page no longer shows the newest class students can see, Plantoir points it there again.
 
