@@ -1540,7 +1540,7 @@ internal static class UndoRecovery
                         foreach (UndoOp op in opsToPutBack)
                         {
                             if (op.Kind != UndoOp.ReplaceContents) continue;
-                            try { UndoReplaceContents.Perform(op, startedFromBefore, root, $"{journal.ComputerId()}-{step.Seq}"); }
+                            try { UndoReplaceContents.Perform(op, startedFromBefore, root, $"{journal.ComputerId()}-{step.Seq}", step: step); }
                             catch (Exception error) when (error is not OutOfMemoryException)
                             {
                                 return SettleAnswer.AgainFor(new UndoRefusal(UndoRefusalKind.CannotTellNow, op.Path ?? ""));

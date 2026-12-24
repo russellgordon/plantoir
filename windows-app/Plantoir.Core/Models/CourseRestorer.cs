@@ -15,6 +15,9 @@ public static class CourseRestorer
 {
     public class RestoreException(string message) : Exception(message);
 
+    /// <summary>What an earlier restore of the course left on this computer could not be tidied up at the press (#1163): nothing was changed.</summary>
+    public sealed class EarlierRestoreNotTidiedException(string courseCode) : RestoreException(RestoreWholeCourseWording.EarlierRestoreNotTidied(courseCode));
+
     /// <summary>
     /// The backup file itself would not unpack (#912 W9, the mac's
     /// <c>CourseRestorer.Problem.backupWillNotUnpack</c>, #785 MP2): damaged,
@@ -79,22 +82,36 @@ public static class CourseRestorer
         {
             Course? course = courses.FirstOrDefault(c => c.Code == item.CourseCode);
             if (course is null)
-                throw new RestoreException(
-                    $"{item.CourseCode} is not in Courses & Clubs. Restore the course first, then restore this section into it.");
+                throw new RestoreException(RestoreWholeCourseWording.SectionNeedsItsCourse(item.CourseCode));
             if (ReferenceCourse.IsKeptForReference(course))
                 throw new RestoreException(ReferenceCourse.StaysAsItIs(ReferenceCourse.ShownCode(course)));
             string sectionDir = course.SectionDirectory(section);
             if (Directory.Exists(sectionDir))
-                throw new RestoreException(
-                    $"Section {section} of {item.CourseCode} already exists. Remove it first if you want the archived copy back.");
+            {
+                RestoreOverTheSectionThere(item, section, course, coursesDirectory, undo, theArchiveOffThisThread: false).GetAwaiter().GetResult();
+                return;
+            }
             RestoreAsOneStep(item, coursesDirectory, workingFolder, "section" + section, sectionDir, course, undo, door, beforeTheStep: null);
         }
         else
         {
             string courseDir = Path.Combine(coursesDirectory, item.CourseCode);
+            if (CourseToMoveToArchived(item, courses) is { } current)
+            {
+                // The one row's door, on this thread: the archive of the course is made here too.
+                RestoreOverTheCourseThere(item, current, coursesDirectory, undo, theArchiveOffThisThread: false).GetAwaiter().GetResult();
+                return;
+            }
+            if (IsKeptForReference(item))
+            {
+                RestoreAReferenceCourse(item, coursesDirectory, undo, door);
+                return;
+            }
             if (Directory.Exists(courseDir))
-                throw new RestoreException(
-                    $"{item.CourseCode} is already in Courses & Clubs. Remove it first if you want the archived copy back.");
+                // A folder of that name which is not a course in the sidebar (a listed one moves to Archived first,
+                // #1162): the system's own reason (ERROR_ALREADY_EXISTS), for there is no course to remove.
+                throw new RestoreException(RestoreWholeCourseWording.LeftAsItWas(item.CourseCode,
+                    new System.ComponentModel.Win32Exception(183).Message));
             // The same lease and refusals as a restore from Backups (873-6a), asked
             // before the unpack and again just before the step.
             // #949 S3 review M1 (the mac's noteArchivedCourseLeftAsItWas, u7-4 fix 2): a whole-course
@@ -132,6 +149,265 @@ public static class CourseRestorer
             LockAgainIfKeptForReference(courseDir);
             // #949 S3 review L1: the unit-word rename record outlives a removal; a restore clears it, as the old route's FinishAfterTheCommit did.
             UnitWordRenamer.ClearRenameRecord(courseDir);
+        }
+    }
+
+    /// <summary>
+    /// The course a whole-course Restore in Archived takes the place of
+    /// (#1162, <c>restoreWholeCourse.fromArchivedCases</c>): the one in the
+    /// sidebar with the archive's folder name. Null when there is none, and
+    /// when either is kept for reference: nothing changes places in Reference
+    /// Courses (ruling 213 number 2).
+    /// </summary>
+    internal static Course? CourseToMoveToArchived(ArchivedItem item, IReadOnlyList<Course> courses)
+    {
+        if (item.SectionNumber is not null) return null;
+        Course? current = courses.FirstOrDefault(course => string.Equals(course.Code, item.CourseCode, StringComparison.OrdinalIgnoreCase));
+        return current is null || ReferenceCourse.IsKeptForReference(current) || IsKeptForReference(item) ? null : current;
+    }
+
+    /// <summary>
+    /// Restore in Archived for the door that has the time (#1162): the course
+    /// that is there moves to Archived and the copy takes its place, or the
+    /// copy is added. The archive of the course is made off this thread.
+    /// Returns what the restore kept, to be said as a backup's restore says
+    /// it, or null when nothing was replaced. A whole course's trail line is
+    /// written here, naming the archive made of the course first.
+    /// </summary>
+    public static async Task<FromArchived> RestoreFromArchived(ArchivedItem item, string coursesDirectory, IReadOnlyList<Course> courses)
+    {
+        RestoreSwap.Restored? restored = null;
+        string? archivedFirst = null;
+        string landedAs = item.CourseCode;
+        if (CourseToMoveToArchived(item, courses) is { } current)
+            (restored, archivedFirst) = await RestoreOverTheCourseThere(item, current, coursesDirectory, undo: null, theArchiveOffThisThread: true);
+        else if (SectionToMoveToArchived(item, courses) is { } itsCourse)
+            await RestoreOverTheSectionThere(item, item.SectionNumber!.Value, itsCourse, coursesDirectory, undo: null, theArchiveOffThisThread: true);
+        else if (item.SectionNumber is null && IsKeptForReference(item))
+            landedAs = RestoreAReferenceCourse(item, coursesDirectory, undo: null, door: null);
+        else
+            Restore(item, coursesDirectory, courses);
+        if (item.SectionNumber is null)
+            ActivityTrail.Note(ActivityTrail.Event.CourseRestoredFromABackup, RestoredFromArchivedTrailLine(item, coursesDirectory, archivedFirst, landedAs));
+        return new FromArchived(landedAs, restored);
+    }
+
+    /// <summary>What Restore in Archived did: the folder the course is in now, to be selected, and what a restore over a course kept.</summary>
+    public sealed record FromArchived(string CourseCode, RestoreSwap.Restored? Restored);
+
+    /// <summary>The course whose section a Restore in Archived takes the place of (<c>fromArchivedSectionCases</c>), or null.</summary>
+    internal static Course? SectionToMoveToArchived(ArchivedItem item, IReadOnlyList<Course> courses)
+    {
+        if (item.SectionNumber is not int section) return null;
+        Course? course = courses.FirstOrDefault(one => string.Equals(one.Code, item.CourseCode, StringComparison.OrdinalIgnoreCase));
+        return course is not null && !ReferenceCourse.IsKeptForReference(course) && Directory.Exists(course.SectionDirectory(section)) ? course : null;
+    }
+
+    /// <summary>Whether the archived copy of a whole course says it is kept for reference, read from the settings inside the zip; false when they cannot be read.</summary>
+    internal static bool IsKeptForReference(ArchivedItem item)
+    {
+        if (item.SectionNumber is not null) return false;
+        try
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(item.FilePath);
+            foreach (var entry in zip.Entries)
+            {
+                string name = entry.FullName.Replace('\\', '/');
+                if (!name.EndsWith("/" + RestoreSwap.SettingsFileName, StringComparison.Ordinal) || name.Count(letter => letter == '/') != 1) continue;
+                using var reader = new StreamReader(entry.Open());
+                return System.Text.Json.Nodes.JsonNode.Parse(reader.ReadToEnd())?["kept_for_reference"] is System.Text.Json.Nodes.JsonValue marker
+                    && marker.TryGetValue(out bool kept) && kept;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException or InvalidOperationException) { }
+        return false;
+    }
+
+    /// <summary>
+    /// A course kept for reference comes back beside what is there (#1162,
+    /// ruling 213 number 2, <c>fromArchivedReferenceCases</c>): under its own
+    /// name while that is free in its school year, else the next number a
+    /// teacher reads after it ("ICS3U 2"); and in its own folder, else the
+    /// next free folder name. One step, no question. Returns the folder.
+    /// </summary>
+    internal static string RestoreAReferenceCourse(ArchivedItem item, string coursesDirectory, UndoForThisProcess? undo, UndoDoor? door)
+    {
+        string courses = Path.GetFullPath(coursesDirectory);
+        string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(courses))!;
+        string archiveName = Path.GetFileName(item.FilePath);
+        (ReferenceStaging.Claim claim, string folder) = ReferenceStaging.ClaimTheNextFreeName(courses, item.CourseCode, passingOverAFolderThere: true);
+        if (claim.Outcome != ReferenceStaging.Outcome.Claimed) throw new RestoreException(claim.Reason ?? "");
+        try
+        {
+            using var lease = Assist.WorkLease.Take(workingFolder, folder, Assist.WorkLease.Building);
+            RefuseIfAnyApplies(workingFolder, folder, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, archiveName);
+            RestoreAsOneStep(item, coursesDirectory, workingFolder, item.CourseCode, Path.Combine(courses, folder), course: null, undo, door, beforeTheStep: null);
+        }
+        catch (Exception error)
+        {
+            NoteArchivedCourseLeftAsItWas(error, item.CourseCode, archiveName);
+            throw;
+        }
+        finally
+        {
+            ReferenceStaging.Remove(Path.Combine(courses, ReferenceStaging.StagingName(folder)));
+            ReferenceStaging.GiveBack(courses, folder);
+        }
+        LockAgainIfKeptForReference(Path.Combine(courses, folder));
+        UnitWordRenamer.ClearRenameRecord(Path.Combine(courses, folder));
+        return folder;
+    }
+
+    /// <summary>Whether the name of a course kept for reference, number and all, is taken in its school year, and the number it comes back under when it is (none when the code by itself is free).</summary>
+    internal static (bool NameIsTaken, int? Number) NumberForAReferenceCourseComingBack(CourseConfiguration settings, string folderInTheArchive, IReadOnlyCollection<ReferenceCourse.Shelved> shelf)
+    {
+        string code = settings.CourseCode.Trim().Length > 0 ? settings.CourseCode : folderInTheArchive;
+        var place = ReferenceShelf.Place.ForYear(SchoolYear.Read(settings.StoredReferenceSchoolYear, DateOnly.FromDateTime(DateTime.Now)));
+        if (ReferenceCourse.CourseInTheWay(ReferenceCourse.ShownName(code, settings.ReferenceCopyNumber), place, shelf) is null)
+            return (false, settings.ReferenceCopyNumber);
+        return (true, ReferenceCourse.CopyNumberForAnArrival(code, place, shelf));
+    }
+
+    /// <summary>
+    /// The archived section in the place of the one that is there (#1162,
+    /// ruling 213 number 1): the archive unpacked and checked, the section
+    /// that is there archived, then ONE step, <c>restoreFromArchive</c>, swaps
+    /// the section's folder by the one staged swap and moves the archive out
+    /// of Archived. The settings' section list and the pages outside the
+    /// section are left as they are. The refusals of a whole course are asked
+    /// before the copy and after it, as there. The trail says which copy was
+    /// made and where a folder archives leave out is kept.
+    /// </summary>
+    /// <returns>The folders archives leave out that were in the section it replaced, and where they are kept.</returns>
+    internal static async Task<LeftOutFoldersKept> RestoreOverTheSectionThere(ArchivedItem item, int section, Course course, string coursesDirectory,
+        UndoForThisProcess? undo, bool theArchiveOffThisThread)
+    {
+        string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+        string code = course.Code;
+        string courseDir = Path.Combine(coursesDirectory, code);
+        string archiveName = Path.GetFileName(item.FilePath);
+        SectionSwapHooks hooks = SectionSwapHooks.Real;
+        using var holding = CourseActivity.BeginRestore(workingFolder, code);
+        using var lease = Assist.WorkLease.Take(workingFolder, code, Assist.WorkLease.Building);
+        RefuseIfAnyApplies(workingFolder, code, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, archiveName);
+        var staging = new RestoreStaging(coursesDirectory);
+        try
+        {
+            string folderName = "section" + section;
+            string unpacked = staging.Unpack(item.FilePath, folderName, hooks);
+            // Laid out as the course is: the swap reads the section's folder by its name.
+            string payload = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(unpacked))!;
+            if (!Directory.Exists(Path.Combine(payload, folderName))) Directory.Move(unpacked, Path.Combine(payload, folderName));
+            string copy = theArchiveOffThisThread
+                ? await Task.Run(() => CourseArchiver.SafetyCopyOfASection(course, section, coursesDirectory))
+                : CourseArchiver.SafetyCopyOfASection(course, section, coursesDirectory);
+            RefuseIfAnyApplies(workingFolder, code, staging.Folder, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, archiveName);
+            RestoreRecord record = SectionRecord(new BackupItem(code, item.ArchivedAt, item.FilePath), section, RestoreRecord.AssistantRoute);
+            record.From = "archived";
+            staging.Record = record;
+            UndoRestoreSectionStep step = UndoRestoreSectionStep.FromArchived(workingFolder, code, section, item.FilePath, undo);
+            try { record.JournalStep = step.Begin(courseDir, payload, Array.Empty<PlannedPage>(), scratch: staging.Folder); }
+            catch (UndoStepAnotherChangeException another)
+            {
+                ActivityTrail.Note(ActivityTrail.Event.CourseRestoreLeftAsItWas,
+                    RefusedForAnotherChange.RestoreSectionTrailLine(section, code, another.ListIsBusy), code, section);
+                throw new RestoreException(RefusedForAnotherChange.Said(RefusedForAnotherChange.RestoreSection(section, code, another.ListIsBusy)));
+            }
+            Func<UndoListForARestore> theList = undo is null
+                ? UndoListForARestore.OfThisProcess(coursesDirectory)
+                : () => new UndoListForARestore(undo.Journal, undo.Trail, UndoDoor.FinishWait);
+            LeftOutFoldersKept leftOutKept;
+            try
+            {
+                leftOutKept = SwapSectionHoldingTheList(section, courseDir, payload, Array.Empty<OneSectionRestore.OutsideFile>(), staging, hooks,
+                    keepingWhatWasReplaced: null, theList, thenInsideTheLock: () => { }, ownStep: () => step.Seq);
+            }
+            catch (WayBackDidNotFinish)
+            {
+                var kept = KeepTheSetAsideFiles(staging.Aside, section, code, coursesDirectory);
+                staging.KeepAside = kept.IsStillInStaging;
+                var stopped = new SectionRestoreStoppedPartWay(StoppedPartWaySentence(section, kept.PathToSay, archived: true));
+                step.Close(stopped);
+                throw stopped;
+            }
+            catch (Exception error)
+            {
+                step.Close(error);
+                throw;
+            }
+            step.Close(null);
+            CourseArchiver.DiscardBuilds(coursesDirectory, code, section);
+            ActivityTrail.Note(ActivityTrail.Event.SectionRestored,
+                ActivityTrail.RestoredASectionFromArchivedLine(archiveName, Path.GetFileName(copy)), code, section);
+            ActivityTrail.NoteSectionRestoreKeptFiles(leftOutKept.KeptAt, leftOutKept.InsideTheSection.Count, code, section);
+            return leftOutKept;
+        }
+        finally
+        {
+            staging.Finish();
+        }
+    }
+
+    /// <summary>
+    /// The archive's copy in the place of the course that is there (#1162,
+    /// ruling 211 question 14 b): <see cref="RestoreWholeCourse"/>'s order,
+    /// from Archived. The course is archived first; then ONE step,
+    /// <c>restoreFromArchive</c>, puts the copy in by the one staged swap and
+    /// moves the archive restored from out of Archived.
+    /// </summary>
+    /// <returns>What the restore kept, and the archive made of the course first.</returns>
+    internal static async Task<(RestoreSwap.Restored Restored, string ArchivedFirst)> RestoreOverTheCourseThere(ArchivedItem item, Course current, string coursesDirectory,
+        UndoForThisProcess? undo, bool theArchiveOffThisThread)
+    {
+        string workingFolder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(coursesDirectory)))!;
+        // The course's folder as it is spelled on the disk, so the copy goes into that folder.
+        string code = current.Code;
+        string archiveName = Path.GetFileName(item.FilePath);
+        try
+        {
+            using var holding = CourseActivity.BeginRestore(workingFolder, code);
+            using var lease = Assist.WorkLease.Take(workingFolder, code, Assist.WorkLease.Building);
+            RefuseIfAnyApplies(workingFolder, code, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.BeforeTheArchive, archiveName);
+            if (SpaceShortfall(Path.Combine(coursesDirectory, code), item.FilePath, coursesDirectory) is { } shortfall)
+            {
+                WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.DidNotGoAhead.NotEnoughSpace, code, archiveName);
+                var noRoom = new RestoreException(RestoreWholeCourseWording.NotEnoughSpace(code, shortfall));
+                noRoom.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
+                throw noRoom;
+            }
+            DateTime archiveBegan = DateTime.UtcNow;
+            string archivedFirst = theArchiveOffThisThread
+                ? await Task.Run(() => CourseArchiver.SafetyCopyBeforeRestoring(current, coursesDirectory))
+                : CourseArchiver.SafetyCopyBeforeRestoring(current, coursesDirectory);
+            RefuseIfAnyApplies(workingFolder, code, ownStaging: null, lease.Claim, WholeCourseRestoreTrail.AskedWhen.AfterTheArchive, archiveName);
+            var step = new UndoRestoreBackupStep(workingFolder, code, item.FilePath, archivedFirst, isSmall: false, undo, fromArchived: true);
+            var hooks = RestoreSwap.Hooks.Real with
+            {
+                BeforeTheSwap = staging => RefuseIfAnyApplies(workingFolder, code, staging, lease.Claim,
+                    WholeCourseRestoreTrail.AskedWhen.BeforeTheSwap, archiveName),
+                BeginTheStep = (payload, isAnArrival) => BeginTheRestoresStep(step, payload, isAnArrival, code),
+            };
+            Func<UndoListForARestore>? theList = undo is null
+                ? null
+                : () => new UndoListForARestore(undo.Journal, undo.Trail, UndoDoor.FinishWait);
+            RestoreSwap.Restored restored;
+            // The engine notes its own failures, once.
+            try
+            {
+                restored = RestoreWholeCourseFrom(item.FilePath, code, coursesDirectory, hooks,
+                    archivedFirst: archivedFirst, fromArchived: true, archiveBegan: archiveBegan, theList: theList, step: step);
+            }
+            catch (Exception error)
+            {
+                error.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
+                throw;
+            }
+            return (restored, archivedFirst);
+        }
+        catch (Exception error)
+        {
+            NoteArchivedCourseLeftAsItWas(error, code, archiveName);
+            throw;
         }
     }
 
@@ -236,13 +512,37 @@ public static class CourseRestorer
             ["identity"] = CourseArchiver.IdentityOf(item.FilePath),
             ["inZip"] = Path.GetFileName(Path.TrimEndingDirectorySeparator(payload)),
         };
-        var step = new UndoActionStep(new UndoStepMaker("menu", "restoreFromArchive"), workingFolder, item.CourseCode, section, holds: "course", undo, door);
+        // A whole course's own folder name, which a course kept for reference may come back under the next of (#1162).
+        string landsAs = section is null ? Path.GetFileName(Path.TrimEndingDirectorySeparator(place)) : item.CourseCode;
+        string? zipOfItsNewNumber = section is null ? HoldItUnderItsNewNumber(payload, landsAs, item.CourseCode, workingFolder, heldPlace) : null;
+        if (zipOfItsNewNumber is not null)
+        {
+            heldBy = new System.Text.Json.Nodes.JsonObject
+            {
+                ["zip"] = CourseArchiver.RelativeTo(workingFolder, zipOfItsNewNumber),
+                ["identity"] = CourseArchiver.IdentityOf(zipOfItsNewNumber),
+                ["inZip"] = landsAs,
+            };
+        }
+        try { MakeTheStep(); }
+        catch
+        {
+            if (zipOfItsNewNumber is not null)
+            {
+                try { File.Delete(zipOfItsNewNumber); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
+            throw;
+        }
+
+        void MakeTheStep()
+        {
+        var step = new UndoActionStep(new UndoStepMaker("menu", "restoreFromArchive"), workingFolder, landsAs, section, holds: "course", undo, door);
         step.MoveAFile(item.FilePath, heldZip);
         step.TakeInTree(payload, place, heldBy);
         if (course is null || section is not int number)
         {
             string courses = Path.Combine(workingFolder, "courses");
-            CourseArchiver.DiscardBuilds(courses, item.CourseCode);
+            CourseArchiver.DiscardBuilds(courses, landsAs);
             if (section is not null)
             {
                 step.Make();
@@ -253,7 +553,7 @@ public static class CourseRestorer
             bool shelfWillChange;
             using (ReferenceShelfStore.HeldLock shelf = ReferenceShelfStore.HeldLock.Take(courses))
             {
-                shelfWillChange = ReferenceShelfStore.PlanArrival(step, shelf, item.CourseCode, madeGroupId: null, courses,
+                shelfWillChange = ReferenceShelfStore.PlanArrival(step, shelf, landsAs, madeGroupId: null, courses,
                     restoredFromArchive: Path.GetFileName(item.FilePath));
                 step.Make();
             }
@@ -281,6 +581,30 @@ public static class CourseRestorer
             throw;
         }
         config.FinishWrite(course.ConfigFilePath, planned);
+        }
+    }
+
+    /// <summary>
+    /// A course kept for reference whose name is taken in its school year is
+    /// given its new number in the staged copy, and that copy is held in a zip
+    /// of its own, since the archive holds the settings without the number and
+    /// Redo makes the course from what holds it. Null when nothing is changed.
+    /// </summary>
+    private static string? HoldItUnderItsNewNumber(string payload, string landsAs, string folderInTheArchive, string workingFolder, string heldPlace)
+    {
+        if (ReadsAsKeptForReference(payload) is null) return null;
+        string courses = Path.Combine(workingFolder, "courses");
+        string settingsPath = Path.Combine(payload, RestoreSwap.SettingsFileName);
+        CourseConfiguration settings = CourseConfiguration.Load(settingsPath);
+        List<ReferenceCourse.Shelved> shelf = ReferenceReplacer.ShelvedOnDisk(courses, DateOnly.FromDateTime(DateTime.Now));
+        (bool nameIsTaken, int? copyNumber) = NumberForAReferenceCourseComingBack(settings, folderInTheArchive, shelf);
+        if (!nameIsTaken) return null;
+        settings.SetReferenceCopyNumber(copyNumber);
+        settings.Write(settingsPath);
+        string held = Path.Combine(heldPlace, landsAs + "-restored-" + Guid.NewGuid().ToString("N") + ".zip");
+        using var zip = System.IO.Compression.ZipFile.Open(held, System.IO.Compression.ZipArchiveMode.Create);
+        CourseArchiver.AddEverything(zip, payload, landsAs);
+        return held;
     }
 
     /// <summary>What a whole-course restore does with the course as it is now (the mac's <c>CourseBeforeARestore</c>).</summary>
@@ -356,10 +680,22 @@ public static class CourseRestorer
     /// before it declines (<c>workLeases.declining</c>, take then check); with
     /// no claim (the click's ask) every blocking lease counts.
     /// </summary>
+    /// <remarks>
+    /// What an earlier restore of the course left here is tidied up first
+    /// (#1163, <c>tidyCases</c>), so <c>EarlierRestoreLeftOver</c> is only what
+    /// could not be. Not with <paramref name="ownStaging"/>: a restore of the
+    /// course is then under way, its earlier asks have tidied.
+    /// </remarks>
     public static WholeCourseRefusalFacts WholeCourseRefusalFactsNow(string workingFolder, string courseCode,
         string? ownStaging = null, Assist.WorkLease.Claim? claim = null)
     {
-        var unsettled = RestoreSettle.UnsettledRecord(Workspace.CoursesDirectory(workingFolder), courseCode, ownStaging);
+        string courses = Workspace.CoursesDirectory(workingFolder);
+        var unsettled = RestoreSettle.UnsettledRecord(courses, courseCode, ownStaging);
+        if (ownStaging is null && unsettled == RestoreSettle.Unsettled.LeftOver)
+        {
+            RestoreSettle.TidyAnEarlierRestore(courses, courseCode);
+            unsettled = RestoreSettle.UnsettledRecord(courses, courseCode, ownStaging);
+        }
         return new(
             FolderRenameUnderWay: CourseActivity.FolderRenameRefusal(workingFolder, courseCode) is not null,
             BusyHere: CourseActivity.IsPreviewingOrPublishing(workingFolder, courseCode),
@@ -384,7 +720,9 @@ public static class CourseRestorer
             // engine's catch never notes it again.
             if (asked is { } when && backupFileName is not null)
                 WholeCourseRestoreTrail.NoteDidNotGoAhead(WholeCourseRestoreTrail.Refused(refusal), courseCode, backupFileName, asked: when);
-            var refused = new RestoreException(RefusalSentence(refusal, workingFolder, courseCode));
+            RestoreException refused = refusal == WholeCourseRefusal.AnEarlierRestoreDidNotFinish
+                ? new EarlierRestoreNotTidiedException(courseCode)
+                : new RestoreException(RefusalSentence(refusal, workingFolder, courseCode));
             refused.Data[WholeCourseRestoreTrail.Kind] = WholeCourseRestoreTrail.Refusal;
             throw refused;
         }
@@ -416,7 +754,7 @@ public static class CourseRestorer
             CourseActivity.AssistHoldRefusal(workingFolder, courseCode, CourseActivity.StructuralWork.Restore)
             ?? Assist.AssistWording.ClaudeIsRevisingTheCourseRestore(courseCode),
         WholeCourseRefusal.AnotherRestoreUnderWay => RestoreWholeCourseWording.AnotherRestoreUnderWay(courseCode),
-        WholeCourseRefusal.AnEarlierRestoreDidNotFinish => RestoreWholeCourseWording.AnEarlierRestoreDidNotFinish(courseCode),
+        WholeCourseRefusal.AnEarlierRestoreDidNotFinish => RestoreWholeCourseWording.EarlierRestoreNotTidied(courseCode),
         _ => Assist.AssistWording.CourseIsBeingBuiltElsewhere(courseCode),
     };
 
@@ -2044,12 +2382,16 @@ public static class CourseRestorer
     /// the archive into the held place, or the restore throws, so a written
     /// line says "used up"; the other words are kept for ModelTests' pin.
     /// </summary>
-    public static string RestoredFromArchivedTrailLine(ArchivedItem item, string coursesDirectory)
+    /// <param name="archivedFirst">The archive made of the course that was there (#1162), or null when there was none.</param>
+    /// <param name="landedAs">The folder it came back in, when its own was taken (a course kept for reference), or null.</param>
+    public static string RestoredFromArchivedTrailLine(ArchivedItem item, string coursesDirectory, string? archivedFirst = null, string? landedAs = null)
     {
-        string line = Restored(item.CourseCode, coursesDirectory, out bool kept) + " from Archived, " + Path.GetFileName(item.FilePath);
+        string line = Restored(landedAs ?? item.CourseCode, coursesDirectory, out bool kept) + " from Archived, " + Path.GetFileName(item.FilePath);
         line += File.Exists(item.FilePath)
             ? " — that archive could not be removed and is still listed"
             : " — that archive is used up";
+        if (archivedFirst is not null)
+            line += "; the course as it was is in Archived as " + Path.GetFileName(archivedFirst);
         return line + (kept ? "; kept for reference" : "; a course you teach");
     }
 

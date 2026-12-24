@@ -115,8 +115,9 @@ public static class ReferenceStaging
     /// name it passes is a claim or a folder, and there are only so many of
     /// either.
     /// </summary>
+    /// <param name="passingOverAFolderThere">True for a course brought back from Archived (#1162, ruling 213 number 2), which refuses nothing: a plain name that is already a folder is passed over too.</param>
     /// <returns>The claim (Claimed or CouldNotStart, never Refused) and the name it is for.</returns>
-    public static (Claim Claim, string FolderName) ClaimTheNextFreeName(string coursesDirectory, string folderName)
+    public static (Claim Claim, string FolderName) ClaimTheNextFreeName(string coursesDirectory, string folderName, bool passingOverAFolderThere = false)
     {
         var folderNamesInLowerCase = new HashSet<string>(StringComparer.Ordinal);
         if (Directory.Exists(coursesDirectory))
@@ -124,7 +125,7 @@ public static class ReferenceStaging
             foreach (string entry in Directory.EnumerateFileSystemEntries(coursesDirectory))
                 folderNamesInLowerCase.Add(Path.GetFileName(entry).ToLowerInvariant());
         }
-        int number = 1;
+        int number = passingOverAFolderThere && folderNamesInLowerCase.Contains(folderName.ToLowerInvariant()) ? 2 : 1;
         while (true)
         {
             string candidate = folderName;

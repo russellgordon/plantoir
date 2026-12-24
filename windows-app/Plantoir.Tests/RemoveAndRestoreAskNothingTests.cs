@@ -362,7 +362,7 @@ public sealed class RemoveAndRestoreAskNothingTests : IDisposable
         Assert.Contains("ShowRemoved(removal, course, stoppedWithIt);", remove);
         Assert.Contains("ShowRemoved(removal, course, removal.Run(course, coursesDirectory));", remove);
 
-        string restore = Method(sidebar, "public async void RestoreArchived(ArchivedItem item)");
+        string restore = Method(sidebar, "private async Task RestoreFromTheArchive(ArchivedItem item)");
         Assert.DoesNotContain("ContentDialog", restore);
         Assert.True(restore.IndexOf("_window.ApplyState();", StringComparison.Ordinal) < restore.IndexOf("RevealTheSelection();", StringComparison.Ordinal));
     }

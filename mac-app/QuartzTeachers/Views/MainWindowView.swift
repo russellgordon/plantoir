@@ -65,6 +65,7 @@ struct MainWindowView: View {
         }
         // Adding a course lives on the sidebar's own +/- bar, where
         // macOS list interfaces conventionally put it.
+        .modifier(RestoreNotTidiedSheet(workspace: workspace))
         .sheet(isPresented: $workspace.isShowingNewCourseWizard, onDismiss: {
             workspace.newCourseWizardIsForReference = false
         }) {
@@ -229,14 +230,19 @@ struct MainWindowView: View {
                 ContentUnavailableView {
                     Label(item.title, systemImage: item.symbolName)
                 } description: {
-                    Text("\(item.subtitle). It is not part of your courses until you restore it.")
+                    if workspace.isASectionWithoutItsCourse(item) {
+                        Text(RestoreWholeCourseWording.sectionNeedsItsCourse(course: item.courseCode))
+                    } else {
+                        Text("\(item.subtitle). It is not part of your courses until you restore it.")
+                    }
                 } actions: {
                     Button("Restore") {
                         workspace.restore(item)
                     }
-                    // The accent only while it can be pressed (#457); it
-                    // waits for a Rename folder of the course (#909).
-                    .prominentButton(isEnabled: !workspace.restoreFromArchivedWaits(item.courseCode))
+                    // The accent only while it can be pressed (#457); grey
+                    // while the course is at work, and for a section whose
+                    // course is not in the sidebar (#1162).
+                    .prominentButton(isEnabled: !workspace.restoreFromArchivedWaits(item))
                     .accessibilityIdentifier("restoreArchivedButton")
                     Button("Delete Archive") {
                         workspace.deleteArchive(item)

@@ -537,15 +537,45 @@ public static partial class CourseActivity
     /// as the mac's <c>SidebarView</c> sets it: a course or section row's is
     /// <see cref="BusyReason"/>; a backup or archived row's is a Rename folder
     /// of the row's course (the mac's <c>restoreOfABackupWaits</c>, less the
-    /// copy, which <c>copying</c> carries, and <c>restoreFromArchivedWaits</c>).
+    /// copy, which <c>copying</c> carries); an archived row's is
+    /// <see cref="RestoreFromArchivedWaits(string, string)"/>.
     /// </summary>
     public static bool StructuralHoldOn(SubjectMenuRules.Row row, string folderPath, string courseCode) =>
         row switch
         {
             SubjectMenuRules.Row.Course or SubjectMenuRules.Row.Section => BusyReason(folderPath, courseCode) is not null,
-            SubjectMenuRules.Row.Backup or SubjectMenuRules.Row.Archived => LongChangeIsUnderWay(folderPath, courseCode),
+            SubjectMenuRules.Row.Backup => LongChangeIsUnderWay(folderPath, courseCode),
+            SubjectMenuRules.Row.Archived => RestoreFromArchivedWaits(folderPath, courseCode),
             _ => false,
         };
+
+    /// <summary>
+    /// The facts Restore in Archived waits for (#1162,
+    /// <c>restoreWholeCourse.fromArchivedWaitsCases</c>), since the course that
+    /// is there now is replaced: each is something that would refuse it.
+    /// </summary>
+    internal sealed record RestoreFromArchivedFacts(bool BusyHere = false, bool LongChange = false, bool Undoing = false, bool HeldByASession = false);
+
+    /// <summary>
+    /// Whether an archived row is a SECTION whose course is not in the sidebar
+    /// (<c>fromArchivedSectionCases</c>, ruling 213 number 1): there is nothing
+    /// to put it into, so its Restore is grey at every door.
+    /// </summary>
+    public static bool ASectionWithoutItsCourse(ArchivedItem item, IEnumerable<Course> courses) =>
+        item.SectionNumber is not null && !courses.Any(course => string.Equals(course.Code, item.CourseCode, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether Restore in Archived is grey, given <paramref name="facts"/>.</summary>
+    internal static bool RestoreFromArchivedWaits(RestoreFromArchivedFacts facts) =>
+        facts.BusyHere || facts.LongChange || facts.Undoing || facts.HeldByASession;
+
+    /// <summary>Whether Restore in Archived is grey for this course now: the row's, the pane's and the File menu's alike (the mac's <c>restoreFromArchivedWaits</c>).</summary>
+    public static bool RestoreFromArchivedWaits(string folderPath, string courseCode) =>
+        RestoreFromArchivedWaits(new RestoreFromArchivedFacts(
+            BusyHere: IsPreviewingOrPublishing(folderPath, courseCode),
+            LongChange: LongChangeIsUnderWay(folderPath, courseCode)
+                        || Assist.WorkLease.IsHeld(folderPath, courseCode, Assist.WorkLease.Copying),
+            Undoing: CourseIsBeingUndone(folderPath, courseCode),
+            HeldByASession: AssistHoldRefusal(folderPath, courseCode, StructuralWork.Restore) is not null));
 
     /// <summary>
     /// The menus' <c>subjectMenus.situationKeys.folderRenameUnderWay</c> for a

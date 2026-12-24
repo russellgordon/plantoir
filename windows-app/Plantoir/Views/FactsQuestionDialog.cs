@@ -50,7 +50,8 @@ public static class FactsQuestionDialog
     internal static StackPanel Body(FactsQuestion question, string identifier)
     {
         var content = new StackPanel { Spacing = 18 };
-        content.Children.Add(TheSentence(question.Message, identifier));
+        // No sentence: no line for it, and so no gap (#1163, a course that comes back beside the others).
+        if (question.Message.Length > 0) content.Children.Add(TheSentence(question.Message, identifier));
         if (question.Rows.Count > 0) content.Children.Add(TheFacts(question.Rows, identifier));
         return content;
     }

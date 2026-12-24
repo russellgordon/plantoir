@@ -1081,6 +1081,13 @@ public sealed class CourseConfiguration
         _values.Remove("custom_domains");
     }
 
+    /// <summary>The number a course kept for reference comes back from Archived under when its name is taken (#1162), none when the code by itself is free; nothing else of its settings changes.</summary>
+    internal void SetReferenceCopyNumber(int? number)
+    {
+        if (number is int given) _values["reference_copy_number"] = (long)given;
+        else _values.Remove("reference_copy_number");
+    }
+
     public string CourseName
     {
         // Cleaned where it is read and where it is set (#821, the mac's #780):
