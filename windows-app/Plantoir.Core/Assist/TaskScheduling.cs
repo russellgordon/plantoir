@@ -980,7 +980,7 @@ public static partial class TaskScheduling
                 {
                     // What a rebuild the leg made for itself reported (#1097):
                     // its newest report line goes to the run after the build's,
-                    // and the newest stands. Its dated, repaired and site files lines join
+                    // and the newest stands. Its dated, repaired, downloaded and site files lines join
                     // the section's record, each only once: the course is as the
                     // build found it, so the same line would be said twice.
                     lines.Add($"  try {{ $legReport = @(Select-String -LiteralPath $deployLog -SimpleMatch {PsQuote(PreviewReportStep.MarkerPrefix)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }}) }} catch {{ }}");
@@ -988,7 +988,7 @@ public static partial class TaskScheduling
                     lines.Add($"    $legRecord = Join-Path $healthDir {PsQuote(HealthRecordName(courseCode, section, workingFolder))}");
                     lines.Add("    $alreadySaid = @()");
                     lines.Add("    if (Test-Path -LiteralPath $legRecord) { $alreadySaid = @(Get-Content -LiteralPath $legRecord -Encoding UTF8) }");
-                    lines.Add($"    $legSaid = @(Select-String -LiteralPath $deployLog -SimpleMatch {PsQuote(PagesDatedByTheBuild.Marker)},{PsQuote(BuildRepairReport.Marker)},{PsQuote(SiteFilesReport.Marker)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }} | Where-Object {{ $alreadySaid -cnotcontains $_ }} | Select-Object -Unique)");
+                    lines.Add($"    $legSaid = @(Select-String -LiteralPath $deployLog -SimpleMatch {PsQuote(PagesDatedByTheBuild.Marker)},{PsQuote(BuildRepairReport.Marker)},{PsQuote(KeptDownloadsReport.Marker)},{PsQuote(SiteFilesReport.Marker)} -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {{ $_.Line }} | Where-Object {{ $alreadySaid -cnotcontains $_ }} | Select-Object -Unique)");
                     lines.Add("    if ($legSaid.Count -gt 0) { Add-Content -LiteralPath $legRecord -Value $legSaid -Encoding utf8 }");
                     lines.Add("  } catch { }");
                 }
