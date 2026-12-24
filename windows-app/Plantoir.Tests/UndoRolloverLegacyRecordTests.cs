@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 using Plantoir.Core.Assist;
 using Plantoir.Core.Models;
+using Plantoir.Core.Scripting;
 using Plantoir.Core.Undo;
 using Plantoir.Mcp;
 using Xunit;
@@ -391,15 +392,22 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
         finally { foreach (FileStream stream in held) stream.Dispose(); }
     }
 
-    /// <summary>The contract's four sentences for what is still moved, letter for letter (<c>undo.wording</c>).</summary>
+    /// <summary>
+    /// What the teacher reads, and what only the activity record keeps, letter
+    /// for letter (<c>undo.wording.rolloverNothingElseWasChanged</c>;
+    /// <c>rollOverSheet.activityRecord.aRecordStillMoved</c>, ruling 211.26I).
+    /// </summary>
     [Fact]
     public void TheStillMovedSentencesAreTheContracts()
     {
-        JsonNode wording = ContractLoader.LoadJson("shared-rules.json")["undo"]!["wording"]!;
+        JsonNode rules = ContractLoader.LoadJson("shared-rules.json");
+        JsonNode wording = rules["undo"]!["wording"]!;
+        JsonNode kept = rules["subjectMenus"]!["rollOverSheet"]!["activityRecord"]!["aRecordStillMoved"]!;
+        Assert.Equal((string)kept["line"]!, RolloverStillMovedWording.LineTemplate);
         Assert.Equal((string)wording["rolloverNothingElseWasChanged"]!, RolloverStillMovedWording.NothingElseWasChangedTemplate);
-        Assert.Equal((string)wording["rolloverRecordStillMoved"]!, RolloverStillMovedWording.RecordStillMovedTemplate);
-        Assert.Equal((string)wording["rolloverLeftoverStillMoved"]!, RolloverStillMovedWording.LeftoverStillMovedTemplate);
-        Assert.Equal((string)wording["rolloverUnreadableStillMoved"]!, RolloverStillMovedWording.UnreadableStillMovedTemplate);
+        Assert.Equal((string)kept["record"]!, RolloverStillMovedWording.RecordStillMovedTemplate);
+        Assert.Equal((string)kept["leftover"]!, RolloverStillMovedWording.LeftoverStillMovedTemplate);
+        Assert.Equal((string)kept["unreadable"]!, RolloverStillMovedWording.UnreadableStillMovedTemplate);
     }
 
     /// <summary>
@@ -446,9 +454,11 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
 
     /// <summary>
     /// The mac's 794: a refused step whose brought-in record cannot go back
-    /// never says "Nothing was changed": it says what moved, each sentence by
-    /// its contract key, and a deploy still reads the same website. MUST FAIL
-    /// with the plain "Nothing was changed", or a sentence in other words.
+    /// never says "Nothing was changed", and names none of Plantoir's own
+    /// files (ruling 211.26I): the activity record alone says what moved, each
+    /// sentence by its contract key, and a deploy still reads the same
+    /// website. MUST FAIL with the plain "Nothing was changed", with a file's
+    /// name in the reply, or with nothing written.
     /// </summary>
     [Theory]
     [InlineData(BuildRoot, "alone")]
@@ -457,27 +467,38 @@ public sealed class UndoRolloverLegacyRecordTests : IDisposable
     [InlineData(MergedOutput, "leftover")]
     [InlineData(BuildRoot, "unreadable")]
     [InlineData(MergedOutput, "unreadable")]
-    public void ARefusedStepThatCannotPutTheRecordBackSaysWhatMoved(string home, string state)
+    public void ARefusedStepThatCannotPutTheRecordBackKeepsWhatMovedInTheActivityRecord(string home, string state)
     {
         if (state == "leftover") Write(Netlify, """{"id": "current-site"}""");
         if (state == "unreadable") Write(Netlify, """{"id": "cur""");
         Write(Home(home), state == "leftover" ? """{"id": "legacy-other"}""" : """{"id": "legacy-good"}""");
 
-        string said = RollOverRefused(blockTheHome: Home(home));
+        string trail = Path.Combine(_buildRoot, "trail.txt");
+        string said, written;
+        ActivityTrail.SetCustomLogPathForTesting(trail);
+        try
+        {
+            said = RollOverRefused(blockTheHome: Home(home));
+            written = File.ReadAllText(trail);
+        }
+        finally { ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
 
         Assert.DoesNotContain("Nothing was changed", said);
         Assert.Contains(RolloverStillMovedWording.NothingElseWasChanged(""), said);
+        foreach (string ownFile in new[] { LegacyName(home), "website record", "a deploy", "no deploy" })
+            Assert.DoesNotContain(ownFile, said);
+        Assert.Contains(RolloverStillMovedWording.Line([]), written);
         if (state == "leftover")
         {
-            Assert.Contains(RolloverStillMovedWording.LeftoverStillMoved(LegacyName(home), ".netlify_sites/section1.from-built-output.json"), said);
+            Assert.Contains(RolloverStillMovedWording.LeftoverStillMoved(LegacyName(home), ".netlify_sites/section1.from-built-output.json"), written);
             Assert.Equal("current-site", NetlifyRecords.SiteADeployGoesOnWith(Netlify, Legacies));
             return;
         }
-        Assert.Contains(RolloverStillMovedWording.RecordStillMoved(LegacyName(home), ".netlify_sites/section1.json"), said);
+        Assert.Contains(RolloverStillMovedWording.RecordStillMoved(LegacyName(home), ".netlify_sites/section1.json"), written);
         if (state == "unreadable")
-            Assert.Contains(RolloverStillMovedWording.UnreadableStillMoved(".netlify_sites/section1.json", ".netlify_sites/section1.unreadable.json"), said);
+            Assert.Contains(RolloverStillMovedWording.UnreadableStillMoved(".netlify_sites/section1.json", ".netlify_sites/section1.unreadable.json"), written);
         else
-            Assert.DoesNotContain("which no deploy could read", said);
+            Assert.DoesNotContain("which no deploy could read", written);
         Assert.Equal("legacy-good", NetlifyRecords.SiteADeployGoesOnWith(Netlify, Legacies));
     }
 

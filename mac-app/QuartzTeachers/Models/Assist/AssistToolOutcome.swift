@@ -82,8 +82,8 @@ struct AssistToolOutcome: Sendable, Equatable {
     /// (#957).
     let otherChanges: [FactsQuestionRow]
 
-    /// The record that stopped a rollover, with nothing changed (#958).
-    let rollOverStoppedAt: RollOverLastStep.Record?
+    /// What stopped a rollover, with nothing changed (#958).
+    let rollOverStoppedAt: RollOverLastStep.Stop?
 
     /// True when the section's window has already shown `summary` in its own
     /// alert, so the Section menu shows no sheet with the same words
@@ -101,7 +101,7 @@ struct AssistToolOutcome: Sendable, Equatable {
          planTable: AssistPlanTable? = nil,
          reDateTable: ReDateTable? = nil,
          otherChanges: [FactsQuestionRow] = [],
-         rollOverStoppedAt: RollOverLastStep.Record? = nil,
+         rollOverStoppedAt: RollOverLastStep.Stop? = nil,
          isShownInTheWindow: Bool = false) {
         self.summary = summary
         self.detail = detail

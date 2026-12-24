@@ -8700,7 +8700,7 @@ one date the class comes first, then Key Links and what it points at, then what
 the class brings; the plan's own `moves` are not reordered, since `describe()`
 and the contract's cases read them. Under it, a row for each other change
 (`RollOverLastStep.rows`, contract `rollOverSheet.lastStep`): Website, Custom
-domain (one for each host), Scheduled deploy only when a new website turns one
+domain (one for each host; with two, each label names its service, #1160), Scheduled deploy only when a new website turns one
 off (also one set before the course moved to another web host), Published pages only when the section has such a record. A website that
 would reuse its address is said as The same address: the first step has given
 the reason. Where no page would move, the sentence that says so stands in place
@@ -8718,10 +8718,14 @@ fewer (`mostRowsShownAboveOtherChanges`).
 which record, the likely cause, and Try Again. Locking each file in turn showed
 which ones can stop a rollover: the record of the old website, the record of
 published pages (a file or its folder), the answers to the links checklist and
-the list of classes kept published, each of which has its sentence
-(`RollOverLastStep.Record`), and also any page being re-dated, which has none
-and keeps the assistant's words with OK. The refusal carries the record as data
-(`AssistToolOutcome.rollOverStoppedAt`); the sheet never reads the sentence. Try
+the list of classes kept published (`RollOverLastStep.Record`), and any page
+being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
+refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
+`AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
+(`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
+is never named; the sheet never reads the sentence. A full disk keeps the
+assistant's words with OK, since no other program caused it, and so does any
+other file, such as the course's settings. Try
 Again plans again with the same answers and carries the plan out only if it is
 the one the teacher read; otherwise it shows the new one. A step left part way
 and a record moved first and not put back are never this sheet, because "Nothing
@@ -23448,13 +23452,12 @@ changed). Two exceptions are deliberate, each true:
   current record moved out of its way is moved back; the `.netlify_sites`
   folder the bring-in made is removed once it is empty again, LOW 6), so
   "Nothing was changed" is true. If any of it cannot be put back, the reply
-  says what is still moved instead: "Nothing else was changed: … The
-  website record “…” is now at “…”, where a deploy reads it; it names the
-  same website." (for a leftover: "The old website record “…” is now at
-  “…”, where no deploy reads it."; for a current record moved out of the
-  way: "The website record “…”, which no deploy could read, is now at “…”,
-  where no deploy reads it either.") (`RolloverStoppedAfterARecordMoved`,
-  `saidWhenTheRolloverStopped`). A
+  says "Nothing else was changed:" and what stopped it, and names none of
+  Plantoir's own files: a teacher can do nothing with them (ruling 211.26I).
+  Where each record is now goes to the activity record alone, in the words
+  of `rollOverSheet.activityRecord.aRecordStillMoved`
+  (`RolloverStoppedAfterARecordMoved`, `saidWhenTheRolloverStopped`; on
+  Windows `RolloverStillMovedWording`). A
   step left part way, or a process that dies, leaves it where it is: the
   step's own `before` names it there, and recovery settles the step from
   that. Gone with the fix round's design: the move outside the step,
@@ -23780,8 +23783,9 @@ listing. The traces before them are unchanged byte for byte.
   is refused is said as nothing changed, never "a blank class page is
   waiting".
 - **`undo.wording`** (finding 5) holds the sentences that were in Swift
-  alone: a kept file named after a step refused part way, the Class Dates
-  alert, and the rollover's records still moved.
+  alone: a kept file named after a step refused part way, and the Class
+  Dates alert. (The rollover's records still moved are the activity record's
+  since ruling 211.26I.)
 - The two stack rows the merge added say and check what is true (the merge
   review's two lows; one row added that stops at the rollover's Undo).
 

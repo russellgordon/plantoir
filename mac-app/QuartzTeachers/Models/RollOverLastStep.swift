@@ -27,17 +27,30 @@ nonisolated enum RollOverLastStep {
         var hasARecordOfPublishedPages: Bool = false
     }
 
-    /// The file a rollover could not change, with nothing changed.
+    /// What can hold a rollover up, with nothing changed, each with its own
+    /// sentence.
     enum Record: String, CaseIterable, Sendable {
         case theOldWebsite
         case publishedPages
         case answersAboutPublishing
         case classesKeptPublished
+        case aPage
+    }
+
+    /// What a rollover stopped at.
+    struct Stop: Equatable, Sendable {
+
+        // MARK: - Stored properties
+
+        let record: Record
+
+        /// The page's title, from the plan; empty for every other record.
+        var page: String = ""
 
         // MARK: - Computed properties
 
         var likelyCause: String {
-            if self == .answersAboutPublishing {
+            if record == .answersAboutPublishing {
                 return AssistWording.rollOverMayBeUsingThem
             }
             return AssistWording.rollOverMayBeUsingIt
@@ -45,9 +58,9 @@ nonisolated enum RollOverLastStep {
 
         // MARK: - Functions
 
-        /// What Plantoir could not update.
+        /// What Plantoir could not update or change.
         func sentence(noun: ClassNoun) -> String {
-            switch self {
+            switch record {
             case .theOldWebsite:
                 return AssistWording.rollOverStoppedAtTheOldWebsite
             case .publishedPages:
@@ -56,7 +69,26 @@ nonisolated enum RollOverLastStep {
                 return AssistWording.rollOverStoppedAtTheAnswers
             case .classesKeptPublished:
                 return AssistWording.rollOverStoppedAtClassesKept(noun: noun)
+            case .aPage:
+                return AssistWording.rollOverStoppedAtAPage(page)
             }
+        }
+    }
+
+    /// The activity record's words about a rollover's website: "old", never
+    /// "last year's" (ruling 209.24F; contract `rollOverSheet.activityRecord`).
+    enum TrailWords {
+
+        // MARK: - Stored properties
+
+        static let keptTheWebsite: String = "kept the old website when rolling the section over"
+        static let puttingTheRecordBack: String = "putting the old website's record back"
+
+        // MARK: - Functions
+
+        static func startedANewWebsite(keptAt places: [String]) -> String {
+            return "rolled the section over onto a new website — the old website's details kept at "
+                + places.joined(separator: ", ")
         }
     }
 
@@ -70,7 +102,10 @@ nonisolated enum RollOverLastStep {
         ))
         if facts.website == .asked && facts.startsANewWebsite {
             for domain in facts.domains {
-                rows.append(FactsQuestionRow(label: AssistWording.rollOverDomainLabel, value: domain.lastStepValue))
+                let label: String = facts.domains.count > 1
+                    ? AssistWording.rollOverDomainLabel(onAService: domain.service)
+                    : AssistWording.rollOverDomainLabel
+                rows.append(FactsQuestionRow(label: label, value: domain.lastStepValue))
             }
         }
         // Not on a website now can still have a deploy set for later: the
@@ -104,18 +139,32 @@ nonisolated enum RollOverLastStep {
         }
     }
 
-    /// Which record stopped a rollover that changed nothing; nil for any
-    /// other failure, which keeps its own sentence. A step left part way and
-    /// a record moved first and not put back are never here: "Nothing was
-    /// changed." would be false.
-    static func record(thatStopped error: Error, section: Int) -> Record? {
+    /// What stopped a rollover that changed nothing; nil for any other
+    /// failure, which keeps its own sentence. A step left part way and a
+    /// record moved first and not put back are never here: "Nothing was
+    /// changed." would be false. Nor is a full disk, which no other program
+    /// caused. `pages` are those the rollover would give a new date.
+    @MainActor
+    static func whatStopped(_ error: Error, section: Int, pages: [ReDatedPage]) -> Stop? {
         if error is DeployCommand.LegacyMarkerNotMovedIn {
-            return .theOldWebsite
+            return Stop(record: .theOldWebsite)
+        }
+        if case JournaledStepError.refused(.couldNotWrite(_, let diskIsFull, _), _) = error, diskIsFull {
+            return nil
         }
         guard let path = PublishedPagesRecord.pathRefused(error) else {
             return nil
         }
-        return record(atPath: path, section: section)
+        if let record = record(atPath: path, section: section) {
+            return Stop(record: record)
+        }
+        let ending: String = "/" + path.precomposedStringWithCanonicalMapping
+        for page in pages {
+            if page.fileURL.path.precomposedStringWithCanonicalMapping.hasSuffix(ending) {
+                return Stop(record: .aPage, page: page.title)
+            }
+        }
+        return nil
     }
 
     static func record(atPath path: String, section: Int) -> Record? {
