@@ -4603,10 +4603,28 @@ build began" rebuild once, which already happens inside one app. 0 lost with
 the lock. Windows had none until #868, and lost 48 to 66 of about 360 dates in
 three runs of `--measure-dates` in a VM (2026-12-24). Rejected there:
 `msvcrt.locking`, which looks once a second and gives up after ten.
+The wait has an end (`_LONGEST_WAIT_FOR_THE_COURSES_LOCK`, 60 s, reached only
+when the holder is frozen); past it the build goes on unlocked, as it does when
+the lock's file cannot be opened.
 One lock for the course rather than one per page: it is held for the length
 of one read and one rename, so serialising two different pages costs nothing
 a teacher could notice, and there is one file to look for. Rejected: a lock
 file in the course folder, which is the teacher's vault.
+
+**The three that were left (#868's review, 2026-12-24).** Each was read,
+changed and written with no guard. What `scripts/test_shared_writes_two_at_once.py`
+counts, two processes at a time, on a Mac:
+
+| File | Before | Now |
+|---|---|---|
+| A folder's `index.md`, given the excluded-folder note. It was emptied and filled again, so a second build could write the note over nothing | 88 to 98 of 1,000 pages lost the teacher's words; 50 of 50 dates written in between were erased | 0 of 5,000; 0 of 50. Through `_replace_the_page_safely`, worked out again when the page changed (`_write_the_changed_note`) |
+| `course_config.json`, when each section finds a new folder. F2 stopped a half-written file, not a lost write | 79 to 100 of 100 lost one folder | 0 of 500. `_preflight` holds the course's lock around its second read, the compare and the write; the other build then starts again from the new file |
+| `courses/.gitignore`, emptied and written again by every deploy | 173 to 229 of 2,000 lost a line of the teacher's | 0 of 5,000. Missing lines are added at the end; a whole file is not written |
+
+The lock is on an open file, so nothing that holds it may take it: the comment
+at `_HoldingTheCourseDatingLock` names the two functions that do, and a test
+reads the source to see that neither can reach it again. The apps' own writers
+of these files do not take the lock; they compare and rename.
 
 ## Stage 4: Configuration patching
 

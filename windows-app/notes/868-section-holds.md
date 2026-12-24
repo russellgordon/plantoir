@@ -8,9 +8,33 @@ Branch `issue/868-section-holds-win` from `origin/issue/884-copilot-win` (81fe7d
 Two halves, and the second is what makes the first safe:
 
 - *Both go ahead* (4c-3): each look at the leases for one section's work names that section. A look that names none, and a lease that names none, is about the whole course.
-- *Nothing is lost* (4c-1): the shared files a build writes are the pages it dates and `course_config.json`. The date pass's last look at a page and its rename are one step under the course's lock, on Windows too: `scripts/build_site.py`, `_HoldingTheCourseDatingLock` (`LockFileEx`, which waits for the other build as `flock` does). The second build sees the first's date, does not write, and dates the page at its next build. `course_config.json` already had a temporary file for each writer and its retry (#835, #874).
+- *Nothing is lost* (4c-1): the course's files a build or a deploy changes are its pages (a date, the front page's title, the excluded-folder note), `course_config.json` and `courses/.gitignore`. The date pass's last look at a page and its rename are one step under the course's lock, on Windows too: `scripts/build_site.py`, `_HoldingTheCourseDatingLock` (`LockFileEx`, which waits for the other build as `flock` does). The second build sees the first's date, does not write, and dates the page at its next build. `course_config.json` was NOT safe, as this note once said: its own temporary file and retry (#835, #874) stop a half-written file, not a lost write. It, the excluded-folder note and `.gitignore` were put right after the review: "Every shared file" below. This is the guard for a build that writes the course itself (an outside assistant's deploy, a build in Terminal); a build that hands over a report is guarded by the C# step's compare and rename, which does not take the lock, so a few microseconds remain between its last look and its rename.
 
 The loss measured at 2374c9c6c (59 of 359, 66 of 366, 48 of 348) was 4c-1's to close, not 4c-3's: 4c-3 alone would have made it common.
+
+## Every shared file a section's work changes (review of 5e40fc8dd, M1 and M2)
+Every `write_text`, `write_bytes`, `open` to write, `json.dump`, rename and copy in `scripts/` was read. Red is before the fix, green after, two processes at a time on this Mac (`test_shared_writes_two_at_once.py`, now 17 tests; five runs green, and one with 5,000, 500 and 5,000 trials).
+
+| File | Verdict |
+|---|---|
+| A folder's `index.md`, the excluded-folder note put in or taken out (M1) | **Fixed.** 98, 88, 95 of 1,000 pages lost the teacher's words; now 0. A date written in between: 50 of 50 lost; now 0 |
+| `course_config.json` and its backup, `_preflight` (M2) | **Fixed.** 79, 88, 94 (and 97 to 100) of 100 lost a folder; now 0 |
+| `courses/.gitignore`, `deploy.py` (L2) | **Fixed.** 229, 173, 174 of 2,000 lost a teacher's line; now 0 |
+| A shared page's date; the front page's title | Safe: compared and renamed under the lock |
+| `.internal/profile.json`, `deploy.py` (L2) | Safe: one whole value, typed once, never read to be changed |
+| The old tokens file, `deploy.ps1` 536 and `deploy.sh` (L2) | Safe: only ever takes out the same entry, so two write the same file; one half read is left alone |
+| Links checklist, published pages, Netlify and Cloudflare markers | Safe: one file per section |
+| The section's record, stamps, build id, Coverage tab, built site, everything under `quartz/` | Safe: in the section's own output folder |
+| Figure, Swift, GeoGebra and PhET stores, the toolchain's id | Safe: whole files, a temporary per writer, same content for a name |
+| The preview's claim on an address | Safe: its own lock (Mac); not used on Windows |
+| `merged_output` moved to `.merged_output` | Safe: one rename; the second fails and goes on |
+| `share_plan.py`, `setup_course.py` | Not a section's work: the whole course |
+
+- Two functions take the lock, `_replace_the_page_safely` and `_preflight`, and neither can reach it again from inside: read, and pinned by `test_nothing_that_holds_the_lock_calls_something_that_takes_it`.
+- L1: the wait now ends after 60 seconds, and the build then goes on unlocked, as when the lock's file cannot be opened. No words. Neither system's wait takes a limit, so it is made on a thread of its own; nothing is polled.
+- The note now leaves a page with a second name alone, as the date pass does; until now it wrote to both names. A locked page is left alone, as before.
+- L3: said above. L4: documentation 12 already says the `UntilTheSixthLineIsReadHere_` test was replaced, and by which. L5: `ScheduledRun.cs` still says "of the course" on the trail when it stands down; it is C# and only in a problem report, so it was left.
+- For the Mac: all three fixes are shared Python, so they are its fixes too. It owes the scripts suite in the image, and `verify-deploy.sh`, since `deploy.py` changed.
 
 ## 4c-2, the invariant
 **A program's lease says, for each section it is working on, when it took that one, and that moment never moves while the section is held; another program gives way only for its own section, and for the whole course whenever the lease cannot be told.**
@@ -24,10 +48,11 @@ The loss measured at 2374c9c6c (59 of 359, 66 of 366, 48 of 348) was 4c-1's to c
 
 ## For the clerk
 - Build `Plantoir.Core`, the app, `Plantoir.Mcp`, the tests, `Plantoir.UiTests`, and `Plantoir.UndoHarness` (in no solution).
-- Classes new or changed in 4c-1 and 4c-3: `PreviewWhileDeployingTests`, `DeployHeldElsewhereTests`, `LauncherLeaseTests`, `CourseBeingCopiedTests`, `ReviewWaitsAsItsMenuItemTests`, `UndoHoldCasesTests`, `ScheduledRunTests`, `AssistTests`, `ContractTests`, `NamedGapLedgerTests`, and `PythonToolchainTests` for `test_shared_writes_two_at_once.py` (7 tests, none skipped).
+- Classes new or changed in 4c-1 and 4c-3: `PreviewWhileDeployingTests`, `DeployHeldElsewhereTests`, `LauncherLeaseTests`, `CourseBeingCopiedTests`, `ReviewWaitsAsItsMenuItemTests`, `UndoHoldCasesTests`, `ScheduledRunTests`, `AssistTests`, `ContractTests`, `NamedGapLedgerTests`, and `PythonToolchainTests` for every `scripts/test_*.py`, `test_shared_writes_two_at_once.py` among them (17 tests, none skipped).
+- After the merge of `int/74-fifteenth-window`: `SharedStateScanTests`, `HeldFilesEverywhereTests`, `UndoWriterScanTests`.
 - Then, for what reads the same code: `WorkLeaseContractTests`, `LeaseWatcherTests`, `LeaseReleaseTests`, `LeaseNoticeTests`, `UndoLeaseTakingTests`, `DoorCourseHoldTests`, `SectionRowMarkTests`, `SectionCoverageTests`, `SectionPageTabsTests`, `ReferenceGroupRowTests`, `FolderRenameRefusalTests`, `FolderRenameButtonsTests`, `CopyGreysPreviewAndDeployTests`, `CourseRestoreGreysTests`, `UndoNothingStartsWhileUndoingTests`, `DeployFolderTests`, `DeployAccountWordingContractTests`, `OutsideAssistantWhilePreviewingTests`, `WholeCourseRestoreInTheBackgroundTests`, `MachineWorkTests`.
 - `UndoWriterScanTests` was red at 2374c9c6c for four restore files (24, 10, 4 and 12 writing calls where the list allows 21, 8, 1 and 9). None is a file of #868 and the list is the same in `int/74`: not this branch's.
-- Must-fail rows: `vm-tools/guest/868-win-mustfail.json` (27; 17 to 27 are new). Rows 41 of `811-win-mustfail.json` and 2 and 3 of `828-win-mustfail.json` have their finds brought up to date.
+- Must-fail rows: `vm-tools/guest/868-win-mustfail.json` (32; 17 to 32 are new). 17 and 28 to 32 are Python and each was seen red on this Mac. Rows 41 of `811-win-mustfail.json` and 2 and 3 of `828-win-mustfail.json` have their finds brought up to date.
 - **The dates**, natively in PowerShell from the repository's root, three times (`$runtime` holds `python`):
 
   ```
@@ -73,6 +98,8 @@ Nothing in `SidebarPane.*`, `SectionVerbDialog.cs` or `CoverageTabView.cs`.
 - The brief's "two real processes" is a run of the harness, not a unit test: a unit test's own child would be read as this program's launcher.
 
 ## Set aside
+- The other build is frozen while it holds the course's lock for over a minute, or a cloud drive takes that long to fetch the page: this build goes on unlocked, and one of the two writes could be lost.
+- `setup_course.py` typed in Terminal for a course a section of which is being built: it writes `course_config.json` whole and takes no lock.
 - One program already building one section starts another at the very instant a second program does: the file is swapped a moment after the clock is read, so both could go (`one-section-added` measures it).
 - A virus scanner has the lease open as a section is added: for up to a second no other program sees that section.
 - The computer's clock is set back between two takes: line 3 could be later than a section's entry.
