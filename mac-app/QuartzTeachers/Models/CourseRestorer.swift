@@ -28,7 +28,7 @@ enum CourseRestorer {
         case backupWillNotUnpack
         /// Restore Section N from the alert (#897 C): the course names its
         /// class pages differently now than the backup did.
-        case namingChangedSinceTheBackup(String, Int)
+        case namingChangedSinceTheBackup(String, Int, ClassNoun)
         /// Restore Section N from the alert: a folder the backup lists has
         /// been renamed or removed since.
         case foldersChangedSinceTheBackup(String, Int)
@@ -99,8 +99,8 @@ enum CourseRestorer {
                 return RestoreWholeCourseWording.backupSettingsUnreadable(course: code)
             case .backupWillNotUnpack:
                 return "The archive could not be opened: \(RestoreSwap.reasonWhenTheUnpackerFails)"
-            case .namingChangedSinceTheBackup(let code, let number):
-                return OneSectionRestoreWording.namingChanged(section: number, course: code)
+            case .namingChangedSinceTheBackup(let code, let number, let noun):
+                return OneSectionRestoreWording.namingChanged(section: number, course: code, noun: noun)
             case .foldersChangedSinceTheBackup(let code, let number):
                 return OneSectionRestoreWording.foldersChanged(section: number, course: code)
             case .sectionNotInCourse(let code, let number):
@@ -1459,7 +1459,7 @@ enum CourseRestorer {
         switch OneSectionRestore.Naming(configuration: liveConfiguration)
             .difference(fromBackup: OneSectionRestore.Naming(configuration: backedUpConfiguration)) {
         case .classPages:
-            throw Problem.namingChangedSinceTheBackup(item.courseCode, sectionNumber)
+            throw Problem.namingChangedSinceTheBackup(item.courseCode, sectionNumber, liveConfiguration.classNoun)
         case .folders:
             throw Problem.foldersChangedSinceTheBackup(item.courseCode, sectionNumber)
         case nil:

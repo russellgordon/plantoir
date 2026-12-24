@@ -31,7 +31,7 @@ enum ScheduledDeployWording {
     static func whenAsleepThen(noun: ClassNoun = .class) -> String {
         return "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, "
             + "macOS runs the deploy at the next wake instead — "
-            + "which could be well after the \(noun.singular) it was meant for."
+            + AssistWording.couldBeWellAfterTheClass(noun: noun)
     }
 
     /// The course's PRIMARY destination has never been deployed to, so the

@@ -40,7 +40,7 @@ enum ClassPagesLockedRows {
         if configuration.recordedClassPageScheme != nil {
             result.append(Row(
                 key: "pageNaming",
-                label: WizardWording.settingsPageNamingLabel,
+                label: WizardWording.settingsPageNamingLabel(noun: configuration.classNoun),
                 value: WizardWording.settingsPageNamingValue(configuration.classPageNaming),
                 identifier: "pageNamingValue"
             ))

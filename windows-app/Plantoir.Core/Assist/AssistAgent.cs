@@ -2128,7 +2128,7 @@ public sealed class AssistAgent
                 if (await NextClassReadingAsync(cancellation) is { } reading &&
                     AssistNextClassUnits.KindOf(_typedThisTurn, reading) is { } kind)
                 {
-                    ActivityTrail.Note(ActivityTrail.Event.AssistantChoseATool, NextClassPointedLine(kind),
+                    ActivityTrail.Note(ActivityTrail.Event.AssistantChoseATool, NextClassPointedLine(kind, _courseNoun),
                                        _courseCode, _section);
                     WindTheTurnBack();
                     lines.Add(new Line("assistant", AssistNextClassUnits.Pointer(reading)));
@@ -2268,7 +2268,7 @@ public sealed class AssistAgent
     /// carries it — and never a page title. Word for word the mac's
     /// <c>AssistAgent.nextClassPointedLine</c>.
     /// </summary>
-    internal static string NextClassPointedLine(AssistNextClassUnits.Kind kind)
+    internal static string NextClassPointedLine(AssistNextClassUnits.Kind kind, ClassNoun noun = ClassNoun.Class)
     {
         string asked = kind switch
         {
@@ -2276,7 +2276,7 @@ public sealed class AssistAgent
             AssistNextClassUnits.Kind.AnotherUnitOrDay => "named a unit or day other than the next one",
             _ => "asked for more than one page",
         };
-        return "chose to add the next class for a request that " + asked +
+        return $"chose to add the next {ClassPageSchemes.Say(noun, "class", "meeting")} for a request that " + asked +
                " — nothing was added, and the teacher was shown the sentences that do it";
     }
 

@@ -147,8 +147,8 @@ nonisolated enum CopyPageWording {
         return "“\(page)” is already in this course, so it will be left as it is — links will lead to the one that is here."
     }
 
-    static func aClassPageWillBeLeftAlone(page: String) -> String {
-        return "“\(page)” is one of that course's classes, so it will be left where it is."
+    static func aClassPageWillBeLeftAlone(page: String, noun: ClassNoun) -> String {
+        return "“\(page)” is one of that course's \(noun.plural), so it will be left where it is."
     }
 
     static func anIndexPageWillNotBeCopied(page: String) -> String {
@@ -159,8 +159,8 @@ nonisolated enum CopyPageWording {
         return "“\(page)” sits outside the course's folders, so it will not be copied."
     }
 
-    static func aPageInsideOneSectionsFolderWillNotBeCopied(page: String) -> String {
-        return "“\(page)” belongs to one section's classes, so it will not be copied."
+    static func aPageInsideOneSectionsFolderWillNotBeCopied(page: String, noun: ClassNoun) -> String {
+        return "“\(page)” belongs to one section's \(noun.plural), so it will not be copied."
     }
 
     static func thePageCouldNotBeRead(page: String) -> String {
@@ -180,8 +180,8 @@ nonisolated enum CopyPageWording {
 
     // MARK: - The result screen's sentences, in the past
 
-    static func aClassPageWasLeftAlone(page: String) -> String {
-        return "“\(page)” is one of that course's classes, so it was left where it is."
+    static func aClassPageWasLeftAlone(page: String, noun: ClassNoun) -> String {
+        return "“\(page)” is one of that course's \(noun.plural), so it was left where it is."
     }
 
     static func anIndexPageIsNotCopied(page: String) -> String {
@@ -192,8 +192,8 @@ nonisolated enum CopyPageWording {
         return "“\(page)” sits outside the course's folders, so it was not copied."
     }
 
-    static func aPageInsideOneSectionsFolderIsNotCopied(page: String) -> String {
-        return "“\(page)” belongs to one section's classes, so it was not copied."
+    static func aPageInsideOneSectionsFolderIsNotCopied(page: String, noun: ClassNoun) -> String {
+        return "“\(page)” belongs to one section's \(noun.plural), so it was not copied."
     }
 
     /// Each name in quotation marks, and that is not decoration: a real page

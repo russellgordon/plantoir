@@ -45,7 +45,9 @@ enum WizardWording {
     /// made with, shown and not changeable (Russell, 2026-09-24: not
     /// switchable after the wizard) — and only when the course RECORDED
     /// them (#376, `ClassPagesLockedRows`).
-    nonisolated static let settingsPageNamingLabel: String = "Class pages are named"
+    nonisolated static func settingsPageNamingLabel(noun: ClassNoun) -> String {
+        return "\(noun.singularCapitalized) pages are named"
+    }
     nonisolated static let settingsFrontPageHeadingLabel: String = "Front page heading"
     nonisolated static let settingsNounLabel: String = "The assistant calls a page a"
     nonisolated static let settingsLockedCaption: String =

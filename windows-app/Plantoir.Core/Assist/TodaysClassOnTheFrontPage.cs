@@ -408,7 +408,7 @@ public static class TodaysClassOnTheFrontPage
         {
             bool showsIt = ShowsNow(indexPath, classPages, asked.Show);
             Note(course, section, showsIt
-                ? $"left the front page as it was — already showed today's class: {asked.Show} offered, it showed {asked.Show}"
+                ? $"left the front page as it was — already showed today's {ClassPageSchemes.Say(course.Configuration.ClassNoun, "class", "meeting")}: {asked.Show} offered, it showed {asked.Show}"
                 : $"left the front page as it was — it changed while the teacher was asked: {asked.Show} offered, it showed {asked.Shows}");
             return showsIt ? new Outcome.AlreadyShows() : new Outcome.NoLongerOffered();
         }
@@ -419,7 +419,7 @@ public static class TodaysClassOnTheFrontPage
         }
 
         UndoRaceLanding? landing;
-        string placed = $"put today's class on the front page — {asked.Show} in place of {again.Shows}";
+        string placed = $"put today's {ClassPageSchemes.Say(course.Configuration.ClassNoun, "class", "meeting")} on the front page — {asked.Show} in place of {again.Shows}";
         try
         {
             // ONE step through the door (#899 W7b2-6; the mac's show(_:in:)):

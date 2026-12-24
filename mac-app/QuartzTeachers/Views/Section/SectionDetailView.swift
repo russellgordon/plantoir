@@ -1725,13 +1725,13 @@ struct SectionDetailView: View {
     func pressPreview(opensAt: PreviewOpensAt) {
         // Held through the question, which may change it (#504): a Show on
         // Front Page that wrote the page opens the front page.
-        pendingPreviewRequest = PreviewStartPage.Request(opensAt: opensAt)
+        pendingPreviewRequest = PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun)
         if frontPageQuestionMayBeAsked(), let offer = todaysClassOffer() {
             previewAlert = .todaysClass(offer)
             previewAlertIsUp = true
             return
         }
-        startPreview(at: PreviewStartPage.Request(opensAt: opensAt))
+        startPreview(at: PreviewStartPage.Request(opensAt: opensAt, noun: course.configuration.classNoun))
     }
 
     /// The question for this section today, or nil.

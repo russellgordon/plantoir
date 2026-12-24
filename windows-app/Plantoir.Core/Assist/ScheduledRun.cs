@@ -471,7 +471,7 @@ public static class ScheduledRun
                 ScheduledRunLegs.RecordAndRemove(legsPath, reportPath, job, course, decision.DeploysTo, keptPlaces, fragmentsBefore,
                                                  world.Lists ?? UndoLists.Current);
             }
-            NoteTheClassesThatWentOut(job, world, later, ranAt);
+            NoteTheClassesThatWentOut(job, world, later, course.Configuration.ClassNoun, ranAt);
             // Told in the section's own notice (LongerScheduledDeploy). The
             // record is the wrapper's, so its time joins it once it is there.
             ScheduledPublishOutcome.AddSecondsLonger(world.OutcomeDirectory, job.CourseCode, job.Section,
@@ -524,9 +524,9 @@ public static class ScheduledRun
     /// record older than this run is an earlier night's.
     /// </summary>
     private static void NoteTheClassesThatWentOut(Job job, World world, IReadOnlyList<ClassesDatedLater.Page> later,
-                                                  DateTime ranAt)
+                                                  ClassNoun noun, DateTime ranAt)
     {
-        if (ClassesDatedLater.WentOutLine(later) is not { } line) return;
+        if (ClassesDatedLater.WentOutLine(later, noun) is not { } line) return;
         if (ScheduledPublishOutcome.ReadFrom(world.OutcomeDirectory, job.CourseCode, job.Section, job.WorkingFolder)
                 is not { Outcome: ScheduledPublishOutcome.Kind.Succeeded } record) return;
         // A second's slack for the file system's clock against this one.

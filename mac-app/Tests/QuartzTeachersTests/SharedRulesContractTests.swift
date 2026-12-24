@@ -136,9 +136,12 @@ final class SharedRulesContractTests: XCTestCase {
         let when: Date = try XCTUnwrap(AssistToolRunner.moment(named: "2030-09-09 06:30"))
         let plan: ScheduledDeployPlan = ScheduledDeployPlan(
             courseCode: "ICS3U", sectionNumber: 1, when: when,
-            destinations: ["Netlify"], problem: nil, refusedOver: nil
+            destinations: ["Netlify"], problem: nil, refusedOver: nil, noun: .meeting
         )
+        // The assistant's model reads the class form, and a club's teacher the meeting form.
         XCTAssertTrue(plan.description.hasSuffix(asleepThen + "\n\n" + whatGoesOut), plan.description)
+        let inAClub: String = ScheduledDeployWording.whenAsleepThen(noun: .meeting)
+        XCTAssertTrue(plan.forTheTeacher.hasSuffix(inAClub + "\n\n" + whatGoesOut), plan.forTheTeacher)
     }
 
     /// The plan's first line names EVERY destination, primary first, in the
@@ -2435,7 +2438,7 @@ final class SharedRulesContractTests: XCTestCase {
         XCTAssertEqual(SpecialNames.classFolderBlocked, classBlocked["reason"] as? String)
 
         let lastPerSec: [String: Any] = try XCTUnwrap(section["lastPerSectionFolderBlocked"] as? [String: Any])
-        XCTAssertEqual(SpecialNames.lastPerSectionFolderBlocked, lastPerSec["reason"] as? String)
+        XCTAssertEqual(SpecialNames.lastPerSectionFolderBlocked(noun: .class), lastPerSec["reason"] as? String)
 
         let secIndex: [String: Any] = try XCTUnwrap(section["sectionIndexFileBlocked"] as? [String: Any])
         XCTAssertEqual(SpecialNames.sectionIndexFileBlocked, secIndex["reason"] as? String)
@@ -2723,11 +2726,11 @@ final class SharedRulesContractTests: XCTestCase {
         // A numbered course (#267): its own caption, and the sentence beside
         // its disabled Rename… button.
         XCTAssertEqual(
-            UnitWordRenameWording.rowCaption(naming: ClassPageNaming(word: "Week", scheme: .numbered)),
+            UnitWordRenameWording.rowCaption(naming: ClassPageNaming(word: "Week", scheme: .numbered), noun: .class),
             (rename["rowCaptionNumbered"] as? String)?.replacingOccurrences(of: "{word}", with: "Week")
         )
         XCTAssertEqual(
-            UnitWordRenameWording.rowCaption(naming: ClassPageNaming(word: "Module", scheme: .unitDay)),
+            UnitWordRenameWording.rowCaption(naming: ClassPageNaming(word: "Module", scheme: .unitDay), noun: .class),
             (rename["rowCaption"] as? String)?.replacingOccurrences(of: "{word}", with: "Module")
         )
         XCTAssertEqual(UnitWordRenameWording.renameLockedNumbered, rename["renameLockedNumbered"] as? String)

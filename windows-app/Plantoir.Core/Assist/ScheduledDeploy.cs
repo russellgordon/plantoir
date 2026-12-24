@@ -372,7 +372,10 @@ public sealed class ScheduledDeploy
     /// What the teacher is agreeing to — including everything that has to be
     /// true of the computer, said plainly and up front.
     /// </summary>
-    public string Describe()
+    public string Describe() => Describe(ClassNoun.Class);
+
+    /// <summary>The same in the course's own noun (#1031): the meeting form is the TEACHER's copy only.</summary>
+    public string Describe(ClassNoun noun)
     {
         var lines = new List<string>
         {
@@ -385,7 +388,7 @@ public sealed class ScheduledDeploy
             "",
             OnBatterySleepsSooner,
             "",
-            "Plantoir does not wake the computer up. " + WhenAsleepAtThatTime(MayRunLateDays),
+            "Plantoir does not wake the computer up. " + WhenAsleepAtThatTime(MayRunLateDays, noun),
         };
 
         // The only class check left (#400): the classes the caller NAMED, each
@@ -394,7 +397,7 @@ public sealed class ScheduledDeploy
         if (ClassesNamed.Count > 0)
         {
             lines.Add("");
-            lines.Add("The classes this deploy is meant to carry:");
+            lines.Add($"The {ClassPageSchemes.Say(noun, "classes", "meetings")} this deploy is meant to carry:");
             foreach (var (title, published) in ClassesNamed)
             {
                 lines.Add(published switch

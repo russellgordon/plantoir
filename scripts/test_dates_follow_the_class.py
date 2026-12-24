@@ -572,6 +572,19 @@ class DatesFollowTheClassTests(unittest.TestCase):
         build_site.announce_dated_pages({"rewritten": []}, "ICS4U", 1, printer=nothing.append)
         self.assertEqual(nothing, [])
 
+    def test_only_a_clubs_line_says_its_noun(self):
+        # #1031: the app's activity line for a club says "their meeting", so
+        # the machine line carries the noun; no other course's line changes.
+        example = contracts.load("shared-rules")["pagesDatedByTheBuild"]["marker"]["examples"][0]
+        pages = {"rewritten": ["section1/index", "Exercises/Using Aggregate Functions"]}
+        for noun in (None, "", "class", "something else"):
+            printed: list[str] = []
+            build_site.announce_dated_pages(pages, "ICS4U", 1, printer=printed.append, class_noun=noun)
+            self.assertEqual(printed[1], example, noun)
+        printed = []
+        build_site.announce_dated_pages(pages, "ICS4U", 1, printer=printed.append, class_noun="meeting")
+        self.assertEqual(printed[1], example.replace('"section": 1,', '"section": 1, "noun": "meeting",'))
+
     def test_every_link_shape_reads_as_the_contract_says(self):
         # shared-rules.json -> readingALink (#294): what a wikilink NAMES,
         # including the escaped pipe Obsidian writes for an alias inside a

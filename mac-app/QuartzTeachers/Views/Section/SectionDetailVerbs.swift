@@ -814,7 +814,8 @@ extension SectionDetailView {
             .laterClassesAsked,
             ClassesDatedLater.askedLine(
                 route: model.route, flagged: model.laterClasses.count,
-                hidden: hidden, kept: kept, cancelled: cancelled
+                hidden: hidden, kept: kept, cancelled: cancelled,
+                noun: course.configuration.classNoun
             ),
             course: course.code, section: sectionNumber
         )

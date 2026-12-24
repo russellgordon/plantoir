@@ -131,7 +131,7 @@ public sealed partial class AssistWorkspace
         var noun = NounForCourse(courseCode);
         string menu = SubjectMenuLayout.Title(SubjectMenuLayout.MenuContaining(SubjectMenuRules.Item.AddClass) ?? SubjectMenuLayout.Menu.Classes, noun);
         ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
-            $"did not copy a class from the {menu} menu — the copy could not be made certainly hidden, so nothing was written",
+            $"did not copy a {ClassPageSchemes.Say(noun, "class", "meeting")} from the {menu} menu — the copy could not be made certainly hidden, so nothing was written",
             courseCode, section);
     }
 
@@ -205,7 +205,7 @@ public sealed partial class AssistWorkspace
     /// </summary>
     internal AssistRefusal RefusalForAMenuCopyThatStopped(Exception error, MenuDuplicateRequest request)
     {
-        if (error is UndoStepLeftPartWayException) return RefusalForAStepThatStopped(error, "the copy of the class", request.Section);
+        if (error is UndoStepLeftPartWayException) return RefusalForAStepThatStopped(error, PartWayWhat.TheCopyOfTheClass, NounForCourse(request.CourseCode), request.Section);
         // A page there now that the plan did not see: changed since to the
         // door's check, or, appearing in the last instant, refused by the
         // rename itself, which no-overwrite answers as "in use".
@@ -213,7 +213,7 @@ public sealed partial class AssistWorkspace
             && (refused.Refusal.Kind == UndoRefusalKind.ChangedSince || File.Exists(request.NewPath)))
             return new AssistRefusal(AssistWording.MenuTheNextPageIsAlreadyThere(request.NewTitle));
         return error is UndoStepRefusedException or UndoStepAnotherChangeException
-            ? RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), "the copy of the class", Course(request.CourseCode), request.Section)
+            ? RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), PartWayWhat.TheCopyOfTheClass, Course(request.CourseCode), request.Section)
             : new AssistRefusal(NothingWasCreated(error));
     }
 }

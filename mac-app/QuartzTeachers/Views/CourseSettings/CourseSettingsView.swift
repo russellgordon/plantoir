@@ -147,7 +147,9 @@ struct CourseSettingsView: View {
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("unitWordRenameWaits")
                     }
-                    Text(UnitWordRenameWording.rowCaption(naming: configuration.classPageNaming))
+                    Text(UnitWordRenameWording.rowCaption(
+                        naming: configuration.classPageNaming, noun: configuration.classNoun
+                    ))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     if configuration.classPageNaming.isNumbered {
@@ -188,7 +190,7 @@ struct CourseSettingsView: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } header: {
-                        FormSectionHeader("Class Pages")
+                        FormSectionHeader(configuration.classNoun == .meeting ? "Meeting Pages" : "Class Pages")
                     }
                 }
 
@@ -1745,7 +1747,7 @@ struct CourseSettingsView: View {
 
     func perSectionFolderProtection(for folder: String, marks: MarksFloor.Snapshot) -> ItemProtection {
         if course.configuration.perSectionFolders.count <= 1 {
-            return .blocked(reason: SpecialNames.lastPerSectionFolderBlocked)
+            return .blocked(reason: SpecialNames.lastPerSectionFolderBlocked(noun: course.configuration.classNoun))
         }
         let outcome: MarksFloor.Outcome = MarksFloor.outcome(
             of: .remove(folder, .perSection), settings: marksSettings, snapshot: marks

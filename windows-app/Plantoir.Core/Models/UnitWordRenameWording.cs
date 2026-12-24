@@ -16,7 +16,8 @@ public static class UnitWordRenameWording
     public static string RowCaption(string word) => $"Class pages are named “{word} 1, Day 1”.";
 
     /// <summary>The row's caption in a NUMBERED course (#274): the one-number shape, never "Day".</summary>
-    public static string RowCaptionNumbered(string word) => $"Class pages are named “{word} 1”, “{word} 2” and so on.";
+    public static string RowCaptionNumbered(string word, ClassNoun noun = ClassNoun.Class) =>
+        $"{ClassPageSchemes.Say(noun, "Class", "Meeting")} pages are named “{word} 1”, “{word} 2” and so on.";
 
     /// <summary>
     /// Under the DISABLED Rename… in a numbered course (#274): a club's word,

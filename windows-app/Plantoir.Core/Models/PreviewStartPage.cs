@@ -259,11 +259,11 @@ public static class PreviewStartPage
     /// reach it through <see cref="DecideForCase"/>.
     /// </summary>
     public static (Opens Opens, string? Trail) Decide(bool atLastViewed, string? remembered, Answer? answer,
-                                                       bool frontPageWasJustChanged)
+                                                       bool frontPageWasJustChanged, ClassNoun noun = ClassNoun.Class)
     {
         if (!atLastViewed) return (Opens.FrontPage, null);
         if (frontPageWasJustChanged)
-            return (Opens.FrontPage, "started preview at the front page because today's class was just put on it");
+            return (Opens.FrontPage, $"started preview at the front page because today's {ClassPageSchemes.Say(noun, "class", "meeting")} was just put on it");
         if (remembered is null)
             return (Opens.FrontPage, "started preview at the front page because no page had been viewed yet");
         if (remembered.Length == 0)
@@ -279,8 +279,9 @@ public static class PreviewStartPage
 
     /// <summary>The contract's shape — (setting, modifierHeld, …) — over the press's own <see cref="Decide"/>.</summary>
     public static (Opens Opens, string? Trail) DecideForCase(Setting setting, bool modifierHeld, string? remembered,
-                                                              Answer? answer, bool frontPageWasJustChanged) =>
-        Decide(OpensAtLastViewed(setting, modifierHeld), remembered, answer, frontPageWasJustChanged);
+                                                              Answer? answer, bool frontPageWasJustChanged,
+                                                              ClassNoun noun = ClassNoun.Class) =>
+        Decide(OpensAtLastViewed(setting, modifierHeld), remembered, answer, frontPageWasJustChanged, noun);
 
     /// <summary>A remembered path as the trail writes it: decoded — the page's PLACE, never its words.</summary>
     public static string Slug(string path)

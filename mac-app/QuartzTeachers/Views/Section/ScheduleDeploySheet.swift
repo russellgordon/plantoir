@@ -107,9 +107,9 @@ struct ScheduleDeploySheet: View {
                 // copied with them.
                 Group {
                     if shown.plan?.isSchedulable == true {
-                        Text(shown.plan?.description ?? shown.unreadable ?? "")
+                        Text(shown.plan?.forTheTeacher ?? shown.unreadable ?? "")
                     } else {
-                        StatusLine(kind: .blocking, words: shown.plan?.description ?? shown.unreadable ?? "")
+                        StatusLine(kind: .blocking, words: shown.plan?.forTheTeacher ?? shown.unreadable ?? "")
                     }
                 }
                     .font(.callout)

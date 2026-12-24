@@ -1,4 +1,50 @@
 {
+  "clubWords": {
+    "note": "#1031: in a club (a course whose class_noun is \"meeting\") every sentence a teacher reads says the club's word. ONE rule, the one assist-wording.json has followed since #267 and #1027: a sentence that says class has a twin beside it, under the same key with ForAMeeting on the end, written out in full (articles and plurals agree). The app picks by the noun of the course the sentence is about. A course that is not a club reads the plain key, letter for letter as before. What the assistant's model reads stays the plain key.",
+    "tables": [
+      "activityTrail.mustRecord",
+      "copyingAPageBetweenCourses.wording",
+      "courseSettingsWording",
+      "linksChecklist.wording",
+      "pagesDatedByTheBuild.trailLine",
+      "siteHealth.checks",
+      "specialFoldersHelp.rows",
+      "specialNames.lastPerSectionFolderBlocked",
+      "specialNames.classFolderBlocked",
+      "specialNames.renameUnitWord",
+      "undo.wording",
+      "wizard.clubToggle.settingsRows"
+    ],
+    "keysThatAreSentences": [
+      "line",
+      "lineThePlaceIsTaken",
+      "lineNotCertainlyHidden",
+      "lineFromTheMenu",
+      "actMakingRoom",
+      "actReDating",
+      "shape",
+      "sentence",
+      "detail",
+      "reason",
+      "rowCaptionNumbered",
+      "pageNaming"
+    ],
+    "keysNote": "In copyingAPageBetweenCourses.wording, courseSettingsWording and linksChecklist.wording every key is a sentence unless commentaryKeys names it. In the other tables only the keys named in keysThatAreSentences are, and in specialFoldersHelp.rows why is one too.",
+    "commentaryKeys": [
+      "fill",
+      "machineryCheck",
+      "where",
+      "rule",
+      "deployFolderGoneWhen",
+      "missingAccountID"
+    ],
+    "staysClass": {
+      "classFolderBlocked.reason": "for the owner: it names “All Classes”, and a club's own folder is All Meetings, so the noun alone does not make it right",
+      "datedAsTheFirstClass": "for the owner: “the first class of the year”, and ruling 201 never says year for a club",
+      "printingBlankClassNumber": "for the owner: it names the blank printed on students' paper (printablePages.words.blankClassNumber), so both change or neither",
+      "class website": "the product's name for any site it builds"
+    }
+  },
   "activityTrail": {
     "lineShape": {
       "example": "2026-08-16 15:28:55 · COMP/1 · the assistant was ready after 1.8s",
@@ -312,6 +358,12 @@
       {
         "carries": "which course and section, and WHICH of the two things stopped the copy — the page it would have become still held a lesson, or the copy could not be made certainly hidden — in both cases saying that other classes may already have moved. NOT the titles of either page: the assistant's own \"assistant chose a tool\" leaves argument values out for the same reason, and the line answers the report without them. Two lines share the event on purpose; see why",
         "event": "class copy not made",
+        "lineThePlaceIsTaken": "did not copy a class — the page the copy would have become still held a lesson, and other classes may already have moved",
+        "lineThePlaceIsTakenForAMeeting": "did not copy a meeting — the page the copy would have become still held a lesson, and other meetings may already have moved",
+        "lineNotCertainlyHidden": "did not copy a class — the copy could not be made certainly hidden, and a copy of a published lesson must never arrive where students can read it",
+        "lineNotCertainlyHiddenForAMeeting": "did not copy a meeting — the copy could not be made certainly hidden, and a copy of a published lesson must never arrive where students can read it",
+        "lineFromTheMenu": "did not copy a class from the {menu} menu — the copy could not be made certainly hidden, so nothing was written",
+        "lineFromTheMenuForAMeeting": "did not copy a meeting from the {menu} menu — the copy could not be made certainly hidden, so nothing was written",
         "why": "Duplicating a class makes the room for the copy FIRST — every later class renamed and re-dated — and only then discovers that the page the copy was meant to become is still somebody's real lesson. The copy is refused rather than written over it, so the teacher sees their classes move and no new page appear. \"I duplicated a class, my classes moved, and nothing was copied\" is then a report nothing else on the trail can answer: the tool that ran is recorded and its conclusion is not. The OTHER refusals on that path deliberately record nothing — a page that is not there, a page with no numbers in its name, a timetable with no class dates left — because they answer before anything has been touched, so there is nothing to explain afterwards. Named for the outcome rather than for today's single cause, the way \"folder problem not repaired\" is: a second reason a copy is not made joins this line instead of earning a rename on both platforms. The second reason arrived with #897: Section > Add Class..., as a copy of a class, builds the copy and reads it back BEFORE writing anything, and when it cannot be made certainly hidden it writes nothing and this line says so ('from the Classes menu ... so nothing was written'; 'the Section menu' until #990 moved Add Class... to Classes and Russell ruled the line names the real menu), at the plan, where it is nearly always caught, and again at the write if the source changed in between, since the menu's sheet shows only its sentence. (Section > Duplicate as Next Class... became Add Class...'s way asACopyOfAClass the same night.)"
       },
       {
@@ -352,12 +404,17 @@
       {
         "carries": "which course and section, WHAT was being done (putting a section back from an assistant conversation's backup, since #182; publishing or hiding pages, re-dating classes, making room for a class, since #186; publishing pages that links lead to, from the links checklist's Publish, since #421 - getting a section ready for the start of the year carries its declined count in its own line instead), and HOW MANY pages kept their settings as they were - never which pages, which are the teacher's own names",
         "event": "page settings left as they were",
+        "actMakingRoom": "making room for a class",
+        "actMakingRoomForAMeeting": "making room for a meeting",
+        "actReDating": "re-dating classes",
+        "actReDatingForAMeeting": "re-dating meetings",
         "why": "Plantoir declined to write a setting into some pages because the settings at the top of those pages have no column-0 place a new line can safely go (#186's shape: the block's first line indented, or written as a list or a flow collection) - a line written there anyway either folds into the value below it (\"false false\", a hidden page left published) or makes a block the build cannot read. The page is left exactly as it was and the teacher is told in the same breath (AssistWording.sharedPagesWhoseSettingsCouldNotBePutBack for a restore, AssistWording.pagesWhoseSettingsCannotBeAddedTo for everything else, naming the pages); this line is what is still there next week, when \"I restored the section and this page is still showing\" arrives with the conversation long closed. One line per act, carrying a count, and none when the count is 0. Added 2026-09-25 with #182 and widened the same day by #186; no appliesOn - Windows owes the same count and the same line from its restore, SetDraft and SetCreated callers (the one windows issue from #188/#182/#186)."
       },
       {
         "event": "making room did not finish every page",
         "carries": "which course and section, how many pages making room for a class could not finish, and how many of each kind: not renamed (the new name was already taken, or the save failed), not re-dated (the save failed), pages whose links to the renamed classes could not be saved, and new classes not added (their name was still taken, by a class whose rename did not happen) - never which pages, which are the teacher's own names",
         "line": "making room for a class did not finish {N page|N pages}: {N} not renamed, {N} not re-dated, {N} with links not updated, {N} new not added",
+        "lineForAMeeting": "making room for a meeting did not finish {N page|N pages}: {N} not renamed, {N} not re-dated, {N} with links not updated, {N} new not added",
         "why": "Added from Windows with #422 (parity bundle 10, 2026-10-01). Making room renames later classes, moves their dates and follows every link to them; a write in the middle that fails used to be swallowed by a bare catch on Windows, and the reply still counted it from the plan ('Renamed 3') - a section half renamed with nothing saying so. Now the reply counts what was written and names the pages it could not finish (Windows' own sentence, AssistWording.PagesAChangeCouldNotFinish, proposed to the mac as wording.pagesAChangeCouldNotFinish); this line is what is still there next week when 'two of my classes have the same name' arrives. One line per act, none when nothing failed. Adopted on the mac with #425 (2026-10-03, Russell's decision): ClassInsertionPlanner.apply now carries past a failed write instead of throwing with earlier renames already on disk, counts what was written, names the pages with wording.pagesAChangeCouldNotFinish (whose mac words became the source), and writes this line - so it is no longer Windows-only."
       },
       {
@@ -714,12 +771,14 @@
         "event": "put today's class on the front page",
         "carries": "the course and section; the class the front page now shows and the class it replaced - FILE NAMES, names in the course folder, never the page's title or anything written on a page (the 'published pages that links led to' precedent).",
         "line": "{course}/{section} · put today's class on the front page — {class} in place of {shown}",
+        "lineForAMeeting": "{course}/{section} · put today's meeting on the front page — {class} in place of {shown}",
         "why": "Added with #397. Pressing Preview can offer to change the one class line on the section's front page; Show on Front Page REWRITES the teacher's own page. 'Why does my front page say Day 5?' is asked later, and the answer is that the teacher said yes."
       },
       {
         "event": "left the front page as it was",
         "carries": "the course and section; WHICH answer - Not Today, already showed today's class, it changed while the teacher was asked, or could not be saved; the class offered and the class the page showed - file names only.",
         "line": "{course}/{section} · left the front page as it was — {Not Today|already showed today's class|it changed while the teacher was asked|could not be saved}: {class} offered, it showed {shown}",
+        "lineForAMeeting": "{course}/{section} · left the front page as it was — {Not Today|already showed today's meeting|it changed while the teacher was asked|could not be saved}: {class} offered, it showed {shown}",
         "why": "Added with #397. When students see yesterday's class, the trail shows the teacher was asked and chose, or that the answer could not be carried out. A question never answered changed nothing, and a question not asked (Not Today already said for that class today) is not an action: neither writes a line."
       },
       {
@@ -1123,6 +1182,7 @@
         "carries": "the course and section; where it was asked from (the app, the assistant, an outside assistant); how many classes and how many other pages went into draft, the other pages split into those first used by a later class and those nothing students can see links to; how many pages were left as they were; the backup's FILE NAME; whether the preview was rebuilt. Never a page's name - the backup is how anyone finds the pages.",
         "event": "section made ready for the start of the year",
         "line": "{course}/{section} · made ready for the start of the year {from the app|from the assistant|from an outside assistant} — {N classes} and {N other pages} put into draft ({N} first used later, {N} that nothing students can see links to), {N} left as they were; backup {file name}; preview {rebuilt|not rebuilt}",
+        "lineForAMeeting": "{course}/{section} · made ready for the start of the year {from the app|from the assistant|from an outside assistant} — {N meetings} and {N other pages} put into draft ({N} first used later, {N} that nothing students can see links to), {N} left as they were; backup {file name}; preview {rebuilt|not rebuilt}",
         "why": "Added with #96. The single largest change the app makes to a teacher's files on one press, usually weeks before anyone looks at the site. 'Why is everything after Day 1 gone?' arrives in September, and without this line the trail shows a teacher who never pressed anything. One line per act; the declined count is carried here rather than as a second 'page settings left as they were' line."
       },
       {
@@ -1183,12 +1243,14 @@
         "event": "offered to publish pages that links lead to",
         "carries": "the course and section; how many pages in each group (used by a class students can see, linked from other pages, classes); how many are listed under another page (#385); and how many would be published as offered - rows SHOWN ticked: rows that GO and, since #398, rows a ticked class brings (none at opening, since no class starts ticked), so a row under a row that is not going does not count although its own tick is on (#385); the occasion: from the band, or from the menu (nothing else opens the list since #991). Never a page's name.",
         "line": "{course}/{section} · offered to publish pages that links lead to {occasion} — {N} used by a class, {N} linked from other pages, {N} classes; {N} listed under another page; {N} ticked",
+        "lineForAMeeting": "{course}/{section} · offered to publish pages that links lead to {occasion} — {N} used by a meeting, {N} linked from other pages, {N} meetings; {N} listed under another page; {N} ticked",
         "why": "Added with #379. #333's alert was shown and nobody could tell afterwards whether it had been seen; 'why did it ask me to publish 40 pages?' is answered by the occasion and the counts. #385 changed what 'ticked' counts: 'why did it only publish 3 when 5 were ticked?' is answered by the line."
       },
       {
         "event": "published pages that links led to",
         "carries": "the course and section; how many pages were published, how many dated from a class, dated as the first class, kept their date; how many classes were published and how many pages they brought, and how many of those were rows of the list written ONLY because a ticked class brought them - own tick off, or on but nothing they come under went; a row that went on its own tick is not counted (#398: shown coming with a class); how many were left unticked (their own tick off) and how many were left with the page they come under (#385: own tick on, but nothing they come under was published); the PLACES of the published pages, at most ten then 'and N more' - names in the course folder, never anything written on a page (the pagesDatedByTheBuild precedent). A page the writer declined is recorded by 'page settings left as they were' (#186), not here.",
         "line": "{course}/{section} · published pages that links led to — {N pages} ({N} dated from a class, {N} dated as the first class, {N} kept their date), {N classes} bringing {N} more ({N} of them on the list), {N} left unticked, {N} left with the page they come under: {places}",
+        "lineForAMeeting": "{course}/{section} · published pages that links led to — {N pages} ({N} dated from a meeting, {N} dated as the first meeting, {N} kept their date), {N meetings} bringing {N} more ({N} of them on the list), {N} left unticked, {N} left with the page they come under: {places}",
         "why": "Added with #379. It changes what students will see and rewrites dates in the teacher's own files; 'why is this page visible?' and 'why did its date change?' are asked weeks later. #398 added the rows a class brought: 'I unticked it and it was published' is answered by that count, which the places alone cannot tell apart from a row the teacher ticked."
       },
       {
@@ -1231,18 +1293,21 @@
         "event": "asked about classes dated after the next class",
         "carries": "the course and section, where it was asked (Deploy - the button or Section > Deploy... -, or the in-app assistant's deploy; never Section > Publish Pages..., #694), how many classes were flagged, and the answer: how many were unticked and hidden, how many kept published, or Cancel. Counts and places, never a title or anything written on a page.",
         "line": "{course}/{section} · asked about classes dated after the next class at {route} — {N} flagged, {N} hidden, {N} kept published | cancelled",
+        "lineForAMeeting": "{course}/{section} · asked about meetings dated after the next meeting at {route} — {N} flagged, {N} hidden, {N} kept published | cancelled",
         "why": "#475, #694. The question deploys every listed class unless the teacher unticks it, and hides only what the teacher unticks. 'Why did my class disappear from the site?' is answered by this line, and 'why does it keep asking me?' by the kept count (class-planning.json -> futureDatedClasses, file-formats.json -> laterClassesKept)."
       },
       {
         "event": "deployed with classes dated after the next class",
         "carries": "the course and section, and the PLACES of the classes that went out (course-folder paths without .md, at most ten, then 'and N more') - names, never anything written on them.",
         "line": "{course}/{section} · deployed with classes dated after the next class: {places}",
+        "lineForAMeeting": "{course}/{section} · deployed with meetings dated after the next meeting: {places}",
         "why": "#475. A scheduled deploy has nobody to ask (shared-rules.json -> classesDatedLater.neverAskedFrom), so it goes out as it is - holding a 6:30 deploy for a question nobody is awake to answer would fail the teacher worse. This is the record that it went out with them, for the morning a student reads tomorrow's quiz today."
       },
       {
         "event": "a deploy was held back for classes dated after the next class",
         "carries": "the course and section, and how many classes had no answer on file.",
         "line": "{course}/{section} · a deploy was held back for classes dated after the next class — {N} with no answer",
+        "lineForAMeeting": "{course}/{section} · a deploy was held back for meetings dated after the next meeting — {N} with no answer",
         "why": "#475. An assistant working from another app is refused a deploy until the question has been answered once in the section's window (wording.deployHasClassesDatedLater). Without this line 'why didn't Claude deploy it?' has no answer on the trail."
       },
       {
@@ -5968,7 +6033,7 @@
     "note": "How the build tells the app which of the teacher's pages it rewrote with their class's date (#275, #276), so the app can put their names on the activity trail. The rewriting rule itself is class-planning.json's; this is only the line that reports it.",
     "marker": {
       "prefix": "PLANTOIR_DATED:",
-      "rule": "One line on stdout, printed only when at least one page was rewritten: the prefix followed by a single-line JSON object carrying course (the course code), section (a number) and pages (each rewritten page's place in the course folder, without .md, e.g. \"section1/index\" or \"Exercises/Using Aggregate Functions\"). A plain sentence for a person reading the console is printed just before it. The apps keep the marker line itself out of the console a teacher reads, as they do PLANTOIR_HEALTH: lines - a line carrying it anywhere, hidden whole, including while it is still arriving, and read from the prefix onward (siteHealth.marker.rule). A line longer than machineLineLength.maxCharacters keeps its first entries and adds count (how many there were) and more (how many it left out) after the list (#666); a reader parses it as it parses a whole line. With --report-preflight-changes (a preview the app starts, #899 U4d-5b1, U4d-P1) the page is reported in the report file the build writes (file-formats.json → sidebarHiding.buildKeepsHidden), not written; the plain sentence goes into that file's console list rather than to stdout, and this line is printed as for a written page; the app records it once its step has landed.",
+      "rule": "One line on stdout, printed only when at least one page was rewritten: the prefix followed by a single-line JSON object carrying course (the course code), section (a number) and pages (each rewritten page's place in the course folder, without .md, e.g. \"section1/index\" or \"Exercises/Using Aggregate Functions\"). A plain sentence for a person reading the console is printed just before it. The apps keep the marker line itself out of the console a teacher reads, as they do PLANTOIR_HEALTH: lines - a line carrying it anywhere, hidden whole, including while it is still arriving, and read from the prefix onward (siteHealth.marker.rule). A line longer than machineLineLength.maxCharacters keeps its first entries and adds count (how many there were) and more (how many it left out) after the list (#666); a reader parses it as it parses a whole line. In a course whose class_noun is meeting (a club, #1031) the object also carries noun, \"meeting\", after section; every other course's line is byte for byte what it was. With --report-preflight-changes (a preview the app starts, #899 U4d-5b1, U4d-P1) the page is reported in the report file the build writes (file-formats.json → sidebarHiding.buildKeepsHidden), not written; the plain sentence goes into that file's console list rather than to stdout, and this line is printed as for a written page; the app records it once its step has landed.",
       "examples": [
         "PLANTOIR_DATED: {\"course\": \"ICS4U\", \"section\": 1, \"pages\": [\"section1/index\", \"Exercises/Using Aggregate Functions\"]}"
       ],
@@ -5977,6 +6042,7 @@
     "trailLine": {
       "event": "pages dated by the build",
       "shape": "the build gave N page(s) the date of their class: <names, comma-separated> - N is the line's count when it carries one (#666), the first 40 names are shown, then 'and M more' for the rest, M counting the pages the line itself left out too; a line that names none ends 'M not named'",
+      "shapeForAMeeting": "the build gave N page(s) the date of their meeting: <names, comma-separated> - N is the line's count when it carries one (#666), the first 40 names are shown, then 'and M more' for the rest, M counting the pages the line itself left out too; a line that names none ends 'M not named'",
       "why": "Names only, and the count first, so a long list can be shortened without losing how many there were - by the trail, and since #666 by the build's own line, which is why a shortened line carries count.",
       "readFrom": "The console, as each line arrives, for a preview or a publish the app runs; the run's own log, from the size it had before the run, for a scheduled publish (the mac: ScheduledDeploy.recordFolderProblems, which reads that log for PLANTOIR_HEALTH: lines already); on Windows also a run plantoir-mcp started (#660, BuildMachineLines; the mac's MCP door is its ScriptRunner). Both, or the scheduled build — the one likeliest to rewrite files — leaves no trace."
     }
@@ -8197,7 +8263,9 @@
       {
         "name": "courseTeachesNothing",
         "sentence": "Plantoir could not find any class pages in {course} Section {section}.",
+        "sentenceForAMeeting": "Plantoir could not find any meeting pages in {course} Section {section}.",
         "detail": "The curriculum map counts an expectation as addressed when a page that a class links to mentions it. With no class pages to start from, it has counted every published page instead, so the map is more generous than it should be.",
+        "detailForAMeeting": "The curriculum map counts an expectation as addressed when a page that a meeting links to mentions it. With no meeting pages to start from, it has counted every published page instead, so the map is more generous than it should be.",
         "fixable": false,
         "why": "This is the fallback that made a wrong map look healthy. Saying so is the entire fix: the fallback itself is deliberate, because a map that hid everything would be worse."
       },
@@ -10236,23 +10304,29 @@
       "sheetTitle": "Links to Hidden Pages in {course} Section {section}",
       "intro": "Pages students can see link to these pages, which are still hidden. The ticked pages will be published.",
       "fromAClassHeading": "Used by a class students can see",
+      "fromAClassHeadingForAMeeting": "Used by a meeting students can see",
       "notReachedHeading": "Linked from other pages students can see",
       "classesHeading": "Classes not yet published",
+      "classesHeadingForAMeeting": "Meetings not yet published",
       "datedLike": "will have the same date as {name}",
       "alreadyDatedLike": "has the same date as {name}",
       "keepsItsDate": "was published before, so it keeps its date",
       "keepsTheDateItHas": "keeps the date it has",
       "datedAsTheFirstClass": "will have the date of {name}, the first class of the year",
       "firstUsedIn": "first used in {name} — it will come with that class",
+      "firstUsedInForAMeeting": "first used in {name} — it will come with that meeting",
       "classRow": "a class of its own — tick it to publish it now",
+      "classRowForAMeeting": "a meeting of its own — tick it to publish it now",
       "comesWith": "brings {count} more {pages} with it",
       "linkedFrom": "linked from {name}",
       "linkedFromSeveral": "linked from {name} and {count} more",
       "linkedFromRow": "linked from {name} — it goes when that page goes",
       "linkedFromSeveralRows": "linked from {name} and {count} more hidden {pages} — it goes when one of them goes",
       "comesWithAClass": "comes with {name} — it goes when that class goes",
+      "comesWithAClassForAMeeting": "comes with {name} — it goes when that meeting goes",
       "rowInFolder": "{page} (in {folder})",
       "frontPageStaysPut": "Publishing a class here does not change which class the front page shows.",
+      "frontPageStaysPutForAMeeting": "Publishing a meeting here does not change which meeting the front page shows.",
       "nothingChangesUntilYouDeploy": "Nothing changes for students until you deploy.",
       "publishButton": "Publish {count} {pages}",
       "publishNothingTicked": "Publish",
@@ -12641,6 +12715,7 @@
       "settingsRows": {
         "note": "Course Settings shows the three new settings as LOCKED rows — a label and the value, no control — for a course that RECORDED them (shownWhen), with one caption under them. The unit word keeps its own row, whose Rename… button is disabled for a numbered course (specialNames.renameUnitWord.renameLockedNumbered).",
         "pageNaming": "Class pages are named",
+        "pageNamingForAMeeting": "Meeting pages are named",
         "pageNamingValue": "“{first page}” — the course's own first page name: “Unit 1, Day 1”, “Module 1, Day 1”, “Week 1”",
         "frontPageHeading": "Front page heading",
         "frontPageHeadingValue": "the course's recorded front_page_heading, exactly as stored — never a default",
@@ -13614,7 +13689,8 @@
         "namedFrom": "course",
         "source": "every per-section folder the build counts as a class folder",
         "what": "Your lessons",
-        "why": "Each day's class page lives here. Plantoir puts new classes in this folder, keeps them in date order, and uses them to work out which pages your course actually teaches."
+        "why": "Each day's class page lives here. Plantoir puts new classes in this folder, keeps them in date order, and uses them to work out which pages your course actually teaches.",
+        "whyForAMeeting": "Each day's meeting page lives here. Plantoir puts new meetings in this folder, keeps them in date order, and uses them to work out which pages your course actually teaches."
       },
       {
         "key": "curriculum",
@@ -13970,6 +14046,7 @@
     },
     "lastPerSectionFolderBlocked": {
       "reason": "Each section needs at least one folder for its class pages and lessons. Add another per-section folder first before removing this one.",
+      "reasonForAMeeting": "Each section needs at least one folder for its meeting pages and lessons. Add another per-section folder first before removing this one.",
       "why": "Explains why the last per-section folder cannot be removed, ensuring each section has a folder for its lessons."
     },
     "sectionIndexFileBlocked": {
@@ -15093,6 +15170,7 @@
       "rowCaption": "Class pages are named “{word} 1, Day 1”.",
       "rowCaptionWhy": "In the course's CURRENT word, never the literal 'Unit': a literal would lie the moment a rename landed.",
       "rowCaptionNumbered": "Class pages are named “{word} 1”, “{word} 2” and so on.",
+      "rowCaptionNumberedForAMeeting": "Meeting pages are named “{word} 1”, “{word} 2” and so on.",
       "renameLockedNumbered": "This course numbers its pages one after another, so its word was chosen when the course was made and cannot be renamed here.",
       "renameLockedNumberedWhy": "A numbered course (class_page_scheme \"numbered\" — a club's “Week 1”, #267) shows the word but its Rename… button is DISABLED, with this sentence under it. Russell, 2026-09-24: a club's settings are chosen in the wizard and are not switchable afterwards. The rename itself is not the danger — the renamer reads pages through the course's scheme, so “Week 3” would become “Meeting 3” — but a club's page word, class folder, front-page heading and assistant noun are one choice, and renaming one of the four afterwards leaves a course none of the settings describes. The caption says the numbered shape, never “{word} 1, Day 1”, which no page in such a course is called. Proposed from the mac 2026-09-24; Windows owes both sentences and the disabled button.",
       "explanation": "This renames every class page on your Mac, in every section, and points your pages’ links at the new names. It happens straight away. To change it back, rename it again; a backup of the whole course is saved first, as a last resort.",
@@ -22518,15 +22596,19 @@
       "thePageYouChose": "the page you chose",
       "willBeLeftAsItIs": "\u201c{page}\u201d is already in this course, so it will be left as it is \u2014 links will lead to the one that is here.",
       "aClassPageWillBeLeftAlone": "\u201c{page}\u201d is one of that course's classes, so it will be left where it is.",
+      "aClassPageWillBeLeftAloneForAMeeting": "\u201c{page}\u201d is one of that course's meetings, so it will be left where it is.",
       "anIndexPageWillNotBeCopied": "\u201c{page}\u201d is the way in to a folder rather than a page, so it will not be copied.",
       "aPageAtTheCourseRootWillNotBeCopied": "\u201c{page}\u201d sits outside the course's folders, so it will not be copied.",
       "aPageInsideOneSectionsFolderWillNotBeCopied": "\u201c{page}\u201d belongs to one section's classes, so it will not be copied.",
+      "aPageInsideOneSectionsFolderWillNotBeCopiedForAMeeting": "\u201c{page}\u201d belongs to one section's meetings, so it will not be copied.",
       "thePageCouldNotBeRead": "\u201c{page}\u201d could not be read, so it will not be copied.",
       "embeddedPagesAlwaysComeAlong": "This page is shown inside another one, so it comes along.",
       "aClassPageWasLeftAlone": "\u201c{page}\u201d is one of that course's classes, so it was left where it is.",
+      "aClassPageWasLeftAloneForAMeeting": "\u201c{page}\u201d is one of that course's meetings, so it was left where it is.",
       "anIndexPageIsNotCopied": "\u201c{page}\u201d is the way in to a folder rather than a page, so it was not copied.",
       "aPageAtTheCourseRootIsNotCopied": "\u201c{page}\u201d sits outside the course's folders, so it was not copied.",
       "aPageInsideOneSectionsFolderIsNotCopied": "\u201c{page}\u201d belongs to one section's classes, so it was not copied.",
+      "aPageInsideOneSectionsFolderIsNotCopiedForAMeeting": "\u201c{page}\u201d belongs to one section's meetings, so it was not copied.",
       "savingACopyFirst": "Saving a copy of {course} first…",
       "theBackupTaken": "A copy of {course} from before this is saved as {named}.",
       "copiedInto": "Copied {pages} pages into {course}, in {folder}.",
@@ -24587,12 +24669,15 @@
     "myProgressHeadingRepeated": "“{heading}” is already in the list. Type a different heading.",
     "customDomainNotPossible": "A custom domain looks like ics3u.yourschool.ca, with no spaces.",
     "sectionPreviewWelcome": "Welcome! This is where to find today’s class and everything we have done so far.",
+    "sectionPreviewWelcomeForAMeeting": "Welcome! This is where to find today’s meeting and everything we have done so far.",
     "sectionPreviewWelcomeLink": "today’s class",
+    "sectionPreviewWelcomeLinkForAMeeting": "today’s meeting",
     "sectionPreviewStart": "Start with {unitWord} 2, Day 1.",
     "sectionPreviewStartLink": "{unitWord} 2, Day 1",
     "sectionPreviewSearch": "Search",
     "sectionPreviewSidebar": ["All Classes", "Concepts", "Tasks"],
-    "where": "localeLabel names the locale picker in Course Settings AND in the new-course wizard, so the setting has one name wherever it is chosen; localeCaption sits under it in Course Settings. colourSchemeNoneChosen is the colour-scheme picker's entry for a section with no scheme chosen. couldNotBeSavedTitle and couldNotBeSavedMessage are the alert for a change that could not be written after a second try (savingSettings.whenAChangeIsWritten), with one OK button; {course} is the course's code as the teacher sees it. The printing* keys are Course Settings' Printing section (#454), between Footer and Content Structure: printingHeader heads it; printingSchoolName labels the school name field (file-formats.json → print_school_name); printingBlanks heads three switches labelled printingBlankName, printingBlankDate and printingBlankClassNumber (print_blanks); printingSchoolNameGoes and printingCourseCodeGoes label two pickers offering printingTopLeft, printingBottomLeft and printingNotPrinted (print_school_name_at, print_course_code_at: header_left, footer_left, none); printingCaption sits under the section, beside a sketch of a page's corners. sectionSettingsHeader heads the one group of section settings (#986), and settingsForLabel names the pop-up button under it that lists “Section 1”, “Section 2” and so on, one for each of the course's sections, always there even with one section: the settings shown always belong to the section it names. It opens on the first section, goes to the first one left when the chosen section is removed, and does not move when a section is added. The sectionPreview* keys are the sample words inside every section's preview (sectionPreviewLook): sectionPreviewWelcome and sectionPreviewStart are the two lines under the page's title, each with its Link words drawn as a link; sectionPreviewSearch is in the search box and sectionPreviewSidebar is the list under it. They are the same for every section, and for every course but for {unitWord}, which is the course's own word for a unit (file-formats.json → `unit_word`: “Unit” when it has none), as the form holds it now: “Start with Module 2, Day 1.” (Russell 2026-12-23, Round 43 ruling 76; sectionPreviewLook.startLineCases).",
+    "sectionPreviewSidebarForAMeeting": ["All Meetings", "Concepts", "Tasks"],
+    "where": "localeLabel names the locale picker in Course Settings AND in the new-course wizard, so the setting has one name wherever it is chosen; localeCaption sits under it in Course Settings. colourSchemeNoneChosen is the colour-scheme picker's entry for a section with no scheme chosen. couldNotBeSavedTitle and couldNotBeSavedMessage are the alert for a change that could not be written after a second try (savingSettings.whenAChangeIsWritten), with one OK button; {course} is the course's code as the teacher sees it. The printing* keys are Course Settings' Printing section (#454), between Footer and Content Structure: printingHeader heads it; printingSchoolName labels the school name field (file-formats.json → print_school_name); printingBlanks heads three switches labelled printingBlankName, printingBlankDate and printingBlankClassNumber (print_blanks); printingSchoolNameGoes and printingCourseCodeGoes label two pickers offering printingTopLeft, printingBottomLeft and printingNotPrinted (print_school_name_at, print_course_code_at: header_left, footer_left, none); printingCaption sits under the section, beside a sketch of a page's corners. sectionSettingsHeader heads the one group of section settings (#986), and settingsForLabel names the pop-up button under it that lists “Section 1”, “Section 2” and so on, one for each of the course's sections, always there even with one section: the settings shown always belong to the section it names. It opens on the first section, goes to the first one left when the chosen section is removed, and does not move when a section is added. The sectionPreview* keys are the sample words inside every section's preview (sectionPreviewLook): sectionPreviewWelcome and sectionPreviewStart are the two lines under the page's title, each with its Link words drawn as a link; sectionPreviewSearch is in the search box and sectionPreviewSidebar is the list under it. They are the same for every section, and for every course but for two things: a club reads the ForAMeeting twins (#1031), and {unitWord} is the course's own word for a unit (file-formats.json → `unit_word`: “Unit” when it has none), as the form holds it now: “Start with Module 2, Day 1.” (Russell 2026-12-23, Round 43 ruling 76; sectionPreviewLook.startLineCases).",
     "why": "#369 (2026-09-27): Course Settings' first settings row read “Language / region (Quartz locale)” from v1.1.0 to v1.4.0, naming the site builder in a label a teacher reads (CLAUDE.md rule 1), and it was the first row in plantoir.app's headline picture. The label scan that found it (userFacingLabelWords) found one more: “Quartz default (none chosen)” in the colour-scheme picker. The wizard said “Language / region”; both now say the same thing. REJECTED: keeping “locale” in brackets (a word only a developer uses); putting these in AssistWording (they are not the assistant's words)."
   },
   "clubShortLabel": {
@@ -27594,7 +27679,7 @@
     },
     "disjoint": "linkedFromNowhere and linkedButMissed never share a page: a page in the second has a class linking to it.",
     "whyTheIssuesDefinition": "The plan first defined linkedButMissed as the start-of-year rule's own step 3, which made it empty by construction after the operation - an audit that agrees with the planner by definition and is silent when the planner is wrong. The issue's definition flagged 55 (SNC1W) and 81 (ICS3U) pages in the states where the rule leaks, and 0 when it does not (plan review H2, ruled 2026-09-26).",
-    "sentencesNote": "The three paragraphs check_section writes are inline in each app and are NOT pinned here; the cases pin group MEMBERSHIP. Moving the sentences into named keys is a separate piece.",
+    "sentencesNote": "The cases pin group MEMBERSHIP. The third group's sentence and its what-to-do line are assist-wording.json's linkedOnlyFromHiddenClasses and linkedOnlyFromHiddenClassesWhatToDo, with their ForAMeeting twins (#1031); the other two paragraphs are inline in each app and are NOT pinned here.",
     "howToRunACase": "Lay the section out as startOfYear.howToRunACase does, then read the groups: the page each link is on and the page it leads to, both by title, for expectLinksIntoHidden; titles for the other two. The mac also checks that check_section's text names each page under the right paragraph.",
     "cases": [
       {
@@ -35678,7 +35763,7 @@
       { "name": "last viewed by default, the page is there", "setting": "lastViewed", "modifierHeld": false, "remembered": "Unit-1/Lesson-3", "answer": "answered", "frontPageWasJustChanged": false, "opens": "rememberedPage", "trail": "started preview at Unit-1/Lesson-3" },
       { "name": "last viewed by default, modifier held", "setting": "lastViewed", "modifierHeld": true, "remembered": "Unit-1/Lesson-3", "answer": null, "frontPageWasJustChanged": false, "opens": "frontPage", "trail": null },
       { "name": "the page last viewed was the front page", "setting": "lastViewed", "modifierHeld": false, "remembered": "", "answer": null, "frontPageWasJustChanged": false, "opens": "frontPage", "trail": "started preview at the front page, the page last viewed" },
-      { "name": "Show on Front Page just wrote the front page (#397)", "setting": "lastViewed", "modifierHeld": false, "remembered": "Unit-1/Lesson-3", "answer": null, "frontPageWasJustChanged": true, "opens": "frontPage", "trail": "started preview at the front page because today's class was just put on it" },
+      { "name": "Show on Front Page just wrote the front page (#397)", "setting": "lastViewed", "modifierHeld": false, "remembered": "Unit-1/Lesson-3", "answer": null, "frontPageWasJustChanged": true, "opens": "frontPage", "trail": "started preview at the front page because today's class was just put on it", "trailForAMeeting": "started preview at the front page because today's meeting was just put on it" },
       { "name": "the trail decodes the slug", "setting": "lastViewed", "modifierHeld": false, "remembered": "Unit%201/Lesson%203", "answer": "answered", "frontPageWasJustChanged": false, "opens": "rememberedPage", "trail": "started preview at Unit 1/Lesson 3" }
     ],
     "settingChangedTrail": [
@@ -60734,6 +60819,7 @@
       },
       "keptBesideIt": "What {place} held before is kept beside it as the hidden file “{kept}”.",
       "classDatesRememberedTitle": "The class dates for {code} Section {number} are remembered.",
+      "classDatesRememberedTitleForAMeeting": "The meeting dates for {code} Section {number} are remembered.",
       "classDatesKeptLead": "Another program may have changed their file as they were saved.",
       "classDatesKeptBesideIt": "What {place} held just before is kept beside it as the hidden file “{kept}”.",
       "rolloverDidNotHappen": "{course} Section {section} was not rolled over, and your pages are as they were. {said}",

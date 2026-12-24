@@ -3990,7 +3990,7 @@ class WorkspaceModel {
                 message: OneSectionRestoreWording.message(section: section),
                 rows: OneSectionRestoreWording.rows(
                     course: item.courseCode, section: section,
-                    madeBy: item.maker.description(noun: noun), when: item.whenDescription
+                    madeBy: item.maker.description(noun: noun), when: item.whenDescription, noun: noun
                 ),
                 action: OneSectionRestoreWording.restoreSectionButton(section: section),
                 cancel: "Cancel",
@@ -4414,7 +4414,9 @@ class WorkspaceModel {
             case .folders:
                 return OneSectionRestoreWording.foldersChanged(section: sectionNumber, course: item.courseCode)
             case .classPages:
-                return OneSectionRestoreWording.namingChanged(section: sectionNumber, course: item.courseCode)
+                return OneSectionRestoreWording.namingChanged(
+                    section: sectionNumber, course: item.courseCode, noun: savedCourse.configuration.classNoun
+                )
             case nil:
                 // Unreachable: every other reason is asked above.
                 return OneSectionRestoreWording.notMadeForThisSection(section: sectionNumber)

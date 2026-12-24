@@ -42,7 +42,7 @@ struct SectionPreviewThumbnail: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.2))
                 }
-            ForEach(CourseSettingsWording.sectionPreviewSidebar, id: \.self) { name in
+            ForEach(CourseSettingsWording.sectionPreviewSidebar(noun: look.noun), id: \.self) { name in
                 Text(name)
             }
         }
@@ -56,7 +56,7 @@ struct SectionPreviewThumbnail: View {
         VStack(alignment: .leading, spacing: 7) {
             Text(look.pageTitle)
                 .font(FontChoiceEditorView.previewFont(family: look.headerFont, size: 17).weight(.bold))
-            Text(line(CourseSettingsWording.sectionPreviewWelcome, link: CourseSettingsWording.sectionPreviewWelcomeLink))
+            Text(line(CourseSettingsWording.sectionPreviewWelcome(noun: look.noun), link: CourseSettingsWording.sectionPreviewWelcomeLink(noun: look.noun)))
             Text(line(look.startLine, link: look.startLink))
         }
         .font(FontChoiceEditorView.previewFont(family: look.bodyFont, size: 11))

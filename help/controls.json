@@ -1670,6 +1670,15 @@
     "file": "windows-app/Plantoir/Views/CourseSettingsView.xaml.cs"
    }
   },
+  "courseSettingsMeetingPagesPart": {
+   "label": "Meeting Pages",
+   "mac": {
+    "file": "mac-app/QuartzTeachers/Views/CourseSettings/CourseSettingsView.swift"
+   },
+   "windows": {
+    "none": "There is no part of that name; the locked rows are in the first part of the settings."
+   }
+  },
   "courseSettingsClassPagesPart": {
    "label": "Class Pages",
    "mac": {

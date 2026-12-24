@@ -159,7 +159,7 @@ public class AssistantReadsSettingsAtTheCallTests : IDisposable
             }
             case "check_section":
             {
-                string said = tools.CheckSection("ICS3U", arguments["section"]!.GetValue<int>());
+                string said = tools.CheckSection("ICS3U", arguments["section"]!.GetValue<int>()).Summary();
                 if (expect["found"]?.GetValue<bool>() == true) { Assert.Contains("ICS3U Section 2", said); checkedSomething++; }
                 break;
             }

@@ -60,6 +60,13 @@ struct SpecialFoldersHelpView: View {
     /// What a list of names reads as when there are none.
     nonisolated static let noneChosen: String = "None chosen"
 
+    /// Why the folder of class pages matters, in the course's own noun.
+    nonisolated static func lessonsWhy(noun: ClassNoun) -> String {
+        return "Each day's \(noun.singular) page lives here. Plantoir puts new \(noun.plural) in "
+             + "this folder, keeps them in date order, and uses them to work "
+             + "out which pages your course actually teaches."
+    }
+
     let course: Course
 
     @Environment(\.dismiss) private var dismiss
@@ -73,9 +80,7 @@ struct SpecialFoldersHelpView: View {
         rows.append(SpecialFolderEntry(
             name: SpecialFoldersHelpView.listed(ClassFolder.names(for: course)),
             what: "Your lessons",
-            why: "Each day's class page lives here. Plantoir puts new classes in "
-                + "this folder, keeps them in date order, and uses them to work "
-                + "out which pages your course actually teaches."
+            why: SpecialFoldersHelpView.lessonsWhy(noun: course.configuration.classNoun)
         ))
 
         // **The folders the build maps, not the names the course happens to

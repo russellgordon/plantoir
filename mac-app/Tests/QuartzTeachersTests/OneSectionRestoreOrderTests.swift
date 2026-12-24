@@ -176,7 +176,7 @@ final class OneSectionRestoreOrderTests: XCTestCase {
 
         await workspace.restoreOneSection(1, from: item)
 
-        XCTAssertEqual(workspace.backupProblem, OneSectionRestoreWording.namingChanged(section: 1, course: "ICS3U"))
+        XCTAssertEqual(workspace.backupProblem, OneSectionRestoreWording.namingChanged(section: 1, course: "ICS3U", noun: .class))
         XCTAssertEqual(archiveCount(root), 0)
         XCTAssertEqual(try String(contentsOf: page, encoding: .utf8), "Changed since.")
     }
