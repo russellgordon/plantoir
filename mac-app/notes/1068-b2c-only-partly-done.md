@@ -23,7 +23,7 @@ HIG, Alerts (read live): up to three buttons, the default trailing, Cancel leadi
 - A Get Ready left part way whose list cannot be read says only "… is only partly ready for the start of the year.", never "Nothing was changed." (L2).
 - L3: only the step the error is about is answered for. L4: rows judged by the lines the step changed. L6: the banner's Finish is the main button, as drawn. L7: the preview the assistant stopped starts again. L8: Finish is pressed through the alert.
 
-Pictures: `vm-tools/runs/b2c-only-partly-done/` (`26b.png`, `25b.png`, `25c.png`), from the test host with its windows put on the display by a scratch change that is not committed. `25b.png` is cut below the first buttons by the picture program, not by Plantoir.
+Pictures: `vm-tools/runs/b2c-only-partly-done/` (`25b.png`, `26b.png`, `25c.png`), retaken after the review, each alert by its own window with the app in front, from the test host with its windows let onto the display by a scratch change that is not committed. Finish is the blue default in all three, and nothing is cut off.
 
 Every new test was seen red first. NOT measured: macOS 15, VoiceOver, a drive really taken out.
 
