@@ -341,11 +341,10 @@ final class UndoSweepFindingsTests: XCTestCase {
         // in-use case and never names a program (Round 38 number 8).
         let saidOnlyOnWindows: [String] = [
             "editUndoInUseByAProgram", "editRedoInUseByAProgram", "editUndoInUseByAnotherProgram", "editRedoInUseByAnotherProgram",
-            // Round 39: a teacher's own page in use, and no permission, are Windows' sentences too.
+            // Round 39 and ruling 220.4: a teacher's own page in use, and read-only, are Windows' sentences too.
             "editUndoPageInUseByAProgram", "editRedoPageInUseByAProgram",
             "editUndoPageInUseByAnotherProgram", "editRedoPageInUseByAnotherProgram",
-            "editUndoFileReadOnlyOnWindows", "editRedoFileReadOnlyOnWindows",
-            "editUndoFileReadOnlyWithStepsOnWindows", "editRedoFileReadOnlyWithStepsOnWindows",
+            "editUndoPageReadOnlyOnWindows", "editRedoPageReadOnlyOnWindows",
             // Round 40 number 2: a website file in use stops Undo Deploy or
             // Redo Deploy to a folder. Windows' sentences; the Mac has no
             // in-use case.
@@ -428,14 +427,11 @@ final class UndoSweepFindingsTests: XCTestCase {
             // The Mac's own (Round 38 numbers 8 and 9, #899 Mac E).
             "editUndoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.backward, action: "{action}"),
             "editRedoCouldNotTellWhy": EditUndoWording.couldNotTellWhy(.forward, action: "{action}"),
-            "editUndoFileLocked": EditUndoWording.fileLocked(.backward, action: "{action}"),
-            "editRedoFileLocked": EditUndoWording.fileLocked(.forward, action: "{action}"),
-            "editUndoFileLockedWithSteps": EditUndoWording.fileLockedWithStepsParts(.backward, action: "{action}").sentence,
-            "editRedoFileLockedWithSteps": EditUndoWording.fileLockedWithStepsParts(.forward, action: "{action}").sentence,
-            "editUndoFileReadOnlyWithSteps": EditUndoWording.fileReadOnlyWithStepsParts(.backward, action: "{action}").sentence,
-            "editRedoFileReadOnlyWithSteps": EditUndoWording.fileReadOnlyWithStepsParts(.forward, action: "{action}").sentence,
-            "editUndoFileReadOnly": EditUndoWording.fileReadOnly(.backward, action: "{action}"),
-            "editRedoFileReadOnly": EditUndoWording.fileReadOnly(.forward, action: "{action}"),
+            // The teacher's own file locked or read-only (ruling 220.4).
+            "editUndoPageLocked": EditUndoWording.pageLockedParts(.backward, action: "{action}", page: "{page}").sentence,
+            "editUndoPageReadOnly": EditUndoWording.pageReadOnlyParts(.backward, action: "{action}", page: "{page}").sentence,
+            "editRedoPageLocked": EditUndoWording.pageLockedParts(.forward, action: "{action}", page: "{page}").sentence,
+            "editRedoPageReadOnly": EditUndoWording.pageReadOnlyParts(.forward, action: "{action}", page: "{page}").sentence,
             "editUndoDiskFull": EditUndoWording.diskFull(.backward, action: "{action}")
                 .replacingOccurrences(of: EditUndoWording.diskFullDisk, with: "{disk}"),
             "editRedoDiskFull": EditUndoWording.diskFull(.forward, action: "{action}")
