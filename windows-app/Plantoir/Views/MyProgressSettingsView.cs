@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Plantoir.Core.Models;
+using Plantoir.Services;
 using Windows.System;
 
 namespace Plantoir.Views;
@@ -98,6 +99,7 @@ internal sealed class MyProgressSettingsView
         _list.SelectionChanged += (_, _) => RowsWereChosen();
         _list.DoubleTapped += (_, args) => RenameTheRowOf(args.OriginalSource as DependencyObject);
         _list.KeyDown += ListKeyDown;
+        _list.PreviewKeyDown += ListPreviewKeyDown;
         FollowThePress();
         Root.Children.Add(_list);
 
@@ -106,7 +108,9 @@ internal sealed class MyProgressSettingsView
         _remove = IconButton(Glyphs.Remove, "Remove", "removeSuccessCriteriaHeading");
         _remove.Click += (_, _) => Act(_headings.RemoveSelected);
         Root.Children.Add(_sentences);
-        Root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { _add, _remove } });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { _add, _remove } };
+        buttons.PreviewKeyDown += FormBuilders.SpendF2;
+        Root.Children.Add(buttons);
         Draw();
     }
 
@@ -331,6 +335,25 @@ internal sealed class MyProgressSettingsView
         if (_remove.IsEnabled) Act(_headings.RemoveSelected);
     }
 
+    /// <summary>
+    /// F2 opens the one selected heading for typing, as Rename in its menu does,
+    /// or does nothing (ruling 223.17). Spent before anything is asked, and on
+    /// its way down, or the Course menu's F2 would rename the COURSE.
+    /// </summary>
+    private void ListPreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key != VirtualKey.F2) return;
+        args.Handled = true;
+        // A key held down asks once; in a row being typed in it does nothing.
+        if (args.KeyStatus.WasKeyDown || !_list.IsEnabled || args.OriginalSource is TextBox) return;
+        if (_list.SelectedItems.Count != 1 || DialogGate.Holds(_list.XamlRoot, "F2")) return;
+        if (_list.SelectedItems[0] is not ListViewItem item || !_drawn.TryGetValue(item, out var drawn)) return;
+        if (RowOf(drawn.Id) is not { IsPlaceholder: false } row) return;
+        // A marked row is open already: its box takes the keyboard again.
+        if (row.Open is { } open) TakeTheKeyboard(open.Id);
+        else Rename(row.Name);
+    }
+
     private void RenameTheRowOf(DependencyObject? tapped)
     {
         for (DependencyObject? at = tapped; at is not null; at = VisualTreeHelper.GetParent(at))
@@ -412,13 +435,18 @@ internal sealed class MyProgressSettingsView
     private MenuFlyout RowMenu(string heading)
     {
         var menu = new MenuFlyout();
+        bool offersRename = false, renamesOnceClosed = false;
         menu.Opening += (_, _) =>
         {
+            renamesOnceClosed = false;
             List<string> rows = _headings.Selected.Contains(heading) ? _headings.Selected.ToList() : new List<string> { heading };
             menu.Items.Clear();
-            if (rows.Count == 1)
+            offersRename = rows.Count == 1;
+            if (offersRename)
             {
+                // The key is the list's own; the menu shows it (ruling 223.17).
                 var rename = new MenuFlyoutItem { Text = "Rename" };
+                rename.KeyboardAcceleratorTextOverride = "F2";
                 AutomationProperties.SetAutomationId(rename, "renameSuccessCriteriaHeading");
                 rename.Click += (_, _) => Rename(heading);
                 menu.Items.Add(rename);
@@ -428,6 +456,25 @@ internal sealed class MyProgressSettingsView
             AutomationProperties.SetAutomationId(remove, "removeSuccessCriteriaHeadingFromTheMenu");
             remove.Click += (_, _) => Act(() => _headings.RemoveFromTheRowMenu(rows));
             menu.Items.Add(remove);
+        };
+        // The open menu is drawn outside the list, so it hears F2 itself: what
+        // it shows beside Rename, and nothing where it has no Rename. The row is
+        // opened once the menu has closed and given the keyboard back, or the
+        // menu would take it from the new box.
+        KeyEventHandler heard = (_, args) =>
+        {
+            if (args.Key != VirtualKey.F2) return;
+            args.Handled = true;
+            if (!offersRename || args.KeyStatus.WasKeyDown) return;
+            renamesOnceClosed = true;
+            menu.Hide();
+        };
+        menu.Opened += (_, _) => FormBuilders.HearKeysIn(menu.Items[0], heard);
+        menu.Closed += (_, _) =>
+        {
+            if (!renamesOnceClosed) return;
+            renamesOnceClosed = false;
+            Rename(heading);
         };
         // An empty menu does not open, so it is never empty.
         menu.Items.Add(new MenuFlyoutItem { Text = "Remove" });

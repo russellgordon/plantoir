@@ -109,7 +109,7 @@ public class ListTablesSourceTests
         Assert.Contains("flyout.Opened += (_, _) => HearKeysIn(text, SpendF2);", source);
         // The note leaves the keyboard on its popup, not on its presenter.
         Assert.Contains("if (popup.Child == presenter) Hear(popup);", source);
-        Assert.Contains("    private static void SpendF2(object sender, KeyRoutedEventArgs args)\n    {\n"
+        Assert.Contains("    internal static void SpendF2(object sender, KeyRoutedEventArgs args)\n    {\n"
                         + "        if (args.Key == Windows.System.VirtualKey.F2) args.Handled = true;\n", source);
     }
 
@@ -123,6 +123,44 @@ public class ListTablesSourceTests
         int start = source.IndexOf(builder, StringComparison.Ordinal);
         Assert.True(start >= 0, builder + " is gone");
         Assert.Contains("panel.PreviewKeyDown += SpendF2;", source[start..source.IndexOf("return panel;", start, StringComparison.Ordinal)]);
+    }
+
+    private static string MyProgress() => File.ReadAllText(Path.Combine(
+        ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "MyProgressSettingsView.cs")).Replace("\r\n", "\n");
+
+    /// <summary>
+    /// Ruling 223.17: in the list of success criteria headings F2 opens the one
+    /// selected heading for typing, or does nothing. It is marked handled before
+    /// anything is asked, or the Course menu's F2 renames the course.
+    /// </summary>
+    [Fact]
+    public void F2InTheHeadingsOpensTheOneSelectedOrDoesNothing()
+    {
+        string source = MyProgress();
+        Assert.Contains("        _list.PreviewKeyDown += ListPreviewKeyDown;\n", source);
+        Assert.Contains("        buttons.PreviewKeyDown += FormBuilders.SpendF2;\n", source);
+        int start = source.IndexOf("    private void ListPreviewKeyDown(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the list does not see F2 on its way down");
+        string handler = source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        Assert.Contains("    {\n        if (args.Key != VirtualKey.F2) return;\n        args.Handled = true;\n", handler);
+        Assert.Contains("if (args.KeyStatus.WasKeyDown || !_list.IsEnabled || args.OriginalSource is TextBox) return;", handler);
+        Assert.Contains("if (_list.SelectedItems.Count != 1 || DialogGate.Holds(_list.XamlRoot, \"F2\")) return;", handler);
+        Assert.Contains("if (RowOf(drawn.Id) is not { IsPlaceholder: false } row) return;", handler);
+        Assert.EndsWith("        if (row.Open is { } open) TakeTheKeyboard(open.Id);\n        else Rename(row.Name);", handler);
+    }
+
+    /// <summary>Ruling 223.17: a heading's menu shows F2 beside Rename and hears it itself; the row opens once the menu has closed.</summary>
+    [Fact]
+    public void F2InAHeadingsOpenMenuRenamesThatHeading()
+    {
+        string source = MyProgress();
+        Assert.Contains("rename.KeyboardAcceleratorTextOverride = \"F2\";", source);
+        Assert.DoesNotContain("KeyboardAccelerators.Add(", source);
+        Assert.Contains("            if (args.Key != VirtualKey.F2) return;\n            args.Handled = true;\n"
+                        + "            if (!offersRename || args.KeyStatus.WasKeyDown) return;\n"
+                        + "            renamesOnceClosed = true;\n            menu.Hide();\n", source);
+        Assert.Contains("menu.Opened += (_, _) => FormBuilders.HearKeysIn(menu.Items[0], heard);", source);
+        Assert.Contains("            if (!renamesOnceClosed) return;\n            renamesOnceClosed = false;\n            Rename(heading);\n", source);
     }
 
     /// <summary>The folder's menu shows F2, as text only: a real accelerator there would be a second F2 in the window. Elsewhere F2 stays the Course menu's.</summary>

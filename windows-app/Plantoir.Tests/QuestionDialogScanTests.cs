@@ -386,13 +386,50 @@ public class QuestionDialogScanTests
     public void AReplaceStoppedByAFullDiskNeverShowsTheFinishedImport()
     {
         string source = AppSource("Views/SidebarPane.Reference.cs");
-        int asked = source.IndexOf("if (!outcome.TheDiskFilledForAReplace) continue;", StringComparison.Ordinal);
+        int asked = source.IndexOf("if (outcomes.FirstOrDefault(outcome => outcome.TheDiskFilledForAReplace) is not { } full) break;", StringComparison.Ordinal);
         int finished = source.IndexOf("Title = ReferenceImport.DoneTitle,", StringComparison.Ordinal);
         Assert.True(asked >= 0 && finished > asked, "the full disk is not asked about before the finished import");
         string between = source[asked..finished];
-        int said = between.IndexOf("await ShowError(ReferenceImport.DiskIsFullTitle(outcome.Course), ReferenceImport.DiskIsFullMessage(outcome.Course));", StringComparison.Ordinal);
+        int said = between.IndexOf("await ShowError(ReferenceImport.DiskIsFullTitle(full.Course), ReferenceImport.DiskIsFullMessage(full.Course));", StringComparison.Ordinal);
         Assert.True(said >= 0, "its message is not shown");
-        Assert.True(between.IndexOf("return;", said, StringComparison.Ordinal) > said, "the finished import follows it");
+        // What follows the message goes round again: the finished import is past the end of the loop.
+        Assert.Matches(new Regex(@"DiskIsFullMessage\(full\.Course\)\);\s+if \(closing\.IsCancellationRequested \|\| TheFolderMovedUnderThisConfirmation\(askedIn\)\) return;\s+Validate\(\);\s+\}\s+// The done screen"), between);
+    }
+
+    /// <summary>
+    /// After that message the import is there again as the teacher left it
+    /// (ruling 223.18): the same sheet, made once before the loop, while what
+    /// the disk holds is read again at each press, and a zip it came from is
+    /// still opened.
+    /// </summary>
+    [Fact]
+    public void AfterAFullDiskTheSameImportIsThereAgain()
+    {
+        string source = AppSource("Views/SidebarPane.Reference.cs").Replace("\r\n", "\n");
+        int start = source.IndexOf("    private async Task ImportFrom(string chosen,", StringComparison.Ordinal);
+        Assert.True(start >= 0, "ImportFrom is gone");
+        string import = source[start..];
+        int loop = import.IndexOf("        while (true)\n        {\n            ReferenceReplacer.Answer? answer;\n", StringComparison.Ordinal);
+        int end = import.IndexOf("        // The done screen", StringComparison.Ordinal);
+        Assert.True(loop >= 0 && end > loop, "the import does not go round again");
+        string before = import[..loop], round = import[loop..end];
+        // The ticks and the years are the sheet's own, so the sheet is made once.
+        foreach (string once in new[] { "var importDialog = new ContentDialog", "rows.Add((tick, year, trouble, course));", "importDialog.Content = body;" })
+        {
+            Assert.Contains(once, before);
+            Assert.DoesNotContain(once, round);
+        }
+        Assert.DoesNotContain(".IsChecked = ", round);
+        Assert.DoesNotContain(".SelectedIndex = ", round);
+        // Read again for each press, with the question about the name.
+        foreach (string again in new[] { "await ShowDialogSafelyAsync(importDialog)", "answer = await AskAboutTheTakenName(question);",
+                                         "var existingCodes = ReferenceReplacer.FolderNamesOnDisk(coursesDirectory);", "var shelf = await ShelfAtThePress(coursesDirectory);" })
+        {
+            Assert.Contains(again, round);
+        }
+        // The opened zip goes when the import ends: here only when the window is closing.
+        Assert.Single(Regex.Matches(import, @"ReferenceZipSource\.Remove\("));
+        Assert.Contains("if (closing.IsCancellationRequested) ReferenceZipSource.Remove(openedZip);", round);
     }
 
     /// <summary>The steps of a longer dialog that report a problem: the title is the dialog's own, and nothing is drawn before a sentence.</summary>
