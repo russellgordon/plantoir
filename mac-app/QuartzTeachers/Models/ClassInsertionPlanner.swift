@@ -293,12 +293,14 @@ enum ClassInsertionPlanner {
             return named
         }
 
+        // MARK: - Functions
+
         /// The contract's line: `activityTrail.mustRecord` → "making room did
         /// not finish every page" → `line`. Counts only, never names.
-        var trailLine: String {
+        func trailLine(noun: ClassNoun) -> String {
             let count: Int = pages.count
             let pageWord: String = count == 1 ? "page" : "pages"
-            return "making room for a class did not finish \(count) \(pageWord): "
+            return "\(ActivityTrail.makingRoomAct(noun: noun)) did not finish \(count) \(pageWord): "
                  + "\(notRenamed.count) not renamed, \(notReDated.count) not re-dated, "
                  + "\(linksNotUpdated.count) with links not updated, \(newNotAdded.count) new not added"
         }
@@ -446,7 +448,7 @@ enum ClassInsertionPlanner {
         if !notDated.isEmpty {
             ActivityTrail.note(
                 .pageSettingsLeftAsTheyWere,
-                ActivityTrail.pageSettingsLeftAsTheyWereLine(act: "making room for a class", pages: notDated.count),
+                ActivityTrail.pageSettingsLeftAsTheyWereLine(act: ActivityTrail.makingRoomAct(noun: course.configuration.classNoun), pages: notDated.count),
                 course: course.code,
                 section: plan.sectionNumber
             )
@@ -494,7 +496,7 @@ enum ClassInsertionPlanner {
         if !unfinished.isEmpty {
             ActivityTrail.note(
                 .makingRoomDidNotFinishEveryPage,
-                notFinished.trailLine,
+                notFinished.trailLine(noun: course.configuration.classNoun),
                 course: course.code,
                 section: plan.sectionNumber
             )

@@ -55,11 +55,15 @@ nonisolated enum LinksChecklistWording {
     static let intro: String =
         "Pages students can see link to these pages, which are still hidden. The ticked pages will be published."
 
-    static let fromAClassHeading: String = "Used by a class students can see"
+    static func fromAClassHeading(noun: ClassNoun) -> String {
+        return "Used by a \(noun.singular) students can see"
+    }
 
     static let notReachedHeading: String = "Linked from other pages students can see"
 
-    static let classesHeading: String = "Classes not yet published"
+    static func classesHeading(noun: ClassNoun) -> String {
+        return "\(noun.pluralCapitalized) not yet published"
+    }
 
     // MARK: - A row's second line
 
@@ -79,11 +83,13 @@ nonisolated enum LinksChecklistWording {
         return "will have the date of \(name), the first class of the year"
     }
 
-    static func firstUsedIn(name: String) -> String {
-        return "first used in \(name) — it will come with that class"
+    static func firstUsedIn(name: String, noun: ClassNoun) -> String {
+        return "first used in \(name) — it will come with that \(noun.singular)"
     }
 
-    static let classRow: String = "a class of its own — tick it to publish it now"
+    static func classRow(noun: ClassNoun) -> String {
+        return "a \(noun.singular) of its own — tick it to publish it now"
+    }
 
     static func comesWith(count: String, pages: String) -> String {
         return "brings \(count) more \(pages) with it"
@@ -108,8 +114,8 @@ nonisolated enum LinksChecklistWording {
     /// A row a ticked class brings (#398): shown ticked and disabled until
     /// the class is unticked. Says nothing about dates, because a page
     /// published before keeps its own.
-    static func comesWithAClass(name: String) -> String {
-        return "comes with \(name) — it goes when that class goes"
+    static func comesWithAClass(name: String, noun: ClassNoun) -> String {
+        return "comes with \(name) — it goes when that \(noun.singular) goes"
     }
 
     static func linkedFromSeveralRows(name: String, count: String, pages: String) -> String {
@@ -125,8 +131,9 @@ nonisolated enum LinksChecklistWording {
 
     // MARK: - Under the list
 
-    static let frontPageStaysPut: String =
-        "Publishing a class here does not change which class the front page shows."
+    static func frontPageStaysPut(noun: ClassNoun) -> String {
+        return "Publishing a \(noun.singular) here does not change which \(noun.singular) the front page shows."
+    }
 
     static let nothingChangesUntilYouDeploy: String = "Nothing changes for students until you deploy."
 

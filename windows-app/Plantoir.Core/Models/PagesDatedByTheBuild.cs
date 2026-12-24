@@ -20,7 +20,8 @@ namespace Plantoir.Core.Models;
 /// a launcher can glue the marker to the tail of its own half line. The line
 /// itself is kept out of the console by <c>TranscriptBuilder</c> (rule 1).</para>
 /// </summary>
-public sealed record PagesDatedByTheBuild(string Course, int Section, IReadOnlyList<string> Pages, int? Count = null)
+public sealed record PagesDatedByTheBuild(string Course, int Section, IReadOnlyList<string> Pages, int? Count = null,
+                                          ClassNoun Noun = ClassNoun.Class)
 {
     /// <summary>The marker prefix, as the contract spells it.</summary>
     public const string Marker = "PLANTOIR_DATED:";
@@ -45,7 +46,7 @@ public sealed record PagesDatedByTheBuild(string Course, int Section, IReadOnlyL
             int notShown = total - shown;
             if (notShown > 0) names = shown == 0 ? $"{notShown} not named" : names + $" and {notShown} more";
             string noun = total == 1 ? "page" : "pages";
-            return $"the build gave {total} {noun} the date of their class: {names}";
+            return $"the build gave {total} {noun} the date of their {ClassPageSchemes.Say(Noun, "class", "meeting")}: {names}";
         }
     }
 
@@ -71,7 +72,9 @@ public sealed record PagesDatedByTheBuild(string Course, int Section, IReadOnlyL
                 .ToList() ?? new List<string>();
             int? count = obj["count"] is JsonValue counted && counted.TryGetValue(out int total) ? total : null;
             if (course.Length == 0 || section <= 0 || (pages.Count == 0 && (count ?? 0) == 0)) return null;
-            return new PagesDatedByTheBuild(course, section, pages, count);
+            // Written only for a club (#1031); a line without it is an ordinary course's.
+            string? noun = obj["noun"] is JsonValue called && called.TryGetValue(out string? word) ? word : null;
+            return new PagesDatedByTheBuild(course, section, pages, count, ClassPageSchemes.NounReading(noun));
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException)
         {

@@ -328,7 +328,7 @@ struct PlaceholderClassPlan {
         var lines: [String] = []
 
         if changesNothing {
-            lines.append("Nothing to add — every class asked for in \(whereTheyGo) already exists.")
+            lines.append(AssistWording.nothingToAddEveryClassExists(where: whereTheyGo, noun: noun))
             for problem in PlanProblem.sentences(plannedProblems, noun: noun) {
                 lines.append("• " + problem)
             }

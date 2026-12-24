@@ -717,7 +717,8 @@ public sealed partial class AssistWorkspace
         }
 
         if (pageTitles.Count == 0 && onOrAfter is null && before is null)
-            throw new AssistRefusal("No page was named, and no dates were given to choose classes by.");
+            throw new AssistRefusal("No page was named, and no dates were given to choose classes by.",
+                course.Configuration.ClassNoun == ClassNoun.Meeting ? AssistWording.NothingNamedForAMeeting : null);
 
         // An OPEN-ENDED publish (every class from a day to the end of the
         // course) is refused. The mac's rule, and why it is code rather than
@@ -959,7 +960,6 @@ public sealed partial class AssistWorkspace
         var stoppedAt = new List<PlannedPage>();
         var kept = new List<PlannedKept>();
         int protectedLinked = 0;
-        int stillNeeded = 0;
 
         if (isDraft) // unpublishing
         {
@@ -1027,10 +1027,10 @@ public sealed partial class AssistWorkspace
                     // a class of its own") and no count: the protected
                     // sentence below says index pages, curriculum and Key
                     // Links, and a class among them would make it false
-                    // (#342 / mac #201).
-                    if (reason.Contains("still links to it"))
-                        stillNeeded++;
-                    else if (reason != ClassOfItsOwn)
+                    // (#342 / mac #201). A page another page still links to
+                    // has its own line too, naming that page, as on the mac
+                    // (#1031).
+                    if (!reason.Contains("still links to it") && reason != ClassOfItsOwn)
                         protectedLinked++;
                 }
             }
@@ -1038,11 +1038,6 @@ public sealed partial class AssistWorkspace
             if (protectedLinked > 0)
                 problems.Add($"{protectedLinked} linked page{(protectedLinked == 1 ? " was" : "s were")} left published: " +
                              "index pages, the curriculum, and the pages Key Links points at are never hidden.");
-
-            if (stillNeeded > 0)
-                problems.Add($"{stillNeeded} linked page{(stillNeeded == 1 ? " was" : "s were")} left published " +
-                             "because another class students can still see links to " +
-                             (stillNeeded == 1 ? "it" : "them") + ".");
         }
         else // publishing: ALWAYS takes what the pages link to (#420)
         {
@@ -1644,7 +1639,10 @@ public sealed partial class AssistWorkspace
                 ? AssistWording.NoClassOnFromTheMenuForAMeeting(date, course.Code, sectionNumber.ToString())
                 : AssistWording.NoClassOnFromTheMenu(date, course.Code, sectionNumber.ToString()));
         throw new AssistRefusal(
-            $"{course.Code} Section {sectionNumber} has no class on {DateText.Iso(date)}. {nearby}");
+            $"{course.Code} Section {sectionNumber} has no class on {DateText.Iso(date)}. {nearby}",
+            course.Configuration.ClassNoun == ClassNoun.Meeting
+                ? AssistWording.NoClassOnThatDayForAMeeting(date.DayOfWeek.ToString(), DateText.Iso(date), course.Code, sectionNumber)
+                : null);
     }
 
     /// <summary>
@@ -1747,7 +1745,7 @@ public sealed partial class AssistWorkspace
         if (ClassesDatedLater.FlaggedIn(course, section, Today()) is { Count: > 0 } later)
         {
             ActivityTrail.Note(ActivityTrail.Event.LaterClassesHeldADeployBack,
-                ClassesDatedLater.HeldBackLine(later.Count), course.Code, section);
+                ClassesDatedLater.HeldBackLine(later.Count, course.Configuration.ClassNoun), course.Code, section);
             var titles = later.Select(page => page.Title).ToList();
             var noun = course.Configuration.ClassNoun;
             throw new AssistRefusal(IsOutside
@@ -2896,7 +2894,9 @@ public sealed partial class AssistWorkspace
         var classPages = ClassPages(course, section);
 
         if (classPages.Count == 0)
-            throw new AssistRefusal($"{course.Code} Section {section} has no class pages to re-date.");
+            throw new AssistRefusal($"{course.Code} Section {section} has no class pages to re-date.",
+                course.Configuration.ClassNoun == ClassNoun.Meeting
+                    ? AssistWording.NoNumberedClassPagesToReDateForAMeeting(course.Code, section) : null);
         if (assignedPages.Count != assignedMeetings.Count)
             throw new AssistRefusal(
                 $"{assignedPages.Count} pages were given but {assignedMeetings.Count} meeting numbers — " +
@@ -3521,7 +3521,17 @@ public sealed partial class AssistWorkspace
     /// given a new date, none where no date changes.
     /// </summary>
     internal AssistRefusal RefusalForARolloverThatStopped(Exception error, string what, string courseCode, int section, SiteRelease? released,
-                                                          IEnumerable<PlannedDate> pages)
+                                                          IEnumerable<PlannedDate> pages) =>
+        RefusalForARolloverThatStopped(error, said => RefusalForAStepThatStopped(said, what, section), courseCode, section, released, pages);
+
+    /// <summary>The same for a rollover that stopped at words naming classes, the teacher's in the course's own noun (#1031).</summary>
+    internal AssistRefusal RefusalForARolloverThatStopped(Exception error, PartWayWhat what, string courseCode, int section, SiteRelease? released,
+                                                          IEnumerable<PlannedDate> pages) =>
+        RefusalForARolloverThatStopped(error, said => RefusalForAStepThatStopped(said, what, NounForCourse(courseCode), section),
+                                       courseCode, section, released, pages);
+
+    private AssistRefusal RefusalForARolloverThatStopped(Exception error, Func<Exception, AssistRefusal> refusalForTheStep, string courseCode,
+                                                         int section, SiteRelease? released, IEnumerable<PlannedDate> pages)
     {
         Exception said = StoppedAfterTheBringIn(error, released?.BroughtIn, courseCode, section);
         if (said is RolloverStoppedAfterARecordMovedException moved)
@@ -3529,7 +3539,7 @@ public sealed partial class AssistWorkspace
         RollOverLastStep.Stop? stoppedAt = RollOverLastStep.WhatStopped(said, section, pages, _folder);
         if (LinksChecklist.TheRecordCouldNotBeUpdated(said, section))
             return new AssistRefusal(AssistWording.RolloverCouldNotUpdateThePublishedPagesRecord) { RollOverStoppedAt = stoppedAt };
-        AssistRefusal refusal = RefusalForAStepThatStopped(said, what, section);
+        AssistRefusal refusal = refusalForTheStep(said);
         return stoppedAt is null ? refusal : new AssistRefusal(refusal.Message, refusal.ForTheTeacher) { RollOverStoppedAt = stoppedAt };
     }
 
@@ -4017,9 +4027,13 @@ public sealed partial class AssistWorkspace
     /// no contract key holds them. An outside assistant's "undo that" says
     /// it back.
     /// </summary>
-    internal static string WhatAReDateDid(int classes) =>
-        classes == 0 ? "re-dated what the classes use"
-                     : $"re-dated {classes} {(classes == 1 ? "class" : "classes")} and what they use";
+    internal static string WhatAReDateDid(int classes, ClassNoun noun)
+    {
+        string one = ClassPageSchemes.Say(noun, "class", "meeting");
+        string several = ClassPageSchemes.Say(noun, "classes", "meetings");
+        return classes == 0 ? $"re-dated what the {several} use"
+                            : $"re-dated {classes} {(classes == 1 ? one : several)} and what they use";
+    }
 
     /// <summary>Carry out a re-date the teacher has agreed to, after backing the course up.</summary>
     public AssistResult ApplyReDate(ReDatePlan plan, IProgress<string>? progress = null,
@@ -4027,7 +4041,7 @@ public sealed partial class AssistWorkspace
     {
         var course = Course(plan.CourseCode);
         int section = Section(course, plan.SectionNumber);
-        if (plan.ChangesNothing) return new AssistResult(true, "Every class already carries that date.", null);
+        if (plan.ChangesNothing) return new AssistResult(true, AssistWording.EveryPageIsAlreadyOnItsDay(course.Code, section.ToString()), null);
 
         string backup;
         try { backup = BackUpOnceForThisConversation(course, plan.SectionNumber); }
@@ -4046,7 +4060,8 @@ public sealed partial class AssistWorkspace
         }
 
         // Named again once the classes it wrote are counted.
-        using var recording = UndoHistory.Record(_undo, WhatAReDateDid(0));
+        using var recording = UndoHistory.Record(_undo, WhatAReDateDid(0, ClassNoun.Class));
+        recording.Describe(WhatAReDateDid(0, ClassNoun.Class), WhatAReDateDid(0, course.Configuration.ClassNoun));
         string tail = SiblingTimeAndOffset(course, section, ClassPages(course, section));
         var classPaths = new HashSet<string>(
             plan.Dates.Select(d => d.RelativePath), StringComparer.OrdinalIgnoreCase);
@@ -4157,9 +4172,9 @@ public sealed partial class AssistWorkspace
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.RedateClasses(nouns, section, course.Code, another.ListIsBusy));
             // Every page put back: the classes' dates are as they were (#1068).
             if (!isARollover)
-                throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.ReDated(), "the section's class dates", course, section);
+                throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.ReDated(), PartWayWhat.TheSectionsClassDates, course, section);
             // A rollover puts its bring-in back first (#949 S7b3b).
-            throw RefusalForARolloverThatStopped(error, "the section's class dates", course.Code, section, released, plan.Changing);
+            throw RefusalForARolloverThatStopped(error, PartWayWhat.TheSectionsClassDates, course.Code, section, released, plan.Changing);
         }
 
         // Onto a new website from the window, today's undo keeps the mac's
@@ -4167,7 +4182,7 @@ public sealed partial class AssistWorkspace
         // holding the records and set-aside leftovers (AssistToolRunner
         // 5516-5521, finishTheWebsite); the run file's ruling. From the menu
         // the mac keeps one, under the rollover's name (5488-5510).
-        recording.Describe(WhatAReDateDid(classesGivenADate));
+        recording.Describe(WhatAReDateDid(classesGivenADate, ClassNoun.Class), WhatAReDateDid(classesGivenADate, course.Configuration.ClassNoun));
         recording.NameTheSection(course.Code, section);
         if (isARollover && SpeaksFromTheMenu)
             DoneAsTheMenusRollover(recording);
@@ -4192,7 +4207,7 @@ public sealed partial class AssistWorkspace
         // No date written and a page declined: the sentence naming it stands alone.
         summary = (summary + leftAsTheyWere).TrimStart();
         teacherSummary = (teacherSummary + leftAsTheyWere).TrimStart();
-        NoteSettingsLeftAsTheyWere("re-dating classes", undated.Union(notHidden, StringComparer.OrdinalIgnoreCase).Count(),
+        NoteSettingsLeftAsTheyWere(ActivityTrail.ReDatingAct(course.Configuration.ClassNoun), undated.Union(notHidden, StringComparer.OrdinalIgnoreCase).Count(),
             course.Code, section);
         string detail = summary +
                         $"\n\n{BackedUpNote}" +
@@ -5214,7 +5229,7 @@ public sealed partial class AssistWorkspace
             // Refused for another change: Round 27 item 2's two paragraphs (#899 Win-36).
             if (error is UndoStepAnotherChangeException another)
                 throw RefusedForAnotherChangeOf(course, nouns => RefusedForAnotherChange.MakeRoomForClasses(nouns, section, course.Code, another.ListIsBusy));
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.MadeRoom(), "the classes you made room among", course, section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.MadeRoom(), PartWayWhat.TheClassesYouMadeRoomAmong, course, section);
         }
         return room.Reply(this, plan, course, section, backup);
     }
@@ -5339,7 +5354,7 @@ public sealed partial class AssistWorkspace
                 moved++;
             }
         }
-        NoteSettingsLeftAsTheyWere("making room for a class", undated.Count, course.Code, section);
+        NoteSettingsLeftAsTheyWere(ActivityTrail.MakingRoomAct(course.Configuration.ClassNoun), undated.Count, course.Code, section);
 
         progress?.Report("Adding the new classes…");
         // The class folder is made by the swap with the pages, never
@@ -5358,7 +5373,7 @@ public sealed partial class AssistWorkspace
         int unfinishedPages = notFinished.Distinct(StringComparer.OrdinalIgnoreCase).Count();
         if (unfinishedPages > 0)
             ActivityTrail.Note(ActivityTrail.Event.MakingRoomDidNotFinishEveryPage,
-                $"making room for a class did not finish {(unfinishedPages == 1 ? "1 page" : $"{unfinishedPages} pages")}: " +
+                $"{ActivityTrail.MakingRoomAct(course.Configuration.ClassNoun)} did not finish {(unfinishedPages == 1 ? "1 page" : $"{unfinishedPages} pages")}: " +
                 $"{notRenamed} not renamed, {notReDated} not re-dated, 0 with links not updated, " +
                 $"{notAdded} new not added",
                 course.Code, section);
@@ -5565,8 +5580,7 @@ public sealed partial class AssistWorkspace
             {
                 MakeTheRoomAlone(step, course, section);
                 ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
-                    "did not copy a class — the page the copy would have become still held a lesson, " +
-                    "and other classes may already have moved", course.Code, section);
+                    ActivityTrail.CopyPlaceTakenLine(course.Configuration.ClassNoun), course.Code, section);
                 throw new AssistRefusal(
                     ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup),
                     ClassChangeWording.ThePlaceForTheCopyIsStillTaken(plan.NewTitle, backup, course.Configuration.ClassNoun));
@@ -5585,8 +5599,7 @@ public sealed partial class AssistWorkspace
             {
                 MakeTheRoomAlone(step, course, section);
                 ActivityTrail.Note(ActivityTrail.Event.ClassCopyNotMade,
-                    "did not copy a class — the copy could not be made certainly hidden, and a copy " +
-                    "of a published lesson must never arrive where students can read it", course.Code, section);
+                    ActivityTrail.CopyNotCertainlyHiddenLine(course.Configuration.ClassNoun), course.Code, section);
                 throw new AssistRefusal(
                     ClassChangeWording.TheCopyCouldNotBeMadeHidden(plan.SourceTitle, plan.NewTitle, backup),
                     ClassChangeWording.TheCopyCouldNotBeMadeHidden(plan.SourceTitle, plan.NewTitle, backup,
@@ -5606,7 +5619,7 @@ public sealed partial class AssistWorkspace
             // All or none: "Nothing was changed" unless the door left a page
             // holding the new content, said as part way (the mac's
             // saidWhenTheStepStopped, "the classes and the copy").
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), "the classes and the copy", course, section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), PartWayWhat.TheClassesAndTheCopy, course, section);
         }
 
         string said = ClassChangeWording.CopiedTo(plan.SourceTitle, plan.NewTitle, plan.NewDate);
@@ -5640,7 +5653,7 @@ public sealed partial class AssistWorkspace
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), "the classes", course, section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Duplicated(), PartWayWhat.TheClasses, course, section);
         }
     }
 
@@ -5875,6 +5888,8 @@ public sealed partial class AssistWorkspace
         var course = Course(plan.CourseCode);
         int section = Section(course, plan.SectionNumber);
         if (plan.ChangesNothing)
+            // The model's copy alone: add_next_class answers the teacher
+            // before it gets here, and add_classes is not in Plantoir's window.
             return new AssistResult(true, "Nothing to add — those classes already exist.", null);
 
         RefuseIfPlantoirIsBuilding(course);
@@ -5893,10 +5908,12 @@ public sealed partial class AssistWorkspace
         // entry was opened and never closed. Nothing here renames or re-dates
         // anything else, so there is no partial-undo question to ask: the mac
         // records this one too (AssistToolRunner, the placeholder-class path).
-        using var recording = UndoHistory.Record(_undo,
-            $"added {plan.Classes.Count} class pages to " +
+        string WhatWasAdded(ClassNoun noun) =>
+            $"added {plan.Classes.Count} {ClassPageSchemes.Say(noun, "class", "meeting")} pages to " +
             (plan.Naming.UnitName(plan.Unit) is { } unitName ? unitName + " of " : "") +
-            $"{course.Code} Section {section}");
+            $"{course.Code} Section {section}";
+        using var recording = UndoHistory.Record(_undo, WhatWasAdded(ClassNoun.Class));
+        recording.Describe(WhatWasAdded(ClassNoun.Class), WhatWasAdded(course.Configuration.ClassNoun));
 
         // Match the time of day and UTC offset the section's existing classes
         // use, so a new page sorts beside them rather than at midnight.
@@ -5933,7 +5950,7 @@ public sealed partial class AssistWorkspace
                     RefusedForAnotherChange.AddClass(course.Configuration.ClassNoun, course.Code, another.ListIsBusy));
                 throw new AssistRefusal(forTheModel, forTheTeacher == forTheModel ? null : forTheTeacher);
             }
-            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Added(), "the classes you asked for", course, section);
+            throw RefusalForASaveThatStopped(error, new SaveThatStopped.Change.Added(plan.Classes.Count), PartWayWhat.TheClassesYouAskedFor, course, section);
         }
         recording.Done();
 

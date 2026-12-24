@@ -18,6 +18,7 @@ namespace Plantoir.Core.Models;
 public static class ClubSettingsRows
 {
     public const string PageNamingLabel = "Class pages are named";
+    public const string PageNamingLabelForAMeeting = "Meeting pages are named";
     public const string FrontPageHeadingLabel = "Front page heading";
     public const string NounLabel = "The assistant calls a page a";
     public const string LockedCaption =
@@ -31,7 +32,8 @@ public static class ClubSettingsRows
     {
         var rows = new List<Row>();
         if (Recorded(configuration.ClassPageSchemeRaw))
-            rows.Add(new Row("pageNaming", PageNamingLabel, $"“{configuration.Naming.Title(1, 1)}”"));
+            rows.Add(new Row("pageNaming", ClassPageSchemes.Say(configuration.ClassNoun, PageNamingLabel, PageNamingLabelForAMeeting),
+                             $"“{configuration.Naming.Title(1, 1)}”"));
         if (Recorded(configuration.FrontPageHeading))
             rows.Add(new Row("frontPageHeading", FrontPageHeadingLabel, configuration.FrontPageHeading!));
         if (Recorded(configuration.ClassNounRaw))

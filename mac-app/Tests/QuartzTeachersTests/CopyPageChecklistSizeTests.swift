@@ -108,6 +108,7 @@ final class CopyPageChecklistSizeTests: XCTestCase {
             plan: plan,
             courseName: "ICS4U",
             folderName: "Concepts",
+            sourceNoun: .class,
             kept: .constant(kept)
         ))
     }
@@ -124,7 +125,7 @@ final class CopyPageChecklistSizeTests: XCTestCase {
             couldNotBeRemoved: []
         )
         return inTheSheet(CopyPageResultView(
-            outcome: outcome, courseCode: "ICS4U", folderName: "Concepts",
+            outcome: outcome, sourceNoun: .class, courseCode: "ICS4U", folderName: "Concepts",
             backupFileName: "ICS4U backup.zip", folderURL: URL(fileURLWithPath: "/tmp/Concepts")
         ))
     }

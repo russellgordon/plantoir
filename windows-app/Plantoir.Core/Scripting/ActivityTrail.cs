@@ -1833,6 +1833,25 @@ public static class ActivityTrail
         return line;
     }
 
+    /// <summary>What making room is called in the trail, in the course's own noun (#1031).</summary>
+    public static string MakingRoomAct(Plantoir.Core.Models.ClassNoun noun) =>
+        Plantoir.Core.Models.ClassPageSchemes.Say(noun, "making room for a class", "making room for a meeting");
+
+    /// <summary>What a re-date is called in the trail, in the course's own noun (#1031).</summary>
+    public static string ReDatingAct(Plantoir.Core.Models.ClassNoun noun) =>
+        Plantoir.Core.Models.ClassPageSchemes.Say(noun, "re-dating classes", "re-dating meetings");
+
+    /// <summary><c>class copy not made</c>, the place still held a lesson (<c>lineThePlaceIsTaken</c>).</summary>
+    public static string CopyPlaceTakenLine(Plantoir.Core.Models.ClassNoun noun) =>
+        Plantoir.Core.Models.ClassPageSchemes.Say(noun,
+            "did not copy a class — the page the copy would have become still held a lesson, and other classes may already have moved",
+            "did not copy a meeting — the page the copy would have become still held a lesson, and other meetings may already have moved");
+
+    /// <summary><c>class copy not made</c>, the copy might have been seen (<c>lineNotCertainlyHidden</c>).</summary>
+    public static string CopyNotCertainlyHiddenLine(Plantoir.Core.Models.ClassNoun noun) =>
+        $"did not copy a {Plantoir.Core.Models.ClassPageSchemes.Say(noun, "class", "meeting")} — the copy could not be made certainly hidden, " +
+        "and a copy of a published lesson must never arrive where students can read it";
+
     /// <summary>The words for `page settings left as they were`, the mac's <c>pageSettingsLeftAsTheyWereLine</c> word for word.</summary>
     public static string PageSettingsLeftAsTheyWereLine(string act, int pages) =>
         $"left the settings of {(pages == 1 ? "1 page" : $"{pages} pages")} as they were while {act}: no room at the top for a new setting";

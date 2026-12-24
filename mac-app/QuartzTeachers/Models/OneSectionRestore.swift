@@ -387,13 +387,13 @@ nonisolated enum OneSectionRestoreWording {
     /// The question's facts, in the contract's order (`questionRows`).
     /// `madeBy` is the backup's own `BackupMaker.description`, `when` its
     /// `BackupItem.whenDescription`.
-    static func rows(course: String, section: Int, madeBy: String, when: String) -> [FactsQuestionRow] {
+    static func rows(course: String, section: Int, madeBy: String, when: String, noun: ClassNoun) -> [FactsQuestionRow] {
         return [
             FactsQuestionRow(label: "Backed up", value: when),
             FactsQuestionRow(label: "Made", value: RestoreWholeCourseWording.startingWithACapital(madeBy)),
             FactsQuestionRow(
                 label: "Section \(section)",
-                value: "Its pages, settings, class dates and record of what was published go back, and changes since then "
+                value: "Its pages, settings, \(noun.singular) dates and record of what was published go back, and changes since then "
                      + "are undone, including work done in Obsidian"
             ),
             FactsQuestionRow(label: "Other sections", value: "Change only with Restore Whole Course"),
@@ -505,8 +505,8 @@ nonisolated enum OneSectionRestoreWording {
              + "together instead."
     }
 
-    static func namingChanged(section: Int, course: String) -> String {
-        return "Section \(section) cannot be put back on its own, because the class pages of \(course) are named "
+    static func namingChanged(section: Int, course: String, noun: ClassNoun) -> String {
+        return "Section \(section) cannot be put back on its own, because the \(noun.singular) pages of \(course) are named "
              + "differently now than they were in this backup. Restore Whole Course puts every section back "
              + "together instead."
     }

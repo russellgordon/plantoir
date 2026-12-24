@@ -271,7 +271,7 @@ public sealed partial class AssistWorkspace
                 // Every page put back: said as such, with the page in the way
                 // and Try Again (#1068, drawing 26).
                 var notMade = SaveThatStopped.For(error, new SaveThatStopped.Change.MadeReady(ReferenceCourse.ShownCode(course), section),
-                                                  course.Configuration.ClassNoun, _folder, ProgramsOfATest);
+                                                  course.Configuration.ClassNoun, ReferenceCourse.ShownCode(course), _folder, ProgramsOfATest);
                 return NotDone("writeFailed", notMade?.AsSentences ?? NothingWasChanged(error)) with
                 {
                     SaveStopped = notMade, CopyForTryAgain = backup,
@@ -310,7 +310,7 @@ public sealed partial class AssistWorkspace
         int firstUsedLater = drafted.Count(d => d.Reason == StartOfYearReason.FirstUsedIn);
         int nothingSees = drafted.Count - classesDrafted - firstUsedLater;
         ActivityTrail.Note(ActivityTrail.Event.SectionMadeReadyForTheStartOfTheYear,
-            $"made ready for the start of the year {where} — {StartOfYearWording.ClassesCounted(classesDrafted)} and " +
+            $"made ready for the start of the year {where} — {StartOfYearWording.ClassesCounted(classesDrafted, course.Configuration.ClassNoun)} and " +
             $"{StartOfYearWording.Counted(firstUsedLater + nothingSees, "other page", "other pages")} put into draft " +
             $"({firstUsedLater} first used later, {nothingSees} that nothing students can see links to), " +
             $"{plan.Pages.Count - drafted.Count} left as they were; backup {Path.GetFileName(backup)}; preview not rebuilt",

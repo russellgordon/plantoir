@@ -44,6 +44,12 @@ Plantoir asks first, because a deploy stopped part way can leave the website par
 To stop deploys without being asked, tick {{control:stopQuestionDontAskAgain}} in the question and choose {{control:stopDeploy}}. Ticking it and choosing {{control:cancel}} changes nothing. From then on, {{control:cancel}}, the Escape key and Command-Period stop a deploy at once. To be asked again, choose {{menu:settings}}, open the {{control:plantoirSettingsDeployingPane}} pane, and turn on {{control:asksBeforeStoppingADeploy}} under {{control:stopQuestionSection}}.
 {{/mac}}
 
+{{windows}}
+Plantoir asks first, because a deploy stopped part way can leave the website partly updated: choose {{control:stopDeploy}} to stop it, or {{control:cancel}} to let it finish. The Escape key presses {{control:cancel}} in the window as well. In the question it chooses {{control:cancel}}, and the Enter key chooses {{control:stopDeploy}}. While you are typing in a box, the Escape key belongs to the box.
+
+To stop deploys without being asked, tick {{control:stopQuestionDontAskAgain}} in the question and choose {{control:stopDeploy}}. Ticking it and choosing {{control:cancel}} changes nothing. From then on, {{control:cancel}} and the Escape key stop a deploy at once. To be asked again, choose {{menu:settings}}, open the {{control:plantoirSettingsDeployingPane}} pane, and turn on {{control:asksBeforeStoppingADeploy}} under {{control:stopQuestionSection}}.
+{{/windows}}
+
 5. Read the result when the window says the deploy is done.
    - For Netlify or Cloudflare Pages, it says that your website is live, and shows the website's address as a link.
    - For a folder on this {{machine}}, it says so, and has two buttons: {{control:deployedFolderOpenInBrowser}} and {{control:showInFinder}}.

@@ -559,7 +559,7 @@ enum LinksChecklistPublisher {
             return refusal(for: error, of: step, graph: graph, offer: offer, in: course)
         }
         ActivityTrail.note(
-            .pagesPublishedFromLinksChecklist, publishedLine(outcome),
+            .pagesPublishedFromLinksChecklist, publishedLine(outcome, noun: course.configuration.classNoun),
             course: course.code, section: sectionNumber
         )
         if outcome.leftUnticked + outcome.leftWithTheirPage > 0 {
@@ -623,14 +623,14 @@ enum LinksChecklistPublisher {
         return theSaveStopped(error, in: course)
     }
 
-    /// The press's own title over the page that could not be saved: always
+    /// The press's own title over the page that could not be saved, or why: always
     /// "The pages you ticked" (page four, row 5).
     private static func theSaveStopped(_ error: Error, in course: Course) -> Result {
         let ticked: SaveThatStopped.WhatWasAsked = SaveThatStopped.WhatWasAsked(
             what: SaveThatStopped.Wording.pagesYouTicked, isSeveral: true
         )
         guard let stopped = SaveThatStopped.from(
-            error, change: .published(ticked), workingFolder: course.workingFolderURL
+            error, change: .published(ticked), course: course.displayCode, workingFolder: course.workingFolderURL
         ) else {
             return .refused(nothingWasChanged(error.localizedDescription))
         }
@@ -798,10 +798,10 @@ enum LinksChecklistPublisher {
 
     /// The trail line for a press that published: counts, then the places,
     /// at most ten — names, never anything written on a page.
-    static func publishedLine(_ outcome: Outcome) -> String {
+    static func publishedLine(_ outcome: Outcome, noun: ClassNoun) -> String {
         let count: Int = outcome.publishedPlaces.count
         let pages: String = count == 1 ? "1 page" : "\(count) pages"
-        let classes: String = outcome.classesPublished == 1 ? "1 class" : "\(outcome.classesPublished) classes"
+        let classes: String = "\(outcome.classesPublished) \(noun.counted(outcome.classesPublished))"
         var shown: [String] = []
         for place in outcome.publishedPlaces where shown.count < 10 {
             shown.append(place)
@@ -810,8 +810,8 @@ enum LinksChecklistPublisher {
         if count > shown.count {
             names += " and \(count - shown.count) more"
         }
-        return "published pages that links led to — \(pages) (\(outcome.datedFromAClass) dated from a class, "
-             + "\(outcome.datedAsTheFirstClass) dated as the first class, \(outcome.keptTheirDate) kept their date), "
+        return "published pages that links led to — \(pages) (\(outcome.datedFromAClass) dated from a \(noun.singular), "
+             + "\(outcome.datedAsTheFirstClass) dated as the first \(noun.singular), \(outcome.keptTheirDate) kept their date), "
              + "\(classes) bringing \(outcome.broughtByClasses) more (\(outcome.cameWithAClass) of them on the list), "
              + "\(outcome.leftUnticked) left unticked, "
              + "\(outcome.leftWithTheirPage) left with the page they come under: \(names)"
@@ -827,11 +827,11 @@ enum LinksChecklistPublisher {
         for shown in LinksChecklistGate.shownOrder(model.rows) where shown.depth > 0 {
             listedUnder += 1
         }
-        return offeredLine(model.rows, going: model.shownTicked.count, listedUnder: listedUnder, occasion: model.occasion)
+        return offeredLine(model.rows, going: model.shownTicked.count, listedUnder: listedUnder, occasion: model.occasion, noun: model.noun)
     }
 
     static func offeredLine(
-        _ rows: [LinksChecklistOffer.Row], going: Int, listedUnder: Int, occasion: LinksChecklistGate.Occasion
+        _ rows: [LinksChecklistOffer.Row], going: Int, listedUnder: Int, occasion: LinksChecklistGate.Occasion, noun: ClassNoun
     ) -> String {
         var fromAClass: Int = 0
         var other: Int = 0
@@ -846,8 +846,8 @@ enum LinksChecklistPublisher {
                 classes += 1
             }
         }
-        return "offered to publish pages that links lead to \(occasion.rawValue) — \(fromAClass) used by a class, "
-             + "\(other) linked from other pages, \(classes) classes; \(listedUnder) listed under another page; "
+        return "offered to publish pages that links lead to \(occasion.rawValue) — \(fromAClass) used by a \(noun.singular), "
+             + "\(other) linked from other pages, \(classes) \(noun.plural); \(listedUnder) listed under another page; "
              + "\(going) ticked"
     }
 }

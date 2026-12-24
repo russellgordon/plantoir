@@ -320,7 +320,7 @@ extension SectionDetailView {
                     // the rule the Preview button uses), not at the front
                     // page (the 793b fix review 2's M1).
                     if previewIsRunning {
-                        startPreview(at: PreviewStartPage.Request(opensAt: .lastViewed))
+                        startPreview(at: PreviewStartPage.Request(opensAt: .lastViewed, noun: course.configuration.classNoun))
                     } else {
                         startPreview()
                     }

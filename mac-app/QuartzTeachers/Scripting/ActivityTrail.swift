@@ -2093,6 +2093,28 @@ nonisolated enum ActivityTrail {
         return line
     }
 
+    /// `classCopyNotMade`: the page the copy would have become held a lesson.
+    static func copyPlaceTakenLine(noun: ClassNoun) -> String {
+        return "did not copy a \(noun.singular) — the page the copy would have become still held a lesson, "
+             + "and other \(noun.plural) may already have moved"
+    }
+
+    /// `classCopyNotMade`: the copy could not be made certainly hidden.
+    static func copyNotCertainlyHiddenLine(noun: ClassNoun) -> String {
+        return "did not copy a \(noun.singular) — the copy could not be made certainly hidden, and a copy "
+             + "of a published lesson must never arrive where students can read it"
+    }
+
+    /// The act Make Room's lines name, in the course's noun.
+    static func makingRoomAct(noun: ClassNoun) -> String {
+        return "making room for a \(noun.singular)"
+    }
+
+    /// The act a re-date's line names, in the course's noun.
+    static func reDatingAct(noun: ClassNoun) -> String {
+        return "re-dating \(noun.plural)"
+    }
+
     /// The words for `pageSettingsLeftAsTheyWere`: what was being done, and
     /// how many pages — never which.
     static func pageSettingsLeftAsTheyWereLine(act: String, pages: Int) -> String {
@@ -2176,7 +2198,8 @@ nonisolated enum ActivityTrail {
         otherPagesByReason: [String: Int],
         leftAsTheyWere: Int,
         backupFileName: String,
-        previewRebuilt: Bool
+        previewRebuilt: Bool,
+        noun: ClassNoun
     ) -> String {
         var other: Int = 0
         for (_, count) in otherPagesByReason {
@@ -2186,7 +2209,7 @@ nonisolated enum ActivityTrail {
         let unseen: Int = (otherPagesByReason["onlyHiddenPagesLinkToIt"] ?? 0)
             + (otherPagesByReason["onlyAFolderListsIt"] ?? 0)
             + (otherPagesByReason["nothingLinksToIt"] ?? 0)
-        let classWord: String = classes == 1 ? "1 class" : "\(classes) classes"
+        let classWord: String = "\(classes) \(noun.counted(classes))"
         let otherWord: String = other == 1 ? "1 other page" : "\(other) other pages"
         return "made ready for the start of the year \(startOfYearSource(source)) — \(classWord) and "
              + "\(otherWord) put into draft (\(firstUsedLater) first used later, \(unseen) that nothing "

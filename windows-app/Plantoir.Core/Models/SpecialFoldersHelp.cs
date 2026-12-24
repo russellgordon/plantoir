@@ -99,7 +99,8 @@ public static class SpecialFoldersHelp
         {
             new(Listed(ClassFolderRule.Names(config.ClassFolder, config.PerSectionFolders)),
                 "Your lessons",
-                "Each day's class page lives here. Plantoir puts new classes in this "
+                ClassPageSchemes.Say(config.ClassNoun, "Each day's class page lives here. Plantoir puts new classes in this ",
+                                     "Each day's meeting page lives here. Plantoir puts new meetings in this ")
                 + "folder, keeps them in date order, and uses them to work out which "
                 + "pages your course actually teaches."),
 

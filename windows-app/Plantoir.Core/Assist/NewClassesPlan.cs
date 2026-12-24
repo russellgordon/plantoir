@@ -54,7 +54,7 @@ public sealed class NewClassesPlan
 
         if (Classes.Count == 0)
         {
-            lines.Add($"Nothing to add — every class asked for in {(unitName is null ? "" : unitName + " of ")}{CourseCode} " +
+            lines.Add($"Nothing to add — every {ClassPageSchemes.Say(noun, "class", "meeting")} asked for in {(unitName is null ? "" : unitName + " of ")}{CourseCode} " +
                       $"Section {SectionNumber} already exists.");
             foreach (string problem in Problems) lines.Add("• " + problem);
             return string.Join("\n", lines);
@@ -93,8 +93,8 @@ public sealed class NewClassesPlan
         else if (SharingTheLastDay > 1)
         {
             lines.Add($"{(SharingTheLastDay == 1 ? "This one has" : $"{SharingTheLastDay} of these have")} " +
-                      $"no class date left, so {(SharingTheLastDay == 1 ? "it shares" : "they share")} " +
-                      $"the last day with the class already on it. Give " +
+                      $"no {ClassPageSchemes.Say(noun, "class", "meeting")} date left, so {(SharingTheLastDay == 1 ? "it shares" : "they share")} " +
+                      $"the last day with the {ClassPageSchemes.Say(noun, "class", "meeting")} already on it. Give " +
                       $"{(SharingTheLastDay == 1 ? "it a day" : "them days")} of your own when you " +
                       "know what they are.");
         }

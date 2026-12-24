@@ -2616,7 +2616,8 @@ public sealed partial class SectionDetailView : UserControl
         var opens = PreviewStartPage.Opens.FrontPage;
         string? trail = null;
         if (request is not null)
-            (opens, trail) = PreviewStartPage.Decide(request.AtLastViewed, remembered, answer, request.FrontPageWasJustChanged);
+            (opens, trail) = PreviewStartPage.Decide(request.AtLastViewed, remembered, answer, request.FrontPageWasJustChanged,
+                                                      _course.Configuration.ClassNoun);
 
         _isWaitingForServer = false;
         _previewUrl = root;   // the ROOT, always — never the page opened
@@ -3119,7 +3120,7 @@ public sealed partial class SectionDetailView : UserControl
             if (chosen != ContentDialogResult.Primary)
             {
                 ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
-                    ClassesDatedLater.CancelledLine(route, flagged.Count), _course.Code, _sectionNumber);
+                    ClassesDatedLater.CancelledLine(route, flagged.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
                 return LaterClassesAnswer.Cancelled;
             }
 
@@ -3134,7 +3135,7 @@ public sealed partial class SectionDetailView : UserControl
                 var hid = await _window.HideClassesForTheDeploy(_course.Code, _sectionNumber,
                                                                  hiding.Select(page => page.Place).ToList());
                 if (ClassesDatedLater.LineWhenTheHideFailed(route, flagged.Count, hiding, answered: hid is not null,
-                        ClassesDatedLater.ClassPages(_course, _sectionNumber)) is { } failed)
+                        ClassesDatedLater.ClassPages(_course, _sectionNumber), _course.Configuration.ClassNoun) is { } failed)
                 {
                     ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked, failed, _course.Code, _sectionNumber);
                     await ShowDialogSafelyAsync(new ContentDialog
@@ -3152,7 +3153,7 @@ public sealed partial class SectionDetailView : UserControl
             }
 
             ActivityTrail.Note(ActivityTrail.Event.LaterClassesAsked,
-                ClassesDatedLater.AskedLine(route, flagged.Count, hiding.Count, keeping.Count), _course.Code, _sectionNumber);
+                ClassesDatedLater.AskedLine(route, flagged.Count, hiding.Count, keeping.Count, _course.Configuration.ClassNoun), _course.Code, _sectionNumber);
             return LaterClassesAnswer.GoAhead;
         }
         finally

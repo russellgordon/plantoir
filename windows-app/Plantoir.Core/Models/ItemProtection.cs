@@ -106,7 +106,9 @@ public sealed record ProtectionContext(
     /// </summary>
     IReadOnlyList<string>? ResolvedCurriculumFolders = null,
     /// <summary>In the wizard: the folder the payload declares, whose pages are installed while the curriculum switch is on.</summary>
-    string? DeclaredPayloadFolder = null);
+    string? DeclaredPayloadFolder = null,
+    /// <summary>The course's own word for a class, which a blocked row's sentence uses (#1031).</summary>
+    ClassNoun Noun = ClassNoun.Class);
 
 /// <summary>
 /// The context Course Settings protects its rows with, built in Core so the
@@ -141,7 +143,8 @@ public static class CourseSettingsProtection
         Walk: walk,
         SharedFolders: config.SharedFolders,
         PoolWasAsked: config.GradedFolders is not null,
-        ResolvedCurriculumFolders: curriculum.Resolved);
+        ResolvedCurriculumFolders: curriculum.Resolved,
+        Noun: config.ClassNoun);
 
     /// <summary>The walk Course Settings takes, with the course's own exclusions applied.</summary>
     public static List<WalkedFolder> Walk(CourseConfiguration config, string? courseDirectory) =>
@@ -211,7 +214,8 @@ public static class ItemProtectionRule
         // Never `per_section_folders: []`: a section with no folder has
         // nowhere for its lessons to go.
         if (context.PerSectionFolders.Count <= 1)
-            return ItemProtection.Blocked(SpecialNames.LastPerSectionFolderBlocked);
+            return ItemProtection.Blocked(ClassPageSchemes.Say(
+                context.Noun, SpecialNames.LastPerSectionFolderBlocked, SpecialNames.LastPerSectionFolderBlockedForAMeeting));
 
         return MarksFloorProtection(name, ItemList.PerSectionFolders, context)
                ?? ItemProtection.Ordinary;

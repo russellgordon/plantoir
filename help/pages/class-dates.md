@@ -41,14 +41,30 @@ Plantoir dates class pages from a list of the days a section meets. You give tha
 {{picture:class-dates-1}}
 alt: The class dates sheet with dates pasted in, the field that says where they came from, and the Read the Dates button.
 
+{{mac}}
 5. Press {{control:readTheDates}}. While you type dates, the Return key makes a new line and does not press the button.
+{{/mac}}
+
+{{windows}}
+5. Press {{control:readTheDates}}. While you type dates, the Enter key makes a new line and does not press the button.
+{{/windows}}
+
 6. If Plantoir asks which way round the dates are, answer it. The next part of this page explains the question.
 7. Read the plan. It says how many dates there are, and gives the first and the last with their weekdays. It also says where they came from, and what they replace if the section already had dates.
-8. Press {{control:rememberTheseDates}}. The sheet closes. {{control:classDatesBack}} returns to the dates, and {{control:cancel}} closes the sheet with nothing remembered.
 
 {{mac}}
+8. Press {{control:rememberTheseDates}}. The sheet closes. {{control:classDatesBack}} returns to the dates, and {{control:cancel}} closes the sheet with nothing remembered.
+
 In the box of dates, the Tab key moves on to the next field and types nothing in the box.
 {{/mac}}
+
+{{windows}}
+8. Press {{control:rememberTheseDates}}. The dialog closes. {{control:cancel}} closes it with nothing remembered.
+
+The dates stay in view above the plan. If you change them, press {{control:readTheDates}} again before you press {{control:rememberTheseDates}}.
+
+In the box of dates, the Tab key moves on to the next field and types nothing in the box.
+{{/windows}}
 
 The dates are kept inside the course's folder. They travel with the course when it is backed up, archived or restored.
 

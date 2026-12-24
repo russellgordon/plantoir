@@ -339,7 +339,9 @@ public class AssistWorkspaceTests : IDisposable
 
         Assert.DoesNotContain(plan.Pages, p => p.Title == "Safety Contract");
         Assert.Contains(plan.Pages, p => p.Title == "Just Mine");
-        Assert.Contains(plan.Problems, p => p.Contains("another class students can still see links to it"));
+        var kept = Assert.Single(plan.Kept);
+        Assert.Equal("Safety Contract", kept.Page.Title);
+        Assert.Equal("“Unit 1, Day 1” still links to it.", kept.Reason);
         Assert.Empty(plan.Dangling);
     }
 
@@ -1027,7 +1029,7 @@ public class AssistWorkspaceTests : IDisposable
 
         var workspace = Open();
         var tools = new Plantoir.Mcp.PlantoirTools(workspace);
-        string result = tools.CheckSection("MCV4U", 1);
+        string result = tools.CheckSection("MCV4U", 1).Summary();
 
         Assert.Contains("Students would see 2 pages in MCV4U Section 1.", result);
         Assert.Contains("None of the visible pages link to unpublished pages, ensuring that all links are functional and point to published content.", result);
@@ -1293,9 +1295,7 @@ public class AssistWorkspaceTests : IDisposable
         Class("ICS3U", "Unit 1, Day 1", "2026-09-08");
         Class("ICS3U", "Unit 1, Day 2", "2026-09-09");
 
-        // check_section says the same thing to both audiences, so it returns
-        // plain text rather than two halves.
-        string said = new Plantoir.Mcp.PlantoirTools(Open()).CheckSection("ICS3U", 1);
+        string said = new Plantoir.Mcp.PlantoirTools(Open()).CheckSection("ICS3U", 1).Summary();
 
         Assert.DoesNotContain("linked from nowhere", said);
         Assert.DoesNotContain("Unit 1, Day 1", said);
@@ -1315,7 +1315,7 @@ public class AssistWorkspaceTests : IDisposable
         var tools = new Plantoir.Mcp.PlantoirTools(Open());
 
         // Nothing running: the offer to look it over.
-        Assert.Contains("Nothing is being previewed", tools.CheckSection("ICS3U", 1));
+        Assert.Contains("Nothing is being previewed", tools.CheckSection("ICS3U", 1).Summary());
 
         using var child = StartALongRunningChild();
         try
@@ -1323,14 +1323,14 @@ public class AssistWorkspaceTests : IDisposable
             // Building: say so, rather than that nothing is happening.
             WriteWorkLease("ICS3U", WorkLease.Previewing, child.Id, child.ProcessName);
             WriteWorkLease("ICS3U", WorkLease.Building, child.Id, child.ProcessName);
-            string building = tools.CheckSection("ICS3U", 1);
+            string building = tools.CheckSection("ICS3U", 1).Summary();
             Assert.Contains("The preview is building now", building);
             Assert.DoesNotContain("Nothing is being previewed", building);
 
             // Showing: nothing at all. They are looking at it.
             File.Delete(Path.Combine(_folder, "courses", ".internal", "activity",
                                      $"ICS3U.{WorkLease.Building}.{child.Id}.lease"));
-            string showing = tools.CheckSection("ICS3U", 1);
+            string showing = tools.CheckSection("ICS3U", 1).Summary();
             Assert.DoesNotContain("Nothing is being previewed", showing);
             Assert.DoesNotContain("is building now", showing);
         }

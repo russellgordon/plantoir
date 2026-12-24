@@ -103,11 +103,11 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
         XCTAssertFalse(example.isEmpty, "the contract names the event")
         XCTAssertEqual(
             example.replacingOccurrences(of: "{N}", with: "1 class"),
-            "{course}/{section} · " + ClassesDatedLater.heldBackLine(count: 1)
+            "{course}/{section} · " + ClassesDatedLater.heldBackLine(count: 1, noun: .class)
         )
         XCTAssertEqual(
             example.replacingOccurrences(of: "{N}", with: "2 classes"),
-            "{course}/{section} · " + ClassesDatedLater.heldBackLine(count: 2)
+            "{course}/{section} · " + ClassesDatedLater.heldBackLine(count: 2, noun: .class)
         )
     }
 
@@ -119,15 +119,15 @@ final class DeployAsksAboutLaterClassesTests: XCTestCase {
                                       date: CalendarDay(year: 2026, month: 10, day: 14)!),
         ]
         XCTAssertEqual(
-            ClassesDatedLater.wentOutLine(pages),
+            ClassesDatedLater.wentOutLine(pages, noun: .class),
             "deployed with classes dated after the next class: section1/All Classes/Unit 2, Day 5"
         )
-        XCTAssertNil(ClassesDatedLater.wentOutLine([]))
+        XCTAssertNil(ClassesDatedLater.wentOutLine([], noun: .class))
         var many: [ClassesDatedLater.Flagged] = []
         for day in 1...12 {
             many.append(ClassesDatedLater.Flagged(place: "p\(day)", title: "P\(day)", date: CalendarDay(year: 2026, month: 11, day: day)!))
         }
-        XCTAssertTrue(try XCTUnwrap(ClassesDatedLater.wentOutLine(many)).hasSuffix("; and 2 more"))
+        XCTAssertTrue(try XCTUnwrap(ClassesDatedLater.wentOutLine(many, noun: .class)).hasSuffix("; and 2 more"))
 
         let scheduled: String = DeployAsksAboutLaterClassesTests.codeOnly(try DeployAsksAboutLaterClassesTests.source(
             "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift"

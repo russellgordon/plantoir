@@ -13,6 +13,9 @@ struct CopyPageResultView: View {
     // MARK: - Stored properties
 
     let outcome: CoursePageCopyOutcome
+
+    /// What the course the page was copied from calls a class (#1031).
+    let sourceNoun: ClassNoun
     let courseCode: String
     let folderName: String
     let backupFileName: String?
@@ -68,7 +71,8 @@ struct CopyPageResultView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             let skipLines: [String] = CopyPageResultView.skipLines(
-                for: outcome.skipped, couldNotBeRemoved: outcome.couldNotBeRemoved
+                for: outcome.skipped, couldNotBeRemoved: outcome.couldNotBeRemoved,
+                noun: sourceNoun
             )
             ForEach(skipLines.indices, id: \.self) { index in
                 Text(skipLines[index])
@@ -98,7 +102,9 @@ struct CopyPageResultView: View {
     /// still being made reads as its first paragraph only; those come first,
     /// then "Wait a moment for it to finish, then try again." once, then the
     /// other skips in order (#899 u7-24, Round 23 number 1).
-    static func skipLines(for skipped: [CopySkip], couldNotBeRemoved: [String]) -> [String] {
+    static func skipLines(
+        for skipped: [CopySkip], couldNotBeRemoved: [String], noun: ClassNoun
+    ) -> [String] {
         // The refused pages first, the wait straight after them, then every
         // other skip in its order, so "it" follows the sentences it is about.
         var refusedLines: [String] = []
@@ -109,7 +115,7 @@ struct CopyPageResultView: View {
                     page: skip.name, course: skip.courseCode, listIsBusy: skip.listIsBusy
                 ))
             } else {
-                otherLines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved))
+                otherLines.append(CopyPageSheet.sentence(for: skip, couldNotBeRemoved: couldNotBeRemoved, noun: noun))
             }
         }
         var lines: [String] = refusedLines

@@ -383,7 +383,7 @@ internal sealed partial class UndoDoor
         {
             string why = WordFor(error);
             CouldNotRecord(draft, why, UndoUnrecordedChange.NothingWasChanged);
-            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep);
+            return new UndoOutcome(UndoOutcomeKind.CouldNotRecordTheStep) { NoRoomInTheList = Models.ReferenceImport.TheDiskIsFull(error) };
         }
         return MakeTheStep(seq, targets, draft.WorkingFolder, ops, settlingARaceOf: draft.SettlesARace ? draft : null);
     }

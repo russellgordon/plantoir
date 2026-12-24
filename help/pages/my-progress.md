@@ -54,13 +54,27 @@ Your pages may use other words, such as I can or Learning goals. Give Plantoir y
 2. Find the part named {{control:courseSettingsMyProgressPart}}. It comes after {{control:courseSettingsMarksPart}}.
 3. Look at the list named {{control:myProgressHeadings}}. Until you add a heading, it shows the three headings above in grey.
 4. Press the + button. A new row opens for typing.
+{{mac}}
 5. Type the heading and press Return. The row takes its place in the list, in alphabetical order.
+{{/mac}}
+
+{{windows}}
+5. Type the heading and press Enter. The row takes its place in the list, in alphabetical order.
+{{/windows}}
 
 Your headings replace the three in grey. If you add I can and still want Success criteria to count, add Success criteria as well.
 
+{{mac}}
 - **To change a heading**, double-click its row, type, and press Return. Escape leaves the heading as it was.
 - **To remove a heading**, select its row and press the - button. Plantoir does not ask first. When you remove the last one, the three headings in grey show again.
 - **A heading that is already in the list** is not added twice. The row stays open and is marked, and a sentence under the list names the heading it repeats. Type a different heading.
+{{/mac}}
+
+{{windows}}
+- **To change a heading**, double-click its row, type, and press Enter. Escape leaves the heading as it was.
+- **To remove a heading**, select its row and press the - button. Plantoir does not ask first. When you remove the last one, the three headings in grey show again.
+- **A heading that is already in the list** is not added twice. The row stays open and is marked, and a sentence under the list names the heading it repeats. Type a different heading.
+{{/windows}}
 
 Each change is saved as you make it. To take one back, choose {{menu:editUndo}}.
 

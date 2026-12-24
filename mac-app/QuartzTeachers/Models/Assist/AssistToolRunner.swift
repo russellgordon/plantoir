@@ -1043,24 +1043,14 @@ final class AssistToolRunner {
         // see links to, is a page a bulk change should have taken down with
         // those classes and did not. Its being empty is what proves "Get
         // Ready for the Start of the Year" — or anything else — finished.
+        var missedForTheModel: String = ""
+        var missedForTheTeacher: String = ""
         if !missed.isEmpty {
-            var lines: [String] = []
-            let word: String = missed.count == 1 ? "page is" : "pages are"
-            lines.append("\(missed.count) visible \(word) linked only from classes students cannot see "
-                         + "yet, and from no class they can. Students can still open these through the "
-                         + "site's explorer:")
-            var listed: Int = 0
-            for page in missed {
-                if listed == AssistToolRunner.mostListed {
-                    lines.append("…and \(missed.count - listed) more.")
-                    break
-                }
-                lines.append("• " + page.relativePath)
-                listed += 1
-            }
-            lines.append("Put each one into draft until the class that uses it is published, or link "
-                         + "it from a class students can already see.")
-            paragraphs.append(lines.joined(separator: "\n"))
+            missedForTheModel = AssistToolRunner.linkedOnlyFromHiddenClasses(missed, noun: .class)
+            missedForTheTeacher = AssistToolRunner.linkedOnlyFromHiddenClasses(
+                missed, noun: located.course.configuration.classNoun
+            )
+            paragraphs.append(missedForTheModel)
         }
 
         // What the preview is doing decides which of three things is worth
@@ -1085,6 +1075,12 @@ final class AssistToolRunner {
         }
 
         let answer: String = paragraphs.joined(separator: "\n\n")
+        // The teacher's copy says the course's own word; the model's stays
+        // the class form (#267, #1031).
+        var teachersAnswer: String = answer
+        if !missedForTheTeacher.isEmpty {
+            teachersAnswer = answer.replacingOccurrences(of: missedForTheModel, with: missedForTheTeacher)
+        }
 
         // The whole answer, once, and the turn is over. This used to be a
         // read — a terse count for the transcript, a "Show me" disclosure
@@ -1094,10 +1090,28 @@ final class AssistToolRunner {
         // paraphrase, was also the only one that could get the facts wrong.
         // The answer is deterministic, so it is composed here and shown
         // as-is; a model lap after it could only restate it.
-        return AssistToolOutcome(summary: answer, detail: answer, shouldContinue: false)
+        return AssistToolOutcome(summary: teachersAnswer, detail: answer, shouldContinue: false)
     }
 
     // MARK: - The commonest request of all
+
+    /// The third group's paragraph (#96), in one noun: the sentence, the
+    /// pages, and what to do about them.
+    static func linkedOnlyFromHiddenClasses(_ missed: [AssistSectionPage], noun: ClassNoun) -> String {
+        var lines: [String] = []
+        lines.append(AssistWording.linkedOnlyFromHiddenClasses(count: missed.count, noun: noun))
+        var listed: Int = 0
+        for page in missed {
+            if listed == AssistToolRunner.mostListed {
+                lines.append("…and \(missed.count - listed) more.")
+                break
+            }
+            lines.append("• " + page.relativePath)
+            listed += 1
+        }
+        lines.append(AssistWording.linkedOnlyFromHiddenClassesWhatToDo(noun: noun))
+        return lines.joined(separator: "\n")
+    }
 
     /// The plan as rows for the Section menu's sheet (#524), or nil on any
     /// other surface — the assistant's card is text, and the model is never
@@ -1589,7 +1603,7 @@ final class AssistToolRunner {
                 }
                 return refusedWhenTheSaveStopped(
                     error, change: publishing ? .published(asked) : .hidden(asked), course: located.course,
-                    what: wholeUnit, sectionNumber: located.sectionNumber
+                    what: .other(wholeUnit), sectionNumber: located.sectionNumber
                 )
             }
             // The front page follows the newest visible class once, after
@@ -2225,7 +2239,7 @@ final class AssistToolRunner {
             )
             return refusedWhenTheSaveStopped(
                 error, change: plan.publishes ? .published(asked) : .hidden(asked), course: course,
-                what: "the pages you named", sectionNumber: sectionNumber
+                what: .other("the pages you named"), sectionNumber: sectionNumber
             )
         }
         history.record(change)
@@ -2472,21 +2486,24 @@ final class AssistToolRunner {
 
     /// The refusal of a change of several pages whose step did not go in
     /// (#1068): what was not done, that nothing was changed, and the page in
-    /// the way, which the menu's sheet shows with Try Again. The model reads
+    /// the way or why, which the menu's sheet shows with Try Again. The model reads
     /// the class form, the teacher the course's own word. A step left part
     /// way keeps its own sentence (`saidWhenTheStepStopped`).
     private func refusedWhenTheSaveStopped(
         _ error: Error, change: SaveThatStopped.Change, course: Course,
-        nothing: String = "Nothing was changed", what: String, sectionNumber: Int
+        nothing: String = "Nothing was changed", what: AssistWording.PartWayWhat, sectionNumber: Int
     ) -> AssistToolOutcome {
         let noun: ClassNoun = course.configuration.classNoun
         guard let stopped = SaveThatStopped.from(
-                  error, change: change, noun: noun, workingFolder: course.workingFolderURL
+                  error, change: change, noun: noun, course: course.displayCode, workingFolder: course.workingFolderURL
               ),
-              let forTheModel = SaveThatStopped.from(error, change: change, workingFolder: course.workingFolderURL) else {
-            return AssistToolOutcome.refused(
-                saidWhenTheStepStopped(error, nothing: nothing, what: what, sectionNumber: sectionNumber)
+              let forTheModel = SaveThatStopped.from(
+                  error, change: change, course: course.displayCode, workingFolder: course.workingFolderURL
+              ) else {
+            let said: String = saidWhenTheStepStopped(
+                error, nothing: nothing, what: what.said(noun: .class), sectionNumber: sectionNumber
             )
+            return AssistToolOutcome.refused(said, showingTheTeacher: what.inTheCoursesWords(said, noun: noun))
         }
         return AssistToolOutcome(
             summary: stopped.asSentences, detail: forTheModel.asSentences, shouldContinue: false, saveStopped: stopped
@@ -3080,14 +3097,17 @@ final class AssistToolRunner {
         // while a page is still edited lands here too (#555 Q2).
         if answer == .couldNotUndo {
             restartThePreviewNothingChanged(previewWasStopped, course: course, sectionNumber: pending.sectionNumber)
-            var refusal: String = AssistWording.couldNotUndo(
-                result.whatHappened, leftAlone: result.skipped.count + result.leftApart.count
-            )
-            refusal += "\n\n" + listing(result.skipped + result.leftApart)
+            let leftAloneCount: Int = result.skipped.count + result.leftApart.count
+            var whichFiles: String = "\n\n" + listing(result.skipped + result.leftApart)
             if !result.skipped.isEmpty {
-                refusal += "\n\n" + stillAvailable
+                whichFiles += "\n\n" + stillAvailable
             }
-            return AssistToolOutcome.refused(refusal)
+            return AssistToolOutcome.refused(
+                AssistWording.couldNotUndo(result.whatHappened, leftAlone: leftAloneCount) + whichFiles,
+                showingTheTeacher: AssistWording.couldNotUndo(
+                    result.whatHappenedForTheTeacher, leftAlone: leftAloneCount
+                ) + whichFiles
+            )
         }
 
         // The new website has been deployed since (#959, Round 42 number
@@ -3103,10 +3123,13 @@ final class AssistToolRunner {
         // finds files already back still takes the entry off, and still
         // reaches (c) below, so the preview comes back up).
         var summary: String
+        var teachersSummary: String
         if answer == .undid {
             summary = AssistWording.undid(result.whatHappened)
+            teachersSummary = AssistWording.undid(result.whatHappenedForTheTeacher)
         } else if answer == .gaveUpOnTheWebsite {
             summary = UndoNewWebsiteAfterRollOver.stillOnline
+            teachersSummary = summary
         } else {
             // Some files went back and the entry stayed, so the depth did not
             // move (#531): counted as a write. An old website record left as
@@ -3116,6 +3139,9 @@ final class AssistToolRunner {
             }
             summary = AssistWording.undidPartly(
                 result.whatHappened, leftAlone: result.skipped.count + result.leftApart.count
+            )
+            teachersSummary = AssistWording.undidPartly(
+                result.whatHappenedForTheTeacher, leftAlone: result.skipped.count + result.leftApart.count
             )
         }
 
@@ -3136,7 +3162,7 @@ final class AssistToolRunner {
 
         detail += "\n\n" + AssistWording.undoDoesNotReachTheLiveSite
 
-        return AssistToolOutcome.wrote(summary, detail: detail)
+        return AssistToolOutcome.wrote(teachersSummary, detail: detail)
     }
 
     /// The window's "redo that" (and "put it back" straight after an Undo):
@@ -3437,7 +3463,7 @@ final class AssistToolRunner {
             )
             if let stopped = SaveThatStopped.from(
                 error, change: .madeReady(course: course.displayCode, section: sectionNumber),
-                workingFolder: course.workingFolderURL
+                course: course.displayCode, workingFolder: course.workingFolderURL
             ) {
                 return (AssistToolOutcome.refused(stopped.asSentences), false)
             }
@@ -3457,7 +3483,8 @@ final class AssistToolRunner {
                 otherPagesByReason: plan.otherChangesByReason,
                 leftAsTheyWere: plan.publishPlan.noRoomForAKey.count + leftAlone.count,
                 backupFileName: backupURL.lastPathComponent,
-                previewRebuilt: previewCanBeRebuilt
+                previewRebuilt: previewCanBeRebuilt,
+                noun: course.configuration.classNoun
             ),
             course: course.code, section: sectionNumber
         )
@@ -3475,18 +3502,12 @@ final class AssistToolRunner {
 
     /// What to call the pages a class-page add created, for the sentence an
     /// undo reads back later.
-    private static func namingClassesCreated(_ urls: [URL]) -> String {
+    private static func namingClassesCreated(_ urls: [URL], noun: ClassNoun) -> String {
         var names: [String] = []
         for url in urls {
             names.append(url.deletingPathExtension().lastPathComponent)
         }
-        if names.count == 1 {
-            return "added the class page \(names[0])"
-        }
-        if names.count == 2 {
-            return "added the class pages \(names[0]) and \(names[1])"
-        }
-        return "added \(names.count) class pages"
+        return AssistWording.undoneAddedClassPages(names, noun: noun)
     }
 
     /// The files an undo left alone, as a list a teacher can go and look at.
@@ -3749,7 +3770,7 @@ final class AssistToolRunner {
         let pages: String = AssistPublishPlan.listingAFew(titles)
         ActivityTrail.note(
             .laterClassesHeldADeployBack,
-            ClassesDatedLater.heldBackLine(count: flagged.count),
+            ClassesDatedLater.heldBackLine(count: flagged.count, noun: course.configuration.classNoun),
             course: course.code, section: section
         )
         let noun: ClassNoun = course.configuration.classNoun
@@ -3841,30 +3862,38 @@ final class AssistToolRunner {
         // perfectly and ships a site without tomorrow's class is the failure
         // worth catching while somebody is awake.
         var lines: [String] = [asked.plan.description]
+        let noun: ClassNoun = asked.located.course.configuration.classNoun
+        var teachersLines: [String] = [asked.plan.forTheTeacher]
         let classes: [String] = names("classes", in: arguments)
         if !classes.isEmpty {
             let graph: AssistSectionGraph = AssistSectionGraph.read(
                 forSection: asked.located.sectionNumber, in: asked.located.course,
                 workspaceURL: workspace.workspaceURL
             )
-            lines.append("")
-            lines.append("The classes this deploy is meant to carry:")
+            var named: [String] = []
             for title in classes {
                 guard let page = graph.page(titled: title) else {
-                    lines.append("  \(title) — no page in this section is called that.")
+                    named.append("  \(title) — no page in this section is called that.")
                     continue
                 }
-                lines.append("  \(page.displayTitle) — "
+                named.append("  \(page.displayTitle) — "
                              + (page.isVisibleToStudents
                                 ? "published, so the deploy would carry it."
                                 : "NOT published, so the deploy would ship without it."))
             }
+            lines.append("")
+            lines.append(AssistWording.theClassesThisDeployCarries())
+            lines.append(contentsOf: named)
+            teachersLines.append("")
+            teachersLines.append(AssistWording.theClassesThisDeployCarries(noun: noun))
+            teachersLines.append(contentsOf: named)
         }
         return AssistToolOutcome.planned(
             asked.plan.isSchedulable
                 ? "Worked out what scheduling that deploy would mean."
                 : "That deploy cannot be scheduled.",
-            plan: lines.joined(separator: "\n")
+            plan: lines.joined(separator: "\n"),
+            card: teachersLines.joined(separator: "\n")
         )
     }
 
@@ -4284,8 +4313,13 @@ final class AssistToolRunner {
             do {
                 try SectionTimetableStore.applyRememberTimetable(asked.plan, by: undoMaker("rememberTimetable"))
             } catch {
+                let dates: AssistWording.PartWayWhat = .theClassDates
+                let said: String = saidWhenTheStepStopped(
+                    error, nothing: "Nothing was remembered", what: dates.said(noun: .class),
+                    sectionNumber: asked.located.sectionNumber
+                )
                 return AssistToolOutcome.refused(
-                    saidWhenTheStepStopped(error, nothing: "Nothing was remembered", what: "the class dates", sectionNumber: asked.located.sectionNumber)
+                    said, showingTheTeacher: dates.inTheCoursesWords(said, noun: asked.located.course.configuration.classNoun)
                 )
             }
 
@@ -4513,7 +4547,7 @@ final class AssistToolRunner {
         } catch {
             return refusedWhenTheSaveStopped(
                 error, change: .duplicated, course: request.located.course,
-                what: "the classes and the copy", sectionNumber: request.located.sectionNumber
+                what: .theClassesAndTheCopy, sectionNumber: request.located.sectionNumber
             )
         }
 
@@ -4555,13 +4589,12 @@ final class AssistToolRunner {
             } catch {
                 return refusedWhenTheSaveStopped(
                     error, change: .duplicated, course: request.located.course,
-                    what: "the classes", sectionNumber: request.located.sectionNumber
+                    what: .theClasses, sectionNumber: request.located.sectionNumber
                 )
             }
             ActivityTrail.note(
                 .classCopyNotMade,
-                "did not copy a class — the page the copy would have become still held a lesson, "
-                + "and other classes may already have moved",
+                ActivityTrail.copyPlaceTakenLine(noun: request.located.course.configuration.classNoun),
                 course: request.located.course.code, section: request.located.sectionNumber
             )
             let backupName: String? = conversationBackups[request.located.course.code]?.lastPathComponent
@@ -4657,13 +4690,12 @@ final class AssistToolRunner {
             } catch {
                 return refusedWhenTheSaveStopped(
                     error, change: .duplicated, course: request.located.course,
-                    what: "the classes", sectionNumber: request.located.sectionNumber
+                    what: .theClasses, sectionNumber: request.located.sectionNumber
                 )
             }
             ActivityTrail.note(
                 .classCopyNotMade,
-                "did not copy a class — the copy could not be made certainly hidden, and a copy "
-                + "of a published lesson must never arrive where students can read it",
+                ActivityTrail.copyNotCertainlyHiddenLine(noun: request.located.course.configuration.classNoun),
                 course: request.located.course.code, section: request.located.sectionNumber
             )
             let backupName: String? = conversationBackups[request.located.course.code]?.lastPathComponent
@@ -4693,7 +4725,7 @@ final class AssistToolRunner {
         } catch {
             return refusedWhenTheSaveStopped(
                 error, change: .duplicated, course: request.located.course,
-                what: "the classes and the copy", sectionNumber: request.located.sectionNumber
+                what: .theClassesAndTheCopy, sectionNumber: request.located.sectionNumber
             )
         }
 
@@ -5115,7 +5147,7 @@ final class AssistToolRunner {
         } catch {
             return refusedWhenTheSaveStopped(
                 error, change: .duplicated, course: request.located.course,
-                nothing: "Nothing was created", what: "the copy of the class", sectionNumber: request.located.sectionNumber
+                nothing: "Nothing was created", what: .theCopyOfTheClass, sectionNumber: request.located.sectionNumber
             )
         }
 
@@ -5146,7 +5178,7 @@ final class AssistToolRunner {
             // Add Class…, as a copy, is in the Classes menu (#990): the line
             // names the menu the layout puts it in, by the title the course's
             // menu bar gives it (Meetings in a club).
-            "did not copy a class from the \(SubjectMenuLayout.title(of: SubjectMenuLayout.menu(containing: .addClass) ?? .classes, noun: located.course.configuration.classNoun)) menu — "
+            "did not copy a \(located.course.configuration.classNoun.singular) from the \(SubjectMenuLayout.title(of: SubjectMenuLayout.menu(containing: .addClass) ?? .classes, noun: located.course.configuration.classNoun)) menu — "
             + "the copy could not be made certainly "
             + "hidden, so nothing was written",
             course: located.course.code, section: located.sectionNumber
@@ -5548,7 +5580,7 @@ final class AssistToolRunner {
             schedule = try await makeTheRolloverStep(step, planned)
         } catch {
             return refusedWhenTheRolloverStopped(
-                error, what: "the section's record and website", course: located.course,
+                error, what: .other("the section's record and website"), course: located.course,
                 sectionNumber: located.sectionNumber, pages: []
             )
         }
@@ -5731,11 +5763,15 @@ final class AssistToolRunner {
                 // entry is abandoned (#531, ruling M3): said as part way, with
                 // the pages written named, and counted as a write.
                 writesWithNoNewUndoEntry += 1
-                return AssistToolOutcome.refused(publishStoppedPartWay(
-                    what: "the section's class dates",
+                let dates: AssistWording.PartWayWhat = .theSectionsClassDates
+                let said: String = publishStoppedPartWay(
+                    what: dates.said(noun: .class),
                     problem: stopped.localizedDescription,
                     sectionNumber: asked.located.sectionNumber
-                ) + "\n\nThe pages already re-dated:\n" + listing(stopped.written))
+                ) + "\n\nThe pages already re-dated:\n" + listing(stopped.written)
+                return AssistToolOutcome.refused(
+                    said, showingTheTeacher: dates.inTheCoursesWords(said, noun: asked.located.course.configuration.classNoun)
+                )
             } catch {
                 // An ordinary re-date refused because the list was held by
                 // another change (#899 u7-24, Round 27 number 2): its own
@@ -5757,11 +5793,11 @@ final class AssistToolRunner {
                 if !rolling {
                     return refusedWhenTheSaveStopped(
                         error, change: .reDated, course: asked.located.course,
-                        what: "the section's class dates", sectionNumber: asked.located.sectionNumber
+                        what: .theSectionsClassDates, sectionNumber: asked.located.sectionNumber
                     )
                 }
                 return refusedWhenTheRolloverStopped(
-                    error, what: "the section's class dates", course: asked.located.course,
+                    error, what: .theSectionsClassDates, course: asked.located.course,
                     sectionNumber: asked.located.sectionNumber, pages: asked.plan.moves
                 )
             }
@@ -5779,7 +5815,8 @@ final class AssistToolRunner {
                     files.append(file)
                 }
                 change = AssistChange(
-                    whatHappened: change.whatHappened, courseCode: change.courseCode,
+                    whatHappened: change.whatHappened, whatHappenedForTheTeacher: change.whatHappenedForTheTeacher,
+                    courseCode: change.courseCode,
                     sectionNumber: change.sectionNumber, rebuildsThePreview: change.rebuildsThePreview,
                     files: files, appliesToTheWholeCourse: change.appliesToTheWholeCourse, kind: change.kind
                 )
@@ -5856,7 +5893,7 @@ final class AssistToolRunner {
                 said += said.isEmpty ? declined : " " + declined
                 detail += "\n\n" + declined
                 AssistToolRunner.notePagesLeftAsTheyWere(
-                    leftAlone.count, act: "re-dating classes",
+                    leftAlone.count, act: ActivityTrail.reDatingAct(noun: asked.located.course.configuration.classNoun),
                     course: asked.located.course.code, section: asked.located.sectionNumber
                 )
             }
@@ -6164,13 +6201,13 @@ final class AssistToolRunner {
     /// (`RollOverLastStep.Stop`). `pages` are those it would have given a new
     /// date, none where no date changes.
     private func refusedWhenTheRolloverStopped(
-        _ error: Error, what: String, course: Course, sectionNumber: Int, pages: [ReDatedPage]
+        _ error: Error, what: AssistWording.PartWayWhat, course: Course, sectionNumber: Int, pages: [ReDatedPage]
     ) -> AssistToolOutcome {
         let said: String = saidWhenTheRolloverStopped(
-            error, what: what, course: course, sectionNumber: sectionNumber
+            error, what: what.said(noun: .class), course: course, sectionNumber: sectionNumber
         )
         return AssistToolOutcome(
-            summary: said, detail: said, shouldContinue: false,
+            summary: what.inTheCoursesWords(said, noun: course.configuration.classNoun), detail: said, shouldContinue: false,
             rollOverStoppedAt: RollOverLastStep.whatStopped(error, section: sectionNumber, pages: pages)
         )
     }
@@ -6880,7 +6917,7 @@ final class AssistToolRunner {
                 }
                 return refusedWhenTheSaveStopped(
                     error, change: .madeRoom, course: asked.located.course,
-                    what: "the classes you made room among", sectionNumber: asked.located.sectionNumber
+                    what: .theClassesYouMadeRoomAmong, sectionNumber: asked.located.sectionNumber
                 )
             }
             // Written, with no undo entry (#531): counted, so the Section
@@ -7290,8 +7327,8 @@ final class AssistToolRunner {
                     )
                 }
                 return refusedWhenTheSaveStopped(
-                    error, change: .added, course: asked.located.course,
-                    nothing: "Nothing was created", what: "the classes you asked for", sectionNumber: asked.located.sectionNumber
+                    error, change: .added(count: asked.plan.classes.count), course: asked.located.course,
+                    nothing: "Nothing was created", what: .theClassesYouAskedFor, sectionNumber: asked.located.sectionNumber
                 )
             }
 
@@ -7310,7 +7347,10 @@ final class AssistToolRunner {
             }
             if !createdFiles.isEmpty {
                 history.record(AssistChange(
-                    whatHappened: AssistToolRunner.namingClassesCreated(outcome.created),
+                    whatHappened: AssistToolRunner.namingClassesCreated(outcome.created, noun: .class),
+                    whatHappenedForTheTeacher: AssistToolRunner.namingClassesCreated(
+                        outcome.created, noun: asked.located.course.configuration.classNoun
+                    ),
                     courseCode: asked.located.course.code,
                     sectionNumber: asked.located.sectionNumber,
                     // Matches what creating them did. The page arrives

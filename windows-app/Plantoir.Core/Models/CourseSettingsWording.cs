@@ -44,10 +44,15 @@ public static class CourseSettingsWording
     /// <summary>Two lines of the page a preview shows, each with the part of it drawn as a link.</summary>
     public const string SectionPreviewWelcome = "Welcome! This is where to find today’s class and everything we have done so far.";
     public const string SectionPreviewWelcomeLink = "today’s class";
+
+    /// <summary>The same in a club (#1031).</summary>
+    public const string SectionPreviewWelcomeForAMeeting = "Welcome! This is where to find today’s meeting and everything we have done so far.";
+    public const string SectionPreviewWelcomeLinkForAMeeting = "today’s meeting";
     public static string SectionPreviewStart(string unitWord) => $"Start with {unitWord} 2, Day 1.";
     public static string SectionPreviewStartLink(string unitWord) => $"{unitWord} 2, Day 1";
     public const string SectionPreviewSearch = "Search";
     public static readonly IReadOnlyList<string> SectionPreviewSidebar = Array.AsReadOnly(new[] { "All Classes", "Concepts", "Tasks" });
+    public static readonly IReadOnlyList<string> SectionPreviewSidebarForAMeeting = Array.AsReadOnly(new[] { "All Meetings", "Concepts", "Tasks" });
 
     /// <summary>The name of one section, in "Settings for" and under its preview.</summary>
     public static string SectionName(int section) => $"Section {section}";

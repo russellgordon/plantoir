@@ -90,6 +90,10 @@ struct AssistChange: Equatable {
     /// recognise a minute later — they asked to unpublish Unit 4, Day 23.
     let whatHappened: String
 
+    /// The same clause in the course's own noun (#1031): `whatHappened` is
+    /// the class form the model reads. The same words outside a club.
+    let whatHappenedForTheTeacher: String
+
     /// Which section it happened in — so an undo can put that section's
     /// preview back, which it could not do while a change knew only its files.
     let courseCode: String
@@ -134,6 +138,7 @@ struct AssistChange: Equatable {
     // MARK: - Initializer
 
     init(whatHappened: String,
+         whatHappenedForTheTeacher: String? = nil,
          courseCode: String,
          sectionNumber: Int,
          rebuildsThePreview: Bool,
@@ -141,6 +146,7 @@ struct AssistChange: Equatable {
          appliesToTheWholeCourse: Bool = false,
          kind: AssistChangeKind = .ordinary) {
         self.whatHappened = whatHappened
+        self.whatHappenedForTheTeacher = whatHappenedForTheTeacher ?? whatHappened
         self.courseCode = courseCode
         self.sectionNumber = sectionNumber
         self.rebuildsThePreview = rebuildsThePreview
@@ -257,6 +263,9 @@ struct AssistUndoResult {
     /// The change's own clause, for the sentence the teacher reads.
     let whatHappened: String
 
+    /// The same clause in the course's own noun, for the teacher (#1031).
+    let whatHappenedForTheTeacher: String
+
     /// Files this press WROTE back — what the trail and the start-of-year
     /// sheet count as "put back".
     let restored: [URL]
@@ -353,6 +362,7 @@ final class AssistChangeHistory {
             return AssistUndoResult(
                 description: AssistWording.nothingToUndo,
                 whatHappened: "",
+                whatHappenedForTheTeacher: "",
                 restored: [],
                 alreadyBack: [],
                 skipped: [],
@@ -427,6 +437,7 @@ final class AssistChangeHistory {
         return AssistUndoResult(
             description: change.description,
             whatHappened: change.whatHappened,
+            whatHappenedForTheTeacher: change.whatHappenedForTheTeacher,
             restored: restored,
             alreadyBack: alreadyBack,
             skipped: skipped,

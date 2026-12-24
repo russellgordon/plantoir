@@ -177,12 +177,12 @@ public static class ClassesDatedLater
     // ---- The trail's words ------------------------------------------------
 
     /// <summary><c>laterClassesAsked</c>: where it was asked, how many were flagged, and the answer — counts only.</summary>
-    public static string AskedLine(string route, int flagged, int hidden, int kept) =>
-        $"asked about classes dated after the next class at {route} — {flagged} flagged, {hidden} hidden, {kept} kept published";
+    public static string AskedLine(string route, int flagged, int hidden, int kept, ClassNoun noun = ClassNoun.Class) =>
+        $"asked about {ClassPageSchemes.Say(noun, "classes", "meetings")} dated after the next {ClassPageSchemes.Say(noun, "class", "meeting")} at {route} — {flagged} flagged, {hidden} hidden, {kept} kept published";
 
     /// <summary><c>laterClassesAsked</c>, cancelled: nothing written, nothing deployed.</summary>
-    public static string CancelledLine(string route, int flagged) =>
-        $"asked about classes dated after the next class at {route} — {flagged} flagged, cancelled";
+    public static string CancelledLine(string route, int flagged, ClassNoun noun = ClassNoun.Class) =>
+        $"asked about {ClassPageSchemes.Say(noun, "classes", "meetings")} dated after the next {ClassPageSchemes.Say(noun, "class", "meeting")} at {route} — {flagged} flagged, cancelled";
 
     /// <summary>
     /// The line of a Deploy whose hide failed, known only once the hide is
@@ -195,10 +195,10 @@ public static class ClassesDatedLater
     /// <param name="answered">Whether the hide gave an answer at all.</param>
     /// <param name="pagesNow">The section's class pages, read again after the hide.</param>
     public static string? LineWhenTheHideFailed(string route, int flagged, IReadOnlyList<Page> asked, bool answered,
-                                                IReadOnlyList<Page> pagesNow)
+                                                IReadOnlyList<Page> pagesNow, ClassNoun noun = ClassNoun.Class)
     {
         bool stillVisible = pagesNow.Any(page => page.Visible && asked.Any(one => one.Place == page.Place));
-        return answered && !stillVisible ? null : CancelledLine(route, flagged);
+        return answered && !stillVisible ? null : CancelledLine(route, flagged, noun);
     }
 
     /// <summary>
@@ -206,20 +206,20 @@ public static class ClassesDatedLater
     /// classes dated later wait on an answer. The contract's line, "{N} with
     /// no answer" — who asked is not part of it.
     /// </summary>
-    public static string HeldBackLine(int count) =>
-        $"a deploy was held back for classes dated after the next class — {(count == 1 ? "1 class" : $"{count} classes")} with no answer";
+    public static string HeldBackLine(int count, ClassNoun noun = ClassNoun.Class) =>
+        $"a deploy was held back for {ClassPageSchemes.Say(noun, "classes", "meetings")} dated after the next {ClassPageSchemes.Say(noun, "class", "meeting")} — {(count == 1 ? $"1 {ClassPageSchemes.Say(noun, "class", "meeting")}" : $"{count} {ClassPageSchemes.Say(noun, "classes", "meetings")}")} with no answer";
 
     /// <summary>
     /// <c>laterClassesWentOut</c>: a scheduled deploy went out with them —
     /// places, at most ten, the rest counted; names, never anything written
     /// on a page. Null when nothing was flagged.
     /// </summary>
-    public static string? WentOutLine(IReadOnlyList<Page> flagged)
+    public static string? WentOutLine(IReadOnlyList<Page> flagged, ClassNoun noun = ClassNoun.Class)
     {
         if (flagged.Count == 0) return null;
         string line = string.Join("; ", flagged.Take(10).Select(page => page.Place));
         if (flagged.Count > 10) line += $"; and {flagged.Count - 10} more";
-        return "deployed with classes dated after the next class: " + line;
+        return $"deployed with {ClassPageSchemes.Say(noun, "classes", "meetings")} dated after the next {ClassPageSchemes.Say(noun, "class", "meeting")}: " + line;
     }
 }
 

@@ -5457,7 +5457,7 @@ def _name_in_the_course(source: Path) -> str:
 
 
 def announce_dated_pages(result: dict, course: str, section_number: int, printer=print,
-                         console: list | None = None) -> None:
+                         console: list | None = None, class_noun=None) -> None:
     """
     Says what the date pass rewrote: one line for the teacher, and one
     machine-readable line the app records on its activity trail
@@ -5468,6 +5468,10 @@ def announce_dated_pages(result: dict, course: str, section_number: int, printer
     list. The "Gave" sentence goes there instead of to `printer`, since the
     pages land only with the app's step; the machine line and the two "Left
     the date" sentences are printed as without it.
+
+    `class_noun` (the course's own, #1031): a club's machine line carries it,
+    so the app's activity line says "meeting". Any other course's line is byte
+    for byte what it was.
     """
     left_linked = result.get("left_linked") or []
     if left_linked:
@@ -5492,7 +5496,10 @@ def announce_dated_pages(result: dict, course: str, section_number: int, printer
         return
     # At most machineLineLength.maxCharacters (#666): a long list keeps its
     # first pages and says how many there were ("count") and were left out.
-    printer(machine_line.listed(prefix, {"course": course, "section": section_number}, "pages", rewritten))
+    head = {"course": course, "section": section_number}
+    if site_health.is_a_club(class_noun):
+        head["noun"] = site_health.CLUB_NOUN
+    printer(machine_line.listed(prefix, head, "pages", rewritten))
 # ===========================================================================
 
 
@@ -12385,6 +12392,8 @@ def build_section_site(
         # every build a few hundred lines above, so checking it always passes.
         # What actually breaks is the folder it points AT.
         "media_target_exists": (course_dir / "Media").is_dir(),
+        # What the course calls its class pages: a club reads "meeting" (#1031).
+        "class_noun": config.get("class_noun"),
         # A front page whose settings could not be read is THERE — hidden,
         # not missing — so "has no front page" and its repair (which would
         # find the page and say "already put right") must not be offered for
@@ -12504,7 +12513,8 @@ def build_section_site(
     if dating["front_page"] is not None and not health_facts["front_page_unreadable"]:
         print(f"📆 The front page now carries the date of the class it shows ({dating['front_page']}).")
     print(f"📆 Dated {dating['site_pages']} page(s) from the first class that links to them.")
-    announce_dated_pages(dating, course_code, section_number, console=report_console(page_changes))
+    announce_dated_pages(dating, course_code, section_number, console=report_console(page_changes),
+                         class_noun=config.get("class_noun"))
     # A preview the app starts wrote none of it: the whole report in its file
     # and one line naming it, for the app to make as one step (#899 U4d-5b1,
     # U4d-P1).

@@ -504,7 +504,7 @@ final class OneSectionRestoreTests: XCTestCase {
         XCTAssertThrowsError(try CourseRestorer.restoreSectionFromTheMenu(
             2, from: item, coursesDirectoryURL: fixture.coursesDirectoryURL
         )) { (error: Error) in
-            guard case CourseRestorer.Problem.namingChangedSinceTheBackup("ICS3U", 2) = error else {
+            guard case CourseRestorer.Problem.namingChangedSinceTheBackup("ICS3U", 2, .class) = error else {
                 XCTFail("Expected namingChangedSinceTheBackup, got \(error)")
                 return
             }

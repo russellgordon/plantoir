@@ -98,9 +98,18 @@ def filled(text: str, fill: dict) -> str:
     return _PLACEHOLDER.sub(one, text)
 
 
+# The noun a club records (file-formats.json -> class_noun, #267).
+CLUB_NOUN = "meeting"
+
+
+def is_a_club(class_noun) -> bool:
+    """Whether a course's recorded `class_noun` is the club's word."""
+    return str(class_noun or "").strip().lower() == CLUB_NOUN
+
+
 def finding(name: str, course: str, section, checks: dict = None,
             extra_fill: dict = None, sentence_key: str = "sentence",
-            detail_suffix: str = "") -> Finding:
+            detail_suffix: str = "", detail_key: str = "detail") -> Finding:
     """
     One finding, worded from the contract.
 
@@ -120,7 +129,7 @@ def finding(name: str, course: str, section, checks: dict = None,
     return Finding(
         name=name,
         sentence=filled(entry[sentence_key], fill),
-        detail=filled(entry["detail"], fill) + detail_suffix,
+        detail=filled(entry[detail_key], fill) + detail_suffix,
         fixable=bool(entry["fixable"]),
         course=course,
         section=section,
@@ -618,6 +627,8 @@ def findings(facts: dict, course: str, section) -> list:
                                pages?
     * `class_pages_found`    — did the section have any class pages at all?
     * `graded_folders_found` — does any folder on disk count for marks?
+    * `class_noun`           — the course's own word for a class page, as
+                               course_config.json records it, or None
     * `media_target_exists`  — does the COURSE-level `Media` folder exist? Not
                                `content/Media`, which every build recreates.
     * `section_index_exists`
@@ -700,7 +711,12 @@ def findings(facts: dict, course: str, section) -> list:
         found.append(finding("curriculumCoverageFoundNothing", course, section, table))
 
     if coverage_wanted and not class_pages_found and curriculum_found:
-        found.append(finding("courseTeachesNothing", course, section, table))
+        # A club hears its own word (shared-rules.json -> clubWords, #1031).
+        if is_a_club(facts.get("class_noun")):
+            found.append(finding("courseTeachesNothing", course, section, table,
+                                 sentence_key="sentenceForAMeeting", detail_key="detailForAMeeting"))
+        else:
+            found.append(finding("courseTeachesNothing", course, section, table))
 
     if coverage_wanted and curriculum_found and not graded_folders_found:
         found.append(finding("noGradedFolders", course, section, table))

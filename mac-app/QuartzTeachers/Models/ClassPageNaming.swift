@@ -49,6 +49,26 @@ nonisolated enum ClassNoun: String {
         }
     }
 
+    /// "Class" or "Meeting", at the start of a sentence or a label.
+    var singularCapitalized: String {
+        switch self {
+        case .class:
+            return "Class"
+        case .meeting:
+            return "Meeting"
+        }
+    }
+
+    /// "Classes" or "Meetings", at the start of a sentence or a label.
+    var pluralCapitalized: String {
+        switch self {
+        case .class:
+            return "Classes"
+        case .meeting:
+            return "Meetings"
+        }
+    }
+
     // MARK: - Functions
 
     /// The singular or the plural, whichever `count` needs.

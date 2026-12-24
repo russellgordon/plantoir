@@ -104,6 +104,11 @@ final class LinksChecklistSheetModel: Identifiable {
         return "\(course.code)-section\(sectionNumber)-\(offer.buildId ?? "offer")"
     }
 
+    /// The course's own word for a class (#1031).
+    var noun: ClassNoun {
+        return course.configuration.classNoun
+    }
+
     var title: String {
         return LinksChecklistWording.sheetTitle(course: course.displayCode, section: String(sectionNumber))
     }
@@ -233,7 +238,7 @@ final class LinksChecklistSheetModel: Identifiable {
     func secondLine(for row: LinksChecklistOffer.Row) -> String {
         var parts: [String] = []
         if row.group == .aClass {
-            parts.append(LinksChecklistWording.classRow)
+            parts.append(LinksChecklistWording.classRow(noun: noun))
             if going.contains(row.place), let count = broughtByClass[row.place], count > 0 {
                 parts.append(LinksChecklistWording.comesWith(
                     count: String(count), pages: LinksChecklistWording.pageWord(count)
@@ -246,14 +251,14 @@ final class LinksChecklistSheetModel: Identifiable {
             // linked from. Not the date line — the class's date wins (F2) —
             // not firstUsedIn, and not "goes when that page goes", which the
             // class has overruled.
-            parts.append(LinksChecklistWording.comesWithAClass(name: naming.name(ofPlace: classPlace)))
+            parts.append(LinksChecklistWording.comesWithAClass(name: naming.name(ofPlace: classPlace), noun: noun))
             if let linked = linkedFromPart(for: row) {
                 parts.append(linked)
             }
             return parts.joined(separator: " · ")
         }
         if let firstUsedIn = row.firstUsedIn, !ticked.contains(row.place) {
-            parts.append(LinksChecklistWording.firstUsedIn(name: naming.name(ofPlace: firstUsedIn)))
+            parts.append(LinksChecklistWording.firstUsedIn(name: naming.name(ofPlace: firstUsedIn), noun: noun))
         } else {
             parts.append(dateLine(for: row))
         }
@@ -487,15 +492,15 @@ struct LinksChecklistSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             CappedScrollArea(cap: LinksChecklistSheet.tallestList) {
                 VStack(alignment: .leading, spacing: 10) {
-                    group(LinksChecklistWording.fromAClassHeading, rows: model.shownRows(in: .fromAClass))
+                    group(LinksChecklistWording.fromAClassHeading(noun: model.noun), rows: model.shownRows(in: .fromAClass))
                     group(LinksChecklistWording.notReachedHeading, rows: model.shownRows(in: .notReachedByAClass))
-                    group(LinksChecklistWording.classesHeading, rows: model.shownRows(in: .aClass))
+                    group(LinksChecklistWording.classesHeading(noun: model.noun), rows: model.shownRows(in: .aClass))
                 }
             }
             // The ticks were taken when Publish was pressed.
             .disabled(model.isWaitingForThePress)
             if !model.classRows.isEmpty {
-                Text(LinksChecklistWording.frontPageStaysPut)
+                Text(LinksChecklistWording.frontPageStaysPut(noun: model.noun))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -517,7 +522,13 @@ struct LinksChecklistSheet: View {
             Text(sentence)
                 .fixedSize(horizontal: false, vertical: true)
         case .saveStopped(let stopped):
-            SaveThatStoppedFacts(stopped: stopped, identifier: "linksChecklist")
+            if stopped.isForAnotherChange {
+                Text(stopped.asSentences)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("linksChecklistStoppedForAnotherChange")
+            } else {
+                SaveThatStoppedFacts(stopped: stopped, identifier: "linksChecklist")
+            }
         }
     }
 
