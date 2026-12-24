@@ -179,8 +179,8 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
     // MARK: - Computed properties
 
     /// For a full disk, and for a page that is locked or read-only, which it
-    /// is and how to put it right (rulings 216 and 220.1): the sheet says it
-    /// in place of the row, and its last words are the sheet's Try Again.
+    /// is and how to put it right (rulings 216 and 220.1): the sheet's alert
+    /// says it in place of the row, and its last words are the alert's Try Again.
     var howToPutItRight: String? {
         if diskIsFull {
             return Wording.diskIsFull
@@ -215,6 +215,22 @@ nonisolated struct SaveThatStopped: Equatable, Sendable {
         case .notTold:
             return nil
         }
+    }
+
+    /// What a sheet's alert says under the title, a paragraph each: that
+    /// nothing was changed, then how to put it right or the row as a line.
+    /// For another change still being made, `waitAMoment` alone.
+    var paragraphsUnderTheTitle: [String] {
+        if isForAnotherChange {
+            return [RefusedForAnotherChange.waitAMoment]
+        }
+        var paragraphs: [String] = [Wording.nothingChanged]
+        if let howToPutItRight {
+            paragraphs.append(howToPutItRight)
+        } else if let row {
+            paragraphs.append("\(row.label): \(row.value)")
+        }
+        return paragraphs
     }
 
     /// The same facts for an assistant, which has no sheet.

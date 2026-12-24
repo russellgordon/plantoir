@@ -8744,16 +8744,16 @@ last step with five rows of other changes is 595 with SIX, which is why it shows
 fewer (`mostRowsShownAboveOtherChanges`).
 
 **When a held file stops it** (ruling 200, choice 10a; contract
-`rollOverSheet.whenItCannotFinish`), nothing was changed and the sheet says
-which record, the likely cause, and Try Again. Locking each file in turn showed
+`rollOverSheet.whenItCannotFinish`), nothing was changed and an alert over the
+sheet (below) says which record, the likely cause, and Try Again. Locking each file in turn showed
 which ones can stop a rollover: the record of the old website, the record of
 published pages (a file or its folder), the answers to the links checklist and
 the list of classes kept published (`RollOverLastStep.Record`), and any page
-being re-dated, which the sheet names by its title (#1160, ruling 209.7). The
+being re-dated, which the alert names by its title (#1160, ruling 209.7). The
 refusal carries what stopped it as data (`RollOverLastStep.Stop`, in
 `AssistToolOutcome.rollOverStoppedAt`), and a page's title comes from the plan
 (`RollOverLastStep.whatStopped`), so a page the rollover would not have changed
-is never named; the sheet never reads the sentence. A page that is itself locked
+is never named; the alert never reads the sentence. A page that is itself locked
 or read-only says so, and how to put it right (ruling 216,
 `aPageLockedOrReadOnly`): `UndoRefusal.problemOfTheFileItself(at:)` needs both the
 system's reason (EPERM, or EACCES) and the page as it is on the disk (the
@@ -8766,6 +8766,21 @@ Again plans again with the same answers and carries the plan out only if it is
 the one the teacher read; otherwise it shows the new one. A step left part way
 and a record moved first and not put back are never this sheet, because "Nothing
 was changed" would be false.
+
+**A change that could not be saved is said by the system's alert, over the sheet
+it was asked from** (rulings 219.1 and 221.1; `undo.savesOfSeveralPages` and
+`whenItCannotFinish`). `stoppedChangeAlert` (`Views/Helpers/StoppedChangeAlert.swift`)
+is the one place, for the Section menu's sheets, Roll Over, the links checklist
+and Get Ready for the Start of the Year; the words are the model's
+(`SaveThatStopped.paragraphsUnderTheTitle`, `RollOverLastStep.Stop.paragraphs`),
+and another change still being made never says "Nothing was changed.". Behind it
+the sheet draws what the teacher last read, the ticks or the plan
+(`SectionVerbSheetModel.stageLastRead`, `StartOfYearSheetModel.planShown`).
+Try Again is Return. Cancel (Done for Roll Over) is Escape and closes the sheet
+too. SwiftUI lets an alert go on any button, so its going is never read as
+Cancel: the button pressed is kept and acted on once the alert has gone, which
+also leaves the way free for the next stop. Each stop is a `StoppedChange` of its
+own, so a second one with the same words raises the alert again.
 
 **"Not on a website at the moment"** (`menuRollOverNotDeployedYet`, reworded
 after the review's W2): the first wording said the section "has not been
