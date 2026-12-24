@@ -38,7 +38,7 @@ Cloudflare needs two things from you. Your Account ID says which account your we
 ## Copy your Account ID from Cloudflare
 
 1. Make an account on Cloudflare's website, and sign in to [the Cloudflare dashboard](https://dash.cloudflare.com).
-2. Find the Account ID and copy it. Plantoir's own {{sheet}} about the Account ID gives the way:
+2. Find the Account ID and copy it. Plantoir gives the way:
    {{say:app-rules#credentialRequests.requests[3].steps[1] ~ Choose “Workers & Pages” from}}
    {{say:app-rules#credentialRequests.requests[3].steps[2] ~ Find “Account ID” on the}}
 
