@@ -105,6 +105,34 @@ public sealed class ClubNounTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// #1031: the dates read back and recorded, and a day with no page, in a
+    /// club's own word on the teacher's copy; the model's is the ordinary
+    /// course's, byte for byte.
+    /// </summary>
+    [Fact]
+    public void AClubsDatesAreReadBackInItsOwnWord()
+    {
+        var calls = new (string What, Func<PlantoirTools, CallToolResult> Call)[]
+        {
+            ("the dates read back", tools => tools.ReadRememberedTimetable("ICS3U", 1)),
+            ("the dates to change", tools => tools.ReadRememberedTimetable("ICS3U", 1, revise: "yes")),
+            ("a plan to record", tools => tools.PlanRememberTimetable("ICS3U", 1, "2026-09-10; 2026-09-17")),
+            ("a year that cannot be", tools => tools.PlanRememberTimetable("ICS3U", 1, "2569-09-10")),
+            ("recorded", tools => tools.RememberTimetable("ICS3U", 1, "2026-09-10; 2026-09-17")),
+            ("a day with no page", tools => tools.PlanPublishClassOn("ICS3U", 1, "2025-09-19")),
+        };
+        foreach (var (what, call) in calls)
+        {
+            CallToolResult asAClass = call(Club(null));
+            CallToolResult inAClub = call(Club("meeting"));
+            Assert.True(ModelCopy(asAClass) == ModelCopy(inAClub), what);
+            Assert.True(TeacherCopy(asAClass) == ModelCopy(asAClass).Replace("\n\n" + PlantoirTools.AskBeforeGoingAhead, ""), what);
+            Assert.DoesNotMatch(@"\b[Cc]lass(es)?\b", TeacherCopy(inAClub));
+            Assert.Contains("meeting", TeacherCopy(inAClub));
+        }
+    }
+
     [Fact]
     public void AClubsTeacherReadsMeeting()
     {

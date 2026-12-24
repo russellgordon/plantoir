@@ -1644,7 +1644,10 @@ public sealed partial class AssistWorkspace
                 ? AssistWording.NoClassOnFromTheMenuForAMeeting(date, course.Code, sectionNumber.ToString())
                 : AssistWording.NoClassOnFromTheMenu(date, course.Code, sectionNumber.ToString()));
         throw new AssistRefusal(
-            $"{course.Code} Section {sectionNumber} has no class on {DateText.Iso(date)}. {nearby}");
+            $"{course.Code} Section {sectionNumber} has no class on {DateText.Iso(date)}. {nearby}",
+            course.Configuration.ClassNoun == ClassNoun.Meeting
+                ? AssistWording.NoClassOnThatDayForAMeeting(date.DayOfWeek.ToString(), DateText.Iso(date), course.Code, sectionNumber)
+                : null);
     }
 
     /// <summary>
@@ -2896,7 +2899,9 @@ public sealed partial class AssistWorkspace
         var classPages = ClassPages(course, section);
 
         if (classPages.Count == 0)
-            throw new AssistRefusal($"{course.Code} Section {section} has no class pages to re-date.");
+            throw new AssistRefusal($"{course.Code} Section {section} has no class pages to re-date.",
+                course.Configuration.ClassNoun == ClassNoun.Meeting
+                    ? AssistWording.NoNumberedClassPagesToReDateForAMeeting(course.Code, section) : null);
         if (assignedPages.Count != assignedMeetings.Count)
             throw new AssistRefusal(
                 $"{assignedPages.Count} pages were given but {assignedMeetings.Count} meeting numbers — " +
@@ -5888,7 +5893,11 @@ public sealed partial class AssistWorkspace
         var course = Course(plan.CourseCode);
         int section = Section(course, plan.SectionNumber);
         if (plan.ChangesNothing)
-            return new AssistResult(true, "Nothing to add — those classes already exist.", null);
+            return new AssistResult(true, "Nothing to add — those classes already exist.", null)
+            {
+                ForTheTeacher = course.Configuration.ClassNoun == ClassNoun.Meeting
+                    ? AssistWording.NothingToAddEveryClassExistsForAMeeting($"{course.Code} Section {section}") : null,
+            };
 
         RefuseIfPlantoirIsBuilding(course);
 

@@ -37,14 +37,45 @@
 
 - The section preview's sample line "Start with Week 2, Day 1" has the wrong shape for a club, which has no days.
 
-## Windows: written, not built
+- In the New Course wizard the Mac follows the word chosen for a club; Windows always says meeting.
+- A club whose class folder is named All Classes, or whose word was changed later.
+- The build's console lines ("date of the class it shows", "Dated N pages from the first class") stay in the class form.
 
-Every contract sentence above has its Windows half except `linkedOnlyFromHiddenClasses` and its what-to-do line: Windows' section check says a sentence of its own (`PlantoirTools.cs`, "used only by classes students cannot see").
+## Help
+
+The locked part of a club's settings is Meeting Pages on the Mac, or Class Pages where the club calls a meeting a class. Both names are in `help/controls.json`; `club.md` and `course-settings.md` give both.
+
+## Windows: written, not built
 
 `SidebarPane.xaml.cs`, one hunk: the restore question is given the course's noun.
 
-Remaining, sentences of Windows' own with no contract key, read but not changed. Whether each reaches a teacher or only the model has not been settled:
+After the review, the teacher's copy also uses the contract's twins the Mac already uses: the re-date plan (5 sentences), pages sharing the last day, the class dates read back (6), the two askings for dates, dates recorded, planned and too far from today (3), no meeting on that day, no numbered pages to re-date, and nothing to add (2 places). Where Windows' own class sentence differs from the contract's, an ordinary course keeps Windows' sentence, letter for letter.
 
-- `Plantoir.Core/Assist/AssistWorkspace.cs`: no class on or after, no class in that range, another class still links to it, several classes on a day, its classes run, no class pages in a unit or to re-date, already carries that date, the page-date sync answers, no timetable, those classes already exist, Created N class pages.
-- `ReDatePlan.cs`, `SyncPlan.cs`, `PublishPlan.cs` (most recent class), `DateAudit.cs`, `Timetable.cs`, `TimetableMemory.cs` (class dates), `NewClassesPlan.cs` (several sharing the last day).
-- `Plantoir.Mcp/PlantoirTools.cs`: the section check, class dates recorded or read back, a day that cannot be a class date.
+### Needs contract sentences
+
+No twin exists on the Mac, so nothing was coined. Each still says "class" to a club.
+
+- `Plantoir.Core/Assist/AssistWorkspace.cs`
+  - "No class can be on or after {day} and also before {day}."
+  - "No class in {course} Section {section} falls in that date range."
+  - "{N} linked pages were left published because another class students can still see links to them."
+  - "{course} Section {section} has {N} classes on {day} ... Say which one you mean."
+  - "No page was named, and no dates were given to choose classes by."
+  - "Every class already carries that date."
+  - "“{page}” isn’t a class page, so it can’t anchor anything's date."
+  - "No page in this section is linked from a class that carries a date."
+  - "Those classes don’t link to anything, or they have no date themselves."
+  - "Every page already matches its class."
+  - "Brought {N} pages into date with the class that uses them..."
+  - "Created {N} class pages in {place}, dated {day} to {day}..."
+  - Progress: "Renaming the classes that come after…", "Adding the new classes…"
+- `Plantoir.Core/Assist/SyncPlan.cs`: "the pages {N} classes link to"; "Bring {subject} into date with the class that uses them...".
+- `Plantoir.Core/Assist/PublishPlan.cs`: "The section's front page would show “{class}” ({day}) as the most recent class...".
+- `Plantoir.Core/Assist/DateAudit.cs`: 5 (no date, so it will not sort with the other classes; {N} classes share a day; the classes run out of order; no class that links to it falls near; No class links to).
+- `Plantoir.Core/Assist/Timetable.cs`: "has no class meetings in that sheet"; "has no class meetings on or after {day}".
+- `Plantoir.Core/Assist/TimetableMemory.cs`: 3 (another program is using this section’s class dates; the class dates could not be read, with and without Windows' words).
+- `Plantoir.Mcp/PlantoirTools.cs`: "The next class page already exists." (the Mac says it to a club too); "Block {block}: {N} class meetings...".
+
+### Has a contract sentence, not done
+
+- `Plantoir.Mcp/PlantoirTools.cs`, `CheckSection`: "{N} visible pages are used only by classes students cannot see...". The contract's `linkedOnlyFromHiddenClasses` and its what-to-do line fit, but the tool answers in one string that the model and the teacher share. It has to answer in two copies first.
