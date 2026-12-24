@@ -174,7 +174,9 @@ public class WholeCourseRestoreUiTests
         var secondary = alert.FindFirstDescendant(cf => cf.ByAutomationId("SecondaryButton"));
         Assert.True(close is not null, "the alert has no OK");
         Assert.Equal("OK", close!.Name);
-        Assert.True(primary is null || primary.IsOffscreen, "the alert shows a second button");
+        // It names a kept folder, so it offers to show it (#1163, ruling 211 question 21).
+        Assert.True(ShowInFileExplorerShown(alert), "the alert has no Show in File Explorer");
+        Assert.Equal(Wording["showSetAsideFolderButtonOnWindows"]!.GetValue<string>(), primary!.Name);
         Assert.True(secondary is null || secondary.IsOffscreen, "the alert shows a third button");
         close.AsButton().Invoke();
         Assert.True(Retry.WhileFalse(() => app.OpenDialog() is null, Patience).Result, "OK did not close the alert");
@@ -687,7 +689,14 @@ public class WholeCourseRestoreUiTests
 
         CheckAgainButton(alert)!.AsButton().Invoke();
 
-        Assert.True(app.FindOrNull("sidebar-" + Code, Patience) is not null, "Check Again did not put the course in the sidebar");
+        // The look begins once the alert has gone. A second alert is the restore still read as unfinished.
+        AutomationElement? row = Retry.WhileNull(() => DrivenApp.Once("the course's row", () => app.FindOrNull("sidebar-" + Code, TimeSpan.Zero)), Patience).Result;
+        if (row is null)
+        {
+            var up = DrivenApp.Once("a dialog", () => app.OpenDialog());
+            Assert.Fail("Check Again did not put the course in the sidebar; the dialog on screen: "
+                        + (up is null ? "none" : up.Name + ": " + string.Join(" | ", DrivenApp.TextsUnder(up))));
+        }
         Assert.Null(app.OpenDialog());
     }
 
@@ -868,7 +877,8 @@ public class WholeCourseRestoreUiTests
             var back = Retry.WhileNull(() =>
             {
                 if (AQuestionIsAsked(app)) asked = true;
-                return app.OpenDialog() is { } shown && shown.Name == done ? shown : null;
+                // A look UI Automation did not answer in time is asked again.
+                return DrivenApp.Once("the alert after Try Again", () => app.OpenDialog() is { } shown && shown.Name == done ? shown : null);
             }, TimeSpan.FromSeconds(60)).Result;
             Assert.False(asked, "Try Again asked Restore Section 1's question again");
             Assert.True(back is not null, "no alert titled " + done + "; the dialog on screen: " + (app.OpenDialog()?.Name ?? "none"));
