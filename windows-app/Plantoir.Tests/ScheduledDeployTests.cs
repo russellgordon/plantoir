@@ -265,7 +265,7 @@ public sealed class ScheduledDeployTests : IDisposable
         // woke (StartWhenAvailable), so "nothing happens" was untrue. The
         // sentence says the late run and the window that stops it.
         Assert.DoesNotContain("nothing happens", described);
-        Assert.Contains("If it is asleep at that time, Windows runs the deploy when the computer next wakes instead", described);
+        Assert.Contains("If it is off or asleep at that time, Windows runs the deploy when the computer next wakes instead", described);
         Assert.Contains("If that is more than 1 week after the time you chose, Plantoir cancels the deploy", described);
     }
 
@@ -297,17 +297,18 @@ public sealed class ScheduledDeployTests : IDisposable
     [Fact]
     public void TheDialogSaysWhatGoesOutAndWhatBecomesOfItOnAPcThatIsAsleep()
     {
-        string mac = Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers");
-        Assert.Contains("lines.append(\"" + ScheduledDeploy.WhatYouWriteGoesOutWithIt + "\")",
-                        File.ReadAllText(Path.Combine(mac, "Models", "ScheduledDeploy.swift")));
-        Assert.Matches("DatePicker\\(\\s+\"" + ScheduledDeploy.DeployAtLabel + "\",",
-                       File.ReadAllText(Path.Combine(mac, "Views", "Section", "ScheduleDeploySheet.swift")));
-
-        Assert.StartsWith("If it is asleep at that time, Windows runs the deploy when the computer next wakes instead", ScheduledDeploy.WhenAsleepAtThatTime(7));
-        Assert.Contains(ScheduledDeploy.WindowInWords(3), ScheduledDeploy.WhenAsleepAtThatTime(3));
+        var closing = ContractLoader.LoadJson("shared-rules.json")["scheduledDeployRefusals"]!["planClosing"]!;
+        Assert.Equal(closing["whatGoesOut"]!.ToString(), ScheduledDeploy.WhatYouWriteGoesOutWithIt);
+        string template = closing["whenAsleepThenOnWindows"]!.ToString();
+        foreach (var (noun, word) in new[] { (ClassNoun.Class, "class"), (ClassNoun.Meeting, "meeting") })
+            foreach (int days in new[] { 1, 7 })
+                Assert.Equal(template.Replace("{class}", word).Replace("{window}", ScheduledDeploy.WindowInWords(days)),
+                             ScheduledDeploy.WhenAsleepAtThatTime(days, noun));
+        // What the assistant's model reads keeps the class form.
+        Assert.Contains(ScheduledDeploy.WhenAsleepAtThatTime(7), Open().PlanScheduledDeploy("ICS3U", 1, Tomorrow).Describe());
 
         string sidebar = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SidebarPane.xaml.cs"));
-        Assert.Contains("Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays) });", sidebar);
+        Assert.Contains("Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays, course.Configuration.ClassNoun) });", sidebar);
         Assert.Contains("Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });", sidebar);
         Assert.Contains("FormBuilders.LabeledRow(ScheduledDeploy.DeployAtLabel, day)", sidebar);
     }

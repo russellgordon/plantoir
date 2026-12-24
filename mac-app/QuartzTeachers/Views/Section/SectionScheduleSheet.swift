@@ -533,7 +533,7 @@ struct SectionScheduleSheet: View {
     /// Turn dates that were read into a plan the teacher can look at before
     /// anything is written down.
     func propose(_ reading: SectionScheduleSource.Reading) {
-        let described: String = description(of: reading)
+        let described: String = reading.cameFrom(inTheTeachersWords: source)
         source = described
         do {
             // Straight through the existing store, so its refusals — above
@@ -548,22 +548,6 @@ struct SectionScheduleSheet: View {
         } catch {
             failure = SectionScheduleSheet.sentence(for: error, noun: noun)
         }
-    }
-
-    /// Where these came from, in the teacher's words where they gave any.
-    ///
-    /// When they answered the ordering question, that answer is written in
-    /// too. Months later "a Google Sheet, day first" explains a date somebody
-    /// is squinting at; "a Google Sheet" leaves them guessing all over again.
-    func description(of reading: SectionScheduleSource.Reading) -> String {
-        var described: String = source.trimmingCharacters(in: .whitespacesAndNewlines)
-        if described.isEmpty {
-            described = reading.suggestedSource
-        }
-        if let ordering = reading.chosenOrdering, !described.lowercased().contains(ordering.note) {
-            described += ", \(ordering.note)"
-        }
-        return described
     }
 
     /// What saving the dates came to, for the sheet to act on.

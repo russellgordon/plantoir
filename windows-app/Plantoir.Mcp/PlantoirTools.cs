@@ -1129,7 +1129,7 @@ public sealed class PlantoirTools(AssistWorkspace workspace)
                 lines.Add(AssistWording.TheNextWouldFallOn(DateText.Iso(next), $"{next:dddd}"));
             }
 
-            string origin = $"Where they came from: {remembered.Source}.";
+            string origin = AssistWording.ClassDatesCameFrom(remembered.Source);
             if (remembered.Recorded is { } when)
             {
                 origin += $" Recorded {DateText.Iso(when)}.";

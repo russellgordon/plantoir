@@ -387,11 +387,7 @@ public sealed class ClubNounTests : IDisposable
         Assert.Equal(Said("classDatesToRememberForAMeeting").Replace("2026-12-15 (Tuesday)", "2026-11-24 (Tuesday)"),
                      ClassDatesDialogWords.Found(tuesdays, club, 1));
 
-        // The dialog's plan: the Mac's sentences, held to its own source.
-        string mac = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "mac-app", "QuartzTeachers", "Models", "SectionTimetable.swift"));
-        Assert.Contains("lines.append(\"Where they came from: \\(source).\")", mac);
-        Assert.Contains("lines.append(\"This replaces the \\(replacing.dates.count) date\\(replacing.dates.count == 1 ? \"\" : \"s\") already remembered\\(recordedNote) — from \\(replacing.source).\")", mac);
-        Assert.Contains("recordedNote = \", recorded \\(when.text)\"", mac);
+        // The dialog's plan, its sentences held to the contract by ContractTests.
         string found = ClassDatesDialogWords.Found(tuesdays, club, 1);
         string dialog = File.ReadAllText(Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views", "SectionScheduleDialog.cs"));
         Assert.Contains("_replacing = TimetableMemory.Read(_workspacePath, _course.Code, _sectionNumber);", dialog);

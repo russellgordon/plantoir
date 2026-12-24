@@ -21,6 +21,7 @@ public class SameWordsAsTheMacTests
     [Theory]
     [InlineData("folderListRenameMenuItem", "Views/FormBuilders.cs", @"var rename = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
     [InlineData("folderListRemove", "Views/FormBuilders.cs", @"var remove = new MenuFlyoutItem \{ Text = ""WORDS"" \};")]
+    [InlineData("deployAt", "../Plantoir.Core/Assist/ScheduledDeploy.cs", @"public const string DeployAtLabel = ""WORDS"";")]
     [InlineData("newCourseSheetAdvanced", "Views/NewCourseDialog.cs", @"Header = ""WORDS"",")]
     [InlineData("courseSettingsClassPagesPart", "Views/CourseSettingsView.xaml.cs", @"if \(clubRows\.Count > 0\)\s+\{\s+Form\.Children\.Add\(FormBuilders\.SectionHeaderWithCaption\(""WORDS"", null\)\);")]
     [InlineData("back", "Views/SectionDetailView.xaml", @"AutomationProperties\.Name=""WORDS""\s+AutomationProperties\.AutomationId=""previewBackButton""")]

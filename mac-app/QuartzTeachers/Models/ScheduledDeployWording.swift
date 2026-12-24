@@ -16,7 +16,23 @@ import Foundation
 /// who expected somewhere else see the disagreement at once.
 enum ScheduledDeployWording {
 
+    // MARK: - Stored properties
+
+    /// What goes out with a scheduled deploy, word for word
+    /// `scheduledDeployRefusals.planClosing.whatGoesOut`, on both platforms.
+    static let whatGoesOut: String = "Anything you write between now and then goes out with it: "
+        + "if the section has changed since it was last built, it is rebuilt first. "
+        + "If that build fails, nothing is deployed and the site students see stays exactly as it is."
+
     // MARK: - Functions
+
+    /// What becomes of the deploy on a Mac that is asleep or switched off at
+    /// the time: `scheduledDeployRefusals.planClosing.whenAsleepThenOnTheMac`.
+    static func whenAsleepThen(noun: ClassNoun = .class) -> String {
+        return "Plantoir does not wake this Mac up. If it is asleep or switched off at that time, "
+            + "macOS runs the deploy at the next wake instead — "
+            + "which could be well after the \(noun.singular) it was meant for."
+    }
 
     /// The course's PRIMARY destination has never been deployed to, so the
     /// first deploy there would ask what to call the website.

@@ -1609,7 +1609,7 @@ public sealed partial class SidebarPane : UserControl
         // first sentence" #400 and SharedRuleContractTests read.
         body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.OnBatterySleepsSooner });
         // What the mac's sheet says too: what becomes of it on a PC asleep then, and what goes out.
-        body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays) });
+        body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhenAsleepAtThatTime(course.Configuration.ScheduledDeployMayRunLateDays, course.Configuration.ClassNoun) });
         body.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = ScheduledDeploy.WhatYouWriteGoesOutWithIt });
         // #739 (the mac's #668): a deploy that happens on its own is the
         // easiest one to forget the cost of, so the SAVED settings' Netlify

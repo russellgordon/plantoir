@@ -96,6 +96,14 @@ public static partial class AssistWording
     public static string ClassDatesToRememberForAMeeting(int count, string course, string section, string first, string last) =>
         ClassDatesToRemember(count, course, section, first, last, ClassNoun.Meeting);
 
+    /// <summary>Where a list of dates came from: a line of the dialog's plan, and of the answer that shows a section's dates.</summary>
+    public static string ClassDatesCameFrom(string source) => $"Where they came from: {source}.";
+
+    /// <summary>The plan's line about the dates it would replace.</summary>
+    /// <param name="recorded">The day they were recorded, "2026-09-01", or null when it is not known.</param>
+    public static string ClassDatesReplace(int count, string? recorded, string source) =>
+        $"This replaces the {count} {(count == 1 ? "date" : "dates")} already remembered{(recorded is null ? "" : $", recorded {recorded}")} — from {source}.";
+
     /// <summary>A column read with something in it that is not a date (<c>SectionScheduleSource</c>).</summary>
     public static string ClassDatesHalfRead(IReadOnlyList<string> offenders, string source, ClassNoun noun = ClassNoun.Class) =>
         $"{ListedForTheDates(offenders)} {(offenders.Count == 1 ? "isn’t a date" : "aren’t dates")} Plantoir can read, " +
@@ -160,9 +168,9 @@ public static class ClassDatesDialogWords
         if (replacing is not null && replacing.Source == source && replacing.Dates.SequenceEqual(dates))
             return AssistWording.ClassDatesAlreadyRecorded(dates.Count, course.Code, section.ToString(), course.Configuration.ClassNoun);
 
-        string plan = Found(dates, course, section) + $"\n\nWhere they came from: {source}.";
+        string plan = Found(dates, course, section) + "\n\n" + AssistWording.ClassDatesCameFrom(source);
         if (replacing is null) return plan;
-        string recorded = replacing.Recorded == default ? "" : $", recorded {DateText.Iso(replacing.Recorded)}";
-        return plan + $"\n\nThis replaces the {replacing.Dates.Count} date{(replacing.Dates.Count == 1 ? "" : "s")} already remembered{recorded} — from {replacing.Source}.";
+        string? recorded = replacing.Recorded == default ? null : DateText.Iso(replacing.Recorded);
+        return plan + "\n\n" + AssistWording.ClassDatesReplace(replacing.Dates.Count, recorded, replacing.Source);
     }
 }

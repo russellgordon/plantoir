@@ -62,6 +62,41 @@ final class ScheduleRulesContractTests: XCTestCase {
         }
     }
 
+    // MARK: - Where the dates came from
+
+    func testWhereTheDatesCameFromIsSaidAsTheContractSays() throws {
+        let section: [String: Any] = try ScheduleRulesContractTests.section("whereTheyCameFrom")
+        let suggested: [String: String] = try XCTUnwrap(section["suggested"] as? [String: String])
+        let notes: [String: String] = try XCTUnwrap(section["orderingNotes"] as? [String: String])
+        XCTAssertEqual(notes["dayThenMonth"], SectionScheduleSource.ColumnOrdering.dayThenMonth.note)
+        XCTAssertEqual(notes["monthThenDay"], SectionScheduleSource.ColumnOrdering.monthThenDay.note)
+
+        // What the typed way in suggests by itself; the sheet's is held to the
+        // same words by SectionScheduleSourceTests.
+        guard case .dates(let typed) = try SectionScheduleSource.read(fromTypedText: "2026-09-08") else {
+            return XCTFail("a plain date asked a question")
+        }
+        XCTAssertEqual(typed.suggestedSource, suggested["typed"])
+
+        let cases: [[String: Any]] = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for testCase in cases {
+            let words: String = try XCTUnwrap(testCase["teachersWords"] as? String)
+            let readFrom: String = try XCTUnwrap(testCase["readFrom"] as? String)
+            let expected: String = try XCTUnwrap(testCase["expect"] as? String)
+            var ordering: SectionScheduleSource.ColumnOrdering?
+            if let answered = testCase["answered"] as? String {
+                ordering = answered == "dayThenMonth" ? .dayThenMonth : .monthThenDay
+            }
+            let reading: SectionScheduleSource.Reading = SectionScheduleSource.Reading(
+                dates: typed.dates,
+                suggestedSource: suggested[readFrom] ?? "timetable.csv",
+                chosenOrdering: ordering
+            )
+            XCTAssertEqual(reading.cameFrom(inTheTeachersWords: words), expected)
+        }
+    }
+
     // MARK: - The address a teacher pastes
 
     func testGoogleSheetLinksBecomeTheirCSVAddress() throws {
@@ -146,7 +181,7 @@ final class ScheduleRulesContractTests: XCTestCase {
         }
     }
 
-    private static func section(_ name: String) throws -> [String: Any] {
+    static func section(_ name: String) throws -> [String: Any] {
         let url: URL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
