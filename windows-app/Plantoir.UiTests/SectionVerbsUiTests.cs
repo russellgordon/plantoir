@@ -265,7 +265,7 @@ public class SectionVerbsUiTests
 
         Assert.True(File.Exists(marker), "keeping the website moved its marker");
         string backups = Path.Combine(app.WorkspacePath, "courses", "_backups", Code);
-        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1.zip"));
+        Assert.Single(Directory.GetFiles(backups, $"{Code}_backup_*_classes-section1_shared-media.zip"));
         string trail = MenuBar.Trail(app);
         Assert.Contains($"{Code}/1 · Classes ▸ Roll Over… — ", trail);
         Assert.Contains("website: kept", trail);

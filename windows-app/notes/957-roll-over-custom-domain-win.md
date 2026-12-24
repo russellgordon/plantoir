@@ -19,3 +19,11 @@ Started 18:59 on 2026-12-23; hard stop 20:29. VM B. Base: `issue/957-roll-over-c
 ## Waiting for Russell, so unchanged
 
 "Undo Roll Over to a New Year", the trail's "last year" lines, `rolloverIsOnANewWebsite` and the sentences that name an internal file, as on the Mac.
+
+## The contract still owes
+
+`ClubNounTests.EveryClassSentenceInTheContractHasAClubFormOrAReason` is red: `rolloverWebsiteQuestion` and `menuRollOverKeepWebsiteLine` say class, with no club form and no reason in `staysClass`. The Mac has the same test. Two club sentences (or two reasons) settle it; then `RollOverWords` takes them by the noun.
+
+## Window tests
+
+`SectionVerbsUiTests.RollOverOntoANewAddress…` is new. The older `RollOverAsksAboutTheWebsite…` had gone stale before this: its record named no site (a record needs one since #949 S7b3a), and the copy's file name now ends `_shared-media`. `AddClass…` in the same class looks for the copy by the same old name and was not run.
