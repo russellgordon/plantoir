@@ -67,24 +67,15 @@ public class CloudflareAccountInSettingsTests
 
     // ---- The pane's problem line ----------------------------------------------
 
+    /// <summary>What is marked, and when, is <c>DeployAccountWordingContractTests</c>'; this is the sentence.</summary>
     [Fact]
     public void AnEmptyId_IsNoProblemInSettings_ButAShortOneIs()
     {
-        Assert.Null(DeployingSettings.Problem(""));
-        Assert.Null(DeployingSettings.Problem("   "));
-        Assert.Null(DeployingSettings.Problem(AValidId));
-        Assert.Equal(CourseConfiguration.CloudflareAccountProblem("abc"), DeployingSettings.Problem("abc"));
-        Assert.NotNull(DeployingSettings.Problem("abc"));
-    }
-
-    [Fact]
-    public void TheReadOnlyDisplay_ShowsNotSetYetInPlaceOfNothing()
-    {
-        Assert.Equal("Not set yet", DeployingSettings.Shown(""));
-        Assert.Equal("Not set yet", DeployingSettings.Shown("  "));
-        Assert.Equal(AValidId, DeployingSettings.Shown(" " + AValidId));
-        Assert.Equal("Kept in File ▸ Settings ▸ Deploying, for every course that deploys to Cloudflare Pages.",
-                     DeployingSettings.KeptIn);
+        Assert.Null(DeployingSettings.Problem("", editHasEnded: true));
+        Assert.Null(DeployingSettings.Problem("   ", editHasEnded: true));
+        Assert.Null(DeployingSettings.Problem(AValidId, editHasEnded: true));
+        Assert.Null(DeployingSettings.Problem("abc", editHasEnded: false));
+        Assert.Equal(DeployingSettings.AccountIdShape, DeployingSettings.Problem("abc", editHasEnded: true));
     }
 
     // ---- The one writer -------------------------------------------------------
@@ -145,23 +136,16 @@ public class CloudflareAccountInSettingsTests
         Assert.Equal(new[] { "Plantoir/Views/DeployingSettingsPane.cs" }, writers);
     }
 
-    // ---- The refusals that send the teacher there -------------------------------
+    // ---- The refusal that sends the teacher there --------------------------------
 
     [Fact]
-    public void TheInAppDeploysRefusal_NamesSettings()
+    public void ARefusalNamesSettings_NeverACoursesOwn()
     {
-        var cloudflare = new CourseConfiguration.DeployDestination("cloudflare_pages", "");
-        Assert.Equal("Paste your Cloudflare Account ID. Add it in File ▸ Settings ▸ Deploying, then deploy again.",
-                     MultiDestinationDeployRunner.RefusalReason(new[] { cloudflare }, ""));
-    }
-
-    [Fact]
-    public void NoRefusalNamesACoursesSettingsForTheId()
-    {
-        foreach (string text in new[] { DeployingSettings.AddItThenDeployAgain, DeployingSettings.AddItThenScheduleAgain })
+        foreach (string id in new[] { "", "abc" })
         {
-            Assert.Contains("File ▸ Settings ▸ Deploying", text);
-            Assert.DoesNotContain("course", text);
+            string text = MultiDestinationDeployRunner.RefusalReason(new[] { new CourseConfiguration.DeployDestination("cloudflare_pages", "") }, id)!;
+            Assert.Contains("Settings", text);
+            Assert.DoesNotContain("ourse", text);
         }
     }
 }

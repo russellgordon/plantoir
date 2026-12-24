@@ -230,7 +230,7 @@ public sealed class CourseRestoreGreysTests : IDisposable
     {
         string section = WindowsSource("Plantoir", "Views", "SectionDetailView.xaml.cs");
         Assert.Contains("CourseActivity.LongChangeMenuReason(renamingIn, _course.Code)", section);
-        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,", section);
+        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere, notReady, renaming, copying || undoing, _course.Code, held,", section);
         Assert.Contains("SectionButtons.Preview(running, IsBusy, building, notReady, renaming, copying || undoing, _course.Code, held, deployingElsewhere)", section);
     }
 

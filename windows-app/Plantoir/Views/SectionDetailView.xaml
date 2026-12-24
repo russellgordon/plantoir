@@ -101,7 +101,11 @@
                         AutomationProperties.Name="Deploy"
                         AutomationProperties.AutomationId="deployButton">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE724;" FontSize="14" />
+                        <FontIcon x:Name="DeployIcon" Glyph="&#xE724;" FontSize="14" />
+                        <ProgressRing x:Name="DeployRing" Width="14" Height="14" MinWidth="14" MinHeight="14"
+                                      IsActive="False" Visibility="Collapsed"
+                                      AutomationProperties.Name="Preparing to deploy…"
+                                      AutomationProperties.AutomationId="deployPreparing" />
                         <TextBlock Text="Deploy" />
                     </StackPanel>
                 </Button>
@@ -143,6 +147,34 @@
             <InfoBar.ActionButton>
                 <Button x:Name="DeployedFolderNoticeButton" Click="DeployedFolderNoticeButton_Click"
                         AutomationProperties.AutomationId="deployedFolderNoticeButton" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+        <!-- #1129: what a deploy needs from Settings, why Deploy is greyed; the
+             token's end date; and a custom domain that cannot be one. Each
+             stays until it is put right, so none can be closed. The words are
+             the contract's, set in code. -->
+        <InfoBar x:Name="DeployAccountNotice" Margin="12,8,12,0"
+                 IsOpen="False" IsClosable="False" Severity="Warning"
+                 AutomationProperties.AutomationId="deployAccountNeedNotice">
+            <InfoBar.ActionButton>
+                <Button x:Name="DeployAccountOpenSettings" Click="OpenDeployingSettings_Click"
+                        AutomationProperties.AutomationId="deployAccountOpenSettings" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+        <InfoBar x:Name="DeployTokenEndNotice" Margin="12,8,12,0"
+                 IsOpen="False" IsClosable="False" Severity="Warning"
+                 AutomationProperties.AutomationId="deployTokenEndNotice">
+            <InfoBar.ActionButton>
+                <Button x:Name="DeployTokenEndOpenSettings" Click="OpenDeployingSettings_Click"
+                        AutomationProperties.AutomationId="deployTokenEndOpenSettings" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+        <InfoBar x:Name="CustomAddressNotice" Margin="12,8,12,0"
+                 IsOpen="False" IsClosable="False" Severity="Warning"
+                 AutomationProperties.AutomationId="customAddressNotValidNotice">
+            <InfoBar.ActionButton>
+                <Button x:Name="CustomAddressOpenCourseSettings" Click="CustomAddressOpenCourseSettings_Click"
+                        AutomationProperties.AutomationId="customAddressOpenCourseSettings" />
             </InfoBar.ActionButton>
         </InfoBar>
         <!-- What the last build found (#991, the mac's SectionFindingsBand):

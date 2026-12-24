@@ -28,6 +28,7 @@ public sealed class RefusedEntryTests
             ["Keep a Copy for Reference: folder name"] = ("SidebarPane.Reference.cs", "new RefusedEntry(nameBox, \"keepACopyNameProblem\")"),
             ["A group of reference courses: its name"] = ("SidebarPane.ReferenceGroups.cs", "new RefusedEntry(name, \"referenceGroupNameProblem\")"),
             ["Settings, Deploying: Cloudflare Account ID"] = ("DeployingSettingsPane.cs", "new RefusedEntry(_field, \"cloudflareAccountProblem\")"),
+            ["Pasting a token, and the other answers that sheet asks for"] = ("DeployTokenRows.cs", "new RefusedEntry(box, null)"),
         };
 
     private static string ViewsFolder => Path.Combine(ContractLoader.RepositoryRoot, "windows-app", "Plantoir", "Views");
@@ -56,7 +57,7 @@ public sealed class RefusedEntryTests
         }
         foreach (string told in new[] { "_codeEntry.Show(problem);", "_sectionsEntry.Show(problem);", "_unitWordEntry.Show(ClassPageTerm.Problem(typed));", "_classFolderEntry.Show(ClubClassFolderProblem());" })
             Assert.Contains(told, Source("NewCourseDialog.cs"));
-        Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text))", Source("DeployingSettingsPane.cs"));
+        Assert.Contains("_entry.Show(DeployingSettings.Problem(_field.Text, editHasEnded))", Source("DeployingSettingsPane.cs"));
         Assert.Contains("_numberEntry.Show(refused);", Source("AddSectionDialog.cs"));
         Assert.Contains("domainEntry.Show(isMarked ? AssistWording.RollOverDomainNotPossible : null);", Source("SectionVerbDialog.cs"));
         Assert.Contains("entry.Show(problem);", Source("SidebarPane.xaml.cs"));

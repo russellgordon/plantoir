@@ -663,8 +663,10 @@ final class AssistToolRunner {
         case "deploy_section":
             return await deploySection(arguments)
         case "plan_scheduled_deploy":
+            await readTheTokenStore()
             return planScheduledDeploy(arguments)
         case "schedule_deploy":
+            await readTheTokenStore()
             return scheduleDeploy(arguments)
         case "cancel_scheduled_deploy":
             return cancelScheduledDeploy(arguments)
@@ -3720,6 +3722,14 @@ final class AssistToolRunner {
         let plan: ScheduledDeployPlan
     }
 
+    /// The token store's own answer, just before the one rule is asked
+    /// (#1129): an outside assistant's server has no window that read it.
+    private func readTheTokenStore() async {
+        if let folder = workspace.workspaceURL {
+            await DeployTokenStates.shared.read(in: folder)
+        }
+    }
+
     private func scheduleRequest(_ arguments: [String: Any]) -> Result<ScheduleRequest, AssistToolRefusal> {
         let found: Result<Located, AssistToolRefusal> = locate(arguments)
         guard case .success(let located) = found else {
@@ -3747,6 +3757,7 @@ final class AssistToolRunner {
             when: when,
             now: Date(),
             cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens,
             inWorkingFolder: workspace.workspaceURL ?? located.course.directoryURL
         )
         return .success(ScheduleRequest(located: located, when: when, plan: plan))

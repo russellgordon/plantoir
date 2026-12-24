@@ -603,9 +603,6 @@ internal static class NamedGapLedger
     private const string Reason903SetUpItem = "a Fix with… button dimmed because its assistant is missing names Settings ▸ Other Assistants in its second sentence (the mac's #990), the page Revise With ▸ Set Up an Assistant… opens; that page and the set-up behind it are #903's piece of v2.0.0, so until it lands Windows says the first sentence alone rather than send a teacher looking for a page that is not there";
 
     // The fourth hold (2026-11-14): the mac's fourteen pieces merged at cadd8eb11.
-    private const string Reason921 = "Settings ▸ Deploying, the tokens checked before they are saved and the Cloudflare token's end date (the mac's #696), are #921's piece of v2.0.0; until it lands Windows shows no end date and warns of none, so its older words for the TTL step are the true ones, and it records, says and explains none of the pane's events, problems or refusals";
-    // The same hold, brought up to dev 39d83a0a7 (2026-11-18): stack 14's #952.
-    private const string Reason921NetlifyStep = "the Netlify token's TTL step now says that the next deploy names a saved token that no longer works and that Settings shows whether it still works (the mac's #696, corrected by #952); Windows' Settings shows neither until #921 lands, so its older words for that step are the true ones here";
     private const string Reason899Measured = "Windows refuses these editJSON cases until its key order and number reading are measured to match the mac's Foundation (#899 W6 review 2): the mac sorts keys beyond ASCII by Unicode collation, takes canonically equivalent keys (an accent written two ways, the Kelvin sign and K) and a key or text with a byte-order mark in front for one, and reads a number with an exponent and more than 17 digits, or more than 38 without, as a decimal number or not at all; Windows answers cannot tell, or refuses to write, rather than guess";
     // the Windows copy of U4c
     // The Windows copy of the mac's #899 u7-22: a change refused because another is still being made.
@@ -641,8 +638,6 @@ internal static class NamedGapLedger
 
     private static readonly Entry[] Entries = new IEnumerable<Entry>[]
     {
-        Owed(BoxesThatRefuse, 921, V200, "Tokens are not checked before they are saved yet, so no box refuses one; the box comes with that check.",
-             "Pasting a token, and the other answers that sheet asks for"),
         // ---- step 0 of v2.0.0: activityTrail.mustRecord (22; "course
         // restored from a backup" is built in step 0 itself, ruling F3;
         // #799's "site built again before deploying" went when #799 landed).
@@ -705,10 +700,6 @@ internal static class NamedGapLedger
         // since its Windows half: none is held); the
         // redactor's 24 cases are NOT held: a credential shape that leaks is
         // a defect (#941), never a gap.
-        Owed(ActivityTrailEvents, 921, V200, Reason921,
-             "deploy token changed in Settings", "deploy token removed in Settings",
-             "deploy token change refused in Settings", "old deploy token kept in Settings",
-             "Cloudflare token end date learned"),
         Owed(UndoEditJsonCasesRefusedHere, 899, V200, Reason899Measured,
              "a new object's keys beyond ASCII: the mac sorts them by Unicode collation (an emoji first, \u00e9 between E and f, a full-width \uff21 beside A, \u00df after ss, a tab passed over)",
              "a new object holding \u00e9 written two ways (one character, and e with a combining accent): the mac takes them for one key",
@@ -827,11 +818,6 @@ internal static class NamedGapLedger
              "action-211", "action-212", "action-213", "action-214", "action-215", "action-216",
              "action-217", "action-218", "action-219", "action-220", "action-221", "action-222",
              "action-223", "action-224", "action-225", "action-226", "action-227", "action-228"),
-        Owed(MachineWordUsedIn, 921, V200, Reason921, "shared-rules.json:deployTokens.words.problemCouldNotSave"),
-        Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921, "cloudflareToken"),
-        Owed(FailureExplanationCases, 921, V200, Reason921,
-             "GitHub #696, the second ruling and review MUST 1",
-             "GitHub #696, the paste rule (deployTokens.paste), in deploy.ps1's shape"),
         // #927 (2026-11-20): the menu's copy records no entry on the old list.
         Owed(DeployHeldElsewhereCases, 868, V200, Reason868Sections,
              "another program deploys a SIBLING section, and its leases say so", "another program previews a sibling section"),
@@ -840,8 +826,6 @@ internal static class NamedGapLedger
              "another program deploys THIS section and then ends: Deploy comes back with no click",
              "a deploy typed in Terminal holds leases naming its section (#829)",
              "a scheduled deploy left running after its Plantoir was ended (#962)"),
-        // Stack 14 (dev 39d83a0a7), folded into the same hold on 2026-11-18.
-        Owed(CredentialRequestsSaidDifferently, 921, V200, Reason921NetlifyStep, "netlifyToken"),
 
         // #873 re-cut (2026-12-07): the whole-course restore's fault cases and sentences, held by the piece that owns each.
         // The unpacker's own words and the pictures not put back landed with #912 W8b, and the chat's held-file sentence left the

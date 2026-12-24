@@ -59,6 +59,24 @@ public sealed partial class AssistWorkspace
     internal static string CurrentCloudflareAccountId() =>
         CloudflareAccountIdOverrideForTests?.Invoke() ?? AppSettings.Load().CloudflareAccountId;
 
+    /// <summary>What is known of the saved deploy tokens (#1129). A test gives its own.</summary>
+    internal DeployTokenStates TokenStates { get; init; } = DeployTokenStates.Shared;
+
+    /// <summary>What the last read said, asking nobody.</summary>
+    internal SavedDeployTokens LastTokensRead => TokenStates.Tokens;
+
+    /// <summary>
+    /// Asks the token store before a deploy is refused or let through: there is
+    /// no window here whose opening read it. Not for a course that deploys only
+    /// to folders. Off this thread, which waits for it.
+    /// </summary>
+    private SavedDeployTokens ReadTheTokens(Course course)
+    {
+        if (DeployTokenStates.ServicesOf(course.Configuration.AllDeployDestinations) is { Count: > 0 } services)
+            Task.Run(() => TokenStates.ReadAsync(_folder, services)).GetAwaiter().GetResult();
+        return TokenStates.Tokens;
+    }
+
     // ---- One backup per conversation ---------------------------------------
 
     /// <summary>
@@ -1642,6 +1660,9 @@ public sealed partial class AssistWorkspace
         if (ReferenceCourse.IsKeptForReference(course))
             throw new AssistRefusal(AssistWording.DeployRefusedForAReferenceCourse(ReferenceCourse.ShownCode(course)));
         int section = Section(course, sectionNumber);
+        // Before anything asks whether the course is free, so nothing waits
+        // between that answer and the deploy (#1129).
+        SavedDeployTokens tokens = await Task.Run(() => ReadTheTokens(course), cancellation);
         // An OUTSIDE deploy goes ahead while a preview is only being served
         // (#436, Russell on mac #433: "if the teacher asks Claude or Codex to
         // deploy, it should be allowed to go ahead, even if a preview is
@@ -1669,17 +1690,17 @@ public sealed partial class AssistWorkspace
         //
         // The refusal is now the one every in-app door gives
         // (MultiDestinationDeployRunner.RefusalReason; publishingDestinations
-        // → deployWithoutAnAccountID), checked against EVERY destination up
-        // front: a missing or malformed ID, or a folder not chosen. No trail
+        // → deployTokens.deployGreyed), checked against EVERY destination up
+        // front: an account or a token that is short, or a folder not chosen. No trail
         // line here: the event "deploy refused for the Cloudflare Account ID"
         // is for a window that was open, and the contract's own `why` names
         // this path as writing none, as the mac's AssistSiteWork.deploy does.
         //
-        // Nothing left to answer headless: a missing saved token makes
-        // deploy.ps1 --non-interactive exit 3 (deployNeedsAnAnswer, below),
+        // Nothing left to answer headless: a token the store could not be
+        // asked about makes deploy.ps1 --non-interactive exit 3 (deployNeedsAnAnswer, below),
         // and a site never deployed there is refused just after this.
         string cloudflareAccount = CurrentCloudflareAccountId().Trim();
-        if (MultiDestinationDeployRunner.RefusalReason(destinations, cloudflareAccount) is { } destinationProblem)
+        if (MultiDestinationDeployRunner.RefusalReason(destinations, cloudflareAccount, tokens) is { } destinationProblem)
             throw new AssistRefusal(destinationProblem);
 
         // With no site marker, deploy.py asks what to call the website — a
@@ -4423,7 +4444,7 @@ public sealed partial class AssistWorkspace
         // always refused with "Paste your Cloudflare Account ID" even when
         // one was correctly configured, because this check never saw it.
         string cloudflareAccountId = CurrentCloudflareAccountId();
-        if (ScheduledDeploy.Problem(course, section, when, DateTime.Now, cloudflareAccountId) is { } problem)
+        if (ScheduledDeploy.Problem(course, section, when, DateTime.Now, cloudflareAccountId, ReadTheTokens(course)) is { } problem)
             throw new AssistRefusal(problem);
 
         // Only the classes the caller NAMED, each said as published or not

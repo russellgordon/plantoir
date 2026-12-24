@@ -1595,13 +1595,8 @@ struct NewCourseWizardView: View {
                 PublishingChoiceView(
                     deployTarget: $deployTarget,
                     deployFolderPath: $deployFolderPath,
-                    // The teacher's, not this new course's: read from
-                    // Settings and shown read-only, with Open Settings…
-                    // beside it (#457, the HIG sweep).
-                    cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
                     additionalDeployTargets: $additionalDeployTargets,
-                    // A missing ID is a warning here, not a refusal (#668).
-                    accountIDMayWait: true
+                    showsTheAccountRow: false
                 )
             } header: {
                 FormSectionHeader("Deploying", caption: PublishingDestinations.wizardCaption)
@@ -2179,19 +2174,8 @@ struct NewCourseWizardView: View {
                 return
             }
         }
-        // A MISSING Account ID no longer refuses Create (#668): Cloudflare
-        // is the default, a first-time teacher has none, and the first
-        // deploy refuses with the same sentence and the way to fix it
-        // (`MultiDestinationDeployRunner.refusalReason`). An ID that cannot
-        // be one still refuses here. The rule and both halves are contract
-        // cases: app-rules.json → publishingDestinations.wizardAccountID and
-        // .deployWithoutAnAccountID.
-        if deployTarget == "cloudflare_pages" {
-            if let problem = PublishingDestinations.wizardCreateRefusal(forAccountID: AppSettings.shared.cloudflareAccountID) {
-                validationProblem = problem
-                return
-            }
-        }
+        // Nothing about an account or a token refuses Create (#1129): Deploy
+        // is greyed until they are in Settings, and says so itself.
         // Every ADDITIONAL destination gets the same check its primary
         // counterpart would — a redundancy target with no valid folder or
         // credential would just fail silently the first time a deploy
@@ -2200,12 +2184,6 @@ struct NewCourseWizardView: View {
         for target in additionalDeployTargets {
             if target.type == "local_folder" {
                 if let problem = CourseConfiguration.deployFolderProblem(forPath: target.path) {
-                    validationProblem = problem
-                    return
-                }
-            }
-            if target.type == "cloudflare_pages" {
-                if let problem = PublishingDestinations.wizardCreateRefusal(forAccountID: AppSettings.shared.cloudflareAccountID) {
                     validationProblem = problem
                     return
                 }

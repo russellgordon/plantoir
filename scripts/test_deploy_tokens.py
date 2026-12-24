@@ -33,6 +33,7 @@ Pure stdlib. Run with:
     python3 scripts/test_deploy_tokens.py
 """
 
+import base64
 import json
 import os
 import re
@@ -76,16 +77,19 @@ def _cut_from_deploy_sh(name: str) -> str:
 # `curl` and the token store, stubbed. Bash, written into the launcher copy.
 STUBS = r'''
 get_token_keychain() { cat "$FAKE_DIR/store-netlify" 2>/dev/null || true; }
-set_token_keychain() { printf '%s' "$1" > "$FAKE_DIR/store-netlify"; }
+set_token_keychain() { [[ ! -e "$FAKE_DIR/store-refuses" ]] || return 1; printf '%s' "$1" > "$FAKE_DIR/store-netlify"; }
 delete_token_keychain() { rm -f "$FAKE_DIR/store-netlify"; }
 get_cf_token_keychain() { cat "$FAKE_DIR/store-cloudflare" 2>/dev/null || true; }
-set_cf_token_keychain() { printf '%s' "$1" > "$FAKE_DIR/store-cloudflare"; }
+set_cf_token_keychain() { [[ ! -e "$FAKE_DIR/store-refuses" ]] || return 1; printf '%s' "$1" > "$FAKE_DIR/store-cloudflare"; }
 delete_cf_token_keychain() { rm -f "$FAKE_DIR/store-cloudflare"; }
 get_cf_account_keychain() { cat "$FAKE_DIR/store-cloudflare-account" 2>/dev/null || true; }
 set_cf_account_keychain() { printf '%s' "$1" > "$FAKE_DIR/store-cloudflare-account"; }
 delete_cf_account_keychain() { rm -f "$FAKE_DIR/store-cloudflare-account"; }
 discover_cf_account() { :; }
-prune_legacy_netlify_entry() { :; }
+token_store_answer() {
+  if [[ -e "$FAKE_DIR/store-does-not-answer" ]]; then echo unheard; return; fi
+  if [[ -s "$FAKE_DIR/store-$1" ]]; then echo saved; else echo notSaved; fi
+}
 curl() {
   local url="" token="" fail="false" write="false" previous="" header=""
   # Every argument, for the test that the token is never among them.
@@ -184,6 +188,10 @@ class AWorkingFolder:
     def save(self, name: str, value: str):
         (self.fake / f"store-{name}").write_text(value, encoding="utf-8")
 
+    def refuse_to_store(self):
+        """The token store keeps nothing, as a locked keychain does (#926)."""
+        (self.fake / "store-refuses").write_text("", encoding="utf-8")
+
     def released_marker(self, service: str, place: str, value: str, stamp: str):
         """Last year's marker, as DeployCommand.releasedMarkerName names it."""
         course, section = place.split("/")
@@ -230,6 +238,22 @@ class AWorkingFolder:
         if not path.exists():
             return []
         return path.read_text(encoding="utf-8").split()
+
+    def old_tokens_file(self, the_form_plantoir_wrote: bool = False):
+        """The tokens file from before the keychain, in either form."""
+        place = self.folder / "courses" / ".internal"
+        place.mkdir(parents=True, exist_ok=True)
+        if the_form_plantoir_wrote:
+            key = b"an invented key"
+            (place / ".key").write_bytes(key)
+            hidden = bytes(b ^ key[i % len(key)] for i, b in enumerate(GOOD_TOKEN.encode("utf-8")))
+            held = {"tokens": {"netlify": {"obf": base64.b64encode(hidden).decode("ascii")}}}
+        else:
+            held = {"netlify_token": GOOD_TOKEN}
+        (place / "tokens.json").write_text(json.dumps(held), encoding="utf-8")
+
+    def the_old_file_is_there(self) -> bool:
+        return (self.folder / "courses" / ".internal" / "tokens.json").exists()
 
     def run(self, arguments: list, pasted: str = ""):
         # Under the network guard as well as the curl stub (the fix review's
@@ -332,7 +356,7 @@ class TheDeployTimeRefusals(unittest.TestCase):
 
 
 def _filled(line: str, service: str, settings_path: str) -> str:
-    return line.replace("{service}", service).replace("{deployingSettings}", settings_path)
+    return line.replace("{machine}", "Mac").replace("{service}", service).replace("{deployingSettings}", settings_path)
 
 
 def _expected_answer(word_problem_ends: str) -> tuple:
@@ -379,6 +403,8 @@ class TheTokenMode(unittest.TestCase):
                     folder.unreadable_marker(case["service"], marker["place"])
                 if case.get("saved"):
                     folder.save(case["service"], GOOD_TOKEN)
+                if case.get("oldTokensFile"):
+                    folder.old_tokens_file()
                 if case["service"] == "cloudflare":
                     folder.save("cloudflare-account", "0123456789abcdef0123456789abcdef")
                 arguments = ["--token", case["action"], "--target", case["service"]]
@@ -390,7 +416,7 @@ class TheTokenMode(unittest.TestCase):
                 code, out, err = folder.run(arguments, pasted=pasted)
                 self.assertEqual(code, 0, out + err)
                 self.assertEqual(len(out.strip().split("\n")), 1, "one line of JSON and nothing else")
-                self.assertEqual(json.loads(out), case["expect"])
+                self.assertEqual(json.loads(out), {"unchecked": [], **case["expect"]})
                 if "stored" in case:
                     self.assertEqual(folder.store(case["service"]) is not None, case["stored"])
                 if case.get("accountKept"):
@@ -445,6 +471,60 @@ class TheTokenMode(unittest.TestCase):
             self.assertEqual(json.loads(out)["answer"], "refused", out + err)
             self.assertEqual(folder.requests(), ["netlifyUser"])
 
+    def test_removing_takes_the_old_files_token_too(self):
+        """Either form: a removed token must not be the next deploy's."""
+        for the_form_plantoir_wrote in (True, False):
+            with self.subTest(obfuscated=the_form_plantoir_wrote), tempfile.TemporaryDirectory() as tmp:
+                folder = AWorkingFolder(tmp)
+                folder.old_tokens_file(the_form_plantoir_wrote)
+                folder.run(["--token", "remove", "--target", "netlify"])
+                code, out, err = folder.run(["--token", "saved", "--target", "netlify"])
+                self.assertEqual(json.loads(out)["answer"], "notSaved", out + err)
+
+    def test_status_never_calls_a_store_that_did_not_answer_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = AWorkingFolder(tmp)
+            (folder.fake / "store-does-not-answer").write_text("")
+            code, out, err = folder.run(["--token", "status", "--target", "cloudflare"])
+            self.assertEqual((code, out), (1, ""), err)
+
+    def test_saved_asks_the_store_alone(self):
+        """#1129: what the app greys Deploy by. No request is made, a store
+        that did not answer is never "not saved", and the old file counts."""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = AWorkingFolder(tmp)
+
+            def said(target):
+                code, out, err = folder.run(["--token", "saved", "--target", target])
+                self.assertEqual(code, 0, out + err)
+                self.assertNotIn(GOOD_TOKEN, out + err)
+                line = json.loads(out)
+                return (line["saved"], line["answer"], line["problem"])
+
+            for target in ("netlify", "cloudflare"):
+                with self.subTest(target=target):
+                    self.assertEqual(said(target), (False, "notSaved", None))
+                    folder.save(target, GOOD_TOKEN)
+                    self.assertEqual(said(target), (True, "notChecked", None))
+            (folder.fake / "store-does-not-answer").write_text("")
+            self.assertEqual(said("cloudflare"), (False, "unheard", None))
+            self.assertEqual(folder.requests(), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = AWorkingFolder(tmp)
+            place = folder.folder / "courses" / ".internal"
+            place.mkdir(parents=True)
+            (place / "tokens.json").write_text(json.dumps({"netlify_token": GOOD_TOKEN}))
+            code, out, err = folder.run(["--token", "saved", "--target", "netlify"])
+            self.assertEqual(json.loads(out)["answer"], "notChecked", out + err)
+
+    def test_the_real_store_question_never_reads_the_secret(self):
+        text = (REPOSITORY_ROOT / "deploy.sh").read_text(encoding="utf-8")
+        start = text.index("token_store_answer() {")
+        body = text[start:text.index("\n}\n", start)]
+        self.assertIn("find-generic-password", body)
+        self.assertNotIn(" -w", body)
+        self.assertIn("44)", body)
+
     def test_the_mode_refuses_what_it_does_not_know(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = AWorkingFolder(tmp)
@@ -471,8 +551,13 @@ class TheDeploysOwnPaste(unittest.TestCase):
 
     def test_every_deploy_case(self):
         lines = _section("deployTimeRefusals", "lines")
+        runs = []
         for case in _section("reachability", "deployCases"):
-            with self.subTest(case=case["name"]), tempfile.TemporaryDirectory() as tmp:
+            runs.append((case, False))
+            if case.get("bothForms"):
+                runs.append((case, True))
+        for case, the_form_plantoir_wrote in runs:
+            with self.subTest(case=case["name"], obfuscated=the_form_plantoir_wrote), tempfile.TemporaryDirectory() as tmp:
                 folder = AWorkingFolder(tmp, stop_before_the_builder=True)
                 folder.answer(case["answers"])
                 # The marker first: written after the build, it would make the
@@ -494,12 +579,25 @@ class TheDeploysOwnPaste(unittest.TestCase):
                     arguments = [course, section, "--image", "unused:tag", "--target", case["service"]]
                 if case.get("account"):
                     arguments += ["--account", case["account"]]
-                code, out, err = folder.run(arguments, pasted=case.get("pasted", GOOD_TOKEN) + "\n")
+                if case.get("storeRefuses"):
+                    folder.refuse_to_store()
+                pasted = case.get("pasted", GOOD_TOKEN) + "\n"
+                if case.get("oldTokensFile"):
+                    folder.old_tokens_file(the_form_plantoir_wrote)
+                    # Nobody pastes anything: the file's own token is used.
+                    pasted = ""
+                code, out, err = folder.run(arguments, pasted=pasted)
+                if case.get("oldTokensFile"):
+                    self.assertEqual(folder.the_old_file_is_there(), case["expect"]["oldFileKeepsIt"], out + err)
+                    self.assertNotIn("Paste Netlify token", out + err)
                 said = out + err
                 expect = case["expect"]
                 self.assertEqual(code, expect["exit"], said)
                 self.assertEqual(folder.store(case["service"]) is not None, expect["stored"], said)
-                if expect["refusal"] is None:
+                if case.get("says"):
+                    self.assertIn("❌ " + case["says"], said)
+                    self.assertNotIn("REACHED-THE-WEBSITE-BUILDER", said)
+                elif expect["refusal"] is None:
                     self.assertIn("REACHED-THE-WEBSITE-BUILDER", said)
                     self.assertNotIn("saved as your token", said)
                 else:
@@ -523,6 +621,40 @@ class TheDeploysOwnPaste(unittest.TestCase):
             self.assertEqual(code, 0, out + err)
             self.assertIn(marker_rule["prefix"] + " cloudflare 2027-07-01T00:00:00Z\n", out)
             self.assertEqual(marker_rule["cases"][0]["line"], marker_rule["prefix"] + " cloudflare 2027-07-01T00:00:00Z")
+
+    def test_a_refused_cloudflare_token_is_reported_as_cleared(self):
+        """#926. MUST-FAIL before it: the app kept the cleared token's date."""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = AWorkingFolder(tmp, stop_before_the_builder=True)
+            folder.answer({"cloudflareVerify": {"status": 401, "body": '{"success":false,"errors":[{"code":1000,"message":"Invalid API Token"}]}'}})
+            self._a_built_section(folder, "MPM2D/3")
+            folder.save("cloudflare", GOOD_TOKEN)
+            code, out, err = folder.run(["MPM2D", "3", "--image", "unused:tag", "--target", "cloudflare",
+                                         "--account", "0123456789abcdef0123456789abcdef", "--non-interactive"])
+            self.assertNotEqual(code, 0, out + err)
+            self.assertIn("PLANTOIR_TOKEN_ENDS: cloudflare cleared\n", out)
+            self.assertNotIn("PLANTOIR_TOKEN_ENDS: cloudflare none", out)
+
+    def test_a_deploy_from_the_app_stops_rather_than_asks_for_a_token(self):
+        """#1129, deployTokens.partWay. MUST-FAIL before it: a token refused
+        while the deploy ran was asked for part-way."""
+        part_way = _section("partWay")
+        for target, need in (("netlify", "Netlify token"), ("cloudflare", "Cloudflare token")):
+            for saved in (True, False):
+                with self.subTest(target=target, saved=saved), tempfile.TemporaryDirectory() as tmp:
+                    folder = AWorkingFolder(tmp, stop_before_the_builder=True)
+                    self._a_built_section(folder, "MPM2D/3")
+                    if saved:
+                        folder.save(target, "refused-by-the-stub")
+                    code, out, err = folder.run([
+                        "MPM2D", "3", "--image", "unused:tag", part_way["flag"], "--target", target,
+                        "--account", "0123456789abcdef0123456789abcdef"], pasted=GOOD_TOKEN + "\n")
+                    self.assertEqual(code, 1, out + err)
+                    for line in part_way["lines"]:
+                        self.assertIn(line.replace("{need}", need) + "\n", out)
+                    self.assertNotIn("Paste", out + err)
+                    self.assertNotIn("REACHED-THE-WEBSITE-BUILDER", out)
+                    self.assertFalse((folder.fake / ("store-" + target)).exists())
 
     def test_a_cloudflare_token_with_no_end_date_says_none(self):
         with tempfile.TemporaryDirectory() as tmp:

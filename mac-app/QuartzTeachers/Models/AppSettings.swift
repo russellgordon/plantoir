@@ -54,7 +54,20 @@ class AppSettings {
     /// The Account ID as the store held it at the last commit, or as the
     /// store last reported it: what the next commit's step starts from, and
     /// how a change the store reports (an Undo) is told from typing.
-    @ObservationIgnored private var committedCloudflareAccountID: String
+    @ObservationIgnored private var committedCloudflareAccountID: String {
+        didSet {
+            if committedCloudflareAccountID != oldValue {
+                whenTheAccountIDChanges()
+            }
+        }
+    }
+
+    /// Told when the STORED Account ID changes, by a commit, an Undo or a
+    /// Redo: what was known of the Cloudflare token and the old account is
+    /// over then (ruling 209). A test gives its own.
+    @ObservationIgnored var whenTheAccountIDChanges: @MainActor () -> Void = {
+        DeployTokenStates.shared.accountIDChanged()
+    }
 
     /// The key holding the Cloudflare token's end date (#696).
     static let cloudflareTokenEndsOnKey: String = "cloudflareTokenEndsOn"

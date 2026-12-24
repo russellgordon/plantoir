@@ -638,6 +638,20 @@ public static class ActivityTrail
         /// </summary>
         SiteLeavesOffFilesNoPublishedPageUses,
         /// <summary>
+        /// The end date of the teacher's Cloudflare token the app keeps has
+        /// changed (#921, mac #696): the date, or that there is none, and what
+        /// read it (<c>deployTokens.trail</c>). Never the token.
+        /// </summary>
+        CloudflareTokenEndDateLearned,
+        /// <summary>A deploy token was added or changed in Settings (#921): the service, and how many class websites it cannot reach. Never the token.</summary>
+        DeployTokenChangedInSettings,
+        /// <summary>A deploy token was removed in Settings (#921): the service.</summary>
+        DeployTokenRemovedInSettings,
+        /// <summary>A pasted deploy token was not saved (#921): the service and the problem's key.</summary>
+        DeployTokenChangeRefusedInSettings,
+        /// <summary>The old deploy token was kept (#921), because the new one cannot reach some class websites: the service and how many.</summary>
+        OldDeployTokenKeptInSettings,
+        /// <summary>
         /// Keep a Copy for Reference… made a reference course (#241): the
         /// folder it was given, the code and year it shows, how many sections,
         /// which course it came from, and — only when there were any — the
@@ -1218,6 +1232,11 @@ public static class ActivityTrail
         Event.RunCouldNotBeLaunched => "run could not be launched",
         Event.CloudflareProjectMadeAgain => "cloudflare project made again",
         Event.SiteLeavesOffFilesNoPublishedPageUses => "site leaves off files no published page uses",
+        Event.CloudflareTokenEndDateLearned => "Cloudflare token end date learned",
+        Event.DeployTokenChangedInSettings => "deploy token changed in Settings",
+        Event.DeployTokenRemovedInSettings => "deploy token removed in Settings",
+        Event.DeployTokenChangeRefusedInSettings => "deploy token change refused in Settings",
+        Event.OldDeployTokenKeptInSettings => "old deploy token kept in Settings",
         Event.CourseKeptForReference => "course kept for reference",
         Event.CourseCouldNotBeKeptForReference => "course could not be kept for reference",
         Event.CourseCreatedForReference => "course created for reference",

@@ -24,8 +24,8 @@ public sealed class DeployHeldElsewhereTests
     // ---- Functions -----------------------------------------------------------------
 
     private static SectionButtons.Look Deploy(DeployHold held, bool underWay = false, string? notReady = null, bool renaming = false,
-                                              bool copying = false, bool foldersUsable = true) =>
-        SectionButtons.Deploy(underWay, held, notReady, renaming, copying, Course, deployFoldersAreUsable: foldersUsable);
+                                              bool copying = false, bool foldersUsable = true, DeployAccountNeed? need = null) =>
+        SectionButtons.Deploy(underWay, held, notReady, renaming, copying, Course, deployFoldersAreUsable: foldersUsable, accountNeed: need);
 
     private static SectionButtons.Look Grey(string said) => new(false, said, said);
 
@@ -54,6 +54,22 @@ public sealed class DeployHeldElsewhereTests
         Assert.Equal(Grey(CourseSettingsWording.DeployFolderGone), Deploy(DeployHold.Nothing, foldersUsable: false));
         Assert.False(Deploy(DeployHold.Nothing, underWay: true).Enabled);
         Assert.False(Deploy(DeployHold.Nothing, copying: true).Enabled);
+    }
+
+    /// <summary>
+    /// Another program's hold and an account or a token that is short (#1129)
+    /// each grey Deploy alone. Together the hold is said, then a folder that is
+    /// gone, then the account: the order of the mac's <c>deployHelp</c>.
+    /// </summary>
+    [Fact]
+    public void AHoldAndAMissingAccountEachGreyDeployAndTheHoldIsSaidFirst()
+    {
+        var need = new DeployAccountNeed(DeployAccountNeed.Kind.AccountIDMissing, DeployTokenDestination.Cloudflare);
+        Assert.Equal(Grey(need.Title), Deploy(DeployHold.Nothing, need: need));
+        Assert.Equal(Grey(Help), Deploy(DeployHold.AnotherProgram, need: need));
+        Assert.Equal(Grey(SectionButtons.BuildingElsewhere(Course)), Deploy(DeployHold.ThisAppsAssistant, need: need));
+        Assert.Equal(Grey(need.Title), Deploy(DeployHold.ACopyBeingSaved, need: need));
+        Assert.Equal(Grey(CourseSettingsWording.DeployFolderGone), Deploy(DeployHold.Nothing, foldersUsable: false, need: need));
     }
 
     [Fact]
@@ -103,7 +119,7 @@ public sealed class DeployHeldElsewhereTests
         }
         string drawn = MethodIn("    private void RefreshChrome(");
         Assert.Contains("LeaseWatcher.HoldOn(heldIn, _course.Code)", drawn);
-        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay, heldElsewhere,", drawn);
+        Assert.Contains("SectionButtons.Deploy(DeployIsUnderWay || _isReadingTheTokens, heldElsewhere,", drawn);
         string offered = MethodIn("    internal static bool DeployIsGreyedFor(");
         Assert.Contains("DeployHold heldElsewhere = LeaseWatcher.HoldOn(folder, course.Code);", offered);
         Assert.Contains("SectionButtons.Deploy(underWay, heldElsewhere,", offered);

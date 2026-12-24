@@ -22,8 +22,10 @@ public static class FailureExplainer
         ?? RateLimitExplanation(output)
         ?? AccountExplanation(output)
         ?? ConnectionExplanation(output)
+        ?? AccountNeededPartWayExplanation(output)
         ?? TokenRefusedExplanation(output)
         ?? SavedTokenUnheardExplanation(output)
+        ?? TokenNotSavedExplanation(output)
         ?? FolderAccessExplanation(output)
         ?? UnreadableFrontPageExplanation(output)
         ?? MissingFrontPageExplanation(output)
@@ -406,6 +408,16 @@ public static class FailureExplainer
     public const string SavedTokenUnheardMarker = "to check the saved token, so this section was not deployed there";
 
     /// <summary>
+    /// A deploy the teacher was watching stopped for a token or the Account ID
+    /// instead of asking (<c>deployTokens.partWay</c>, #1129). Lifted and
+    /// joined, and before the refusal that led to it: this says what to do.
+    /// </summary>
+    private static string? AccountNeededPartWayExplanation(string output) =>
+        Models.DeployAccountWording.PartWayNeeds
+            .Select(need => LiftedAndJoinedSentence(Models.DeployAccountWording.PartWayFirstLine.Replace("{need}", need), output))
+            .FirstOrDefault(sentence => sentence is not null);
+
+    /// <summary>
     /// Cloudflare refused the token the teacher pasted (<c>app-rules.json</c> →
     /// <c>failureExplanations.cases</c> 11 and 12). LIFTED and joined: the
     /// launcher's two lines already are the sentence a teacher acts on.
@@ -423,6 +435,17 @@ public static class FailureExplainer
     /// </summary>
     private static string? SavedTokenUnheardExplanation(string output) =>
         LiftedAndJoinedSentence(SavedTokenUnheardMarker, output);
+
+    /// <summary>
+    /// The end both launchers give the first line of every refusal to save a
+    /// token pasted at a deploy (<c>deployTokens.deployTimeRefusals</c>, #696,
+    /// #921). The mac's <c>FailureExplainer.tokenNotSavedMarker</c>.
+    /// </summary>
+    public const string TokenNotSavedMarker = "saved as your token";
+
+    /// <summary>A pasted token was not saved, and why (cases 23 and 24). Lifted and joined like the two above.</summary>
+    private static string? TokenNotSavedExplanation(string output) =>
+        LiftedAndJoinedSentence(TokenNotSavedMarker, output);
 
     /// <summary>
     /// The first line carrying <paramref name="marker"/>, with everything

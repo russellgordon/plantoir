@@ -252,21 +252,6 @@ public sealed class DeployFolderTests : IDisposable
         Assert.Equal(new[] { netlify, FolderCopy(_root) }, DeployFolderChoice.WithFolder(on, _root));
     }
 
-    // ---- The Account ID ------------------------------------------------------------------
-
-    [Fact]
-    public void AMissingAccountIdIsSaidOnlyInTheNewCourseWindow()
-    {
-        string missing = CourseConfiguration.CloudflareAccountProblem("")!;
-        string malformed = CourseConfiguration.CloudflareAccountProblem("abc")!;
-        static List<string> Said(string id, bool wizard) =>
-            PublishingDestinations.CloudflareNotice(id, wizard).Select(part => part.Text.TrimEnd()).ToList();
-        Assert.Equal(new[] { PublishingDestinations.CloudflareSizeNote }, Said("", wizard: false));
-        Assert.Equal(missing, Said("", wizard: true)[0]);
-        Assert.Equal(malformed, Said("abc", wizard: false)[0]);
-        Assert.Equal(malformed, Said("abc", wizard: true)[0]);
-    }
-
     // ---- What a view cannot be built here to show ---------------------------------------
 
     private static string App(params string[] path) => File.ReadAllText(Path.Combine(

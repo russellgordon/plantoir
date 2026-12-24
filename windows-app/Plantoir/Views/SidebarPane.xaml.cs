@@ -1553,7 +1553,8 @@ public sealed partial class SidebarPane : UserControl
             var chosen = Chosen();
             string? problem = chosen is null
                 ? "Pick a day."
-                : ScheduledDeploy.Problem(course, number, chosen.Value, DateTime.Now, Workspace.Settings.CloudflareAccountId);
+                : ScheduledDeploy.Problem(course, number, chosen.Value, DateTime.Now, Workspace.Settings.CloudflareAccountId,
+                                          DeployTokenStates.Shared.Tokens);
             // #261: what this replaces, said before anything is written — read
             // by task name across the computer, never through a folder filter.
             string? replaces = problem is null && chosen is { } at && Workspace.WorkspacePath is { } here &&
@@ -1573,8 +1574,17 @@ public sealed partial class SidebarPane : UserControl
         day.DateChanged += (_, _) => Recheck();
         time.TimeChanged += (_, _) => Recheck();
         Recheck();
+        // The token store, asked as the sheet opens and not waited for (#1129):
+        // Schedule greys when it answers that a token is missing.
+        void RecheckWhenATokenChanges() => DispatcherQueue.TryEnqueue(Recheck);
+        DeployTokenStates.Shared.Changed += RecheckWhenATokenChanges;
+        if (askedIn is not null && DeployTokenStates.ServicesOf(course.Configuration.AllDeployDestinations) is { Count: > 0 } services)
+            _ = Task.Run(() => DeployTokenStates.Shared.ReadAsync(askedIn, services));
 
-        if (await ShowDialogSafelyAsync(dialog) != ContentDialogResult.Primary) return;
+        ContentDialogResult? answer;
+        try { answer = await ShowDialogSafelyAsync(dialog); }
+        finally { DeployTokenStates.Shared.Changed -= RecheckWhenATokenChanges; }
+        if (answer != ContentDialogResult.Primary) return;
         if (TheFolderMovedUnderThisConfirmation(askedIn)) return;
         if (Chosen() is not { } when) return;
 

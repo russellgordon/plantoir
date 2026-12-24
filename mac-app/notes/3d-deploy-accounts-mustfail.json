@@ -1,0 +1,433 @@
+[
+ {
+  "row": 1,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "        if answer.problem == \"sitesNotChecked\" {",
+  "replace": "        if answer.problem == \"never\" {",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testAWebsiteThatCouldNotBeCheckedHasTwoWaysForward"
+  ],
+  "breaks": "#925: a website that gave no answer is a dead end again"
+ },
+ {
+  "row": 2,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenAnswer.swift",
+  "find": "        case .cleared:\n            settings.cloudflareTokenEndsOn = \"\"",
+  "replace": "        case .cleared:\n            break",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testAClearedTokenTakesItsEndDateWithIt"
+  ],
+  "breaks": "#926: a cleared token keeps its end date and the Deploy screen warns about it"
+ },
+ {
+  "row": 3,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "        return knownToBeSaved == false\n",
+  "replace": "        return false\n",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testNoTokenOffersOnlyAddToken"
+  ],
+  "breaks": "#1129: the pane never offers Add Token…"
+ },
+ {
+  "row": 4,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountNeed.swift",
+  "find": "        case .saved, .unknown:\n            return nil",
+  "replace": "        case .unknown:\n            return DeployAccountNeed(kind: .tokenMissing, destination: destination)\n        case .saved:\n            return nil",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryGreyingCase"
+  ],
+  "breaks": "#1129: Deploy is greyed when the token was only not asked about"
+ },
+ {
+  "row": 5,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenWording.swift",
+  "find": "            return filled(statusUnheard, [\"service\": service])\n        case \"refused\":",
+  "replace": "            return filled(statusRefused, [\"service\": service])\n        case \"refused\":",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testEveryAnswerShowsTheContractsWords"
+  ],
+  "breaks": "#924: no answer is told as refused"
+ },
+ {
+  "row": 6,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "isRemembered(before) {\n            return before",
+  "replace": "isRemembered(before) {\n            return .saved",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testWhatAnAnswerLeavesKnown"
+  ],
+  "breaks": "the store saying a token is there takes back a refusal"
+ },
+ {
+  "row": 7,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "if learnedBefore == timesLearned {",
+  "replace": "if learnedBefore >= 0 {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testReadingAsksTheStoreAloneAndNeverUndoesTheSettingsPane"
+  ],
+  "breaks": "a slow reading undoes what the Settings pane learned"
+ },
+ {
+  "row": 8,
+  "file": "mac-app/QuartzTeachers/Models/ScheduledDeploy.swift",
+  "find": "accountID: cloudflareAccountID, tokens: tokens\n        )\n        if let need",
+  "replace": "accountID: cloudflareAccountID, tokens: .unknown\n        )\n        if let need",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheButtonTheScheduleAndTheAssistantAskOneRule"
+  ],
+  "breaks": "a deploy set for later no longer asks the one rule about the token"
+ },
+ {
+  "row": 9,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift",
+  "find": "result.isAboutTheDestination, !result.isAboutAnAccount",
+  "replace": "result.isAboutTheDestination",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryWayToDeployHandsOverTheTokens"
+  ],
+  "breaks": "a missing account is an alert again"
+ },
+ {
+  "row": 10,
+  "file": "mac-app/QuartzTeachers/Scripting/MultiDestinationDeployRunner.swift",
+  "find": "accountsFromSettings: !unattended,",
+  "replace": "accountsFromSettings: false,",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testADeployInTheAppNeverAsksForAToken"
+  ],
+  "breaks": "a deploy in the app asks for a token part-way"
+ },
+ {
+  "row": 11,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountWording.swift",
+  "find": "        if token != .saved {",
+  "replace": "        if false {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryAccountRowCaseAndWord"
+  ],
+  "breaks": "the Account row claims a connection nobody knows of"
+ },
+ {
+  "row": 12,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
+  "find": "if editHasEnded || hasACharacterNoAccountIDHas(typed) {",
+  "replace": "if editHasEnded {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryAccountIDBoxCase"
+  ],
+  "breaks": "a space in the Account ID is not marked at once"
+ },
+ {
+  "row": 13,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift",
+  "find": "            if CourseConfiguration.canBeAnAddress(",
+  "replace": "            if !CourseConfiguration.canBeAnAddress(",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheCustomAddressBanner"
+  ],
+  "breaks": "the custom address banner is for the wrong addresses"
+ },
+ {
+  "row": 14,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "return hasSavedToken && status != .noWorkingFolder",
+  "replace": "return hasSavedToken",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testNoButtonIsOfferedThatCannotWork"
+  ],
+  "breaks": "Remove Token can be pressed with no working folder"
+ },
+ {
+  "row": 15,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "        pasteForTheSheet = pasted\n",
+  "replace": "",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testTheQuestionTakesTheBoxsPlaceAndGivesItBack"
+  ],
+  "breaks": "the box comes back empty after a question"
+ },
+ {
+  "row": 16,
+  "file": "mac-app/QuartzTeachers/Models/Assist/AssistSiteWork.swift",
+  "find": "        let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations\n        if let need",
+  "replace": "        await DeployTokenStates.shared.read(in: workspaceURL)\n        let destinations: [CourseConfiguration.DeployDestination] = course.configuration.allDeployDestinations\n        if let need",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": [
+   "testNeitherDeployAsksTheTokenStoreInTheGap",
+   "testTheDeployAwaitsNothingBetweenTheUndoAndItsClaim"
+  ],
+  "breaks": "an outside deploy waits between its checks and its claim"
+ },
+ {
+  "row": 17,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailView.swift",
+  "find": "        // Everything from here reads the settings as SAVED in the file at\n",
+  "replace": "        await DeployTokenStates.shared.read(in: workspaceURL)\n        // Everything from here reads the settings as SAVED in the file at\n",
+  "classes": [
+   "UndoNothingStartsWhileUndoingTests"
+  ],
+  "mustFail": [
+   "testNeitherDeployAsksTheTokenStoreInTheGap"
+  ],
+  "breaks": "the Deploy button waits between its checks and its claim"
+ },
+ {
+  "row": 18,
+  "file": "mac-app/QuartzTeachers/Models/CourseConfiguration.swift",
+  "find": "        decodedCopy = (data: data, copy: copy)\n",
+  "replace": "",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheSavedSettingsAreDecodedOncePerChange"
+  ],
+  "breaks": "the settings file is decoded at every redraw"
+ },
+ {
+  "row": 19,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployingSettingsView.swift",
+  "find": "                checks.addTask {\n                    await panel.check()\n                }\n",
+  "replace": "                await panel.check()\n",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testThePaneAsksBothServicesAtOnce"
+  ],
+  "breaks": "one service waits for the other"
+ },
+ {
+  "row": 20,
+  "file": "mac-app/QuartzTeachers/Views/Settings/DeployTokenRows.swift",
+  "find": "            if panel.isAskingAboutWebsites {\n                panel.keepTheOldToken()\n            }\n",
+  "replace": "",
+  "classes": [
+   "QuestionKeysTests"
+  ],
+  "mustFail": [
+   "testClosingTheClassWebsitesQuestionIsCancel"
+  ],
+  "breaks": "the question closed by no button is left unanswered"
+ },
+ {
+  "row": 21,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountWording.swift",
+  "find": "if deployTypes.contains(\"cloudflare_pages\") && deployTypes.contains(\"netlify\") {",
+  "replace": "if false {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheAccountRowsExplanationNamesTheCoursesServices"
+  ],
+  "breaks": "ruling 154: a course on both services is told of one"
+ },
+ {
+  "row": 22,
+  "file": "mac-app/QuartzTeachers/Views/CourseSettings/PublishingChoiceView.swift",
+  "find": "if deployTarget == \"netlify\" && showsTheAccountRow {",
+  "replace": "if false {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testNetlifyHasAnAccountRowWhereverItIsChosen"
+  ],
+  "breaks": "ruling 154: a Netlify course has no Account row"
+ },
+ {
+  "row": 23,
+  "file": "mac-app/QuartzTeachers/Views/Section/SectionDetailDeployAccount.swift",
+  "find": "if DeployCommand.hasDeployedBefore(section: section, in: course, destinationType: destination.type) {",
+  "replace": "if true {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheCustomAddressBanner"
+  ],
+  "breaks": "ruling 154: the banner shows before anything was deployed"
+ },
+ {
+  "row": 24,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "        change(to: state, for: destination)\n        remember(state, for: destination)",
+  "replace": "        change(to: state, for: destination)",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testWhatIsRememberedAcrossAQuit"
+  ],
+  "breaks": "ruling 209.3: a refusal is forgotten at a quit"
+ },
+ {
+  "row": 25,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "            change(to: .saved, for: .cloudflare)\n            remember(.saved, for: .cloudflare)",
+  "replace": "            change(to: .saved, for: .cloudflare)",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testWhatIsRememberedAcrossAQuit"
+  ],
+  "breaks": "ruling 209.2: after a quit the changed Account ID is greyed for the old one"
+ },
+ {
+  "row": 26,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "    func read(in folder: URL) async {\n        bringInWhatIsKept()",
+  "replace": "    func read(in folder: URL) async {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testAReadingBeginsFromWhatIsKeptNow"
+  ],
+  "breaks": "ruling 209.3: an assistant does not know what the app has learned since"
+ },
+ {
+  "row": 27,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "return state == .refused || state == .cannotUseAccount",
+  "replace": "return state == .refused",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testWhatIsRememberedAcrossAQuit"
+  ],
+  "breaks": "ruling 209.2: the store asked at the next opening takes it back"
+ },
+ {
+  "row": 28,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "keptIn: ProblemReportStore.isRunningTests ? nil : PlantoirDefaults.shared",
+  "replace": "keptIn: PlantoirDefaults.shared",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testTheAppsOwnStatesKeepNothingUnderTests"
+  ],
+  "breaks": "a unit test could leave a word in the real preferences"
+ },
+ {
+  "row": 29,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployAccountNeed.swift",
+  "find": "            return DeployAccountNeed(kind: .tokenCannotUseAccount, destination: destination)",
+  "replace": "            return nil",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testEveryGreyingCase",
+   "testEveryAccountRowCaseAndWord"
+  ],
+  "breaks": "ruling 209.2: Deploy is not greyed"
+ },
+ {
+  "row": 30,
+  "file": "mac-app/QuartzTeachers/Models/AppSettings.swift",
+  "find": "            if committedCloudflareAccountID != oldValue {",
+  "replace": "            if committedCloudflareAccountID != committedCloudflareAccountID {",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testAStoredChangeOfTheAccountIDIsTold"
+  ],
+  "breaks": "ruling 209.2: a changed Account ID leaves Deploy grey"
+ },
+ {
+  "row": 31,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenWording.swift",
+  "find": "        if places.count > 1 {\n            title = filled(sitesNotCheckedTitle",
+  "replace": "        if places.count > 9 {\n            title = filled(sitesNotCheckedTitle",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testEveryAnswerShowsTheContractsWords"
+  ],
+  "breaks": "ruling 209, 24A: three websites are said to be one"
+ },
+ {
+  "row": 32,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenPanel.swift",
+  "find": "        if asked != timesAsked {",
+  "replace": "        if asked > timesAsked {",
+  "classes": [
+   "DeployTokenTests"
+  ],
+  "mustFail": [
+   "testALateAnswerFromAnOlderCheckIsDropped"
+  ],
+  "breaks": "an older check's late answer replaces a newer one"
+ },
+ {
+  "row": 33,
+  "file": "mac-app/QuartzTeachers/Models/DeployTokens/DeployTokenStates.swift",
+  "find": "        if AssistMCPServer.isServing {\n            return\n        }\n",
+  "replace": "",
+  "classes": [
+   "DeployAccountNeedTests"
+  ],
+  "mustFail": [
+   "testAnAssistantsOwnProcessNeverWritesWhatIsRemembered"
+  ],
+  "breaks": "an assistant's own process writes what the app remembers"
+ }
+]

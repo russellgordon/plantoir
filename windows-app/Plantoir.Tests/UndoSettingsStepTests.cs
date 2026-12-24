@@ -341,6 +341,38 @@ public sealed class UndoSettingsStepTests : IDisposable
     }
 
     /// <summary>
+    /// The stored ID's change is told by its commit and by an Undo, never while
+    /// it is only typed: what was known of the token and the old account ends
+    /// then (ruling 209). The app hands it to the token states.
+    /// </summary>
+    [Fact]
+    public async Task AStoredChangeOfTheAccountIdIsTold()
+    {
+        int told = 0;
+        void Count() => told++;
+        AppSettings.CloudflareAccountIdStored += Count;
+        try
+        {
+            TypeLetterByLetter(AValidId);
+            Assert.Equal(0, told);
+            Assert.NotNull(await _settings.CommitCloudflareAccountIdAsync());
+            Assert.True(told > 0, "the commit");
+            told = 0;
+            Assert.Null(await _settings.CommitCloudflareAccountIdAsync());
+            Assert.Equal(0, told);
+            Assert.Equal(UndoOutcomeKind.Undone, _scribe.Door(places: Places).Undo().Kind);
+            Assert.True(told > 0, "the Undo");
+        }
+        finally
+        {
+            AppSettings.CloudflareAccountIdStored -= Count;
+        }
+        string app = AppSource("App.xaml.cs");
+        Assert.Contains("DeployTokenStates.Shared.RememberIn(new KeptTokenStates(() => Settings,", app);
+        Assert.Contains("AppSettings.CloudflareAccountIdStored += DeployTokenStates.Shared.AccountIdChanged;", app);
+    }
+
+    /// <summary>
     /// Each commit moment commits once: a second commit with nothing typed
     /// since makes nothing. The pane stores only in memory as the teacher
     /// types and commits on Return, on leaving the box and, through the

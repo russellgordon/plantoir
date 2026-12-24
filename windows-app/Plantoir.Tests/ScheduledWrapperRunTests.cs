@@ -279,6 +279,34 @@ public class ScheduledWrapperRunTests : IDisposable
         finally { Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath); }
     }
 
+    /// <summary>#921: the end date a deploy that ran by itself read reaches the app the next time it looks.</summary>
+    [Fact]
+    public void ACloudflareLegsTokenEndDateIsKept()
+    {
+        if (!PowerShellIsAvailable) return;
+        ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+        var settingsBefore = Plantoir.Core.Models.AppSettings.Current;
+        string? pathBefore = Plantoir.Core.Models.AppSettings.PathOverride;
+        Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(Path.Combine(_root, "trail.txt"));
+        try
+        {
+            Plantoir.Core.Models.AppSettings.PathOverride = Path.Combine(_root, "settings.json");
+            Plantoir.Core.Models.AppSettings.Current = new Plantoir.Core.Models.AppSettings();
+            var (exitCode, _) = RunWrapper("Write-Host 'Static build complete.'\nexit 0",
+                deployBody: "Write-Host 'PLANTOIR_TOKEN_ENDS: cloudflare 2027-07-01T00:00:00Z'\nWrite-Host 'DEPLOY RAN'\nexit 0",
+                destinationType: "cloudflare_pages");
+            Assert.Equal(0, exitCode);
+            ScheduledHealthFindings.Take("ICS3U", 1, WorkFolder());
+            Assert.Equal("2027-07-01T00:00:00Z", Plantoir.Core.Models.AppSettings.Current.CloudflareTokenEndsOn);
+        }
+        finally
+        {
+            Plantoir.Core.Models.AppSettings.Current = settingsBefore;
+            Plantoir.Core.Models.AppSettings.PathOverride = pathBefore;
+            Plantoir.Core.Scripting.ActivityTrail.SetCustomLogPathForTesting(TestTrailRedirect.ScratchTrailPath);
+        }
+    }
+
     [Fact]
     public void ACloudflareLegThatFailsIsStillRecordedAsAFailure()
     {

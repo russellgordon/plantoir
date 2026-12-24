@@ -109,7 +109,7 @@ public sealed class ScheduledDeploy
         {
             var course = workspace.Course(courseCode);
             code = course.Code;
-            kinds = CausingDestination(RefusalOf(course, sectionNumber, AssistWorkspace.CurrentCloudflareAccountId()))
+            kinds = CausingDestination(RefusalOf(course, sectionNumber, AssistWorkspace.CurrentCloudflareAccountId(), workspace.LastTokensRead))
                     ?? Models.DeployCommand.EveryDestinationByType(course.Configuration);
         }
         catch (Exception) { kinds = "its destination"; }
@@ -125,11 +125,13 @@ public sealed class ScheduledDeploy
     {
         "deployFolderNeedsAttention" or "additionalDeployFolderNeedsAttention" => "a folder on this computer",
         "cloudflareAccountMissing" or "additionalCloudflareAccountMissing" => "Cloudflare Pages",
+        "tokenMissing" => refusal.Destination,
         "neverDeployed" or "additionalDestinationNeverDeployed" => refusal.Destination,
         _ => null,
     };
 
-    public static string? Problem(Models.Course course, int sectionNumber, DateTime when, DateTime now, string cloudflareAccountID = "")
+    public static string? Problem(Models.Course course, int sectionNumber, DateTime when, DateTime now, string cloudflareAccountID = "",
+                                  Models.SavedDeployTokens? tokens = null)
     {
         // FIRST, whatever time was asked for (#241, door "the Schedule
         // Deploy… sheet"): a course kept for reference is refused before
@@ -140,16 +142,17 @@ public sealed class ScheduledDeploy
         if (when <= now)
             return $"{when:dddd d MMMM, h:mm tt} has already passed. Pick a time still to come.";
 
-        return RefusalOf(course, sectionNumber, cloudflareAccountID) is { } refusal
-            ? SentenceFor(refusal, course, sectionNumber, cloudflareAccountID)
+        return RefusalOf(course, sectionNumber, cloudflareAccountID, tokens) is { } refusal
+            ? SentenceFor(refusal, course, sectionNumber)
             : null;
     }
 
     /// <summary>
     /// One of <c>scheduledDeployRefusals</c>' keys, and the destination it is
-    /// about when it names one.
+    /// about when it names one. <paramref name="Need"/> is what an account or
+    /// token refusal says (<c>deployTokens.deployGreyed</c>, #1129).
     /// </summary>
-    public sealed record Refusal(string Key, string? Destination = null);
+    public sealed record Refusal(string Key, string? Destination = null, Models.DeployAccountNeed? Need = null);
 
     /// <summary>
     /// Every refusal <c>scheduledDeployRefusals</c> makes EXCEPT a time already
@@ -160,7 +163,8 @@ public sealed class ScheduledDeploy
     /// drift apart — a second copy of these checks is exactly the option (b)
     /// #347 rejected.
     /// </summary>
-    public static Refusal? RefusalOf(Models.Course course, int sectionNumber, string cloudflareAccountID)
+    public static Refusal? RefusalOf(Models.Course course, int sectionNumber, string cloudflareAccountID,
+                                     Models.SavedDeployTokens? tokens = null)
     {
         // A course kept for reference is never deployed (#241): the MARKER,
         // read strictly, and never whether its pages are locked.
@@ -173,9 +177,12 @@ public sealed class ScheduledDeploy
             && Models.CourseConfiguration.DeployFolderProblem(course.Configuration.DeployFolderPath) is not null)
             return new Refusal("deployFolderNeedsAttention");
 
-        if (course.Configuration.DeploysToCloudflare
-            && Models.CourseConfiguration.CloudflareAccountProblem(cloudflareAccountID) is not null)
-            return new Refusal("cloudflareAccountMissing");
+        // The one rule for every way to deploy (#1129). A run by itself gives
+        // no tokens, so only the Account ID is asked about then.
+        var need = Models.DeployAccountNeed.First(course.Configuration.AllDeployDestinations, cloudflareAccountID,
+                                                  tokens ?? Models.SavedDeployTokens.Unknown);
+        string primary = course.Configuration.AllDeployDestinations[0].Type;
+        if (need is not null && need.IsAbout(primary)) return AccountRefusal(need, primary, "cloudflareAccountMissing");
 
         // Every ADDITIONAL destination gets the same two checks — a
         // redundancy target with no valid folder or credential would
@@ -186,9 +193,8 @@ public sealed class ScheduledDeploy
             if (target.Type == "local_folder"
                 && Models.CourseConfiguration.DeployFolderProblem(target.Path) is not null)
                 return new Refusal("additionalDeployFolderNeedsAttention");
-            if (target.Type == "cloudflare_pages"
-                && Models.CourseConfiguration.CloudflareAccountProblem(cloudflareAccountID) is not null)
-                return new Refusal("additionalCloudflareAccountMissing");
+            if (need is not null && need.IsAbout(target.Type))
+                return AccountRefusal(need, target.Type, "additionalCloudflareAccountMissing");
         }
 
         if (!Models.DeployCommand.HasDeployedBefore(sectionNumber, course))
@@ -209,8 +215,12 @@ public sealed class ScheduledDeploy
         return null;
     }
 
-    /// <summary>The schedule sheet's whole sentence for a refusal — unchanged wording.</summary>
-    private static string SentenceFor(Refusal refusal, Models.Course course, int sectionNumber, string cloudflareAccountID) =>
+    private static Refusal AccountRefusal(Models.DeployAccountNeed need, string type, string accountKey) =>
+        new(need.IsAboutTheToken ? "tokenMissing" : accountKey,
+            Models.DeployCommand.DestinationDescription(new Models.CourseConfiguration.DeployDestination(type, "")), need);
+
+    /// <summary>The schedule sheet's whole sentence for a refusal.</summary>
+    private static string SentenceFor(Refusal refusal, Models.Course course, int sectionNumber) =>
         refusal.Key switch
         {
             "keptForReference" =>
@@ -218,18 +228,13 @@ public sealed class ScheduledDeploy
             "deployFolderNeedsAttention" =>
                 $"{course.Code} deploys to a folder, and that folder needs attention first: " +
                 Models.CourseConfiguration.DeployFolderProblem(course.Configuration.DeployFolderPath),
-            "cloudflareAccountMissing" =>
-                $"{course.Code} deploys to Cloudflare Pages, which needs your Account ID. " +
-                $"{Models.CourseConfiguration.CloudflareAccountProblem(cloudflareAccountID)} {Models.DeployingSettings.AddItThenScheduleAgain}",
+            "cloudflareAccountMissing" or "additionalCloudflareAccountMissing" or "tokenMissing" => refusal.Need!.AsText,
             "additionalDeployFolderNeedsAttention" =>
                 $"{course.Code} also deploys to a folder, and that folder needs attention first: " +
                 course.Configuration.AdditionalDeployTargets
                     .Where(target => target.Type == "local_folder")
                     .Select(target => Models.CourseConfiguration.DeployFolderProblem(target.Path))
                     .First(problem => problem is not null),
-            "additionalCloudflareAccountMissing" =>
-                $"{course.Code} also deploys to Cloudflare Pages, which needs your Account ID. " +
-                $"{Models.CourseConfiguration.CloudflareAccountProblem(cloudflareAccountID)} {Models.DeployingSettings.AddItThenScheduleAgain}",
             "neverDeployed" =>
                 // Names the destination (#344 / mac #322): a teacher who
                 // expected somewhere else sees the disagreement at once.

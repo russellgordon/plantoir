@@ -802,22 +802,11 @@ public sealed class NewCourseDialog : ContentDialog
                 _additionalDeployTargets = CourseConfiguration.PruningAdditionalTargets(_additionalDeployTargets, v);
             },
             () => _deployFolderPath, v => _deployFolderPath = v,
-            // Shown, not edited: the ID is changed in File ▸ Settings ▸
-            // Deploying (#491), and Open Settings… beside it raises that
-            // window while this one stays open, so nothing typed is lost.
-            () => _window.Workspace.Settings.CloudflareAccountId,
             () => _additionalDeployTargets,
             v => _additionalDeployTargets = v.ToList(),
-            onScreen: () => _publishingChoice,
-            // A MISSING ID is a warning here, not a refusal (#739): the
-            // sentence stays beside Open Settings… with accountIDCanWait after
-            // it, and the first deploy refuses instead. One that cannot be an
-            // ID still refuses Create.
-            accountIdMayWait: true);
+            onScreen: () => _publishingChoice);
         _publishingChoice.Changed += RefreshCreateEnabled;
-        // An ID typed or changed in Settings re-reads Create at once.
-        _publishingChoice.AccountRefreshed += RefreshCreateEnabled;
-        // And so does a deploy folder found gone, or back (#986).
+        // A deploy folder found gone, or back, re-reads Create (#986).
         _publishingChoice.FoldersLookedAt += RefreshCreateEnabled;
         _deployingArea.Children.Add(_publishingChoice.Root);
 

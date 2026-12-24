@@ -388,7 +388,8 @@ struct SectionDetailView: View {
                 || workspace.isBeingUndone(course.code, section: sectionNumber),
             folderIsGettingReady: workspace.folderIsGettingReady,
             heldElsewhere: courseIsHeldElsewhere,
-            deployFoldersAreUsable: deployFolderWatch.foldersAreUsable
+            deployFoldersAreUsable: deployFolderWatch.foldersAreUsable,
+            accountNeed: deployAccountNeed
         )
     }
 
@@ -483,7 +484,8 @@ struct SectionDetailView: View {
         heldElsewhere: Bool,
         courseCode: String,
         heldSection: Int? = nil,
-        deployFoldersAreUsable: Bool = true
+        deployFoldersAreUsable: Bool = true,
+        accountNeed: DeployAccountNeed? = nil
     ) -> String {
         if let folderReadinessReason {
             return folderReadinessReason
@@ -496,6 +498,9 @@ struct SectionDetailView: View {
         }
         if !deployFoldersAreUsable {
             return CourseSettingsWording.deployFolderGone
+        }
+        if let accountNeed {
+            return accountNeed.title
         }
         return SectionDetailView.deployOrdinaryHelp
     }
@@ -583,12 +588,13 @@ struct SectionDetailView: View {
         isBeingCopied: Bool,
         folderIsGettingReady: Bool,
         heldElsewhere: Bool,
-        deployFoldersAreUsable: Bool
+        deployFoldersAreUsable: Bool,
+        accountNeed: DeployAccountNeed? = nil
     ) -> Bool {
         if deployIsUnderWay(run: run, folderPath: folderPath, courseCode: courseCode, sectionNumber: sectionNumber) {
             return false
         }
-        if heldElsewhere || !deployFoldersAreUsable {
+        if heldElsewhere || !deployFoldersAreUsable || accountNeed != nil {
             return false
         }
         return !(isBeingCopied || folderIsGettingReady)
@@ -676,6 +682,10 @@ struct SectionDetailView: View {
             // The Cloudflare token ends in under 30 days, or has ended
             // (#696), from the date Plantoir last read.
             deployTokenEndNotice
+            // An account or a token is missing, so Deploy is greyed; and the
+            // section's custom domain cannot be one (#1129).
+            deployAccountNeedNotice
+            customAddressNotValidNotice
             // What the last build found: new problems, and links to pages
             // students cannot see (#991).
             findingsBand
@@ -900,7 +910,8 @@ struct SectionDetailView: View {
                         heldElsewhere: courseIsHeldElsewhere,
                         courseCode: course.code,
                         heldSection: sectionHeldElsewhere,
-                        deployFoldersAreUsable: deployFolderWatch.foldersAreUsable
+                        deployFoldersAreUsable: deployFolderWatch.foldersAreUsable,
+                        accountNeed: deployAccountNeed
                     ))
                     // The same sentence for VoiceOver while another program
                     // holds the course or this section (#729, #835);
@@ -1119,19 +1130,8 @@ struct SectionDetailView: View {
                 Text(previewAlertMessage)
             }
             .alert("Cannot Deploy Yet", isPresented: deployRefusalBinding) {
-                // The Account ID is put right in Settings, so the refusal that
-                // names it offers the way there (#668) — the refusal every new
-                // course meets at its first deploy now that Cloudflare Pages is
-                // the default. OK stays the default button.
-                if PublishingDestinations.deployRefusalOpensSettings(
-                    refusal: deployRefusal ?? "", cloudflareAccountID: AppSettings.shared.cloudflareAccountID
-                ) {
-                    Button("Open Settings…") {
-                        deployRefusal = nil
-                        SettingsPane.select(.deploying)
-                        openSettings()
-                    }
-                }
+                // Never for a missing account or token (#1129): Deploy is
+                // greyed for those, and the banner says why.
                 Button("OK") {
                     deployRefusal = nil
                 }
@@ -1419,10 +1419,15 @@ struct SectionDetailView: View {
     /// Static only, and handed the SAVED settings (#335): the instance
     /// property that read the window's copy was deleted so nothing can reach
     /// the unsaved edits by it again.
-    static func deployRefusalReason(configuration: CourseConfiguration, cloudflareAccountID: String) -> String? {
+    static func deployRefusalReason(
+        configuration: CourseConfiguration,
+        cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown
+    ) -> String? {
         return MultiDestinationDeployRunner.refusalReason(
             destinations: configuration.allDeployDestinations,
-            cloudflareAccountID: cloudflareAccountID
+            cloudflareAccountID: cloudflareAccountID,
+            tokens: tokens
         )
     }
 
@@ -2456,7 +2461,8 @@ struct SectionDetailView: View {
     /// (#323's rule), so the window's copy is never used in its place.
     static func whatADeployUses(
         windowCourse: Course,
-        cloudflareAccountID: String
+        cloudflareAccountID: String,
+        tokens: SavedDeployTokens = .unknown
     ) -> (course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?) {
         let saved: Course
         do {
@@ -2472,7 +2478,7 @@ struct SectionDetailView: View {
             course: saved,
             destinations: saved.configuration.allDeployDestinations,
             refusal: SectionDetailView.deployRefusalReason(
-                configuration: saved.configuration, cloudflareAccountID: cloudflareAccountID
+                configuration: saved.configuration, cloudflareAccountID: cloudflareAccountID, tokens: tokens
             )
         )
     }
@@ -2492,7 +2498,9 @@ struct SectionDetailView: View {
             // A refusal reaches the teacher as the alert this window has
             // always shown. The assistant's copy of the same sentence goes
             // into the conversation instead — see `deployAndWait()`.
-            if !result.succeeded, result.isAboutTheDestination {
+            // Never for a missing account or token (#1129): the button is
+            // greyed by now, and the banner says why.
+            if !result.succeeded, result.isAboutTheDestination, !result.isAboutAnAccount {
                 deployRefusal = result.message
             }
         }
@@ -2530,6 +2538,11 @@ struct SectionDetailView: View {
                 succeeded: false, message: AssistToolRefusal.noWorkingFolder.message
             )
         }
+        // The token store's own answer, for the rule asked below (#1129). Read
+        // before the wait for an Undo, so that nothing is awaited between that
+        // wait and `claimAPublish`: an Undo, a rename or a copy could begin in
+        // the gap, and the deploy would build beside it.
+        await DeployTokenStates.shared.read(in: workspaceURL)
         // Not while an Undo or Redo of this copy is moving the section
         // (#899 u7-12b): it waits the moment that lasts, then goes on.
         await CourseActivity.untilNoUndoMoveMeets(folderPath: workspaceURL.path, courseCode: course.code, section: sectionNumber)
@@ -2580,7 +2593,8 @@ struct SectionDetailView: View {
             course: Course?, destinations: [CourseConfiguration.DeployDestination], refusal: String?
         ) = SectionDetailView.whatADeployUses(
             windowCourse: course,
-            cloudflareAccountID: AppSettings.shared.cloudflareAccountID
+            cloudflareAccountID: AppSettings.shared.cloudflareAccountID,
+            tokens: DeployTokenStates.shared.tokens
         )
         guard let saved = uses.course else {
             return AssistSiteWorkResult(
@@ -2610,7 +2624,11 @@ struct SectionDetailView: View {
                 ActivityTrail.note(.deployRefusedForTheAccountID, line, course: saved.code, section: sectionNumber)
             }
             return AssistSiteWorkResult(
-                succeeded: false, message: problem, isAboutTheDestination: true
+                succeeded: false, message: problem, isAboutTheDestination: true,
+                isAboutAnAccount: DeployAccountNeed.first(
+                    destinations: destinations, accountID: AppSettings.shared.cloudflareAccountID,
+                    tokens: DeployTokenStates.shared.tokens
+                )?.asText == problem
             )
         }
 
@@ -2720,6 +2738,9 @@ struct SectionDetailView: View {
             buildReason: buildReason,
             maker: maker
         )
+        // A deploy clears a token the service turned away, so what is saved
+        // is read again (#1129): Deploy is greyed and the banner says why.
+        await DeployTokenStates.shared.read(in: workspaceURL)
 
         // A failed shared build is reported the same way regardless of
         // how many destinations were configured — none of them were ever

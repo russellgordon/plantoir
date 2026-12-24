@@ -33,6 +33,12 @@ for (int i = 0; i < args.Length; i++)
     else if (args[i].StartsWith("--course=", StringComparison.Ordinal)) course = args[i]["--course=".Length..];
 }
 
+// No window here reads the token store, so a deploy asks it itself (#1129).
+Plantoir.Core.Models.DeployTokenStates.AskTheRealLauncher();
+// A token the app knows not to work is refused here too (ruling 209). Read
+// afresh each time, and never written: the app's own copy is the one saved.
+Plantoir.Core.Models.DeployTokenStates.Shared.RememberIn(new(() => Plantoir.Core.Models.AppSettings.Load(), writing: null));
+
 folder ??= Environment.GetEnvironmentVariable("PLANTOIR_FOLDER");
 course ??= Environment.GetEnvironmentVariable("PLANTOIR_COURSE");
 

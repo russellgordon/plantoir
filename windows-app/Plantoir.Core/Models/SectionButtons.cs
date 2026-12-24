@@ -73,11 +73,12 @@ public static class SectionButtons
     /// course (<paramref name="copying"/>, 873-9d3, the mac's
     /// <c>deployIsAvailable</c> 588), which adds no reason (ruling 7), and nor
     /// does one another program saves. Nor while a folder the course deploys to
-    /// cannot be used (<paramref name="deployFoldersAreUsable"/>, #986), said
-    /// last, as on the mac. This app's own assistant is none of the programs the
+    /// cannot be used (<paramref name="deployFoldersAreUsable"/>, #986), then an
+    /// account or a token (<paramref name="accountNeed"/>, #1129), said last, in
+    /// the order of the mac's <c>deployHelp</c>. This app's own assistant is none of the programs the
     /// contract's sentence names, so its work keeps the sentence Preview gives.
     /// </summary>
-    public static Look Deploy(bool deployUnderWay, DeployHold heldElsewhere, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true)
+    public static Look Deploy(bool deployUnderWay, DeployHold heldElsewhere, string? notReady, bool renamingAFolder, bool copying, string courseCode, string? heldReason = null, bool deployFoldersAreUsable = true, DeployAccountNeed? accountNeed = null)
     {
         string? held = heldElsewhere switch
         {
@@ -87,7 +88,7 @@ public static class SectionButtons
         };
         string? reason = GreyedReason(notReady, renamingAFolder, heldReason)
                          ?? held
-                         ?? (deployFoldersAreUsable ? null : CourseSettingsWording.DeployFolderGone);
+                         ?? (deployFoldersAreUsable ? accountNeed?.Title : CourseSettingsWording.DeployFolderGone);
         return new Look(!deployUnderWay && heldElsewhere == DeployHold.Nothing && !copying && reason is null,
             reason ?? DeployOrdinaryHelp,
             reason ?? "");
