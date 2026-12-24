@@ -366,68 +366,144 @@ nonisolated enum BuildOutputLocation {
     /// re-pointed here rather than left for `ensureLink` to notice, because
     /// `ensureLink`'s answer to a link pointing elsewhere is to start again
     /// from nothing.
+    @discardableResult
     static func moveBuild(
         forWorkingFolder workingFolderURL: URL,
         fromCourseCode oldCode: String,
         toCourseCode newCode: String,
         renamedCourseDirectory: URL
-    ) {
+    ) -> Bool {
         let fileManager: FileManager = FileManager.default
         let oldTarget: URL = buildFolder(forWorkingFolder: workingFolderURL, courseCode: oldCode)
         let newTarget: URL = buildFolder(forWorkingFolder: workingFolderURL, courseCode: newCode)
-        if directoryExists(oldTarget) {
+        let holdsASite: Bool = directoryExists(oldTarget)
+        if holdsASite {
             try? fileManager.removeItem(at: newTarget)
-            try? fileManager.moveItem(at: oldTarget, to: newTarget)
         }
         // Re-pointed by hand rather than by calling `ensureLink`, and this is
         // the whole reason this function exists: `ensureLink`'s answer to a
         // link pointing somewhere else is to clear the target and start from
-        // nothing, which would throw away the site that has just been carried
-        // across.
+        // nothing, which would throw away the site being carried across.
+        //
+        // Pointed BEFORE the site moves (#1158): stopped between the two, the
+        // site is still where recovery looks for it, and moving it again
+        // finishes the work. The other way round, the site would be in place
+        // with nothing left to say its link is wrong.
         let link: URL = linkURL(courseDirectory: renamedCourseDirectory)
         if (try? fileManager.destinationOfSymbolicLink(atPath: link.path)) != nil {
             try? fileManager.removeItem(at: link)
         }
+        try? fileManager.createSymbolicLink(at: link, withDestinationURL: newTarget)
+        if UndoKillPoints.stopsHere(.whileTheBuiltSiteMoves) {
+            return false
+        }
+        if holdsASite {
+            try? fileManager.moveItem(at: oldTarget, to: newTarget)
+        }
         try? fileManager.createDirectory(at: newTarget, withIntermediateDirectories: true)
         try? writeWorkingFolderMarker(workingFolderURL: workingFolderURL)
-        try? fileManager.createSymbolicLink(at: link, withDestinationURL: newTarget)
+        return true
     }
 
-    /// After an Undo or Redo of Rename Course has landed (#1074, Russell's
-    /// ruling of 2026-12-12, pm round 4): the built site follows the course's
-    /// folder, back to the old code's place on Undo and forward again on
-    /// Redo, exactly as `moveBuild` carries it on the rename. The site is no
-    /// op of the step. The codes are read from the step record: its folder
-    /// move `courses/<OLD>` to `courses/<NEW>`, the folder names the rename
-    /// carried the site between, beside its `course_code` `editJSON`. A site
-    /// that is not there is not an error, and nothing is made in its place.
-    static func followRenamedCourse(_ step: UndoStep, direction: UndoDirection, workingFolder workingFolderURL: URL) {
-        var oldCode: String? = nil
-        var newCode: String? = nil
-        var codeWasChanged: Bool = false
-        for op in step.ops {
+    /// The folder names a Rename Course step moves its course between, from
+    /// the step's own move; nil for a step that moves no course's folder.
+    static func codesOfARename(_ ops: [UndoOp]) -> (old: String, new: String)? {
+        var codes: (old: String, new: String)? = nil
+        for op in ops {
             if op.kind == UndoOpKind.move.rawValue, op.listingSha != nil,
                let from = op.from, let to = op.to,
-               let fromName = courseFolderName(from), let toName = courseFolderName(to) {
-                oldCode = fromName
-                newCode = toName
-            }
-            if op.kind == UndoOpKind.editJSON.rawValue, op.keyPath == ["course_code"] {
-                codeWasChanged = true
+               let fromName = courseFolderName(from), let toName = courseFolderName(to),
+               fromName != toName {
+                codes = (old: fromName, new: toName)
             }
         }
-        guard codeWasChanged, let oldCode, let newCode, oldCode != newCode else {
-            return
+        return codes
+    }
+
+    /// After recovery closes a cut-off Rename Course any other way than as
+    /// finished: the course's link and its built site go to the code its
+    /// folder is under now, whichever way they were being carried (#1158).
+    ///
+    /// The course's link, which moved with its folder, says how far the site
+    /// had got. One naming the other code's place with the site there: the
+    /// site is carried here. One naming it with no site there: the site never
+    /// left, so only the link is pointed back. One naming this code's place
+    /// with the site still at the other: the site's move is finished. A site
+    /// of an earlier course at the other code is never taken for this one's:
+    /// the link does not name it.
+    ///
+    /// Answers false only when a test stopped it part way.
+    static func bringTheSiteToItsCourse(_ ops: [UndoOp], workingFolder workingFolderURL: URL) -> Bool {
+        guard let (oldCode, newCode) = codesOfARename(ops) else {
+            return true
+        }
+        let coursesURL: URL = workingFolderURL.appendingPathComponent("courses", isDirectory: true)
+        let isUnderTheOldCode: Bool = directoryExists(coursesURL.appendingPathComponent(oldCode, isDirectory: true))
+        let isUnderTheNewCode: Bool = directoryExists(coursesURL.appendingPathComponent(newCode, isDirectory: true))
+        if isUnderTheOldCode == isUnderTheNewCode {
+            return true
+        }
+        let codeNow: String = isUnderTheNewCode ? newCode : oldCode
+        let otherCode: String = isUnderTheNewCode ? oldCode : newCode
+        let courseDirectory: URL = coursesURL.appendingPathComponent(codeNow, isDirectory: true)
+        let siteHere: URL = buildFolder(forWorkingFolder: workingFolderURL, courseCode: codeNow)
+        let siteThere: URL = buildFolder(forWorkingFolder: workingFolderURL, courseCode: otherCode)
+        let link: URL = linkURL(courseDirectory: courseDirectory)
+        guard let named = try? FileManager.default.destinationOfSymbolicLink(atPath: link.path) else {
+            return true
+        }
+        let namesTheOther: Bool = named == siteThere.path
+        let namesThisWithoutASite: Bool = named == siteHere.path && !directoryExists(siteHere)
+        if !namesTheOther && !namesThisWithoutASite {
+            return true
+        }
+        if directoryExists(siteThere) {
+            return moveBuild(
+                forWorkingFolder: workingFolderURL,
+                fromCourseCode: otherCode,
+                toCourseCode: codeNow,
+                renamedCourseDirectory: courseDirectory
+            )
+        }
+        if namesTheOther {
+            try? FileManager.default.removeItem(at: link)
+            try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: siteHere)
+        }
+        return true
+    }
+
+    /// The built site of a renamed course goes with its folder: forward when
+    /// a Rename Course step is made or redone, back when it is undone (#1074,
+    /// Russell's ruling of 2026-12-12, pm round 4). The site is no op of the
+    /// step, so it is carried BEFORE the step is closed, and by recovery when
+    /// it closes a cut-off step as finished (#1158): a stop at any moment
+    /// leaves a step recovery still finishes, site and all. Called twice, the
+    /// second moves nothing.
+    ///
+    /// The codes are the folder names of the step's own move, `courses/<OLD>`
+    /// to `courses/<NEW>`; no other step moves a course's own folder. (Not
+    /// asked of its `course_code` edit: settings no member edit can name are
+    /// written whole, and that rename carries the site too.) A site that is
+    /// not there is not an error, and nothing is made in its place.
+    ///
+    /// Answers false only when a test stopped it part way.
+    static func followRenamedCourse(
+        _ ops: [UndoOp], direction: UndoDirection, workingFolder workingFolderURL: URL
+    ) -> Bool {
+        guard let (oldCode, newCode) = codesOfARename(ops) else {
+            return true
         }
         let fromCode: String = direction == .backward ? newCode : oldCode
         let toCode: String = direction == .backward ? oldCode : newCode
-        if !directoryExists(buildFolder(forWorkingFolder: workingFolderURL, courseCode: fromCode)) {
-            return
-        }
         let courseDirectory: URL = workingFolderURL
             .appendingPathComponent("courses", isDirectory: true)
             .appendingPathComponent(toCode, isDirectory: true)
-        moveBuild(
+        // Only to where the course really is, and only a site that is there.
+        if !directoryExists(courseDirectory)
+            || !directoryExists(buildFolder(forWorkingFolder: workingFolderURL, courseCode: fromCode)) {
+            return true
+        }
+        return moveBuild(
             forWorkingFolder: workingFolderURL,
             fromCourseCode: fromCode,
             toCourseCode: toCode,

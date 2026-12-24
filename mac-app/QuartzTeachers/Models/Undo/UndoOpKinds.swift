@@ -1911,7 +1911,7 @@ nonisolated enum UndoExternalReading: Equatable, Sendable {
 
 /// The places outside every working folder an `external` op can change.
 /// `preference:<name>` is one of the app's own preferences. A test passes a
-/// place of its own; the app passes `UndoAppPreferences`.
+/// place of its own; the app passes `UndoAppPlaces`.
 nonisolated protocol UndoExternalPlaces: Sendable {
     func read(_ target: String) -> UndoExternalReading
     /// A `website:` target's live version (#1071 D4a), read on the site
